@@ -20,6 +20,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
       const answer = await call<{ url?: string }>("POST", isNew ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", body);
       if (asked && answer.url) return void location.assign(answer.url);
       await loadMe();
+      setBusy(false);
       if (!stay) go("/panel", { replace: true });
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";

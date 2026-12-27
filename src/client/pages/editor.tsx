@@ -166,7 +166,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
               onDragOver={(e) => dragged !== null && e.preventDefault()} onDrop={(e) => (e.preventDefault(), dragged !== null && dragged !== i && move(dragged, i), setDragged(null))}>
               <button type="button" class="strip-item" aria-current={at === i} onClick={() => setAt(i)}>
                 <b>{i + 1}</b><span>{pick(s.text, lang.value) || (s.type === "info" ? t.addInfo : t.addQuestion)}</span>
-                {s.type === "question" && !s.showText && <Icon name="ear" />}{slideProblems(s).length > 0 && <Mark />}
+                {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{slideProblems(s).length > 0 && <Mark />}
               </button>
             </li>
           ))}

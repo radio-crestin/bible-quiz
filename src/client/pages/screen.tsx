@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ranked, View } from "../../shared/protocol";
 import { Avatar, Logo, TILES, Shape, Window } from "../art";
 import { confetti } from "../confetti";
@@ -62,9 +62,9 @@ export function BigScreen({ code }: { code: string }) {
   if (!view) return <Loading />;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
-    <div class={`big ${isFull ? "is-full" : ""} ${idle ? "idle" : ""}`}>
+    <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""}`}>
       <LinkLost link={link} />
-      <div class="big-in" key={`${view.phase === "reveal" ? "open" : view.phase}-${view.index}`}>
+      <div class="big-in" key={`${view.phase === "ready" || view.phase === "open" || view.phase === "reveal" ? "ask" : view.phase}-${view.index}`}>
         {view.phase === "lobby" ? <Lobby view={view} />
           : view.phase === "podium" ? <Podium view={view} />
           : view.phase === "board" ? <Board view={view} />
@@ -153,6 +153,14 @@ function Question({ view }: { view: View }) {
   }, [seconds]);
   const closed = phase === "reveal";
   const open = closed || (phase === "open" && soon === 0);
+  // The question glides up to make room for its options.
+  const card = useRef<HTMLDivElement>(null);
+  const was = useRef(0);
+  useLayoutEffect(() => {
+    const top = card.current!.offsetTop;
+    if (was.current && Math.abs(was.current - top) > 2) card.current!.animate([{ transform: `translateY(${was.current - top}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+    was.current = top;
+  });
   const most = Math.max(1, ...(slide.counts ?? []));
   return (
     <div class={`scene ask-scene ${open ? "opened" : ""}`}>
@@ -162,8 +170,8 @@ function Question({ view }: { view: View }) {
         {slide.points === "none" && <span class="pill">{t.noPoints}</span>}
         <JoinPill code={view.code} />
       </div>
-      {slide.text ? <div class={`card question pop ${sizeOf(slide.text, [30, 60, 110, 170])}`}><h1><Words of={slide.text} /></h1></div>
-        : <div class="card question aloud-card pop"><Icon name="ear" /><h1>{t.listen}</h1></div>}
+      {slide.text ? <div ref={card} class={`card question pop ${sizeOf(slide.text, [30, 60, 110, 170])}`}><h1><Words of={slide.text} /></h1></div>
+        : <div ref={card} class="card question aloud-card pop"><Icon name="ear" /><h1>{t.listen}</h1></div>}
       <div class="ask-middle">
         {phase === "ready" ? (
           view.opensAt > 0 && <div class="fill" style={{ "--part": 1 - soon / (view.opensAt - view.since) }} />
