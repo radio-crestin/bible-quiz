@@ -1,6 +1,9 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED } from "../src/shared/protocol";
 import { Person, SITE, Seat } from "./support";
+
+// Accounts are slow to make on purpose, and slower on a busy machine.
+setDefaultTimeout(20_000);
 
 const t = (ro: string, en: string) => ({ ro, en });
 const quiz = {
