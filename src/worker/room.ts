@@ -59,7 +59,7 @@ export class GameRoom extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 426 });
-    if (this.seats.size >= MAX_SOCKETS) return new Response(null, { status: 503 });
+    if (this.seats.size >= MAX_SOCKETS && !this.makeRoom()) return new Response(null, { status: 503 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     if (this.game) this.sit(server, { role: null, id: null, host: false });
@@ -106,7 +106,7 @@ export class GameRoom extends DurableObject<Env> {
       case "join": {
         if (seat.role !== "player" || seat.id || typeof m.name !== "string") return;
         const token = newSecret();
-        const player = game.join(crypto.randomUUID(), m.name, secretHash(token));
+        const player = game.join(crypto.randomUUID(), m.name, secretHash(token), this.here());
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();
@@ -141,6 +141,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private hello(ws: WebSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
+    if (this.seats.get(ws)?.role) return; // said once: a socket is one person
     if (m.role === "host" || m.role === "screen") {
       const host = matches(m.token, this.hostHash);
       if (m.role === "host" && !host) return send(ws, { t: "refused", why: "host" });
@@ -207,6 +208,12 @@ export class GameRoom extends DurableObject<Env> {
   private sit(ws: WebSocket, seat: Seat) {
     this.seats.set(ws, seat);
     ws.serializeAttachment(seat);
+  }
+
+  /** In a full room, whoever has been here longest without being the host or a player gives way: the host and the players always get back in. */
+  private makeRoom(): boolean {
+    for (const [ws, seat] of this.seats) if (!seat.host && !seat.id) return this.drop(ws, 1013, "full"), true;
+    return false;
   }
 
   private drop(ws: WebSocket, code: number, why: string) {

@@ -58,7 +58,7 @@ app.post("/api/games", async (c) => {
   const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
   if (!success) return c.json({ error: "slow" }, 429);
   const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
-  const { quiz } = await (await quizzesFor(c)).get(quizId);
+  const { quiz } = await (await quizzesFor(c)).toPlay(quizId);
   if (quizProblems(quiz).length) throw new Refused("problems");
   const token = newSecret();
   for (let tries = 0; tries < 10; tries++) {

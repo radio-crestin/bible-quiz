@@ -56,12 +56,17 @@ export class Game {
     return phase === "open" ? closesAt + GRACE_MS : null;
   }
 
-  join(id: string, name: string, secret: string): Player | "name" | "taken" | "full" {
+  /** `here`: who is connected now. In a full room, someone who left without a point gives their place away. */
+  join(id: string, name: string, secret: string, here: Set<string>): Player | "name" | "taken" | "full" {
     const clean = name.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
     if (!clean || [...clean].length > 20) return "name";
-    if (this.players.size >= MAX_PLAYERS) return "full";
     const same = (a: string) => a.toLocaleLowerCase("ro");
     for (const p of this.players.values()) if (same(p.name) === same(clean)) return "taken";
+    if (this.players.size >= MAX_PLAYERS) {
+      const left = [...this.players.values()].find((p) => !here.has(p.id) && !p.score && !this.answers.has(p.id));
+      if (!left) return "full";
+      this.players.delete(left.id);
+    }
     const rank = this.players.size + 1;
     const player: Player = { id, name: clean, secret, score: 0, streak: 0, rank, before: rank, result: null };
     this.players.set(id, player);

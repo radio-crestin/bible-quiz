@@ -86,10 +86,9 @@ function JoinForm() {
 
 function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
-  const [source, setSource] = useState<{ name: string; url: string } | undefined>();
+  const { source } = quiz;
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => void quizzes.get(quiz.id).then((full) => setSource(full.quiz.source), () => {}), [quiz.id]);
   const act = async (what: () => Promise<unknown>) => {
     setBusy(true);
     setFailed("");

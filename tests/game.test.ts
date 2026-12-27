@@ -3,7 +3,7 @@ import { quizProblems, playable } from "../src/shared/check";
 import type { Question } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { pointsFor } from "../src/shared/score";
-import { Game, GRACE_MS, LEAD_MS, READY_MS } from "../src/worker/game";
+import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (over: Partial<Question> = {}): Question => ({
@@ -12,7 +12,7 @@ const ask = (over: Partial<Question> = {}): Question => ({
 });
 const start = (slides = [ask(), ask()], names = ["Ana", "Dan", "Eva"]) => {
   const game = Game.create("123456", t("Quiz"), slides, 0);
-  for (const n of names) game.join(n, n, "hash");
+  for (const n of names) game.join(n, n, "hash", new Set());
   return game;
 };
 const all = new Set(["Ana", "Dan", "Eva"]);
@@ -134,10 +134,25 @@ test("a second press in a hurry changes nothing, and the last question goes to t
 
 test("names: cleaned, short, and one of each", () => {
   const game = start([ask()], []);
-  expect(game.join("1", "  Ștefan \u200b\n cel  Mare ", "h")).toMatchObject({ name: "Ștefan cel Mare" });
-  expect(game.join("2", "ȘTEFAN CEL MARE", "h")).toBe("taken");
-  expect(game.join("3", " \u202e ", "h")).toBe("name");
-  expect(game.join("4", "x".repeat(21), "h")).toBe("name");
+  const here = new Set<string>();
+  expect(game.join("1", "  Ștefan \u200b\n cel  Mare ", "h", here)).toMatchObject({ name: "Ștefan cel Mare" });
+  expect(game.join("2", "ȘTEFAN CEL MARE", "h", here)).toBe("taken");
+  expect(game.join("3", " \u202e ", "h", here)).toBe("name");
+  expect(game.join("4", "x".repeat(21), "h", here)).toBe("name");
+});
+
+test("a full room: only someone who left without a point gives their place away", () => {
+  const names = Array.from({ length: MAX_PLAYERS }, (_, i) => `n${i}`);
+  const game = start([ask()], names);
+  const here = new Set(names);
+  expect(game.join("new", "Ana", "h", here)).toBe("full");
+  here.delete("n7");
+  game.players.get("n7")!.score = 500;
+  expect(game.join("new", "Ana", "h", here)).toBe("full");
+  here.delete("n9");
+  expect(game.join("new", "Ana", "h", here)).toMatchObject({ name: "Ana" });
+  expect(game.players.size).toBe(MAX_PLAYERS);
+  expect(game.players.has("n9")).toBe(false);
 });
 
 describe("the quiz format", () => {

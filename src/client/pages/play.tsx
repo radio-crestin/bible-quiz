@@ -157,7 +157,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== "none" && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {slide?.points !== "none" && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
     </main>
   );
 }

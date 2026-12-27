@@ -17,7 +17,7 @@ export class Refused extends Error {
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"] }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
 interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
@@ -53,19 +53,27 @@ export class Quizzes {
     const mine = which === "mine" ? need(this.viewer) : null;
     const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
     const query = this.db.prepare(
-      `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description
+      `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description, data -> '$.source' AS source
        FROM quiz WHERE ${where} ORDER BY position, updated_at DESC LIMIT 500`,
     );
     const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<
-      Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string }
+      Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string; source: string | null }
     >();
     return results.map((r) => ({
       id: r.id, title: JSON.parse(r.title), description: JSON.parse(r.description), questions: r.questions,
       public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
+      source: r.source ? JSON.parse(r.source) : undefined,
     }));
   }
 
+  /** With its right answers, so never to someone who only came to play. */
   async get(id: string): Promise<QuizFull> {
+    need(this.viewer);
+    return full(await this.readable(id), this.viewer);
+  }
+
+  /** For the server itself, to start a game with: a player's phone never gets this. */
+  async toPlay(id: string): Promise<QuizFull> {
     return full(await this.readable(id), this.viewer);
   }
 

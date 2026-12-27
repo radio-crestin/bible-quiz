@@ -128,6 +128,23 @@ describe.concurrent("a live game", () => {
     for (let i = 0; i < 60; i++) noisy.say({ t: "clock", c: i });
     await noisy.until((s) => s.closed === 1008);
   }, 20_000);
+
+  test("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
+    const { code, token } = await game(ana);
+    const ioan = await Seat.player(code, "Ioan");
+    ioan.leave();
+    for (let i = 0; i < 13; i++) await Promise.all(Array.from({ length: 50 }, () => Seat.open(code, { role: "player" })));
+    const host = await Seat.open(code, { role: "host", token });
+    await host.phase("lobby");
+    const back = await Seat.open(code, { role: "player", id: ioan.joined!.id, token: ioan.joined!.token });
+    await back.until((s) => s.view?.me?.name === "Ioan");
+    const many = await Seat.player(code, "Unu");
+    many.say({ t: "hello", role: "player" });
+    many.say({ t: "join", name: "Doi" });
+    await Seat.player(code, "Maria");
+    await host.until((s) => s.view!.names!.some((p) => p.name === "Maria"));
+    expect(host.view!.names!.map((p) => p.name)).toEqual(["Ioan", "Unu", "Maria"]);
+  }, 40_000);
 });
 
 describe.concurrent("quizzes", () => {
@@ -137,6 +154,10 @@ describe.concurrent("quizzes", () => {
     expect(list.length).toBeGreaterThanOrEqual(12);
     expect(list.every((q: any) => q.public && q.title.ro && q.title.en)).toBe(true);
     expect((await guest.send("POST", "/api/games", { quizId: list[0].id })).status).toBe(201);
+    // Its right answers are for those who sign in to copy it, not for whoever plays it.
+    expect(list.find((q: any) => q.id === "easy-start").source.name).toBeTruthy();
+    expect(JSON.stringify([list, await guest.send("GET", `/api/quizzes/${list[0].id}`)])).not.toMatch(/correct|options/);
+    expect((await dan.send("GET", `/api/quizzes/${list[0].id}`)).body.quiz.slides.length).toBeGreaterThan(0);
 
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
     for (const person of [guest, dan]) {
