@@ -28,6 +28,15 @@ app.onError((error, c) => {
   return c.json({ error: "server" }, 500);
 });
 
+// Nothing here goes over plain http, where a hall's Wi-Fi could read a password. This machine's own address has no https.
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  if (url.protocol !== "http:" || ["127.0.0.1", "localhost"].includes(url.hostname)) return next();
+  url.protocol = "https:";
+  url.port = "";
+  return c.redirect(url.href, 308);
+});
+
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => authFor(c.env, originOf(c)).handler(c.req.raw));
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.
@@ -134,4 +143,5 @@ async function body(c: Context<App>): Promise<unknown> {
 }
 
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 export default app;

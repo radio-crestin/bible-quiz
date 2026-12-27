@@ -257,6 +257,16 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", `/api/quizzes/${id}`)).body.quiz.title.en).toBe("One");
   });
 
+  test("over plain http, nothing is answered but the same address over https", async () => {
+    for (const [method, path] of [["GET", "/123456?a=1"], ["GET", "/api/me"], ["POST", "/api/auth/sign-up/email"], ["GET", "/mcp"]] as const) {
+      const online = SITE.startsWith("https");
+      const { status, headers } = await fetch(online ? SITE.replace("https", "http") + path : SITE + path, { method, redirect: "manual", headers: { cookie: "a=1", ...(!online && { host: "quiz.example.org" }) } });
+      expect([301, 308]).toContain(status);
+      // On this machine Wrangler writes its own address over ours, http included: there only the rest of it is seen.
+      expect(headers.get("location")).toBe(online ? SITE + path : `http://quiz.example.org${path}`);
+    }
+  });
+
   test("a broken file says where, and another site's page is refused", async () => {
     const bad = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [{ type: "question", text: "x", options: [] }] });
     expect(bad.status).toBe(422);

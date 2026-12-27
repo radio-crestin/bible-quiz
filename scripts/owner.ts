@@ -1,21 +1,25 @@
 /**
  * Says whose the site is: bun run owner you@example.com (--local: on this machine). The owner alone fills the public list.
  * Only who can change the site's database can run it, so making an account first gives nobody anything.
+ * An account made with a password proves no email: it needs --sure, once the person has said that they made it.
  */
 import { wrangler } from "./wrangler";
 
 const email = Bun.argv.slice(2).find((a) => !a.startsWith("--"))?.toLowerCase();
 if (!email || !/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw new Error("Whose? bun run owner you@example.com");
 
-const { ok, out } = await wrangler(
-  ["d1", "execute", "DB", Bun.argv.includes("--local") ? "--local" : "--remote", "--json", "--command", `
-    INSERT INTO site (key, value) SELECT 'owner', id FROM user WHERE email = '${email}' ON CONFLICT (key) DO UPDATE SET value = excluded.value;
-    SELECT name, email, createdAt, emailVerified FROM user WHERE email = '${email}' AND id = (SELECT value FROM site WHERE key = 'owner');`],
-  { quiet: true },
-);
-if (!ok) throw new Error(out);
-type Account = { name: string; email: string; createdAt: string; emailVerified: number };
-const [owner] = (JSON.parse(out) as { results: Account[] }[]).at(-1)!.results;
-if (!owner) throw new Error(`No account has the email ${email}. Make it on the site first.`);
-console.log(`${owner.name} (${owner.email}), with an account since ${owner.createdAt}, is the site's owner.`);
-if (!owner.emailVerified) console.log("They signed up with a password, so nothing proves the email is theirs: ask them.");
+async function ask<T>(sql: string): Promise<T | undefined> {
+  const { ok, out } = await wrangler(["d1", "execute", "DB", Bun.argv.includes("--local") ? "--local" : "--remote", "--json", "--command", sql], { quiet: true });
+  if (!ok) throw new Error(out);
+  return (JSON.parse(out) as { results: T[] }[])[0]!.results[0];
+}
+
+const account = await ask<{ id: string; name: string; createdAt: string; emailVerified: number }>(`SELECT id, name, createdAt, emailVerified FROM user WHERE email = '${email}'`);
+if (!account) throw new Error(`No account has the email ${email}. Make it on the site first.`);
+const who = `${account.name} (${email}), with an account since ${account.createdAt}`;
+if (!account.emailVerified && !Bun.argv.includes("--sure")) {
+  console.log(`${who}, signed up with a password, so nothing proves that the email is theirs.\nDid they tell you that they made it? Then: bun run owner ${email} --sure`);
+  process.exit(1);
+}
+await ask(`INSERT INTO site (key, value) SELECT 'owner', id FROM user WHERE id = '${account.id}' ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+console.log(`${who}, is the site's owner.`);

@@ -6,8 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/mcp", "/.well-known/*"]
+    "run_worker_first": ["/*", "!/assets/*"]
   },
   "d1_databases": [{ "binding": "DB", "database_name": "bible-quiz", "migrations_dir": "migrations" }],
   "durable_objects": {
@@ -18,7 +19,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "Vault"] }],
   "ratelimits": [
-    { "name": "GAMES", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+    { "name": "GAMES", "namespace_id": "6603161", "simple": { "limit": 20, "period": 60 } }
   ],
   "workers_dev": false,
   "preview_urls": false,
