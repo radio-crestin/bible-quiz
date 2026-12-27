@@ -1,0 +1,95 @@
+import { useEffect, useState } from "preact/hooks";
+import { pick } from "../../shared/text";
+import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { Window } from "../art";
+import { choose, download, newQuiz } from "../files";
+import { go } from "../route";
+import { useStore } from "../store";
+import { Ask, Icon, Loading, TopBar } from "../ui";
+import { onToolChange } from "../webmcp";
+import { counted, lang, t } from "../words";
+import { CopyLink } from "./host";
+import { Login } from "./account";
+
+const PLUGIN = ["/plugin marketplace add radio-crestin/bible-quiz", "/plugin install bible-quiz@bible-quiz"];
+
+export function Panel() {
+  const who = useStore(me);
+  const [list, setList] = useState<QuizCard[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const [removing, setRemoving] = useState<QuizCard | null>(null);
+  const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
+  useEffect(() => {
+    if (!who) return;
+    void load();
+    return onToolChange(load);
+  }, [who?.id]);
+  if (who === undefined) return <><TopBar account={false} /><Loading /></>;
+  if (!who) return <Login stay />;
+
+  const act = async (what: () => Promise<unknown>) => {
+    setFailed("");
+    try {
+      await what();
+    } catch (e) {
+      setFailed(wordsOf(e));
+    }
+  };
+  const nameOf = (q: QuizCard) => pick(q.title, lang.value) || t.untitled;
+  const open = async (quiz: unknown) => go(`/panel/${(await quizzes.create(quiz)).id}`);
+  const start = (q: QuizCard) => startGame(q.id).catch((e) => {
+    if (!(e instanceof Failed) || e.fault !== "problems") throw e;
+    go(`/panel/${q.id}?check`);
+  });
+  const copy = async (q: QuizCard) => {
+    const { quiz } = await quizzes.get(q.id);
+    const add = (s: string, more: string) => (s ? `${s} ${more}`.slice(0, 80) : s);
+    await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
+    await load();
+  };
+  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (me.set(null), go("/")));
+  return (
+    <div class="panel">
+      <TopBar account={false}>
+        <button type="button" class="btn small quiet" onClick={() => act(leave)}>{t.signOut}</button>
+      </TopBar>
+      <main>
+        <div class="home-head">
+          <div><h1>{t.panel}</h1><p>{who.name}</p></div>
+          <div class="row">
+            <button type="button" class="btn quiet" onClick={() => act(async () => { const quiz = await choose(); if (quiz !== null) await open(quiz); })}><Icon name="upload" />{t.import}</button>
+            <button type="button" class="btn emerald" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
+          </div>
+        </div>
+        {failed && <p class="error" role="alert">{failed}</p>}
+        {!list ? <Loading /> : !list.length ? (
+          <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn sapphire" href="/">{t.pickTitle}</a></div>
+        ) : (
+          <ul class="quiz-list">
+            {list.map((q) => (
+              <li key={q.id} class="card">
+                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} wide /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.public ? t.public : t.private}</small></span></a>
+                <div class="row">
+                  <button type="button" class="btn small emerald" onClick={() => act(() => start(q))}><Icon name="play" />{t.start}</button>
+                  <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
+                  <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => download((await quizzes.get(q.id)).quiz))}><Icon name="download" /></button>
+                  <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
+                  <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details class="card claude">
+          <summary><Icon name="spark" />{t.withClaude}</summary>
+          <p>{t.claudeBody}</p>
+          {PLUGIN.map((line) => <p key={line} class="command"><code>{line}</code><CopyLink text={line} label={t.copyText} /></p>)}
+          <p>{t.claudeSite} <b>{location.origin}</b></p>
+          <p>{t.claudeMcp}</p>
+          <p class="command"><code>{`${location.origin}/mcp`}</code><CopyLink text={`${location.origin}/mcp`} label={t.copyText} /></p>
+        </details>
+      </main>
+      {removing && <Ask question={`${t.removeAsk} „${nameOf(removing)}”?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
+    </div>
+  );
+}

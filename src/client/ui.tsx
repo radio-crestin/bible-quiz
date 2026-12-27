@@ -1,0 +1,187 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { encode } from "uqr";
+import type { View } from "../shared/protocol";
+import { type Text, pick } from "../shared/text";
+import { me } from "./api";
+import { Logo, Shape, TILES } from "./art";
+import type { Link as LinkState } from "./live";
+import { sound } from "./sound";
+import { useStore } from "./store";
+import { lang, t } from "./words";
+
+/** Drawn in lines on a 24×24 grid. */
+const ICONS = {
+  sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11",
+  mute: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5",
+  play: "M7 4.500v15l12.500-7.500z",
+  plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.500l4.500 4.500L19 7.500",
+  back: "M14.500 5.500L8 12l6.500 6.500",
+  next: "M9.500 5.500L16 12l-6.500 6.500",
+  up: "M5.500 14.500L12 8l6.500 6.500",
+  down: "M5.500 9.500L12 16l6.500-6.500",
+  screen: "M3 4.500h18v12H3zM8.500 20.500h7M12 16.500v4",
+  full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  small: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+  download: "M12 4v11M7 10.500l5 5 5-5M4.500 20h15",
+  upload: "M12 16V5M7 9.500l5-5 5 5M4.500 20h15",
+  copy: "M8.500 8.500h11v11h-11zM5 15.500H4.500v-11h11V5",
+  trash: "M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5",
+  person: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.500 20.500c.5-4 3.500-6 7.500-6s7 2 7.500 6",
+  pencil: "M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z",
+  ear: "M7.500 9.500a4.700 4.700 0 0 1 9.300 0c0 3.500-3.600 4.200-3.600 7.200a3 3 0 0 1-5.400 1.800M10 10a2.200 2.200 0 0 1 4.300 0c0 1.600-1.700 1.900-2 3.200",
+  phone: "M7 2.500h10v19H7zM11 18.500h2",
+  spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
+} as const;
+export type IconName = keyof typeof ICONS;
+export const Icon = ({ name }: { name: IconName }) => (
+  <svg class="icon" viewBox="0 0 24 24" fill={name === "play" ? "currentColor" : "none"} stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+/** Words written by people, marked with the language they are really in. */
+export function Words({ of, size = false }: { of: Text; size?: boolean }) {
+  const shown = pick(of, lang.value);
+  return <span class="words" lang={of[lang.value] ? undefined : lang.value === "ro" ? "en" : "ro"} style={size ? { "--long": shown.length } : undefined}>{shown}</span>;
+}
+
+/** How big long words may be: the class of a question or an option by its number of letters. */
+export const sizeOf = (text: Text, steps: number[]) => {
+  const long = pick(text, lang.value).length;
+  const step = steps.findIndex((most) => long <= most);
+  return `size-${step < 0 ? steps.length : step}`;
+};
+
+export function SoundButton() {
+  useStore(muted);
+  const off = sound.muted;
+  return (
+    <button type="button" class="round" aria-pressed={off} aria-label={off ? t.soundOn : t.soundOff} title={off ? t.soundOn : t.soundOff} onClick={() => sound.mute(!off)}>
+      <Icon name={off ? "mute" : "sound"} />
+    </button>
+  );
+}
+const muted = { get value() { return sound.muted; }, watch: sound.watch };
+
+export function LanguageButton() {
+  const other = lang.value === "ro" ? "en" : "ro";
+  return (
+    <button type="button" class="round" lang={other} aria-label={other === "ro" ? "Schimbă în română" : "Switch to English"} title={other === "ro" ? "Română" : "English"} onClick={() => lang.set(other)}>
+      {other.toUpperCase()}
+    </button>
+  );
+}
+
+export function TopBar({ children, account = true }: { children?: ComponentChildren; account?: boolean }) {
+  const who = useStore(me);
+  return (
+    <header class="top">
+      <a href="/" class="top-logo" aria-label={`Bible Quiz: ${t.home}`}><Logo /></a>
+      <div class="top-middle">{children}</div>
+      {account && (
+        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account">
+          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>
+        </a>
+      )}
+      <LanguageButton />
+      <SoundButton />
+    </header>
+  );
+}
+
+/** One answer: as a button on a phone, as a plate anywhere else. */
+export function Tile({ n, text, state, onPick, pressed, children }: {
+  n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
+}) {
+  const { name, symbol } = TILES[n]!;
+  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{children}</>;
+  const look = `tile ${name} ${state ?? ""}`;
+  const order = { "--n": n };
+  return onPick
+    ? <button type="button" class={look} style={order} aria-pressed={pressed} onClick={onPick}>{inside}</button>
+    : <div class={look} style={order}>{inside}</div>;
+}
+
+export function QR({ text, label }: { text: string; label: string }) {
+  const { d, size } = useMemo(() => {
+    const { data, size } = encode(text, { ecc: "M", border: 2 });
+    let d = "";
+    data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)));
+    return { d, size };
+  }, [text]);
+  return (
+    <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shape-rendering="crispEdges">
+      <rect width={size} height={size} fill="#fff" />
+      <path d={d} fill="#0a1033" />
+    </svg>
+  );
+}
+
+export const joinAddress = (code: string) => `${location.origin}/${code}`;
+export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
+
+export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => box.current?.showModal(), []);
+  return (
+    <dialog ref={box} aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <div class="dialog-in">
+        <button type="button" class="round dialog-close" aria-label={t.close} onClick={() => box.current?.close()}><Icon name="close" /></button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Asks before something that cannot be taken back. */
+export function Ask({ question, yes, onYes, onClose }: { question: string; yes: string; onYes: () => void; onClose: () => void }) {
+  return (
+    <Dialog onClose={onClose} label={question}>
+      <p class="ask">{question}</p>
+      <div class="row end">
+        <button type="button" class="btn quiet" onClick={onClose}>{t.cancel}</button>
+        <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** A message in the middle of the page, for when there is nothing else to show. */
+export function Notice({ title, children }: { title: string; children?: ComponentChildren }) {
+  return <main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main>;
+}
+
+export const Loading = () => <p class="loading" role="status">{t.loading}</p>;
+
+export function LinkLost({ link }: { link: LinkState }) {
+  return link === "lost" ? <p class="lost" role="status">{t.lost}</p> : null;
+}
+
+/** Runs `then` when the game reaches a new moment; not for the one it is in when the page opens. */
+export function useMoment(view: View | null, then: (view: View, before: View) => void) {
+  const before = useRef<View | null>(null);
+  useEffect(() => {
+    const last = before.current;
+    before.current = view;
+    if (view && last && (last.phase !== view.phase || last.index !== view.index)) then(view, last);
+  }, [view]);
+}
+
+/** Counts up to a number, so that points are seen to come in. */
+export function useCount(to: number, from: number, ms: number, delay = 0): number {
+  const [now, set] = useState(from);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || from === to) return set(to);
+    const start = performance.now() + delay;
+    let frame = requestAnimationFrame(function step(at) {
+      const part = Math.min(1, Math.max(0, (at - start) / ms));
+      set(Math.round(from + (to - from) * (1 - (1 - part) ** 3)));
+      if (part < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [to, from]);
+  return now;
+}

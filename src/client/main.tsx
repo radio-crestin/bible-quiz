@@ -1,0 +1,48 @@
+import "@fontsource-variable/baloo-2";
+import "./styles/base.css";
+import "./styles/game.css";
+import "./styles/panel.css";
+import { render } from "preact";
+import { useEffect } from "preact/hooks";
+import { loadMe } from "./api";
+import { Consent, Login } from "./pages/account";
+import { Editor } from "./pages/editor";
+import { Home } from "./pages/home";
+import { Host } from "./pages/host";
+import { Panel } from "./pages/panel";
+import { Play } from "./pages/play";
+import { BigScreen } from "./pages/screen";
+import { path } from "./route";
+import { play } from "./sound";
+import { useStore } from "./store";
+import { Notice } from "./ui";
+import { offerTools } from "./webmcp";
+import { lang, t } from "./words";
+
+/** Each page, and whether it stands on the game's stage or on the panel's light desk. */
+const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] = [
+  [/^\/$/, () => <Home />, "stage"],
+  [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
+  [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
+  [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
+  [/^\/login$/, () => <Login />, "stage"],
+  [/^\/consent$/, () => <Consent />, "stage"],
+  [/^\/panel$/, () => <Panel />, "desk"],
+  [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
+];
+
+function App() {
+  const here = useStore(path);
+  useStore(lang);
+  const page = PAGES.find(([pattern]) => pattern.test(here));
+  const look = page?.[2] ?? "stage";
+  useEffect(() => void (document.body.className = look), [look]);
+  if (!page) return <Notice title={t.errMissing}><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  return page[1](here.match(page[0])![1] ?? "");
+}
+
+document.addEventListener("click", (e) => (e.target as Element).closest?.("button:not(:disabled), a, summary, select") && play.tap());
+render(<App />, document.getElementById("app")!);
+void loadMe();
+// Players and the projector have no use for the panel's tools.
+if (!/^\/(\d|screen)/.test(path.value)) offerTools().catch(console.error);

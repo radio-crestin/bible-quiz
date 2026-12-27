@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { View } from "../../shared/protocol";
+import type { Text } from "../../shared/text";
+import { call } from "../api";
+import { Avatar, TILES, Shape } from "../art";
+import { useAwake, useLeft, useLive } from "../live";
+import { play } from "../sound";
+import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
+import { behind, num, place, streak, t } from "../words";
+
+const PODIUM_MS = 6500; // the big screen says first who won
+
+/** The phone: what one player sees. */
+export function Play({ code }: { code: string }) {
+  const game = useLive(code, "player");
+  const { view, link } = game;
+  const [title, setTitle] = useState<Text | null>(null);
+  const [missing, setMissing] = useState(false);
+  useAwake();
+  useEffect(() => {
+    // The socket says it too, but only this can tell a wrong code from a game that has ended.
+    call<{ title: Text }>("GET", `/api/games/${code}`).then((g) => setTitle(g.title), (e) => e.fault === "missing" && setMissing(true));
+  }, [code]);
+
+  useMoment(view, (now) => {
+    if (!now.me) return;
+    if (now.phase === "open") play.open();
+    if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
+  });
+
+  if (link === "gone") return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
+  if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
+  if (!view) return <main class="play"><Loading /></main>;
+
+  const { me, slide } = view;
+  const result = me?.result;
+  const closed = view.phase === "reveal" || view.phase === "board";
+  const mood = closed && result ? (result.right ? "good" : "bad") : "";
+  return (
+    <div class={`play ${mood}`}>
+      <header class="play-top">
+        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">Bible Quiz</strong>}
+        <LanguageButton /><SoundButton />
+      </header>
+      <LinkLost link={link} />
+      {!me ? <NameForm title={title ?? view.title} refused={game.refused} live={link === "live"} onJoin={(name) => game.say({ t: "join", name })} />
+        : view.phase === "lobby" || (closed && !result) ? (
+          <main class="play-mid">
+            <div class="bob big-avatar"><Avatar id={me.id} /></div>
+            <h1>{t.youAreIn}</h1>
+            <p>{t.seeYourName}</p>
+          </main>
+        )
+        : view.phase === "podium" ? <Final view={view} me={me} />
+        : slide?.type === "info" ? (
+          <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
+        )
+        : view.phase === "ready" ? <Ready view={view} />
+        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => game.say({ t: "answer", index: view.index, choice })} />
+        : <Outcome view={view} me={me} result={result!} />}
+    </div>
+  );
+}
+
+function NameForm({ title, refused, live, onJoin }: { title: Text; refused: string | null; live: boolean; onJoin: (name: string) => void }) {
+  const [name, setName] = useState("");
+  const words = refused === "taken" ? t.refusedTaken : refused === "full" ? t.refusedFull : refused ? t.refusedName : "";
+  return (
+    <main class="play-mid">
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), onJoin(name))}>
+        <p class="tag"><Words of={title} /></p>
+        <label for="name"><h1>{t.yourName}</h1></label>
+        <input id="name" class="name-input" value={name} maxLength={20} autoComplete="nickname" autoCapitalize="words" enterKeyHint="go" autoFocus required aria-invalid={Boolean(words)} aria-describedby="name-error" onInput={(e) => setName(e.currentTarget.value)} />
+        <button type="submit" class="btn emerald big" disabled={!live || !name.trim()}>{t.letsGo}</button>
+        <p id="name-error" class="error" role="alert">{words}</p>
+      </form>
+    </main>
+  );
+}
+
+function Ready({ view }: { view: View }) {
+  const slide = view.slide!;
+  const left = useLeft(view.opensAt, 200);
+  return (
+    <main class="play-mid">
+      {slide.text ? <div class={`card question pop ${sizeOf(slide.text, [40, 80, 130, 180])}`}><h1><Words of={slide.text} /></h1></div>
+        : <><div class="big-icon"><Icon name="ear" /></div><h1>{t.listen}</h1></>}
+      <p class="soon">{slide.points === "double" ? t.double : t.getReady}</p>
+      {view.opensAt > 0 && <div class="fill" style={{ "--part": 1 - left / (view.opensAt - view.since) }} />}
+    </main>
+  );
+}
+
+function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswer: (choice: number[]) => void }) {
+  const slide = view.slide!;
+  const soon = useLeft(view.opensAt, 40);
+  const left = useLeft(view.closesAt, 100);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [said, setSaid] = useState<number[] | null>(null);
+  // Sent, but the line fell before the server had it: the player may answer again.
+  useEffect(() => void (!live && setSaid(null)), [live]);
+  const mine = view.me!.choice ?? said;
+  const give = (choice: number[]) => {
+    if (!live || mine || !choice.length) return;
+    setSaid(choice);
+    onAnswer(choice);
+    play.lock();
+    navigator.vibrate?.(30);
+  };
+  if (soon > 0) return <main class="play-mid"><p class="soon">{t.getReady}</p></main>;
+  if (mine)
+    return (
+      <main class="play-mid">
+        <div class="mine pop">{mine.map((n) => <span key={n} class={`chip ${TILES[n]!.name}`}><Shape name={TILES[n]!.symbol} /></span>)}</div>
+        <h1>{t.sent}</h1>
+        <p>{t.waitOthers}</p>
+        <TimeLeft view={view} left={left} />
+      </main>
+    );
+  return (
+    <main class="play-question">
+      {slide.text ? <div class={`card question ${sizeOf(slide.text, [40, 80, 130, 180])}`}><h1><Words of={slide.text} /></h1></div> : <p class="soon"><Icon name="ear" /> {t.readAloud}</p>}
+      <TimeLeft view={view} left={left} />
+      {slide.many && <p class="many">{t.pickAll}</p>}
+      <div class={`tiles of-${slide.options!.length}`}>
+        {slide.options!.map((o, n) => (
+          <Tile key={n} n={n} text={o} pressed={slide.many ? chosen.includes(n) : undefined} state={chosen.includes(n) ? "mine" : undefined}
+            onPick={() => (slide.many ? setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]) : give([n]))} />
+        ))}
+      </div>
+      {slide.many && <button type="button" class="btn gold big" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button>}
+    </main>
+  );
+}
+
+const TimeLeft = ({ view, left }: { view: View; left: number }) => (
+  <div class={`time ${left < 5000 ? "hurry" : ""}`} role="timer">
+    <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
+    <strong>{Math.ceil(left / 1000)}</strong>
+  </div>
+);
+
+function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
+  const slide = view.slide;
+  const gained = useCount(result.points, 0, 900, 250);
+  return (
+    <main class="play-mid outcome">
+      <div class="verdict pop"><Icon name={result.right ? "check" : "close"} /></div>
+      <h1>{result.right ? t.right : result.answered ? t.wrong : t.late}</h1>
+      {result.right && result.points > 0 && <p class="gained">+{num(gained)}</p>}
+      {result.streak > 1 && <p class="streak"><Shape name="flame" />{streak(result.streak)}</p>}
+      {!result.right && slide?.correct && (
+        <div class="card answer">
+          <span>{t.rightAnswer}</span>
+          {slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}
+        </div>
+      )}
+      {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
+      {slide?.points !== "none" && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+    </main>
+  );
+}
+
+function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
+  const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
+  const was = useRef(waiting);
+  useEffect(() => {
+    if (was.current && !waiting) me.rank <= 3 ? play.win() : play.right();
+    was.current = waiting;
+  }, [waiting]);
+  if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
+  return (
+    <main class="play-mid">
+      <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>
+      <h1>{t.wellPlayed}</h1>
+      <p class="gained">{num(me.score)} {t.points}</p>
+      <a class="btn sapphire" href="/">{t.home}</a>
+    </main>
+  );
+}

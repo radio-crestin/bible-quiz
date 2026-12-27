@@ -1,0 +1,172 @@
+import { useEffect, useState } from "preact/hooks";
+import type { View } from "../../shared/protocol";
+import { startGame, wordsOf } from "../api";
+import { Avatar } from "../art";
+import { passOf, useAwake, useLeft, useLive } from "../live";
+import { openProjector } from "../projector";
+import { go } from "../route";
+import { Ask, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { counted, num, t, unit } from "../words";
+
+export const nextWords = (next: NonNullable<View["next"]>) =>
+  ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
+
+/** The host's own screen: opens the projector and moves the game on. */
+export function Host({ code }: { code: string }) {
+  const game = useLive(code, "host");
+  const { view, link } = game;
+  const [ending, setEnding] = useState(false);
+  const [failed, setFailed] = useState("");
+  useAwake();
+  const quizId = passOf(code, "host")?.quizId;
+
+  // The same keys as a presentation, whatever was pressed last.
+  useEffect(() => {
+    if (!view?.next) return;
+    const press = (e: KeyboardEvent) => {
+      if (!isNext(e) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      game.say({ t: "next", phase: view.phase, index: view.index });
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [view]);
+
+  if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  if (link === "gone") return <Notice title={t.goneTitle}><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  if (!view) return <><TopBar account={false} /><Loading /></>;
+
+  const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
+  return (
+    <div class="host">
+      <TopBar account={false}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <LinkLost link={link} />
+      <main class="host-main">
+        <section class="host-now">
+          {view.phase === "lobby" ? <Steps view={view} code={code} />
+            : view.phase === "podium" ? (
+              <div class="card host-card">
+                <p class="tag">{t.podiumNow}</p>
+                <ol class="host-top">{view.top!.map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
+                <div class="row">
+                  <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+                  <button type="button" class="btn quiet" onClick={() => go("/")}>{t.pickAnother}</button>
+                </div>
+              </div>
+            )
+            : <Now view={view} />}
+          {view.next && (
+            <div class="host-next">
+              <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : "emerald"}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
+                {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+              </button>
+            </div>
+          )}
+        </section>
+        <aside class="host-side">
+          {view.phase !== "lobby" && <ScreenButton view={view} code={code} />}
+          <div class="card people">
+            <h2>{counted(view.players, "player")}</h2>
+            {!view.players && <p>{t.noPlayers}</p>}
+            <ul>
+              {view.names!.map((p) => (
+                <li key={p.id} class={p.here ? "" : "away"}>
+                  <Avatar id={p.id} /><span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                  {view.phase !== "lobby" && <b>{num(p.score)}</b>}
+                  <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => game.say({ t: "kick", id: p.id })}><Icon name="close" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {view.phase === "podium" || view.phase === "lobby"
+            ? <button type="button" class="btn quiet" onClick={() => (game.say({ t: "end" }), go("/"))}>{t.leave}</button>
+            : <button type="button" class="btn quiet" onClick={() => setEnding(true)}>{t.end}</button>}
+          {failed && <p class="error" role="alert">{failed}</p>}
+          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
+        </aside>
+      </main>
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
+    </div>
+  );
+}
+
+export const isNext = (e: KeyboardEvent) =>
+  !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
+
+function Steps({ view, code }: { view: View; code: string }) {
+  return (
+    <ol class="steps">
+      <li class={`card ${view.screens ? "done" : ""}`}>
+        <h2>{view.screens ? t.screenOpen : t.openScreen}</h2>
+        <p>{t.openScreenHint}</p>
+        <ScreenButton view={view} code={code} />
+      </li>
+      <li class={`card ${view.players ? "done" : ""}`}>
+        <h2>{t.peopleJoin}</h2>
+        <p>{t.peopleJoinHint}</p>
+        <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
+        <CopyLink text={joinAddress(code)} />
+      </li>
+      <li class="card">
+        <h2>{t.startWhenReady}</h2>
+        <p>{counted(view.players, "player")} · {counted(view.total, "question")}</p>
+      </li>
+    </ol>
+  );
+}
+
+export function CopyLink({ text, label = t.copyLink }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return <button type="button" class="btn small quiet" onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true), () => {})}><Icon name={done ? "check" : "copy"} />{done ? t.copied : label}</button>;
+}
+
+function ScreenButton({ view, code }: { view: View; code: string }) {
+  const [blocked, setBlocked] = useState(false);
+  return (
+    <>
+      <button type="button" class={`btn ${view.screens ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
+        <Icon name="screen" />{view.screens ? t.openAnother : t.openScreen}
+      </button>
+      {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
+    </>
+  );
+}
+
+/** What everyone sees now, with the right answer marked for the host alone. */
+function Now({ view }: { view: View }) {
+  const { slide, phase } = view;
+  const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
+  if (!slide) return null;
+  const aloud = slide.type === "question" && !view.opensAt && phase === "ready";
+  return (
+    <div class="card host-card">
+      <div class="host-line">
+        <span class="tag">{view.index + 1} / {view.total}</span>
+        {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
+        {(phase === "open" || phase === "reveal") && <span class="tag">{view.answered} / {view.players} {unit(view.players, "answer")}</span>}
+        {phase === "board" && <span class="tag">{t.boardNow}</span>}
+        {slide.points === "double" && <span class="tag">{t.double}</span>}
+      </div>
+      {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
+      <h1><Words of={slide.text!} /></h1>
+      {slide.body && <p class="body"><Words of={slide.body} /></p>}
+      {slide.options && (
+        <div class="tiles small-tiles">
+          {slide.options.map((o, n) => (
+            <Tile key={n} n={n} text={o} state={slide.correct!.includes(n) ? "right" : "dim"}>
+              {slide.counts && <b class="tile-count">{slide.counts[n]}</b>}
+              {slide.correct!.includes(n) && <span class="tick"><Icon name="check" /></span>}
+            </Tile>
+          ))}
+        </div>
+      )}
+      {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Words of={slide.reference} /></p>}
+      {phase === "ready" && !aloud && <p class="fine">{t.opensAlone}</p>}
+    </div>
+  );
+}

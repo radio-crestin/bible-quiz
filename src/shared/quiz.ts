@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { FORMAT, LIMITS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
-
-export const FORMAT = "bible-quiz/1";
-export const LIMITS = { slides: 100, options: 4, title: 80, question: 240, option: 90, body: 600, bytes: 250_000 };
 
 const line = (max: number) => z.string().trim().max(max);
 
@@ -53,3 +51,4 @@ export type Quiz = z.output<typeof quizSchema>;
 export type Slide = Quiz["slides"][number];
 export type Question = Extract<Slide, { type: "question" }>;
 export type { Lang, Text } from "./text";
+export { FORMAT, LIMITS };

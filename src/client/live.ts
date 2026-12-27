@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { CLOSED, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
+
+export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
+const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
+const BEAT_MS = 10_000;
+
+/** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
+interface Pass { id?: string; token: string; quizId?: string }
+const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
+export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
+export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
+export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+
+/** The server's clock: every screen counts by it, whatever this device thinks the time is. */
+let offset = 0;
+export const serverNow = () => Date.now() + offset;
+
+export interface Live {
+  view: View | null;
+  link: Link;
+  refused: Refusal | null;
+  say(message: ToServer): void;
+  retry(): void;
+}
+
+export function useLive(code: string, role: Role): Live {
+  const [view, setView] = useState<View | null>(null);
+  const [link, setLink] = useState<Link>("joining");
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const [round, setRound] = useState(0);
+  const socket = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    let over = false;
+    let tries = 0;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    let beat: ReturnType<typeof setInterval> | undefined;
+    let heard = 0;
+    let best = Infinity;
+    const as = role === "player" ? "player" : "host";
+
+    const open = () => {
+      clearTimeout(again);
+      const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/games/${code}/ws`);
+      socket.current = ws;
+      const tell = (m: ToServer) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+      ws.onopen = () => {
+        heard = Date.now();
+        best = Infinity;
+        const pass = passOf(code, as);
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token });
+        for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
+        beat = setInterval(() => {
+          if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
+          if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+        }, BEAT_MS);
+      };
+      ws.onmessage = ({ data }) => {
+        heard = Date.now();
+        if (data === "pong") return;
+        const m = JSON.parse(data) as ToClient;
+        if (m.t === "clock") {
+          // The quickest answer tells the time best.
+          const trip = Date.now() - m.c;
+          if (trip < best) [best, offset] = [trip, m.s - (m.c + trip / 2)];
+        } else if (m.t === "view") {
+          if (best === Infinity) offset = m.now - Date.now();
+          tries = 0;
+          setView(m);
+          setLink("live");
+        } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
+        else if (m.t === "joined") {
+          keepPass(code, "player", { id: m.id, token: m.token });
+          setRefused(null);
+        } else setRefused(m.why);
+      };
+      ws.onclose = ({ code: why }) => {
+        if (socket.current !== ws) return;
+        const last = FOR_GOOD[why];
+        if (!last) return lost(ws);
+        over = true;
+        clearInterval(beat);
+        if (last !== "elsewhere") dropPass(code, as);
+        setLink(last);
+      };
+    };
+    const lost = (ws: WebSocket) => {
+      if (over || socket.current !== ws) return;
+      socket.current = null;
+      clearInterval(beat);
+      ws.close();
+      setLink("lost");
+      again = setTimeout(open, Math.min(400 * 2 ** tries++, 5000) * (0.7 + Math.random() * 0.6));
+    };
+    // A phone that wakes up, or finds its network again, does not wait for the next try.
+    const wake = () => {
+      if (over || document.visibilityState === "hidden") return;
+      const ws = socket.current;
+      if (!ws) return open();
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const asked = Date.now();
+      ws.send("ping");
+      setTimeout(() => heard < asked && lost(ws), 2500);
+    };
+    open();
+    addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      over = true;
+      clearTimeout(again);
+      clearInterval(beat);
+      removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake);
+      const ws = socket.current;
+      socket.current = null;
+      ws?.close();
+    };
+  }, [code, role, round]);
+
+  return {
+    view, link, refused,
+    say: (m) => {
+      if (m.t === "join") setRefused(null);
+      if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
+    },
+    retry: () => {
+      setLink("joining");
+      setRound((n) => n + 1);
+    },
+  };
+}
+
+/** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
+export function useLeft(until: number, every = 100): number {
+  const [, draw] = useState(0);
+  const left = Math.max(0, until - serverNow());
+  useEffect(() => {
+    if (until <= serverNow()) return;
+    const timer = setInterval(() => {
+      draw((n) => n + 1);
+      if (until <= serverNow()) clearInterval(timer);
+    }, every);
+    return () => clearInterval(timer);
+  }, [until, every]);
+  return left;
+}
+
+/** Keeps the screen lit while a game is on, where the browser can. */
+export function useAwake() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let over = false;
+    const ask = async () => {
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      lock = (await navigator.wakeLock?.request("screen").catch(() => null)) ?? null;
+      if (over) void lock?.release();
+    };
+    void ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", ask);
+      void lock?.release();
+    };
+  }, []);
+}
