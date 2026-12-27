@@ -1,7 +1,7 @@
 import type { Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import { keepPass } from "./live";
+import { keepPass, passOf } from "./live";
 import { go } from "./route";
 import { store } from "./store";
 import { notRight, t } from "./words";
@@ -15,7 +15,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -49,6 +49,13 @@ export const quizzes = {
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
 };
+
+/** Another quiz in the same room: everyone in it stays. */
+export async function changeGame(code: string, quizId: string) {
+  const { token } = passOf(code, "host")!;
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
+  keepPass(code, "host", { token, quizId });
+}
 
 /** Opens a new room and takes this browser to its controls. */
 export async function startGame(quizId: string, { replace = false } = {}) {

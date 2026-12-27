@@ -167,7 +167,32 @@ describe.concurrent("a live game", () => {
     await noisy.until((s) => s.closed === 1008);
   }, 20_000);
 
-  test("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
+  test("another quiz, once one is over, keeps everyone in the room", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.player(code, "Rut")]);
+    const other = { ...quiz, title: t("Altul", "Another"), slides: [quiz.slides[1], { ...quiz.slides[0], text: t("Cine a fost Rut?", "Who was Ruth?") }] };
+    const { id } = (await ana.send("POST", "/api/quizzes", other)).body;
+    const change = async (person: Person, quizId: string, key = token) => (await person.send("PUT", `/api/games/${code}/quiz`, { quizId, token: key })).status;
+    host.next();
+    await phone.phase("open", 0);
+    expect(await change(ana, id)).toBe(409); // not in the middle of a game
+    host.say({ t: "end" });
+    await phone.phase("podium");
+    expect(await change(ana, id, "not-the-host")).toBe(403);
+    expect(await change(dan, id)).toBe(404); // ana's own, private quiz
+    expect(phone.view!.phase).toBe("podium");
+    expect(await change(ana, id)).toBe(204);
+    await Promise.all([host, screen, phone].map((s) => s.phase("lobby")));
+    expect(phone.view).toMatchObject({ title: other.title, players: 1, total: 2, questions: 1, me: { name: "Rut", score: 0 } });
+    host.next();
+    await phone.phase("info", 0);
+    host.next();
+    await screen.phase("ready", 1);
+    expect(screen.view!.slide!.text!.en).toBe("Who was Ruth?");
+  }, 30_000);
+
+  // By itself, so that its 650 connections don't slow the others down.
+  test.serial("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
     const { code, token } = await game(ana);
     const ioan = await Seat.player(code, "Ioan");
     ioan.leave();

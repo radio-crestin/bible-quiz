@@ -54,12 +54,15 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
+const toPlay = async (c: Context<App>, id: string) => {
+  const { quiz } = await (await quizzesFor(c)).toPlay(id);
+  if (quizProblems(quiz).length) throw new Refused("problems");
+  return quiz;
+};
 app.post("/api/games", async (c) => {
   const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
   if (!success) return c.json({ error: "slow" }, 429);
-  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
-  const { quiz } = await (await quizzesFor(c)).toPlay(quizId);
-  if (quizProblems(quiz).length) throw new Refused("problems");
+  const quiz = await toPlay(c, z.object({ quizId: z.string() }).parse(await body(c)).quizId);
   const token = newSecret();
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
@@ -70,6 +73,12 @@ app.post("/api/games", async (c) => {
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
   return game ? c.json(game) : c.json({ error: "missing" }, 404);
+});
+app.put(`${CODE}/quiz`, async (c) => {
+  const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
+  const quiz = await toPlay(c, quizId);
+  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz.title, playable(quiz));
+  return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
 

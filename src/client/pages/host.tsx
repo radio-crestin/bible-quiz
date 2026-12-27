@@ -1,11 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
 import type { View } from "../../shared/protocol";
-import { startGame, wordsOf } from "../api";
-import { Avatar } from "../art";
+import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
+import { Avatar, Window } from "../art";
 import { passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { go } from "../route";
-import { Ask, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, num, t, unit } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
@@ -17,6 +17,7 @@ export function Host({ code }: { code: string }) {
   const { view, link } = game;
   const [ending, setEnding] = useState(false);
   const [failed, setFailed] = useState("");
+  const [picking, setPicking] = useState(false);
   useAwake();
   const quizId = passOf(code, "host")?.quizId;
 
@@ -50,7 +51,7 @@ export function Host({ code }: { code: string }) {
                 <ol class="host-top">{view.top!.map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
                 <div class="row">
                   <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
-                  <button type="button" class="btn quiet" onClick={() => go("/")}>{t.pickAnother}</button>
+                  <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
                 </div>
               </div>
             )
@@ -86,12 +87,45 @@ export function Host({ code }: { code: string }) {
         </aside>
       </main>
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
+      {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
   );
 }
 
 export const isNext = (e: KeyboardEvent) =>
   !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
+
+/** Another quiz for the same people: their own ones first, then everyone's. */
+function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
+  const [list, setList] = useState<QuizCard[] | null>(null);
+  const [failed, setFailed] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    if (me.value === undefined) await loadMe();
+    const [mine, all] = await Promise.all([me.value ? quizzes.list("mine") : [], quizzes.list("public")]);
+    setList([...mine.filter((q) => !all.some((other) => other.id === q.id)), ...all]);
+  };
+  useEffect(() => void load().catch((e) => setFailed(wordsOf(e))), []);
+  const pick = async (id: string) => {
+    setBusy(true);
+    setFailed("");
+    await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
+  };
+  return (
+    <Dialog onClose={onClose} label={t.pickAnother}>
+      <h2>{t.pickAnother}</h2>
+      <p>{t.pickAnotherHint}</p>
+      {failed && <p class="error" role="alert">{failed}</p>}
+      {!list ? !failed && <Loading /> : (
+        <ul class="pick-list">
+          {list.map((q) => (
+            <li key={q.id}><button type="button" disabled={busy} onClick={() => pick(q.id)}><Window seed={q.id} wide /><span><strong><Words of={q.title} /></strong><small>{counted(q.questions, "question")}</small></span></button></li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}
 
 function Steps({ view, code }: { view: View; code: string }) {
   return (
@@ -109,7 +143,7 @@ function Steps({ view, code }: { view: View; code: string }) {
       </li>
       <li class="card">
         <h2>{t.startWhenReady}</h2>
-        <p>{counted(view.players, "player")} · {counted(view.total, "question")}</p>
+        <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
       </li>
     </ol>
   );

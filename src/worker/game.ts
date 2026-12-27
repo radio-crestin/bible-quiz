@@ -122,7 +122,9 @@ export class Game {
   }
 
   /** The same people, from the start. */
-  again(now: number) {
+  /** The same people, from the start: with these slides, or with another quiz's. */
+  again(now: number, other?: Pick<State, "title" | "slides">) {
+    if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null });
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0 });
@@ -161,7 +163,7 @@ export class Game {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
-      t: "view", role, code: s.code, title: s.title, phase: s.phase, index: s.index, total: s.slides.length,
+      t: "view", role, code: s.code, title: s.title, phase: s.phase, index: s.index, total: s.slides.length, questions: s.slides.filter((x) => x.type === "question").length,
       opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
       players: this.players.size, answered: this.answers.size,
       slide: this.slideFor(role), next: role === "player" ? null : this.nextStep,

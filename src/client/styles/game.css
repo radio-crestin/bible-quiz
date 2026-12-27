@@ -55,6 +55,7 @@
 .people { display: grid; gap: 10px; } .people ul { max-height: 420px; overflow: auto; display: grid; gap: 4px; }
 .people li { display: flex; align-items: center; gap: 10px; font-weight: 700; } .people li > span:nth-child(2) { flex: 1; min-width: 0; } .people li.away { opacity: .55; }
 .people .round { background: #e6eafc; color: var(--text); } .people .round:hover { background: var(--ruby); color: #fff; }
+.pick-list { display: grid; gap: 8px; margin-top: 12px; } .pick-list button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px; border-radius: 14px; text-align: left; } .pick-list button:hover:not(:disabled) { background: #e6eafc; } .pick-list .window { width: 84px; height: 54px; flex: none; border-radius: 10px; border: 3px solid var(--ink); } .pick-list strong { display: block; font-weight: 800; line-height: 1.15; } .pick-list small { color: var(--soft); }
 .host-top { display: grid; gap: 8px; } .host-top li { display: flex; gap: 12px; align-items: center; font-size: 1.3rem; } .host-top strong { flex: 1; }
 @media (max-width: 620px) { .small-tiles { grid-template-columns: 1fr; gap: 14px; } .steps li { padding-left: 68px; } .steps li::before { left: 14px; } }
 @media (min-width: 900px) { .host-next::before { display: none; } .host-main { grid-template-columns: 1fr 330px; } }

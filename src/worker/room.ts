@@ -53,6 +53,18 @@ export class GameRoom extends DurableObject<Env> {
     return true;
   }
 
+  /** Another quiz for the people already here, once this one is over. */
+  async change(token: unknown, title: Text, slides: Slide[]): Promise<"missing" | "host" | "playing" | null> {
+    if (!this.game) return "missing";
+    if (!matches(token, this.hostHash)) return "host";
+    if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
+    const now = Date.now();
+    this.game.again(now, { title, slides });
+    this.ctx.storage.kv.put("slides", slides);
+    this.changed(now);
+    return null;
+  }
+
   async peek(): Promise<{ title: Text } | null> {
     return this.game && { title: this.game.state.title };
   }

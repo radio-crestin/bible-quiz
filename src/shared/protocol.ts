@@ -29,7 +29,8 @@ export interface View {
   title: Text;
   phase: Phase;
   index: number; // the slide's number from 0, -1 in the lobby
-  total: number;
+  total: number; // slides
+  questions: number; // and how many of them are questions
   opensAt: number; // server time, ms
   closesAt: number;
   since: number; // when this phase began

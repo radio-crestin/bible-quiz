@@ -55,7 +55,7 @@ export class Quizzes {
     const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
     const query = this.db.prepare(
       `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description, data -> '$.source' AS source
-       FROM quiz WHERE ${where} ORDER BY position, updated_at DESC LIMIT 500`,
+       FROM quiz WHERE ${where} ORDER BY ${mine ? "owner_id IS NULL, " : ""}position, updated_at DESC LIMIT 500`,
     );
     const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<
       Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string; source: string | null }
