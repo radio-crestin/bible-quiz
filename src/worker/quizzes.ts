@@ -1,0 +1,128 @@
+import { quizProblems } from "../shared/check";
+import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import type { Text } from "../shared/text";
+import type { Viewer } from "./auth";
+
+const PER_PERSON = 200;
+
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429 } as const;
+
+/** Something the person can understand and act on; the panel has words for each. */
+export class Refused extends Error {
+  readonly status: (typeof STATUS)[Fault];
+  constructor(readonly fault: Fault, readonly detail?: string) {
+    super(detail ? `${fault}: ${detail}` : fault);
+    this.status = STATUS[fault];
+  }
+}
+
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number }
+export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
+
+interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
+
+/** The ready quizzes belong to nobody: the site's owner looks after them. */
+const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
+  viewer !== null && (row.owner_id === viewer.id || (row.owner_id === null && viewer.owner));
+
+export function parseQuiz(input: unknown): Quiz {
+  const parsed = quizSchema.safeParse(input);
+  if (!parsed.success) {
+    const { path, message } = parsed.error.issues[0]!;
+    throw new Refused("invalid", `${path.join(".") || "quiz"}: ${message}`);
+  }
+  if (JSON.stringify(parsed.data).length > LIMITS.bytes) throw new Refused("invalid", "quiz: too large");
+  return parsed.data;
+}
+
+const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
+const need = (viewer: Viewer | null): Viewer => {
+  if (!viewer) throw new Refused("signin");
+  return viewer;
+};
+const full = (row: Row, viewer: Viewer | null): QuizFull => {
+  const quiz = JSON.parse(row.data) as Quiz;
+  return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
+};
+
+export class Quizzes {
+  constructor(private readonly db: D1Database, private readonly viewer: Viewer | null) {}
+
+  async list(which: "public" | "mine"): Promise<QuizCard[]> {
+    const mine = which === "mine" ? need(this.viewer) : null;
+    const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
+    const query = this.db.prepare(
+      `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description
+       FROM quiz WHERE ${where} ORDER BY position, updated_at DESC LIMIT 500`,
+    );
+    const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<
+      Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string }
+    >();
+    return results.map((r) => ({
+      id: r.id, title: JSON.parse(r.title), description: JSON.parse(r.description), questions: r.questions,
+      public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
+    }));
+  }
+
+  async get(id: string): Promise<QuizFull> {
+    return full(await this.readable(id), this.viewer);
+  }
+
+  async create(input: unknown): Promise<QuizFull> {
+    const viewer = need(this.viewer);
+    const quiz = parseQuiz(input);
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    // Counted in the same statement, so that many at once cannot pass the limit.
+    const { meta } = await this.db
+      .prepare(
+        `INSERT INTO quiz (id, owner_id, public, version, questions, data, created_at, updated_at)
+         SELECT ?1, ?2, 0, 1, ?3, ?4, ?5, ?5 WHERE (SELECT count(*) FROM quiz WHERE owner_id = ?2) < ${PER_PERSON}`,
+      )
+      .bind(id, viewer.id, count(quiz), JSON.stringify(quiz), now)
+      .run();
+    if (!meta.changes) throw new Refused("full");
+    return this.get(id);
+  }
+
+  /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
+  async update(id: string, version: number, input: unknown): Promise<QuizFull> {
+    const row = await this.writable(id);
+    const quiz = parseQuiz(input);
+    if (row.public && quizProblems(quiz).length) throw new Refused("problems");
+    const { meta } = await this.db
+      .prepare("UPDATE quiz SET data = ?, questions = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?")
+      .bind(JSON.stringify(quiz), count(quiz), Date.now(), id, version)
+      .run();
+    if (!meta.changes) throw new Refused("changed");
+    return this.get(id);
+  }
+
+  async publish(id: string, on: boolean): Promise<QuizFull> {
+    const row = await this.writable(id);
+    if (!this.viewer!.owner) throw new Refused("owner");
+    if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
+    await this.db.prepare("UPDATE quiz SET public = ? WHERE id = ?").bind(on ? 1 : 0, id).run();
+    return this.get(id);
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.writable(id);
+    await this.db.prepare("DELETE FROM quiz WHERE id = ?").bind(id).run();
+  }
+
+  private async readable(id: string): Promise<Row> {
+    const row = await this.db.prepare("SELECT id, owner_id, public, version, data FROM quiz WHERE id = ?").bind(id).first<Row>();
+    // Another person's private quiz looks exactly like one that does not exist.
+    if (!row || (!row.public && !owns(this.viewer, row))) throw new Refused("missing");
+    return row;
+  }
+
+  private async writable(id: string): Promise<Row> {
+    need(this.viewer);
+    const row = await this.readable(id);
+    if (!owns(this.viewer, row)) throw new Refused("missing");
+    return row;
+  }
+}

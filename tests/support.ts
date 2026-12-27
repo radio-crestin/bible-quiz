@@ -1,0 +1,106 @@
+import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
+
+/** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
+export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
+
+/** Someone at a browser: their cookies, and the site's own origin on every request. */
+export class Person {
+  private cookies = new Map<string, string>();
+  /** An address of their own: sign-up is limited per address. (Cloudflare sets this header itself: a visitor cannot.) */
+  private readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
+
+  async send(method: string, path: string, body?: unknown): Promise<{ status: number; body: any; location: string | null }> {
+    const headers: Record<string, string> = { origin: SITE, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const response = await fetch(SITE + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
+    for (const line of response.headers.getSetCookie()) {
+      const [name, ...value] = line.split(";")[0]!.split("=");
+      this.cookies.set(name!, value.join("="));
+    }
+    const text = await response.text();
+    return { status: response.status, location: response.headers.get("location"), body: text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
+  }
+
+  static async signedUp(name: string): Promise<Person> {
+    const person = new Person();
+    const { status, body } = await person.send("POST", "/api/auth/sign-up/email", { name, email: `${name}-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" });
+    if (status !== 200) throw new Error(`sign-up: ${status} ${JSON.stringify(body)}`);
+    return person;
+  }
+}
+
+/** One socket in a game. `heard` keeps every message exactly as it came. */
+export class Seat {
+  readonly heard: string[] = [];
+  view: View | null = null;
+  joined: { id: string; token: string } | null = null;
+  closed: number | null = null;
+  private waiting: (() => void)[] = [];
+
+  private constructor(private readonly ws: WebSocket) {
+    ws.onmessage = ({ data }) => {
+      this.heard.push(String(data));
+      const m = JSON.parse(String(data)) as ToClient;
+      if (m.t === "view") this.view = m;
+      if (m.t === "joined") this.joined = m;
+      this.wake();
+    };
+    ws.onclose = ({ code }) => {
+      this.closed = code;
+      this.wake();
+    };
+  }
+
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">): Promise<Seat> {
+    const ws = new WebSocket(`${SITE.replace("http", "ws")}/api/games/${code}/ws`);
+    const seat = new Seat(ws);
+    await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
+    seat.say({ t: "hello", ...hello });
+    return seat;
+  }
+
+  static async player(code: string, name: string): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player" });
+    seat.say({ t: "join", name });
+    await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
+    return seat;
+  }
+
+  say(m: ToServer) {
+    this.ws.send(JSON.stringify(m));
+  }
+
+  /** The host's button, as pressed on what they see now. */
+  next() {
+    this.say({ t: "next", phase: this.view!.phase, index: this.view!.index });
+  }
+
+  answer(...choice: number[]) {
+    this.say({ t: "answer", index: this.view!.index, choice });
+  }
+
+  async until(done: (seat: Seat) => boolean, ms = 8000): Promise<void> {
+    const end = Date.now() + ms;
+    while (!done(this)) {
+      if (Date.now() > end) throw new Error(`waited ${ms} ms for ${done}; last: ${this.heard.at(-1)}; closed: ${this.closed}`);
+      await new Promise<void>((ok) => {
+        const timer = setTimeout(ok, end - Date.now() + 1);
+        this.waiting.push(() => (clearTimeout(timer), ok()));
+      });
+    }
+  }
+
+  phase(phase: View["phase"], index?: number) {
+    return this.until((s) => s.view?.phase === phase && (index === undefined || s.view.index === index));
+  }
+
+  leave() {
+    this.ws.close();
+  }
+
+  private wake() {
+    for (const go of this.waiting.splice(0)) go();
+  }
+}
+
+export type { Role };
