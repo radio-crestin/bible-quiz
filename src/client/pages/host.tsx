@@ -1,12 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import type { View } from "../../shared/protocol";
+import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
 import { passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { go } from "../route";
 import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
-import { counted, num, t, unit } from "../words";
+import { counted, lang, num, t, unit } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
   ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
@@ -106,7 +107,7 @@ function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
     setList([...mine.filter((q) => !all.some((other) => other.id === q.id)), ...all]);
   };
   useEffect(() => void load().catch((e) => setFailed(wordsOf(e))), []);
-  const pick = async (id: string) => {
+  const choose = async (id: string) => {
     setBusy(true);
     setFailed("");
     await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
@@ -119,7 +120,7 @@ function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
       {!list ? !failed && <Loading /> : (
         <ul class="pick-list">
           {list.map((q) => (
-            <li key={q.id}><button type="button" disabled={busy} onClick={() => pick(q.id)}><Window seed={q.id} wide /><span><strong><Words of={q.title} /></strong><small>{counted(q.questions, "question")}</small></span></button></li>
+            <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
           ))}
         </ul>
       )}
