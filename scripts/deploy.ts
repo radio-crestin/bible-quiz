@@ -1,42 +1,53 @@
 /**
- * Puts the site on Cloudflare: bun run deploy. The first time it also makes the database and the sign-in secret.
- * Needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID with more than one account).
+ * Puts the site on Cloudflare: bun run deploy. Needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID with more than one account).
+ * The first time it also makes the database and the sign-in secret, and wants the site's address: --domain quiz.example.org (a domain in the same account).
+ * --built: dist/ is already here, made on another machine by `bun run build`.
  */
 import { randomBytes } from "node:crypto";
+import { wrangler } from "./wrangler";
 
-const env = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" };
 const NAME = "bible-quiz";
+const domain = Bun.argv.includes("--domain") ? Bun.argv[Bun.argv.indexOf("--domain") + 1] : undefined;
+if (domain !== undefined && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("--domain quiz.example.org");
 
-async function run(cmd: string[], options: { input?: string; quiet?: boolean } = {}): Promise<{ ok: boolean; out: string }> {
-  const p = Bun.spawn(["bunx", ...cmd], {
-    env, stdin: options.input === undefined ? "ignore" : new Blob([options.input]), stdout: options.quiet ? "pipe" : "inherit", stderr: options.quiet ? "pipe" : "inherit",
-  });
-  const out = options.quiet ? await new Response(p.stdout).text() : "";
-  return { ok: (await p.exited) === 0, out };
-}
-const must = async (what: string, ...args: Parameters<typeof run>) => {
+const must = async (what: string, ...args: Parameters<typeof wrangler>) => {
   console.log(`\n→ ${what}`);
-  const result = await run(...args);
-  if (!result.ok) throw new Error(`${what}: failed`);
-  return result.out;
+  const { ok, out } = await wrangler(...args);
+  if (!ok) throw new Error(`${what}: failed\n${out}`);
+  return out;
 };
 
+/** Wrangler, run by a script, takes an address from whatever has it now. So: only a free one, or this site's own. */
+async function isFree(name: string): Promise<boolean> {
+  const answers = await Promise.all(["A", "AAAA", "CNAME"].map(async (type) => {
+    const answer = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=${type}`, { headers: { accept: "application/dns-json" } });
+    return ((await answer.json()) as { Status: number }).Status;
+  }));
+  if (answers.every((status) => status === 3)) return true; // no such name
+  const tools = await fetch(`https://${name}/api/tools`).then((r) => r.json() as Promise<{ name: string }[]>).catch(() => []);
+  if (Array.isArray(tools) && tools.some((tool) => tool.name === "list_quizzes")) return false; // already this site
+  throw new Error(`${name} is already used by something else. Nothing was changed.`);
+}
+const claim = domain && (await isFree(domain)) ? ["--domain", domain] : [];
+
+const { ok: online, out: said } = await wrangler(["secret", "list"], { quiet: true });
+if (!online && !said.includes("10007")) throw new Error(said); // 10007: there is no such Worker yet
+if (!online && !domain) throw new Error("The first time, say the site's address: bun run deploy --domain quiz.example.org");
+
 type Database = { name: string; uuid: string };
-const databases = async () => JSON.parse(await must("Looking for the database", ["wrangler", "d1", "list", "--json"], { quiet: true })) as Database[];
+const databases = async () => JSON.parse(await must("Looking for the database", ["d1", "list", "--json"], { quiet: true })) as Database[];
 let database = (await databases()).find((d) => d.name === NAME);
 if (!database) {
-  await must("Making the database", ["wrangler", "d1", "create", NAME], { quiet: true });
+  await must("Making the database", ["d1", "create", NAME], { quiet: true });
   database = (await databases()).find((d) => d.name === NAME)!;
 }
 const config = await Bun.file("wrangler.jsonc").text();
 if (!config.includes(database.uuid))
   await Bun.write("wrangler.jsonc", config.replace(/"database_name": "bible-quiz",( "database_id": "[^"]*",)?/, `"database_name": "bible-quiz", "database_id": "${database.uuid}",`));
 
-const secrets = await run(["wrangler", "secret", "list"], { quiet: true });
-if (!secrets.ok || !secrets.out.includes("BETTER_AUTH_SECRET"))
-  await must("Making the sign-in secret", ["wrangler", "secret", "put", "BETTER_AUTH_SECRET"], { input: randomBytes(32).toString("hex") });
+if (!online || !said.includes("BETTER_AUTH_SECRET")) await must("Making the sign-in secret", ["secret", "put", "BETTER_AUTH_SECRET"], { input: randomBytes(32).toString("hex") });
 
-await must("Building the pages", ["vite", "build"]);
-await must("Updating the database", ["wrangler", "d1", "migrations", "apply", "DB", "--remote"]);
-await must("Going online", ["wrangler", "deploy"]);
-console.log("\nThe first account made on the site is its owner: make yours now.");
+if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
+await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);
+await must("Going online", ["deploy", ...claim]);
+if (!online) console.log(`\nIt is at https://${domain}. Make your account there, then: bun run owner you@example.com`);

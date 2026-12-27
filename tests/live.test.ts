@@ -235,6 +235,13 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", `/api/quizzes/${id}`)).status).toBe(200);
   });
 
+  test("signing up makes nobody the site's owner, who alone fills the public list", async () => {
+    // Seen to fail on an empty database, where the first account used to become the owner.
+    for (const person of [ana, dan]) expect((await person.send("GET", "/api/me")).body.owner).toBe(false);
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    expect(await ana.send("PUT", `/api/quizzes/${id}/public`, true)).toMatchObject({ status: 403, body: { error: "owner" } });
+  });
+
   test("downloaded and imported back, a quiz is the same", async () => {
     const first = (await ana.send("POST", "/api/quizzes", quiz)).body;
     const again = (await dan.send("POST", "/api/quizzes", first.quiz)).body;

@@ -1,4 +1,4 @@
--- Facts about the site itself. 'owner': the first account's id.
+-- Facts about the site itself. 'owner': the id of the account `bun run owner` named.
 CREATE TABLE site (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);
 
 -- A quiz is one JSON document (src/shared/quiz.ts). owner_id is empty for the ready ones.

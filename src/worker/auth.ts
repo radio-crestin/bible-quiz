@@ -31,16 +31,6 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database" },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    databaseHooks: {
-      user: {
-        create: {
-          // The first account is the site's owner: the one who fills the public list.
-          after: async (user) => {
-            await env.DB.prepare("INSERT OR IGNORE INTO site (key, value) VALUES ('owner', ?)").bind(user.id).run();
-          },
-        },
-      },
-    },
     disabledPaths: ["/token"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
@@ -59,6 +49,7 @@ function create(env: Env, origin: string) {
 export interface Viewer {
   id: string;
   name: string;
+  /** The site's owner alone fills the public list. No account becomes it by itself: `bun run owner`. */
   owner: boolean;
 }
 

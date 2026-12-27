@@ -19,9 +19,9 @@ bun run test     # with `bun run dev` running (another address: TEST_URL=…)
 bunx wrangler login   # or set CLOUDFLARE_API_TOKEN
 bun run deploy
 ```
-The first time, this also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change. Then make your account at once: **the first account is the site's owner**, the only one who can put quizzes in the public list.
+The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change.
 
-Your own domain: Cloudflare dashboard → Workers → bible-quiz → Settings → Domains & Routes.
+Then make your account on the site, and say that it is yours: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
 
 ## Claude
 ```
