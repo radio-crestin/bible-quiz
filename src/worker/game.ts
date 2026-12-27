@@ -1,0 +1,250 @@
+import type { Slide } from "../shared/quiz";
+import type { Phase, Ranked, Result, Role, SlideView, View } from "../shared/protocol";
+import { pointsFor, sameChoice } from "../shared/score";
+import type { Text } from "../shared/text";
+
+export const READY_MS = 4000; // the question alone, before its options
+export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
+export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
+export const PODIUM_MS = 6500; // the projector's podium, before the phones say who won
+export const MAX_PLAYERS = 500;
+
+export interface State {
+  code: string;
+  title: Text;
+  slides: Slide[];
+  phase: Phase;
+  index: number;
+  opensAt: number;
+  closesAt: number;
+  since: number;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  secret: string; // a hash: lets the same phone back in
+  score: number;
+  streak: number;
+  rank: number;
+  before: number;
+  result: Result | null;
+}
+
+export interface Answer { choice: number[]; ms: number }
+
+/** One live game: its rules, with no socket, clock or storage of its own. */
+export class Game {
+  constructor(
+    readonly state: State,
+    readonly players = new Map<string, Player>(),
+    readonly answers = new Map<string, Answer>(),
+  ) {}
+
+  static create(code: string, title: Text, slides: Slide[], now: number): Game {
+    return new Game({ code, title, slides, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now });
+  }
+
+  get slide(): Slide | null {
+    return this.state.slides[this.state.index] ?? null;
+  }
+
+  /** When the game goes on by itself, or null while it waits for the host. */
+  get due(): number | null {
+    const { phase, opensAt, closesAt } = this.state;
+    if (phase === "ready") return opensAt || null;
+    return phase === "open" ? closesAt + GRACE_MS : null;
+  }
+
+  join(id: string, name: string, secret: string): Player | "name" | "taken" | "full" {
+    const clean = name.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
+    if (!clean || [...clean].length > 20) return "name";
+    if (this.players.size >= MAX_PLAYERS) return "full";
+    const same = (a: string) => a.toLocaleLowerCase("ro");
+    for (const p of this.players.values()) if (same(p.name) === same(clean)) return "taken";
+    const rank = this.players.size + 1;
+    const player: Player = { id, name: clean, secret, score: 0, streak: 0, rank, before: rank, result: null };
+    this.players.set(id, player);
+    this.rank();
+    return player;
+  }
+
+  /** The host's button. `phase` and `index` are what they saw: a second press in a hurry changes nothing. */
+  next(phase: Phase, index: number, now: number): boolean {
+    const s = this.state;
+    if (phase !== s.phase || index !== s.index) return false;
+    if (s.phase === "ready") this.open(now);
+    else if (s.phase === "open") this.close(now);
+    else if (s.phase === "reveal" && !this.last) this.go("board", now);
+    else if (s.phase === "podium") return false;
+    else this.show(s.index + 1, now);
+    return true;
+  }
+
+  /** Time passed: opens or closes the question when it is due. */
+  tick(now: number): boolean {
+    if (this.due === null || now < this.due) return false;
+    if (this.state.phase === "ready") this.open(now);
+    else this.close(now);
+    return true;
+  }
+
+  answer(id: string, index: number, choice: number[], now: number): boolean {
+    const { phase, opensAt, closesAt } = this.state;
+    const slide = this.slide;
+    if (phase !== "open" || index !== this.state.index || slide?.type !== "question") return false;
+    if (!this.players.has(id) || this.answers.has(id) || now < opensAt - 50 || now > closesAt + GRACE_MS) return false;
+    const unique = [...new Set(choice)].filter((n) => Number.isInteger(n) && n >= 0 && n < slide.options.length);
+    if (!unique.length || unique.length !== choice.length) return false;
+    this.answers.set(id, { choice: unique, ms: Math.max(0, now - opensAt) });
+    return true;
+  }
+
+  /** Everyone who is here has answered. */
+  allAnswered(here: ReadonlySet<string>): boolean {
+    if (this.state.phase !== "open" || !here.size) return false;
+    for (const id of here) if (this.players.has(id) && !this.answers.has(id)) return false;
+    return this.answers.size > 0;
+  }
+
+  /** Stops early: whoever leads now wins. */
+  finish(now: number) {
+    this.answers.clear();
+    this.go("podium", now);
+  }
+
+  /** The same people, from the start. */
+  again(now: number) {
+    this.answers.clear();
+    for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0 });
+    this.go("lobby", now);
+  }
+
+  remove(id: string): boolean {
+    this.answers.delete(id);
+    const gone = this.players.delete(id);
+    if (gone) this.rank();
+    return gone;
+  }
+
+  close(now: number) {
+    const slide = this.slide;
+    if (slide?.type !== "question") return;
+    const right = correct(slide);
+    for (const p of this.players.values()) {
+      const a = this.answers.get(p.id);
+      const hit = Boolean(a && sameChoice(a.choice, right));
+      const points = hit ? pointsFor(slide.points, a!.ms, slide.seconds) : 0;
+      p.score += points;
+      p.streak = hit ? p.streak + 1 : 0;
+      p.before = p.rank;
+      p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
+    }
+    const order = this.rank();
+    order.forEach((p, i) => {
+      const above = order.slice(0, i).findLast((o) => o.score > p.score);
+      if (above) p.result!.behind = { name: above.name, gap: above.score - p.score };
+    });
+    this.go("reveal", now);
+  }
+
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string): View {
+    const s = this.state;
+    const me = id ? this.players.get(id) : undefined;
+    const view: View = {
+      t: "view", role, code: s.code, title: s.title, phase: s.phase, index: s.index, total: s.slides.length,
+      opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
+      players: this.players.size, answered: this.answers.size,
+      slide: this.slideFor(role), next: role === "player" ? null : this.nextStep,
+    };
+    if (role !== "player") {
+      if (s.phase === "lobby" || role === "host")
+        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
+    }
+    const ranked = s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
+    if (ranked) view.top = this.order().slice(0, ranked).map(rankedOf);
+    if (me) {
+      const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null };
+    }
+    return view;
+  }
+
+  /** What the host's button does now. */
+  private get nextStep(): View["next"] {
+    const { phase } = this.state;
+    if (phase === "lobby") return "start";
+    if (phase === "ready") return "options";
+    if (phase === "open") return "close";
+    if (phase === "podium") return null;
+    if (this.last) return "podium";
+    return phase === "reveal" ? "board" : "slide";
+  }
+
+  private get last() {
+    return this.state.index >= this.state.slides.length - 1;
+  }
+
+  private slideFor(role: Role): SlideView | null {
+    const { phase } = this.state;
+    const slide = this.slide;
+    if (!slide || phase === "podium" || phase === "lobby") return null;
+    if (slide.type === "info") return { type: "info", text: slide.text, body: slide.body };
+    const closed = phase === "reveal" || phase === "board";
+    const host = role === "host";
+    const right = correct(slide);
+    const view: SlideView = {
+      type: "question", text: slide.showText || host ? slide.text : null,
+      seconds: slide.seconds, points: slide.points, many: right.length > 1,
+    };
+    if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
+    if (host || closed) {
+      view.correct = right;
+      view.reference = slide.reference;
+    }
+    if (closed && role !== "player") {
+      view.counts = slide.options.map(() => 0);
+      for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
+    }
+    return view;
+  }
+
+  private show(index: number, now: number) {
+    const slide = this.state.slides[index];
+    this.answers.clear();
+    if (!slide) return this.go("podium", now);
+    this.state.index = index;
+    this.state.closesAt = 0;
+    // A question read aloud waits for the host; one that is shown opens by itself.
+    this.state.opensAt = slide.type === "question" && slide.showText ? now + READY_MS : 0;
+    this.go(slide.type === "info" ? "info" : "ready", now);
+  }
+
+  private open(now: number) {
+    const slide = this.slide;
+    if (slide?.type !== "question") return;
+    this.state.opensAt = now + LEAD_MS;
+    this.state.closesAt = this.state.opensAt + slide.seconds * 1000;
+    this.go("open", now);
+  }
+
+  private go(phase: Phase, now: number) {
+    this.state.phase = phase;
+    this.state.since = now;
+  }
+
+  private order() {
+    return [...this.players.values()].sort((a, b) => a.rank - b.rank);
+  }
+
+  /** Same score, same rank order as before: nobody jumps without earning it. */
+  private rank() {
+    const order = [...this.players.values()].sort((a, b) => b.score - a.score || a.rank - b.rank);
+    order.forEach((p, i) => (p.rank = i + 1));
+    return order;
+  }
+}
+
+const correct = (q: Extract<Slide, { type: "question" }>) => q.options.flatMap((o, i) => (o.correct ? [i] : []));
+const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.result?.points ?? 0, before: p.before });

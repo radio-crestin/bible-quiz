@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+/** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
+
+export const FORMAT = "bible-quiz/1";
+export const LIMITS = { slides: 100, options: 4, title: 80, question: 240, option: 90, body: 600, bytes: 250_000 };
+
+const line = (max: number) => z.string().trim().max(max);
+
+/** Words in both languages. A plain string is taken as Romanian; an empty language falls back to the other one. */
+const text = (max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? { ro: v } : v),
+    z.strictObject({ ro: line(max).default(""), en: line(max).default("") }),
+  );
+const none = { ro: "", en: "" };
+
+const question = z.strictObject({
+  type: z.literal("question"),
+  text: text(LIMITS.question).describe("The question, in Romanian (ro) and English (en)"),
+  showText: z
+    .boolean()
+    .default(true)
+    .describe("false: the projector and the phones show only the options, and the host reads the question aloud"),
+  options: z
+    .array(z.strictObject({ text: text(LIMITS.option), correct: z.boolean().default(false) }))
+    .min(2)
+    .max(LIMITS.options)
+    .describe("2 to 4 options, at least one of them correct"),
+  seconds: z.number().int().min(5).max(240).default(20).describe("Time to answer, in seconds"),
+  points: z.enum(["normal", "double", "none"]).default("normal"),
+  reference: text(LIMITS.title).default(none).describe("The Bible verse of the answer, shown after the question closes"),
+});
+
+const info = z.strictObject({
+  type: z.literal("info"),
+  text: text(LIMITS.question).describe("The slide's title"),
+  body: text(LIMITS.body).default(none),
+});
+
+export const quizSchema = z.strictObject({
+  format: z.literal(FORMAT).default(FORMAT),
+  title: text(LIMITS.title),
+  description: text(LIMITS.question).default(none),
+  source: z
+    .strictObject({ name: line(120), url: z.union([z.url({ protocol: /^https?$/ }), z.literal("")]).default("") })
+    .optional()
+    .describe("Where the questions come from"),
+  slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),
+});
+
+export type Quiz = z.output<typeof quizSchema>;
+export type Slide = Quiz["slides"][number];
+export type Question = Extract<Slide, { type: "question" }>;
+export type { Lang, Text } from "./text";
