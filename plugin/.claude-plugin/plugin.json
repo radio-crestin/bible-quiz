@@ -1,0 +1,14 @@
+{
+  "name": "bible-quiz",
+  "version": "1.0.0",
+  "description": "Make, read and change live Bible quizzes in Romanian and English",
+  "keywords": ["bible", "quiz", "romanian", "church"],
+  "userConfig": {
+    "site": {
+      "type": "string",
+      "title": "Your Bible Quiz address",
+      "description": "Where your Bible Quiz site is, without a slash at the end: https://bible-quiz.example.workers.dev",
+      "required": true
+    }
+  }
+}
