@@ -118,7 +118,7 @@ export class GameRoom extends DurableObject<Env> {
       case "join": {
         if (seat.role !== "player" || seat.id || typeof m.name !== "string") return;
         const token = newSecret();
-        const player = game.join(crypto.randomUUID(), m.name, secretHash(token), this.here());
+        const player = game.join(crypto.randomUUID(), m.name, secretHash(token), this.here(), now);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();
@@ -227,7 +227,7 @@ export class GameRoom extends DurableObject<Env> {
     ws.serializeAttachment(seat);
   }
 
-  /** In a full room, whoever has been here longest without being the host or a player gives way: the host and the players always get back in. */
+  /** In a full room, whoever has been here longest without being the host or a player gives way, so that the host and the players can always connect again. */
   private makeRoom(): boolean {
     for (const [ws, seat] of this.seats) if (!seat.host && !seat.id) return this.drop(ws, 1013, "full"), true;
     return false;

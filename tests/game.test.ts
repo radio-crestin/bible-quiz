@@ -12,7 +12,7 @@ const ask = (over: Partial<Question> = {}): Question => ({
 });
 const start = (slides = [ask(), ask()], names = ["Ana", "Dan", "Eva"]) => {
   const game = Game.create("123456", t("Quiz"), slides, 0);
-  for (const n of names) game.join(n, n, "hash", new Set());
+  for (const n of names) game.join(n, n, "hash", new Set(), 0);
   return game;
 };
 const all = new Set(["Ana", "Dan", "Eva"]);
@@ -153,22 +153,27 @@ test("a second press in a hurry changes nothing, and the last question goes to t
 test("names: cleaned, short, and one of each", () => {
   const game = start([ask()], []);
   const here = new Set<string>();
-  expect(game.join("1", "  Ștefan \u200b\n cel  Mare ", "h", here)).toMatchObject({ name: "Ștefan cel Mare" });
-  expect(game.join("2", "ȘTEFAN CEL MARE", "h", here)).toBe("taken");
-  expect(game.join("3", " \u202e ", "h", here)).toBe("name");
-  expect(game.join("4", "x".repeat(21), "h", here)).toBe("name");
+  const now = 0;
+  expect(game.join("1", "  Ștefan \u200b\n cel  Mare ", "h", here, now)).toMatchObject({ name: "Ștefan cel Mare" });
+  expect(game.join("2", "ȘTEFAN CEL MARE", "h", here, now)).toBe("taken");
+  expect(game.join("3", " \u202e ", "h", here, now)).toBe("name");
+  expect(game.join("4", "x".repeat(21), "h", here, now)).toBe("name");
 });
 
-test("a full room: only someone who left without a point gives their place away", () => {
+test("a full room: only someone gone for a while without a point gives their place away", () => {
+  const now = 1_000_000;
   const names = Array.from({ length: MAX_PLAYERS }, (_, i) => `n${i}`);
   const game = start([ask()], names);
   const here = new Set(names);
-  expect(game.join("new", "Ana", "h", here)).toBe("full");
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
   here.delete("n7");
   game.players.get("n7")!.score = 500;
-  expect(game.join("new", "Ana", "h", here)).toBe("full");
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
   here.delete("n9");
-  expect(game.join("new", "Ana", "h", here)).toMatchObject({ name: "Ana" });
+  game.players.get("n9")!.left = now - 5000; // a phone that lost its connection for a moment
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
+  game.players.get("n9")!.left = now - 61_000;
+  expect(game.join("new", "Ana", "h", here, now)).toMatchObject({ name: "Ana" });
   expect(game.players.size).toBe(MAX_PLAYERS);
   expect(game.players.has("n9")).toBe(false);
 });

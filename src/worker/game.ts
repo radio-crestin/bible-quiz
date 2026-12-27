@@ -5,6 +5,7 @@ import type { Text } from "../shared/text";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
+const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const PODIUM_MS = 6500; // the projector's podium, before the phones say who won
@@ -58,14 +59,14 @@ export class Game {
     return phase === "open" ? closesAt + GRACE_MS : null;
   }
 
-  /** `here`: who is connected now. In a full room, someone who left without a point gives their place away. */
-  join(id: string, name: string, secret: string, here: Set<string>): Player | "name" | "taken" | "full" {
+  /** `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
+  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number): Player | "name" | "taken" | "full" {
     const clean = name.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
     if (!clean || [...clean].length > 20) return "name";
     const same = (a: string) => a.toLocaleLowerCase("ro");
     for (const p of this.players.values()) if (same(p.name) === same(clean)) return "taken";
     if (this.players.size >= MAX_PLAYERS) {
-      const left = [...this.players.values()].find((p) => !here.has(p.id) && !p.score && !this.answers.has(p.id));
+      const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
       this.players.delete(left.id);
     }
