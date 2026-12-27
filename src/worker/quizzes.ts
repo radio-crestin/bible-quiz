@@ -11,7 +11,8 @@ const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 4
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
   readonly status: (typeof STATUS)[Fault];
-  constructor(readonly fault: Fault, readonly detail?: string) {
+  /** `detail` says what is wrong in English, for Claude; `at` says where, for the panel's own words. */
+  constructor(readonly fault: Fault, readonly detail?: string, readonly at?: { path: (string | number)[]; code: string }) {
     super(detail ? `${fault}: ${detail}` : fault);
     this.status = STATUS[fault];
   }
@@ -29,10 +30,10 @@ const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
 export function parseQuiz(input: unknown): Quiz {
   const parsed = quizSchema.safeParse(input);
   if (!parsed.success) {
-    const { path, message } = parsed.error.issues[0]!;
-    throw new Refused("invalid", `${path.join(".") || "quiz"}: ${message}`);
+    const { path, message, code } = parsed.error.issues[0]!;
+    throw new Refused("invalid", `${path.join(".") || "quiz"}: ${message}`, { path: path.map((p) => (typeof p === "number" ? p : String(p))), code });
   }
-  if (JSON.stringify(parsed.data).length > LIMITS.bytes) throw new Refused("invalid", "quiz: too large");
+  if (JSON.stringify(parsed.data).length > LIMITS.bytes) throw new Refused("invalid", "quiz: too large", { path: [], code: "too_big" });
   return parsed.data;
 }
 

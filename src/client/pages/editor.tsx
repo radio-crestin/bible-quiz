@@ -249,17 +249,25 @@ function Field({ of, lg, max, hint, label, lines = false, onChange }: { of: Text
 
 function About({ quiz, lg, change, children }: { quiz: Quiz; lg: Lang; change: (q: Quiz) => void; children?: ComponentChildren }) {
   const source = quiz.source ?? { name: "", url: "" };
+  const [badUrl, setBadUrl] = useState(false);
   const setSource = (part: Partial<typeof source>) => {
     const { source: _, ...rest } = quiz;
     const next = { ...source, ...part };
     change(next.name || next.url ? { ...rest, source: next } : rest);
+  };
+  const setUrl = (typed: string) => {
+    const url = !typed || /^https?:\/\//i.test(typed) ? typed : `https://${typed}`;
+    const good = !url || (/^https?:\/\/[^\s/]+\.[^\s/]+(\/\S*)?$/i.test(url) && URL.canParse(url));
+    setBadUrl(!good);
+    if (good) setSource({ url });
   };
   return (
     <div class="fields">
       <label>{t.title}<Field of={quiz.title} lg={lg} max={LIMITS.title} hint={t.untitled} label={t.title} onChange={(title) => change({ ...quiz, title })} /></label>
       <label>{t.description}<Field of={quiz.description} lg={lg} max={LIMITS.question} hint={t.descriptionHint} label={t.description} lines onChange={(description) => change({ ...quiz, description })} /></label>
       <label>{t.sourceName}<input value={source.name} maxLength={120} onInput={(e) => setSource({ name: e.currentTarget.value })} /></label>
-      <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" onChange={(e) => (e.currentTarget.value === "" || /^https?:\/\/\S+$/.test(e.currentTarget.value)) && setSource({ url: e.currentTarget.value })} /></label>
+      <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" aria-invalid={badUrl} aria-describedby="bad-url" onChange={(e) => setUrl(e.currentTarget.value.trim())} /></label>
+      <p id="bad-url" class="error" role="alert">{badUrl && t.badUrl}</p>
       <p class="fine">{counted(quiz.slides.filter((s) => s.type === "question").length, "question")}</p>
       {children}
     </div>

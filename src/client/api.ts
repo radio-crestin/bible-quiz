@@ -4,20 +4,20 @@ import type { Viewer } from "../worker/auth";
 import { keepPass } from "./live";
 import { go } from "./route";
 import { store } from "./store";
-import { t } from "./words";
+import { notRight, t } from "./words";
 
 export type { QuizCard, QuizFull, Viewer };
 
 /** What the server refused, with words for the person. */
 export class Failed extends Error {
-  constructor(readonly fault: string, readonly detail?: string) {
+  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }) {
     super(fault);
   }
   get words(): string {
     const said: Record<string, string> = {
       signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
     };
-    return this.fault === "invalid" ? `${t.errInvalid} ${this.detail ?? ""}` : (said[this.fault] ?? t.errServer);
+    return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
 }
 export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
@@ -32,8 +32,8 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
     throw new Failed("offline");
   }
   const type = response.headers.get("content-type") ?? "";
-  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; detail?: string } | null) : null;
-  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.detail);
+  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"] } | null) : null;
+  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at);
   return answer as T;
 }
 

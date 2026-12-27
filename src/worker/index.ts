@@ -22,7 +22,7 @@ const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewer
 const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
 app.onError((error, c) => {
-  if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail }, error.status);
+  if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
   if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
   console.error(error);
   return c.json({ error: "server" }, 500);
@@ -37,7 +37,7 @@ app.use("/api/*", async (c, next) => {
   if (c.req.method !== "GET" && !from) return c.json({ error: "origin" }, 403);
   await next();
 });
-app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large" }, 413) }));
+app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
 app.get("/api/me", async (c) => c.json(await viewerOf(c.env, c.req.raw, originOf(c))));
 

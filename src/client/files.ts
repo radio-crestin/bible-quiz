@@ -33,7 +33,7 @@ export function choose(): Promise<unknown> {
         const file = input.files?.[0];
         ok(file ? JSON.parse(await file.text()) : null);
       } catch {
-        no(new Failed("invalid", "JSON"));
+        no(new Failed("invalid", { path: [], code: "json" }));
       }
     };
     input.click();

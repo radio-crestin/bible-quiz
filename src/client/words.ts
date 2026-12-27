@@ -166,6 +166,7 @@ const WORDS = {
   descriptionHint: ["O propoziție, pentru lista de quizuri", "One sentence, for the list of quizzes"],
   sourceName: ["De unde sunt întrebările", "Where the questions come from"],
   sourceUrl: ["Adresa sursei", "Address of the source"],
+  badUrl: ["Adresa nu pare corectă și nu a fost salvată.", "This address doesn't look right, and wasn't saved."],
   onPublic: ["În lista publică", "In the public list"],
   onPublicHint: ["Oricine îl vede și îl poate porni.", "Anyone sees it and can start it."],
   addQuestion: ["Întrebare", "Question"],
@@ -214,7 +215,7 @@ const WORDS = {
   errSignin: ["Intră în cont ca să continui.", "Sign in to go on."],
   errOwner: ["Doar proprietarul site-ului poate face asta.", "Only the site's owner can do this."],
   errMissing: ["Nu am găsit pagina sau quizul.", "This page or quiz was not found."],
-  errInvalid: ["Fișierul nu are forma potrivită:", "This is not in the right form:"],
+  errInvalid: ["Fișierul nu poate fi folosit.", "This file can't be used."],
   errProblems: ["Quizul are slide-uri neterminate.", "The quiz has unfinished slides."],
   errFull: ["Ai ajuns la numărul maxim de quizuri.", "You reached the most quizzes one account can have."],
   errSlow: ["Prea multe încercări. Așteaptă un minut.", "Too many tries. Wait a minute."],
@@ -252,3 +253,36 @@ export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO"
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const streak = (n: number) => (lang.value === "ro" ? `${n} corecte la rând` : `${n} right in a row`);
+
+/** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */
+const MISTAKES: Record<string, readonly [string, string]> = {
+  json: ["Nu este un fișier JSON întreg.", "It isn't a whole JSON file."],
+  large: ["Este prea mare.", "It is too large."],
+  options: ["trebuie să aibă 2, 3 sau 4 variante de răspuns.", "it needs 2, 3 or 4 answer options."],
+  seconds: ["timpul (seconds) trebuie să fie un număr întreg, de la 5 la 240.", "its time (seconds) must be a whole number from 5 to 240."],
+  points: ["punctele (points) pot fi doar normal, double sau none.", "its points can only be normal, double or none."],
+  type: ["felul lui (type) poate fi doar question sau info.", "its type can only be question or info."],
+  slides: ["Lista de slide-uri (slides) lipsește sau are peste 100.", "The list of slides is missing, or has over 100."],
+  title: ["Lipsește titlul (title).", "The title is missing."],
+  url: ["Adresa sursei (source, url) trebuie să înceapă cu https://", "The source's address (source, url) must start with https://"],
+  format: ["Nu este un quiz făcut aici (format).", "It isn't a quiz made here (format)."],
+  long: ["un text este prea lung", "a text is too long"],
+  extra: ["are un câmp pe care nu îl cunoaștem", "it has a field we don't know"],
+  other: ["ceva lipsește sau nu e scris cum trebuie", "something is missing or not written as it should be"],
+};
+export function notRight(at?: { path: (string | number)[]; code: string }): string {
+  const { path, code } = at ?? { path: [], code: "other" };
+  const said = (what: string) => MISTAKES[what]![lang.value === "ro" ? 0 : 1];
+  if (code === "json") return said("json");
+  if (!path.length && code === "too_big") return said("large");
+  const inSlide = path[0] === "slides" && typeof path[1] === "number";
+  const field = path.findLast((p) => typeof p === "string" && p !== "ro" && p !== "en" && (!inSlide || p !== "slides"));
+  const place = inSlide ? `Slide ${Number(path[1]) + 1}: ` : "";
+  const known = field !== undefined && Object.hasOwn(MISTAKES, field) && typeof path.at(-1) === "string";
+  if (code === "unrecognized_keys" || (code === "too_big" && field !== "options" && field !== "seconds" && field !== "slides") || !known) {
+    const what = said(code === "unrecognized_keys" ? "extra" : code === "too_big" ? "long" : "other");
+    const words = field === undefined ? what : `${what} (${field})`;
+    return `${place || words[0]!.toUpperCase()}${place ? words : words.slice(1)}.`;
+  }
+  return place + said(String(field));
+}
