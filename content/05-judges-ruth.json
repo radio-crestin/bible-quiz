@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Iosua, judecătorii și Rut",
+    "en": "Joshua, the Judges and Ruth"
+  },
+  "description": {
+    "ro": "De la Iosua la micul Samuel, cine a răspuns chemării lui Dumnezeu?",
+    "en": "From Joshua to young Samuel, who answered God’s call?"
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine a preluat conducerea poporului Israel după Moise?",
+        "en": "Who took over from Moses as leader of Israel?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Aaron",
+            "en": "Aaron"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iosua",
+            "en": "Joshua"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ghedeon",
+            "en": "Gideon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Caleb",
+            "en": "Caleb"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Iosua 1:1-6",
+        "en": "Joshua 1:1-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce s-a întâmplat la Ierihon când preoții au sunat din trâmbițe și poporul a strigat?",
+        "en": "What happened at Jericho when the priests blew the trumpets and the people shouted?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Porțile s-au deschis",
+            "en": "The gates swung open"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Turnurile au luat foc",
+            "en": "The towers caught fire"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Râul s-a oprit",
+            "en": "The river stopped flowing"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Zidurile s-au prăbușit",
+            "en": "The walls fell down"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Iosua 6:20",
+        "en": "Joshua 6:20"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce animal a ucis Samson în drum spre Timna?",
+        "en": "What animal did Samson kill on the way to Timnah?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un leu",
+            "en": "A lion"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Un urs",
+            "en": "A bear"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un lup",
+            "en": "A wolf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un leopard",
+            "en": "A leopard"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Judecători 14:5-6",
+        "en": "Judges 14:5-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine i-a spus lui Naomi că va avea același Dumnezeu ca ea?",
+        "en": "Who said to Naomi, “Your God will be my God”?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Rut",
+            "en": "Ruth"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Orpa",
+            "en": "Orpah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Debora",
+            "en": "Deborah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ana",
+            "en": "Hannah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Rut 1:16",
+        "en": "Ruth 1:16"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Când Domnul l-a chemat pe Samuel în copilărie, cine a crezut Samuel că îl strigă?",
+        "en": "When the Lord called young Samuel, who did he think was calling him?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Elcana",
+            "en": "Elkanah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Hofni",
+            "en": "Hophni"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Fineas",
+            "en": "Phinehas"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eli",
+            "en": "Eli"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "1 Samuel 3:2-6",
+        "en": "1 Samuel 3:2-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine a ascuns cele două iscoade la Ierihon?",
+        "en": "Who hid the two spies in Jericho?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Dalila",
+            "en": "Delilah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Mical",
+            "en": "Michal"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rahav",
+            "en": "Rahab"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iael",
+            "en": "Jael"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Iosua 2:3-4",
+        "en": "Joshua 2:3-4"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine a fost al doilea soț al lui Rut?",
+        "en": "Who was Ruth’s second husband?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Mahlon",
+            "en": "Mahlon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Elimelec",
+            "en": "Elimelech"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Boaz",
+            "en": "Boaz"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Chilion",
+            "en": "Chilion"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Rut 4:13",
+        "en": "Ruth 4:13"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a pus Ghedeon pe pământ când a cerut un semn de la Dumnezeu?",
+        "en": "What did Gideon put on the ground when he asked God for a sign?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un sac de grâu",
+            "en": "A sack of wheat"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O haină de in",
+            "en": "A linen robe"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O piele de capră",
+            "en": "A goatskin"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un val de lână",
+            "en": "A wool fleece"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Judecători 6:37",
+        "en": "Judges 6:37"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine s-a numit pe sine „o mamă în Israel” în cântarea ei?",
+        "en": "Who described herself as “a mother in Israel” in her song?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ana",
+            "en": "Hannah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Debora",
+            "en": "Deborah"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Naomi",
+            "en": "Naomi"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Maria",
+            "en": "Miriam"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Judecători 5:7",
+        "en": "Judges 5:7"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum se numea fiul lui Rut?",
+        "en": "What was the name of Ruth’s son?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Salmon",
+            "en": "Salmon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Isai",
+            "en": "Jesse"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Obed",
+            "en": "Obed"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "David",
+            "en": "David"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Rut 4:17",
+        "en": "Ruth 4:17"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum le-a cerut Naomi oamenilor din Betleem să o numească?",
+        "en": "What did Naomi ask the people of Bethlehem to call her?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Mara",
+            "en": "Mara"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Orpa",
+            "en": "Orpah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Tamar",
+            "en": "Tamar"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rahela",
+            "en": "Rachel"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Rut 1:20",
+        "en": "Ruth 1:20"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Sub ce a ascuns Rahav iscoadele pe acoperiș?",
+        "en": "What did Rahab hide the spies under on the roof?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Snopi de grâu",
+            "en": "Sheaves of wheat"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Mănunchiuri de in",
+            "en": "Bundles of flax"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Piei de oaie",
+            "en": "Sheepskins"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ramuri de finic",
+            "en": "Palm branches"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "double",
+      "reference": {
+        "ro": "Iosua 2:6",
+        "en": "Joshua 2:6"
+      }
+    }
+  ]
+}

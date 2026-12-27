@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "La început",
+    "en": "In the Beginning"
+  },
+  "description": {
+    "ro": "Descoperă primele povestiri din Geneza, de la creație până la Babel.",
+    "en": "Explore the first stories in Genesis, from creation to Babel."
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum se numea grădina în care au trăit Adam și Eva?",
+        "en": "What was the name of the garden where Adam and Eve lived?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Carmel",
+            "en": "Carmel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eden",
+            "en": "Eden"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Saron",
+            "en": "Sharon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ghetsimani",
+            "en": "Gethsemane"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 2:8",
+        "en": "Genesis 2:8"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce animal a amăgit-o pe Eva să mănânce din fructul oprit?",
+        "en": "Which animal tricked Eve into eating the forbidden fruit?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Șarpele",
+            "en": "The serpent"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Vulpea",
+            "en": "The fox"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Lupul",
+            "en": "The wolf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Corbul",
+            "en": "The raven"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 3:1-6",
+        "en": "Genesis 3:1-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a făcut Dumnezeu în ziua a șaptea după ce a terminat creația?",
+        "en": "What did God do on the seventh day after finishing creation?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "A făcut stelele",
+            "en": "He made the stars"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "S-a odihnit",
+            "en": "He rested"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "A creat păsările",
+            "en": "He made the birds"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "A făcut lumina",
+            "en": "He made light"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 2:1-3",
+        "en": "Genesis 2:1-3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine a închis corabia după ce au intrat Noe și animalele?",
+        "en": "Who shut the ark after Noah and the animals went in?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Dumnezeu",
+            "en": "God"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iafet",
+            "en": "Japheth"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Sem",
+            "en": "Shem"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Noe",
+            "en": "Noah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 7:16",
+        "en": "Genesis 7:16"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine I-a spus lui Dumnezeu că nu știe unde este fratele său Abel?",
+        "en": "Who told God he didn’t know where his brother Abel was?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Set",
+            "en": "Seth"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ham",
+            "en": "Ham"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Cain",
+            "en": "Cain"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Sem",
+            "en": "Shem"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 4:9",
+        "en": "Genesis 4:9"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Din ce l-a făcut Dumnezeu pe primul om?",
+        "en": "What did God form the first man from?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Lemnul de cedru",
+            "en": "Cedar wood"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Piatra de pe munte",
+            "en": "Mountain rock"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Aur curat",
+            "en": "Pure gold"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Țărâna pământului",
+            "en": "Dust from the ground"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 2:7",
+        "en": "Genesis 2:7"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câte zile și câte nopți a plouat la potop?",
+        "en": "How many days and nights did it rain during the flood?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "7",
+            "en": "7"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "12",
+            "en": "12"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "30",
+            "en": "30"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "40",
+            "en": "40"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 7:12",
+        "en": "Genesis 7:12"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce cetate construiau oamenii un turn când Dumnezeu le-a încurcat limbile?",
+        "en": "In what city were people building a tower when God confused their language?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sodoma",
+            "en": "Sodom"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ierihon",
+            "en": "Jericho"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Babel",
+            "en": "Babel"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ninive",
+            "en": "Nineveh"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 11:4,9",
+        "en": "Genesis 11:4,9"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a construit Noe după ce a ieșit din corabie?",
+        "en": "What did Noah build after leaving the ark?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "O cetate",
+            "en": "A city"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un altar",
+            "en": "An altar"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Un templu",
+            "en": "A temple"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un turn",
+            "en": "A tower"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 8:20",
+        "en": "Genesis 8:20"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a adus porumbelul în cioc când s-a întors la Noe?",
+        "en": "What did the dove bring back to Noah in its beak?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "O frunză de stejar",
+            "en": "An oak leaf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O frunză de smochin",
+            "en": "A fig leaf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O frunză de viță",
+            "en": "A grape leaf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O frunză de măslin",
+            "en": "An olive leaf"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 8:11",
+        "en": "Genesis 8:11"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Din ce pom erau frunzele pe care le-au cusut Adam și Eva ca să se acopere?",
+        "en": "Which tree’s leaves did Adam and Eve sew together to cover themselves?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Smochin",
+            "en": "Fig"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Măslin",
+            "en": "Olive"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Curmal",
+            "en": "Date palm"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rodiu",
+            "en": "Pomegranate"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 3:7",
+        "en": "Genesis 3:7"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Pe ce munți s-a oprit corabia lui Noe?",
+        "en": "On which mountains did Noah’s ark come to rest?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Galaad",
+            "en": "Gilead"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Seir",
+            "en": "Seir"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Liban",
+            "en": "Lebanon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ararat",
+            "en": "Ararat"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "double",
+      "reference": {
+        "ro": "Geneza 8:4",
+        "en": "Genesis 8:4"
+      }
+    }
+  ]
+}

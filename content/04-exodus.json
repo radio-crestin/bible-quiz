@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Moise și ieșirea din Egipt",
+    "en": "Moses and the Exodus"
+  },
+  "description": {
+    "ro": "Însoțește-i pe israeliți din Egipt până în pustiu.",
+    "en": "Follow the Israelites out of Egypt and into the wilderness."
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "Din ce țară i-a scos Moise pe israeliți din robie?",
+        "en": "In which country did Moses help the Israelites escape slavery?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Asiria",
+            "en": "Assyria"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Egipt",
+            "en": "Egypt"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Edom",
+            "en": "Edom"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Moab",
+            "en": "Moab"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 13:3",
+        "en": "Exodus 13:3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum se numea fratele lui Moise?",
+        "en": "What was the name of Moses’ brother?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Iosua",
+            "en": "Joshua"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Core",
+            "en": "Korah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Caleb",
+            "en": "Caleb"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Aaron",
+            "en": "Aaron"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 7:1",
+        "en": "Exodus 7:1"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "De unde i s-a arătat îngerul Domnului lui Moise pe când acesta păștea turma?",
+        "en": "Where did the angel of the Lord appear to Moses as he tended the flock?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Dintr-un vârtej de vânt",
+            "en": "In a whirlwind"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Dintr-un stâlp de foc",
+            "en": "In a pillar of fire"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Dintr-un nor gros",
+            "en": "In a thick cloud"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Dintr-un rug aprins",
+            "en": "In a burning bush"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 3:2",
+        "en": "Exodus 3:2"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câte urgii a trimis Dumnezeu asupra Egiptului?",
+        "en": "How many plagues did God send on Egypt?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "7",
+            "en": "7"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "10",
+            "en": "10"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "12",
+            "en": "12"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "40",
+            "en": "40"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 7:14-12:30",
+        "en": "Exodus 7:14-12:30"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce formă avea idolul de aur făcut de israeliți?",
+        "en": "What animal did the Israelites make out of gold to worship?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un leu",
+            "en": "A lion"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un șarpe",
+            "en": "A snake"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un berbec",
+            "en": "A ram"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un vițel",
+            "en": "A calf"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 32:4",
+        "en": "Exodus 32:4"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "De pe ce munte a coborât Moise cu tablele celor Zece Porunci?",
+        "en": "Which mountain did Moses come down from with the tablets of the Ten Commandments?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sinai",
+            "en": "Sinai"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Nebo",
+            "en": "Nebo"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Tabor",
+            "en": "Tabor"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Carmel",
+            "en": "Carmel"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 34:28-32",
+        "en": "Exodus 34:28-32"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce i-a spus Dumnezeu lui Moise să lovească la Horeb ca să dea apă poporului?",
+        "en": "What did God tell Moses to strike at Horeb to give the people water?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Râul",
+            "en": "The river"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Stânca",
+            "en": "The rock"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Copacul",
+            "en": "The tree"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pământul",
+            "en": "The ground"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 17:6",
+        "en": "Exodus 17:6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce îi călăuzea pe israeliți ziua și le lumina drumul noaptea? Alege două.",
+        "en": "What guided the Israelites by day and lit their way at night? Choose two."
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un stâlp de nor",
+            "en": "A pillar of cloud"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "O făclie aprinsă",
+            "en": "A burning torch"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O stea strălucitoare",
+            "en": "A bright star"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un stâlp de foc",
+            "en": "A pillar of fire"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 13:21",
+        "en": "Exodus 13:21"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce animal i-a vorbit lui Balaam?",
+        "en": "What animal spoke to Balaam?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "O cămilă",
+            "en": "A camel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O capră",
+            "en": "A goat"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "O măgăriță",
+            "en": "A donkey"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "O oaie",
+            "en": "A sheep"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Numeri 22:28",
+        "en": "Numbers 22:28"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce păsări le-a trimis Dumnezeu israeliților ca să aibă carne în pustiu?",
+        "en": "What birds did God send the Israelites for meat in the wilderness?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Potârnichi",
+            "en": "Partridges"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Prepelițe",
+            "en": "Quail"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Turturele",
+            "en": "Turtledoves"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Porumbei",
+            "en": "Pigeons"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 16:13",
+        "en": "Exodus 16:13"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Al cui toiag a înghițit toiegele vrăjitorilor lui Faraon?",
+        "en": "Whose rod swallowed the rods of Pharaoh’s magicians?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Al lui Aaron",
+            "en": "Aaron’s"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Al lui Iosua",
+            "en": "Joshua’s"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Al lui Moise",
+            "en": "Moses’"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Al lui Faraon",
+            "en": "Pharaoh’s"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Exodul 7:12",
+        "en": "Exodus 7:12"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "După trecerea Mării Roșii, unde au găsit israeliții apă prea amară ca să o bea?",
+        "en": "After crossing the Red Sea, where did the Israelites find water too bitter to drink?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Cades",
+            "en": "Kadesh"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Refidim",
+            "en": "Rephidim"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Mara",
+            "en": "Marah"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Elim",
+            "en": "Elim"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "double",
+      "reference": {
+        "ro": "Exodul 15:22-23",
+        "en": "Exodus 15:22-23"
+      }
+    }
+  ]
+}

@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "De la Avraam la Iosif",
+    "en": "From Abraham to Joseph"
+  },
+  "description": {
+    "ro": "Urmărește povestea familiei lui Avraam până în Egipt.",
+    "en": "Follow the story of Abraham’s family all the way to Egypt."
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum se numea fiul lui Avraam și al Sarei?",
+        "en": "What was the name of Abraham and Sarah’s son?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Isaac",
+            "en": "Isaac"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iacov",
+            "en": "Jacob"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iosif",
+            "en": "Joseph"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ismael",
+            "en": "Ishmael"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 17:19",
+        "en": "Genesis 17:19"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Pe care dintre fiii săi îl iubea Iacov cel mai mult?",
+        "en": "Which of his sons did Jacob love most?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Iosif",
+            "en": "Joseph"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ruben",
+            "en": "Reuben"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Beniamin",
+            "en": "Benjamin"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iuda",
+            "en": "Judah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 37:3",
+        "en": "Genesis 37:3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câți fii a avut Iacov?",
+        "en": "How many sons did Jacob have?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "7",
+            "en": "7"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "10",
+            "en": "10"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "12",
+            "en": "12"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "14",
+            "en": "14"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 35:22",
+        "en": "Genesis 35:22"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce animale ieșeau din râu în visul lui Faraon, șapte grase și șapte slabe?",
+        "en": "What animals came out of the river in Pharaoh’s dream, seven fat and seven thin?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Cămile",
+            "en": "Camels"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Vaci",
+            "en": "Cows"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Oi",
+            "en": "Sheep"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Capre",
+            "en": "Goats"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 41:1-4",
+        "en": "Genesis 41:1-4"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "La ce se pricepea Esau când a crescut?",
+        "en": "What did Esau become skilled at as he grew up?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "La vânătoare",
+            "en": "Hunting"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "La zidărie",
+            "en": "Building"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "La pescuit",
+            "en": "Fishing"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "La țesut",
+            "en": "Weaving"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 25:27",
+        "en": "Genesis 25:27"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce trebuiau să cumpere frații lui Iosif la prima lor călătorie în Egipt?",
+        "en": "What did Jacob first send Joseph’s brothers to buy in Egypt?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sare",
+            "en": "Salt"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Grâu",
+            "en": "Grain"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ulei",
+            "en": "Oil"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Vin",
+            "en": "Wine"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 42:2-3",
+        "en": "Genesis 42:2-3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum se numea mama lui Iacov?",
+        "en": "Who was Jacob’s mother?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sara",
+            "en": "Sarah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rahela",
+            "en": "Rachel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rebeca",
+            "en": "Rebekah"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Lea",
+            "en": "Leah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 27:11",
+        "en": "Genesis 27:11"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câți ani avea Avraam când s-a născut Isaac?",
+        "en": "How old was Abraham when Isaac was born?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "75",
+            "en": "75"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "90",
+            "en": "90"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "100",
+            "en": "100"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "120",
+            "en": "120"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 21:5",
+        "en": "Genesis 21:5"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Pe care fiu l-a ținut Iacov acasă când i-a trimis pe ceilalți după grâu în Egipt?",
+        "en": "Which son did Jacob keep at home when he sent the others to Egypt for grain?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Levi",
+            "en": "Levi"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Beniamin",
+            "en": "Benjamin"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Simeon",
+            "en": "Simeon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Dan",
+            "en": "Dan"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 42:4",
+        "en": "Genesis 42:4"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum îl chema pe fiul lui Agar?",
+        "en": "What was the name of Hagar’s son?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Lot",
+            "en": "Lot"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Isaac",
+            "en": "Isaac"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ismael",
+            "en": "Ishmael"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Esau",
+            "en": "Esau"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 16:15",
+        "en": "Genesis 16:15"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce i-a dat Avraam lui Isaac să ducă pentru arderea de tot?",
+        "en": "What did Abraham give Isaac to carry for the burnt offering?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Cuțitul",
+            "en": "The knife"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Berbecul",
+            "en": "The ram"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Focul",
+            "en": "The fire"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Lemnele",
+            "en": "The wood"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Geneza 22:6",
+        "en": "Genesis 22:6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a spus Iosif că sunt frații lui când au venit prima dată în Egipt?",
+        "en": "What did Joseph accuse his brothers of being on their first visit to Egypt?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Hoți",
+            "en": "Thieves"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Robi fugari",
+            "en": "Runaway slaves"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iscoade",
+            "en": "Spies"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ucigași",
+            "en": "Murderers"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "double",
+      "reference": {
+        "ro": "Geneza 42:9",
+        "en": "Genesis 42:9"
+      }
+    }
+  ]
+}

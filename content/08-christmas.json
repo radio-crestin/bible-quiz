@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Nașterea și copilăria lui Isus",
+    "en": "The Birth and Childhood of Jesus"
+  },
+  "description": {
+    "ro": "Urmărește viața lui Isus de la naștere până la botezul în Iordan.",
+    "en": "Follow Jesus from his birth to his baptism in the Jordan."
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce cetate S-a născut Isus?",
+        "en": "In which town was Jesus born?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Betleem",
+            "en": "Bethlehem"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Nazaret",
+            "en": "Nazareth"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ierihon",
+            "en": "Jericho"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Capernaum",
+            "en": "Capernaum"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Matei 2:1",
+        "en": "Matthew 2:1"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Unde L-a culcat Maria pe Isus după ce L-a născut?",
+        "en": "Where did Mary lay Jesus after he was born?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Pe o rogojină",
+            "en": "On a mat"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Într-o iesle",
+            "en": "In a manger"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Pe un pat",
+            "en": "On a bed"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Într-un coș",
+            "en": "In a basket"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 2:7",
+        "en": "Luke 2:7"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine a venit în grabă să vadă Pruncul din iesle?",
+        "en": "Who hurried to see the baby in the manger?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Cărturarii",
+            "en": "Scribes"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pescarii",
+            "en": "Fishermen"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Preoții",
+            "en": "Priests"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Păstorii",
+            "en": "Shepherds"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 2:15-16",
+        "en": "Luke 2:15-16"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce râu L-a botezat Ioan pe Isus?",
+        "en": "In which river did John baptize Jesus?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Tigru",
+            "en": "Tigris"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eufrat",
+            "en": "Euphrates"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iordan",
+            "en": "Jordan"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Nil",
+            "en": "Nile"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Marcu 1:9",
+        "en": "Mark 1:9"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce țară au fugit Iosif și Maria cu Isus ca să-L ocrotească?",
+        "en": "To which country did Joseph and Mary flee with Jesus to protect him?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Grecia",
+            "en": "Greece"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Egipt",
+            "en": "Egypt"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Persia",
+            "en": "Persia"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Siria",
+            "en": "Syria"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Matei 2:13-14",
+        "en": "Matthew 2:13-14"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce înfățișare a luat Duhul Sfânt la botezul lui Isus?",
+        "en": "What form did the Holy Spirit take at the baptism of Jesus?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un vultur",
+            "en": "An eagle"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un corb",
+            "en": "A raven"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un porumbel",
+            "en": "A dove"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "O vrabie",
+            "en": "A sparrow"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 3:22",
+        "en": "Luke 3:22"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Unde L-au găsit părinții pe Isus când a rămas în Ierusalim la 12 ani?",
+        "en": "Where did his parents find Jesus when he stayed behind in Jerusalem at age 12?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "În Templu",
+            "en": "In the temple"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "La poarta cetății",
+            "en": "At the city gate"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "În piață",
+            "en": "In the marketplace"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "La scăldătoare",
+            "en": "At the pool"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 2:42-46",
+        "en": "Luke 2:42-46"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce nume i-a spus îngerul lui Zaharia să-i dea fiului său?",
+        "en": "What did the angel tell Zechariah to name his son?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Simon",
+            "en": "Simon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ioan",
+            "en": "John"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iacov",
+            "en": "James"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iosif",
+            "en": "Joseph"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 1:13",
+        "en": "Luke 1:13"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cine era împărat în Iudeea când S-a născut Isus?",
+        "en": "Who was king of Judea when Jesus was born?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ezechia",
+            "en": "Hezekiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Arhelau",
+            "en": "Archelaus"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Saul",
+            "en": "Saul"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Irod",
+            "en": "Herod"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Matei 2:1",
+        "en": "Matthew 2:1"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce a pățit Zaharia pentru că nu a crezut cuvintele îngerului?",
+        "en": "What happened to Zechariah because he did not believe the angel?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Nu a mai putut vorbi",
+            "en": "He could no longer speak"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Nu a mai putut merge",
+            "en": "He could no longer walk"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Nu a mai putut vedea",
+            "en": "He could no longer see"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Nu a mai putut mânca",
+            "en": "He could no longer eat"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 1:18-20",
+        "en": "Luke 1:18-20"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce lună de sarcină era Elisabeta când a venit îngerul la Maria?",
+        "en": "How far along was Elizabeth in her pregnancy when the angel came to Mary?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "În luna a noua",
+            "en": "In her ninth month"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "În luna a treia",
+            "en": "In her third month"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "În luna a patra",
+            "en": "In her fourth month"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "În luna a șasea",
+            "en": "In her sixth month"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": "normal",
+      "reference": {
+        "ro": "Luca 1:26-36",
+        "en": "Luke 1:26-36"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Îngerul i-a spus Mariei că Isus va împărăți în veci peste casa cui?",
+        "en": "The angel told Mary that Jesus would reign forever over whose house?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "A lui Avraam",
+            "en": "Abraham’s"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "A lui Levi",
+            "en": "Levi’s"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "A lui Iacov",
+            "en": "Jacob’s"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "A lui Iosif",
+            "en": "Joseph’s"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": "double",
+      "reference": {
+        "ro": "Luca 1:33",
+        "en": "Luke 1:33"
+      }
+    }
+  ]
+}
