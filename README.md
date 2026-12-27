@@ -1,1 +1,45 @@
 # Bible Quiz
+
+A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
+
+- **Play:** pick a quiz, press **Start**, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits.
+- **Make quizzes:** in the panel, from a JSON file, or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
+
+## On your machine
+```sh
+bun install
+bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
+bun run check    # types
+bun run test     # with `bun run dev` running (another address: TEST_URL=…)
+```
+
+## Put it online
+```sh
+bunx wrangler login   # or set CLOUDFLARE_API_TOKEN
+bun run deploy
+```
+The first time, this also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change. Then make your account at once: **the first account is the site's owner**, the only one who can put quizzes in the public list.
+
+Your own domain: Cloudflare dashboard → Workers → bible-quiz → Settings → Domains & Routes.
+
+## Claude
+```
+/plugin marketplace add radio-crestin/bible-quiz
+/plugin install bible-quiz@bible-quiz
+```
+Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
+
+## Where things are
+| | |
+|---|---|
+| `src/shared` | The quiz format, what keeps a quiz from being played, scores, and the messages of a live game |
+| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock |
+| `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
+| `content` | The ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online |
+| `migrations` | The database |
+| `plugin` | The Claude plugin |
+
+A quiz as JSON is described in [the plugin's guide](plugin/skills/bible-quiz/SKILL.md).
+
+The ready quizzes were made from [Bible trivia by liaaron1](https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca) (Apache-2.0): chosen, corrected, given verses and translated.
