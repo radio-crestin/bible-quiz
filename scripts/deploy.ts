@@ -31,7 +31,7 @@ async function isFree(name: string): Promise<boolean> {
 const claim = domain && (await isFree(domain)) ? ["--domain", domain] : [];
 
 const { ok: online, out: said } = await wrangler(["secret", "list"], { quiet: true });
-if (!online && !said.includes("10007")) throw new Error(said); // 10007: there is no such Worker yet
+if (!online && !said.includes(`Worker "${NAME}" not found`)) throw new Error(said); // no answer is not "no Worker yet"
 if (!online && !domain) throw new Error("The first time, say the site's address: bun run deploy --domain quiz.example.org");
 
 type Database = { name: string; uuid: string };
