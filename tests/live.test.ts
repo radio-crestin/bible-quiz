@@ -53,18 +53,21 @@ describe.concurrent("a live game", () => {
     const { id, token: secret } = p3!.joined!;
     p3!.leave();
     const back = await Seat.open(code, { role: "player", id, token: secret });
-    await back.phase("reveal", 0); // while it was gone, everyone still here had answered
-    expect(back.view!.me).toMatchObject({ name: "Ștefan", result: { answered: false } });
+    await back.phase("open", 0); // everyone else had answered: the question waited for it
+    back.answer(1);
+    await back.phase("reveal", 0); // and closed without waiting for the clock
+    expect(Date.now()).toBeLessThan(back.view!.closesAt);
+    expect(back.view!.me).toMatchObject({ name: "Ștefan", result: { answered: true, right: true } });
 
     await Promise.all([host, screen, p1!, p2!].map((s) => s.phase("reveal", 0)));
     expect(p1!.view!.me!.result).toMatchObject({ right: true });
     expect(p1!.view!.me!.score).toBeGreaterThan(900);
     expect(p2!.view!.me).toMatchObject({ score: 0, result: { right: false } });
-    expect(screen.view!.slide).toMatchObject({ correct: [1], counts: [1, 1, 0] });
+    expect(screen.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
 
     host.next();
     await screen.phase("board");
-    expect(screen.view!.top!.map((r) => r.name)[0]).toBe("Maria");
+    expect(screen.view!.top!.map((r) => r.name)[2]).toBe("Ion"); // the only one without a point
     host.next();
     await back.phase("info", 1);
     host.next();

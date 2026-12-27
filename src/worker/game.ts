@@ -5,6 +5,7 @@ import type { Text } from "../shared/text";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
+const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const PODIUM_MS = 6500; // the projector's podium, before the phones say who won
 export const MAX_PLAYERS = 500;
@@ -24,6 +25,7 @@ export interface Player {
   id: string;
   name: string;
   secret: string; // a hash: lets the same phone back in
+  left: number; // when their phone last let go
   score: number;
   streak: number;
   rank: number;
@@ -68,7 +70,7 @@ export class Game {
       this.players.delete(left.id);
     }
     const rank = this.players.size + 1;
-    const player: Player = { id, name: clean, secret, score: 0, streak: 0, rank, before: rank, result: null };
+    const player: Player = { id, name: clean, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null };
     this.players.set(id, player);
     this.rank();
     return player;
@@ -105,11 +107,12 @@ export class Game {
     return true;
   }
 
-  /** Everyone who is here has answered. */
+  /** Nobody is left to wait for. A phone that let go during this question, or just before, may come back and answer. */
   allAnswered(here: ReadonlySet<string>): boolean {
-    if (this.state.phase !== "open" || !here.size) return false;
-    for (const id of here) if (this.players.has(id) && !this.answers.has(id)) return false;
-    return this.answers.size > 0;
+    if (this.state.phase !== "open" || !this.answers.size) return false;
+    const recent = this.state.opensAt - AWAY_MS;
+    for (const p of this.players.values()) if (!this.answers.has(p.id) && (here.has(p.id) || p.left > recent)) return false;
+    return true;
   }
 
   /** Stops early: whoever leads now wins. */

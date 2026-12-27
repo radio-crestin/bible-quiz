@@ -2,6 +2,7 @@
   "name": "bible-quiz",
   "version": "1.0.0",
   "description": "Make, read and change live Bible quizzes in Romanian and English",
+  "author": { "name": "Bible Quiz" },
   "keywords": ["bible", "quiz", "romanian", "church"],
   "userConfig": {
     "site": {

@@ -63,6 +63,24 @@ describe("a question", () => {
     expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 3]);
   });
 
+  test("waits for a phone that let go for a moment, not for someone who left before it", () => {
+    const game = start();
+    const at = opened(game);
+    const eva = game.players.get("Eva")!;
+    const here = new Set(["Ana", "Dan"]);
+    game.answer("Ana", 0, [0], at + 1000);
+    expect(game.allAnswered(all)).toBe(false);
+    game.answer("Dan", 0, [1], at + 1000);
+    expect(game.allAnswered(all)).toBe(false);
+    eva.left = at + 500;
+    expect(game.allAnswered(here)).toBe(false);
+    game.answer("Eva", 0, [0], at + 3000);
+    expect(game.allAnswered(here)).toBe(true);
+    game.answers.delete("Eva");
+    eva.left = at - 60_000;
+    expect(game.allAnswered(here)).toBe(true);
+  });
+
   test("with two right options needs both", () => {
     const options = [true, true, false, false].map((correct, i) => ({ text: t(`o${i}`), correct }));
     const game = start([ask({ options })]);

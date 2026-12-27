@@ -171,7 +171,12 @@ export class GameRoom extends DurableObject<Env> {
     this.seats.delete(ws);
     if (!this.game || !(seat?.id || seat?.role === "screen")) return;
     const now = Date.now();
-    if (!this.closeIfDone(now)) this.crowd(now);
+    const player = this.game.players.get(seat.id ?? "");
+    if (player) {
+      player.left = now;
+      this.savePlayers();
+    }
+    this.crowd(now);
   }
 
   /** A new phase: kept, timed, and shown to everyone at once. */
