@@ -87,6 +87,41 @@ describe.concurrent("a live game", () => {
     expect((await new Person().send("GET", `/api/games/${code}`)).status).toBe(404);
   }, 30_000);
 
+  test("whenever a phone, the projector or the host lets go, it comes back to the same moment of the same game", async () => {
+    const { code, token } = await game(ana, { ...quiz, slides: [quiz.slides[0]] });
+    let host = await Seat.open(code, { role: "host", token });
+    let screen = await Seat.open(code, { role: "screen" });
+    const stayed = await Seat.player(code, "Estera");
+    let phone = await Seat.player(code, "Ruth");
+    const pass = { id: phone.joined!.id, token: phone.joined!.token };
+    const reload = async (phase: Parameters<Seat["phase"]>[0]) => {
+      await Promise.all([host, screen, stayed, phone].map((s) => s.phase(phase)));
+      const { choice, score, name } = phone.view!.me!;
+      for (const s of [host, screen, phone]) s.leave();
+      [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.open(code, { role: "player", ...pass })]);
+      await Promise.all([host, screen, phone].map((s) => s.until((s) => s.view !== null)));
+      const { index, opensAt, closesAt } = stayed.view!;
+      for (const s of [host, screen, phone]) expect(s.view).toMatchObject({ phase, index, opensAt, closesAt });
+      expect(phone.view!.me).toMatchObject({ id: pass.id, name, choice, score });
+    };
+    await reload("lobby");
+    host.next();
+    await reload("ready");
+    await phone.phase("open");
+    await Bun.sleep(Math.max(0, phone.view!.opensAt - Date.now()) + 50);
+    phone.answer(1);
+    await phone.until((s) => s.view!.me!.choice !== null);
+    await reload("open");
+    phone.answer(0); // one answer each, also after a reload
+    stayed.answer(0);
+    await reload("reveal");
+    expect(phone.view!.me).toMatchObject({ choice: [1], result: { right: true } });
+    host.next();
+    await reload("podium");
+    expect(phone.view!.me!.score).toBeGreaterThan(900);
+    expect(screen.view!.players).toBe(2);
+  }, 30_000);
+
   test("the clock closes a question nobody answers", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });
