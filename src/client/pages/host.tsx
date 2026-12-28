@@ -117,7 +117,7 @@ export function Host({ code }: { code: string }) {
 }
 
 /** Another quiz for the same people: their own ones first, then the public ones. */
-export function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
+export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boolean; onClose: () => void }) {
   const [mine, setMine] = useState<QuizCard[]>([]);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,7 +141,7 @@ export function PickQuiz({ code, onClose }: { code: string; onClose: () => void 
   return (
     <Dialog onClose={onClose} label={t.pickAnother}>
       <h2>{t.pickAnother}</h2>
-      <p>{t.pickAnotherHint}</p>
+      {!alone && <p>{t.pickAnotherHint}</p>}
       {failed && <p class="error" role="alert">{failed}</p>}
       {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
       <Find>{rows}</Find>

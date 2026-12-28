@@ -132,6 +132,19 @@ export class Game {
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
   restarted(here: ReadonlySet<string>, now: number) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
+    if (!here.size) this.pause();
+  }
+
+  /** Alone, a question stops when its player goes away, and is asked anew when they are back. */
+  pause() {
+    const { phase } = this.state;
+    if (this.alone && (phase === "ready" || phase === "open")) Object.assign(this.state, { phase: "ready", opensAt: 0, closesAt: 0, movesAt: 0, held: true });
+  }
+
+  resume(now: number) {
+    if (!this.alone || !this.state.held) return;
+    this.state.held = false;
+    this.show(this.state.index, now);
   }
 
   /**

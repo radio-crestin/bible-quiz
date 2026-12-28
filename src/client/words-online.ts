@@ -55,6 +55,7 @@ export const ONLINE = {
   leaderAgain: ["Gazda poate porni alt joc.", "The host can start another game."],
   readOn: ["Mai departe", "Next"],
   seeResult: ["Vezi rezultatul", "See your result"],
+  notKept: ["Rezultatul nu se păstrează.", "This result isn't kept."],
   playNext: ["Joacă din nou", "Play again"],
   leaveApart: ["Jocul continuă fără tine. Până se termină, poți reveni de pe pagina principală. Îți păstrezi numele și punctele.", "The game continues without you. You can return from the home page before it ends. You keep your name and points."],
 
@@ -69,7 +70,7 @@ export const ONLINE = {
   removeResultAsk: ["Ștergi definitiv rezultatul din clasament?", "Permanently remove your result from the leaderboard?"],
   myResults: ["Rezultatele mele", "My results"],
   myResultsHint: ["Doar acest browser știe că sunt ale tale. Dacă îi ștergi datele, nu le mai poți șterge de aici. Fiecare rezultat dispare la data afișată.", "Only this browser knows they're yours. If you clear its data, you can no longer remove them here. Each result disappears on the date shown."],
-  noResults: ["Nu ai rezultate în clasamente pe acest browser.", "No leaderboard results from this browser."],
+  noResults: ["Niciun rezultat pe acest browser. Aici apar jocurile online la care ai ales „Da, în clasament”.", "No results in this browser. Online games show here when you choose “Yes, show it”."],
   goesOn: ["Se șterge pe", "Removed on"],
   removeAll: ["Șterge tot", "Remove all"],
   removeAllAsk: ["Ștergi definitiv toate rezultatele tale?", "Permanently remove all your results?"],

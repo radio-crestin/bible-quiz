@@ -178,6 +178,7 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "rightAnswer")}</p>
+      {view.way === "alone" && <p class="fine">{t.notKept}</p>}
       <Board view={view} me={me} />
       {view.way === "online" ? (
         <>
@@ -194,7 +195,7 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
       ) : <p class="soon">{t.leaderAgain}</p>}
       {report}
       <a class="link" href="/">{t.home}</a>
-      {picking && <PickQuiz code={view.code} onClose={() => setPicking(false)} />}
+      {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}
     </main>
   );
 }

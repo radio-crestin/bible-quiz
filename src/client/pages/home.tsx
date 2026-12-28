@@ -61,7 +61,7 @@ function MyGames() {
     void Promise.all(passes().map(async (pass) => {
       try {
         const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
-        return over && pass.as === "player" ? [] : [{ ...pass, title }];
+        return over && (pass.as === "player" || pass.alone) ? [] : [{ ...pass, title }];
       } catch (e) {
         if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
         return [];

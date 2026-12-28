@@ -48,9 +48,9 @@ export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
 export function signedOut() {
-  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, "host"), dropPass(code, "player");
   me.set(null);
 }
 
@@ -85,6 +85,6 @@ export async function changeGame(code: string, quizId: string) {
 export async function startGame(quizId: string, { replace = false, friends = false, alone = false } = {}) {
   const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends, alone });
   const plays = friends || alone;
-  keepPass(code, "host", { token, quizId, plays, by: me.value?.id });
+  keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
   go(plays ? `/${code}` : `/host/${code}`, { replace });
 }

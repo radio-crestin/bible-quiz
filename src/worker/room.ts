@@ -320,13 +320,16 @@ export class GameRoom extends DurableObject<Env> {
     const player = typeof m.id === "string" ? this.game!.players.get(m.id) : undefined;
     const known = player && matches(m.token, player.secret);
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
-    if (known) player.left = 0;
+    if (known) {
+      player.left = 0;
+      this.game!.resume(now);
+    }
     const { way } = this.game!.state;
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
     if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
     this.show(ws, now);
-    if (known) this.savePlayers();
+    if (known) this.save();
     if (known || way === "online") this.crowd(now);
   }
 
@@ -342,6 +345,7 @@ export class GameRoom extends DurableObject<Env> {
     this.sit(ws, { role: "player", id: player.id, host: true });
     send(ws, { t: "joined", id: player.id, token });
     game.next("lobby", -1, now);
+    game.resume(now);
     this.changed(now);
   }
 
@@ -375,7 +379,8 @@ export class GameRoom extends DurableObject<Env> {
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
       player.left = now;
-      this.savePlayers();
+      this.game.pause();
+      this.save();
     }
     this.crowd(now);
   }
