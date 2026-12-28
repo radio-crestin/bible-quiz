@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { Names, View } from "../../shared/protocol";
@@ -6,9 +7,10 @@ import { call } from "../api";
 import { Avatar, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
+import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
 import { TeamList, TeamStanding, TeamTag, teamEnd } from "../teams";
 import { End, Entry, Lobby, NextLobby, Reveal, Standing } from "./together";
 import { counted, lang, num, streak, t, worth } from "../words";
@@ -36,7 +38,9 @@ export function Play({ code }: { code: string }) {
 
   // An online game's room closes soon after its end, while people may still be looking at it.
   const over = view?.way === "online" && view.phase === "podium";
-  if (link === "gone" && !over) return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  const reports = useReports(code, view, link === "gone");
+  const never = missing && !view && !reports.some;
+  if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn sapphire big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><header class="play-top"><Back /></header><Loading /></main>;
@@ -58,8 +62,8 @@ export function Play({ code }: { code: string }) {
       {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} />
         : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
-        : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} />
-        : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
+        : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
+        : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} report={reports.button} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
@@ -68,13 +72,14 @@ export function Play({ code }: { code: string }) {
             {view.teams && <TeamStanding view={view} me={me} />}
           </main>
         )
-        : view.phase === "podium" ? <Final view={view} me={me} />
+        : view.phase === "podium" ? <Final view={view} me={me} report={reports.buttonAfter} />
         : slide?.type === "info" ? (
           <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
         )
         : view.phase === "ready" ? <Ready view={view} />
-        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
-        : <Outcome view={view} me={me} result={result!} />}
+        : view.phase === "open" ? <Question key={view.index} view={view} flag={reports.flag} report={reports.button} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
+        : <Outcome view={view} me={me} result={result!} report={reports.button} />}
+      {reports.window}
     </div>
   );
 }
@@ -113,10 +118,9 @@ function Ready({ view }: { view: View }) {
   );
 }
 
-function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswer: (choice: number[]) => void }) {
+function Question({ view, live, flag, report, onAnswer }: { flag: ComponentChildren; report: ComponentChildren; view: View; live: boolean; onAnswer: (choice: number[]) => void }) {
   const slide = view.slide!;
   const soon = useLeft(view.opensAt, 40);
-  const left = useLeft(view.closesAt, 100);
   const [chosen, setChosen] = useState<number[]>([]);
   const [said, setSaid] = useState<number[] | null>(null);
   // Sent, but the line fell before the server had it: the player may answer again.
@@ -134,13 +138,14 @@ function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswe
         <div class="sent pop">{mine.map((n) => <Tile key={n} n={n} text={slide.options![n]!} />)}</div>
         <h1>{t.sent}</h1>
         <p>{t.waitOthers}</p>
-        <TimeLeft view={view} left={left} />
+        <TimeLeft view={view} />
+        {report}
       </main>
     );
   return (
     <main class="play-question">
       {slide.text ? <div class={`card question ${sizeOf(slide.text, [40, 80, 130, 180])}`}><h1><Words of={slide.text} /></h1></div> : <p class="soon"><Icon name="ear" /> {t.readAloud}</p>}
-      <TimeLeft view={view} left={left} />
+      <TimeLeft view={view}>{flag}</TimeLeft>
       {slide.many && <p class="many">{t.pickAll}</p>}
       <div class={`tiles of-${slide.options!.length}`}>
         {slide.options!.map((o, n) => (
@@ -153,14 +158,7 @@ function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswe
   );
 }
 
-const TimeLeft = ({ view, left }: { view: View; left: number }) => (
-  <div class={`time ${left < 5000 ? "hurry" : ""}`} role="timer">
-    <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
-    <strong>{Math.ceil(left / 1000)}</strong>
-  </div>
-);
-
-function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
+function Outcome({ view, me, result, report }: { report: ComponentChildren; view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
   const slide = view.slide;
   const gained = useCount(result.points, 0, 900, 250);
   return (
@@ -177,11 +175,12 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
       {view.teams ? <TeamStanding view={view} me={me} /> : slide?.points !== 0 && <Standing me={me} result={result} />}
+      {report}
     </main>
   );
 }
 
-function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
+function Final({ view, me, report }: { report: ComponentChildren; view: View; me: NonNullable<View["me"]> }) {
   const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
   useEffect(() => void (waiting || played()), [waiting]);
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
@@ -192,6 +191,7 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
       {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
+      {report}
       <InstallOffer after={4000} />
     </main>
   );

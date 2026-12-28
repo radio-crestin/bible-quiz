@@ -96,7 +96,8 @@ export function useLive(code: string, role: Role): Live {
         if (!last) return lost(ws);
         over = true;
         clearInterval(beat);
-        if (last !== "elsewhere") dropPass(code, as);
+        // Over for good; but a player may still report a question of it, and shows with this that they played.
+        if (last === "removed" || (last === "gone" && as === "host")) dropPass(code, as);
         setLink(last);
       };
     };

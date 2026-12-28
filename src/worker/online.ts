@@ -34,7 +34,7 @@ export class Online extends DurableObject<Env> {
       if (lobby?.code === open.code) this.ctx.storage.kv.put<Lobby>(KEY + quizId, { ...lobby, title: quiz.title });
       return open.code;
     }
-    const code = await newRoom(this.env, quiz, secretHash(newSecret()), at, "online", quizId); // a host nobody can be
+    const code = await newRoom(this.env, { ...quiz, quizId }, secretHash(newSecret()), at, "online"); // a host nobody can be
     this.ctx.storage.kv.put<Lobby>(KEY + quizId, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0 });
     return code;
   }
@@ -57,10 +57,10 @@ export class Online extends DurableObject<Env> {
 }
 
 /** Opens a room under a code nobody uses. `at`: the address of the site where it is made. */
-export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way, quizId?: string): Promise<string> {
+export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way): Promise<string> {
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(env, code).create(code, quiz, hostHash, at, way, quizId)) return code;
+    if (await roomOf(env, code).create(code, quiz, hostHash, at, way)) return code;
   }
   throw new Error("no free code");
 }

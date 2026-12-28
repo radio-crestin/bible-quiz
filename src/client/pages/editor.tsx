@@ -15,7 +15,7 @@ import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
 
-const words = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
+export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
 /** On a phone, upright or on its side, there is room for one thing at a time: the list of slides, or one of them. The same as in panel.css. */
 const phone = media("(max-width: 760px), (max-height: 480px)");
 /** A finger can't drag the slides themselves, as that moves the page: they get a handle. */
@@ -234,21 +234,14 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   const full = quiz.slides.length >= LIMITS.slides;
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
 
-  const tabs = (
-    <div class="tabs" role="group" aria-label={t.language}>
-      {(["ro", "en"] as const).map((l) => {
-        const name = l === "ro" ? "Română" : "English";
-        return <button key={l} type="button" aria-label={name} aria-pressed={lg === l} onClick={() => setLg(l)}>{small ? l.toUpperCase() : name}{lacks(slide ?? quiz, l) && <i title={t.otherLanguage} role="img" aria-label={t.otherLanguage} />}</button>;
-      })}
-    </div>
-  );
+  const tabs = <LanguageTabs lg={lg} of={slide ?? quiz} onPick={setLg} short={small} />;
   const fileButtons = (
     <>
       <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: false }))}><Icon name="download" />{t.download}</button>
       <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: true }))}><Icon name="upload" />{t.import}</button>
     </>
   );
-  const problemsHere = slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{words(p)}</p>);
+  const problemsHere = slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{problemWords(p)}</p>);
 
   return (
     <div class={`editor ${open ? "open" : ""}`}>
@@ -296,7 +289,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
             <div class="row">
               <button type="button" class="round" title={t.up} aria-label={t.up} disabled={at === 0} onClick={() => move(at, at - 1)}><Icon name="up" /></button>
               <button type="button" class="round" title={t.down} aria-label={t.down} disabled={at === quiz.slides.length - 1} onClick={() => move(at, at + 1)}><Icon name="down" /></button>
-              <button type="button" class="round" title={t.double2} aria-label={t.double2} disabled={full} onClick={() => add(structuredClone(slide))}><Icon name="copy" /></button>
+              <button type="button" class="round" title={t.double2} aria-label={t.double2} disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" /></button>
               <button type="button" class="round" title={t.removeSlide} aria-label={t.removeSlide} onClick={() => removeSlide(at)}><Icon name="trash" /></button>
             </div>
           )}
@@ -315,7 +308,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
           : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
         {small && slide && at !== null && (
           <div class="slide-acts">
-            <button type="button" class="btn small quiet" disabled={full} onClick={() => add(structuredClone(slide))}><Icon name="copy" />{t.double2}</button>
+            <button type="button" class="btn small quiet" disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" />{t.double2}</button>
             <button type="button" class="btn small quiet" onClick={() => removeSlide(at)}><Icon name="trash" />{t.removeSlide}</button>
           </div>
         )}
@@ -339,7 +332,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
           <h2>{t.fixFirst}</h2>
           <ul class="problems">
             {problems.map((p, i) => (
-              <li key={i}><button type="button" class="btn quiet" onClick={() => (show(p.slide), setShowProblems(false))}>{p.slide !== null && <b>{p.slide + 1}.</b>}{words(p.problem)}</button></li>
+              <li key={i}><button type="button" class="btn quiet" onClick={() => (show(p.slide), setShowProblems(false))}>{p.slide !== null && <b>{p.slide + 1}.</b>}{problemWords(p.problem)}</button></li>
             ))}
           </ul>
           {!problems.length && <p>{t.saved}</p>}
@@ -350,6 +343,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
 }
 
 /** Nothing was written in it yet. */
+/** Another question, so with an id of its own. */
+const copyOf = (s: Slide): Slide => (s.type === "question" ? { ...structuredClone(s), id: crypto.randomUUID() } : structuredClone(s));
 const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.options.some((o) => filled(o.text) || o.correct);
 
 const Mark = () => <span class="mark" aria-hidden="true">!</span>;
@@ -442,6 +437,17 @@ function InfoForm({ slide, lg, put, fresh, children }: { slide: Extract<Slide, {
 
 const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
+export function LanguageTabs({ lg, of, onPick, short = false }: { lg: Lang; of: Quiz | Slide; onPick: (lg: Lang) => void; short?: boolean }) {
+  return (
+    <div class="tabs" role="group" aria-label={t.language}>
+      {(["ro", "en"] as const).map((l) => {
+        const name = l === "ro" ? "Română" : "English";
+        return <button key={l} type="button" aria-label={name} aria-pressed={lg === l} onClick={() => onPick(l)}>{short ? l.toUpperCase() : name}{lacks(of, l) && <i title={t.otherLanguage} role="img" aria-label={t.otherLanguage} />}</button>;
+      })}
+    </div>
+  );
+}
+
 const POINTS = [0, 500, USUAL_POINTS, 2000, 3000];
 
 /** The most a right answer earns: one of a few, or a number of their own. */
@@ -486,7 +492,8 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
   );
 }
 
-function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh: boolean; children?: ComponentChildren }) {
+/** `wordsOnly`: what a question is wherever it is asked, without how one quiz asks it. */
+export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false, children }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh?: boolean; wordsOnly?: boolean; children?: ComponentChildren }) {
   const set = (n: number, part: Partial<Question["options"][number]>) => {
     const options = [0, 1, 2, 3].map((i) => slide.options[i] ?? { text: { ro: "", en: "" }, correct: false });
     put({ options: options.map((o, i) => (i === n ? { ...o, ...part } : o)) });
@@ -494,7 +501,7 @@ function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg
   const right = slide.options.filter((o) => o.correct).length;
   return (
     <>
-      <div class={`card paper ${slide.showText ? "" : "unseen"}`}>
+      <div class={`card paper ${slide.showText || wordsOnly ? "" : "unseen"}`}>
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
       </div>
       <div class="options">
@@ -512,10 +519,10 @@ function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg
       </div>
       {children}
       {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
-      <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />
+      {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       <div class="settings">
-        <label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
-        <Points value={slide.points} onChange={(points) => put({ points })} />
+        {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
+          <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
       </div>
       {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}

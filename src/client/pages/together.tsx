@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Names, Ranked, Result, View } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
@@ -132,7 +133,7 @@ export const Standing = ({ me, result }: { me: Me; result: Result }) => (me.scor
 );
 
 /** The question closed: how it went, the leaderboard when it is time for it, and when the next one comes. */
-export function Reveal({ view, me }: Props) {
+export function Reveal({ view, me, report }: Props & { report: ComponentChildren }) {
   const { slide } = view;
   const result = me.result!;
   const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
@@ -146,6 +147,7 @@ export function Reveal({ view, me }: Props) {
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
       {view.teams ? <TeamStanding view={view} me={me} /> : view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
       <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
+      {report}
     </main>
   );
 }
@@ -166,7 +168,7 @@ function Scores({ view, me }: { view: View; me: Me }) {
 }
 
 /** The end: your place, the winners, and what comes next. */
-export function End({ view, me, say, live }: Props & { live: boolean }) {
+export function End({ view, me, say, live, report }: Props & { live: boolean; report: ComponentChildren }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
   return (
@@ -190,6 +192,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {passOf(view.code, "host") && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
+      {report}
       <a class="link" href="/">{t.home}</a>
       {picking && <PickQuiz code={view.code} onClose={() => setPicking(false)} />}
     </main>

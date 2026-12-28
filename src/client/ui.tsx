@@ -6,7 +6,7 @@ import { leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
-import type { Link as LinkState } from "./live";
+import { type Link as LinkState, useLeft } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
@@ -40,6 +40,7 @@ const ICONS = {
   phone: "M7 2.500h10v19H7zM11 18.500h2",
   share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
+  flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
   globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.300 3.300 3.300 14.700 0 18M12 3c-3.300 3.300-3.300 14.700 0 18",
   dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
   pause: "M8 5v14M16 5v14",
@@ -109,8 +110,8 @@ export function TopBar({ children, account = true, onBack }: { children?: Compon
       <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
-        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>
-          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>
+        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who?.reports ? `${t.panel}, ${t.reports}: ${who.reports}` : who ? t.panel : t.signIn}>
+          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>{Boolean(who?.reports) && <b class="count">{who!.reports}</b>}
         </a>
       )}
       <LanguageButton />
@@ -175,6 +176,18 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
+  );
+}
+
+/** The time a player still has to answer the open question. */
+export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
+  const left = useLeft(view.closesAt, 100);
+  return (
+    <div class={`time ${left < 5000 ? "hurry" : ""}`}>
+      <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
+      <strong role="timer">{Math.ceil(left / 1000)}</strong>
+      {children}
+    </div>
   );
 }
 

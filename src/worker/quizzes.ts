@@ -67,6 +67,22 @@ export function parseQuiz(input: unknown): Quiz {
   return parsed.data;
 }
 
+/** Gives an id to each question without one: that of the question it was before this change, or a new one. */
+function named(quiz: Quiz, before?: Quiz): Quiz {
+  const asks = (q: Quiz) => q.slides.filter((s) => s.type === "question");
+  const taken = new Set<string>();
+  const given = new Set(asks(quiz).flatMap((q) => q.id ?? []));
+  const slides = quiz.slides.map((s) => {
+    if (s.type !== "question") return s;
+    const free = (id?: string) => (id && !taken.has(id) ? id : undefined);
+    const old = s.id ? undefined : before && asks(before).find((q) => q.id && !given.has(q.id) && !taken.has(q.id) && q.text.ro === s.text.ro && q.text.en === s.text.en);
+    const id = free(s.id) ?? old?.id ?? crypto.randomUUID();
+    taken.add(id);
+    return { ...s, id };
+  });
+  return { ...quiz, slides };
+}
+
 const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
 export const need = (viewer: Viewer | null): Viewer => {
   if (!viewer) throw new Refused("signin");
@@ -178,7 +194,7 @@ export class Quizzes {
 
   async create(input: unknown): Promise<QuizFull> {
     const viewer = need(this.viewer);
-    const quiz = parseQuiz(input);
+    const quiz = named(parseQuiz(input));
     const now = Date.now();
     const id = crypto.randomUUID();
     // Counted in the same statement, so that many at once cannot pass the limit.
@@ -196,7 +212,7 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = parseQuiz(input);
+    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
     // Its results were won with other questions, answers or points: they can't be compared with the next ones.

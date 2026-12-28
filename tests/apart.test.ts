@@ -8,7 +8,7 @@ const ask = (text: string, showText = true): Slide => ({
   type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
   options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }],
 });
-const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { title: t("Quiz"), slides, auto: false }, 0, way, way === "online" ? "easy-start" : undefined);
+const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, 0, way);
 const KEY = "hash-of-";
 /** Joins them; a name in capitals did not agree to be shown. */
 const join = (game: Game, names: string[], now = 0) => {

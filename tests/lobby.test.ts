@@ -5,6 +5,7 @@ import type { Slide } from "../src/shared/quiz";
 mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
 Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
+const { GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
 
 const t = (s: string) => ({ ro: s, en: s });
@@ -88,4 +89,37 @@ test("who waits for long is shown all that time, until the room closes", async (
   await pass(room, 2 * 3_600_000);
   expect(await waiting()).toEqual([]);
   expect(room.kv.size).toBe(0);
+});
+
+test("a question opens and closes at its own moments, also when the site stops in the middle of it or someone comes back", async () => {
+  for (const between of ["nothing", "the site stops", "someone comes back"]) {
+    const room = one(rooms, between);
+    const views: any[] = [];
+    let seat: unknown = { role: "host", id: null, host: true };
+    const host = { deserializeAttachment: () => seat, serializeAttachment: (s: unknown) => void (seat = s), send: (m: string) => void views.push(JSON.parse(m)), close: () => {} };
+    room.sockets.push(host);
+    await awake(GameRoom, room).create("123456", quiz, "", "");
+    running.delete(room); // it slept, and wakes with the host's socket
+    const meanwhile = async () => {
+      if (between === "the site stops") running.delete(room);
+      if (between !== "someone comes back") return;
+      let blank: unknown = { role: null, id: null, host: false };
+      const screen = { deserializeAttachment: () => blank, serializeAttachment: (s: unknown) => void (blank = s), send: () => {}, close: () => {} };
+      room.sockets.push(screen);
+      running.delete(room);
+      await awake(GameRoom, room).webSocketMessage(screen, JSON.stringify({ t: "hello", role: "screen" }));
+      await Promise.all(room.told);
+    };
+    const start = Date.now();
+    await awake(GameRoom, room).webSocketMessage(host, JSON.stringify({ t: "next", phase: "lobby", index: -1 }));
+    await Promise.all(room.told);
+    await pass(room, 1000);
+    await meanwhile();
+    await pass(room, READY_MS + 5000);
+    await meanwhile();
+    await pass(room, 60_000);
+    const moments = views.filter((v, i) => v.phase !== views[i - 1]?.phase).map((v) => [v.phase, v.since - start]);
+    const opens = READY_MS + LEAD_MS;
+    expect([between, ...moments]).toEqual([between, ["ready", 0], ["open", READY_MS], ["reveal", opens + 20_000 + GRACE_MS]]);
+  }
 });
