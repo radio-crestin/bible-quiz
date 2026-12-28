@@ -170,6 +170,7 @@ dialog::backdrop { background: #1c1433b8; } dialog[open] { animation: open .28s 
 .nothing { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 34px 20px; }
 .more { display: flex; justify-content: center; margin-top: 12px; } .credit { margin-top: 12px; text-align: center; }
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px; padding-top: 26px; text-align: center; } .home-foot .link { font-weight: 600; color: var(--soft); }
+.open-source { flex-basis: 100%; } .open-source .link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-align: start; }
 
 /* A quiz that was picked: how to play it. The whole screen on a phone, a window on a computer. */
 dialog:has(.quiz-dialog) { width: min(560px, calc(100vw - 24px)); } dialog:has(.quiz-dialog) .dialog-close { --round: #0000004d; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
