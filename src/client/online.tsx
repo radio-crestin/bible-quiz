@@ -64,7 +64,7 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
   );
 }
 
-/** Where people wait now, so that the few who are online find each other. */
+/** Where people wait now, so that the few who are online find each other. `except`: the lobby this is in, which they leave for it. */
 export function WaitingNow({ title, except }: { title: string; except?: string }) {
   const open = useLobbies().filter((l) => l.quizId !== except).slice(0, 3);
   const { act, busy, failed } = useAct();
@@ -77,7 +77,7 @@ export function WaitingNow({ title, except }: { title: string; except?: string }
           <li key={l.quizId}>
             <Window seed={l.quizId} wide />
             <span><strong><Words of={l.title} /></strong><small>{counted(l.waiting, "waiting")}</small></span>
-            <button type="button" class="btn small amber" disabled={busy} onClick={() => act(() => playOnline(l.quizId))}>{t.goThere}</button>
+            <button type="button" class="btn small amber" disabled={busy} onClick={() => act(() => playOnline(l.quizId, { replace: Boolean(except) }))}>{t.goThere}</button>
           </li>
         ))}
       </ul>

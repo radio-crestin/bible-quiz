@@ -51,7 +51,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 17:19",
         "en": "Genesis 17:19"
@@ -95,7 +95,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 37:3",
         "en": "Genesis 37:3"
@@ -139,7 +139,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 35:22",
         "en": "Genesis 35:22"
@@ -183,7 +183,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 41:1-4",
         "en": "Genesis 41:1-4"
@@ -227,7 +227,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 25:27",
         "en": "Genesis 25:27"
@@ -271,7 +271,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 42:2-3",
         "en": "Genesis 42:2-3"
@@ -315,7 +315,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 27:11",
         "en": "Genesis 27:11"
@@ -359,7 +359,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 21:5",
         "en": "Genesis 21:5"
@@ -403,7 +403,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 42:4",
         "en": "Genesis 42:4"
@@ -447,7 +447,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 16:15",
         "en": "Genesis 16:15"
@@ -491,7 +491,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 2000,
       "reference": {
         "ro": "Geneza 22:6",
         "en": "Genesis 22:6"
@@ -535,7 +535,7 @@
         }
       ],
       "seconds": 30,
-      "points": "double",
+      "points": 2000,
       "reference": {
         "ro": "Geneza 42:9",
         "en": "Genesis 42:9"

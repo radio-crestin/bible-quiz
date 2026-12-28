@@ -5,7 +5,7 @@ import { Game, GATHER_MS, LEAD_MS, MAX_IN, READY_MS } from "../src/worker/game";
 /** Games with no big screen: with friends, and online. */
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (text: string, showText = true): Slide => ({
-  type: "question", text: t(text), showText, seconds: 20, points: "normal", reference: t("Genesis 6"),
+  type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
   options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }],
 });
 const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { title: t("Quiz"), slides, auto: false }, 0, way, way === "online" ? "easy-start" : undefined);

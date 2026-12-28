@@ -9,7 +9,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = 1_800_000_000_000;
 const t = (s: string) => ({ ro: s, en: s });
-const slides = (seconds = 20): Slide[] => [{ type: "question", text: t("?"), showText: true, seconds, points: "normal", reference: t(""), options: [{ text: t("a"), correct: true }, { text: t("b"), correct: false }] }];
+const slides = (seconds = 20): Slide[] => [{ type: "question", text: t("?"), showText: true, seconds, points: 1000, reference: t(""), options: [{ text: t("a"), correct: true }, { text: t("b"), correct: false }] }];
 const quiz = (seconds = 20) => ({ format: "bible-quiz/1", title: t("Quiz"), description: t(""), slides: slides(seconds) });
 
 /** The parts of D1 used here, over a real SQLite with the site's own tables. */
@@ -106,7 +106,7 @@ test("a board starts again when anything in its quiz's questions, answers or poi
   expect(await stays(other({ text: { ro: "?", en: "Another one?" } }))).toBe(false);
   expect(await stays(other({ options: [{ text: t("c"), correct: true }, asked!.options[1]!] }))).toBe(false);
   expect(await stays(other({ options: asked!.options.map((o) => ({ ...o, correct: !o.correct })) }))).toBe(false);
-  expect(await stays(other({ points: "double" }))).toBe(false);
+  expect(await stays(other({ points: 2000 }))).toBe(false);
   expect(await stays(quiz(60))).toBe(false);
   await results.save("one", slides(20), [won("b", 900)], NOW); // from a game that began before the change
   expect(await results.top("one", NOW)).toEqual([]);

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
 import { type QuizCard, call, me, quizzes, wordsOf } from "../api";
 import { Window } from "../art";
-import { choose, download, newQuiz } from "../files";
+import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
@@ -22,6 +23,7 @@ export function Panel() {
   const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
+  const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
   const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
@@ -59,7 +61,7 @@ export function Panel() {
         <div class="home-head">
           <div><h1>{t.panel}</h1><p>{who.name}</p></div>
           <div class="row">
-            <button type="button" class="btn quiet" onClick={() => act(async () => { const quiz = await choose(); if (quiz !== null) await open(quiz); })}><Icon name="upload" />{t.import}</button>
+            <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
             <button type="button" class="btn emerald" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
           </div>
         </div>
@@ -74,7 +76,7 @@ export function Panel() {
                 <div class="row">
                   <button type="button" class="btn small emerald" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
-                  <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => download((await quizzes.get(q.id)).quiz))}><Icon name="download" /></button>
+                  <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
                 </div>
@@ -93,6 +95,7 @@ export function Panel() {
         <MyAccount who={who} />
       </main>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
+      {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
       {removing && <Ask question={`${t.removeAsk} „${nameOf(removing)}”?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </div>
   );

@@ -10,7 +10,7 @@ const local = SITE.includes("127.0.0.1");
 const t = (ro: string, en = ro) => ({ ro, en });
 const quiz = {
   format: "bible-quiz/1", title: t("Probă online", "Online trial"), description: t("Doar pentru teste", "For tests only"),
-  slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: "normal", reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
+  slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: 1000, reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
 };
 const run = crypto.randomUUID().slice(0, 8);
 const [MEET, EMPTY, PLAY, HIDE] = ["meet", "empty", "play", "hide"].map((n) => `test-${n}-${run}`) as [string, string, string, string];

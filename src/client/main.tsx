@@ -50,5 +50,7 @@ function App() {
 document.addEventListener("click", (e) => (e.target as Element).closest?.("button:not(:disabled), a, summary, select") && play.tap());
 render(<App />, document.getElementById("app")!);
 void loadMe();
+// A part of the site that a newer version has replaced: the page loads again, as the new one.
+addEventListener("vite:preloadError", () => navigator.onLine && location.reload());
 // Players and the projector have no use for the panel's tools.
 if (!/^\/(\d|screen)/.test(path.value)) offerTools().catch(console.error);

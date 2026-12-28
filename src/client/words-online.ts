@@ -46,6 +46,7 @@ export const ONLINE = {
   onlyYou: ["Doar tu vezi asta", "Only you see this"],
   leaderAgain: ["Cel care v-a invitat poate porni alt joc.", "The person who invited you can start another game."],
   playNext: ["Joacă din nou", "Play again"],
+  leaveApart: ["Jocul merge mai departe fără tine. Cât timp nu s-a terminat, te poți întoarce de pe pagina principală, cu același nume și cu punctele tale.", "The game goes on without you. Until it ends, you can come back from the home page, with the same name and your points."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],

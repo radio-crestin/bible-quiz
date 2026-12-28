@@ -149,6 +149,48 @@ describe.concurrent("a live game", () => {
     expect(steps(screen)).toEqual(whole);
   }, 70_000);
 
+  test("whoever opens the big screen from its public link sees the game, and can neither lead it nor read an answer early", async () => {
+    const { code, token } = await game(ana);
+    const [host, phone] = [await Seat.open(code, { role: "host", token }), await Seat.player(code)];
+    const screens = await Promise.all([undefined, "", "not-the-host", phone.joined!.token].map((key) => Seat.open(code, { role: "screen", token: key })));
+    await host.until((s) => s.view!.screens === screens.length && s.view!.players === 1);
+    const meddle = () => {
+      for (const s of screens) {
+        const { phase, index } = s.view!;
+        s.say({ t: "next", phase, index });
+        s.say({ t: "auto", on: true });
+        s.say({ t: "kick", id: phone.joined!.id });
+        s.say({ t: "end" });
+        s.say({ t: "again" });
+        s.say({ t: "hello", role: "host", token: "" });
+        s.say({ t: "answer", index, choice: [1] });
+      }
+    };
+    await Promise.all(screens.map((s) => s.phase("lobby")));
+    meddle();
+    await Bun.sleep(300);
+    expect(host.view).toMatchObject({ phase: "lobby", auto: false, players: 1 });
+    host.next();
+    await Promise.all(screens.map((s) => s.phase("open", 0)));
+    await Bun.sleep(Math.max(0, phone.view!.opensAt - Date.now()) + 50);
+    meddle();
+    await Bun.sleep(300);
+    expect(host.view).toMatchObject({ phase: "open", index: 0, auto: false, players: 1, answered: 0 });
+    for (const s of screens) expect(s.heard.join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza|"token"|"auto"/);
+    phone.answer(1);
+    await Promise.all(screens.map((s) => s.phase("reveal", 0)));
+    expect(screens[0]!.view!.slide!.correct).toEqual([1]);
+    host.say({ t: "end" });
+    await Promise.all(screens.map((s) => s.phase("podium")));
+    // The link holds for the next game of the same group, and says so when the game is gone.
+    host.say({ t: "again" });
+    await Promise.all(screens.map((s) => s.phase("lobby")));
+    host.say({ t: "end" });
+    await host.until((s) => s.closed === CLOSED.gone);
+    const late = await Seat.open(code, { role: "screen" });
+    await Promise.all([...screens, late].map((s) => s.until((s) => s.closed === CLOSED.gone)));
+  });
+
   test("the site gives every name: a typed one is ignored, and no two are alike", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });

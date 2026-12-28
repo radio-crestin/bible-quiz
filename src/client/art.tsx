@@ -1,4 +1,6 @@
+import { Fragment } from "preact";
 import { useId, useMemo } from "preact/hooks";
+import { t } from "./words";
 
 /** Solid shapes on a 24×24 grid: the four answers, the avatars and the windows' medallions. */
 const SHAPES = {
@@ -108,7 +110,7 @@ export function Window({ seed, wide = false }: { seed: string; wide?: boolean })
 
 export const Logo = () => (
   <span class="logo">
-    <Window seed="logo-3" />
-    <span>Bible<br />Quiz</span>
+    <img src="/logo.svg" alt="" width="346" height="448" />
+    <span>{t.appName.split(" ").map((word) => <Fragment key={word}>{word}<br /></Fragment>)}</span>
   </span>
 );

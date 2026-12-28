@@ -6,10 +6,17 @@ const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]
 const BEAT_MS = 10_000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
-interface Pass { id?: string; token: string; quizId?: string }
+interface Pass { id?: string; token: string; quizId?: string; friends?: boolean }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
 export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
+/** The games this browser is in, by their codes. */
+export const passes = () => Object.keys(localStorage).flatMap((k) => {
+  const [, as, code] = /^bq:(host|player):(\d{6})$/.exec(k) ?? [];
+  if (!code) return [];
+  const friends = Boolean(passOf(code, "host")?.friends);
+  return friends && as === "player" ? [] : [{ as: as as "host" | "player", code, friends }]; // who opened a game among friends has two for it
+});
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
 
 /** The server's clock: every screen counts by it, whatever this device thinks the time is. */
@@ -41,6 +48,7 @@ export function useLive(code: string, role: Role): Live {
     let beat: ReturnType<typeof setInterval> | undefined;
     let heard = 0;
     let best = Infinity;
+    let seen: View | null = null;
     const as = role === "player" ? "player" : "host";
 
     const open = () => {
@@ -71,7 +79,7 @@ export function useLive(code: string, role: Role): Live {
         } else if (m.t === "view") {
           if (best === Infinity) offset = m.now - Date.now();
           tries = 0;
-          setView(m);
+          setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
         else if (m.t === "joined") {
@@ -119,6 +127,11 @@ export function useLive(code: string, role: Role): Live {
       document.removeEventListener("visibilitychange", wake);
       const ws = socket.current;
       socket.current = null;
+      // Whoever goes away from a lobby on their phone has left it: nobody waits for them.
+      if (ws?.readyState === WebSocket.OPEN && seen?.me && seen.way !== "hall" && seen.phase === "lobby") {
+        ws.send(JSON.stringify({ t: "leave" } satisfies ToServer));
+        dropPass(code, as);
+      }
       ws?.close();
     };
   }, [code, role, round]);

@@ -163,7 +163,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
         <>
           {me.shown && <OnTheBoard quizId={view.quizId!} />}
           {failed && <p class="error" role="alert">{failed}</p>}
-          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!))}><Icon name="play" />{t.playNext}</button>
+          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
           <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>
         </>
       ) : me.leads ? (

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { path } from "./route";
+import { inApp, path } from "./route";
 import { store, useStore } from "./store";
 import { Dialog, Icon } from "./ui";
 import { t } from "./words";
@@ -13,7 +13,6 @@ addEventListener("appinstalled", () => (ready.set(null), localStorage.setItem(OF
 
 const PLAYED = "bq:played";
 const OFFERED = "bq:offered";
-const inApp = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 const byHand = !inApp && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 /** A game was played to its end in this browser: from now on it may be offered the app. */

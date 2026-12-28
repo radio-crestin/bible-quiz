@@ -49,6 +49,8 @@ export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
+  /** The quiz as it would be saved, and what is still to be finished in it. */
+  check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
@@ -64,6 +66,6 @@ export async function changeGame(code: string, quizId: string) {
 /** Opens a new room and takes this browser to its controls; with friends, to a place among them. */
 export async function startGame(quizId: string, { replace = false, friends = false } = {}) {
   const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends });
-  keepPass(code, "host", { token, quizId });
+  keepPass(code, "host", { token, quizId, friends });
   go(friends ? `/${code}` : `/host/${code}`, { replace });
 }
