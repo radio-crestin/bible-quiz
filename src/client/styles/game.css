@@ -46,10 +46,10 @@
 .host-main { flex: 1; width: min(1180px, 100%); margin: 0 auto; padding: 8px 18px 30px; display: grid; gap: 26px; align-content: start; }
 .host-now, .host-side { display: grid; gap: 24px; align-content: start; min-width: 0; }
 .steps { display: grid; gap: 24px; counter-reset: step; }
-.steps li { position: relative; padding-left: 78px; display: grid; gap: 8px; justify-items: start; }
-.steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 18px; top: 18px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--sapphire); color: #fff; font-weight: 800; font-size: 1.3rem; }
+.steps > li { position: relative; padding-left: 78px; display: grid; gap: 8px; justify-items: start; }
+.steps > li::before { counter-increment: step; content: counter(step); position: absolute; left: 18px; top: 18px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--sapphire); color: #fff; font-weight: 800; font-size: 1.3rem; }
 .by-hand { display: grid; gap: 4px; width: 100%; font-size: .95rem; }
-.steps li.done::before { content: "✓"; background: var(--emerald); }
+.steps > li.done::before { content: "✓"; background: var(--emerald); }
 .address { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 1.15rem; } .address span { font-size: .95rem; color: var(--soft); } .address .code { font-size: 1.9rem; line-height: 1; letter-spacing: .04em; }
 .host-card { display: grid; gap: 14px; } .host-card h1 { font-size: 1.6rem; } .host-line { display: flex; flex-wrap: wrap; gap: 8px; }
 .aloud { display: flex; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 18px; background: #fff0bf; border: 3px solid var(--gold); } .aloud .icon { width: 2.4em; height: 2.4em; } .aloud p { font-size: .95rem; }
@@ -60,7 +60,7 @@
 .people .round { background: #e6eafc; color: var(--text); } .people .round:hover { background: var(--ruby); color: #fff; }
 .pick-list { display: grid; gap: 8px; margin-top: 12px; } .pick-list button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px; border-radius: 14px; text-align: left; } .pick-list button:hover:not(:disabled) { background: #e6eafc; } .pick-list .window { width: 84px; height: 54px; flex: none; border-radius: 10px; border: 3px solid var(--ink); } .pick-list strong { display: block; font-weight: 800; line-height: 1.15; } .pick-list small { color: var(--soft); }
 .host-top { display: grid; gap: 8px; } .host-top li { display: flex; gap: 12px; align-items: center; font-size: 1.3rem; } .host-top strong { flex: 1; }
-@media (max-width: 620px) { .host-next .huge { font-size: 1.35rem; padding-inline: 14px; min-height: 68px; } .host-next .hold { flex-direction: column; gap: 0; width: 86px; padding: 4px 8px; font-size: .95rem; line-height: 1.1; } .small-tiles { grid-template-columns: 1fr; gap: 14px; } .steps li { padding-left: 18px; } .steps li::before { left: 14px; } .steps li > h2 { min-height: 40px; padding-left: 50px; align-content: center; } }
+@media (max-width: 620px) { .host-next .huge { font-size: 1.35rem; padding-inline: 14px; min-height: 68px; } .host-next .hold { flex-direction: column; gap: 0; width: 86px; padding: 4px 8px; font-size: .95rem; line-height: 1.1; } .small-tiles { grid-template-columns: 1fr; gap: 14px; } .steps > li { padding-left: 18px; } .steps > li::before { left: 14px; } .steps > li > h2 { min-height: 40px; padding-left: 50px; align-content: center; } }
 @media (min-width: 900px) { .host-next::before { display: none; } .host-main { grid-template-columns: 1fr 330px; } }
 
 /* The projector: --u is a hundredth of a 16:9 picture, so all of it grows with the wall. */
