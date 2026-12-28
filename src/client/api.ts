@@ -1,7 +1,7 @@
 import type { Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import { keepPass, passOf } from "./live";
+import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store } from "./store";
 import { notRight, t } from "./words";
@@ -37,11 +37,21 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   return answer as T;
 }
 
+/** What the server says about the site itself. */
+export interface Site { google: boolean; controller: string; contact: string }
+export const siteFacts = () => call<Site>("GET", "/api/site");
+
 /** Who is signed in: undefined until the server says. */
 export const me = store<Viewer | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+export function signedOut() {
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  me.set(null);
+}
+
 export const quizzes = {
   mine: () => call<QuizCard[]>("GET", "/api/quizzes?mine"),
   list: (of: Shelf) => call<QuizCard[]>("GET", `/api/quizzes?${asked(of)}`),
@@ -49,6 +59,8 @@ export const quizzes = {
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
+  /** The quiz as it would be saved, and what is still to be finished in it. */
+  check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
@@ -56,14 +68,14 @@ export const quizzes = {
 
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
-  const { token } = passOf(code, "host")!;
+  const { token, by } = passOf(code, "host")!;
   await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
-  keepPass(code, "host", { token, quizId });
+  keepPass(code, "host", { token, quizId, by });
 }
 
 /** Opens a new room and takes this browser to its controls. */
 export async function startGame(quizId: string, { replace = false } = {}) {
   const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId });
-  keepPass(code, "host", { token, quizId });
+  keepPass(code, "host", { token, quizId, by: me.value?.id });
   go(`/host/${code}`, { replace });
 }

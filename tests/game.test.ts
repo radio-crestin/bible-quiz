@@ -1,17 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { quizProblems, playable } from "../src/shared/check";
-import type { Question } from "../src/shared/quiz";
+import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { pointsFor } from "../src/shared/score";
 import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
+import { LONGEST, randomName } from "../src/worker/names";
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (over: Partial<Question> = {}): Question => ({
-  type: "question", text: t("Who built the ark?"), showText: true, seconds: 20, points: "normal", reference: t("Genesis 6"),
+  type: "question", text: t("Who built the ark?"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"),
   options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }, { text: t("Shem"), correct: false }], ...over,
 });
-const start = (slides = [ask(), ask()], names = ["Ana", "Dan", "Eva"]) => {
-  const game = Game.create("123456", t("Quiz"), slides, 0);
+const start = (slides: Slide[] = [ask(), ask()], names = ["Ana", "Dan", "Eva"], auto = false) => {
+  const game = Game.create("123456", { title: t("Quiz"), slides, auto }, 0);
   for (const n of names) game.join(n, n, "hash", new Set(), 0);
   return game;
 };
@@ -28,13 +29,40 @@ describe("points", () => {
   test("never grow with time, and stay between half and all", () => {
     let last = Infinity;
     for (let ms = 0; ms <= 20_000; ms += 50) {
-      const p = pointsFor("normal", ms, 20);
+      const p = pointsFor(1000, ms, 20);
       expect(p).toBeLessThanOrEqual(last);
       expect(p).toBeWithin(500, 1001);
-      expect(pointsFor("double", ms, 20)).toBeWithin(1000, 2001);
-      expect(pointsFor("none", ms, 20)).toBe(0);
+      expect(pointsFor(3000, ms, 20)).toBeWithin(1500, 3001);
+      expect(pointsFor(0, ms, 20)).toBe(0);
       last = p;
     }
+  });
+
+  test("a hard question earns more, one without points nothing, and the best places follow", () => {
+    const game = start([ask({ points: 500 }), ask({ points: 3000 }), ask({ points: 0 })]);
+    const play = (index: number, answers: Record<string, [choice: number, ms: number]>) => {
+      if (index) game.next("board", index - 1, 0);
+      const now = 1_000_000 * (index + 1);
+      if (!index) game.next("lobby", -1, now);
+      expect(game.view("player", now, all).slide!.points).toBe([500, 3000, 0][index]!); // seen before it opens
+      game.next("ready", index, now);
+      for (const [name, [choice, ms]] of Object.entries(answers)) game.answer(name, index, [choice], game.state.opensAt + ms);
+      game.close(game.state.opensAt + 20_000);
+      const gained = Object.fromEntries([...game.players.values()].map((p) => [p.name, p.result!.points]));
+      game.next("reveal", index, now);
+      return gained;
+    };
+    expect(play(0, { Ana: [0, 0], Dan: [0, 10_000], Eva: [1, 100] })).toEqual({ Ana: 500, Dan: 375, Eva: 0 });
+    expect(play(1, { Ana: [1, 100], Dan: [0, 20_000], Eva: [0, 0] })).toEqual({ Ana: 0, Dan: 1500, Eva: 3000 });
+    expect(game.view("screen", 0, all).top!.map((p) => [p.name, p.score])).toEqual([["Eva", 3000], ["Dan", 1875], ["Ana", 500]]);
+    expect(play(2, { Ana: [0, 0], Dan: [0, 0], Eva: [0, 0] })).toEqual({ Ana: 0, Dan: 0, Eva: 0 });
+    expect(game.view("screen", 0, all).top!.map((p) => p.name)).toEqual(["Eva", "Dan", "Ana"]);
+  });
+
+  test("the words of older files mean what they did, and nothing past the limit gets in", () => {
+    const read = (points?: unknown) => (quizSchema.parse({ title: "x", slides: [{ ...ask(), points }] }).slides[0] as Question).points;
+    expect([undefined, "normal", "double", "none", 0, 750, 5000].map(read)).toEqual([1000, 1000, 2000, 0, 0, 750, 5000]);
+    for (const points of [-1, 5001, 99.5, "2000", "triple", null, Infinity]) expect(quizSchema.safeParse({ title: "x", slides: [{ ...ask(), points }] }).success).toBe(false);
   });
 });
 
@@ -175,14 +203,103 @@ test("a second press in a hurry changes nothing, and the last question goes to t
   expect([...game.players.values()].every((p) => p.score === 0)).toBe(true);
 });
 
-test("names: cleaned, short, and one of each", () => {
-  const game = start([ask()], []);
-  const here = new Set<string>();
-  const now = 0;
-  expect(game.join("1", "  Ștefan \u200b\n cel  Mare ", "h", here, now)).toMatchObject({ name: "Ștefan cel Mare" });
-  expect(game.join("2", "ȘTEFAN CEL MARE", "h", here, now)).toBe("taken");
-  expect(game.join("3", " \u202e ", "h", here, now)).toBe("name");
-  expect(game.join("4", "x".repeat(21), "h", here, now)).toBe("name");
+describe("names", () => {
+  test("are from the Bible, short, in the language asked for, and never one that is taken", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 1500; i++) {
+      const name = randomName(i % 2 ? "ro" : "en", (n) => seen.has(n));
+      expect(seen.has(name)).toBe(false);
+      expect(name.length).toBeWithin(5, LONGEST + 1);
+      seen.add(name);
+    }
+    expect(Array.from({ length: 300 }, () => randomName("en")).join("")).not.toMatch(/[ăâîșț]/i);
+  });
+
+  test("do not run out, whatever a phone asks for", () => {
+    const seen = new Set<string>();
+    const few = (n: string) => seen.has(n) || !/^Rut .*pijama/.test(n);
+    for (let i = 0; i < 5; i++) seen.add(randomName("ro", few));
+    expect(seen.size).toBe(5);
+    expect(randomName("de" as never)).toBeString();
+  });
+
+  test("one of each in a game", () => {
+    const game = start([ask()], ["Noe pe role"]);
+    expect(game.join("2", "Noe pe role", "h", new Set(), 0)).toBe("taken");
+    expect(game.players.size).toBe(1);
+  });
+});
+
+describe("a game that moves by itself", () => {
+  const info = (body: string): Slide => ({ type: "info", text: t("Pause"), body: t(body) });
+  /** Lets time pass in steps, as the room's alarm does, and writes down every phase. */
+  const run = (game: Game, from: number, to: number) => {
+    const steps: string[] = [];
+    let since = from;
+    for (let now = from; now <= to; now += 20)
+      if (game.tick(now)) {
+        steps.push(`${game.state.phase} ${game.state.index} after ${((now - since) / 1000).toFixed(1)}`);
+        since = now;
+      }
+    return steps;
+  };
+
+  test("goes from Start to the podium, each step once and long enough to see", () => {
+    const game = start([ask(), info("x".repeat(200)), ask({ showText: false, seconds: 5 })], undefined, true);
+    expect(run(game, 0, 600_000)).toEqual([]); // the host presses Start
+    game.next("lobby", -1, 0);
+    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
+  });
+
+  test("tells the host when it goes on; going on sooner takes that step alone", () => {
+    const game = start(undefined, undefined, true);
+    const at = opened(game);
+    game.close(at + 1000);
+    const view = game.view("host", at + 1000, all);
+    expect(view).toMatchObject({ auto: true, movesAt: at + 8000 });
+    expect(game.view("player", at + 1000, all, "Ana")).not.toHaveProperty("movesAt");
+    expect(game.next("reveal", 0, at + 7990)).toBe(true); // the host's press and the clock, at almost the same time
+    expect(game.next("reveal", 0, at + 7995)).toBe(false);
+    expect(game.tick(at + 8001)).toBe(false);
+    expect(game.state.phase).toBe("board");
+  });
+
+  test("a pause holds it where it is, and going on gives that step its whole time again", () => {
+    const game = start(undefined, undefined, true);
+    const at = opened(game);
+    game.close(at + 1000);
+    game.setAuto(false, at + 7000);
+    expect(game.view("host", at + 7000, all)).toMatchObject({ auto: false, movesAt: 0 });
+    expect(run(game, at + 7000, at + 900_000)).toEqual([]);
+    game.setAuto(true, at + 900_000);
+    expect(run(game, at + 900_000, at + 907_000)).toEqual(["board 0 after 7.0"]);
+    // Paused at the podium's door, the next game with these people moves again.
+    game.setAuto(false, at + 908_000);
+    game.finish(at + 909_000);
+    game.again(at + 910_000);
+    expect(game.view("host", at + 910_000, all).auto).toBe(true);
+  });
+
+  test("off, only a question's own clock moves it; switched on in the middle, it goes on from there", () => {
+    const game = start([ask(), info("Hi")]);
+    const at = opened(game);
+    game.close(at + 1000);
+    expect(run(game, at + 1000, at + 900_000)).toEqual([]);
+    game.next("reveal", 0, at + 900_000);
+    expect(run(game, at + 900_000, at + 990_000)).toEqual([]);
+    game.setAuto(true, at + 990_000);
+    expect(run(game, at + 990_000, at + 1_090_000)).toEqual(["info 1 after 6.0", "podium 1 after 4.5"]);
+  });
+
+  test("a game saved before this setting keeps waiting for its host", () => {
+    const { auto: _, held: __, movesAt: ___, ...old } = start().state;
+    const game = new Game(old as typeof old & Game["state"]);
+    game.next("lobby", -1, 0);
+    game.tick(READY_MS);
+    game.close(READY_MS + 1000);
+    expect(game.due).toBeNull();
+    expect(game.view("host", 0, all)).toMatchObject({ auto: false, movesAt: 0 });
+  });
 });
 
 test("a full room: only someone gone for a while without a point gives their place away", () => {
@@ -208,6 +325,8 @@ describe("the quiz format", () => {
     const quiz = quizSchema.parse({ title: "Test", slides: [ask(), { type: "info", text: "Bine ați venit" }] });
     expect(quizSchema.parse(JSON.parse(JSON.stringify(quiz)))).toEqual(quiz);
     expect(quiz.title).toEqual({ ro: "Test", en: "" });
+    expect(quiz.autoAdvance).toBe(true); // a file from before this setting
+    expect(quizSchema.parse({ ...quiz, autoAdvance: false }).autoAdvance).toBe(false);
   });
 
   test("says what is missing, and leaves empty options out of the game", () => {

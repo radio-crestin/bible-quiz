@@ -27,6 +27,7 @@ async function throughGoogle(person: Person, who: object, path = "sign-in/social
   const google = new URL(body.url);
   expect(google.origin).toBe("https://accounts.google.com");
   expect(google.searchParams.get("prompt")).toBe("select_account");
+  expect(google.searchParams.get("scope")).toBe("openid email"); // not their name or picture
   expect(google.searchParams.get("redirect_uri")).toBe(`${site}/api/auth/callback/google`);
   const back = await person.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state: google.searchParams.get("state")!, code: JSON.stringify(who) })}`, undefined, { "sec-fetch-mode": "navigate" });
   return back.location!;
@@ -34,8 +35,8 @@ async function throughGoogle(person: Person, who: object, path = "sign-in/social
 const me = async (person: Person) => (await person.send("GET", "/api/me")).body;
 
 test("the button is there only where the keys are", async () => {
-  expect((await new Person(site).send("GET", "/api/google")).body).toBe(true);
-  expect((await new Person().send("GET", "/api/google")).body).toBe(false);
+  expect((await new Person(site).send("GET", "/api/site")).body.google).toBe(true);
+  expect((await new Person().send("GET", "/api/site")).body.google).toBe(false);
   expect((await new Person().send("POST", "/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" })).status).toBe(404);
 });
 
@@ -43,13 +44,13 @@ test("somebody new signs in with Google, and finds the same quizzes on another m
   const who = googler(at("nou"));
   const ana = new Person(site);
   expect(await throughGoogle(ana, who)).toEndWith("/panel");
-  expect(await me(ana)).toMatchObject({ name: "Ana de la Google", owner: false });
+  expect(await me(ana)).toEqual({ id: expect.any(String), name: "", email: who.email, password: false, owner: false }); // no name taken from Google
   const made = await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Al meu", en: "Mine" }, slides: [] });
   expect(made.status).toBe(201);
   // What Google gave to reach their account there was not kept.
   const [{ id: accountId }] = (await ana.send("GET", "/api/auth/list-accounts")).body;
   const kept = await ana.send("POST", "/api/auth/get-access-token", { accountId });
-  expect(kept.body).toMatchObject({ accessToken: "", scopes: ["openid", "email", "profile"] });
+  expect(kept.body).toMatchObject({ accessToken: "", scopes: ["openid", "email"] });
 
   const elsewhere = new Person(site);
   await throughGoogle(elsewhere, who);

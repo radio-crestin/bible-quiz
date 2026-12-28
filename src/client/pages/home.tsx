@@ -1,13 +1,14 @@
-import { useState } from "preact/hooks";
-import { type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { useEffect, useState } from "preact/hooks";
+import { RESURSE_CRESTINE } from "../../shared/limits";
+import { type Text, pick } from "../../shared/text";
+import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
 import { Find } from "../find";
 import { InstallButton, InstallOffer } from "../install";
+import { dropPass, passes } from "../live";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Dialog, Icon, TopBar, Words } from "../ui";
-import { RESURSE_CRESTINE } from "../../shared/limits";
-import { pick } from "../../shared/text";
+import { Dialog, Icon, TopBar, Words, spaced } from "../ui";
 import { counted, lang, t } from "../words";
 
 export function Home() {
@@ -16,6 +17,7 @@ export function Home() {
     <>
       <TopBar />
       <main class="home">
+        <MyGames />
         <section class="hero">
           <div class="hero-logo"><Logo /><p>{t.tagline}</p></div>
           <JoinForm />
@@ -44,7 +46,7 @@ export function Home() {
           </Find>
           <p class="fine credit">{t.credit} <Source of={RESURSE_CRESTINE} /></p>
         </section>
-        <footer class="home-foot"><InstallButton /></footer>
+        <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
@@ -56,6 +58,32 @@ export function Home() {
 function Source({ of: { name, url, license } }: { of: NonNullable<QuizCard["source"]> }) {
   const linked = (words: string, to: string) => (to ? <a href={to} target="_blank" rel="noopener noreferrer">{words}</a> : words);
   return <>{linked(name, url)}{license && <> ({linked(license.name, license.url)})</>}</>;
+}
+
+/** The way back into a game that this browser left while it was on. */
+function MyGames() {
+  const [games, setGames] = useState<{ as: "host" | "player"; code: string; title: Text }[]>([]);
+  useEffect(() => {
+    void Promise.all(passes().map(async (pass) => {
+      try {
+        const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
+        return over && pass.as === "player" ? [] : [{ ...pass, title }];
+      } catch (e) {
+        if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
+        return [];
+      }
+    })).then((found) => setGames(found.flat()));
+  }, []);
+  return (
+    <>
+      {games.map(({ as, code, title }) => (
+        <a key={as + code} class="card my-game pop" href={as === "host" ? `/host/${code}` : `/${code}`}>
+          <span><small>{as === "host" ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
+          <span class="btn small gold">{t.backToGame}<Icon name="next" /></span>
+        </a>
+      ))}
+    </>
+  );
 }
 
 function JoinForm() {

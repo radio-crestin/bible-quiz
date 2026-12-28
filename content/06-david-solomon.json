@@ -79,7 +79,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 17:49-50",
         "en": "1 Samuel 17:49-50"
@@ -124,7 +124,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 17:15",
         "en": "1 Samuel 17:15"
@@ -169,7 +169,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Împărați 2:12",
         "en": "1 Kings 2:12"
@@ -214,7 +214,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Psalmii 23:1",
         "en": "Psalms 23:1"
@@ -259,7 +259,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Împărați 7:51",
         "en": "1 Kings 7:51"
@@ -304,7 +304,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 10:1,19-24",
         "en": "1 Samuel 10:1,19-24"
@@ -349,7 +349,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 16:13",
         "en": "1 Samuel 16:13"
@@ -394,7 +394,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 18:1",
         "en": "1 Samuel 18:1"
@@ -439,7 +439,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Proverbe 6:6",
         "en": "Proverbs 6:6"
@@ -484,7 +484,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "2 Samuel 5:4",
         "en": "2 Samuel 5:4"
@@ -529,7 +529,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 2000,
       "reference": {
         "ro": "1 Împărați 10:19",
         "en": "1 Kings 10:19"
@@ -574,7 +574,7 @@
         }
       ],
       "seconds": 30,
-      "points": "double",
+      "points": 2000,
       "reference": {
         "ro": "1 Împărați 11:43",
         "en": "1 Kings 11:43"

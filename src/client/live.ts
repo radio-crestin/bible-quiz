@@ -6,10 +6,12 @@ const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]
 const BEAT_MS = 10_000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
-interface Pass { id?: string; token: string; quizId?: string }
+interface Pass { id?: string; token: string; quizId?: string; /** The account that started the game, if any. */ by?: string }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
 export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
+/** The games this browser is in, by their codes. */
+export const passes = () => Object.keys(localStorage).flatMap((k) => { const [, as, code] = /^bq:(host|player):(\d{6})$/.exec(k) ?? []; return code ? [{ as: as as "host" | "player", code }] : []; });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
 
 /** The server's clock: every screen counts by it, whatever this device thinks the time is. */
@@ -20,6 +22,8 @@ export interface Live {
   view: View | null;
   link: Link;
   refused: Refusal | null;
+  /** The name a player gets if they join now. */
+  name: string | null;
   say(message: ToServer): void;
   retry(): void;
 }
@@ -28,6 +32,7 @@ export function useLive(code: string, role: Role): Live {
   const [view, setView] = useState<View | null>(null);
   const [link, setLink] = useState<Link>("joining");
   const [refused, setRefused] = useState<Refusal | null>(null);
+  const [name, setName] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null);
 
@@ -73,7 +78,8 @@ export function useLive(code: string, role: Role): Live {
         else if (m.t === "joined") {
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else setRefused(m.why);
+        } else if (m.t === "name") setName(m.name);
+        else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
         if (socket.current !== ws) return;
@@ -119,7 +125,7 @@ export function useLive(code: string, role: Role): Live {
   }, [code, role, round]);
 
   return {
-    view, link, refused,
+    view, link, refused, name,
     say: (m) => {
       if (m.t === "join") setRefused(null);
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));

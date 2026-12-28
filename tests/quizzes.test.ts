@@ -1,10 +1,12 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { sql } from "../scripts/ready/load";
+import { quizProblems } from "../src/shared/check";
 import { quizSchema } from "../src/shared/quiz";
 import { Quizzes, Refused } from "../src/worker/quizzes";
 
-const viewer = { id: "ana", name: "Ana", owner: true };
+const viewer = { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true };
 const t = (s: string) => ({ ro: s, en: s });
 const quiz = (title: string, slides: unknown[] = [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }]) => ({ title: t(title), slides });
 
@@ -13,7 +15,7 @@ async function table() {
   const db = new Database(":memory:");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
   db.run(await Bun.file("migrations/0002_quizzes.sql").text());
-  db.run(await Bun.file("migrations/0004_search.sql").text());
+  db.run(await Bun.file("migrations/0006_search.sql").text());
   let meanwhile: { when: RegExp; act: () => Promise<unknown> } | null = null;
   const run = async <T>(sql: string, read: () => T): Promise<T> => {
     const other = meanwhile;
@@ -143,20 +145,23 @@ describe("the ready quizzes", () => {
     db.run(sql([made("rc-one"), made("rc-two"), made("rc-three")]));
     expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-two", "rc-three"]);
   });
+});
 
-  test("the first ones get their ids and themes, and one that was edited keeps its slides as they are", async () => {
-    const { db } = await table();
-    db.run(await Bun.file("migrations/0003_ready_quizzes.sql").text());
-    const slides = (id: string) => JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data);
-    const edited = slides("easy-start");
-    edited.slides = [{ type: "info", text: t("Bun venit") }, ...edited.slides.slice(0, 5)];
-    db.query("UPDATE quiz SET data = ?, version = 2 WHERE id = 'easy-start'").run(JSON.stringify(edited));
-    db.run(await Bun.file("migrations/0005_ready_quizzes.sql").text());
-    expect(slides("easy-start").slides).toEqual(edited.slides);
-    for (const { id } of db.query("SELECT id FROM quiz").all() as { id: string }[]) {
-      const now = quizSchema.parse(slides(id));
-      expect(now.theme, id).toBeDefined();
-      if (id !== "easy-start") for (const s of now.slides) if (s.type === "question") expect(s.id, id).toBeDefined();
-    }
-  });
+test("the ready quizzes online are those in content/, but for one the site's owner has changed or deleted", async () => {
+  const db = new Database(":memory:");
+  const migrations = readdirSync("migrations").sort();
+  for (const file of migrations) {
+    if (file.startsWith("0004")) db.run("UPDATE quiz SET data = '{\"mine\":1}', updated_at = 5 WHERE id = 'exodus'; DELETE FROM quiz WHERE id = 'prophets'");
+    db.exec(await Bun.file(`migrations/${file}`).text());
+  }
+  const online = Object.fromEntries(db.query<{ id: string; data: string }, []>("SELECT id, data FROM quiz WHERE public = 1").all().map((r) => [r.id, JSON.parse(r.data)]));
+  expect(online.exodus).toEqual({ mine: 1 });
+  expect(online).not.toHaveProperty("prophets");
+  for (const file of readdirSync("content").filter((f) => f.endsWith(".json"))) {
+    const id = file.replace(/^\d+-|\.json$/g, "");
+    if (id === "exodus" || id === "prophets") continue;
+    const quiz = quizSchema.parse(await Bun.file(`content/${file}`).json());
+    expect(online[id]).toEqual(quiz);
+    expect(quizProblems(quiz)).toEqual([]);
+  }
 });

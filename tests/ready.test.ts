@@ -108,7 +108,7 @@ test("a question about a chapter says of which book, unless it does already or a
 test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
   const db = new Database(":memory:");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0004_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0006_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const [first, second, third] = made;
   const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
   db.run(sql([first!, second!], 1));

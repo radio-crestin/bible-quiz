@@ -7,19 +7,27 @@ export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
+const REVEAL_MS = 7000; // the right answer, then the scores: how long each stays in a game that moves by itself
+const BOARD_MS = 6000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
-export const PODIUM_MS = 6500; // the projector's podium, before the phones say who won
 export const MAX_PLAYERS = 500;
 
-export interface State {
-  code: string;
+/** What a game takes from a quiz. */
+export interface Played {
   title: Text;
   slides: Slide[];
+  auto: boolean; // moves on by itself, from Start to the podium
+}
+
+export interface State extends Played {
+  code: string;
   phase: Phase;
   index: number;
   opensAt: number;
   closesAt: number;
   since: number;
+  held: boolean; // a game that moves by itself waits, until the host lets it go on
+  movesAt: number; // when it moves on by itself, or 0
 }
 
 export interface Player {
@@ -44,8 +52,8 @@ export class Game {
     readonly answers = new Map<string, Answer>(),
   ) {}
 
-  static create(code: string, title: Text, slides: Slide[], now: number): Game {
-    return new Game({ code, title, slides, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now });
+  static create(code: string, quiz: Played, now: number): Game {
+    return new Game({ ...quiz, code, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0 });
   }
 
   get slide(): Slide | null {
@@ -54,24 +62,26 @@ export class Game {
 
   /** When the game goes on by itself, or null while it waits for the host. */
   get due(): number | null {
-    const { phase, opensAt, closesAt } = this.state;
-    if (phase === "ready") return opensAt || null;
-    return phase === "open" ? closesAt + GRACE_MS : null;
+    const { phase, opensAt, closesAt, movesAt } = this.state;
+    if (phase === "open") return closesAt + GRACE_MS;
+    return (phase === "ready" && opensAt) || movesAt || null;
   }
 
-  /** `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
-  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number): Player | "name" | "taken" | "full" {
-    const clean = name.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim();
-    if (!clean || [...clean].length > 20) return "name";
-    const same = (a: string) => a.toLocaleLowerCase("ro");
-    for (const p of this.players.values()) if (same(p.name) === same(clean)) return "taken";
+  hasName(name: string): boolean {
+    for (const p of this.players.values()) if (p.name === name) return true;
+    return false;
+  }
+
+  /** `name` is one the site made (names.ts). `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
+  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number): Player | "taken" | "full" {
+    if (this.hasName(name)) return "taken";
     if (this.players.size >= MAX_PLAYERS) {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
       this.players.delete(left.id);
     }
     const rank = this.players.size + 1;
-    const player: Player = { id, name: clean, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null };
+    const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null };
     this.players.set(id, player);
     this.rank();
     return player;
@@ -79,8 +89,11 @@ export class Game {
 
   /** The host's button. `phase` and `index` are what they saw: a second press in a hurry changes nothing. */
   next(phase: Phase, index: number, now: number): boolean {
+    return phase === this.state.phase && index === this.state.index && this.step(now);
+  }
+
+  private step(now: number): boolean {
     const s = this.state;
-    if (phase !== s.phase || index !== s.index) return false;
     if (s.phase === "ready") this.open(now);
     else if (s.phase === "open") this.close(now);
     else if (s.phase === "reveal" && !this.last) this.go("board", now);
@@ -89,12 +102,9 @@ export class Game {
     return true;
   }
 
-  /** Time passed: opens or closes the question when it is due. */
+  /** Time passed: takes the next step when it is due. */
   tick(now: number): boolean {
-    if (this.due === null || now < this.due) return false;
-    if (this.state.phase === "ready") this.open(now);
-    else this.close(now);
-    return true;
+    return this.due !== null && now >= this.due && this.step(now);
   }
 
   answer(id: string, index: number, choice: number[], now: number): boolean {
@@ -123,11 +133,11 @@ export class Game {
   }
 
   /** The same people, from the start: with these slides, or with another quiz's. */
-  again(now: number, other?: Pick<State, "title" | "slides">) {
+  again(now: number, other?: Played) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null });
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0 });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false });
     this.go("lobby", now);
   }
 
@@ -173,6 +183,7 @@ export class Game {
       players: this.players.size, answered: this.answers.size,
       slide: this.slideFor(role), next: role === "player" ? null : this.nextStep,
     };
+    if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (role !== "player") {
       if (s.phase === "lobby" || role === "host")
         view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
@@ -251,6 +262,34 @@ export class Game {
   private go(phase: Phase, now: number) {
     this.state.phase = phase;
     this.state.since = now;
+    this.time(now);
+  }
+
+  /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
+  setAuto(on: boolean, now: number) {
+    const between = this.state.phase === "lobby" || this.state.phase === "podium";
+    if (on || between) this.state.auto = on;
+    this.state.held = !on && !between;
+    this.time(now);
+  }
+
+  private get moves() {
+    return this.state.auto && !this.state.held;
+  }
+
+  private time(now: number) {
+    this.state.movesAt = this.moves && this.stay ? now + this.stay : 0;
+  }
+
+  /** How long what is shown now stays, before a game that moves by itself goes on; 0 where it does not, or has a clock of its own. */
+  private get stay(): number {
+    const { phase, opensAt } = this.state;
+    const slide = this.slide;
+    if (phase === "reveal") return REVEAL_MS;
+    if (phase === "board") return BOARD_MS;
+    if (phase === "info" && slide?.type === "info") return reading([slide.text, slide.body], 70);
+    if (phase === "ready" && !opensAt && slide) return reading([slide.text], 90); // the host reads it aloud
+    return 0;
   }
 
   private order() {
@@ -265,5 +304,10 @@ export class Game {
   }
 }
 
+/** Time to read these words, in the longer of the two languages. */
+const reading = (texts: Text[], perLetter: number) => {
+  const letters = (lang: "ro" | "en") => texts.reduce((n, text) => n + text[lang].length, 0);
+  return Math.min(60_000, 4000 + perLetter * Math.max(letters("ro"), letters("en")));
+};
 const correct = (q: Extract<Slide, { type: "question" }>) => q.options.flatMap((o, i) => (o.correct ? [i] : []));
 const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.result?.points ?? 0, before: p.before });

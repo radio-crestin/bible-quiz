@@ -15,7 +15,7 @@ A quiz is a list of slides. People see each question on a projector and answer o
 
 Changing one: `list_quizzes`, then `get_quiz`, change it, `update_quiz` with the same `version`. Only new slides at the end: `add_slides`. Never `delete_quiz` unless they asked for exactly that.
 
-No connection to the site: write the same JSON to a `.json` file. The person brings it in with **Import** in the panel.
+No connection to the site: write the same JSON to a `.json` file. The person brings it in with **Import** in the panel. Import also takes Excel (`.xlsx`) and CSV tables with one question on each row; the window there has a sample of each to start from.
 
 ## The JSON
 ```json
@@ -23,6 +23,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
   "format": "bible-quiz/1",
   "title": { "ro": "Moise", "en": "Moses" },
   "description": { "ro": "Din Egipt până în pustiu.", "en": "From Egypt to the desert." },
+  "autoAdvance": true,
   "slides": [
     { "type": "info", "text": { "ro": "Bine ați venit!", "en": "Welcome!" }, "body": { "ro": "10 întrebări", "en": "10 questions" } },
     {
@@ -36,18 +37,19 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
         { "text": { "ro": "Core", "en": "Korah" }, "correct": false }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": { "ro": "Exodul 7:1", "en": "Exodus 7:1" }
     }
   ]
 }
 ```
+- `autoAdvance: false`: the host presses for each step. Left out or `true`, the game goes from Start to the podium by itself, and the host can pause it.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
-- `seconds`: 5 to 240. `points`: `normal`, `double` or `none`.
+- `seconds`: 5 to 240. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
 
 ## Write it well
 - Short: a question under 95 characters, an option under 28. It is read from far away.
 - Wrong options are real people, places or things of the same kind, and surely wrong. Vary the place of the right one.
 - Both languages, each as a native speaker says it. Romanian with ă â î ș ț, and names as in the Cornilescu Bible: Isus, Ioan, Moise, Faptele Apostolilor.
-- Easy questions first, hard ones last.
+- Easy questions first, hard ones last, and worth more.

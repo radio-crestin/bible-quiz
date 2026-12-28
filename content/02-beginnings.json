@@ -79,7 +79,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 2:8",
         "en": "Genesis 2:8"
@@ -124,7 +124,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 3:1-6",
         "en": "Genesis 3:1-6"
@@ -169,7 +169,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 2:1-3",
         "en": "Genesis 2:1-3"
@@ -214,7 +214,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 7:16",
         "en": "Genesis 7:16"
@@ -259,7 +259,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 4:9",
         "en": "Genesis 4:9"
@@ -304,7 +304,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 2:7",
         "en": "Genesis 2:7"
@@ -349,7 +349,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 7:12",
         "en": "Genesis 7:12"
@@ -394,7 +394,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 11:4,9",
         "en": "Genesis 11:4,9"
@@ -439,7 +439,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 8:20",
         "en": "Genesis 8:20"
@@ -484,7 +484,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 8:11",
         "en": "Genesis 8:11"
@@ -529,7 +529,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 2000,
       "reference": {
         "ro": "Geneza 3:7",
         "en": "Genesis 3:7"
@@ -574,7 +574,7 @@
         }
       ],
       "seconds": 30,
-      "points": "double",
+      "points": 2000,
       "reference": {
         "ro": "Geneza 8:4",
         "en": "Genesis 8:4"

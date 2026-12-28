@@ -55,12 +55,12 @@ export function parseQuiz(input: unknown): Quiz {
 }
 
 const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
-const need = (viewer: Viewer | null): Viewer => {
+export const need = (viewer: Viewer | null): Viewer => {
   if (!viewer) throw new Refused("signin");
   return viewer;
 };
 const full = (row: Row, viewer: Viewer | null): QuizFull => {
-  const quiz = JSON.parse(row.data) as Quiz;
+  const quiz = quizSchema.parse(JSON.parse(row.data)); // what the format has gained since it was saved gets its usual value
   return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
 };
 

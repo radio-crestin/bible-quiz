@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORMAT, LIMITS, THEMES } from "./limits";
+import { FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
 
@@ -28,7 +28,10 @@ const question = z.strictObject({
     .max(LIMITS.options)
     .describe("2 to 4 options, at least one of them correct"),
   seconds: z.number().int().min(5).max(240).default(20).describe("Time to answer, in seconds"),
-  points: z.enum(["normal", "double", "none"]).default("normal"),
+  points: z
+    .union([z.number().int().min(0).max(LIMITS.points), z.enum(["normal", "double", "none"]).transform((word) => POINTS_ONCE[word])], { error: `must be a whole number from 0 to ${LIMITS.points}` })
+    .default(USUAL_POINTS)
+    .describe(`The most a right answer can earn, from 0 (none) to ${LIMITS.points}; faster answers earn more of it. ${USUAL_POINTS} is the usual, 2000 or 3000 suit a hard question. The words are from older files: normal is ${USUAL_POINTS}, double 2000, none 0`),
   reference: text(LIMITS.title).default(none).describe("The Bible verse of the answer, shown after the question closes"),
 });
 
@@ -49,6 +52,10 @@ export const quizSchema = z.strictObject({
     .strictObject({ name: line(120), url: link.default(""), license: z.strictObject({ name: line(60), url: link.default("") }).optional() })
     .optional()
     .describe("Where the questions come from"),
+  autoAdvance: z
+    .boolean()
+    .default(true)
+    .describe("true: after Start the game moves on by itself, from each question to its answer, the scores and the next slide. false: the host presses for each step"),
   slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),
 });
 

@@ -1,5 +1,4 @@
-import type { Question } from "./quiz";
-import type { Text } from "./text";
+import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
@@ -16,7 +15,7 @@ export interface SlideView {
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   seconds?: number;
-  points?: Question["points"];
+  points?: number;
   many?: boolean; // more than one option is right
 }
 
@@ -40,6 +39,8 @@ export interface View {
   slide: SlideView | null;
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number }[]; // host and projector
+  auto?: boolean; // to the host: the game moves on by itself
+  movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
   top?: Ranked[];
   me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
@@ -47,18 +48,21 @@ export interface View {
 
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string }
-  | { t: "join"; name: string }
+  | { t: "name"; lang: Lang } // another random name, for who has not joined yet
+  | { t: "join" } // with the last name given
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
+  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
   | { t: "kick"; id: string }
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-export type Refusal = "name" | "taken" | "full" | "host";
+export type Refusal = "taken" | "full" | "host";
 
 export type ToClient =
   | View
+  | { t: "name"; name: string }
   | { t: "joined"; id: string; token: string }
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }

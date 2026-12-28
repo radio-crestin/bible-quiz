@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
@@ -7,9 +8,9 @@ import { played } from "../install";
 import { passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { Find } from "../find";
-import { go } from "../route";
-import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
-import { counted, lang, num, t, unit } from "../words";
+import { back, go, useHold } from "../route";
+import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { counted, lang, num, t, unit, worth } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
   ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
@@ -24,6 +25,10 @@ export function Host({ code }: { code: string }) {
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
   const quizId = passOf(code, "host")?.quizId;
+  const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => setLeaving(true);
+  useHold(isOn && !leaving, leave);
 
   // The same keys as a presentation, whatever was pressed last.
   useEffect(() => {
@@ -44,11 +49,11 @@ export function Host({ code }: { code: string }) {
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class="host">
-      <TopBar account={false}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar account={false} onBack={isOn ? leave : undefined}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       <main class="host-main">
         <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} />
+          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} />
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
@@ -63,8 +68,11 @@ export function Host({ code }: { code: string }) {
           {view.next && (
             <div class="host-next">
               <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : "emerald"}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+                {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
+              {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
+                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
+              )}
             </div>
           )}
         </section>
@@ -90,6 +98,7 @@ export function Host({ code }: { code: string }) {
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
       </main>
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
@@ -132,12 +141,17 @@ function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
   );
 }
 
-function Steps({ view, code }: { view: View; code: string }) {
+/** The seconds left until the game takes this step by itself. */
+function Countdown({ until }: { until: number }) {
+  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
+}
+
+function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: boolean) => void }) {
   return (
     <ol class="steps">
       <li class={`card ${view.screens ? "done" : ""}`}>
         <h2>{view.screens ? t.screenOpen : t.openScreen}</h2>
-        <p>{t.openScreenHint}</p>
+        <p>{t.openScreenHint} {t.screenLinkHint}</p>
         <ScreenButton view={view} code={code} />
       </li>
       <li class={`card ${view.players ? "done" : ""}`}>
@@ -149,28 +163,39 @@ function Steps({ view, code }: { view: View; code: string }) {
       <li class="card">
         <h2>{t.startWhenReady}</h2>
         <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
+        <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
       </li>
     </ol>
   );
 }
 
-export function CopyLink({ text, label = t.copyLink }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
+export function CopyLink({ text, label = t.copyLink, said = t.copied }: { text: string; label?: string; said?: string }) {
+  const [state, setState] = useState<"" | "done" | "failed">("");
   useEffect(() => {
-    if (!done) return;
-    const timer = setTimeout(() => setDone(false), 2000);
+    if (state !== "done") return;
+    const timer = setTimeout(() => setState(""), 4000);
     return () => clearTimeout(timer);
-  }, [done]);
-  return <button type="button" class="btn small quiet" onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true), () => {})}><Icon name={done ? "check" : "copy"} />{done ? t.copied : label}</button>;
+  }, [state]);
+  const copy = async () => setState(await navigator.clipboard.writeText(text).then(() => "done" as const, () => "failed" as const));
+  return (
+    <>
+      <button type="button" class={`btn small ${state === "done" ? "emerald" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
+      {state === "failed" && <label class="by-hand">{t.copyByHand}<input readOnly value={text} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /></label>}
+    </>
+  );
 }
 
+/** The big screen, here in a window of its own or anywhere by its link: the link shows the game and cannot lead it. */
 function ScreenButton({ view, code }: { view: View; code: string }) {
   const [blocked, setBlocked] = useState(false);
   return (
     <>
-      <button type="button" class={`btn ${view.screens ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
-        <Icon name="screen" />{view.screens ? t.openAnother : t.openScreen}
-      </button>
+      <div class="row">
+        <button type="button" class={`btn ${view.screens ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
+          <Icon name="screen" />{view.screens ? t.openAnother : t.openScreen}
+        </button>
+        <CopyLink text={`${location.origin}/screen/${code}`} label={t.copyScreen} said={t.copiedScreen} />
+      </div>
       {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
     </>
   );
@@ -189,7 +214,7 @@ function Now({ view }: { view: View }) {
         {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
         {(phase === "open" || phase === "reveal") && <span class="tag">{view.answered} / {view.players} {unit(view.players, "answer")}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
-        {slide.points === "double" && <span class="tag">{t.double}</span>}
+        {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
       <h1><Words of={slide.text!} /></h1>
