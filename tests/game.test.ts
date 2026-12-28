@@ -293,6 +293,30 @@ describe("a game that moves by itself", () => {
     expect(game.view("host", at + 910_000, all).auto).toBe(true);
   });
 
+  test("a pause also holds a question that is on the screen before its options, and then it has its whole moment again", () => {
+    for (const showText of [true, false]) {
+      const game = start([ask({ showText })], undefined, true);
+      game.next("lobby", -1, 0);
+      expect(game.view("host", 0, all).slide).toMatchObject({ aloud: !showText });
+      expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("aloud");
+      game.setAuto(false, 1000);
+      game.setAuto(false, 1100); // a second press in a hurry
+      expect(run(game, 1000, 600_000)).toEqual([]);
+      game.setAuto(true, 600_000);
+      const due = game.due!;
+      expect(due - 600_000).toBeGreaterThanOrEqual(READY_MS);
+      game.setAuto(true, 601_000);
+      if (showText) expect(game.due).toBe(due); // it is not put off again
+      expect(run(game, 601_000, 620_000)[0]).toStartWith("open 0");
+      // Held, the host may also show the options at once.
+      const other = start([ask({ showText })], undefined, true);
+      other.next("lobby", -1, 0);
+      other.setAuto(false, 1000);
+      expect(other.next("ready", 0, 2000)).toBe(true);
+      expect(other.state.phase).toBe("open");
+    }
+  });
+
   test("off, only a question's own clock moves it; switched on in the middle, it goes on from there", () => {
     const game = start([ask(), info("Hi")]);
     const at = opened(game);

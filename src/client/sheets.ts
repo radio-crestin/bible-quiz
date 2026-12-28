@@ -41,7 +41,7 @@ export async function readFile(file: Blob & { name?: string }): Promise<Read> {
     }
   }
   const cut = [";", ",", "\t"].map((mark) => fromCsv(text, mark)).sort((a, b) => wellCut(b) - wellCut(a))[0]!;
-  return { ...whatIsIn([cut], file.name), lost: /\p{L}\?\p{Ll}/u.test(text) };
+  return { ...whatIsIn([cut], file.name), lost: /\p{L}\?\p{Ll}/u.test(text.replace(/(?:https?:\/\/|www\.)[^\s;,"]+/gi, "")) }; // an address has its own "?"
 }
 
 function whatIsIn(tables: Row[][], name = ""): Read {

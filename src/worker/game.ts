@@ -233,6 +233,7 @@ export class Game {
       view.correct = right;
       view.reference = slide.reference;
     }
+    if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {
       view.counts = slide.options.map(() => 0);
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
@@ -267,9 +268,12 @@ export class Game {
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
   setAuto(on: boolean, now: number) {
-    const between = this.state.phase === "lobby" || this.state.phase === "podium";
+    const { phase, opensAt } = this.state, slide = this.slide;
+    const between = phase === "lobby" || phase === "podium";
     if (on || between) this.state.auto = on;
     this.state.held = !on && !between;
+    // A question already on the screen waits as well, and then has its whole moment again.
+    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
     this.time(now);
   }
 
