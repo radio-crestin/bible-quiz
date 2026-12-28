@@ -7,7 +7,6 @@ import { me } from "./api";
 import { Logo, Shape, TILES } from "./art";
 import type { Link as LinkState } from "./live";
 import { back, hold, path } from "./route";
-import { sound } from "./sound";
 import { useStore } from "./store";
 import { lang, t } from "./words";
 
@@ -42,6 +41,7 @@ const ICONS = {
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
   dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
   pause: "M8 5v14M16 5v14",
+  note: "M9 18V5.500l10-2V16M9 18a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0zM19 16a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0z",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -85,17 +85,6 @@ export const sizeOf = (text: Text, steps: number[]) => {
   return `size-${step < 0 ? steps.length : step}`;
 };
 
-export function SoundButton() {
-  useStore(muted);
-  const off = sound.muted;
-  return (
-    <button type="button" class="round" aria-pressed={off} aria-label={off ? t.soundOn : t.soundOff} title={off ? t.soundOn : t.soundOff} onClick={() => sound.mute(!off)}>
-      <Icon name={off ? "mute" : "sound"} />
-    </button>
-  );
-}
-const muted = { get value() { return sound.muted; }, watch: sound.watch };
-
 export function LanguageButton() {
   const other = lang.value === "ro" ? "en" : "ro";
   return (
@@ -121,7 +110,6 @@ export function TopBar({ children, account = true, onBack }: { children?: Compon
         </a>
       )}
       <LanguageButton />
-      <SoundButton />
     </header>
   );
 }

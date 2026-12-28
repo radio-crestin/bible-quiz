@@ -14,7 +14,6 @@ import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
 import { BigScreen } from "./pages/screen";
 import { path } from "./route";
-import { play } from "./sound";
 import { useStore } from "./store";
 import { Notice } from "./ui";
 import { offerTools } from "./webmcp";
@@ -43,7 +42,6 @@ function App() {
   return page[1](here.match(page[0])![1] ?? "");
 }
 
-document.addEventListener("click", (e) => (e.target as Element).closest?.("button:not(:disabled), a, summary, select") && play.tap());
 render(<App />, document.getElementById("app")!);
 void loadMe();
 // A part of the site that a newer version has replaced: the page loads again, as the new one.
