@@ -67,7 +67,7 @@ function OnlineLobby({ view, me, say }: Props) {
       <p class="pill"><Words of={view.title} /></p>
       <Late code={view.code} />
       {view.movesAt! > 0
-        ? <div role="timer"><h1>{t.startsIn}</h1><strong class="countdown">{left}</strong></div>
+        ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
         : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p></>}
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
@@ -103,7 +103,7 @@ function People({ view, me }: { view: View; me: Me }) {
   const others = names.filter((p) => p.id !== me.id);
   const hidden = unseen(view, me);
   return (
-    <section class="people" aria-live="polite">
+    <section class="who-is-here" aria-live="polite">
       <p><b>{counted(names.length + unnamed, "here")}</b></p>
       <ul>
         <li class="me"><Avatar id={me.id} />{me.name}{me.ready && <Tick />}</li>
@@ -117,7 +117,7 @@ function People({ view, me }: { view: View; me: Me }) {
 const unseen = (view: View, me: Me) => Math.max(0, (view.unnamed ?? 0) - (me.shown ? 0 : 1));
 /** Whether there is anybody to compare with: places are only among those who are shown. */
 const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
-const Tick = () => <><Icon name="check" /><span class="unseen">({t.isReady})</span></>;
+const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</span></>;
 
 /** The question closed: how it went, the scores, and when the next one comes. */
 export function Reveal({ view, me }: Props) {

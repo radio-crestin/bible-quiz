@@ -134,7 +134,7 @@ function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswe
   if (mine)
     return (
       <main class="play-mid">
-        <div class="mine pop">{mine.map((n) => <span key={n} class={`chip ${TILES[n]!.name}`}><Shape name={TILES[n]!.symbol} /></span>)}</div>
+        <div class="sent pop">{mine.map((n) => <span key={n} class={`chip ${TILES[n]!.name}`}><Shape name={TILES[n]!.symbol} /></span>)}</div>
         <h1>{t.sent}</h1>
         <p>{t.waitOthers}</p>
         <TimeLeft view={view} left={left} />
