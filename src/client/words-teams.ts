@@ -1,0 +1,23 @@
+/** The words of playing in teams: [Romanian, English]. */
+export const TEAMS = {
+  team0: ["Mov", "Purple"],
+  team1: ["Roz", "Pink"],
+  team2: ["Turcoaz", "Turquoise"],
+  team3: ["Alb", "White"],
+  inTeams: ["Jucați în echipe?", "Play in teams?"],
+  noTeams: ["Fără echipe", "No teams"],
+  teams2: ["2 echipe", "2 teams"],
+  teams3: ["3 echipe", "3 teams"],
+  teams4: ["4 echipe", "4 teams"],
+  noTeamsHint: ["Fiecare joacă pentru el.", "Everyone plays for themselves."],
+  teamsHint: ["Fiecare intră la întâmplare într-o echipă, iar punctele se adună la echipă. Poți muta pe oricine din lista de jucători.", "Everyone gets a team at random, and their points add up to the team's. You can move anyone in the list of players."],
+  mixTeams: ["Amestecă echipele din nou", "Mix the teams again"],
+  moveTo: ["Mută", "Move"],
+  whichTeam: ["În ce echipă?", "To which team?"],
+  yourTeam: ["Echipa ta", "Your team"],
+  teamsNow: ["Echipele", "The teams"],
+  noneInTeam: ["Încă nimeni", "Nobody yet"],
+  teamWon: ["Echipa ta a câștigat!", "Your team won!"],
+  teamTied: ["Egalitate pe primul loc!", "A tie for first place!"],
+  yourPoints: ["Punctele tale", "Your points"],
+} as const satisfies Record<string, readonly [string, string]>;

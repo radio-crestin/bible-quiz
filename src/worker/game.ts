@@ -3,6 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
+import { deal, isTeams, smallest, standings } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
@@ -34,6 +35,7 @@ export interface State extends Played {
   since: number;
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
+  teams?: number; // how many it is played in; none, or 0: everyone for themselves
 }
 
 export interface Player {
@@ -50,6 +52,7 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
+  team?: number; // which one, from 0, in a game played in teams
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -99,9 +102,28 @@ export class Game {
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
+    if (this.state.teams) player.team = smallest(this.players.values(), this.state.teams);
     this.players.set(id, player);
     this.rank();
     return player;
+  }
+
+  /** Before the start: in how many teams, or none. Everyone is dealt again, also when there are as many as before. */
+  setTeams(teams: number): boolean {
+    const { phase, way } = this.state;
+    if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
+    this.state.teams = teams;
+    deal(this.players.values(), teams);
+    return true;
+  }
+
+  /** Someone into another team, with the points they have. With a host, also in the middle of a game; never once it is over. */
+  move(id: string, team: number): boolean {
+    const { phase, teams = 0 } = this.state;
+    const player = this.players.get(id);
+    if (!player || !Number.isInteger(team) || team < 0 || team >= teams || phase === "podium" || (this.apart && phase !== "lobby")) return false;
+    player.team = team;
+    return true;
   }
 
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
@@ -235,11 +257,11 @@ export class Game {
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id));
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
-      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
+      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
     }
     if (role !== "player") {
       if (s.phase === "lobby" || role === "host")
-        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
+        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
     }
     const ranked = this.apart ? (me && (s.phase === "reveal" || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
     if (ranked) {
@@ -250,8 +272,10 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team };
     }
+    // While a question is on, who is in which team is not on show, and need not be sent again with each answer.
+    if (s.teams) view.teams = standings(this.order(), s.teams, s.phase !== "ready" && s.phase !== "open");
     return view;
   }
 
