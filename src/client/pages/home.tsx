@@ -30,7 +30,7 @@ export function Home() {
         <section aria-labelledby="pick">
           <div class="home-head">
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
-            <a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a>
+            <div class="row"><a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a><a href="/results" class="btn quiet"><Icon name="cup" />{t.myResults}</a></div>
           </div>
           {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={load}>{t.again}</button></p>
             : !list ? <Loading />

@@ -99,7 +99,7 @@ function People({ view, me }: { view: View; me: Me }) {
   const { names = [], unnamed = 0 } = view;
   // Yourself first, whether or not the others see your name.
   const others = names.filter((p) => p.id !== me.id);
-  const hidden = unnamed - (me.shown ? 0 : 1);
+  const hidden = unseen(view, me);
   return (
     <section class="people" aria-live="polite">
       <p><b>{counted(names.length + unnamed, "here")}</b></p>
@@ -111,6 +111,10 @@ function People({ view, me }: { view: View; me: Me }) {
     </section>
   );
 }
+/** How many others are not shown to the players, as they did not agree to be. */
+const unseen = (view: View, me: Me) => Math.max(0, (view.unnamed ?? 0) - (me.shown ? 0 : 1));
+/** Whether there is anybody to compare with: places are only among those who are shown. */
+const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
 const Tick = () => <><Icon name="check" /><span class="unseen">({t.isReady})</span></>;
 
 /** The question closed: how it went, the scores, and when the next one comes. */
@@ -132,11 +136,16 @@ export function Reveal({ view, me }: Props) {
   );
 }
 
-/** The best five, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. */
+/** The scores, and that whoever is not shown is not counted: a first place may not be the most points. */
 function Board({ view, me }: { view: View; me: Me }) {
+  const hidden = unseen(view, me);
+  return <>{ranked(view, me) && <Scores view={view} me={me} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
+}
+
+/** The best five, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. */
+function Scores({ view, me }: { view: View; me: Me }) {
   const top = view.top ?? [];
   const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
-  if (view.players < 2) return null;
   if (me.shown || top.some((p) => p.id === me.id)) return <ol class="rows">{top.map((p) => row(p))}{!top.some((p) => p.id === me.id) && row(me)}</ol>;
   const [ahead, behind] = [top.filter((p) => p.rank < me.rank), top.filter((p) => p.rank >= me.rank)];
   return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
@@ -146,7 +155,6 @@ function Board({ view, me }: { view: View; me: Me }) {
 export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
-  const alone = view.players < 2;
   const once = useRef(false);
   useEffect(() => {
     if (!once.current) me.rank <= 3 ? play.win() : play.right();
@@ -154,7 +162,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   }, []);
   return (
     <main class="play-mid">
-      {!alone && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      {ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "right")}</p>

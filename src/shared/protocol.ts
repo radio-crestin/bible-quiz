@@ -43,7 +43,7 @@ export interface View {
   slide: SlideView | null;
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
-  unnamed?: number; // online, in the lobby: how many more are here, who did not agree to be shown
+  unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open

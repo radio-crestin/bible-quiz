@@ -3,7 +3,7 @@
   "lang": "ro",
   "name": "Concurs Biblic",
   "short_name": "Concurs Biblic",
-  "description": "Concurs biblic în direct, pentru toată sala: întrebările pe ecranul mare, răspunsurile de pe telefon.",
+  "description": "Concurs biblic în direct: cu toată sala pe un ecran mare, cu prietenii sau online.",
   "categories": ["games", "education"],
   "start_url": "/",
   "scope": "/",

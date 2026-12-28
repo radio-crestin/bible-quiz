@@ -153,6 +153,7 @@ test("whoever did not agree is on no board, takes no place, and learns their own
       const seen = game.view("player", 0, here, who);
       expect(JSON.stringify(seen)).not.toContain("DAN");
       expect(seen.top!.map((p) => [p.name, p.rank])).toEqual([["ana", 1], ["eva", 2]]); // no gap that gives them away
+      expect(seen.unnamed).toBe(1); // and that somebody is not counted, without who or how well
     }
     expect(game.view("player", 0, here, "DAN").me).toMatchObject({ rank: 2, shown: false });
   }

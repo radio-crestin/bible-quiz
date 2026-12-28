@@ -232,11 +232,10 @@ export class Game {
     if (this.apart) {
       view.movesAt = s.movesAt;
       view.quizId = s.quizId;
-      if (me && s.phase === "lobby") {
-        const waiting = [...this.players.values()].filter((p) => here.has(p.id));
-        view.names = waiting.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
-        view.unnamed = waiting.length - view.names.length;
-      }
+      const inLobby = s.phase === "lobby";
+      const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id));
+      if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
+      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
     }
     if (role !== "player") {
       if (s.phase === "lobby" || role === "host")
