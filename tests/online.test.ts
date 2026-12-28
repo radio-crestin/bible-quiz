@@ -236,6 +236,51 @@ describe.concurrent("with friends", () => {
     expect(friend.view!.top).toHaveLength(2);
   });
 
+  test("a big screen opened in the middle joins in and leads nothing, and the game goes on when it is closed", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    starter.next();
+    await friend.phase("open", 0);
+    const screen = await Seat.open(code, { role: "screen" });
+    await screen.phase("open", 0);
+    screen.next();
+    screen.say({ t: "lead", plays: false });
+    await Promise.all([answers(starter, 0, 0), answers(friend, 0, 1)]);
+    await Promise.all([screen, friend].map((s) => s.phase("reveal", 0)));
+    expect(screen.heard.slice(0, -1).join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza/);
+    expect(screen.heard.join("")).not.toMatch(/"token"|"leads":true/);
+    // The leaderboard has a moment of its own now, on the big screen and on every phone.
+    await Promise.all([screen, starter, friend].map((s) => s.phase("board", 0)));
+    for (const s of [screen, starter, friend]) expect(s.view!.top!.map((p) => p.id)).toEqual([starter, friend].map((s) => s.joined!.id));
+    screen.leave();
+    await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
+    await Promise.all([starter, friend].map((s) => s.phase("podium")));
+    expect(starter.view!.me!.leads).toBe(true);
+  });
+
+  test("whoever opened it can just host it, and play after all, until it starts; a friend decides neither", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    friend.say({ t: "lead", plays: false });
+    await friend.until((s) => s.view!.names?.length === 2);
+    expect(friend.view!.way).toBe("friends");
+    starter.say({ t: "lead", plays: false });
+    await starter.until((s) => s.view!.way === "hall");
+    starter.say({ t: "leave" }); // as the page does, on its way to the host's
+    await friend.until((s) => s.view!.way === "hall" && s.view!.names?.length === 1);
+    const host = await Seat.open(code, { role: "host", token });
+    await host.phase("lobby");
+    host.say({ t: "lead", plays: true });
+    await friend.until((s) => s.view!.way === "friends");
+    const again = await Seat.player(code, { host: token });
+    await friend.until((s) => s.view!.names?.length === 2);
+    again.next();
+    await friend.phase("ready", 0);
+    again.say({ t: "lead", plays: false }); // too late: the game began
+    await answers(friend, 0, 0);
+    expect([again, friend].map((s) => s.view!.way)).toEqual(["friends", "friends"]);
+  });
+
   test("nobody waits for a player who left for good, in the lobby or in the middle of a question", async () => {
     const { code, token } = await open();
     const [starter, friend, third] = [await Seat.player(code, { host: token }), await Seat.player(code), await Seat.player(code)];
