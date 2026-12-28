@@ -17,7 +17,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, "mail-often": t.mailOften, "mail-full": t.mailFull,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -40,7 +40,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 
 /** Who is signed in: undefined until the server says. */

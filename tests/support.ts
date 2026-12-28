@@ -1,9 +1,21 @@
+import type { Taken } from "../scripts/mailbox";
 import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
 /** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
+
+/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
+export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
+export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
+/** Until so many emails came: they go out after the answer. */
+export async function came(part: string, count: number) {
+  for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(50)) if ((await mailsTo(part)).length >= count) break;
+  return mailsTo(part);
+}
+/** What a link in an email opens the page with. */
+export const keyIn = (mail: Taken) => mail.text_body.match(/\/new-password#([\w-]+)/)![1]!;
 
 /** Someone at a browser: their cookies, and the site's own origin on every request. */
 export class Person {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
-import { OLD_SITE, Person, SITE } from "./support";
+import { came, keyIn, OLD_SITE, Person, SITE } from "./support";
 
 const ASSISTANTS = [
   { name: "Claude", redirect: "http://127.0.0.1:9999/callback", site: SITE, where: "here", saysWhere: true },
@@ -112,4 +112,21 @@ test("many people's assistants renew their keys from one address, as ChatGPT's d
   const from = { "cf-connecting-ip": new Person().address };
   const answers = await Promise.all(Array.from({ length: 40 }, () => form(`${SITE}/api/auth/oauth2/token`, { client_id: "nobody", grant_type: "refresh_token", refresh_token: "none" }, from)));
   expect(new Set(answers.map((a) => a.error))).toEqual(new Set(["invalid_client"])); // each is looked at, not "too many requests"
+});
+
+test.each(ASSISTANTS)("after a forgotten password, $name connected $where gets in no more, until the person connects it again", async (assistant) => {
+  const email = `mcp-uitat-${crypto.randomUUID()}@example.com`;
+  const person = await Person.signedUp("uitat", email, assistant.site);
+  const token = await connect(person, assistant);
+  expect((await new Person().send("POST", "/api/forgot", { email, lang: "ro" })).status).toBe(204);
+  const [mail] = await came(email, 1);
+  expect((await new Person().send("POST", "/api/auth/reset-password", { token: keyIn(mail!), newPassword: "alta-parola-buna" })).status).toBe(200);
+
+  const refused = await rpc(assistant.site, token, "tools/list", {}); // its key alone would be good for an hour
+  expect(refused.status).toBe(401);
+  expect(refused.challenge).toContain("/.well-known/oauth-protected-resource/mcp");
+  const back = new Person(assistant.site);
+  expect((await back.send("POST", "/api/auth/sign-in/email", { email, password: "alta-parola-buna" })).status).toBe(200);
+  await connect(back, assistant); // which tries its new keys
+  expect((await rpc(assistant.site, token, "tools/list", {})).status).toBe(401); // the old one stays shut
 });

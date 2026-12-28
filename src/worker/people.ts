@@ -1,4 +1,5 @@
 import type { Viewer } from "./auth";
+import { dayOf } from "./mail";
 import { isOurs } from "./names";
 import { Refused } from "./quizzes";
 
@@ -31,6 +32,21 @@ export async function everythingAbout(db: D1Database, who: Viewer) {
   };
 }
 
+/** After a new password: whatever was opened with the old one closes. The sessions went already (auth.ts); here the assistants, and the links of older emails. */
+export async function lockOut(db: D1Database, id: string) {
+  await db.batch([
+    ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent"].map((table) => db.prepare(`DELETE FROM ${table} WHERE userId = ?`).bind(id)),
+    db.prepare("DELETE FROM verification WHERE value = ?").bind(id),
+  ]);
+}
+
+/**
+ * Whether the person's yes to an assistant still stands, and came before its key. A key says by itself that it is good for an hour,
+ * whatever has happened since: so each use asks here, and after a new password (lockOut) or a deleted account it opens nothing.
+ */
+export const stillAllowed = async (db: D1Database, { sub, azp, iat }: { sub?: string; azp?: unknown; iat?: number }) =>
+  (await db.prepare("SELECT 1 FROM oauthConsent WHERE userId = ? AND clientId = ? AND createdAt <= ?").bind(sub ?? "", String(azp), new Date(((iat ?? 0) + 1) * 1000).toISOString()).first()) !== null; // a key's time is in whole seconds
+
 export const HOUR = 3_600_000;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
@@ -38,6 +54,7 @@ export async function forget(db: D1Database, now: number) {
   const past = new Date(now).toISOString();
   await db.batch([
     db.prepare("DELETE FROM rateLimit WHERE lastRequest < ?").bind(now - HOUR), // holds addresses
+    db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
     ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM ${table} WHERE expiresAt < ?`).bind(past)),
   ]);
 }
