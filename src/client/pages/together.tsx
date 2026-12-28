@@ -102,8 +102,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
       {!inviting && <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
-      {opened && <WallButton view={view} say={say} />}
-      {opened && <PlayOrHost plays onChange={onHost!} />}
+      {opened && <div class="opener"><WallButton view={view} say={say} /><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>
