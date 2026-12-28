@@ -2,7 +2,7 @@
 export const ONLINE = {
   howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
   wayHall: ["În aceeași sală", "In the same room"],
-  wayHallHint: ["Un ecran mare și telefoanele voastre", "One big screen and your phones"],
+  wayHallHint: ["Pe un ecran mare", "On one big screen"],
   wayFriends: ["Cu prietenii", "With friends"],
   wayFriendsHint: ["Le trimiți un link", "Send them a link"],
   wayOnline: ["Online", "Online"],
@@ -13,25 +13,25 @@ export const ONLINE = {
 
   // Before an online game
   askTop: ["Vrei să apari în clasament?", "Show your result on the leaderboard?"],
-  topSees: ["Oricine vede doar numele de mai sus, punctele și câte răspunsuri corecte ai dat.", "Anyone sees only the name above, your points and how many answers you got right."],
-  topKeeps: ["Păstrăm doar atât, plus data, cel mult 30 de zile.", "We keep only that and the date, for 30 days at most."],
-  topRemove: ["Poți șterge rezultatul oricând din acest browser. Pe pagina principală, alege „Rezultatele mele”.", "You can remove your result anytime in this browser. Choose “My results” on the home page."],
+  topSees: ["Oricine vede doar numele dat de site, punctele și câte ai știut.", "Anyone sees only this name, your points and right answers."],
+  topKeeps: ["Păstrăm doar acestea și data jocului, cel mult 30 de zile.", "We keep only these and the date, for 30 days at most."],
+  topRemove: ["Le poți șterge oricând din acest browser, la „Rezultatele mele”.", "Remove them anytime in this browser, under “My results”."],
   topYes: ["Da, în clasament", "Yes, show it"],
   topNo: ["Nu, fără clasament", "No, don't show it"],
-  topNoHint: ["Dacă alegi „Nu”, joci la fel. Nimeni altcineva nu îți vede numele sau rezultatul. Nu păstrăm nimic.", "If you choose “No”, you play the same game. Nobody else sees your name or result. We keep nothing."],
+  topNoHint: ["Cu „Nu” joci la fel. Nimeni nu îți vede numele sau rezultatul și nu păstrăm nimic.", "With “No” you play the same game. Nobody sees your name or result, and we keep nothing."],
   nextLobby: ["Jocul a început deja. Te ducem la următorul…", "This game has started. Taking you to the next one…"],
   cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
 
   // Waiting
   startsIn: ["Începem în", "We start in"],
-  firstHere: ["Deocamdată ești doar tu", "You're the first one here"],
+  firstHere: ["Deocamdată ești doar tu", "It's just you for now"],
   firstHereHint: ["Începem la 30 de secunde după ce mai intră cineva.", "We start 30 seconds after someone else joins."],
-  invitedHint: ["Ai trimis linkul. Așteptăm două minute să vină și ceilalți.", "You sent the link. We'll wait two minutes for the others."],
+  invitedHint: ["Așteptăm două minute să vină și ceilalți.", "We'll wait two minutes for the others."],
   onTheWay: ["Mai vine cineva", "Someone is on the way"],
   onTheWayHint: ["Poate își alege un nume sau a ieșit puțin. Începem la 30 de secunde după ce intră.", "They may be picking a name or away for a moment. We start 30 seconds after they join."],
   robotsIn: ["Dacă nu vine nimeni, intră roboți în", "If nobody joins, robots arrive in"],
   robotsCame: ["Au intrat și roboți.", "Robots have joined the game."],
-  startAlone: ["Încep fără alții", "Start alone"],
+  startAlone: ["Încep acum", "Start now"],
   imReady: ["Sunt gata", "I'm ready"],
   youAreReady: ["Gata! Îi așteptăm pe ceilalți", "Ready! Waiting for the others"],
   readyHint: ["Începem imediat ce toți apasă „Sunt gata”.", "We start as soon as everyone taps “I'm ready”."],
@@ -58,7 +58,7 @@ export const ONLINE = {
   playNext: ["Joacă din nou", "Play again"],
   leaveApart: ["Jocul continuă fără tine. Până se termină, poți reveni de pe pagina principală. Îți păstrezi numele și punctele.", "The game continues without you. You can return from the home page before it ends. You keep your name and points."],
 
-  leaveAlone: ["Jocul te așteaptă. Revii de pe pagina principală.", "Your game waits for you. Return from the home page."],
+  leaveAlone: ["Jocul te așteaptă. Revii de pe pagina principală.", "Your game will wait for you. Return from the home page."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],
@@ -69,7 +69,7 @@ export const ONLINE = {
   removeResultAsk: ["Ștergi definitiv rezultatul din clasament?", "Permanently remove your result from the leaderboard?"],
   myResults: ["Rezultatele mele", "My results"],
   myResultsHint: ["Doar acest browser știe că sunt ale tale. Dacă îi ștergi datele, nu le mai poți șterge de aici. Fiecare rezultat dispare la data afișată.", "Only this browser knows they're yours. If you clear its data, you can no longer remove them here. Each result disappears on the date shown."],
-  noResults: ["Nu ai rezultate în clasamente din acest browser.", "No leaderboard results from this browser."],
+  noResults: ["Nu ai rezultate în clasamente pe acest browser.", "No leaderboard results from this browser."],
   goesOn: ["Se șterge pe", "Removed on"],
   removeAll: ["Șterge tot", "Remove all"],
   removeAllAsk: ["Ștergi definitiv toate rezultatele tale?", "Permanently remove all your results?"],

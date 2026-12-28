@@ -6,7 +6,7 @@ import { ONLINE } from "./words-online";
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...ONLINE,
-  tagline: ["Joacă un concurs biblic, doar tu sau cu alții", "Play a Bible quiz, on your own or with others"],
+  tagline: ["Răspunde la întrebări din Biblie, singur sau cu alții", "Play a Bible quiz, on your own or with others"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
