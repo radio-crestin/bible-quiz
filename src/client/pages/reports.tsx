@@ -21,14 +21,18 @@ export function ReportedQuestions() {
   const [said, setSaid] = useState("");
   const load = () => reports.list().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => void load(), []);
-  const settled = async () => void (await Promise.all([load(), loadMe()]));
+  // It leaves the list at once; what the server says comes after.
+  const settled = async (r: Report) => {
+    setList((all) => all.filter((x) => x !== r));
+    await Promise.all([load(), loadMe()]);
+  };
   const dismiss = async (r: Report) => {
     setFailed("");
     setSaid("");
     try {
       await reports.dismiss(r.ids);
       setSaid(t.dismissed);
-      await settled();
+      await settled(r);
     } catch (e) {
       setFailed(wordsOf(e));
     }
@@ -60,7 +64,7 @@ export function ReportedQuestions() {
           </li>
         ))}
       </ul>
-      {fixing && <Correct report={fixing} onClose={() => setFixing(null)} onDone={(quizzes) => (setFixing(null), setSaid(corrected(quizzes)), void settled())} onStale={() => void load()} />}
+      {fixing && <Correct report={fixing} onClose={() => setFixing(null)} onDone={(quizzes) => (setFixing(null), setSaid(corrected(quizzes)), void settled(fixing))} onStale={() => void load()} />}
     </section>
   );
 }
