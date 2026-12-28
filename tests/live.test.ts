@@ -404,6 +404,48 @@ describe.concurrent("a live game", () => {
     expect(last.view!.teams!.every((x) => x.score === 0)).toBe(true);
   }, 30_000);
 
+  test("players make their own teams: by invitation, or asked for and let in, and never over the limit", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" })]);
+    const [maker, invited, asker, other] = [await Seat.player(code), await Seat.player(code), await Seat.player(code), await Seat.player(code)];
+    asker.say({ t: "create" }); // nobody asked for teams yet
+    asker.say({ t: "limit", players: 5 }); // and this is the host's to say
+    host.say({ t: "limit", players: 3 });
+    await Promise.all([maker, invited, asker, other].map((s) => s.until((s) => s.view!.teamLimit === 3)));
+    expect(asker.view!.teams).toEqual([]);
+
+    maker.say({ t: "create" });
+    await maker.until((s) => s.view!.me!.own !== undefined);
+    const { team, own } = maker.view!.me!;
+    invited.say({ t: "enter", key: own!.key });
+    await invited.until((s) => s.view!.me!.team === team);
+    asker.say({ t: "ask", team: team! });
+    await maker.until((s) => s.view!.me!.own!.asking.length === 1);
+    asker.say({ t: "answerTo", id: asker.joined!.id, yes: true }); // not theirs to say
+    other.say({ t: "answerTo", id: asker.joined!.id, yes: true });
+    other.say({ t: "enter", key: "guess" });
+    await other.until((s) => s.heard.some((m) => m.includes('"why":"team"')));
+    expect(asker.view!.me!.team).toBeUndefined();
+    invited.say({ t: "answerTo", id: asker.joined!.id, yes: true });
+    await asker.until((s) => s.view!.me!.team === team);
+    other.say({ t: "enter", key: own!.key }); // full by now
+    await other.until((s) => s.heard.filter((m) => m.includes('"why":"team"')).length === 2);
+    for (const s of [host, screen, other]) expect(s.heard.join("")).not.toContain(own!.key);
+
+    // Their phone comes back to the same team; and all have one once the game starts.
+    maker.leave();
+    const back = await Seat.open(code, { role: "player", id: maker.joined!.id, token: maker.joined!.token });
+    await back.until((s) => s.view?.me?.own?.key === own!.key);
+    host.next();
+    await other.until((s) => s.view!.me!.team !== undefined);
+    expect(other.view!.me!.team).not.toBe(team);
+    await host.until((s) => s.view!.teams!.map((x) => x.size).toSorted().join() === "1,3");
+    asker.say({ t: "quit" });
+    asker.say({ t: "create" });
+    await together("open", 0, host, asker);
+    expect(asker.view!.me!.team).toBe(team);
+  }, 30_000);
+
   test("with friends, whoever opened the game puts them in teams", async () => {
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;

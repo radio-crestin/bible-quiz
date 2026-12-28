@@ -173,13 +173,15 @@ function TeamBoxes({ view }: { view: View }) {
   const alone = names.filter((p) => p.team === undefined);
   const room = BOXES - (alone.length ? 1 : 0), all = view.teams!.toSorted((a, b) => a.n - b.n);
   const shown = all.slice(-room), boxes = shown.length + (alone.length ? 1 : 0);
+  // In small boxes the names are only text: more of them can be read so.
+  const people = (some: typeof names) => (limit === undefined || boxes <= 6 ? <NameList names={some} small /> : <p>{some.toReversed().slice(0, 6).map((p) => p.name).join(", ")}{some.length > 6 && ` +${num(some.length - 6)}`}</p>);
   const across = limit === undefined ? (boxes === 3 ? 3 : 2) : boxes <= 4 ? 2 : boxes <= 9 ? 3 : 4;
   return (
     <>
-      <div class={`lobby-teams ${boxes > 6 ? "many" : ""}`} style={{ "--across": across }}>
-        {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2><NameList names={alone} small /></section>}
+      <div class={`lobby-teams ${across > 2 && limit !== undefined ? "crowded" : ""}`} style={{ "--across": across }}>
+        {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2>{people(alone)}</section>}
         {shown.map(({ n, size }) => (
-          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} />{limit === undefined ? num(size) : `${size}/${limit}`}</h2><NameList names={names.filter((p) => p.team === n)} small /></section>
+          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} />{limit === undefined ? num(size) : `${size}/${limit}`}</h2>{people(names.filter((p) => p.team === n))}</section>
         ))}
       </div>
       {all.length > shown.length && <p class="lobby-more">+{counted(all.length - shown.length, "team")}</p>}

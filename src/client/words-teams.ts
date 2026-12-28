@@ -40,7 +40,7 @@ export const TEAMS = {
   wantsIn: ["vrea să intre în echipă", "wants to join your team"],
   letIn: ["Da", "Yes"],
   notIn: ["Nu", "No"],
-  invited: ["Ai fost invitat într-o echipă. Alege-ți numele și intri direct în ea.", "You are invited to a team. Choose your name and you are in it."],
+  invited: ["Ai o invitație într-o echipă. Alege-ți numele și intri direct în ea.", "You are invited to a team. Choose your name and you are in it."],
   inviteTeam: ["Invită în echipă", "Invite to your team"],
   inviteTeamHint: ["Cine deschide linkul sau scanează codul intră direct în echipa ta.", "Whoever opens the link or scans the code is in your team at once."],
   quitTeam: ["Ies din echipă", "Leave the team"],

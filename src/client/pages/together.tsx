@@ -80,6 +80,7 @@ function OnlineLobby({ view, me, say }: Props) {
 function FriendsLobby({ view, me, say, refused }: Props) {
   const url = joinAddress(view.code);
   const own = view.teamLimit !== undefined;
+  const inviting = own && view.teams!.some((team) => team.n === me.team && team.size < view.teamLimit!); // to their team: the other link would only confuse
   const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
   return (
     <main class="play-mid wait">
@@ -102,7 +103,7 @@ function FriendsLobby({ view, me, say, refused }: Props) {
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
-        : <SendLink url={url} look="btn small quiet" />}
+        : !inviting && <SendLink url={url} look="btn small quiet" />}
     </main>
   );
 }
