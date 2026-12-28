@@ -38,6 +38,16 @@ export function NamePick({ names, who, onWho, onOther }: { names: Names | null; 
   );
 }
 
+/** Whoever opened a game, until it starts: one of its players too, or its host only. */
+export function PlayOrHost({ plays, disabled, onChange }: { plays: boolean; disabled?: boolean; onChange: () => void }) {
+  return (
+    <div class="team-choice two" role="group" aria-label={t.playAsk}>
+      <button type="button" aria-pressed={plays} disabled={disabled} onClick={() => plays || onChange()}>{t.playToo}</button>
+      <button type="button" aria-pressed={!plays} disabled={disabled} onClick={() => plays && onChange()}>{t.justHost}</button>
+    </div>
+  );
+}
+
 /** Words written by people, marked with the language they are really in. */
 export function Words({ of, size = false }: { of: Text; size?: boolean }) {
   const shown = pick(of, lang.value);

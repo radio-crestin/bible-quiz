@@ -171,15 +171,17 @@ describe("a question", () => {
   });
 });
 
-test("until a question closes, no view but the host's says which option is right", () => {
+test("until a question closes, no view says which option is right, not even the host's", () => {
   const game = start();
   const check = () => {
-    for (const role of ["player", "screen"] as const) {
+    for (const role of ["player", "screen", "host"] as const) {
       const { slide } = game.view(role, 0, all, "Ana");
-      expect(slide).not.toHaveProperty("correct");
+      if (role === "host") expect(slide!.correct).toEqual([]); // a page opened before this rule reads the list, and finds nothing in it
+      else expect(slide).not.toHaveProperty("correct");
       expect(slide).not.toHaveProperty("counts");
       expect(slide).not.toHaveProperty("reference");
     }
+    expect(game.view("host", 0, all).slide!.options).toHaveLength(3); // who may read them aloud
   };
   game.next("lobby", -1, 0);
   check();
@@ -194,6 +196,7 @@ test("until a question closes, no view but the host's says which option is right
   expect(game.view("player", at, all, "Ana").slide!.correct).toEqual([0]);
   expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
   expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
+  expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
 });
 
 describe("the leaderboard", () => {

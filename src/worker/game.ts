@@ -457,10 +457,10 @@ export class Game {
       seconds: slide.seconds, points: slide.points, many: right.length > 1,
     };
     if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
-    if (host || closed) {
+    if (closed) { // before that not even the host is told: they may play too, or their screen be seen
       view.correct = right;
       view.reference = slide.reference;
-    }
+    } else if (host) view.correct = []; // none told yet: a host's page that was open before this rule came reads it all the same
     if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {

@@ -24,7 +24,7 @@ export interface SlideView {
   id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
   options?: Text[]; // from the moment the question opens
-  correct?: number[]; // once it closed (the host's panel: always)
+  correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   seconds?: number;

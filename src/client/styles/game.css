@@ -18,6 +18,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 .play { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; }
 .play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
 .play-corner { margin-left: auto; display: flex; align-items: center; gap: 8px; } .play-top .pill { white-space: nowrap; } .in-a-row { background: #fff; color: var(--good); font-weight: 800; }
+@media (max-width: 350px) { .play-top { gap: 6px; padding-inline: 10px; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: min(560px, 100%); margin: 0 auto; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2rem; } .play-mid > p { max-width: 26em; font-size: 1.1rem; } .play-mid .card { width: min(460px, 100%); } .play-mid .card h1 { font-size: 1.6rem; } .play-mid > p:not([class]) { color: var(--lilac); font-weight: 700; }
 .play-mid .who-am-i { font-size: clamp(2.6rem, 13vw, 3.6rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; }

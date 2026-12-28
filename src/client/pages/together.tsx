@@ -9,7 +9,7 @@ import { keyFor, myResults } from "../mine";
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
-import { Icon, LeaderboardEvery, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { Icon, LeaderboardEvery, Loading, NamePick, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, lang, num, place, t } from "../words";
 import { PickQuiz, WallButton } from "./host";
@@ -101,7 +101,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
       {!inviting && <Invite code={view.code} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
-      {opened && <WallButton view={view} say={say} />}
+      {opened && <div class="opener"><WallButton view={view} say={say} /><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>
@@ -113,7 +113,6 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
-      {opened && <button type="button" class="link" onClick={onHost}>{t.justHost}</button>}
     </main>
   );
 }

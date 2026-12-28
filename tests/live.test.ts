@@ -57,7 +57,8 @@ describe.concurrent("a live game", () => {
     p1!.answer(1);
     p2!.answer(0);
     await screen.until((s) => s.heard.at(-1)!.includes('"answered":2'));
-    for (const seat of [p1!, p2!, p3!, screen]) expect(seat.heard.join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza/);
+    for (const seat of [p1!, p2!, p3!, screen, own]) expect(seat.heard.join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza/);
+    expect(host.heard.join("")).not.toMatch(/"correct":\[\d|"counts"|"reference"|Geneza/);
 
     // The third phone loses its connection, comes back as the same person, and can still answer.
     const { id, token: secret } = p3!.joined!;
