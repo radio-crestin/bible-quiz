@@ -48,6 +48,8 @@ describe("what a game counts for", () => {
 
   test("a question let pass is a wrong answer, but not one asked while the phone was away", () => {
     expect(play([ask(), ask()], [{ Ana: 0 }, {}]).counted.at(-1)).toEqual({ games: 0, score: 500 });
+    expect(play([ask(), ask(), ask(), ask()], [{}, {}, { Ana: 0 }, { Ana: 0 }] as Record<string, number>[], { names: ["Ana"] }).counted.at(-1)).toEqual({ games: 0, score: 500 }); // at the start too
+    expect(play([ask(), ask()], [{ Ana: 0 }, { Ana: 0 }], { names: ["Ana", "Asleep"] }).counted.at(-1)).toEqual({ games: 0, score: 1000 }); // a phone that only lies there
     expect(play([ask(), ask()], [{ Ana: 0 }, {}], { then: (game) => void (game.players.get("Ana")!.left = 1) }).counted.at(-1)).toEqual({ games: 0, score: 1000 });
   });
 
@@ -57,18 +59,21 @@ describe("what a game counts for", () => {
     expect(play(skipped.map(ask), [{ Ana: 0 }, {}, { Ana: 1 }, {}]).counted).toEqual([{ games: 1, score: null }, { games: 0, score: 250 }]);
   });
 
-  test("the same people playing again are another game, but not one after the other faster than anybody plays", () => {
-    const { game } = play([ask()], [{ Ana: 0 }]); // counted in its first seconds
-    const once = (now: number) => {
+  test("the same people playing again are another game, however soon, and so is another quiz in their room", () => {
+    const { game } = play([ask()], [{ Ana: 0 }]);
+    const once = (now: number, other?: Parameters<Game["again"]>[1]) => {
       game.finish(now);
-      game.again(now);
+      game.again(now, other);
       for (let i = 0; game.state.phase !== "open" && i < 5; i++) game.next(game.state.phase, game.state.index, now);
       expect(game.counts(now)).toBeNull();
       game.answer("Ana", 0, [1], game.state.opensAt + 10);
       game.close(now);
       return game.counts(now);
     };
-    expect([once(20_000), once(100_000), once(130_000), once(170_000)]).toEqual([null, { games: 1, score: 0 }, null, { games: 1, score: 0 }]);
+    expect([once(20_000), once(30_000, { quizId: "other", title: t("Alt"), slides: [ask()], auto: false })]).toEqual(Array(2).fill({ games: 1, score: 0 }));
+    // Begun and ended in a loop, they count no faster than one a minute after the first twenty.
+    const loop = Array.from({ length: 1800 }, (_, i) => once(40_000 + i * 1000)).filter(Boolean).length;
+    expect(loop).toBeWithin(40, 51);
   });
 });
 

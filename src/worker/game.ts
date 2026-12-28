@@ -14,7 +14,9 @@ const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone th
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
-const APART_MS = 60_000; // the games of one room that count begin at least this far apart: nobody plays one sooner, and each writes to the database
+// One room counts so many games as fast as they are played, and then one for each of these: each writes to the database, and a game begun and ended in a loop never stops.
+const PLAYS_AT_ONCE = 20;
+const PLAY_MS = 60_000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
@@ -53,7 +55,7 @@ export interface State extends Played {
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
-  countedAt?: number; // when it last counted one in this room
+  countedTo?: number; // until when the games counted in this room would last, one for each PLAY_MS
   answered?: number; // how many of its questions a person answered
 }
 
@@ -71,7 +73,8 @@ export interface Player {
   from?: number; // and their points then
   result: Result | null;
   hits: number; // right answers
-  asked?: number; // out of so many questions, from the first one they answered, while their phone was here
+  asked?: number; // out of so many questions, while their phone was here
+  plays?: boolean; // and has answered one: a phone that only lies there is not counted
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
@@ -272,16 +275,17 @@ export class Game {
    * people must have answered half of its questions.
    */
   counts(now: number): Counted | null {
-    const { slides, shown, counted, countedAt = -Infinity, answered = 0 } = this.state;
-    const people = [...this.players.values()].filter((p) => p.robot === undefined);
+    const { slides, shown, counted, countedTo = 0, answered = 0 } = this.state;
+    const people = [...this.players.values()].filter((p) => p.robot === undefined && p.plays);
     const asked = people.reduce((n, p) => n + (p.asked ?? 0), 0);
     if (!asked || counted === "ended") return null;
     const over = !slides.slice(shown + 1).some((s) => s.type === "question");
     if (counted && !over) return null;
-    const soon = !counted && now - countedAt < APART_MS;
-    this.state.counted = over || soon ? "ended" : "played";
-    if (soon) return null;
-    if (!counted) this.state.countedAt = now;
+    if (!counted) {
+      if (countedTo - now > (PLAYS_AT_ONCE - 1) * PLAY_MS) return null; // a longer game may still count, at one of its next questions
+      this.state.countedTo = Math.max(countedTo, now) + PLAY_MS;
+    }
+    this.state.counted = over ? "ended" : "played";
     const whole = over && 2 * answered >= slides.filter((s) => s.type === "question").length;
     if (counted && !whole) return null;
     return { games: counted ? 0 : 1, score: whole ? Math.round((1000 * people.reduce((n, p) => n + p.hits, 0)) / asked) : null };
@@ -339,7 +343,7 @@ export class Game {
   again(now: number, other?: Played) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, ready: false });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
     for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0 });
     this.teams?.again();
@@ -370,7 +374,8 @@ export class Game {
       p.score += points;
       p.streak = hit ? p.streak + 1 : 0;
       if (hit) p.hits++;
-      if (a || (p.asked && !p.left)) p.asked = (p.asked ?? 0) + 1;
+      if (a) p.plays = true;
+      if (a || !p.left) p.asked = (p.asked ?? 0) + 1;
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
