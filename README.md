@@ -30,11 +30,9 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 `plugin/` is the plugin for both: ChatGPT reads `plugin.json` and `mcp.json`, Claude reads `.claude-plugin/plugin.json` and `.mcp.json`, and the guide in `skills/` is the same. Each build packs ChatGPT's file at `/chatgpt-plugin.zip`. With this repository, Claude Code installs it by `/plugin install bible-quiz --marketplace radio-crestin/bible-quiz`.
 
 ### In the directories
-A new version has a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`. Put the site online first, then:
+[DIRECTORIES.md](DIRECTORIES.md) has each step and each answer for ChatGPT's and Claude's. For a new version, put a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`, and deploy first.
 
-- **ChatGPT and Codex:** download `/chatgpt-plugin.zip` from the site and upload it at [platform.openai.com/plugins](https://platform.openai.com/plugins). The first time, that page gives a code that proves the address is yours: put it in `OPENAI_CHALLENGE` in `wrangler.jsonc` and deploy.
-- **Claude:** at [claude.ai/directory/manage](https://claude.ai/directory/manage), send in `https://<your site>/mcp` as an MCP connector. The plugin itself can be sent in too, from a public GitHub repository.
-- **The open MCP registry**, which other directories copy from: `mcp-publisher login http --domain <your site> --private-key <the key>`, then `mcp-publisher publish` with `server.json`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair.
+The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.radiocrestin.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair and deploy.
 
 ## Where things are
 | | |

@@ -1,0 +1,51 @@
+# Sending Bible Quiz to the directories
+
+Everything the forms ask for, ready to copy. Both need an account that only you have, so nobody else can press Submit for you.
+
+## 1. ChatGPT and Codex
+At [platform.openai.com/plugins](https://platform.openai.com/plugins), on a computer. It is free. You need an OpenAI account whose identity is verified ([settings](https://platform.openai.com/settings/organization/general): as yourself, or as Radio Creștin): the plugin is listed under that name.
+
+1. Download [chatgpt-plugin.zip](https://concurs.radiocrestin.ro/chatgpt-plugin.zip). Don't unpack it.
+2. Press **Upload new or existing plugin**, choose your identity, then the file. The texts, the icon and the eight review examples are read from it.
+3. Under **MCPs** the page shows a code that proves the site is yours. It goes in `OPENAI_CHALLENGE` in `wrangler.jsonc`, then `bun run deploy`. Go on once [this address](https://concurs.radiocrestin.ro/.well-known/openai-apps-challenge) shows it.
+4. Press **Connect**, sign in on the site and allow it. Then **Scan Tools**.
+5. For the reviewers, make a new account on the site, only for them, and write its email and password in **Review details**. Login address: `https://concurs.radiocrestin.ro/login`. No code or email confirmation is asked for. The account can be empty: the examples make what they need, in their order.
+6. Press **Submit for review**. OpenAI writes to you by email. Once it is approved, press **Publish**.
+
+If it asks why each tool is marked as it is:
+
+| Tool | Changes something? | Can destroy something? | Reaches outside the site? |
+|---|---|---|---|
+| `list_quizzes`, `get_quiz` | No, they only read | No | No |
+| `create_quiz`, `add_slides` | Yes, they save a new quiz or new slides | No, what was there stays | No, only the person's own quizzes |
+| `update_quiz` | Yes | Yes, it replaces the whole quiz | No, only the person's own quizzes |
+| `delete_quiz` | Yes | Yes, the quiz can't be brought back | No, only the person's own quizzes |
+
+## 2. Claude
+At [claude.ai/directory/manage](https://claude.ai/directory/manage): **Submit new**, then **MCP connector**. You need a paid Claude plan (Pro, Max or Ultra; in a Team, its owner).
+
+| Asked for | Answer |
+|---|---|
+| Server address | `https://concurs.radiocrestin.ro/mcp` |
+| Name | Bible Quiz |
+| One line | Make live Bible quizzes in Romanian and English, then play them with a whole room. |
+| Description | Bible Quiz is a free live game: the questions show on a big screen and everyone answers on their phone. Say the theme, who it is for and how many questions you want. Claude writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.radiocrestin.ro, where you press Start. It can also find the public quizzes, read your own, add questions, change a quiz and delete one. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or password. |
+| Categories | Education (and Entertainment or Games, if there is one) |
+| Documentation | `https://concurs.radiocrestin.ro/assistants` |
+| Privacy policy | `https://concurs.radiocrestin.ro/privacy` |
+| Support | `contact@radiocrestin.ro` |
+| Icon | [icon-512.png](https://concurs.radiocrestin.ro/icon-512.png) |
+| Use cases | Make a quiz on a theme for a church, a youth group or Sunday school. Add harder questions to a quiz, worth more points. Check a quiz for missing verses, or translate it. |
+| Needed before connecting | A free account at concurs.radiocrestin.ro |
+| Reads or writes | Both |
+| Company | Radio Creștin, `https://concurs.radiocrestin.ro` |
+| Sign-in | Required. OAuth, with automatic registration (DCR) |
+| Whose API | Our own. No health data, no sponsored content |
+| Tested | Yes: every tool was run with the MCP Inspector |
+
+Then read and tick the seven statements, and **Submit**. Once it is approved, press **Publish**.
+
+The plugin in `plugin/` can be listed beside it (**Plugin bundle**), which adds the guide for writing good questions. For that, Claude's directory wants its files in a public GitHub repository. The connector alone has all the tools, and the short form of the guide.
+
+## 3. The open MCP registry
+Other directories copy from it, among them Glama and mcp.directory. Nobody has to press anything: see the README.
