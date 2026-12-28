@@ -1,5 +1,6 @@
 import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 
 const made = new Map<string, ReturnType<typeof create>>();
@@ -14,6 +15,7 @@ export function authFor(env: Env, origin: string) {
   return auth;
 }
 
+const passwordOf = (db: D1Database, id: string) => db.prepare("SELECT 1 FROM account WHERE userId = ? AND password IS NOT NULL").bind(id).first();
 const withoutTokens = async <T extends object>(account: T) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } });
 
 function create(env: Env, origin: string) {
@@ -26,6 +28,14 @@ function create(env: Env, origin: string) {
     secret: env.BETTER_AUTH_SECRET,
     database: env.DB,
     telemetry: { enabled: false },
+    logger: { log: (level, message) => console[level](message) }, // not the rest, which can hold emails
+    user: {
+      deleteUser: {
+        enabled: true,
+        // The rest goes with the account's row: every table that points to it says "on delete cascade".
+        afterDelete: async ({ id }) => void (await env.DB.prepare("DELETE FROM site WHERE key = 'owner' AND value = ?").bind(id).run()),
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -41,18 +51,31 @@ function create(env: Env, origin: string) {
         clientId: env.GOOGLE_CLIENT_ID!,
         clientSecret: env.GOOGLE_CLIENT_SECRET!,
         prompt: "select_account",
+        disableDefaultScope: true,
+        scope: ["openid", "email"], // not their name or picture
         // An email that Google itself has not checked counts as none, and nobody gets in without one.
         mapProfileToUser: (profile) => ({ email: profile.email_verified ? profile.email : "" }),
       },
     } : {},
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
+      // The nickname is a random one, given in the panel: nobody's own name is kept, whatever is sent here.
+      user: { create: { before: async (user) => ({ data: { ...user, name: "", image: null } }) } },
+      session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
       // Only who they are is asked of Google, so the keys it gives to their account there are not kept.
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
     },
-    rateLimit: { enabled: true, storage: "database" },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Better Auth takes a fresh sign-in as enough. But who finds a laptop open should not delete an account that has a password.
+        if (ctx.path !== "/delete-user" || ctx.body?.password) return;
+        const session = await getSessionFromCtx(ctx);
+        if (session && (await passwordOf(env.DB, session.user.id))) throw new APIError("BAD_REQUEST", { code: "INVALID_PASSWORD" });
+      }),
+    },
+    rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/token"],
+    disabledPaths: ["/token", "/update-user"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -69,18 +92,22 @@ function create(env: Env, origin: string) {
 
 export interface Viewer {
   id: string;
+  /** The random nickname, empty until the panel gives one. */
   name: string;
+  email: string;
+  /** Signs in with a password, and not only with Google. */
+  password: boolean;
   /** The site's owner alone fills the public list. No account becomes it by itself: `bun run owner`. */
   owner: boolean;
 }
 
 export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
   const row = await env.DB.prepare(
-    `SELECT id, name, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = user.id) AS owner FROM user WHERE id = ?`,
+    `SELECT id, name, email, EXISTS (SELECT 1 FROM account WHERE userId = user.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = user.id) AS owner FROM user WHERE id = ?`,
   )
     .bind(id)
-    .first<{ id: string; name: string; owner: number }>();
-  return row && { id: row.id, name: row.name, owner: Boolean(row.owner) };
+    .first<{ id: string; name: string; email: string; password: number; owner: number }>();
+  return row && { ...row, password: Boolean(row.password), owner: Boolean(row.owner) };
 }
 
 export async function viewerOf(env: Env, request: Request, origin: string): Promise<Viewer | null> {

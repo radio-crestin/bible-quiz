@@ -39,7 +39,7 @@ export function parseQuiz(input: unknown): Quiz {
 }
 
 const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
-const need = (viewer: Viewer | null): Viewer => {
+export const need = (viewer: Viewer | null): Viewer => {
   if (!viewer) throw new Refused("signin");
   return viewer;
 };

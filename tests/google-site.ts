@@ -15,7 +15,7 @@ const google = async (input: ConstructorParameters<typeof Request>[0], init?: Re
   if (!right || !asked.get("code_verifier")) return Response.json({ error: "invalid_client" }, { status: 401 });
   const person = JSON.parse(asked.get("code")!);
   const id_token = [part({ alg: "none" }), part({ iss: "https://accounts.google.com", aud: "test-id", ...person }), ""].join(".");
-  return Response.json({ access_token: "from-google", refresh_token: "from-google", id_token, token_type: "Bearer", expires_in: 3600, scope: "openid email profile" });
+  return Response.json({ access_token: "from-google", refresh_token: "from-google", id_token, token_type: "Bearer", expires_in: 3600, scope: "openid email" });
 };
 globalThis.fetch = google as typeof fetch;
 
