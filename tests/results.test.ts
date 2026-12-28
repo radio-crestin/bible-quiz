@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import type { Slide } from "../src/shared/quiz";
 import { KEPT_DAYS } from "../src/shared/results";
 import { Quizzes } from "../src/worker/quizzes";
@@ -32,7 +32,7 @@ async function tables() {
   const prepare = (sql: string) => ({ bind: (...values: any[]) => bound(sql, values), ...bound(sql, []) });
   const d1 = { prepare, batch: (all: { run(): Promise<unknown> }[]) => Promise.all(all.map((s) => s.run())) } as unknown as D1Database;
   for (const id of ["one", "two"]) db.query("INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) VALUES (?, 'ana', 1, 1, ?, 0, 0)").run(id, JSON.stringify(quiz()));
-  return { db, results: new Results(d1), quizzes: new Quizzes(d1, { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true }) };
+  return { db, d1, results: new Results(d1), quizzes: new Quizzes(d1, { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true }) };
 }
 const won = (player: string, score: number, hits = 1): NewResult => ({ player, name: `Name of ${player}`, score, hits });
 
@@ -92,6 +92,20 @@ test("nothing is shown or kept for longer than promised", async () => {
   expect((await results.top("one", end)).map((r) => r.score)).toEqual([100]);
   await results.sweep(end + KEPT_DAYS * DAY - HOUR); // an hour later it would be too old
   expect(db.query("SELECT * FROM result").all()).toEqual([]);
+});
+
+test("the site's hourly clock deletes them, also when the rest of its clean-up fails", async () => {
+  mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(protected ctx: unknown, protected env: unknown) {} } }));
+  const { Vault } = await import("../src/worker/vault");
+  const { db, d1, results } = await tables(); // with no table of accounts to clean
+  const now = Date.now();
+  await results.save("one", slides(), [won("old", 900)], now - KEPT_DAYS * DAY + HOUR / 2);
+  await results.save("two", slides(), [won("new", 900)], now - KEPT_DAYS * DAY + 2 * HOUR);
+  const said = spyOn(console, "error").mockImplementation(() => {});
+  await new Vault({ storage: { setAlarm: async () => {} } } as never, { DB: d1 } as never).alarm();
+  expect(said).toHaveBeenCalledTimes(1);
+  said.mockRestore();
+  expect(db.query("SELECT player FROM result").values()).toEqual([["new"]]);
 });
 
 test("a board starts again when anything in its quiz's questions, answers or points changes, and only then", async () => {

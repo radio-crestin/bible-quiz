@@ -167,7 +167,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
       {ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
-      <p>{counted(me.hits, "right")}</p>
+      <p>{counted(me.hits, "rightAnswer")}</p>
       <Board view={view} me={me} />
       {view.way === "online" ? (
         <>

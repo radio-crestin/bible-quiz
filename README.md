@@ -2,12 +2,12 @@
 
 A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
 
-- **Play in the same room:** pick a quiz, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. After Start the game moves on by itself; the host can pause it, or lead each step.
+- **Play in the same room:** pick a quiz, choose **In the same room**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step.
 - **Play with friends:** send them a link. Everyone plays on their own phone, whoever sent it too, with no big screen.
 - **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard.
 - **Names:** everyone gets a random funny Bible name; nobody types one.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
-- **Make quizzes:** in the panel, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking Claude (the plugin, MCP, or web MCP in Chrome).
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine
@@ -25,7 +25,7 @@ bun run deploy
 ```
 The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change.
 
-Then make your account on the site, and say that it is yours: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
+Then make your account on the site, and make it the owner's: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
 
 ## Claude
 ```

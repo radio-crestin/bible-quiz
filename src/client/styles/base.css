@@ -135,6 +135,7 @@ dialog[open] { animation: pop .35s var(--spring); }
   .hero { padding-bottom: 34px; }
 }
 @media (max-width: 480px) { .top-account { padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } }
+@media (max-width: 350px) { .top { gap: 4px; padding-inline: 10px; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1.1fr 1fr; padding: 40px 0 60px; } .hero-logo { text-align: left; } .join { justify-self: end; }
 }

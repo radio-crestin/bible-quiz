@@ -100,7 +100,7 @@ export function Panel() {
       </main>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
       {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
-      {removing && <Ask question={`${t.removeAsk} „${nameOf(removing)}”?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
+      {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </div>
   );
 }

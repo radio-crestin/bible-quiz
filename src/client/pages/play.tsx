@@ -67,7 +67,7 @@ export function Play({ code }: { code: string }) {
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
-            <p>{view.phase === "podium" ? t.nextGame : t.seeYourName}</p>
+            <p>{view.phase === "podium" ? t.nextGame : view.phase === "lobby" ? t.seeYourName : t.nextQuestion}</p>
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} />
@@ -174,7 +174,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
       {result.streak > 1 && <p class="streak"><Shape name="flame" />{streak(result.streak)}</p>}
       {!result.right && slide?.correct && (
         <div class="card answer">
-          <span>{t.rightAnswer}</span>
+          <span>{slide.correct.length > 1 ? t.rightAnswers : t.rightAnswer}</span>
           {slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}
         </div>
       )}

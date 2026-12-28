@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { everythingAbout, forget } from "../src/worker/people";
 import { Person } from "./support";
@@ -129,5 +129,25 @@ describe("the database", () => {
     expect([ids("verification"), ids("oauthClientAssertion")]).toEqual([["new"], ["new"]]);
     expect(ids("session")).toContain("s-new");
     expect(ids("session")).not.toContain("s-old");
+  });
+
+  test("does so every hour: one clock, which a bad hour does not stop", async () => {
+    mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(protected ctx: unknown, protected env: unknown) {} } }));
+    const { Vault } = await import("../src/worker/vault");
+    const alarms: number[] = [];
+    const storage = { getAlarm: async () => alarms.at(-1) ?? null, setAlarm: async (at: number) => void alarms.push(at) };
+    const clock = (db: unknown) => new Vault({ storage } as never, { DB: db } as never);
+    await clock(d1()).tick();
+    await clock(d1()).tick();
+    expect(alarms).toEqual([expect.any(Number)]);
+    expect(Math.abs(alarms[0]! - Date.now() - 3_600_000)).toBeLessThan(5000);
+    add("rateLimit", { key: "203.0.113.9|/sign-in/email", lastRequest: Date.now() - 3_700_000 });
+    await clock(d1()).alarm();
+    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
+    const said = console.error;
+    console.error = () => {};
+    await clock({ prepare: () => ({ bind: () => null }), batch: () => Promise.reject(new Error("no database")) }).alarm();
+    console.error = said;
+    expect(alarms).toHaveLength(3);
   });
 });

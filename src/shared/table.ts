@@ -19,19 +19,20 @@ interface Column { field: Name; name: Two; about: Two; worded?: boolean; also: T
 
 /** `also`: other names that are understood, plain (see `plain`) and with | between them. */
 export const COLUMNS: Column[] = [
-  { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de litere.`, `The question, ${LIMITS.question} letters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
+  { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de caractere.`, `The question, ${LIMITS.question} characters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
   { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei.", "Two, three or four answers to choose from, each in its own column."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
-  { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul variantei corecte, de exemplu 2. Dacă sunt mai multe: 1, 3.", "The number of the right option, for example 2. When there are more: 1, 3."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
-  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Lăsat gol: 20.", "Time to answer, from 5 to 240. Left empty: 20."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
-  { field: "points", name: ["Puncte", "Points"], about: [`Cel mai mult cât aduce un răspuns corect, de la 0 la ${LIMITS.points}. Lăsat gol: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. Left empty: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
+  { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul sau litera variantei corecte, de exemplu 2 sau B. Dacă sunt mai multe: 1, 3 sau A, C.", "The number or letter of the right option, for example 2 or B. When there are more: 1, 3 or A, C."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
+  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Dacă nu scrii nimic: 20.", "Time to answer, from 5 to 240. If you write nothing: 20."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
+  { field: "points", name: ["Puncte", "Points"], about: [`Punctajul maxim pentru un răspuns corect, de la 0 la ${LIMITS.points}. Dacă nu scrii nimic: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. If you write nothing: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
   { field: "reference", worded: true, name: ["Verset", "Bible verse"], about: ["Se arată după răspuns. Poate rămâne gol.", "Shown after the answer. It may stay empty."], also: ["versetul|referinta|referinta biblica", "verse|reference|bible reference"] },
-  { field: "show", name: ["Arată întrebarea", "Show the question"], about: ["nu: apar doar variantele, iar tu citești întrebarea cu voce tare. Lăsat gol: da.", "no: only the options appear, and you read the question aloud. Left empty: yes."], also: ["arata intrebarea pe ecran|se vede intrebarea", "show question|show the question on the screen"] },
-  { field: "type", name: ["Tip", "Type"], about: ["text: un slide fără variante, cu titlul în coloana Întrebare. Lăsat gol: o întrebare.", "text: a slide with no options, its title in the Question column. Left empty: a question."], also: ["tipul|felul", "kind|slide type"] },
+  { field: "show", name: ["Arată întrebarea", "Show the question"], about: ["nu: apar doar variantele, iar tu citești întrebarea cu voce tare. Dacă nu scrii nimic: da.", "no: only the options appear, and you read the question aloud. If you write nothing: yes."], also: ["arata intrebarea pe ecran|se vede intrebarea", "show question|show the question on the screen"] },
+  { field: "type", name: ["Tip", "Type"], about: ["text: un slide fără variante, cu titlul în coloana Întrebare. Dacă nu scrii nimic: o întrebare.", "text: a slide with no options, its title in the Question column. If you write nothing: a question."], also: ["tipul|felul", "kind|slide type"] },
   { field: "body", worded: true, name: ["Detalii", "Details"], about: ["Doar la un slide de tip text: ce scrie sub titlu.", "Only for a slide of the type text: the words under its title."], also: ["textul de sub titlu|continut", "body|content"] },
 ];
 const TITLE: Two = ["Titlu", "Title"];
 const DESCRIPTION: Two = ["Descriere", "Description"];
-const AUTO: Two = ["Jocul merge singur", "The game moves by itself"];
+const AUTO: Two = ["Jocul merge singur", "The game moves on by itself"];
+const AUTO_ONCE: Two = ["jocul merge singur", "the game moves by itself"]; // in files made before
 const SOURCE: Two = ["Sursa", "Source"];
 const YES: Two = ["da", "yes"];
 const NO: Two = ["nu", "no"];
@@ -136,7 +137,7 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
     const name = clean(cells[0]).slice(0, 100);
     const value = clean(cells[1]);
     const said = plain(name.replace(/\(.*/s, ""));
-    const about = (names: Two) => { const own = named(said, names); return own && (inBrackets(name) || own); };
+    const about = (names: Two, also?: Two) => { const own = named(said, names, also); return own && (inBrackets(name) || own); };
     const note = (why: Note["why"], what: string) => void found.notes.push({ row, why, what: short(what), out: false });
     const upTo = (max: number) => {
       if (value.length > max) note("cut", name);
@@ -145,7 +146,7 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
     const [title, description] = [about(TITLE), about(DESCRIPTION)];
     if (title) quiz.title[title] = upTo(LIMITS.title);
     else if (description) quiz.description[description] = upTo(LIMITS.question);
-    else if (about(AUTO)) {
+    else if (about(AUTO, AUTO_ONCE)) {
       const on = yes(plain(value));
       if (value && on === null) note("auto", value);
       quiz.autoAdvance = on ?? true;

@@ -28,7 +28,7 @@ export function Top({ quizId }: { quizId: string }) {
   if (failed) return <Notice title={t.topTitle}><p class="error" role="alert">{failed}</p><button type="button" class="btn sapphire big" onClick={load}>{t.again}</button><a class="link" href="/">{t.home}</a></Notice>;
   if (!got) return <><TopBar /><Loading /></>;
   const { title, top, mine } = got;
-  const row = (r: Place, n: number) => <Row key={n} place={n} name={r.name} me={n === mine?.place} note={n === mine?.place ? t.you : undefined}>{num(r.score)}<small>{counted(r.hits, "right")}</small></Row>;
+  const row = (r: Place, n: number) => <Row key={n} place={n} name={r.name} me={n === mine?.place} note={n === mine?.place ? t.you : undefined}>{num(r.score)}<small>{counted(r.hits, "rightAnswer")}</small></Row>;
   return (
     <>
       <TopBar />
@@ -64,7 +64,7 @@ export function MyResults() {
             <ul class="own">
               {got.map((r) => (
                 <li key={r.quizId} class="card">
-                  <a href={`/top/${r.quizId}`}><Window seed={r.quizId} wide /><span><strong><Words of={r.title} /></strong><small>{r.name}</small><small>{place(r.place)} · {counted(r.score, "point")} · {counted(r.hits, "right")}</small><small>{goesOn(r.until)}</small></span></a>
+                  <a href={`/top/${r.quizId}`}><Window seed={r.quizId} wide /><span><strong><Words of={r.title} /></strong><small>{r.name}</small><small>{place(r.place)} · {counted(r.score, "point")} · {counted(r.hits, "rightAnswer")}</small><small>{goesOn(r.until)}</small></span></a>
                   <button type="button" class="round" disabled={busy} title={t.removeResult} aria-label={t.removeResult} onClick={() => setRemoving(r)}><Icon name="trash" /></button>
                 </li>
               ))}
