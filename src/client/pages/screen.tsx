@@ -6,7 +6,7 @@ import { Logo, OptionIcon, TILES } from "../art";
 import { cues } from "../cues";
 import { type Shell, sky } from "../fireworks";
 import { passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { PLACES_MS } from "../pace";
+import { PLACES_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { sound } from "../sound";
@@ -56,7 +56,7 @@ export function BigScreen({ code }: { code: string }) {
 
   useMoment(view, (now, before) => {
     if (now.phase === "ready" || now.phase === "info" || (now.phase === "lobby" && before.phase === "podium")) cues.question();
-    if (now.phase === "open") cues.answers();
+    if (now.phase === "open") cues.answers(Math.max(0, now.opensAt - serverNow()) / 1000);
     if (now.phase === "reveal") cues.answer();
     if (now.phase === "board") cues.board();
   });
@@ -235,11 +235,11 @@ function Info({ view }: { view: View }) {
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
-  const open = phase !== "ready", held = useHeld(view), told = phase === "reveal" && !held;
+  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow());
+  const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
-  const soon = useLeft(phase === "ready" ? view.opensAt : 0);
-  const hurry = phase === "open" && seconds <= 5;
+  const goes = open && phase === "open", hurry = goes && seconds <= 5;
   const most = Math.max(1, ...(slide.counts ?? []));
   const right = (n: number) => slide.correct!.includes(n);
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -264,12 +264,12 @@ function Question({ view }: { view: View }) {
             </div>
           )}
         </div>
-        <div class={`time ${phase === "open" ? "goes" : phase === "ready" && view.opensAt > 0 ? "fills" : "off"}`} role="timer" style={{ "--part": phase === "ready" ? 1 - soon / Math.max(1, view.opensAt - view.since) : Math.max(0, seconds - 1) / (all / 1000) }}>
-          <i>{phase === "open" && <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>}</i>
+        <div class={`time ${goes ? "goes" : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" style={{ "--part": !open ? phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since) : Math.max(0, seconds - 1) / (all / 1000) }}>
+          <i>{goes && <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>}</i>
         </div>
         <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0}`}>
           {open && slide.options!.map((o, n) => (
-            <Tile key={n} n={n} text={o} state={phase === "open" ? undefined : told && right(n) ? "right" : "dim"}>
+            <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
             </Tile>
           ))}

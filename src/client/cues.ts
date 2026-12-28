@@ -68,7 +68,7 @@ export const cues = {
   quiet,
   join: () => void start("join"),
   question: () => (sound.duck(3.2, 0.1), one("question")),
-  answers: () => void start("answers"),
+  answers: (at = 0) => void start("answers", { at }), // seconds from now
   /** A heartbeat while they think, then the last five seconds, whose stroke falls when the time is up. The music is silent meanwhile. */
   think(left: number) {
     quiet();
