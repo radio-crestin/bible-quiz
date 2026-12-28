@@ -118,7 +118,9 @@ export class GameRoom extends DurableObject<Env> {
       case "join": {
         if (seat.role !== "player" || seat.id || typeof m.name !== "string") return;
         const token = newSecret();
-        const player = game.join(crypto.randomUUID(), m.name, secretHash(token), this.here(), now);
+        // The number gives each person of a room a face of their own: see Avatar.
+        const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
+        const player = game.join(id, m.name, secretHash(token), this.here(), now);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();

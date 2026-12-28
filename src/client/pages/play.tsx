@@ -3,6 +3,7 @@ import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
+import { InstallOffer, played } from "../install";
 import { useAwake, useLeft, useLive } from "../live";
 import { play } from "../sound";
 import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
@@ -165,6 +166,7 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
   const was = useRef(waiting);
   useEffect(() => {
+    if (!waiting) played();
     if (was.current && !waiting) me.rank <= 3 ? play.win() : play.right();
     was.current = waiting;
   }, [waiting]);
@@ -175,6 +177,7 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
+      <InstallOffer after={4000} />
     </main>
   );
 }

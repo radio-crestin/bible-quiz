@@ -46,17 +46,10 @@ export function dice(seed: string): () => number {
   };
 }
 
+/** Ids count up as people join, so the first 84 of a room all look different: 7 colours by 12 shapes. */
 export function Avatar({ id }: { id: string }) {
-  const [color, symbol] = useMemo(() => {
-    const roll = dice(id);
-    roll();
-    return [GLASS[Math.floor(roll() * 7)]!, NAMES[Math.floor(roll() * NAMES.length)]!];
-  }, [id]);
-  return (
-    <span class="avatar" style={{ "--c": color }}>
-      <Shape name={symbol} />
-    </span>
-  );
+  const n = parseInt(id) || 0;
+  return <span class="avatar" style={{ "--c": GLASS[n % 7] }}><Shape name={NAMES[n % NAMES.length]!} /></span>;
 }
 
 /** The ready quizzes' own signs; any other quiz gets one by chance, always the same. */

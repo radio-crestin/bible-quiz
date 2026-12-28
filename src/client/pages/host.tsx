@@ -3,6 +3,7 @@ import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
+import { played } from "../install";
 import { passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { go } from "../route";
@@ -20,6 +21,7 @@ export function Host({ code }: { code: string }) {
   const [failed, setFailed] = useState("");
   const [picking, setPicking] = useState(false);
   useAwake();
+  useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
   const quizId = passOf(code, "host")?.quizId;
 
   // The same keys as a presentation, whatever was pressed last.

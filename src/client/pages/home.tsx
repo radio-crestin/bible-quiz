@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
+import { InstallButton, InstallOffer } from "../install";
 import { go } from "../route";
 import { useStore } from "../store";
 import { Dialog, Icon, Loading, TopBar, Words } from "../ui";
@@ -42,7 +43,9 @@ export function Home() {
               </ul>
             )}
         </section>
+        <footer class="home-foot"><InstallButton /></footer>
       </main>
+      <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
