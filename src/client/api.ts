@@ -1,0 +1,77 @@
+import type { Quiz } from "../shared/quiz";
+import type { QuizCard, QuizFull } from "../worker/quizzes";
+import type { Viewer } from "../worker/auth";
+import { dropPass, keepPass, passOf, passes } from "./live";
+import { go } from "./route";
+import { store } from "./store";
+import { notRight, t } from "./words";
+
+export type { QuizCard, QuizFull, Viewer };
+
+/** What the server refused, with words for the person. */
+export class Failed extends Error {
+  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }) {
+    super(fault);
+  }
+  get words(): string {
+    const said: Record<string, string> = {
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
+    };
+    return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
+  }
+}
+export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
+
+export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method };
+  if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+  let response: Response;
+  try {
+    response = await fetch(url, init);
+  } catch {
+    throw new Failed("offline");
+  }
+  const type = response.headers.get("content-type") ?? "";
+  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"] } | null) : null;
+  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at);
+  return answer as T;
+}
+
+/** What the server says about the site itself. */
+export interface Site { google: boolean; controller: string; contact: string }
+export const siteFacts = () => call<Site>("GET", "/api/site");
+
+/** Who is signed in: undefined until the server says. */
+export const me = store<Viewer | null | undefined>(undefined);
+export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
+
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+export function signedOut() {
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  me.set(null);
+}
+
+export const quizzes = {
+  list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
+  get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
+  create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
+  /** The quiz as it would be saved, and what is still to be finished in it. */
+  check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
+  save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
+  publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
+  remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
+};
+
+/** Another quiz in the same room: everyone in it stays. */
+export async function changeGame(code: string, quizId: string) {
+  const { token, by } = passOf(code, "host")!;
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
+  keepPass(code, "host", { token, quizId, by });
+}
+
+/** Opens a new room and takes this browser to its controls. */
+export async function startGame(quizId: string, { replace = false } = {}) {
+  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId });
+  keepPass(code, "host", { token, quizId, by: me.value?.id });
+  go(`/host/${code}`, { replace });
+}

@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Minunile și pildele lui Isus",
+    "en": "Miracles and Parables of Jesus"
+  },
+  "description": {
+    "ro": "Descoperă ce au văzut și ce au învățat ucenicii de la Isus.",
+    "en": "Discover what the disciples saw and learned from Jesus."
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câți apostoli a ales Isus dintre ucenicii Săi?",
+        "en": "How many apostles did Jesus choose from among his disciples?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Patruzeci",
+            "en": "Forty"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Doisprezece",
+            "en": "Twelve"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Zece",
+            "en": "Ten"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Șapte",
+            "en": "Seven"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Luca 6:13",
+        "en": "Luke 6:13"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce minune a făcut Isus la nunta din Cana?",
+        "en": "What miracle did Jesus perform at the wedding in Cana?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "A înviat un tânăr",
+            "en": "He raised a dead young man"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "A prefăcut apa în vin",
+            "en": "He turned water into wine"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "A vindecat un orb",
+            "en": "He healed a blind man"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "A înmulțit pâinile",
+            "en": "He multiplied loaves"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Ioan 2:1-11",
+        "en": "John 2:1-11"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce meserie aveau Petru și Andrei când i-a chemat Isus?",
+        "en": "What did Peter and Andrew do for a living when Jesus called them?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Vameși",
+            "en": "Tax collectors"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Păstori",
+            "en": "Shepherds"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pescari",
+            "en": "Fishermen"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Dulgheri",
+            "en": "Carpenters"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 4:18-19",
+        "en": "Matthew 4:18-19"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Care ucenic a coborât din corabie și a mers pe apă spre Isus?",
+        "en": "Which disciple stepped out of the boat and walked on water toward Jesus?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Petru",
+            "en": "Peter"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Andrei",
+            "en": "Andrew"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Toma",
+            "en": "Thomas"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ioan",
+            "en": "John"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 14:29",
+        "en": "Matthew 14:29"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce minune a făcut Isus pentru Lazăr din Betania?",
+        "en": "What miracle did Jesus perform for Lazarus of Bethany?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "I-a redat auzul",
+            "en": "He restored his hearing"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "L-a înviat",
+            "en": "He raised him from the dead"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "L-a vindecat de lepră",
+            "en": "He cured his leprosy"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "I-a redat vederea",
+            "en": "He restored his sight"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Ioan 11:43-44",
+        "en": "John 11:43-44"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În pilda oii rătăcite, ce face păstorul când vede că îi lipsește o oaie?",
+        "en": "In the parable of the lost sheep, what does the shepherd do when one goes missing?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Cumpără altă oaie",
+            "en": "He buys another sheep"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Așteaptă la staul",
+            "en": "He waits at the sheepfold"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pleacă să o caute",
+            "en": "He goes to look for it"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Își cheamă vecinii",
+            "en": "He calls his neighbors"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 18:12",
+        "en": "Matthew 18:12"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cu ce condiment i-a asemănat Isus pe ucenici în Predica de pe Munte?",
+        "en": "What seasoning did Jesus compare his disciples to in the Sermon on the Mount?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sare",
+            "en": "Salt"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Mentă",
+            "en": "Mint"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Mărar",
+            "en": "Dill"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Chimen",
+            "en": "Cumin"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 5:13",
+        "en": "Matthew 5:13"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În pilda semănătorului din Luca, ce reprezintă sămânța?",
+        "en": "In Luke’s account of the parable of the sower, what does the seed represent?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Credința omului",
+            "en": "Human faith"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Faptele bune",
+            "en": "Good deeds"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rugăciunea",
+            "en": "Prayer"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Cuvântul lui Dumnezeu",
+            "en": "The word of God"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Luca 8:11",
+        "en": "Luke 8:11"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce vietate trebuia să prindă Petru ca să găsească banul pentru darea Templului?",
+        "en": "In what creature’s mouth did Jesus say Peter would find a coin for the temple tax?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un miel",
+            "en": "A lamb"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un măgar",
+            "en": "A donkey"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un pește",
+            "en": "A fish"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Un corb",
+            "en": "A raven"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 17:27",
+        "en": "Matthew 17:27"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "De ce suferea Bartimeu, cerșetorul de lângă Ierihon?",
+        "en": "What condition did Bartimaeus, the beggar near Jericho, have?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Era orb",
+            "en": "He was blind"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Avea lepră",
+            "en": "He had leprosy"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Era surd",
+            "en": "He was deaf"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Era paralizat",
+            "en": "He was paralyzed"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Marcu 10:46",
+        "en": "Mark 10:46"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În pilda bogatului căruia i-a rodit țarina, ce plănuia el să facă pentru a păstra recolta?",
+        "en": "In Jesus’ parable, how did the rich man plan to store his abundant harvest?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Să sape gropi în pământ",
+            "en": "Dig pits in the ground"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Să umple vase de lut",
+            "en": "Fill clay jars"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Să închirieze grânare",
+            "en": "Rent some barns"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Să ridice grânare mai mari",
+            "en": "Build bigger barns"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Luca 12:18",
+        "en": "Luke 12:18"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Din ce popor era leprosul care s-a întors să-I mulțumească lui Isus după vindecare?",
+        "en": "What was the background of the healed leper who came back to thank Jesus?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Era iudeu",
+            "en": "He was a Jew"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Era sirian",
+            "en": "He was a Syrian"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Era grec",
+            "en": "He was a Greek"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Era samaritean",
+            "en": "He was a Samaritan"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 2000,
+      "reference": {
+        "ro": "Luca 17:12-16",
+        "en": "Luke 17:12-16"
+      }
+    }
+  ]
+}

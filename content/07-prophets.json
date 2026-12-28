@@ -1,0 +1,545 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Prorocii și exilul",
+    "en": "The Prophets and the Exile"
+  },
+  "description": {
+    "ro": "De la Ilie la Neemia, cât de bine cunoști întâmplările din viața lor?",
+    "en": "From Elijah to Nehemiah, how well do you know their stories?"
+  },
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce cetate l-a trimis Dumnezeu pe Iona să vestească mesajul Său?",
+        "en": "To which city did God send Jonah with his message?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ierihon",
+            "en": "Jericho"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Babilon",
+            "en": "Babylon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Damasc",
+            "en": "Damascus"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ninive",
+            "en": "Nineveh"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Iona 1:2",
+        "en": "Jonah 1:2"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Cum l-a ocrotit Dumnezeu pe Daniel în groapa cu lei?",
+        "en": "How did God protect Daniel in the lions’ den?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Un înger i-a alungat",
+            "en": "An angel drove them away"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un înger le-a închis gura",
+            "en": "An angel shut their mouths"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Un înger i-a adormit",
+            "en": "An angel put them to sleep"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Un înger i-a legat",
+            "en": "An angel tied them up"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Daniel 6:22",
+        "en": "Daniel 6:22"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce păsări i-au adus pâine și carne lui Ilie în timpul secetei?",
+        "en": "Which birds brought Elijah bread and meat during the drought?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Corbii",
+            "en": "Ravens"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Vulturii",
+            "en": "Eagles"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Prepelițele",
+            "en": "Quail"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Porumbeii",
+            "en": "Doves"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "1 Împărați 17:4-6",
+        "en": "1 Kings 17:4-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Pe cine a ales împăratul Ahașveroș ca împărăteasă în locul lui Vasti?",
+        "en": "Whom did King Ahasuerus choose as queen in place of Vashti?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Izabela",
+            "en": "Jezebel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Estera",
+            "en": "Esther"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Abigail",
+            "en": "Abigail"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Atalia",
+            "en": "Athaliah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Estera 2:17",
+        "en": "Esther 2:17"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "În ce râu i-a spus Elisei lui Naaman să se scalde pentru a se vindeca de lepră?",
+        "en": "In which river did Elisha tell Naaman to wash to be healed of leprosy?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Iordan",
+            "en": "Jordan"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Parpar",
+            "en": "Pharpar"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Abana",
+            "en": "Abana"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eufrat",
+            "en": "Euphrates"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "2 Împărați 5:10",
+        "en": "2 Kings 5:10"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Spre ce loc a încercat Iona să fugă cu corabia în loc să meargă la Ninive?",
+        "en": "Where did Jonah try to sail instead of going to Nineveh?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Sidon",
+            "en": "Sidon"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Tir",
+            "en": "Tyre"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Tars",
+            "en": "Tarshish"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Gaza",
+            "en": "Gaza"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Iona 1:3",
+        "en": "Jonah 1:3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce obiect a făcut Elisei să plutească pe apă?",
+        "en": "What object did Elisha make float on the water?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Vârful unei sulițe",
+            "en": "A spearhead"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Vârful unei săgeți",
+            "en": "An arrowhead"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Lama unei săbii",
+            "en": "A sword blade"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Fierul unei securi",
+            "en": "An axe head"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "2 Împărați 6:5-6",
+        "en": "2 Kings 6:5-6"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce slujbă avea Neemia la curtea împăratului Artaxerxe?",
+        "en": "What position did Nehemiah hold at the court of King Artaxerxes?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Paharnic",
+            "en": "Cupbearer"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Paznic",
+            "en": "Guard"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Cărturar",
+            "en": "Scribe"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pitar",
+            "en": "Baker"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Neemia 1:11",
+        "en": "Nehemiah 1:11"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce sărbătoare amintește de salvarea evreilor în vremea împărătesei Estera?",
+        "en": "Which festival celebrates the rescue of the Jews in Queen Esther’s time?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Paștele",
+            "en": "Passover"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Corturile",
+            "en": "Tabernacles"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Purim",
+            "en": "Purim"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Cincizecimea",
+            "en": "Pentecost"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Estera 9:24-26",
+        "en": "Esther 9:24-26"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce proroc a umblat gol și desculț timp de trei ani la porunca Domnului?",
+        "en": "Which prophet walked naked and barefoot for three years at the Lord’s command?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ieremia",
+            "en": "Jeremiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Osea",
+            "en": "Hosea"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Isaia",
+            "en": "Isaiah"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 2000,
+      "reference": {
+        "ro": "Isaia 20:2-3",
+        "en": "Isaiah 20:2-3"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Ce nume a primit Daniel în timpul robiei din Babilon?",
+        "en": "What name was Daniel given in exile in Babylon?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Abed-Nego",
+            "en": "Abednego"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Șadrac",
+            "en": "Shadrach"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Meșac",
+            "en": "Meshach"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Beltșațar",
+            "en": "Belteshazzar"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 2000,
+      "reference": {
+        "ro": "Daniel 1:7",
+        "en": "Daniel 1:7"
+      }
+    },
+    {
+      "type": "question",
+      "text": {
+        "ro": "Câți sicli de argint i-a plătit Ieremia lui Hanameel pentru ogorul din Anatot?",
+        "en": "How many shekels of silver did Jeremiah pay Hanamel for the field in Anathoth?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "17",
+            "en": "17"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "20",
+            "en": "20"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "30",
+            "en": "30"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "50",
+            "en": "50"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 3000,
+      "reference": {
+        "ro": "Ieremia 32:9",
+        "en": "Jeremiah 32:9"
+      }
+    }
+  ]
+}

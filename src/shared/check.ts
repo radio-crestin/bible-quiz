@@ -1,0 +1,29 @@
+import type { Quiz, Slide } from "./quiz";
+import { filled } from "./text";
+
+export type Problem = "title" | "empty" | "text" | "options" | "correct";
+
+/** What keeps one slide from being played. Options left empty are allowed: they are not shown. */
+export function slideProblems(slide: Slide): Problem[] {
+  const found: Problem[] = [];
+  if (!filled(slide.text)) found.push("text");
+  if (slide.type === "question") {
+    const shown = slide.options.filter((o) => filled(o.text));
+    if (shown.length < 2) found.push("options");
+    else if (!shown.some((o) => o.correct) || slide.options.some((o) => o.correct && !filled(o.text))) found.push("correct");
+  }
+  return found;
+}
+
+/** What keeps a quiz from being played: `slide` is its number from 0, or null for the quiz itself. */
+export function quizProblems(quiz: Quiz): { slide: number | null; problem: Problem }[] {
+  const found: { slide: number | null; problem: Problem }[] = [];
+  if (!filled(quiz.title)) found.push({ slide: null, problem: "title" });
+  if (!quiz.slides.some((s) => s.type === "question")) found.push({ slide: null, problem: "empty" });
+  quiz.slides.forEach((s, slide) => found.push(...slideProblems(s).map((problem) => ({ slide, problem }))));
+  return found;
+}
+
+/** The slides as they are played: without the options left empty. */
+export const playable = (quiz: Quiz): Slide[] =>
+  quiz.slides.map((s) => (s.type === "question" ? { ...s, options: s.options.filter((o) => filled(o.text)) } : s));

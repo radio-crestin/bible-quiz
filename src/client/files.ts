@@ -1,0 +1,24 @@
+import { FORMAT, USUAL_POINTS } from "../shared/limits";
+import type { Quiz } from "../shared/quiz";
+import { pick } from "../shared/text";
+import { lang, t } from "./words";
+
+export const newQuiz = () => ({ format: FORMAT, title: { ro: "", en: "" }, slides: [newQuestion()] });
+export const newQuestion = (): Quiz["slides"][number] => ({
+  type: "question", text: { ro: "", en: "" }, showText: true, seconds: 20, points: USUAL_POINTS, reference: { ro: "", en: "" },
+  options: [0, 1, 2, 3].map(() => ({ text: { ro: "", en: "" }, correct: false })),
+});
+export const newInfo = (): Quiz["slides"][number] => ({ type: "info", text: { ro: "", en: "" }, body: { ro: "", en: "" } });
+
+/** The windows for files, with all that reads them. They come only when asked for: who just plays never loads them. */
+export const fileWindows = () => import("./pages/files");
+export type FileWindows = Awaited<ReturnType<typeof fileWindows>>;
+
+export function save(file: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+export const fileName = (quiz: Quiz) => (pick(quiz.title, lang.value) || t.untitled).normalize("NFD").replace(/[^\w ]/g, "").trim().toLowerCase().replace(/ +/g, "-") || "bible";

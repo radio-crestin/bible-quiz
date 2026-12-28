@@ -1,0 +1,48 @@
+import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+
+const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => `${folder}/${f}`);
+const read = (file: string) => Bun.file(file).text();
+/** Addresses and file fields keep the name they have. */
+const said = (s: string) => s.replace(/bible-quiz(\/1)?/g, "");
+
+/** Every text of the site that is written in both languages side by side, [Romanian, English] or say(Romanian, English). */
+async function pairs(): Promise<[string, string, string][]> {
+  const text = String.raw`("(?:[^"\\\n]|\\.)*"|${"`"}[^${"`"}]*${"`"})`;
+  const both = new RegExp(String.raw`(?:\[|\bsay\(|\bt\()\s*${text},\s*${text}\s*[\])]`, "g");
+  const found: [string, string, string][] = [];
+  for (const file of files("src").filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".d.ts"))) for (const [, ro, en] of (await read(file)).matchAll(both)) found.push([file, said(ro!), said(en!)]);
+  return found;
+}
+
+test("Romanian says Concurs Biblic and concurs, English says Bible Quiz and quiz", async () => {
+  const all = await pairs();
+  expect(all.length).toBeGreaterThan(300);
+  for (const [file, ro, en] of all) {
+    expect({ file, ro }).not.toMatchObject({ ro: expect.stringMatching(/quiz/i) });
+    expect({ file, en }).not.toMatchObject({ en: expect.stringMatching(/concurs/i) });
+  }
+  for (const file of files("content")) {
+    const texts = JSON.stringify(JSON.parse(await read(file)));
+    for (const [, ro] of texts.matchAll(/"ro":"((?:[^"\\]|\\.)*)"/g)) expect({ file, ro }).not.toMatchObject({ ro: expect.stringMatching(/quiz/i) });
+    for (const [, en] of texts.matchAll(/"en":"((?:[^"\\]|\\.)*)"/g)) expect({ file, en }).not.toMatchObject({ en: expect.stringMatching(/concurs/i) });
+  }
+  // Where one name must do for everyone, it is the Romanian one; the page changes it to the person's own.
+  for (const file of ["index.html", "public/site.webmanifest"]) expect(said(await read(file))).not.toMatch(/quiz/i);
+  expect(await read("public/site.en.webmanifest")).not.toMatch(/concurs/i);
+  expect((await read("public/offline.html")).match(/<body>[^]*?<script>/)![0]).not.toMatch(/quiz|concurs/i);
+});
+
+test("each class means one thing: what only a screen reader says hides no field, and no plain name is styled in two files", async () => {
+  const meaning = new Map<string, string>(); let hiding = "";
+  for (const file of files("src/client/styles")) {
+    const css = (await read(file)).replace(/\/\*[^]*?\*\//g, "");
+    for (const [, list, rule] of css.matchAll(/(?:^|[{}])\s*([^{}@]+)\{([^{}]*)/g)) for (const [, name] of list!.matchAll(/(?:^|,)\s*\.([\w-]+)\s*(?=,|$)/g)) {
+      if (rule!.includes("clip-path: inset(50%)")) hiding = name!;
+      if (name !== "tile") expect(`.${name} in ${meaning.get(name!) ?? file}`).toBe(`.${name} in ${file}`); // the tile's look is a set of its own, over two files
+      meaning.set(name!, file);
+    }
+  }
+  expect(hiding).not.toBe("");
+  for (const file of files("src/client").filter((f) => f.endsWith(".tsx"))) for (const line of (await read(file)).split("\n")) if (new RegExp(`["\`\\s]${hiding}["\`\\s]`).test(line)) expect(line).toContain(`<span class="${hiding}">`);
+});
