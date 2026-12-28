@@ -13,11 +13,11 @@ const ask = (text: string, more: object = {}) => ({ type: "question", text: t(te
 const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), slides });
 
 /** D1 over a real SQLite, with every migration. */
-async function database() {
+async function database(whole = true) {
   const db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0004_reports"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0003_ready_quizzes", ...(whole ? ["0004_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const prepare = (sql: string) => {
     const bound = (...values: any[]) => ({
       first: async () => db.query(sql).get(...values),
@@ -57,15 +57,35 @@ describe("the reports of a quiz", () => {
     expect(new Set(ids).size).toBe(4);
   });
 
-  test("the same words count together; thirty different ones are kept, and the rest only counted", async () => {
+  test("each ready question's id is known in advance, wherever the owner moved it and whatever answers they gave it", async () => {
+    const { db } = await database(false);
+    const read = () => JSON.parse((db.query("SELECT data FROM quiz WHERE id = 'christmas'").get() as { data: string }).data) as Quiz;
+    const slides = read().slides;
+    const [one, two, three] = slides as [Question, Question, Question];
+    const changed = [ask("Added"), three, { ...fixed(two, "Noe") }, { ...one, text: t("Reworded") }, { ...fixed(three, "x") }, ...slides.slice(3)];
+    db.query("UPDATE quiz SET data = json_set(data, '$.slides', json(?)) WHERE id = 'christmas'").run(JSON.stringify(changed));
+    db.query("INSERT INTO quiz VALUES ('mine', 'ana', 0, 99, 1, 2, ?, 0, 0)").run(JSON.stringify(quiz(two, ask("Mine"))));
+    db.run(await Bun.file("migrations/0004_reports.sql").text());
+    const ids = questions(read()).map((q) => q.id!);
+    expect(ids.slice(1, 3)).toEqual(["christmas-3", "christmas-2"]);
+    for (const n of [0, 3, 4]) expect(ids[n]).toMatch(/^[0-9a-f]{32}$/);
+    expect(ids.slice(5)).toEqual(slides.slice(3).map((_, n) => `christmas-${n + 4}`));
+    const mine = JSON.parse((db.query("SELECT data FROM quiz WHERE id = 'mine'").get() as { data: string }).data) as Quiz;
+    expect(first(mine).id).toBe("christmas-2");
+  });
+
+  test("the same words count together; past fifty different ones the oldest make room, and stay counted", async () => {
     const { db, d1, ana } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
     for (const words of ["Noe", "noe", "Sem"]) await keepReport(d1, id, first(made), words);
-    for (let i = 0; i < 40; i++) await keepReport(d1, id, first(made), `x${i}`);
-    expect((db.query("SELECT count(*) AS n FROM report").get() as { n: number }).n).toBeLessThanOrEqual(31);
+    for (let i = 0; i < 60; i++) await keepReport(d1, id, first(made), `x${i}`);
+    expect((db.query("SELECT count(*) AS n FROM report").get() as { n: number }).n).toBe(51);
     const [report] = await ana.reports.list();
     expect(report!.answers.find((a) => a.answer === "Noe")!.times).toBe(2);
-    expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(43);
+    expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(63);
+    expect(report!.answers.some((a) => a.answer === "x59")).toBe(true); // a flood before it never shuts out a new one
+    expect(await keepReport(d1, id, first(made), "one too many of a game", false)).toBe(false);
+    expect((await ana.reports.list())[0]!.answers.at(-1)!.times).toBe(13);
     expect(report!.answers.at(-1)!.answer).toBe("");
     expect(await ana.reports.count()).toBe(1);
   });
@@ -114,11 +134,13 @@ describe("the reports of a quiz", () => {
     const was = first(ready);
     const copy = await ana.quizzes.create(ready);
     const own = await dan.quizzes.create(quiz({ ...was, options: [...was.options.slice(0, -1), { text: t("al meu"), correct: false }] }));
+    const others = [{ reference: t("Versetul meu") }, { options: was.options.toReversed() }, { text: t("Altfel") }];
+    const changed = await Promise.all(others.map((part) => dan.quizzes.create(quiz({ ...was, ...part }))));
     await keepReport(d1, "exodus", was, "x");
     await keepReport(d1, copy.id, was, "y");
     expect(await olga.reports.correct("exodus", was, fixed(was, "Noe"))).toEqual({ quizzes: 2 });
     expect(first((await ana.quizzes.get(copy.id)).quiz).options).toEqual(fixed(was, "Noe").options);
-    expect((await dan.quizzes.get(own.id)).quiz).toEqual(own.quiz);
+    for (const q of [own, ...changed]) expect((await dan.quizzes.get(q.id)).quiz).toEqual(q.quiz);
     expect(await ana.reports.count()).toBe(0);
   });
 
@@ -159,7 +181,8 @@ describe.concurrent("a player's report, on the site", () => {
     return {
       id: made.id as string, code, token, host, phone, as,
       shown: (who: object = as) => anyone.send("POST", `/api/games/${code}/shown`, who),
-      report: (index: number, answer: string, who: object = as) => anyone.send("POST", `/api/games/${code}/reports`, { ...who, index, answer }),
+      ids: questions(made.quiz).map((q) => q.id!),
+      report: (n: number, answer: string, who: object = as) => anyone.send("POST", `/api/games/${code}/reports`, { ...who, question: questions(made.quiz)[n]!.id, answer }),
       about: async () => ((await ana.send("GET", "/api/reports")).body as Report[]).find((r) => r.quizzes.some((q) => q.id === made.id)),
       reveal: async (index: number) => {
         if (host.view!.phase === "reveal") {
@@ -185,7 +208,7 @@ describe.concurrent("a player's report, on the site", () => {
     await g.reveal(0);
     const before = phone.view!.me!.score;
     const heard = phone.heard.length;
-    expect((await g.shown()).body).toMatchObject([{ index: 0, number: 1, text: t("A"), answer: [t("da")], sent: false }]);
+    expect((await g.shown()).body).toMatchObject([{ id: g.ids[0], number: 1, text: t("A"), answer: [t("da")], sent: false }]);
     expect((await g.report(1, "Noe")).status).toBe(404);
     expect((await g.report(0, " \n\u202e ")).status).toBe(422);
     for (const who of [{ id: g.as.id, token: "x" }, { id: "__proto__", token: "x" }, { id: "x", token: g.token }]) {
@@ -227,9 +250,44 @@ describe.concurrent("a player's report, on the site", () => {
     expect((await g.about())!.answers).toEqual([{ answer: "Noe", times: 1 }]);
   });
 
+  test("about the last game still finds its question when the host starts another quiz in the same room", async () => {
+    const g = await game(ask("A"));
+    const other = (await ana.send("POST", "/api/quizzes", quiz(ask("B"), ask("C")))).body;
+    await g.reveal(0);
+    g.host.next();
+    await g.host.phase("podium");
+    expect((await ana.send("PUT", `/api/games/${g.code}/quiz`, { token: g.token, quizId: other.id })).status).toBeLessThan(300);
+    const late = await Seat.player(g.code, "Ion");
+    await g.host.phase("lobby");
+    expect((await g.shown()).body).toMatchObject([{ id: g.ids[0], text: t("A") }]);
+    // Who came in for the new quiz sees nothing of the old one.
+    expect((await g.shown(late.joined!)).body).toEqual([]);
+    expect((await g.report(0, "Noe", late.joined!)).status).toBe(404);
+    await g.reveal(0);
+    late.leave();
+    expect((await g.report(0, "Noe")).status).toBe(204);
+    expect((await g.about())!.question.text).toEqual(t("A"));
+    const all = (await ana.send("GET", "/api/reports")).body as Report[];
+    expect(all.filter((r) => r.quizzes.some((q) => q.id === other.id))).toEqual([]);
+  });
+
+  test("shares its question with the whole game's: past five different answers they are only counted", async () => {
+    const g = await game(ask("A"));
+    const crowd = await Promise.all(Array.from({ length: 12 }, (_, i) => Seat.player(g.code, `Gata ${i}`)));
+    await g.host.until((s) => s.view?.names?.length === 13);
+    g.host.next();
+    await g.phone.phase("open", 0);
+    await g.phone.phase("reveal", 0);
+    const sent = await Promise.all(crowd.map((s, i) => g.report(0, `junk ${i}`, s.joined!)));
+    expect(sent.every((r) => r.status === 204)).toBe(true);
+    const { answers } = (await g.about())!;
+    expect(answers.filter((a) => a.answer)).toHaveLength(5);
+    expect(answers.at(-1)).toEqual({ answer: "", times: 7 });
+  });
+
   test("is one person's, in that game: a flood from one address is stopped", async () => {
     const g = await game(ask("A"));
-    const all = await Promise.all(Array.from({ length: 90 }, () => flood.send("POST", `/api/games/${g.code}/reports`, { id: "x", token: "x", index: 0, answer: "x" })));
+    const all = await Promise.all(Array.from({ length: 90 }, () => flood.send("POST", `/api/games/${g.code}/reports`, { id: "x", token: "x", question: "x", answer: "x" })));
     expect(all.filter((r) => r.status === 429).length).toBeGreaterThan(0);
   });
 });

@@ -108,10 +108,10 @@ app.post(`${CODE}/shown`, async (c) => {
 app.post(`${CODE}/reports`, async (c) => {
   const { success } = await c.env.REPORTS.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
   if (!success) return c.json({ error: "slow" }, 429);
-  const { id, token, index, answer } = seat.extend({ index: z.number().int(), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
+  const { id, token, question, answer } = seat.extend({ question: z.string().max(64), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
   const words = answer.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim().slice(0, LIMITS.report);
   if (!words) throw new Refused("invalid", "answer: empty");
-  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, index, words);
+  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, question, words);
   return refused ? c.json({ error: refused }, { missing: 404, sent: 409, enough: 429 }[refused] as 404) : c.body(null, 204);
 });
 

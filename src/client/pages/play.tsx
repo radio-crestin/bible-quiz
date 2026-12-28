@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
@@ -5,6 +6,7 @@ import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { useAwake, useLeft, useLive } from "../live";
+import { useReports } from "../report";
 import { play } from "../sound";
 import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
 import { behind, counted, num, place, streak, t } from "../words";
@@ -28,7 +30,9 @@ export function Play({ code }: { code: string }) {
     if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
   });
 
-  if (link === "gone") return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  const reports = useReports(code, view, link === "gone");
+  const never = missing && !view && !reports.some;
+  if (link === "gone") return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn sapphire big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><Loading /></main>;
@@ -52,13 +56,14 @@ export function Play({ code }: { code: string }) {
             <p>{view.phase === "podium" ? t.nextGame : t.seeYourName}</p>
           </main>
         )
-        : view.phase === "podium" ? <Final view={view} me={me} />
+        : view.phase === "podium" ? <Final view={view} me={me} report={reports.buttonAfter} />
         : slide?.type === "info" ? (
           <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
         )
         : view.phase === "ready" ? <Ready view={view} />
         : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => game.say({ t: "answer", index: view.index, choice })} />
-        : <Outcome view={view} me={me} result={result!} />}
+        : <Outcome view={view} me={me} result={result!} report={reports.button} />}
+      {reports.window}
     </div>
   );
 }
@@ -141,7 +146,7 @@ const TimeLeft = ({ view, left }: { view: View; left: number }) => (
   </div>
 );
 
-function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
+function Outcome({ view, me, result, report }: { report: ComponentChildren; view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
   const slide = view.slide;
   const gained = useCount(result.points, 0, 900, 250);
   return (
@@ -158,11 +163,12 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
       {slide?.points !== "none" && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {report}
     </main>
   );
 }
 
-function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
+function Final({ view, me, report }: { report: ComponentChildren; view: View; me: NonNullable<View["me"]> }) {
   const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
   const was = useRef(waiting);
   useEffect(() => {
@@ -177,6 +183,7 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
+      {report}
       <InstallOffer after={4000} />
     </main>
   );

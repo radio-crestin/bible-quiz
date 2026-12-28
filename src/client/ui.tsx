@@ -35,6 +35,7 @@ const ICONS = {
   phone: "M7 2.500h10v19H7zM11 18.500h2",
   share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
+  flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -84,8 +85,8 @@ export function TopBar({ children, account = true }: { children?: ComponentChild
       <a href="/" class="top-logo" aria-label={`Bible Quiz: ${t.home}`}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
-        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>
-          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>
+        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who?.reports ? `${t.panel}, ${t.reports}: ${who.reports}` : who ? t.panel : t.signIn}>
+          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>{Boolean(who?.reports) && <b class="count">{who!.reports}</b>}
         </a>
       )}
       <LanguageButton />

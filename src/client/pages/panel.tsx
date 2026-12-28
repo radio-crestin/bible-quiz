@@ -10,6 +10,7 @@ import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { CopyLink } from "./host";
 import { Login } from "./account";
+import { ReportedQuestions } from "./reports";
 
 const PLUGIN = ["/plugin marketplace add radio-crestin/bible-quiz", "/plugin install bible-quiz@bible-quiz"];
 
@@ -62,6 +63,7 @@ export function Panel() {
           </div>
         </div>
         {failed && <p class="error" role="alert">{failed}</p>}
+        <ReportedQuestions />
         {!list ? <Loading /> : !list.length ? (
           <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn sapphire" href="/">{t.pickTitle}</a></div>
         ) : (

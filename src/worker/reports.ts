@@ -1,39 +1,55 @@
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, questionSchema } from "../shared/quiz";
-import type { Text } from "../shared/text";
+import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { Refused, need } from "./quizzes";
 
-const DIFFERENT = 30; // answers kept for one question of a quiz; the ones after them are only counted
-const AT_ONCE = 500; // rows the panel reads at a time, the oldest first
+const DIFFERENT = 50; // answers kept for one question of a quiz; past them, a new one takes the place of an old one
+const QUESTIONS = 300; // that the panel reads at a time, the most reported first
+const ROWS = 5000; // and the answers to them
 const TRIES = 5;
 
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
-const options = (q: Question) => q.options.map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct])).sort().join();
-const rights = (q: Question) => options({ ...q, options: q.options.filter((o) => o.correct) });
-const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a) === options(b);
+const options = (q: Question) => q.options.filter((o) => filled(o.text)).map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct]));
+const rights = (q: Question) => options({ ...q, options: q.options.filter((o) => o.correct) }).sort().join();
+const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference);
 const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
 
-/** Keeps what a player wrote about a question as it was asked. It stores no trace of who, where or when. */
-export async function keepReport(db: D1Database, quizId: string, asked: Question, answer: string): Promise<void> {
-  if (!asked.id) return;
+/**
+ * Keeps what a player wrote about a question as it was asked. It stores no trace of who, where or when.
+ * `mayAdd`: whether words nobody wrote before may be kept, or only counted. True back when they were kept.
+ */
+export async function keepReport(db: D1Database, quizId: string, asked: Question, answer: string, mayAdd = true): Promise<boolean> {
+  if (!asked.id) return false;
   const row = await db.prepare("SELECT data FROM quiz WHERE id = ?").bind(quizId).first<{ data: string }>();
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.
-  if (!now || rights(now) !== rights(asked)) return;
-  await db
-    .prepare(
-      `INSERT INTO report (quiz_id, question, answer)
-       SELECT ?1, ?2, CASE
-         WHEN EXISTS (SELECT 1 FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer = ?3) THEN ?3
-         WHEN (SELECT count(*) FROM report WHERE quiz_id = ?1 AND question = ?2) < ${DIFFERENT} THEN ?3
-         ELSE '' END
-       WHERE EXISTS (SELECT 1 FROM quiz WHERE id = ?1)
-       ON CONFLICT (quiz_id, question, answer) DO UPDATE SET times = times + 1`,
-    )
+  if (!now || rights(now) !== rights(asked)) return false;
+  const again = await db
+    .prepare("UPDATE report SET times = times + 1 WHERE quiz_id = ?1 AND question = ?2 AND answer = ?3")
     .bind(quizId, asked.id, answer)
     .run();
+  if (again.meta.changes) return false;
+  const add = db.prepare(
+    `INSERT INTO report (quiz_id, question, answer, times) SELECT ?1, ?2, ?3, ?4 WHERE ?4 > 0 AND EXISTS (SELECT 1 FROM quiz WHERE id = ?1)
+     ON CONFLICT (quiz_id, question, answer) DO UPDATE SET times = times + excluded.times`,
+  );
+  if (!mayAdd) {
+    await add.bind(quizId, asked.id, "", 1).run();
+    return false;
+  }
+  await add.bind(quizId, asked.id, answer, 1).run();
+  // Too many different ones: the oldest of those written least make room, and stay counted.
+  const { results } = await db
+    .prepare(
+      `DELETE FROM report WHERE id IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' AND answer <> ?3 ORDER BY times DESC, id DESC LIMIT -1 OFFSET ${DIFFERENT - 1})
+       RETURNING times`,
+    )
+    .bind(quizId, asked.id, answer)
+    .all<{ times: number }>();
+  if (results.length) await add.bind(quizId, asked.id, "", results.reduce((n, r) => n + r.times, 0)).run();
+  return true;
 }
 
 /** What was reported in the quizzes this person looks after: their own, and for the site's owner the ready ones too. */
@@ -55,30 +71,48 @@ export class Reports {
 
   /** One for each question, however many quizzes have it: the most reported first. */
   async list(): Promise<Report[]> {
-    const { results } = await this.db
-      .prepare(
-        `SELECT r.id, r.quiz_id, r.answer, r.times, q.data -> '$.title' AS title,
-           (SELECT s.value FROM json_each(q.data, '$.slides') s WHERE s.value ->> '$.id' = r.question LIMIT 1) AS asked
-         FROM report r JOIN quiz q ON q.id = r.quiz_id WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2)
-         ORDER BY r.id LIMIT ${AT_ONCE}`,
-      )
-      .bind(...this.mine)
-      .all<{ id: number; quiz_id: string; answer: string; times: number; title: string; asked: string | null }>();
+    const mine = this.mine;
+    const [questions, rows] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT r.quiz_id, r.question, q.data -> '$.title' AS title,
+             (SELECT s.value FROM json_each(q.data, '$.slides') s WHERE s.value ->> '$.id' = r.question LIMIT 1) AS asked
+           FROM (SELECT quiz_id, question, sum(times) AS n FROM report GROUP BY quiz_id, question) r JOIN quiz q ON q.id = r.quiz_id
+           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2) ORDER BY r.n DESC LIMIT ${QUESTIONS}`,
+        )
+        .bind(...mine)
+        .all<{ quiz_id: string; question: string; title: string; asked: string | null }>(),
+      // Each question's first answers come before any question's last ones, so that none hides the others.
+      this.db
+        .prepare(
+          `SELECT r.id, r.quiz_id, r.question, r.answer, r.times FROM report r JOIN quiz q ON q.id = r.quiz_id
+           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2)
+           ORDER BY row_number() OVER (PARTITION BY r.quiz_id, r.question ORDER BY r.times DESC, r.id DESC) LIMIT ${ROWS}`,
+        )
+        .bind(...mine)
+        .all<{ id: number; quiz_id: string; question: string; answer: string; times: number }>(),
+    ]);
     const found = new Map<string, Report>();
-    for (const r of results) {
-      if (!r.asked) continue;
-      const question = JSON.parse(r.asked) as Question;
-      const key = JSON.stringify([question.id, question.text, options(question)]);
+    const gone: number[] = [];
+    for (const { quiz_id, question: id, title, asked } of questions.results) {
+      const wrote = rows.results.filter((r) => r.quiz_id === quiz_id && r.question === id);
+      if (!asked) {
+        gone.push(...wrote.map((r) => r.id));
+        continue;
+      }
+      const question = JSON.parse(asked) as Question;
+      const key = JSON.stringify([question.id, question.text, options(question), question.reference]);
       let report = found.get(key);
       if (!report) found.set(key, (report = { question, quizzes: [], answers: [], ids: [] }));
-      report.ids.push(r.id);
-      if (!report.quizzes.some((q) => q.id === r.quiz_id)) report.quizzes.push({ id: r.quiz_id, title: JSON.parse(r.title) });
-      const same = report.answers.find((a) => a.answer.toLowerCase() === r.answer.toLowerCase());
-      if (same) same.times += r.times;
-      else report.answers.push({ answer: r.answer, times: r.times });
+      report.quizzes.push({ id: quiz_id, title: JSON.parse(title) });
+      for (const r of wrote) {
+        report.ids.push(r.id);
+        const same = report.answers.find((a) => a.answer.toLowerCase() === r.answer.toLowerCase());
+        if (same) same.times += r.times;
+        else report.answers.push({ answer: r.answer, times: r.times });
+      }
     }
     // Deleted from its quiz since: nobody can see these any more, so what was written goes too.
-    const gone = results.filter((r) => !r.asked).map((r) => r.id);
     if (gone.length) await this.dismiss(gone);
     const times = (r: Report) => r.answers.reduce((n, a) => n + a.times, 0);
     for (const r of found.values()) r.answers.sort((a, b) => Number(!a.answer) - Number(!b.answer) || b.times - a.times);
@@ -130,9 +164,9 @@ export class Reports {
         let changed = false;
         const slides = quiz.slides.map((s) => {
           if (!isAsked(was.id!)(s) || !(row.mine ? sameText(s.text, was.text) : sameQuestion(s, was))) return s;
-          if (sameQuestion(s, now) && sameText(s.reference, now.reference)) return s;
+          if (sameQuestion(s, now)) return s;
           changed = true;
-          return { ...s, text: now.text, options: now.options, reference: now.reference };
+          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference };
         });
         if (!changed) return [];
         return this.db
@@ -152,7 +186,7 @@ export class Reports {
         `DELETE FROM report WHERE question = ?3 AND quiz_id IN (SELECT q.id FROM quiz q, json_each(q.data, '$.slides') s
          WHERE (q.owner_id = ?1 OR ?2) AND s.value ->> '$.id' = ?3 AND json(s.value -> '$.options') = json(?4) AND json(s.value -> '$.text') = json(?5))`,
       )
-      .bind(...mine, was.id, JSON.stringify(now.options), JSON.stringify(now.text))
+      .bind(...mine, was.id, JSON.stringify(now.options.filter((o) => filled(o.text))), JSON.stringify(now.text))
       .run();
     return { quizzes: corrected };
   }

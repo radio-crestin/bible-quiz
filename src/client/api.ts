@@ -1,6 +1,7 @@
-import type { Quiz } from "../shared/quiz";
+import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
+import type { Report } from "../shared/protocol";
 import { keepPass, passOf } from "./live";
 import { go } from "./route";
 import { store } from "./store";
@@ -38,8 +39,8 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** Who is signed in: undefined until the server says. */
-export const me = store<Viewer | null | undefined>(undefined);
-export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
+export const me = store<(Viewer & { reports: number }) | null | undefined>(undefined); // reports: the questions reported to them
+export const loadMe = async () => me.set(await call<(Viewer & { reports: number }) | null>("GET", "/api/me").catch(() => null));
 
 export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
@@ -48,6 +49,12 @@ export const quizzes = {
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
+};
+
+export const reports = {
+  list: () => call<Report[]>("GET", "/api/reports"),
+  dismiss: (ids: number[]) => call<null>("POST", "/api/reports/dismiss", ids),
+  correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
 };
 
 /** Another quiz in the same room: everyone in it stays. */
