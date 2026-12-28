@@ -56,3 +56,7 @@ test("a site with no public code names none, and asks nobody", async () => {
   expect(await sourceOf("", { match: async () => undefined, put: async () => {} }, async (url) => (asked.push(url), new Response()))).toBeNull();
   expect(asked).toEqual([]);
 });
+
+test("what GitHub says shows on the site within ten minutes", () => {
+  for (const seconds of [KNOWN, UNSURE]) expect(seconds).toBeWithin(1, 601);
+});
