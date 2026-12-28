@@ -97,7 +97,7 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
 export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
   n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; idle?: boolean; own?: boolean; children?: ComponentChildren;
 }) {
-  const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
+  const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65, 90])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
   const look = `tile ${TILES[n]!.name} ${state ?? ""} ${own ? "own" : ""}`;
   const order = { "--n": n };
   return onPick
