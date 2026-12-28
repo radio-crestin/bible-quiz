@@ -4,7 +4,8 @@ import { CLOSED, type Reportable, type Role, type ToClient, type ToServer } from
 import type { Question, Slide } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { keepReport } from "./reports";
-import { type Answer, Game, MAX_PLAYERS, type Player, type State } from "./game";
+import { type Answer, Game, MAX_PLAYERS, type Player, type Played, type State } from "./game";
+import { randomName } from "./names";
 
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
@@ -17,7 +18,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean }
+interface Seat { role: Role | null; id: string | null; host: boolean; name?: string } // `name`: given, and not joined with yet
 
 export const secretHash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 export const newSecret = () => randomBytes(18).toString("base64url");
@@ -55,24 +56,24 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** False when this code has a game already. */
-  async create(code: string, quizId: string, title: Text, slides: Slide[], hostHash: string): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string): Promise<boolean> {
     if (this.game || this.after) return false;
-    this.game = Game.create(code, title, slides, Date.now(), quizId);
+    this.game = Game.create(code, quiz, Date.now());
     this.hostHash = hostHash;
-    this.ctx.storage.kv.put("slides", slides);
+    this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
     this.save();
     return true;
   }
 
   /** Another quiz for the people already here, once this one is over. */
-  async change(token: unknown, quizId: string, title: Text, slides: Slide[]): Promise<"missing" | "host" | "playing" | null> {
+  async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (!this.game) return "missing";
     if (!matches(token, this.hostHash)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
     const now = Date.now();
-    this.playAgain(now, { quizId, title, slides });
-    this.ctx.storage.kv.put("slides", slides);
+    this.playAgain(now, quiz);
+    this.ctx.storage.kv.put("slides", quiz.slides);
     this.changed(now);
     return null;
   }
@@ -121,7 +122,7 @@ export class GameRoom extends DurableObject<Env> {
   private seenBy(id: string, token: string): Pick<After, "quizId" | "slides" | "shown">[] {
     const games = [];
     const player = this.game?.players.get(id);
-    if (this.game && player && matches(token, player.secret)) games.push(this.game.state);
+    if (this.game && player && matches(token, player.secret)) games.push({ ...this.game.state, quizId: this.game.state.quizId ?? "" });
     if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push(this.after);
     const shown = games.filter((g) => g.shown >= 0);
     return shown.length ? shown : games;
@@ -135,12 +136,12 @@ export class GameRoom extends DurableObject<Env> {
   /** What to keep of the game that is over: enough to take its players' reports. */
   private over(): After | null {
     const { state, players } = this.game!;
-    if (state.shown < 0 || !players.size) return this.after;
+    if (!state.quizId || state.shown < 0 || !players.size) return this.after;
     return { quizId: state.quizId, slides: state.slides, shown: state.shown, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])) };
   }
 
   /** The same people play again, this quiz or another; what they saw in the last game can still be reported. */
-  private playAgain(now: number, other?: Pick<State, "quizId" | "title" | "slides">) {
+  private playAgain(now: number, other?: Played) {
     this.after = this.over();
     if (this.after) this.ctx.storage.kv.put("after", this.after);
     this.game!.again(now, other);
@@ -198,14 +199,21 @@ export class GameRoom extends DurableObject<Env> {
         return send(ws, { t: "clock", c: Number(m.c), s: now });
       case "hello":
         return this.hello(ws, m, now);
+      case "name": {
+        if (seat.role !== "player" || seat.id) return;
+        const given = new Set([...this.seats.values()].map((s) => s.name));
+        const name = randomName(m.lang, (n) => given.has(n) || game.hasName(n));
+        this.sit(ws, { ...seat, name });
+        return send(ws, { t: "name", name });
+      }
       case "join": {
-        if (seat.role !== "player" || seat.id || typeof m.name !== "string") return;
+        if (seat.role !== "player" || seat.id || !seat.name) return;
         const token = newSecret();
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
-        const player = game.join(id, m.name, secretHash(token), this.here(), now);
+        const player = game.join(id, seat.name, secretHash(token), this.here(), now);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id });
+        this.sit(ws, { ...seat, id: player.id, name: undefined });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
@@ -219,6 +227,10 @@ export class GameRoom extends DurableObject<Env> {
       case "next":
         if (seat.host && game.next(m.phase, m.index, now)) this.changed(now);
         return;
+      case "auto":
+        if (!seat.host || typeof m.on !== "boolean") return;
+        game.setAuto(m.on, now);
+        return this.changed(now);
       case "kick":
         if (!seat.host || typeof m.id !== "string" || !game.remove(m.id)) return;
         this.ctx.storage.kv.delete("a:" + m.id);

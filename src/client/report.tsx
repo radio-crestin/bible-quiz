@@ -42,10 +42,11 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   };
   useEffect(() => void (gone && pass.current && load()), [gone]);
 
-  // The next question comes: the window steps aside.
+  // The next question comes: the window steps aside until the player has answered it.
   const now = onScreen(view);
   const over = gone || view?.phase === "podium" || view?.phase === "lobby";
-  const late = about !== null && !over && about.id !== now?.id;
+  const busy = !over && (view?.phase === "ready" || (view?.phase === "open" && !view.me?.choice));
+  const late = about !== null && busy;
   const wordsAbout = (q: Reportable) => drafts.find((d) => d.q.id === q.id)?.words ?? "";
   useEffect(() => {
     if (!late) return;
@@ -61,15 +62,19 @@ export function useReports(code: string, view: View | null, gone: boolean) {
 
   const close = () => (setAbout(null), setListing(false));
   const done = (q: Reportable) => sent.includes(q.id) || q.sent;
+  const unsent = drafts.findLast((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id)?.q;
+  const resume = unsent && <button type="button" class="btn small ghost" onClick={() => setAbout(unsent)}><Icon name="pencil" />{t.reportResume}</button>;
   // What was written in the game before this one, and not sent, is still there too.
   const all = list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
+    /** Back to what was not sent, while the player waits for the others. */
+    resume,
     /** Under the right answer. */
-    button: now && (done(now)
+    button: <>{now && (done(now)
       ? <p class="reported" role="status"><Icon name="check" />{t.reportThanks}</p>
-      : <button type="button" class="btn small ghost" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>),
+      : <button type="button" class="btn small ghost" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
     /** After the game. */
     buttonAfter: (
       <button type="button" class="btn small ghost" onClick={() => (setListing(true), void load())}><Icon name="flag" />{t.reportAfter}</button>

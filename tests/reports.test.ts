@@ -10,7 +10,7 @@ setDefaultTimeout(30_000);
 
 const t = (ro: string, en = ro) => ({ ro, en });
 const ask = (text: string, more: object = {}) => ({ type: "question", text: t(text), options: [{ text: t("da"), correct: true }, { text: t("nu") }], seconds: 5, ...more });
-const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), slides });
+const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), autoAdvance: false, slides });
 
 /** D1 over a real SQLite, with every migration. */
 async function database(whole = true) {
@@ -177,7 +177,7 @@ describe.concurrent("a player's report, on the site", () => {
     const made = (await ana.send("POST", "/api/quizzes", quiz(...slides))).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
     const host = await Seat.open(code, { role: "host", token });
-    const phone = await Seat.player(code, "Rut");
+    const phone = await Seat.player(code);
     const as = phone.joined!;
     return {
       id: made.id as string, code, token, host, phone, as,
@@ -258,7 +258,7 @@ describe.concurrent("a player's report, on the site", () => {
     g.host.next();
     await g.host.phase("podium");
     expect((await ana.send("PUT", `/api/games/${g.code}/quiz`, { token: g.token, quizId: other.id })).status).toBeLessThan(300);
-    const late = await Seat.player(g.code, "Ion");
+    const late = await Seat.player(g.code);
     await g.host.phase("lobby");
     expect((await g.shown()).body).toMatchObject([{ id: g.ids[0], text: t("A") }]);
     // Who came in for the new quiz sees nothing of the old one.
@@ -274,7 +274,7 @@ describe.concurrent("a player's report, on the site", () => {
 
   test("shares its question with the whole game's: past five different answers they are only counted", async () => {
     const g = await game(ask("A"));
-    const crowd = await Promise.all(Array.from({ length: 12 }, (_, i) => Seat.player(g.code, `Gata ${i}`)));
+    const crowd = await Promise.all(Array.from({ length: 12 }, () => Seat.player(g.code)));
     await g.host.until((s) => s.view?.names?.length === 13);
     g.host.next();
     await g.phone.phase("open", 0);

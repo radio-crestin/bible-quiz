@@ -36,6 +36,8 @@ const ICONS = {
   share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
   flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
+  dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
+  pause: "M8 5v14M16 5v14",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -149,6 +151,14 @@ export function Ask({ question, yes, onYes, onClose }: { question: string; yes: 
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
+  );
+}
+
+export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <i /><span><strong>{title}</strong><small>{hint}</small></span>
+    </button>
   );
 }
 

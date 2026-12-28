@@ -51,6 +51,10 @@ export const quizSchema = z.strictObject({
     .strictObject({ name: line(120), url: z.union([z.url({ protocol: /^https?$/ }), z.literal("")]).default("") })
     .optional()
     .describe("Where the questions come from"),
+  autoAdvance: z
+    .boolean()
+    .default(true)
+    .describe("true: after Start the game moves on by itself, from each question to its answer, the scores and the next slide. false: the host presses for each step"),
   slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),
 });
 
