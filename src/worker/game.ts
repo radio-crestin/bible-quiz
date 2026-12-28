@@ -286,7 +286,7 @@ export class Game {
     });
   }
 
-  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = role === "host"): View {
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
@@ -326,9 +326,9 @@ export class Game {
     if (this.teams) {
       view.teamLimit = s.teams!.own?.limit;
       const all = this.teams.standings(this.order(), named);
-      // Whoever leads the game has them all, to move anyone, and before the start the big screen too. A leaderboard has the best, and a phone also its own.
+      // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
-      else view.teams = leads || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
   }
