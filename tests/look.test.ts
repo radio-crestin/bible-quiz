@@ -10,10 +10,11 @@ const of = (name: string) => (name.startsWith("#") ? name : (named.get(name) ?? 
 test("every kind of words can be read on what is behind it", () => {
   const pairs: [words: string, on: string][] = [
     ["#fff", "red"], ["#fff", "blue"], ["ink", "yellow"], ["#fff", "green"], // the answers
-    ["#fff", "v7"], ["#fff", "v6"], ["lilac", "v7"], ["lilac", "v6"], ["#fff", "good"], ["#fff", "bad"], ["gold", "good"], // the stage, and what it becomes
+    ["#fff", "v7"], ["#fff", "v6"], ["lilac", "v7"], ["lilac", "v6"], ["#fff", "good"], ["#fff", "bad"], // the stage, and what it becomes
     ["ink", "#fff"], ["soft", "#fff"], ["soft", "page"], ["soft", "mist"], ["v6", "mist"], ["danger", "#fff"], ["danger", "page"], ["good", "#fff"], ["ink", "gold"], // the light pages
   ];
   for (const [words, on] of pairs) expect({ words, on, enough: contrast(of(words), of(on)) >= 4.5 }).toEqual({ words, on, enough: true });
+  expect(contrast(of("gold"), of("good"))).toBeGreaterThan(3); // only the points just won, which are very large
   expect(contrast(of("field"), "#fff")).toBeGreaterThan(3); // the edge that says where to write
 });
 
