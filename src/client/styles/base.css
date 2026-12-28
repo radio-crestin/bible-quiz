@@ -17,7 +17,7 @@ button:disabled { cursor: default; }
 a { color: inherit; }
 :focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
 .icon, .symbol { width: 1.25em; height: 1.25em; flex: none; }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fine { font-size: .9rem; opacity: .85; }
 .error { color: #ffb3bf; font-weight: 700; } .error:empty { display: none; }
 .card .error, .desk .error, .panel .error { color: #b3132f; }
