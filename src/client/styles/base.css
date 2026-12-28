@@ -20,7 +20,7 @@ a { color: inherit; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fine { font-size: .9rem; opacity: .85; }
 .error { color: #ffb3bf; font-weight: 700; } .error:empty { display: none; }
-.card .error, .desk .error, .panel .error { color: #b3132f; }
+.card .error, .desk .error, .panel .error, dialog .error { color: #b3132f; }
 .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; padding: 6px; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; } .row.end { justify-content: flex-end; }
 .loading { margin: auto; padding: 40px; font-size: 1.3rem; animation: breathe 1.2s infinite alternate; }
@@ -131,7 +131,7 @@ dialog[open] { animation: pop .35s var(--spring); }
   .covers { grid-template-columns: 1fr 1fr; gap: 20px 14px; } .cover .window { height: 92px; } .cover-text { padding: 8px 10px 10px; } .cover-text strong { font-size: 1.02rem; }
   .hero { padding-bottom: 34px; }
 }
-@media (max-width: 480px) { .top-account { padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } }
+@media (max-width: 480px) { .top-account { position: relative; padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } .top-account .count { position: absolute; top: -7px; right: -7px; font-size: .75rem; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1.1fr 1fr; padding: 40px 0 60px; } .hero-logo { text-align: left; } .join { justify-self: end; }
 }

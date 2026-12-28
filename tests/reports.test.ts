@@ -28,7 +28,10 @@ async function database(whole = true) {
   };
   const batch = (all: { run: () => Promise<unknown> }[]) => Promise.all(all.map((s) => s.run()));
   const d1 = { prepare, batch } as unknown as D1Database;
-  const as = (id: string, owner = false) => ({ quizzes: new Quizzes(d1, { id, name: id, owner }), reports: new Reports(d1, { id, name: id, owner }) });
+  const as = (id: string, owner = false) => {
+    const who = { id, name: id, owner, email: "", password: true };
+    return { quizzes: new Quizzes(d1, who), reports: new Reports(d1, who) };
+  };
   return { db, d1, ana: as("ana"), dan: as("dan"), olga: as("olga", true) };
 }
 const questions = (q: Quiz) => q.slides.filter((s): s is Question => s.type === "question");
@@ -74,18 +77,18 @@ describe("the reports of a quiz", () => {
     expect(first(mine).id).toBe("christmas-2");
   });
 
-  test("the same words count together; past fifty different ones the first and the last stay, and the others are counted", async () => {
+  test("the same words count together; past a hundred different ones the first and the last stay, and the others are counted", async () => {
     const { db, d1, ana } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
     for (const words of ["Noe", "noe", "Sem"]) await keepReport(d1, id, first(made), words);
-    for (let i = 0; i < 60; i++) await keepReport(d1, id, first(made), `x${i}`);
-    expect((db.query("SELECT count(*) AS n FROM report").get() as { n: number }).n).toBe(51);
+    for (let i = 0; i < 110; i++) await keepReport(d1, id, first(made), `x${i}`);
+    expect((db.query("SELECT count(*) AS n FROM report").get() as { n: number }).n).toBe(101);
     const [report] = await ana.reports.list();
     expect(report!.answers.find((a) => a.answer === "Noe")!.times).toBe(2);
-    expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(63);
+    expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(113);
     expect(report!.answers.some((a) => a.answer === "Sem")).toBe(true); // no flood drives out what was written before it
-    expect(report!.answers.some((a) => a.answer === "x23")).toBe(false); // the oldest written once, after the first twenty-five
-    expect(report!.answers.some((a) => a.answer === "x59")).toBe(true); // a flood before it never shuts out a new one
+    expect(report!.answers.some((a) => a.answer === "x48")).toBe(false); // the oldest written once, after the first fifty
+    expect(report!.answers.some((a) => a.answer === "x109")).toBe(true); // a flood before it never shuts out a new one
     expect(await keepReport(d1, id, first(made), "one too many of a game", async () => false)).toBe(false);
     expect((await ana.reports.list())[0]!.answers.at(-1)!.times).toBe(13);
     expect(report!.answers.at(-1)!.answer).toBe("");
@@ -187,7 +190,7 @@ describe.concurrent("a player's report, on the site", () => {
       made, id: made.id, code, token, host, phone, as,
       shown: (who: object = as) => anyone.send("POST", `/api/games/${code}/shown`, who),
       ids: questions(made.quiz).map((q) => q.id!),
-      report: (n: number, answer: string, who: object = as) => anyone.send("POST", `/api/games/${code}/reports`, { ...who, question: questions(made.quiz)[n]!.id, answer }),
+      report: (n: number, answer: string, who: object = as, from?: Record<string, string>) => anyone.send("POST", `/api/games/${code}/reports`, { ...who, question: questions(made.quiz)[n]!.id, answer }, from),
       about: async () => ((await ana.send("GET", "/api/reports")).body as Report[]).find((r) => r.quizzes.some((q) => q.id === made.id)),
       reveal: async (index: number) => {
         if (host.view!.phase === "reveal") {
@@ -276,18 +279,18 @@ describe.concurrent("a player's report, on the site", () => {
     expect(all.filter((r) => r.quizzes.some((q) => q.id === other.id))).toEqual([]);
   });
 
-  test("shares its question with the whole game's: past five different answers they are only counted", async () => {
+  test("shares its question with the whole game's: past twenty different answers they are only counted", async () => {
     const g = await game(ask("A"));
-    const crowd = await Promise.all(Array.from({ length: 12 }, () => Seat.player(g.code)));
-    await g.host.until((s) => s.view?.names?.length === 13);
+    const crowd = await Promise.all(Array.from({ length: 24 }, () => Seat.player(g.code)));
+    await g.host.until((s) => s.view?.names?.length === 25);
     g.host.next();
     await g.phone.phase("open", 0);
     await g.phone.phase("reveal", 0);
-    const sent = await Promise.all(crowd.map((s, i) => g.report(0, `junk ${i}`, s.joined!)));
+    const sent = await Promise.all(crowd.map((s, i) => g.report(0, `junk ${i}`, s.joined!, { "cf-connecting-ip": `198.51.100.${i}` })));
     expect(sent.every((r) => r.status === 204)).toBe(true);
     const { answers } = (await g.about())!;
-    expect(answers.filter((a) => a.answer)).toHaveLength(5);
-    expect(answers.at(-1)).toEqual({ answer: "", times: 7 });
+    expect(answers.filter((a) => a.answer)).toHaveLength(20);
+    expect(answers.at(-1)).toEqual({ answer: "", times: 4 });
   });
 
   test("from one network's many games: a real answer stays, and few new ones are kept", async () => {
@@ -295,24 +298,28 @@ describe.concurrent("a player's report, on the site", () => {
     await real.reveal(0);
     expect((await real.report(0, "Noe")).status).toBe(204);
     const games = await Promise.all([1, 2, 3].map(() => play(real.made)));
-    const sent = await Promise.all(games.map(async (g, n) => {
-      const seats = [g.phone, ...(await Promise.all([1, 2, 3].map(() => Seat.player(g.code))))];
-      await g.host.until((s) => s.view?.names?.length === 4);
+    const ready = await Promise.all(games.map(async (g, n) => {
+      const seats = [g.phone, ...(await Promise.all(Array.from({ length: 7 }, () => Seat.player(g.code))))];
+      await g.host.until((s) => s.view?.names?.length === 8);
       g.host.next();
       await Promise.all(seats.map((s) => s.phase("open", 0)));
       await Bun.sleep(Math.max(0, g.phone.view!.opensAt - Date.now()) + 50);
       for (const s of seats) s.answer(0);
       await g.phone.phase("reveal", 0);
-      return Promise.all(seats.map((s, i) => {
+      return seats.map((s, i) => () => {
         const from = { "cf-connecting-ip": `2001:db8:${real.code.slice(0, 3)}:${real.code.slice(3)}::${n}${i}` };
         return flood.send("POST", `/api/games/${g.code}/reports`, { ...s.joined!, question: real.ids[0], answer: `junk ${n}-${i}` }, from);
-      }));
+      });
     }));
-    expect(sent.flat().map((r) => r.status)).toEqual(Array(12).fill(204));
+    const minute = () => Math.floor(Date.now() / 60_000);
+    const start = minute();
+    const sent = await Promise.all(ready.flat().map((send) => send()));
+    const minutes = minute() - start + 1;
+    expect(sent.map((r) => r.status)).toEqual(Array(24).fill(204));
     const { answers } = (await real.about())!;
     expect(answers.some((a) => a.answer === "Noe")).toBe(true);
-    expect(answers.filter((a) => a.answer.startsWith("junk")).length).toBeLessThanOrEqual(10); // five a minute, and a minute may turn meanwhile
-    expect(answers.reduce((n, a) => n + a.times, 0)).toBe(13);
+    expect(answers.filter((a) => a.answer.startsWith("junk")).length).toBeLessThanOrEqual(20 * minutes);
+    expect(answers.reduce((n, a) => n + a.times, 0)).toBe(25);
   });
 
   test("is one person's, in that game: a flood from one address is stopped", async () => {

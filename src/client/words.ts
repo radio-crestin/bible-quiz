@@ -201,7 +201,6 @@ const WORDS = {
   inQuizzes: ["În:", "In:"],
   answerNow: ["Răspunsul de acum", "The answer now"],
   playersWrote: ["Jucătorii au scris", "Players wrote"],
-  andOthers: ["și încă", "and"],
   dismiss: ["Respinge", "Dismiss"],
   dismissed: ["Raportul a fost respins. Întrebarea rămâne cum era.", "The report is dismissed. The question stays as it was."],
   correct: ["Corectează", "Correct it"],
@@ -320,6 +319,13 @@ export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}$
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const timesWritten = (n: number) => (lang.value === "ro" ? `scris de ${n} ori` : `written ${n} times`);
 export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată în ${n === 1 ? "un quiz" : counted(n, "quiz")}.` : `The question is corrected in ${counted(n, "quiz")}.`);
+/** Beyond what is kept for a question: src/worker/reports.ts. */
+export const andMore = (n: number) => (lang.value === "ro" ? `și încă ${num(n)}, prea multe ca să fie păstrate` : `and ${num(n)} more, too many to keep`);
+const LANGUAGES = { ro: ["română", "Romanian"], en: ["engleză", "English"] } as const;
+export const languageName = (of: Lang) => LANGUAGES[of][lang.value === "ro" ? 0 : 1];
+export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `În ${languageName(of)} nu ai schimbat nimic: răspunsul corect este tot „${right}”.` : `You changed nothing in ${languageName(of)}: the right answer there is still “${right}”.`);
+export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
+export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
 export const streak = (n: number) => (lang.value === "ro" ? `${n} corecte la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */

@@ -2,14 +2,16 @@ import { useEffect, useState } from "preact/hooks";
 import { slideProblems } from "../../shared/check";
 import type { Report } from "../../shared/protocol";
 import type { Question } from "../../shared/quiz";
-import { type Text, pick } from "../../shared/text";
+import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, loadMe, me, reports, wordsOf } from "../api";
 import { Dialog, Icon, Words } from "../ui";
-import { corrected, counted, lang, t, timesWritten } from "../words";
+import { correctToo, corrected, lang, saveOnly, stillThere, t, timesWritten, andMore } from "../words";
 import { LanguageTabs, QuestionForm, problemWords } from "./editor";
 
 const rightOf = (q: Question) => q.options.filter((o) => o.correct).map((o) => o.text);
 const listed = (all: Text[]) => all.map((x) => pick(x, lang.value) || t.untitled).join(", ");
+
+const wordsIn = (q: Question, l: Lang) => JSON.stringify([q.text, q.reference, ...q.options.map((o) => o.text).filter(filled)].map((x) => x[l].trim()));
 
 /** What players reported in the quizzes this person looks after. Nothing at all when there is nothing. */
 export function ReportedQuestions() {
@@ -48,7 +50,7 @@ export function ReportedQuestions() {
                 <dt>{t.playersWrote}</dt>
                 <dd>{r.answers.map((a) => a.answer
                   ? <strong key={a.answer} class="wrote">{a.answer}{a.times > 1 && <span aria-label={timesWritten(a.times)}>×{a.times}</span>}</strong>
-                  : <span key="" class="fine">{t.andOthers} {counted(a.times, "answer")}</span>)}</dd>
+                  : <span key="" class="fine">{andMore(a.times)}</span>)}</dd>
               </div>
             </dl>
             <div class="row end">
@@ -69,6 +71,10 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   const problems = slideProblems(now);
+  // Corrected in one language alone, the other may still give the wrong answer.
+  const [edited, ...both] = (["ro", "en"] as const).filter((l) => wordsIn(now, l) !== wordsIn(report.question, l));
+  const other = edited === "ro" ? "en" : "ro";
+  const still = edited && !both.length ? rightOf(now).map((o) => o[other]).filter(Boolean).join(", ") : "";
   const save = async () => {
     setBusy(true);
     setFailed("");
@@ -89,11 +95,17 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
         <LanguageTabs lg={lg} of={now} onPick={setLg} />
         <QuestionForm key={lg} slide={now} lg={lg} put={(part) => setNow({ ...now, ...part })} wordsOnly />
         {problems.map((p) => <p key={p} class="hint">{problemWords(p)}</p>)}
+        {still && (
+          <div class="one-language" role="status">
+            <p>{stillThere(other, still)}</p>
+            {lg !== other && <button type="button" class="btn small quiet" onClick={() => setLg(other)}>{correctToo(other)}</button>}
+          </div>
+        )}
         <p class="fine">{me.value?.owner ? t.correctHintOwner : t.correctHint}</p>
         <p class="error" role="alert">{failed}</p>
         <div class="row end">
           <button type="button" class="btn quiet" onClick={onClose}>{t.cancel}</button>
-          <button type="button" class="btn emerald" disabled={busy || problems.length > 0} onClick={save}>{t.correctSave}</button>
+          <button type="button" class="btn emerald" disabled={busy || problems.length > 0} onClick={save}>{still ? saveOnly(edited!) : t.correctSave}</button>
         </div>
       </div>
     </Dialog>

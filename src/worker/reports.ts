@@ -5,8 +5,8 @@ import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { Refused, need } from "./quizzes";
 
-const DIFFERENT = 50; // answers kept for one question of a quiz; past them, a new one takes the place of another
-const FIRST = 25; // of which the oldest, that never make room: no flood drives out what was written before it
+const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
+const FIRST = 50; // of which the oldest, that never make room: no flood drives out what was written before it
 const QUESTIONS = 300; // that the panel reads at a time, the most reported first
 const ROWS = 5000; // and the answers to them
 const TRIES = 5;
