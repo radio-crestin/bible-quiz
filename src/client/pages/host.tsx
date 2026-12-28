@@ -270,7 +270,7 @@ function Now({ view }: { view: View }) {
         {(phase === "open" || phase === "reveal") && <span class="tag">{view.answered} / {view.players} {unit(view.players, "answer")}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
         {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}
-        {slide.many && !slide.correct && <span class="tag">{t.pickAll}</span>}
+        {slide.many && !slide.correct?.length && <span class="tag">{t.pickAll}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
       <h1><Words of={slide.text!} /></h1>
@@ -278,7 +278,7 @@ function Now({ view }: { view: View }) {
       {slide.options && (
         <div class="tiles small-tiles">
           {slide.options.map((o, n) => (
-            <Tile key={n} n={n} text={o} state={slide.correct && (slide.correct.includes(n) ? "right" : "dim")}>
+            <Tile key={n} n={n} text={o} state={slide.correct?.length ? (slide.correct.includes(n) ? "right" : "dim") : undefined}>
               {slide.counts && <b class="tile-count">{slide.counts[n]}</b>}
               {slide.correct?.includes(n) && <span class="tick"><Icon name="check" /></span>}
             </Tile>

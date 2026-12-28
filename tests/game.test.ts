@@ -176,7 +176,8 @@ test("until a question closes, no view says which option is right, not even the 
   const check = () => {
     for (const role of ["player", "screen", "host"] as const) {
       const { slide } = game.view(role, 0, all, "Ana");
-      expect(slide).not.toHaveProperty("correct");
+      if (role === "host") expect(slide!.correct).toEqual([]); // a page opened before this rule reads the list, and finds nothing in it
+      else expect(slide).not.toHaveProperty("correct");
       expect(slide).not.toHaveProperty("counts");
       expect(slide).not.toHaveProperty("reference");
     }
