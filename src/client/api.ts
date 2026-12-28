@@ -90,8 +90,8 @@ export function takePlace(code: string, plays: boolean) {
 
 /** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
 export async function startGame(quizId: string, { replace = false, hosts = false, alone = false } = {}) {
-  const plays = !hosts;
-  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends: plays && !alone, alone });
+  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone, alone });
+  const plays = !game.hosts;
   keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
   go(plays ? `/${code}` : `/host/${code}`, { replace });
 }

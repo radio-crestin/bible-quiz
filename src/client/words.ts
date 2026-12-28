@@ -141,7 +141,7 @@ const WORDS = {
 
   // Host
   openScreen: ["Deschide ecranul mare", "Open the big screen"],
-  openScreenHint: ["Mută fereastra nouă pe proiector. Pe alt calculator sau televizor, deschide linkul ecranului.", "Move the new window to the projector. On another computer or TV, open the big screen link."],
+  openScreenHint: ["Sau deschide ecranul de aici și mută fereastra nouă pe proiector.", "Or open it from here, and move the new window to the projector."],
   copyScreen: ["Copiază linkul ecranului", "Copy big screen link"],
   copiedScreen: ["Copiat! Oricine îl deschide vede ecranul", "Copied! Anyone who opens it sees the screen"],
   copyByHand: ["Nu am putut copia linkul. Copiază-l tu de aici:", "We couldn't copy the link. Copy it yourself from here:"],
@@ -331,7 +331,7 @@ const WORDS = {
   iconsHint: ["O flacără, un pește, o stea și o frunză, pentru cine nu deosebește bine culorile.", "A flame, a fish, a star and a leaf, for anyone who can't tell the colours apart."],
   showText: ["Arată întrebarea pe ecran", "Show the question on the screen"],
   showTextOn: ["Pornit: toți o văd pe ecran și pe telefon.", "On: everyone sees it on the screen and on their phone."],
-  showTextOff: ["Oprit: apar doar variantele, iar tu citești întrebarea cu voce tare.", "Off: only the options appear, and you read the question aloud."],
+  showTextOff: ["Oprit: apar doar variantele, iar tu, ca gazdă, citești întrebarea cu voce tare.", "Off: only the options appear, and you, as the host, read the question aloud."],
   seconds: ["Timp de răspuns", "Time to answer"],
   pointsFor: ["Puncte", "Points"],
   pointsUsual: ["normal", "usual"],

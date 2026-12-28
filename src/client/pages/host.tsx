@@ -63,7 +63,7 @@ export function Host({ code }: { code: string }) {
 
   if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
   if (link === "gone") return <Notice title={t.goneTitle}><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
-  if (!view) return <><TopBar account={false} /><Loading /></>;
+  if (!view || view.way === "friends") return <><TopBar account={false} /><Loading /></>;
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
@@ -179,7 +179,6 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
       </li>
       <li class={`card ${view.screens ? "done" : ""}`}>
         <h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>
-        <p>{t.wallHint} {t.openScreenHint}</p>
         <ScreenButton view={view} code={code} />
         <MusicButton />
       </li>
@@ -224,8 +223,6 @@ export function WallButton({ view, say }: { view: View; say: Live["say"] }) {
         <Dialog onClose={() => setOpen(false)} label={t.wall}>
           <div class="wall-window">
             <h2>{t.wall}</h2>
-            <p>{t.wallHint}</p>
-            <p class="address"><b>{location.host}/screen/{view.code}</b></p>
             <ScreenButton view={view} code={view.code} />
             <MusicButton />
           </div>
@@ -235,17 +232,25 @@ export function WallButton({ view, say }: { view: View; say: Live["say"] }) {
   );
 }
 
-/** The big screen, here in a window of its own or anywhere by its link: the link shows the game and cannot lead it. */
+const inHand = matchMedia("(pointer: coarse)").matches; // a phone or a tablet: the picture for the hall belongs on another screen
+
+/** The big screen, anywhere by its address or here in a window of its own: the address shows the game and cannot lead it. */
 function ScreenButton({ view, code }: { view: View; code: string }) {
   const [blocked, setBlocked] = useState(false);
+  const here = (
+    <button type="button" class={`btn ${view.screens || inHand ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
+      <Icon name="screen" />{inHand ? t.openHere : view.screens ? t.openAnother : t.openScreen}
+    </button>
+  );
   return (
     <>
+      <p>{t.wallHint}</p>
+      <p class="address"><b>{location.host}/screen/{code}</b></p>
       <div class="row">
-        <button type="button" class={`btn ${view.screens ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
-          <Icon name="screen" />{view.screens ? t.openAnother : t.openScreen}
-        </button>
         <CopyLink text={`${location.origin}/screen/${code}`} label={t.copyScreen} said={t.copiedScreen} />
+        {inHand && here}
       </div>
+      {!inHand && <><p>{t.openScreenHint}</p>{here}</>}
       {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
     </>
   );
