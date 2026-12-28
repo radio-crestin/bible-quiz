@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
-import { type Ready, collection, compose } from "../scripts/ready/compose";
+import { type Ready, asked, collection, compose } from "../scripts/ready/compose";
 import { sql } from "../scripts/ready/load";
 import { lookAlikes } from "../scripts/ready/same";
 
@@ -80,8 +80,20 @@ describe("the quizzes made from them", () => {
       const right = s.options.filter((o) => o.correct).map((o) => o.text.ro);
       if (q.right.length && q.right.length < q.ro.o.length) expect(right).toEqual(q.right.map((k) => q.ro.o[k]!));
       else expect(right).toEqual([q.right.length ? "Toate trei" : "Niciunul dintre acestea"]);
+      // theirs says "none" already: ours next to it would be a second one
+      const none = s.options.filter((o) => /^(niciun(ul|a)|nici un(ul|a)|nici ?un răspuns.*)$|^(niciunul|nici unul) din/i.test(o.text.ro!));
+      expect(none.length, s.id).toBeLessThan(2);
     }
   });
+});
+
+test("a question about a chapter says of which book, unless it does already or asks for it", () => {
+  const ask = (ro: string, o: string[]) => asked({ id: "rc-1", from: [], ro: { q: ro, o }, en: { q: "What?", o }, right: [0], refs: [{ ro: "1 Samuel 6:4", en: "1 Samuel 6:4" }], kind: "", people: [], events: [], topics: [] } as never).ro;
+  expect(ask("Ce se întâmplă în capitolul 6?", ["a", "b"])).toBe("1 Samuel: Ce se întâmplă în capitolul 6?");
+  expect(ask("În ce capitol pleacă?", ["6", "7"])).toBe("1 Samuel: În ce capitol pleacă?");
+  expect(ask("Ce se întâmplă în 1 Samuel, capitolul 6?", ["a", "b"])).toBe("Ce se întâmplă în 1 Samuel, capitolul 6?");
+  expect(ask("În ce capitol pleacă?", ["1 Samuel 6", "Rut 1"])).toBe("În ce capitol pleacă?");
+  expect(ask("Cine pleacă?", ["a", "b"])).toBe("Cine pleacă?");
 });
 
 test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {

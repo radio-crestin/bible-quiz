@@ -48,6 +48,8 @@ export const chance = (s: string) => {
 
 const ALL = { ro: "Toate trei", en: "All three" };
 const NONE = { ro: "Niciunul dintre acestea", en: "None of these" };
+/** One of their own options already says it: "Niciunul", "Nici un răspuns nu este corect", "Ambele răspunsuri sunt corecte". */
+const SAYS = /^(niciun(ul|a)|nici un(ul|a))$|^(niciunul|nici unul) din|^(nici ?un|nici ?o|toate|ambele) (răspuns|raspuns|variant)/i;
 /**
  * They also ask questions with all of the options right, or none, and people take one option here. Those get a fourth option that says so.
  * It would give itself away if it were always right, so about as many of the other questions get it as a wrong one.
@@ -57,12 +59,26 @@ function extra(q: Done): { text: Text; correct: boolean } | null {
   if (of !== 3 || !q.id.startsWith("rc-")) return null; // the first quizzes' own questions stay as they are
   if (right === of) return { text: ALL, correct: true };
   if (!right) return { text: NONE, correct: true };
+  if (q.ro.o.some((o) => SAYS.test(o.trim()))) return null;
   if (right === 2 && chance(q.id) < 0.6) return { text: ALL, correct: false };
   if (right === 1 && chance(q.id) < 0.04) return { text: NONE, correct: false };
   return null;
 }
 
 const bilingual = (ro: string, en: string): Text => ({ ro, en });
+const flat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/**
+ * "What does chapter 6 say about the altars?": their site had a book for each month, a quiz here has many, so the book goes in front.
+ * Not where the book is named already, or is what is asked.
+ */
+export function asked(q: Done): Text {
+  const [ro, ref] = [flat(q.ro.q), q.refs[0]];
+  if (!ref || !/capitol(ul|ului)? \d|\bcap\. ?\d|primul capitol|(care|ce) capitol/.test(ro) || /(care|ce) carte|psalm|genesa|evanghel|epistol|scrisoar/.test(ro)) return bilingual(q.ro.q, q.en.q);
+  const book = (s: string) => s.replace(/ \d+([:-].*)?$/, "");
+  const named = flat(book(ref.ro)).replace(/^\d /, "").slice(0, 4);
+  if (ro.includes(named) || q.ro.o.some((o) => flat(o).includes(named))) return bilingual(q.ro.q, q.en.q);
+  return bilingual(`${book(ref.ro)}: ${q.ro.q}`, `${book(ref.en)}: ${q.en.q}`);
+}
 export function slide(q: Done) {
   const more = extra(q);
   const every = more?.correct && q.right.length > 0; // then only the option that says so is right
@@ -70,7 +86,7 @@ export function slide(q: Done) {
   return {
     type: "question" as const,
     id: q.id,
-    text: bilingual(q.ro.q, q.en.q),
+    text: asked(q),
     options: [...q.ro.o.map((ro, i) => ({ text: bilingual(ro, q.en.o[i]!), correct: !every && q.right.includes(i) })), ...(more ? [more] : [])],
     seconds: Math.min(45, Math.max(20, 5 * Math.round((10 + long / 14) / 5))),
     reference: refs(q),
