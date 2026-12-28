@@ -105,6 +105,7 @@ export class Teams {
   setLimit(limit: number): boolean {
     if (!this.state.own || !isLimit(limit) || Math.max(0, ...this.sizes.values()) > limit) return false;
     this.state.own.limit = limit;
+    this.tidy();
     return true;
   }
 
