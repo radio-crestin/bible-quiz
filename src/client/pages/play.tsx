@@ -23,7 +23,7 @@ export function Play({ code }: { code: string }) {
   useAwake();
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
-    call("GET", `/api/games/${code}`).catch((e) => e.fault === "missing" && setMissing(true));
+    call<{ at?: string }>("GET", `/api/games/${code}`).then(({ at }) => at && location.replace(`${at}/${code}`), (e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);

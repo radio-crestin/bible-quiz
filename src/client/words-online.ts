@@ -10,9 +10,8 @@ export const ONLINE = {
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
   // Before an online game
-  yourOnlineName: ["Ceilalți te văd ca", "The others see you as"],
   askTop: ["Vrei să apari în clasament?", "Do you want to be on the leaderboard?"],
-  topSees: ["Oricine vede doar numele hazliu de mai sus, punctele și câte răspunsuri corecte ai dat.", "Anyone sees only the funny name above, your points and how many answers you got right."],
+  topSees: ["Oricine vede doar numele de mai sus, punctele și câte răspunsuri corecte ai dat.", "Anyone sees only the name above, your points and how many answers you got right."],
   topKeeps: ["Păstrăm doar atât, plus data, cel mult 30 de zile.", "We keep only that and the date, for 30 days at most."],
   topRemove: ["Îți poți șterge rezultatul oricând, din acest browser: pe pagina principală, la „Rezultatele mele”.", "You can remove your result at any time, from this browser: on the home page, under “My results”."],
   topYes: ["Da, vreau în clasament", "Yes, put me on it"],
