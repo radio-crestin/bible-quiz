@@ -172,7 +172,7 @@ describe("the reports of a quiz", () => {
     expect(await ana.reports.correct(one.id, was, fixed(was, "Noe"))).toEqual({ quizzes: 2 });
     const after = await Promise.all([one, two].map((q) => ana.quizzes.get(q.id)));
     expect(first(after[0]!.quiz)).toEqual({ ...was, options: fixed(was, "Noe").options });
-    expect(questions(after[1]!.quiz)[1]).toMatchObject({ id: was.id, options: fixed(was, "Noe").options, seconds: 60, points: "double" });
+    expect(questions(after[1]!.quiz)[1]).toMatchObject({ id: was.id, options: fixed(was, "Noe").options, seconds: 60, points: 2000 });
     expect(questions(after[0]!.quiz)[1]).toEqual(questions(one.quiz)[1]!);
     expect(after.map((q) => q.version)).toEqual([2, 2]);
     expect((await dan.quizzes.get(his.id)).quiz).toEqual(his.quiz);
