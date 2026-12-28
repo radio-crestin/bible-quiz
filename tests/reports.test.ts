@@ -77,6 +77,27 @@ describe("the reports of a quiz", () => {
     expect(first(mine).id).toBe("christmas-2");
   });
 
+  test("a quiz whose questions all have ids is not written again, and a copy without one takes the id its question already has", async () => {
+    const { db } = await database(); // the ready quizzes have their ids
+    const add = (id: string, owner: string | null, ...slides: object[]) => db.query("INSERT INTO quiz VALUES (?, ?, 1, 99, 1, ?, ?, 0, 0)").run(id, owner, slides.length, JSON.stringify(quiz(...slides)));
+    const read = (id: string) => questions(JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data));
+    const { id: known, ...bare } = read("christmas")[1]!;
+    add("dans", "dan", ask("Dan's", { id: "dans-own" }), { ...bare, id: "not-the-ready-one" });
+    add("copy", "ana", bare, ask("Dan's"), ask("Kept", { id: "kept" }), ask("New"), { type: "info", text: t("Info") });
+    const now = () => db.query("SELECT id, data FROM quiz WHERE id <> 'copy' ORDER BY id").all();
+    const before = now();
+    const again = (await Bun.file("migrations/0004_reports.sql").text()).split("-- What players wrote")[0]!;
+    db.run("CREATE TABLE written (id TEXT); CREATE TRIGGER wrote AFTER UPDATE ON quiz BEGIN INSERT INTO written VALUES (new.id); END");
+    db.run(again);
+    expect(db.query("SELECT id FROM written").all()).toEqual([{ id: "copy" }]);
+    expect(now()).toEqual(before);
+    const ids = read("copy").map((q) => q.id!);
+    expect(ids.slice(0, 3)).toEqual([known!, "dans-own", "kept"]);
+    expect(ids[3]).toMatch(/^[0-9a-f]{32}$/);
+    db.run(again);
+    expect(db.query("SELECT count(*) AS n FROM written").get()).toEqual({ n: 1 });
+  });
+
   test("the same words count together; past a hundred different ones the first and the last stay, and the others are counted", async () => {
     const { db, d1, ana } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
