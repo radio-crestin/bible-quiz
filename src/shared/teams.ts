@@ -9,6 +9,10 @@ export const MEMBERS = 12;
 /** How many teams a leaderboard has; a phone has its own team too, wherever it is. */
 export const SHOWN = 5;
 
+/** Before the start, how many teams a phone is offered to ask, and how many of each are named: the rest are counted. */
+export const OFFERED = 40;
+export const NAMED = 4;
+
 /** A team as everyone sees it: `n` says its name and its colour. */
 export interface Team {
   n: number;

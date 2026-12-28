@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { ToServer, View } from "../shared/protocol";
-import { LIMIT, type MAX_TEAMS, OWN_FROM, type Team } from "../shared/teams";
+import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { Avatar } from "./art";
 import { SendLink } from "./online";
 import { Dialog, Icon, QR, joinAddress } from "./ui";
@@ -128,13 +128,14 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
           const asked = me.asks === team.n, full = team.size >= limit;
           return (
             <li key={team.n} class={`${teamLook(team.n)} ${full ? "full" : ""}`}>
-              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong><p>{asked ? t.askedHint : namesOf(team, 4)}</p></div>
+              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong><p>{asked ? t.askedHint : namesOf(team, NAMED)}</p></div>
               {full ? <span>{t.teamFull}</span>
                 : <button type="button" class="btn small quiet" aria-label={`${asked ? t.cancelAsk : t.askIn}: ${teamName(team.n)}`} onClick={() => say({ t: "ask", team: asked ? null : team.n })}>{asked ? t.cancelAsk : t.askIn}</button>}
             </li>
           );
         })}
       </ol>
+      {view.moreTeams! > 0 && <p>+{counted(view.moreTeams!, "team")}</p>}
     </section>
   );
 }

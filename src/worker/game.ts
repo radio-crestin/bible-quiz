@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
-import { SHOWN } from "../shared/teams";
+import { NAMED, OFFERED, SHOWN, type Team } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
@@ -325,10 +325,20 @@ export class Game {
     if (this.teams) {
       view.teamLimit = s.teams!.own?.limit;
       const all = this.teams.standings(this.order(), named);
-      // The host has them all; before the start everyone does, to choose from. A leaderboard has the best, and a phone also its own.
-      view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+      // The host has them all, and before the start the big screen too. A leaderboard has the best, and a phone also its own.
+      if (s.phase === "lobby" && me && s.teams!.own) this.offer(view, all, me);
+      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
+  }
+
+  /** There may be hundreds of teams, and a phone for each of their players: each is told of its own team, and of some others, those with room first. */
+  private offer(view: View, all: Team[], me: Player) {
+    const { limit } = this.state.teams!.own!;
+    const first = (team: Team) => (team.n === me.team || team.n === me.asks ? 0 : team.size < limit ? 1 : 2);
+    view.teams = all.sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
+      .map((team) => (team.n === me.team ? team : { ...team, members: team.members!.slice(0, NAMED) }));
+    view.moreTeams = all.length - view.teams.length;
   }
 
   /** What the host's button does now. */

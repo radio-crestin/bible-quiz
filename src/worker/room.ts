@@ -20,6 +20,7 @@ const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
 const LOOK_MS = 60_000; // how often an online lobby looks who still waits in it
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
+const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
 const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
@@ -42,6 +43,7 @@ export class GameRoom extends DurableObject<Env> {
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
+  private telling: ReturnType<typeof setTimeout> | null = null;
   private pace = new WeakMap<WebSocket, { from: number; count: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -382,9 +384,27 @@ export class GameRoom extends DurableObject<Env> {
 
   /** A player does something about their own team, for everyone to see. False when it may not be, or no more. */
   private choose(seat: Seat, now: number, what: Parameters<Game["choose"]>[1]): boolean {
-    const did = Boolean(seat.id && this.game!.choose(seat.id, what));
-    if (did) this.changed(now);
-    return did;
+    if (!seat.id || !this.game!.choose(seat.id, what)) return false;
+    this.save();
+    for (const [ws, s] of this.seats) if (s.id === seat.id) this.show(ws, now);
+    this.tell(now, () => true);
+    return true;
+  }
+
+  /** While people gather: at once to those `whom` picks or, among many, in a moment to everyone, so that what others do meanwhile goes out with it. */
+  private tell(now: number, whom: (seat: Seat) => boolean) {
+    const many = this.game!.players.size;
+    const here = this.here();
+    if (many <= CALM) for (const [ws, seat] of this.seats) whom(seat) && this.show(ws, now, here);
+    else this.telling ??= setTimeout(() => {
+      this.telling = null;
+      if (this.game?.state.phase === "lobby") this.showAll(Date.now()); // or else they were told of the start already
+    }, 2 * many);
+  }
+
+  private showAll(now: number) {
+    const here = this.here();
+    for (const ws of this.seats.keys()) this.show(ws, now, here);
   }
 
   /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */
@@ -415,13 +435,13 @@ export class GameRoom extends DurableObject<Env> {
   private changed(now: number) {
     this.save();
     this.announce();
-    for (const ws of this.seats.keys()) this.show(ws, now);
+    this.showAll(now);
   }
 
-  private show(ws: WebSocket, now: number) {
+  private show(ws: WebSocket, now: number, here = this.here()) {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
-    const view = this.game!.view(seat.role, now, this.here(), seat.id ?? undefined);
+    const view = this.game!.view(seat.role, now, here, seat.id ?? undefined);
     if (view.me) view.me.leads = this.leads(seat);
     if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen") view.music = this.music;
@@ -440,7 +460,10 @@ export class GameRoom extends DurableObject<Env> {
       this.save();
       this.announce();
     }
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (together && seat.id)) this.show(ws, now);
+    const here = this.here();
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen") this.show(ws, now, here);
+    if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
+    else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, here);
   }
 
   private tally() {

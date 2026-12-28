@@ -57,6 +57,7 @@ export interface View {
   music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
+  moreTeams?: number; // how many there are that this phone is not told of, before the start
   teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
