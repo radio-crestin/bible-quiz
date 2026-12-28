@@ -48,7 +48,7 @@ export function MyResults() {
   const { act, busy, failed: notDone } = useAct();
   return (
     <>
-      <Page title={t.myResults} lead={t.myResultsHint}>
+      <Page title={t.myResults} lead={got?.length ? t.myResultsHint : undefined}>
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
         {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{t.noResults}</p><a class="btn" href="/">{t.pickOne}</a></div> : (
           <>

@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { wrangler } from "../scripts/wrangler";
 import { CLOSED } from "../src/shared/protocol";
 import { KEPT_DAYS } from "../src/shared/results";
-import { Person, SITE, Seat } from "./support";
+import { Person, SITE, Seat, sql } from "./support";
 
-/** Whole games with no big screen, over real sockets. Its quizzes go straight into this machine's own database: the online ones must be public. */
+/** Whole games with no big screen, over real sockets. Its quizzes go straight into the database of the site on this machine: the online ones must be public. */
 setDefaultTimeout(60_000);
 const local = SITE.includes("127.0.0.1");
 const t = (ro: string, en = ro) => ({ ro, en });
@@ -14,11 +13,6 @@ const quiz = {
 };
 const run = crypto.randomUUID().slice(0, 8);
 const [MEET, EMPTY, PLAY, HIDE, EDIT] = ["meet", "empty", "play", "hide", "edit"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string];
-const sql = async (command: string) => {
-  const { ok, out } = await wrangler(["d1", "execute", "DB", "--local", "--json", "--command", command], { quiet: true });
-  if (!ok) throw new Error(out);
-  return (JSON.parse(out) as { results: any[] }[])[0]!.results;
-};
 beforeAll(async () => {
   if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
 });
@@ -27,7 +21,11 @@ afterAll(async () => {
 });
 
 const someone = () => new Person();
-const enter = async (quizId: string): Promise<string> => (await someone().send("POST", "/api/online", { quizId })).body.code;
+const enter = async (quizId: string): Promise<string> => {
+  const { status, body } = await someone().send("POST", "/api/online", { quizId });
+  if (!body.code) throw new Error(`no lobby for ${quizId}: ${status} ${JSON.stringify(body)}`);
+  return body.code;
+};
 /** What a phone does when its player says yes to the leaderboard. */
 const keyOf = async (who: Person, quizId: string): Promise<string> => (await who.send("POST", "/api/results/key", { quizId })).body.key;
 const waiting = async (quizId: string): Promise<number> => (await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === quizId)?.waiting ?? 0;
@@ -158,6 +156,27 @@ describe.skipIf(!local).concurrent("online", () => {
     expect((await ana.send("GET", `/api/quizzes/${body.id}/top`)).status).toBe(404);
     expect((await ana.send("GET", `/api/quizzes/${EMPTY}/top`)).body).toEqual({ title: quiz.title, top: [] });
   });
+});
+
+test("alone, the first question comes at once, the answer stays until its reader goes on, and nobody else gets in", async () => {
+  const ana = await Person.signedUp("ana");
+  const { body } = await ana.send("POST", "/api/quizzes", quiz); // her own, which is not public
+  const { body: { code, token } } = await ana.send("POST", "/api/games", { quizId: body.id, alone: true });
+  const other = await Seat.open(code, { role: "player" });
+  await other.until((s) => s.closed === CLOSED.gone);
+  expect(other.heard).toEqual([]);
+  const seat = await Seat.open(code, { role: "player", host: token });
+  for (const index of [0, 1]) {
+    await answers(seat, index, index);
+    await seat.phase("reveal", index);
+    await Bun.sleep(300);
+    expect(seat.view).toMatchObject({ phase: "reveal", index, movesAt: 0 });
+    seat.next();
+  }
+  await seat.phase("podium");
+  expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });
+  seat.say({ t: "again" });
+  await seat.phase("ready", 0);
 });
 
 describe.concurrent("with friends", () => {

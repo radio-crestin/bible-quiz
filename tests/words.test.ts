@@ -56,3 +56,11 @@ test("a line never ends inside a word with a hyphen, and a dash between words st
   for (const same of ["Ioan 3:16-18", "Moise - Iosua", "-a", "da-"]) expect(whole(same)).toBe(same);
   expect(fill("{n} of {all} answered", { n: 7, all: 12 })).toBe("7 of 12 answered");
 });
+
+test("no text hides another one of the same name", async () => {
+  const names = (words: string) => [...words.matchAll(/^ {2}(\w+): \[/gm)].map(([, name]) => name!);
+  const online = names(await read("src/client/words-online.ts"));
+  const rest = names(/\n {2}\.\.\.ONLINE,\n[^]*?\n\}/.exec(await read("src/client/words.ts"))![0]);
+  expect(Math.min(online.length, rest.length)).toBeGreaterThan(50);
+  expect(online.filter((name) => rest.includes(name))).toEqual([]);
+});

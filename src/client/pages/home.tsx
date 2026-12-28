@@ -55,12 +55,12 @@ export function Home() {
 
 /** The way back into a game that this browser left while it was on. */
 function MyGames() {
-  const [games, setGames] = useState<{ as: "host" | "player"; code: string; friends: boolean; title: Text }[]>([]);
+  const [games, setGames] = useState<{ as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }[]>([]);
   useEffect(() => {
     void Promise.all(passes().map(async (pass) => {
       try {
         const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
-        return over && pass.as === "player" ? [] : [{ ...pass, title }];
+        return over && (pass.as === "player" || pass.alone) ? [] : [{ ...pass, title }];
       } catch (e) {
         if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
         return [];
@@ -70,9 +70,9 @@ function MyGames() {
   useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   return (
     <>
-      {games.map(({ as, code, friends, title }) => (
-        <a key={as + code} class="card my-game pop" href={as === "host" && !friends ? `/host/${code}` : `/${code}`}>
-          <span><small>{as === "host" && !friends ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
+      {games.map(({ as, code, plays, alone, title }) => (
+        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`}>
+          <span><small>{as === "host" && !plays ? t.hostGame : t.yourGame}{!alone && ` · ${spaced(code)}`}</small><strong><Words of={title} /></strong></span>
           <span class="btn small">{t.backToGame}<Icon name="next" /></span>
         </a>
       ))}

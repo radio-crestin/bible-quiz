@@ -2,11 +2,12 @@ import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
-import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
+import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
 import { played } from "../install";
 import { type Live, dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
+import { WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
@@ -14,13 +15,23 @@ import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, muted } from "./music";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
   ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
 
-/** The host's own screen: opens the projector and moves the game on. */
+/** The big screens may be on another computer: they are told of the music chosen here. */
+function useTune(say: Live["say"], live: boolean) {
+  const { choice, loud } = useStore(music), off = useStore(muted);
+  useEffect(() => {
+    if (!live) return;
+    const settled = setTimeout(() => say({ t: "music", choice, loud, off }), 250); // not each step of the slider
+    return () => clearTimeout(settled);
+  }, [live, choice, loud, off]);
+}
+
+/** The controls of whoever just hosts the game: lets people in and moves it on. */
 export function Host({ code }: { code: string }) {
   const game = useLive(code, "host");
   const { view, link } = game;
@@ -29,12 +40,9 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
-  const { choice, loud } = useStore(music), off = useStore(muted);
-  useEffect(() => {
-    if (link !== "live") return;
-    const settled = setTimeout(() => game.say({ t: "music", choice, loud, off }), 250); // not each step of the slider
-    return () => clearTimeout(settled);
-  }, [link, choice, loud, off]);
+  useTune(game.say, link === "live");
+  // Whoever plays too has their place among the players, not here.
+  useEffect(() => void (view?.way === "friends" && takePlace(code, true)), [view?.way]);
   const quizId = passOf(code, "host")?.quizId;
   const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
   const [leaving, setLeaving] = useState(false);
@@ -101,12 +109,13 @@ export function Host({ code }: { code: string }) {
                 </li>
               ))}
             </ul>}
+            {view.phase === "lobby" && <button type="button" class="btn small quiet" disabled={link !== "live"} onClick={() => game.say({ t: "lead", plays: true })}><Icon name="person" />{t.playToo}</button>}
           </div>
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
-          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
+          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
       </main>
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
@@ -117,7 +126,7 @@ export function Host({ code }: { code: string }) {
 }
 
 /** Another quiz for the same people: their own ones first, then the public ones. */
-export function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
+export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boolean; onClose: () => void }) {
   const [mine, setMine] = useState<QuizCard[]>([]);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,7 +150,7 @@ export function PickQuiz({ code, onClose }: { code: string; onClose: () => void 
   return (
     <Dialog onClose={onClose} label={t.pickAnother}>
       <h2>{t.pickAnother}</h2>
-      <p>{t.pickAnotherHint}</p>
+      <p>{alone ? t.wayAloneHint : t.pickAnotherHint}</p>
       {failed && <p class="error" role="alert">{failed}</p>}
       {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
       <Find>{rows}</Find>
@@ -157,17 +166,22 @@ function Countdown({ until }: { until: number }) {
 function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
   return (
     <ol class="steps">
-      <li class={`card ${view.screens ? "done" : ""}`}>
-        <h2>{view.screens ? t.screenOpen : t.openScreen}</h2>
-        <p>{t.openScreenHint} {t.screenLinkHint}</p>
-        <ScreenButton view={view} code={code} />
-        <MusicButton />
-      </li>
       <li class={`card ${view.players ? "done" : ""}`}>
         <h2>{t.peopleJoin}</h2>
         <p>{t.peopleJoinHint}</p>
-        <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
-        <CopyLink text={joinAddress(code)} />
+        <div class="join-by">
+          <QR text={joinAddress(code)} label={joinAddress(code)} />
+          <div>
+            <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
+            <div class="invites"><CopyLink text={joinAddress(code)} /><WhatsApp url={joinAddress(code)} /></div>
+          </div>
+        </div>
+      </li>
+      <li class={`card ${view.screens ? "done" : ""}`}>
+        <h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>
+        <p>{t.wallHint} {t.openScreenHint}</p>
+        <ScreenButton view={view} code={code} />
+        <MusicButton />
       </li>
       <li class="card">
         <h2>{t.inTeams}</h2>
@@ -195,6 +209,28 @@ export function CopyLink({ text, label = t.copyLink, said = t.copied }: { text: 
     <>
       <button type="button" class={`btn small ${state === "done" ? "emerald" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
       {state === "failed" && <label class="by-hand">{t.copyByHand}<input readOnly value={text} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /></label>}
+    </>
+  );
+}
+
+/** For whoever opened the game and plays too: the big screen, as an extra, and its music. */
+export function WallButton({ view, say }: { view: View; say: Live["say"] }) {
+  const [open, setOpen] = useState(false);
+  useTune(say, true);
+  return (
+    <>
+      <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name={view.screens ? "check" : "screen"} />{view.screens ? t.screenOpen : t.wallIfYouLike}</button>
+      {open && (
+        <Dialog onClose={() => setOpen(false)} label={t.wall}>
+          <div class="wall-window">
+            <h2>{t.wall}</h2>
+            <p>{t.wallHint}</p>
+            <p class="address"><b>{location.host}/screen/{view.code}</b></p>
+            <ScreenButton view={view} code={view.code} />
+            <MusicButton />
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }
