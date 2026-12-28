@@ -119,6 +119,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
   return (
     <section class="team-door">
       {refused && <p class="error" role="alert">{t.teamGone}</p>}
+      {me.unmet && <p class="unmet" role="status"><TeamTag n={me.unmet.n} /> {me.unmet.why === "no" ? t.saidNo : t.filledUp}</p>}
       <button type="button" class="btn emerald big" onClick={() => say({ t: "create" })}><Icon name="plus" />{t.createTeam}</button>
       <p class="fine">{t.createTeamHint}</p>
       <h2>{t.orAsk}</h2>

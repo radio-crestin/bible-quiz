@@ -313,6 +313,24 @@ describe("teams that players make", () => {
     }
   });
 
+  test("whoever asked in vain is told so, until they choose again, and who leads a friends' game is told of every team", () => {
+    const { game, create, asks, says, enters, key, phone } = make(50, 2, "friends");
+    const team = create("p0");
+    asks("p1", team);
+    says("p0", "p1", false);
+    expect(phone("p1").me!.unmet).toEqual({ n: team, why: "no" });
+    asks("p1", team);
+    expect(phone("p1").me!.unmet).toBeUndefined();
+    enters("p2", key("p0"));
+    expect(phone("p1").me!).toMatchObject({ unmet: { n: team, why: "full" }, asks: undefined });
+    create("p1");
+    expect(phone("p1").me!.unmet).toBeUndefined();
+    for (let i = 3; i < 50; i++) create(`p${i}`);
+    expect(phone("p2").teams).toHaveLength(40);
+    expect(phone("p2").teams![0]!.n).toBe(team);
+    expect(game.view("player", 0, new Set(), "p2", true).teams).toHaveLength(phone("p2").teams!.length + phone("p2").moreTeams!);
+  });
+
   test("those left without a team play together, and one alone joins the smallest", () => {
     const two = make(7, 4);
     const team = two.create("p0");

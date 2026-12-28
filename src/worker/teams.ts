@@ -114,7 +114,7 @@ export class Teams {
     const own = this.state.own!;
     own.made.push({ n: own.next, key: this.newKey() });
     p.team = own.next++;
-    p.asks = undefined;
+    p.asks = p.unmet = undefined;
   }
 
   create(p: Player): boolean {
@@ -127,6 +127,7 @@ export class Teams {
   ask(p: Player, n: number | null): boolean {
     if (!this.state.own || p.team !== undefined || (n !== null && !this.hasRoom(n))) return false;
     p.asks = n ?? undefined;
+    p.unmet = undefined;
     return true;
   }
 
@@ -134,6 +135,7 @@ export class Teams {
   answer(by: Player, asker: Player | undefined, yes: boolean): boolean {
     if (!this.state.own || !asker || by.team === undefined || asker.asks !== by.team || asker.team !== undefined) return false;
     if (yes && this.hasRoom(by.team)) asker.team = by.team;
+    else asker.unmet = { n: by.team, why: yes ? "full" : "no" };
     asker.asks = undefined;
     this.tidy();
     return true;
@@ -191,7 +193,13 @@ export class Teams {
     if (!own) return;
     const { sizes } = this;
     if (!own.begun) own.made = own.made.filter(({ n }) => sizes.get(n) || left[n]);
-    for (const p of this.players.values()) if (p.asks !== undefined && (p.team !== undefined || !this.hasRoom(p.asks))) p.asks = undefined;
+    for (const p of this.players.values()) {
+      if (p.team !== undefined) p.asks = p.unmet = undefined;
+      else if (p.asks !== undefined && !this.hasRoom(p.asks)) {
+        p.unmet = { n: p.asks, why: "full" };
+        p.asks = undefined;
+      }
+    }
   }
 
   /** Every team and its points: its players' together, and what those who went away had won for it. The best first; with the same points, the same place. `order`: the players, the best first. */

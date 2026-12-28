@@ -441,7 +441,7 @@ export class GameRoom extends DurableObject<Env> {
   private show(ws: WebSocket, now: number, here = this.here()) {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
-    const view = this.game!.view(seat.role, now, here, seat.id ?? undefined);
+    const view = this.game!.view(seat.role, now, here, seat.id ?? undefined, seat.host);
     if (view.me) view.me.leads = this.leads(seat);
     if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen") view.music = this.music;

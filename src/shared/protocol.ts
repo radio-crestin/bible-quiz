@@ -1,5 +1,5 @@
 import type { Question } from "./quiz";
-import type { OwnTeam, Team } from "./teams";
+import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -67,6 +67,7 @@ export interface View {
     leads: boolean; // with friends: may start the game, and another one
     team?: number; // which one of `teams`, by its `n`
     asks?: number; // the team they ask to be let into
+    unmet?: Unmet;
     own?: OwnTeam; // before the start, in a team that players made
   };
 }

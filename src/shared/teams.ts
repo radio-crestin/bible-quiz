@@ -24,6 +24,9 @@ export interface Team {
   members?: { id: string; name: string; score: number }[]; // before the start, with the leaderboard, and at the end
 }
 
+/** Someone asked to be let into a team, and was not: it said no, or has no room any more. */
+export interface Unmet { n: number; why: "no" | "full" }
+
 /** What only somebody in a team made by the players is told, before the start. */
 export interface OwnTeam {
   key: string; // whoever has it gets in at once: it is in the link they send

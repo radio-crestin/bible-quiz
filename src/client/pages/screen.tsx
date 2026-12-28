@@ -166,6 +166,27 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
   );
 }
 
+/** As many names as there is room for, one after the other, and how many more there are. */
+function NameText({ names }: { names: string[] }) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const all = names.join(", ");
+  useLayoutEffect(() => {
+    const p = text.current!;
+    const fit = () => {
+      for (let n = names.length; n >= 0; n--) {
+        const more = names.length - n;
+        p.textContent = names.slice(0, n).join(", ") + (more ? ` +${num(more)}` : "");
+        if (p.scrollHeight <= p.clientHeight) break;
+      }
+    };
+    fit();
+    const size = new ResizeObserver(fit);
+    size.observe(p);
+    return () => size.disconnect();
+  }, [all]);
+  return <p ref={text} />;
+}
+
 const BOXES = 16;
 /** Who is in which team as they gather, and who has none yet. Where players make many teams, the newest that find room, and how many more there are. */
 function TeamBoxes({ view }: { view: View }) {
@@ -174,7 +195,7 @@ function TeamBoxes({ view }: { view: View }) {
   const room = BOXES - (alone.length ? 1 : 0), all = view.teams!.toSorted((a, b) => a.n - b.n);
   const shown = all.slice(-room), boxes = shown.length + (alone.length ? 1 : 0);
   // In small boxes the names are only text: more of them can be read so.
-  const people = (some: typeof names) => (limit === undefined || boxes <= 6 ? <NameList names={some} small /> : <p>{some.toReversed().slice(0, 6).map((p) => p.name).join(", ")}{some.length > 6 && ` +${num(some.length - 6)}`}</p>);
+  const people = (some: typeof names) => (limit === undefined || boxes <= 6 ? <NameList names={some} small /> : <NameText names={some.toReversed().map((p) => p.name)} />);
   const across = limit === undefined ? (boxes === 3 ? 3 : 2) : boxes <= 4 ? 2 : boxes <= 9 ? 3 : 4;
   return (
     <>

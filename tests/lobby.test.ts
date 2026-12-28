@@ -154,7 +154,7 @@ test("in a crowd that makes its teams, whoever chooses is told at once, and the 
   for (const p of phones) {
     expect(p.heard.length).toBeLessThan(20); // of 200 choices
     const { teams, moreTeams, me } = last(p);
-    expect(teams.length + moreTeams).toBe(50);
+    expect(teams.length + (moreTeams ?? 0)).toBe(50); // whoever leads the game is told of all
     expect(teams.find((team: { n: number }) => team.n === me.team)).toMatchObject({ size: 4 });
   }
 });

@@ -37,6 +37,8 @@ export const TEAMS = {
   cancelAsk: ["Renunț", "Cancel"],
   teamFull: ["Plină", "Full"],
   teamGone: ["Echipa este plină sau nu mai există. Alege alta sau fă tu una.", "That team is full or no longer there. Choose another, or create one."],
+  saidNo: ["nu te poate primi acum. Alege altă echipă sau fă tu una.", "can't take you in now. Choose another team, or create one."],
+  filledUp: ["nu mai are loc. Alege altă echipă sau fă tu una.", "has no room any more. Choose another team, or create one."],
   wantsIn: ["vrea să intre în echipă", "wants to join your team"],
   letIn: ["Da", "Yes"],
   notIn: ["Nu", "No"],

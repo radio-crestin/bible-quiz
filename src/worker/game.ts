@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
-import { NAMED, OFFERED, SHOWN, type Team } from "../shared/teams";
+import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
@@ -59,6 +59,7 @@ export interface Player {
   ready: boolean; // online: need not wait for more people
   team?: number; // which one, in a game played in teams
   asks?: number; // the team that they ask to be let into
+  unmet?: Unmet; // and what came of the last one, if not a place
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -141,7 +142,7 @@ export class Game {
 
   private regroup(teams: TeamsState | null) {
     this.state.teams = teams ?? undefined;
-    for (const p of this.players.values()) p.team = p.asks = undefined;
+    for (const p of this.players.values()) p.team = p.asks = p.unmet = undefined;
   }
 
   /** Someone into another team, or into a new one (null), with the points they have. With a host, also in the middle of a game; never once it is over. */
@@ -285,7 +286,7 @@ export class Game {
     });
   }
 
-  view(role: Role, now: number, here: ReadonlySet<string>, id?: string): View {
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = role === "host"): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
@@ -317,7 +318,7 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team, asks: me.asks };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     // Who is in which team is told while they gather, with the leaderboard (on phones apart that comes with the answer), and at the end.
@@ -325,9 +326,9 @@ export class Game {
     if (this.teams) {
       view.teamLimit = s.teams!.own?.limit;
       const all = this.teams.standings(this.order(), named);
-      // The host has them all, and before the start the big screen too. A leaderboard has the best, and a phone also its own.
-      if (s.phase === "lobby" && me && s.teams!.own) this.offer(view, all, me);
-      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+      // Whoever leads the game has them all, to move anyone, and before the start the big screen too. A leaderboard has the best, and a phone also its own.
+      if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
+      else view.teams = leads || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
   }
