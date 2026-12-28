@@ -37,6 +37,7 @@ export const music = store<Music>(read());
 const heard = (n: number) => (n / 100) ** 1.5; // half way sounds like half as loud
 const loudness = () => void ((sound.music = heard(music.value.loud)), (sound.effects = heard(music.value.effects)));
 music.watch(loudness);
+loudness(); // what was kept counts from the first sound on
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));
 export function setMusic(change: Partial<Music>) {
   music.set({ ...music.value, ...change });

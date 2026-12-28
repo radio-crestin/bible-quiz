@@ -92,7 +92,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 .night { --s0: #210e5c; --s1: #2d1570; --s2: #1a0a4a; }
 .big-in { position: absolute; inset: 0; z-index: 1; } .scene { height: 100%; }
 .scene { position: relative; display: flex; flex-direction: column; } .scene-in { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 1.8); }
-.foot { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 1.6); min-height: calc(var(--u) * 4.2); padding: calc(var(--u) * .7) calc(var(--u) * 4); background: #00000038; font-size: calc(var(--u) * 1.6); line-height: 1.2; } .foot b { font-weight: 800; font-variant-numeric: tabular-nums; } .foot > span:not(.logo) { flex: 1; min-width: 0; color: var(--lilac); } .foot .logo { font-size: calc(var(--u) * 2); } .foot .verse { font-size: calc(var(--u) * 2.1); }
+.foot { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 1.6); height: calc(var(--u) * 4.2); padding: 0 calc(var(--u) * 4); background: #00000038; font-size: calc(var(--u) * 1.6); line-height: 1.2; } .foot b { font-weight: 800; font-variant-numeric: tabular-nums; } .foot > span:not(.logo) { flex: 1; min-width: 0; color: var(--lilac); } .foot .logo { font-size: calc(var(--u) * 2); } .foot .verse { font-size: calc(var(--u) * 2.1); } .foot .verse.long { max-width: 84%; font-size: calc(var(--u) * 1.6); line-height: 1.12; text-align: right; text-wrap: balance; }
 .sheet { background: #fff; color: var(--ink); border-radius: calc(var(--u) * .8); }
 
 /* Its walls: they step in with the heartbeat, and swing open with the answer. */
@@ -156,5 +156,5 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 /* A narrow or upright window: still readable, for a phone used as the big screen. */
 @media (max-aspect-ratio: 1/1) {
   .wall { --u: min(1.75vw, 1.1vh); } .join-bar { grid-template-columns: 1fr auto; gap: calc(var(--u) * 1.6); } .join-bar .qr { grid-area: 1 / 2 / 3 / 3; } .join-bar .join-code { font-size: calc(var(--u) * 7); } .ask-top { flex: 0 1 calc(var(--u) * 58); } .ask-scene .scene-in { justify-content: center; } .lobby-teams.of-3, .lobby-teams.of-4 { grid-template-columns: 1fr 1fr; }
-  .board ol { width: 100%; } .stand { width: 31vw; } .scene .sheet { padding-inline: calc(var(--u) * 3); } .wall .tiles { height: calc(var(--u) * 26); } .foot { flex-wrap: wrap; }
+  .board ol { width: 100%; } .stand { width: 31vw; } .scene .sheet { padding-inline: calc(var(--u) * 3); } .wall .tiles { height: calc(var(--u) * 26); } .foot { height: auto; min-height: calc(var(--u) * 4.2); flex-wrap: wrap; }
 }

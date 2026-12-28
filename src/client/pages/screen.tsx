@@ -14,7 +14,8 @@ import { Walls } from "../walls";
 import { MusicButton, Volumes, muted } from "./music";
 import { useStore } from "../store";
 import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
-import { counted, num, t, worth } from "../words";
+import { pick } from "../../shared/text";
+import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 import { TeamTag, inGame, namesOf, placeOf, teamName } from "../teams";
 import type { Team } from "../../shared/teams";
@@ -160,9 +161,9 @@ function useIdle() {
   return idle;
 }
 
-/** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. */
-const Foot = ({ view, children }: { view: View; children?: ComponentChildren }) => (
-  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{location.host} · {spaced(view.code)}</span>{children}</footer>
+/** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. It never grows: `full`, a long reference takes the address's room. */
+const Foot = ({ view, full, children }: { view: View; full?: boolean; children?: ComponentChildren }) => (
+  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span>{children}</footer>
 );
 
 /** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
@@ -241,6 +242,7 @@ function Question({ view }: { view: View }) {
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
   const goes = open && phase === "open", hurry = goes && seconds <= 5;
   const most = Math.max(1, ...(slide.counts ?? []));
+  const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
   const before = useRef(told);
@@ -275,8 +277,8 @@ function Question({ view }: { view: View }) {
           ))}
         </div>
       </div>
-      <Foot view={view}>
-        {told ? slide.reference && (slide.reference.ro || slide.reference.en) && <b class="verse pop"><Words of={slide.reference} /></b>
+      <Foot view={view} full={told && long}>
+        {told ? slide.reference && (slide.reference.ro || slide.reference.en) && <b class={`verse pop ${long ? "long" : ""}`}><Words of={slide.reference} /></b>
           : open && <b key={view.answered} class="bump">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</b>}
       </Foot>
       <canvas ref={canvas} class="sky over" />
