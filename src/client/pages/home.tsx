@@ -1,10 +1,12 @@
-import { useEffect, useState } from "preact/hooks";
-import { type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import type { Text } from "../../shared/text";
+import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
 import { InstallButton, InstallOffer } from "../install";
+import { dropPass, passes } from "../live";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Dialog, Icon, Loading, TopBar, Words } from "../ui";
+import { Dialog, Icon, Loading, TopBar, Words, spaced } from "../ui";
 import { counted, t } from "../words";
 
 export function Home() {
@@ -18,6 +20,7 @@ export function Home() {
     <>
       <TopBar />
       <main class="home">
+        <MyGames />
         <section class="hero">
           <div class="hero-logo"><Logo /><p>{t.tagline}</p></div>
           <JoinForm />
@@ -43,10 +46,37 @@ export function Home() {
               </ul>
             )}
         </section>
-        <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
+        <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+/** The way back into a game that this browser left while it was on. */
+function MyGames() {
+  const [games, setGames] = useState<{ as: "host" | "player"; code: string; title: Text }[]>([]);
+  useEffect(() => {
+    void Promise.all(passes().map(async (pass) => {
+      try {
+        const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
+        return over && pass.as === "player" ? [] : [{ ...pass, title }];
+      } catch (e) {
+        if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
+        return [];
+      }
+    })).then((found) => setGames(found.flat()));
+  }, []);
+  useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
+  return (
+    <>
+      {games.map(({ as, code, title }) => (
+        <a key={as + code} class="card my-game pop" href={as === "host" ? `/host/${code}` : `/${code}`}>
+          <span><small>{as === "host" ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
+          <span class="btn small gold">{t.backToGame}<Icon name="next" /></span>
+        </a>
+      ))}
     </>
   );
 }

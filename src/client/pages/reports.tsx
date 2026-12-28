@@ -42,7 +42,7 @@ export function ReportedQuestions() {
     <section class="reports" aria-labelledby="reports">
       {list.length > 0 && <><h2 id="reports"><Icon name="flag" />{t.reports} <span class="count">{list.length}</span></h2><p>{t.reportsHint}</p></>}
       {failed && <p class="error" role="alert">{failed}</p>}
-      {said && <p class="said" role="status"><Icon name="check" />{said}</p>}
+      {said && <p class="settled" role="status"><Icon name="check" />{said}</p>}
       <ul>
         {list.map((r) => (
           <li key={r.ids[0]} class="card">

@@ -1,6 +1,6 @@
 import { call } from "./api";
 
-/** Web MCP: the browser's own assistant gets the same tools as Claude, as the person signed in here. */
+/** Web MCP: the browser's own assistant gets the same tools as ChatGPT or Claude, as the person signed in here. */
 interface PageTool {
   name: string;
   description: string;

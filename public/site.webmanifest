@@ -1,8 +1,9 @@
 {
   "id": "/",
-  "name": "Bible Quiz",
-  "short_name": "Bible Quiz",
-  "description": "Joc biblic în direct, pentru toată sala. A live Bible quiz for the whole room.",
+  "lang": "ro",
+  "name": "Concurs Biblic",
+  "short_name": "Concurs Biblic",
+  "description": "Concurs biblic în direct, pentru toată sala: întrebările pe ecranul mare, răspunsurile de pe telefon.",
   "categories": ["games", "education"],
   "start_url": "/",
   "scope": "/",

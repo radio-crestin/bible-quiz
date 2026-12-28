@@ -1,12 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Ranked, View } from "../../shared/protocol";
+import { USUAL_POINTS } from "../../shared/limits";
+import type { Ranked, Tune, View } from "../../shared/protocol";
 import { Avatar, Logo, TILES, Shape, Window } from "../art";
 import { confetti } from "../confetti";
-import { serverNow, useAwake, useLeft, useLive } from "../live";
-import { music, play, sound } from "../sound";
+import { passOf, serverNow, useAwake, useLeft, useLive } from "../live";
+import { back } from "../route";
+import { follow, refused, wallMusic } from "../music";
+import { play, sound } from "../sound";
+import { MusicButton, muted } from "./music";
 import { useStore } from "../store";
-import { Icon, LanguageButton, LinkLost, Loading, Notice, QR, SoundButton, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
-import { num, t, unit } from "../words";
+import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
+import { num, t, unit, worth } from "../words";
 import { isNext, nextWords } from "./host";
 
 const full = {
@@ -17,6 +21,8 @@ const full = {
   },
 };
 const toggleFull = () => (full.value ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+/** Its own window closes; a screen opened in a tab, from the link, goes to the site instead. */
+const leaveScreen = () => (window.close(), void setTimeout(back, 150));
 const awake = { get value() { return sound.awake; }, watch: sound.watch };
 
 /** The projector: what the whole room sees. */
@@ -24,7 +30,7 @@ export function BigScreen({ code }: { code: string }) {
   const game = useLive(code, "screen");
   const { view, link } = game;
   const isFull = useStore(full);
-  const heard = useStore(awake);
+  const heard = useStore(awake), noSong = useStore(refused);
   const [inWindow, setInWindow] = useState(false);
   const idle = useIdle();
   useAwake();
@@ -32,7 +38,7 @@ export function BigScreen({ code }: { code: string }) {
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) return void toggleFull();
-      if (!isNext(e) || !view?.next) return;
+      if (!isNext(e) || !view?.next || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       game.say({ t: "next", phase: view.phase, index: view.index });
     };
@@ -41,16 +47,28 @@ export function BigScreen({ code }: { code: string }) {
   }, [view]);
 
   useMoment(view, (now, before) => {
+    if (now.phase !== "podium") sound.duck(1.2);
     if (now.phase === "ready" || now.phase === "info") play.question();
     if (now.phase === "open") play.open();
     if (now.phase === "reveal") play.close();
     if (now.phase === "board") play.board();
     if (now.phase === "lobby" && before.phase === "podium") play.question();
   });
+  const band = useRef<ReturnType<typeof wallMusic> | null>(null);
+  const on = Boolean(view) && (link === "live" || link === "lost");
   useEffect(() => {
-    music(link !== "live" && link !== "lost" ? null : view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null);
-    return () => music(null);
-  }, [view?.phase, heard, link]);
+    if (!on) return;
+    band.current = wallMusic();
+    return () => (band.current?.stop(), (band.current = null));
+  }, [on]);
+  useEffect(() => void band.current?.play(view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null), [on, view?.phase]);
+  // What the host chooses at another computer comes with the game. In the host's own browser it is here already, and sooner.
+  useEffect(() => {
+    if (!view?.music || passOf(code, "host")) return;
+    const last = JSON.parse(sessionStorage.getItem("bq:said") ?? "{}") as { code?: string; music?: Tune }; // also from before a reload
+    sessionStorage.setItem("bq:said", JSON.stringify({ code, music: view.music }));
+    follow(view.music, last.code === code ? last.music : undefined);
+  }, [view]);
   const people = view?.players ?? 0;
   const were = useRef(people);
   useEffect(() => {
@@ -58,8 +76,8 @@ export function BigScreen({ code }: { code: string }) {
     were.current = people;
   }, [people]);
 
-  if (link === "gone") return <Notice title={t.thanks}><Logo /></Notice>;
-  if (!view) return <Loading />;
+  if (link === "gone") return <Notice title={view ? t.thanks : t.goneTitle}><Logo /><p>{t.screenGone}</p><a class="btn quiet" href="/">{t.home}</a></Notice>;
+  if (!view) return <>{link === "lost" && <header class="top"><Back /></header>}<LinkLost link={link} /><Loading /></>;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""}`}>
@@ -73,9 +91,11 @@ export function BigScreen({ code }: { code: string }) {
       </div>
       <div class="big-controls">
         {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small quiet" onClick={next}>{nextWords(view.next)}<Icon name="next" /></button>}
-        <LanguageButton /><SoundButton />
+        <button type="button" class="round" aria-label={t.leaveScreen} title={t.leaveScreen} onClick={leaveScreen}><Icon name="close" /></button>
+        <LanguageButton /><SoundButton /><MusicButton onWall />
         <button type="button" class="round" aria-label={isFull ? t.leaveFull : t.fullScreenKey} title={isFull ? t.leaveFull : t.fullScreenKey} onClick={toggleFull}><Icon name={isFull ? "small" : "full"} /></button>
       </div>
+      {(isFull || inWindow) && (!heard || noSong) && <p class="lost" role="status">{t.soundWaits}</p>}
       {!isFull && !inWindow && (
         <div class="big-start">
           <button type="button" class="btn gold huge" onClick={() => (setInWindow(true), toggleFull())} autoFocus><Icon name="full" />{t.fullScreen}</button>
@@ -85,6 +105,12 @@ export function BigScreen({ code }: { code: string }) {
       )}
     </div>
   );
+}
+
+/** Turns off all that the big screen plays, music and effects. */
+function SoundButton() {
+  const off = useStore(muted);
+  return <button type="button" class="round" aria-pressed={off} aria-label={off ? t.soundOn : t.soundOff} title={off ? t.soundOn : t.soundOff} onClick={() => sound.mute(!off)}><Icon name={off ? "mute" : "sound"} /></button>;
 }
 
 /** True when the mouse has not moved for a while: its arrow and the buttons go away. */
@@ -109,12 +135,19 @@ function useIdle() {
 const JoinPill = ({ code }: { code: string }) => <span class="pill join-pill">{location.host} · <b>{spaced(code)}</b></span>;
 
 function Lobby({ view }: { view: View }) {
-  // The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above.
+  // As large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above.
   const names = view.names!.toReversed();
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const ul = list.current!;
-    const fit = () => { for (const li of ul.children as HTMLCollectionOf<HTMLElement>) li.style.visibility = li.offsetTop + li.offsetHeight > ul.clientHeight ? "hidden" : ""; };
+    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight;
+    const fit = () => {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7"]) {
+        ul.style.setProperty("--size", size);
+        if (all.every(fits)) break;
+      }
+      for (const li of all) li.style.visibility = fits(li) ? "" : "hidden";
+    };
     fit();
     const size = new ResizeObserver(fit);
     size.observe(ul);
@@ -132,7 +165,7 @@ function Lobby({ view }: { view: View }) {
         </div>
       </div>
       <div class="lobby-title"><Logo /><h1><Words of={view.title} /></h1></div>
-      <div class={`lobby-people ${names.length <= 9 ? "roomy" : names.length > 20 ? "packed" : ""}`}>
+      <div class="lobby-people">
         <p class="lobby-count">{names.length ? <><b>{num(names.length)}</b> {unit(names.length, "player")}</> : t.waiting}</p>
         <ul ref={list}>{names.slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>
       </div>
@@ -175,12 +208,11 @@ function Question({ view }: { view: View }) {
     <div class={`scene ask-scene ${open ? "opened" : ""}`}>
       <div class="scene-top">
         <span class="pill">{view.index + 1} / {view.total}</span>
-        {slide.points === "double" && <span class="pill gold-pill">{t.double}</span>}
-        {slide.points === "none" && <span class="pill">{t.noPoints}</span>}
+        {slide.points !== USUAL_POINTS && <span class={`pill ${slide.points! > USUAL_POINTS ? "gold-pill" : ""}`}>{worth(slide.points!)}</span>}
         <JoinPill code={view.code} />
       </div>
       {slide.text ? <div ref={card} class={`card question pop ${sizeOf(slide.text, [30, 60, 110, 170])}`}><h1><Words of={slide.text} /></h1></div>
-        : <div ref={card} class="card question aloud-card pop">{!closed && <Icon name="ear" />}<h1>{closed ? t.rightAnswer : t.listen}</h1></div>}
+        : <div ref={card} class="card question aloud-card pop">{!closed && <Icon name="ear" />}<h1>{!closed ? t.listen : slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer}</h1></div>}
       <div class="ask-middle">
         {phase === "ready" ? (
           view.opensAt > 0 && <div class="fill" style={{ "--part": 1 - soon / (view.opensAt - view.since) }} />
@@ -235,9 +267,10 @@ function Board({ view }: { view: View }) {
 
 function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
   const score = useCount(moved ? p.score : p.score - p.gained, p.score - p.gained, 800);
+  const place = !moved ? row + 1 : p.score > 0 ? p.rank : 0; // the same points share a place; without any there is none
   return (
-    <li style={{ "--row": row }} class={row === 0 ? "first" : ""}>
-      <span class="place">{row + 1}</span><Avatar id={p.id} /><strong>{p.name}</strong>
+    <li style={{ "--row": row }} class={place === 1 ? "first" : ""}>
+      <span class="place">{place || "–"}</span><Avatar id={p.id} /><strong>{p.name}</strong>
       {p.gained > 0 && <em>+{num(p.gained)}</em>}<b>{num(score)}</b>
     </li>
   );
@@ -246,10 +279,12 @@ function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
 const STEPS = [5200, 2600, 900]; // when the first, second and third places appear
 
 function Podium({ view }: { view: View }) {
-  const top = view.top!;
+  const top = view.top!.filter((p) => p.score > 0); // without points there is no place
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    const left = (STEPS[0]! - age) / 1000;
+    if (top.length && left > 0) sound.duck(left + 3); // until after the fanfare
     const timers = STEPS.flatMap((at, i) => {
       if (at <= age || !top[i]) return []; // opened again later: this one is up already
       const show = () => (setAge(at), i ? play.lock() : (play.crash(), play.win()), !i && canvas.current && confetti(canvas.current));
@@ -261,13 +296,13 @@ function Podium({ view }: { view: View }) {
   }, []);
   return (
     <div class="scene podium">
-      <h1>{t.winners}</h1>
+      <h1>{top.length ? t.winners : t.thanks}</h1>
       <div class="stands">
         {[1, 0, 2].map((i) => {
           const p = top[i];
           return (
-            <div key={i} class={`stand s${i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"}`}>
-              {p && <><div class="winner"><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></div><div class="block"><b>{i + 1}</b></div></>}
+            <div key={i} class={`stand s${p?.rank ?? i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"}`}>
+              {p && <><div class="winner"><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></div><div class="block"><b>{p.rank}</b></div></>}
             </div>
           );
         })}

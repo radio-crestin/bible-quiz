@@ -1,0 +1,13 @@
+{
+  // The page at versete-biblice.ro, only files. Everything else at that address is the API, another Worker
+  // (github.com/radio-crestin/versete-biblice.ro): never a route here that covers one of its addresses.
+  "name": "versete-biblice-home",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "public" },
+  "routes": [
+    { "pattern": "versete-biblice.ro/", "zone_name": "versete-biblice.ro" },
+    { "pattern": "versete-biblice.ro/home/*", "zone_name": "versete-biblice.ro" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

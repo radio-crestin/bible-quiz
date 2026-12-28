@@ -1,0 +1,152 @@
+import type { Lang } from "./text";
+
+/**
+ * The pages that are only text. The browser draws them, and the Worker puts the same text in the page it sends:
+ * whoever checks the site for a directory of assistants reads them without running any script.
+ * The words may hold HTML; {site}, {mail} and {controller} are filled in.
+ */
+type Pair = [ro: string, en: string];
+interface Card { title: Pair; text?: Pair[]; steps?: Pair[]; list?: Pair[]; soft?: Pair }
+export interface Paper { title: Pair; lead: Pair; cards: Card[] }
+export interface Facts { site: string; controller: string; contact: string }
+
+const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>How long:</b> ${en}`];
+
+/** What is kept, why, and for how long. It must stay true: src/worker (people.ts, room.ts, auth.ts) does what is written here. */
+const privacy: Paper = {
+  title: ["Ce date păstrăm", "What we keep about you"],
+  lead: ["Cât mai puține. Iată toate, pe scurt.", "As little as we can. Here is all of it, in short."],
+  cards: [
+    {
+      title: ["Când joci", "When you play"],
+      text: [["Numele dat la întâmplare, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament. Numele și punctele apar pe ecranul mare, pe care îl poate deschide oricine are codul jocului. Nu te întrebăm cum te cheamă și nu ai nevoie de cont. Te întrebăm dacă ești de gen masculin sau feminin doar ca să primești un nume potrivit: de pe telefon pleacă numai numele ales, nu și răspunsul.", "The random name you got, your answers, how fast you gave them and your points, for the scores. The name and the points show on the big screen, which anyone with the game's code can open. We don't ask who you are, and you don't need an account. We ask whether you are male or female only to give you a name that fits: your phone sends just the name you take, not the answer."]],
+      soft: long("Se șterg când cel care conduce închide jocul, sau singure: la o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat.", "Deleted when the host closes the game, or by themselves: one hour after the podium, or after 6 hours in which the game has not moved."),
+    },
+    {
+      title: ["Dacă îți faci cont", "If you make an account"],
+      text: [["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Cât ești conectat, și când ai intrat. Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla este dată la întâmplare. Te întrebăm dacă ești de gen masculin sau feminin doar ca să ți se potrivească: se trimite și se păstrează numai porecla aleasă, nu și răspunsul.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so. We keep the password only in a protected form, never as you type it. With Google we keep only the email and your account's number there, not your name or picture. The nickname is random. We ask whether you are male or female only so that it fits: just the nickname you take is sent and kept, not the answer."]],
+      soft: long("Până îți ștergi contul.", "Until you delete your account."),
+    },
+    {
+      title: ["Concursurile pe care le faci", "The quizzes you make"],
+      text: [["Ca să le poți juca și schimba. Pe cele din lista publică le vede oricine. Pe celelalte le vezi doar tu și, în timpul jocului, cei cu care joci.", "So that you can play and change them. Anyone sees those in the public list. Only you see the others and, during a game, the people you play with."]],
+      soft: long("Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."),
+    },
+    {
+      title: ["Când raportezi o greșeală", "When you report a mistake"],
+      text: [["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare. Nu păstrăm cine l-a scris, din ce joc sau când.", "The answer you wrote, for whoever looks after the question to see. We don't keep who wrote it, in which game or when."]],
+      soft: long("Până când întrebarea este corectată, raportul este respins sau concursul este șters.", "Until the question is corrected, the report is dismissed or the quiz is deleted."),
+    },
+    {
+      title: ["Conectarea cu ChatGPT, Claude sau alt asistent", "The connection to ChatGPT, Claude or another assistant"],
+      text: [["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră. Asistentul vede concursurile tale, dar nu și emailul, porecla sau parola.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with. The assistant sees your quizzes, but not your email, nickname or password."]],
+      soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
+    },
+    {
+      title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
+      text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
+      soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
+    },
+    {
+      title: ["În browserul tău", "In your browser"],
+      text: [["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser. Dacă ai cont, și un cookie care te ține conectat. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the game you are in or running, and whether we offered you the app. The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser. With an account, also a cookie that keeps you signed in. Nothing follows you around, which is why we don't ask about cookies."]],
+      soft: long("Cookie-ul: cel mult 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The cookie: 7 days at most from your last visit. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
+    },
+    {
+      title: ["Unde ajung datele", "Where the data goes"],
+      text: [
+        ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
+        ["Site-ul rulează pe serverele Cloudflare, care lucrează pentru noi. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană. Copiile lor de siguranță se șterg singure în cel mult 30 de zile.", "The site runs on the servers of Cloudflare, who work for us. The contract with them holds the European rules for data that leaves the European Union. Their safety copies are deleted by themselves within 30 days."],
+        ["De ce avem voie: contul și jocul ți le dăm la cererea ta, adică pe baza unui contract cu tine. Adresa IP o folosim pentru siguranța site-ului, un interes legitim. Îți poți face cont de la 16 ani; ca să joci, nu contează vârsta.", "Why we may: we give you the account and the game because you ask for them, which counts as a contract with you. We use the IP address for the site's safety, a legitimate interest. You must be at least 16 to make an account; to play, age doesn't matter."],
+      ],
+    },
+    {
+      title: ["Drepturile tale", "Your rights"],
+      text: [
+        ["Îți poți vedea, descărca și șterge singur datele, din „Contul meu”, în <a href=\"/panel\">Concursurile mele</a>.", "You can see, download and delete your data yourself, under “My account”, in <a href=\"/panel\">My quizzes</a>."],
+        ["Ne poți cere și să corectăm datele, să le mutăm în altă parte sau să nu le mai folosim o vreme, și te poți opune folosirii adresei IP. Scrie-ne la {mail}. Poți depune oricând o plângere la autoritatea pentru protecția datelor, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>.", "You can also ask us to correct your data, to move it elsewhere or to stop using it for a while, and you can object to our use of your IP address. Write to us at {mail}. At any time you can complain to Romania's data protection authority, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>."],
+        ["De date răspunde <b>{controller}</b>, {mail}.", "Responsible for the data: <b>{controller}</b>, {mail}."],
+      ],
+    },
+  ],
+};
+
+const terms: Paper = {
+  title: ["Termeni de folosire", "Terms of use"],
+  lead: ["Pe scurt, ce îți oferim și ce te rugăm.", "In short: what we offer, and what we ask of you."],
+  cards: [
+    { title: ["Jocul", "The game"], text: [["Concurs Biblic este un joc gratuit cu întrebări din Biblie, oferit de <b>{controller}</b>. Ne dăm silința să meargă bine și să aibă întrebări corecte, dar nu putem garanta că nu apar greșeli sau întreruperi.", "Bible Quiz is a free game with questions from the Bible, offered by <b>{controller}</b>. We do our best to keep it working and its questions right, but we can't promise that there are never mistakes or breaks."]] },
+    { title: ["Contul tău", "Your account"], text: [["Ca să joci, nu ai nevoie de cont. Îți poți face unul de la 16 ani. Nu da parola nimănui: tu răspunzi de ce se face din contul tău. Îl poți șterge oricând.", "You need no account to play. You can make one from the age of 16. Give your password to nobody: you answer for what is done from your account. You can delete it at any time."]] },
+    { title: ["Concursurile tale", "Your quizzes"], text: [["Rămân ale tale. Noi doar le păstrăm și le arătăm celor cu care joci. Scrie numai ce ai voie să folosești: nimic jignitor sau ilegal și nimic despre viața altor oameni.", "They stay yours. We only keep them and show them to the people you play with. Write only what you may use: nothing insulting or against the law, and nothing about other people's private lives."]] },
+    { title: ["ChatGPT, Claude și alți asistenți", "ChatGPT, Claude and other assistants"], text: [["Un asistent lucrează la concursurile tale doar dacă îi dai voie. Poate greși, așa că verifică întrebările și versetele înainte de joc. Pentru el sunt valabile și regulile firmei care îl face.", "An assistant works on your quizzes only if you allow it. It can make mistakes, so check the questions and the verses before you play. The rules of the company that makes it apply to it too."]] },
+    { title: ["Ce nu este permis", "What is not allowed"], text: [["Nu strica jocul altora, nu încerca să intri în conturile lor și nu încărca site-ul cu programe automate. Putem șterge ce încalcă acești termeni și putem închide contul care face asta.", "Don't spoil other people's games, don't try to get into their accounts, and don't flood the site with automatic programs. We may delete what breaks these terms, and close the account that does it."]] },
+    { title: ["Schimbări și întrebări", "Changes and questions"], text: [["Dacă schimbăm termenii, îi găsești aici. Se aplică legea română, iar drepturile pe care ți le dă legea rămân întregi. Ce facem cu datele tale scrie la <a href=\"/privacy\">Ce date păstrăm</a>. Pentru orice altceva, scrie-ne la {mail}.", "If we change these terms, you find them here. Romanian law applies, and every right the law gives you stays whole. What we do with your data is under <a href=\"/privacy\">What we keep about you</a>. For anything else, write to us at {mail}."]] },
+  ],
+};
+
+const out = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+const assistants: Paper = {
+  title: ["Fă concursuri cu ChatGPT sau Claude", "Make quizzes with ChatGPT or Claude"],
+  lead: ["Spune-i asistentului tema, iar concursul apare la „Concursurile mele”.", "Tell the assistant the theme, and the quiz appears under “My quizzes”."],
+  cards: [
+    {
+      title: ["În ChatGPT", "In ChatGPT"],
+      steps: [
+        [`Pe calculator, deschide în ChatGPT pagina ${out("https://chatgpt.com/plugins", "Plugins")}. Apasă <b>+</b>, apoi <b>Add custom MCP server</b>.`, `On a computer, open the ${out("https://chatgpt.com/plugins", "Plugins")} page in ChatGPT. Press <b>+</b>, then <b>Add custom MCP server</b>.`],
+        ["Scrie numele <b>Concurs Biblic</b>, lipește adresa de mai sus la <b>Server URL</b> și alege <b>OAuth</b>.", "Write the name <b>Bible Quiz</b>, paste the address above under <b>Server URL</b> and choose <b>OAuth</b>."],
+        ["ChatGPT te avertizează, ca la orice server adăugat de tine: citește, alege <b>I understand and want to continue</b>, apoi apasă <b>Create as a plugin</b>.", "ChatGPT warns you, as for any server that you add yourself: read it, choose <b>I understand and want to continue</b>, then press <b>Create as a plugin</b>."],
+        ["Instalează pluginul nou din lista ta de pluginuri. Când se deschide acest site, intră în cont sau fă-ți unul și apasă <b>Permit</b>.", "Install the new plugin from your list of plugins. When this site opens, sign in or make an account and press <b>Allow</b>."],
+        ["Într-o discuție nouă scrie <b>@</b>, alege <b>Concurs Biblic</b> și spune ce concurs vrei.", "In a new chat type <b>@</b>, choose <b>Bible Quiz</b> and say which quiz you want."],
+      ],
+      soft: ["Butonul apare mai ales în conturile ChatGPT Business, Enterprise și Edu, la administrator. Nu îl ai? Descarcă exemplul Excel din <b>Importă</b>, la <a href=\"/panel\">Concursurile mele</a>, cere-i lui ChatGPT să scrie întrebările în el, apoi importă fișierul.", "The button shows mainly in ChatGPT Business, Enterprise and Edu accounts, to their administrator. Don't have it? Download the Excel sample from <b>Import</b>, under <a href=\"/panel\">My quizzes</a>, ask ChatGPT to write the questions in it, then import the file."],
+    },
+    {
+      title: ["În Claude", "In Claude"],
+      steps: [
+        [`Deschide în Claude pagina ${out("https://claude.ai/customize/connectors", "Connectors")}. Apasă <b>Add</b>, apoi <b>Add custom connector</b>.`, `Open the ${out("https://claude.ai/customize/connectors", "Connectors")} page in Claude. Press <b>Add</b>, then <b>Add custom connector</b>.`],
+        ["Lipește adresa de mai sus, apasă <b>Continue</b>, apoi <b>Add</b> și <b>Connect</b>.", "Paste the address above, press <b>Continue</b>, then <b>Add</b> and <b>Connect</b>."],
+        ["Se deschide acest site: intră în cont sau fă-ți unul, apoi apasă <b>Permit</b>.", "This site opens: sign in or make an account, then press <b>Allow</b>."],
+        ["Într-o discuție nouă, spune ce concurs vrei.", "In a new chat, say which quiz you want."],
+      ],
+    },
+    {
+      title: ["Ce poți cere", "What you can ask for"],
+      list: [
+        ["„Fă un concurs de 10 întrebări despre Moise, pentru copii.”", "“Make a quiz of 10 questions about Moses, for children.”"],
+        ["„Adaugă două întrebări grele la concursul despre David și dă-le 3000 de puncte.”", "“Add two hard questions to the quiz about David, and make them worth 3000 points.”"],
+        ["„Arată-mi concursurile mele și spune-mi ce verset lipsește.”", "“Show me my quizzes, and tell me which verses are missing.”"],
+      ],
+      soft: ["Asistentul poate greși: citește întrebările înainte de joc.", "The assistant can make mistakes: read the questions before you play."],
+    },
+    {
+      title: ["Ce poate face", "What it may do"],
+      text: [["Citește concursurile publice și le vede, le face, le schimbă și le șterge pe ale tale. Nu vede emailul, porecla sau parola ta și nici jocurile pornite. Îl deconectezi oricând din setările lui.", "It reads the public quizzes, and sees, makes, changes and deletes your own. It doesn't see your email, nickname or password, nor any running game. You can disconnect it at any time in its own settings."]],
+    },
+    {
+      title: ["Alți asistenți", "Other assistants"],
+      text: [["Orice asistent care știe MCP se conectează la aceeași adresă. În Claude Code scrii:", "Any assistant that speaks MCP connects to the same address. In Claude Code you type:"], ["<code>claude mcp add --transport http bible-quiz {site}/mcp</code>", "<code>claude mcp add --transport http bible-quiz {site}/mcp</code>"]],
+    },
+    {
+      title: ["Ai nevoie de ajutor?", "Need help?"],
+      text: [["Scrie-ne la {mail}. Vezi și <a href=\"/privacy\">Ce date păstrăm</a> și <a href=\"/terms\">Termeni de folosire</a>.", "Write to us at {mail}. See also <a href=\"/privacy\">What we keep about you</a> and the <a href=\"/terms\">Terms of use</a>."]],
+    },
+  ],
+};
+
+export const PAPERS = { "/privacy": privacy, "/terms": terms, "/assistants": assistants };
+export const isPaper = (path: string): path is keyof typeof PAPERS => Object.hasOwn(PAPERS, path);
+
+const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The cards of a paper as HTML, in one language. */
+export function cardsOf({ cards }: Paper, lang: Lang, { site, controller, contact }: Facts): string {
+  const say = (pair: Pair) =>
+    pair[lang === "ro" ? 0 : 1]
+      .replaceAll("{site}", safe(site))
+      .replaceAll("{controller}", safe(controller))
+      .replaceAll("{mail}", contact && `<a href="mailto:${safe(contact)}">${safe(contact)}</a>`);
+  const items = (of: Pair[] = [], tag: string) => (of.length ? `<${tag}>${of.map((p) => `<li>${say(p)}</li>`).join("")}</${tag}>` : "");
+  return cards
+    .map((c) => `<section class="card"><h2>${say(c.title)}</h2>${(c.text ?? []).map((p) => `<p>${say(p)}</p>`).join("")}${items(c.steps, "ol")}${items(c.list, "ul")}${c.soft ? `<p class="note-soft">${say(c.soft)}</p>` : ""}</section>`)
+    .join("");
+}

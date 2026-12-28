@@ -110,7 +110,7 @@ test("Claude's sign-in goes on after Google", async () => {
   const person = new Person(site);
   const redirect = "http://127.0.0.1:9999/callback";
   const client = (await person.send("POST", "/api/auth/oauth2/register", { client_name: "Claude", redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code"], response_types: ["code"] })).body;
-  const query = new URLSearchParams({ client_id: client.client_id, response_type: "code", redirect_uri: redirect, state: "s", resource: `${site}/mcp`, scope: "openid", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url"), code_challenge_method: "S256" });
+  const query = new URLSearchParams({ client_id: client.client_id, response_type: "code", redirect_uri: redirect, state: "s", resource: `${site}/mcp`, scope: "offline_access", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url"), code_challenge_method: "S256" });
   const asked = new URL((await person.send("GET", `/api/auth/oauth2/authorize?${query}`)).location!, site);
   expect(asked.pathname).toBe("/login");
   const after = await throughGoogle(person, googler(at("claude")), "sign-in/social", { oauth_query: asked.search.slice(1) });

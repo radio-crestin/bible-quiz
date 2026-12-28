@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "ro.versete-biblice.concurs/bible-quiz",
+  "title": "Bible Quiz",
+  "description": "Make live Bible quizzes in Romanian and English, then play them with a whole room.",
+  "version": "1.2.0",
+  "websiteUrl": "https://concurs.versete-biblice.ro/assistants",
+  "icons": [{ "src": "https://concurs.versete-biblice.ro/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"] }],
+  "remotes": [{ "type": "streamable-http", "url": "https://concurs.versete-biblice.ro/mcp" }]
+}

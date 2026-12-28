@@ -1,11 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { CLOSED, type Reportable, type Role, type ToClient, type ToServer } from "../shared/protocol";
+import { CLOSED, type Names, type Reportable, type Role, type ToClient, type ToServer, type Tune } from "../shared/protocol";
+import { POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { keepReport } from "./reports";
 import { type Answer, Game, MAX_PLAYERS, type Player, type Played, type State } from "./game";
-import { randomName } from "./names";
+import { twoNames } from "./names";
 
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
@@ -18,7 +19,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; name?: string } // `name`: given, and not joined with yet
+interface Seat { role: Role | null; id: string | null; host: boolean; names?: Names } // `names`: offered, and not joined with yet
 
 export const secretHash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 export const newSecret = () => randomBytes(18).toString("base64url");
@@ -28,11 +29,15 @@ const matches = (secret: unknown, hash: string) =>
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; secrets: Record<string, string> }
 
+/** A game that was going on when the site changed may still say its points in words. */
+const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
+
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
 export class GameRoom extends DurableObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
   private after: After | null = null;
+  private music: Tune | undefined;
   private seats = new Map<WebSocket, Seat>();
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
@@ -45,8 +50,9 @@ export class GameRoom extends DurableObject<Env> {
     if (state) {
       const players = kv.get<Player[]>("players") ?? [];
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
-      this.game = new Game({ ...state, slides: kv.get<Slide[]>("slides") ?? [] }, new Map(players.map((p) => [p.id, p])), new Map(answers));
+      this.game = new Game({ ...state, slides: (kv.get<Slide[]>("slides") ?? []).map(asNow) }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
+      this.music = kv.get<Tune>("music");
     }
     this.after = kv.get<After>("after") ?? null;
     this.reported = new Set(kv.get<string[]>("reported"));
@@ -55,15 +61,21 @@ export class GameRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** False when this code has a game already. */
-  async create(code: string, quiz: Played, hostHash: string): Promise<boolean> {
+  /** False when this code has a game already. `at`: the address of the site where it is made. */
+  async create(code: string, quiz: Played, hostHash: string, at: string): Promise<boolean> {
     if (this.game || this.after) return false;
     this.game = Game.create(code, quiz, Date.now());
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
+    this.ctx.storage.kv.put("at", at);
     this.save();
     return true;
+  }
+
+  /** The site's address where this game was made, "" if that was before it was written down, null without a game. */
+  async madeAt(): Promise<string | null> {
+    return this.game && (this.ctx.storage.kv.get<string>("at") ?? "");
   }
 
   /** Another quiz for the people already here, once this one is over. */
@@ -78,8 +90,8 @@ export class GameRoom extends DurableObject<Env> {
     return null;
   }
 
-  async peek(): Promise<{ title: Text } | null> {
-    return this.game && { title: this.game.state.title };
+  async peek(): Promise<{ title: Text; over: boolean } | null> {
+    return this.game && { title: this.game.state.title, over: this.game.state.phase === "podium" };
   }
 
   /** The questions whose right answer this player has seen, to report one. Null: they are not in this game. */
@@ -199,21 +211,21 @@ export class GameRoom extends DurableObject<Env> {
         return send(ws, { t: "clock", c: Number(m.c), s: now });
       case "hello":
         return this.hello(ws, m, now);
-      case "name": {
+      case "names": {
         if (seat.role !== "player" || seat.id) return;
-        const given = new Set([...this.seats.values()].map((s) => s.name));
-        const name = randomName(m.lang, (n) => given.has(n) || game.hasName(n));
-        this.sit(ws, { ...seat, name });
-        return send(ws, { t: "name", name });
+        const offered = new Set([...this.seats.values()].flatMap((s) => (s.names ? Object.values(s.names) : [])));
+        const names = twoNames(m.lang, (n) => offered.has(n) || game.hasName(n));
+        this.sit(ws, { ...seat, names });
+        return send(ws, { t: "names", ...names });
       }
       case "join": {
-        if (seat.role !== "player" || seat.id || !seat.name) return;
+        if (seat.role !== "player" || seat.id || !seat.names || !Object.values(seat.names).includes(m.name)) return;
         const token = newSecret();
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
-        const player = game.join(id, seat.name, secretHash(token), this.here(), now);
+        const player = game.join(id, m.name, secretHash(token), this.here(), now);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id, name: undefined });
+        this.sit(ws, { ...seat, id: player.id, names: undefined });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
@@ -227,6 +239,15 @@ export class GameRoom extends DurableObject<Env> {
       case "next":
         if (seat.host && game.next(m.phase, m.index, now)) this.changed(now);
         return;
+      case "music": {
+        const { choice, loud, off } = m;
+        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !(loud >= 0 && loud <= 100) || typeof off !== "boolean") return;
+        const { music } = this;
+        if (music && music.choice === choice && music.loud === loud && music.off === off) return;
+        this.ctx.storage.kv.put("music", (this.music = { choice, loud: Number(loud), off }));
+        for (const [other, s] of this.seats) if (s.role === "screen") this.show(other, now);
+        return;
+      }
       case "auto":
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
@@ -301,6 +322,8 @@ export class GameRoom extends DurableObject<Env> {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
     const view = this.game!.view(seat.role, now, this.here(), seat.id ?? undefined);
+    if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
+    if (seat.role === "screen") view.music = this.music;
     if (seat.role === "host") view.screens = [...this.seats.values()].filter((s) => s.role === "screen").length;
     send(ws, view);
   }

@@ -1,12 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
-import type { View } from "../shared/protocol";
+import type { Names, View } from "../shared/protocol";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, Shape, TILES } from "./art";
 import type { Link as LinkState } from "./live";
-import { sound } from "./sound";
+import { back, hold, path } from "./route";
 import { useStore } from "./store";
 import { lang, t } from "./words";
 
@@ -20,6 +20,8 @@ const ICONS = {
   check: "M5 12.500l4.500 4.500L19 7.500",
   back: "M14.500 5.500L8 12l6.500 6.500",
   next: "M9.500 5.500L16 12l-6.500 6.500",
+  list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   up: "M5.500 14.500L12 8l6.500 6.500",
   down: "M5.500 9.500L12 16l6.500-6.500",
   screen: "M3 4.500h18v12H3zM8.500 20.500h7M12 16.500v4",
@@ -30,6 +32,8 @@ const ICONS = {
   copy: "M8.500 8.500h11v11h-11zM5 15.500H4.500v-11h11V5",
   trash: "M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5",
   person: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.500 20.500c.5-4 3.500-6 7.500-6s7 2 7.500 6",
+  man: "M10 9a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM14 10.500l6-6M14.500 4H20v5.500",
+  woman: "M12 3.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM12 14.500V21M8.500 18h7",
   pencil: "M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z",
   ear: "M7.500 9.500a4.700 4.700 0 0 1 9.300 0c0 3.500-3.600 4.200-3.600 7.200a3 3 0 0 1-5.400 1.800M10 10a2.200 2.200 0 0 1 4.300 0c0 1.600-1.700 1.900-2 3.200",
   phone: "M7 2.500h10v19H7zM11 18.500h2",
@@ -38,6 +42,7 @@ const ICONS = {
   flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
   dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
   pause: "M8 5v14M16 5v14",
+  note: "M9 18V5.500l10-2V16M9 18a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0zM19 16a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0z",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -46,6 +51,27 @@ export const Icon = ({ name }: { name: IconName }) => (
     <path d={ICONS[name]} />
   </svg>
 );
+
+/**
+ * Male or female, then a name that fits. Two names came, one of each kind: only the one taken goes back,
+ * so what the person answers here is neither sent nor kept.
+ */
+export function NamePick({ names, who, onWho, onOther }: { names: Names | null; who: keyof Names | null; onWho: (who: keyof Names) => void; onOther: () => void }) {
+  return (
+    <>
+      <fieldset class="pick-kind">
+        <legend>{t.whoAsk}</legend>
+        {(["man", "woman"] as const).map((one) => (
+          <label key={one} class={`btn ${who === one ? "sapphire" : "quiet"}`}>
+            <input type="radio" name="who" checked={who === one} onChange={() => onWho(one)} /><Icon name={one} />{t[one]}
+          </label>
+        ))}
+      </fieldset>
+      <p class={who ? "new-name" : "new-name none"} aria-live="polite">{who ? <strong key={names?.[who]} class="pop">{names?.[who] ?? "…"}</strong> : t.whoWhy}</p>
+      <button type="button" class="btn quiet" disabled={!who || !names} onClick={onOther}><Icon name="dice" />{t.otherName}</button>
+    </>
+  );
+}
 
 /** Words written by people, marked with the language they are really in. */
 export function Words({ of, size = false }: { of: Text; size?: boolean }) {
@@ -60,17 +86,6 @@ export const sizeOf = (text: Text, steps: number[]) => {
   return `size-${step < 0 ? steps.length : step}`;
 };
 
-export function SoundButton() {
-  useStore(muted);
-  const off = sound.muted;
-  return (
-    <button type="button" class="round" aria-pressed={off} aria-label={off ? t.soundOn : t.soundOff} title={off ? t.soundOn : t.soundOff} onClick={() => sound.mute(!off)}>
-      <Icon name={off ? "mute" : "sound"} />
-    </button>
-  );
-}
-const muted = { get value() { return sound.muted; }, watch: sound.watch };
-
 export function LanguageButton() {
   const other = lang.value === "ro" ? "en" : "ro";
   return (
@@ -80,11 +95,15 @@ export function LanguageButton() {
   );
 }
 
-export function TopBar({ children, account = true }: { children?: ComponentChildren; account?: boolean }) {
+/** In the same corner of every page but the first. */
+export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
+
+export function TopBar({ children, account = true, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const who = useStore(me);
   return (
     <header class="top">
-      <a href="/" class="top-logo" aria-label={`Bible Quiz: ${t.home}`}><Logo /></a>
+      {useStore(path) !== "/" && <Back onBack={onBack} />}
+      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
         <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who?.reports ? `${t.panel}, ${t.reports}: ${who.reports}` : who ? t.panel : t.signIn}>
@@ -92,7 +111,6 @@ export function TopBar({ children, account = true }: { children?: ComponentChild
         </a>
       )}
       <LanguageButton />
-      <SoundButton />
     </header>
   );
 }
@@ -102,7 +120,7 @@ export function Tile({ n, text, state, onPick, pressed, children }: {
   n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
 }) {
   const { name, symbol } = TILES[n]!;
-  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="unseen">({t.rightAnswer})</span>}{children}</>;
+  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
   const look = `tile ${name} ${state ?? ""}`;
   const order = { "--n": n };
   return onPick
@@ -130,7 +148,10 @@ export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => box.current?.showModal(), []);
+  useEffect(() => {
+    box.current?.showModal();
+    return hold(() => box.current?.close());
+  }, []);
   return (
     <dialog ref={box} aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div class="dialog-in">
@@ -142,12 +163,13 @@ export function Dialog({ onClose, children, label }: { onClose: () => void; chil
 }
 
 /** Asks before something that cannot be taken back. */
-export function Ask({ question, yes, onYes, onClose }: { question: string; yes: string; onYes: () => void; onClose: () => void }) {
+export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: { question: string; yes: string; no?: string; onYes: () => void; onClose: () => void; children?: ComponentChildren }) {
   return (
     <Dialog onClose={onClose} label={question}>
       <p class="ask">{question}</p>
+      {children}
       <div class="row end">
-        <button type="button" class="btn quiet" onClick={onClose}>{t.cancel}</button>
+        <button type="button" class="btn quiet" onClick={onClose}>{no}</button>
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
@@ -164,7 +186,7 @@ export function Switch({ on, title, hint, onChange }: { on: boolean; title: stri
 
 /** A message in the middle of the page, for when there is nothing else to show. */
 export function Notice({ title, children }: { title: string; children?: ComponentChildren }) {
-  return <main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main>;
+  return <><header class="top"><Back /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;

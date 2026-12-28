@@ -1,19 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { Failed, type QuizCard, type Me, call, me, quizzes, signedOut, startGame, wordsOf } from "../api";
 import { Window } from "../art";
-import { choose, download, newQuiz } from "../files";
+import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { go } from "../route";
 import { useStore } from "../store";
 import { Ask, Icon, Loading, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
-import { CopyLink } from "./host";
 import { Login } from "./account";
 import { MyAccount, Nickname } from "./me";
 import { ReportedQuestions } from "./reports";
 
-const PLUGIN = ["/plugin marketplace add radio-crestin/bible-quiz", "/plugin install bible-quiz@bible-quiz"];
 
 export function Panel() {
   const who = useStore(me);
@@ -21,16 +20,23 @@ export function Panel() {
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
+  const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
   const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
     void load();
     return onToolChange(load);
   }, [who?.id]);
+  useEffect(() => {
+    // From another window, someone else may have signed in meanwhile: this page then shows their quizzes, and not the last person's.
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, []);
   if (who === undefined) return <><TopBar account={false} /><Loading /></>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);
-  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => setNaming(false)} /></>;
+  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} /></>;
 
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
@@ -52,17 +58,15 @@ export function Panel() {
     await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
     await load();
   };
-  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (me.set(null), go("/")));
+  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/")));
   return (
     <div class="panel">
-      <TopBar account={false}>
-        <button type="button" class="btn small quiet" onClick={() => act(leave)}>{t.signOut}</button>
-      </TopBar>
+      <TopBar account={false} />
       <main>
         <div class="home-head">
-          <div><h1>{t.panel}</h1><p>{who.name}</p></div>
+          <div><h1>{t.panel}</h1><p class="who">{who.name}<button type="button" class="link" onClick={() => act(leave)}>{t.signOut}</button></p></div>
           <div class="row">
-            <button type="button" class="btn quiet" onClick={() => act(async () => { const quiz = await choose(); if (quiz !== null) await open(quiz); })}><Icon name="upload" />{t.import}</button>
+            <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
             <button type="button" class="btn emerald" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
           </div>
         </div>
@@ -78,7 +82,7 @@ export function Panel() {
                 <div class="row">
                   <button type="button" class="btn small emerald" onClick={() => act(() => start(q))}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
-                  <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => download((await quizzes.get(q.id)).quiz))}><Icon name="download" /></button>
+                  <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
                 </div>
@@ -87,16 +91,14 @@ export function Panel() {
           </ul>
         )}
         <details class="card claude">
-          <summary><Icon name="spark" />{t.withClaude}</summary>
-          <p>{t.claudeBody}</p>
-          {PLUGIN.map((line) => <p key={line} class="command"><code>{line}</code><CopyLink text={line} label={t.copyText} /></p>)}
-          <p>{t.claudeSite} <b>{location.origin}</b></p>
-          <p>{t.claudeMcp}</p>
-          <p class="command"><code>{`${location.origin}/mcp`}</code><CopyLink text={`${location.origin}/mcp`} label={t.copyText} /></p>
+          <summary><Icon name="spark" />{t.withAssistant}</summary>
+          <p>{t.assistantBody}</p>
+          <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
         <MyAccount who={who} />
       </main>
-      {removing && <Ask question={`${t.removeAsk} „${nameOf(removing)}”?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
+      {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
+      {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </div>
   );
 }

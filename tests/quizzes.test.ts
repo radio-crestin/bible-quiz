@@ -1,5 +1,8 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { quizProblems } from "../src/shared/check";
+import { quizSchema } from "../src/shared/quiz";
 import { Quizzes, Refused } from "../src/worker/quizzes";
 
 const viewer = { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true };
@@ -43,4 +46,23 @@ test("a quiz made public is a new version, so an unfinished one saved meanwhile 
   right(/^SELECT/, () => quizzes.publish(id, true));
   expect(await quizzes.update(id, 1, quiz("Empty", [])).catch((e) => e)).toBeInstanceOf(Refused);
   expect(await quizzes.get(id)).toMatchObject({ version: 2, public: true, problems: [] });
+});
+
+test("the ready quizzes online are those in content/, but for one the site's owner has changed or deleted", async () => {
+  const db = new Database(":memory:");
+  const migrations = readdirSync("migrations").sort();
+  for (const file of migrations) {
+    if (file.startsWith("0004")) db.run("UPDATE quiz SET data = '{\"mine\":1}', updated_at = 5 WHERE id = 'exodus'; DELETE FROM quiz WHERE id = 'prophets'");
+    db.exec(await Bun.file(`migrations/${file}`).text());
+  }
+  const online = Object.fromEntries(db.query<{ id: string; data: string }, []>("SELECT id, data FROM quiz WHERE public = 1").all().map((r) => [r.id, JSON.parse(r.data)]));
+  expect(online.exodus).toEqual({ mine: 1 });
+  expect(online).not.toHaveProperty("prophets");
+  for (const file of readdirSync("content")) {
+    const id = file.replace(/^\d+-|\.json$/g, "");
+    if (id === "exodus" || id === "prophets") continue;
+    const quiz = quizSchema.parse(await Bun.file(`content/${file}`).json());
+    expect(online[id]).toEqual(quiz);
+    expect(quizProblems(quiz)).toEqual([]);
+  }
 });

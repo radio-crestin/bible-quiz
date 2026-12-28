@@ -1,20 +1,24 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Problem, quizProblems, slideProblems } from "../../shared/check";
-import { LIMITS } from "../../shared/limits";
+import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
 import { Shape, TILES } from "../art";
-import { choose, download, newInfo, newQuestion } from "../files";
-import { go } from "../route";
-import { useStore } from "../store";
-import { Ask, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
+import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
+import { go, useHold } from "../route";
+import { media, useStore } from "../store";
+import { Back, Dialog, Icon, LanguageButton, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
-import { counted, lang, t } from "../words";
+import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
 
 export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
+/** On a phone, upright or on its side, there is room for one thing at a time: the list of slides, or one of them. The same as in panel.css. */
+const phone = media("(max-width: 760px), (max-height: 480px)");
+/** A finger can't drag the slides themselves, as that moves the page: they get a handle. */
+const byFinger = media("(max-width: 760px), (max-height: 480px), (hover: none)");
 type State = "saved" | "saving" | "dirty" | "changed" | "failed";
 
 export function Editor({ id }: { id: string }) {
@@ -33,8 +37,11 @@ export function Editor({ id }: { id: string }) {
         <a class="btn quiet" href="/panel">{t.panel}</a>
       </Notice>
     );
-  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} />;
+  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} replaced={setLoaded} />;
 }
+
+/** What another try may put right by itself. */
+const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "slow"].includes(e.fault);
 
 /** Everything typed is kept by itself, a moment later. */
 function useSaved(first: QuizFull) {
@@ -44,15 +51,16 @@ function useSaved(first: QuizFull) {
   const now = useRef({ quiz, version: first.version, kept: quiz, busy: null as Promise<void> | null }).current;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const save = async (): Promise<void> => {
+  /** `again`: by itself, after a try that failed; the message stays until it works. */
+  const save = async (again = false): Promise<void> => {
     clearTimeout(timer.current);
     if (now.busy) {
       await now.busy.catch(() => {});
-      return save();
+      return save(again);
     }
     const sent = now.quiz;
     if (sent === now.kept) return;
-    setState("saving");
+    if (!again) setState("saving");
     now.busy = quizzes.save(first.id, now.version, sent).then(
       ({ version }) => {
         Object.assign(now, { version, kept: sent });
@@ -61,6 +69,7 @@ function useSaved(first: QuizFull) {
       (e) => {
         setWhy(wordsOf(e));
         setState(e instanceof Failed && e.fault === "changed" ? "changed" : "failed");
+        if (passing(e)) timer.current = setTimeout(() => save(true).catch(() => {}), 4000);
         throw e;
       },
     );
@@ -93,24 +102,31 @@ function useSaved(first: QuizFull) {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
     const kept = () => removeEventListener("beforeunload", stay);
     // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
-    const keep = () => save().then(kept, (e) => (e instanceof Failed && ["offline", "server", "slow"].includes(e.fault) ? void setTimeout(keep, 3000) : kept()));
+    const keep = () => save().then(kept, (e) => (passing(e) ? void setTimeout(keep, 3000) : kept()));
     addEventListener("beforeunload", stay);
     return () => void keep();
   }, []);
   return { quiz, change, save, publish, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
 }
 
-function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
+function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void; replaced: (now: QuizFull) => void }) {
   const who = useStore(me)!;
   const { quiz, change, save, publish, state, why, clean, version } = useSaved(first);
-  const [at, setAt] = useState<number | null>(first.quiz.slides.length ? 0 : null); // null: about the quiz
+  const nameless = !filled(first.quiz.title);
+  const [at, setAt] = useState<number | null>(first.quiz.slides.length && !nameless ? 0 : null); // null: about the quiz
+  const [open, setOpen] = useState(nameless); // on a phone: one slide, instead of the list
+  const [fresh, setFresh] = useState(nameless); // just added: the writing starts at once
+  const small = useStore(phone);
+  const finger = useStore(byFinger);
   const [lg, setLg] = useState<Lang>(lang.value);
   const [isPublic, setPublic] = useState(first.public);
-  const [asking, setAsking] = useState<unknown>(null);
-  const [showProblems, setShowProblems] = useState(location.search === "?check");
+  const [files, setFiles] = useState<{ windows: FileWindows; bring: boolean } | null>(null);
+  const [showProblems, setShowProblems] = useState(false);
   const [failed, setFailed] = useState("");
   const [gone, setGone] = useState<{ slide: Slide; at: number } | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
   const strip = useRef<HTMLOListElement>(null);
   const problems = quizProblems(quiz);
   const slide = at === null ? null : quiz.slides[at];
@@ -127,19 +143,78 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
     const timer = setTimeout(() => setGone(null), 8000);
     return () => clearTimeout(timer);
   }, [gone]);
-  useEffect(() => strip.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }), [at]);
+  useHold(small && open, () => setOpen(false)); // the phone's own way back goes from a slide to the list
+  useEffect(() => {
+    // Sent here by Start, as something is missing. Said once the page itself stands, so that going back closes this first.
+    if (location.search !== "?check") return;
+    history.replaceState(history.state, "", location.pathname);
+    setShowProblems(true);
+  }, []);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (small && open) {
+      scrollTo(0, 0);
+      if (!fresh) main.current?.focus({ preventScroll: true });
+    } else if (dragged === null) {
+      const now = nav.current?.querySelector<HTMLElement>("[aria-current=true]");
+      now?.scrollIntoView({ block: small ? "center" : "nearest" });
+      if (small && seen.current && !nav.current!.contains(document.activeElement)) now?.focus({ preventScroll: true });
+    }
+    seen.current = true;
+  }, [at, open, small]);
 
-  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next));
+  const show = (next: number | null, isNew = false) => (setAt(next), setFresh(isNew), setOpen(true));
+  const [turn, setTurn] = useState(0); // another slide may now stand at the same number: its form is a new one
+  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next), setTurn(turn + 1));
   const put = (part: Partial<Slide>) => at !== null && change({ ...quiz, slides: quiz.slides.map((s, i) => (i === at ? ({ ...s, ...part } as Slide) : s)) });
   const add = (s: Slide) => {
-    const next = at === null ? quiz.slides.length : at + 1;
-    setSlides(quiz.slides.toSpliced(next, 0, s), next);
+    const last = at === null || (small && !open);
+    const next = last ? quiz.slides.length : at + 1;
+    // One that is still empty waits there already: it is the one to write.
+    const there = last ? next - 1 : next;
+    const waits = isBlank(s) && quiz.slides[there] !== undefined && isBlank(quiz.slides[there]);
+    if (!waits) setSlides(quiz.slides.toSpliced(next, 0, s), next);
+    show(waits ? there : next, !filled(s.text));
   };
   const move = (from: number, to: number) => to >= 0 && to < quiz.slides.length && setSlides(quiz.slides.toSpliced(from, 1).toSpliced(to, 0, quiz.slides[from]!), to);
+  const latest = useRef(move);
+  latest.current = move;
+  /** Takes a slide by its handle: it follows the finger along the list, which rolls on by itself at its ends. */
+  const grab = (e: PointerEvent & { currentTarget: HTMLElement }, i: number) => {
+    const grip = e.currentTarget;
+    const list = strip.current!;
+    let [from, y, frame] = [i, e.clientY, 0];
+    const follow = (e: PointerEvent) => void (y = e.clientY);
+    const step = () => {
+      const roll = y < 110 ? -9 : y > innerHeight - 180 ? 9 : 0;
+      if (roll) (small ? document.scrollingElement! : nav.current!).scrollBy(0, roll);
+      const over = [...list.children].findIndex((li) => y < li.getBoundingClientRect().bottom);
+      const to = over < 0 ? list.children.length - 1 : over;
+      if (to !== from) {
+        latest.current(from, to);
+        setDragged((from = to));
+      }
+      frame = requestAnimationFrame(step);
+    };
+    grip.setPointerCapture(e.pointerId);
+    grip.addEventListener("pointermove", follow);
+    grip.addEventListener("lostpointercapture", () => (cancelAnimationFrame(frame), grip.removeEventListener("pointermove", follow), setDragged(null)), { once: true });
+    setDragged(i);
+    step();
+  };
+  const nudge = (e: KeyboardEvent, i: number) => {
+    const to = i + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0);
+    if (to === i || !quiz.slides[to]) return;
+    e.preventDefault();
+    move(i, to);
+    strip.current!.children[to]!.querySelector<HTMLElement>(".grip")!.focus();
+  };
   const removeSlide = (i: number) => {
     setGone({ slide: quiz.slides[i]!, at: i });
     const slides = quiz.slides.toSpliced(i, 1);
     setSlides(slides, slides.length ? Math.min(i, slides.length - 1) : null);
+    setFresh(false);
+    setOpen(false);
   };
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
@@ -157,29 +232,44 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
   const full = quiz.slides.length >= LIMITS.slides;
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
 
+  const tabs = <LanguageTabs lg={lg} of={slide ?? quiz} onPick={setLg} short={small} />;
+  const fileButtons = (
+    <>
+      <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: false }))}><Icon name="download" />{t.download}</button>
+      <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: true }))}><Icon name="upload" />{t.import}</button>
+    </>
+  );
+  const problemsHere = slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{problemWords(p)}</p>);
+
   return (
-    <div class="editor">
+    <div class={`editor ${open ? "open" : ""}`}>
       <header class="editor-top">
-        <a href="/panel" class="btn small quiet" aria-label={t.panel}><Icon name="back" /><span>{t.panel}</span></a>
+        <Back onBack={small && open ? () => setOpen(false) : undefined} />
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
-        <button type="button" class="btn small quiet" aria-label={t.download} onClick={() => download(quiz)}><Icon name="download" /><span>{t.download}</span></button>
-        <button type="button" class="btn small quiet" aria-label={t.importHere} onClick={() => act(async () => { const file = await choose(); if (file !== null) setAsking(file); })}><Icon name="upload" /><span>{t.importHere}</span></button>
-        <LanguageButton /><SoundButton />
+        {!small && fileButtons}
+        {small && open ? tabs : <LanguageButton />}
         <button type="button" class="btn emerald editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
 
-      <nav class="strip" aria-label={t.slides}>
-        <button type="button" class="strip-item about" aria-current={at === null} onClick={() => setAt(null)}>
-          <strong>{pick(quiz.title, lang.value) || t.untitled}</strong><small>{t.about}</small>{problems.some((p) => p.problem === "title") && <Mark />}
+      <div class="editor-says">
+        {state === "changed" && <p class="banner"><span><b>{t.changedTitle}.</b> {t.changedBody}</span><button type="button" class="btn small sapphire" onClick={reload}>{t.load}</button></p>}
+        {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small sapphire" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
+        {failed && <p class="error" role="alert">{failed}</p>}
+      </div>
+
+      <nav ref={nav} class="strip" aria-label={t.slides}>
+        <button type="button" class="strip-item about" aria-current={at === null} onClick={() => show(null)}>
+          <span><strong>{pick(quiz.title, lang.value) || t.untitled}</strong><small>{t.about}</small></span>{problems.some((p) => p.problem === "title") && <Mark />}<Icon name="pencil" />
         </button>
         <ol ref={strip}>
           {quiz.slides.map((s, i) => (
-            <li key={i} draggable class={dragged === i ? "dragged" : ""} onDragStart={(e) => (e.dataTransfer!.setData("text/plain", ""), setDragged(i))} onDragEnd={() => setDragged(null)}
+            <li key={i} draggable={!finger} class={dragged === i ? "dragged" : ""} onDragStart={(e) => (e.dataTransfer!.setData("text/plain", ""), setDragged(i))} onDragEnd={() => setDragged(null)}
               onDragOver={(e) => dragged !== null && e.preventDefault()} onDrop={(e) => (e.preventDefault(), dragged !== null && dragged !== i && move(dragged, i), setDragged(null))}>
-              <button type="button" class="strip-item" aria-current={at === i} onClick={() => setAt(i)}>
+              <button type="button" class="strip-item" aria-current={at === i} onClick={() => show(i)}>
                 <b>{i + 1}</b><span>{pick(s.text, lang.value) || (s.type === "info" ? t.addInfo : t.addQuestion)}</span>
                 {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{slideProblems(s).length > 0 && <Mark />}
               </button>
+              {finger && <button type="button" class="grip" aria-label={`${i + 1}. ${t.grip}`} onPointerDown={(e) => grab(e, i)} onKeyDown={(e) => nudge(e, i)}><Icon name="grip" /></button>}
             </li>
           ))}
         </ol>
@@ -187,25 +277,23 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
           <button type="button" disabled={full} onClick={() => add(newQuestion())}><Icon name="plus" />{t.addQuestion}</button>
           <button type="button" disabled={full} onClick={() => add(newInfo())}><Icon name="plus" />{t.addInfo}</button>
         </div>
+        {small && <div class="strip-files">{fileButtons}</div>}
       </nav>
 
-      <main class="desk">
-        {state === "changed" && <p class="banner"><span><b>{t.changedTitle}.</b> {t.changedBody}</span><button type="button" class="btn small sapphire" onClick={reload}>{t.load}</button></p>}
-        {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small sapphire" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
-        {failed && <p class="error" role="alert">{failed}</p>}
-        <div class="desk-top">
-          <LanguageTabs lg={lg} of={slide ?? quiz} onPick={setLg} />
+      <main ref={main} class="desk" tabIndex={-1} onFocusIn={() => setOpen(true)}>
+        {!small && <div class="desk-top">
+          {tabs}
           {slide && at !== null && (
             <div class="row">
               <button type="button" class="round" title={t.up} aria-label={t.up} disabled={at === 0} onClick={() => move(at, at - 1)}><Icon name="up" /></button>
               <button type="button" class="round" title={t.down} aria-label={t.down} disabled={at === quiz.slides.length - 1} onClick={() => move(at, at + 1)}><Icon name="down" /></button>
-              <button type="button" class="round" title={t.double2} aria-label={t.double2} disabled={full} onClick={() => add(slide.type === "question" ? { ...structuredClone(slide), id: crypto.randomUUID() } : structuredClone(slide))}><Icon name="copy" /></button>
+              <button type="button" class="round" title={t.double2} aria-label={t.double2} disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" /></button>
               <button type="button" class="round" title={t.removeSlide} aria-label={t.removeSlide} onClick={() => removeSlide(at)}><Icon name="trash" /></button>
             </div>
           )}
-        </div>
+        </div>}
         {!slide ? (
-          <About key={lg} quiz={quiz} lg={lg} change={change}>
+          <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
             {who.owner && (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
                 if (on && problems.length) return setShowProblems(true);
@@ -213,22 +301,36 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
               })} />
             )}
           </About>
-        ) : slide.type === "info" ? <InfoForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} /> : <QuestionForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} />}
-        {slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{problemWords(p)}</p>)}
+        ) : slide.type === "info"
+          ? <InfoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
+          : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
+        {small && slide && at !== null && (
+          <div class="slide-acts">
+            <button type="button" class="btn small quiet" disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" />{t.double2}</button>
+            <button type="button" class="btn small quiet" onClick={() => removeSlide(at)}><Icon name="trash" />{t.removeSlide}</button>
+          </div>
+        )}
       </main>
 
+      {small && open && (
+        <nav class="slide-nav" aria-label={t.slides}>
+          <button type="button" class="round" aria-label={t.slideBefore} disabled={at === null} onClick={() => show(at ? at - 1 : null)}><Icon name="back" /></button>
+          <button type="button" class="to-list" aria-label={t.allSlides} onClick={() => setOpen(false)}><Icon name="list" />{at !== null && `${at + 1}/`}{quiz.slides.length}</button>
+          <button type="button" class="round" aria-label={t.slideAfter} disabled={(at ?? -1) + 1 >= quiz.slides.length} onClick={() => show((at ?? -1) + 1)}><Icon name="next" /></button>
+          <button type="button" class="btn small sapphire" disabled={full} onClick={() => add(newQuestion())}><Icon name="plus" />{t.addQuestion}</button>
+        </nav>
+      )}
+
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
-      {asking !== null && <Ask question={t.importAsk} yes={t.replace} onClose={() => setAsking(null)} onYes={() => act(async () => {
-        await save();
-        await quizzes.save(first.id, version(), asking as Quiz);
-        reload();
-      })} />}
+      {files && (files.bring
+        ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
+        : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
           <h2>{t.fixFirst}</h2>
           <ul class="problems">
             {problems.map((p, i) => (
-              <li key={i}><button type="button" class="btn quiet" onClick={() => (setAt(p.slide), setShowProblems(false))}>{p.slide !== null && <b>{p.slide + 1}.</b>}{problemWords(p.problem)}</button></li>
+              <li key={i}><button type="button" class="btn quiet" onClick={() => (show(p.slide), setShowProblems(false))}>{p.slide !== null && <b>{p.slide + 1}.</b>}{problemWords(p.problem)}</button></li>
             ))}
           </ul>
           {!problems.length && <p>{t.saved}</p>}
@@ -238,6 +340,11 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
   );
 }
 
+/** Nothing was written in it yet. */
+/** Another question, so with an id of its own. */
+const copyOf = (s: Slide): Slide => (s.type === "question" ? { ...structuredClone(s), id: crypto.randomUUID() } : structuredClone(s));
+const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.options.some((o) => filled(o.text) || o.correct);
+
 const Mark = () => <span class="mark" aria-hidden="true">!</span>;
 
 /** Something is written in the other language, but not in this one. */
@@ -246,15 +353,44 @@ function lacks(of: Slide | Quiz, l: Lang): boolean {
   return texts.some((x) => filled(x) && !x[l]);
 }
 
-function Field({ of, lg, max, hint, label, lines = false, onChange }: { of: Text; lg: Lang; max: number; hint: string; label: string; lines?: boolean; onChange: (text: Text) => void }) {
-  const props = {
-    value: of[lg], maxLength: max, lang: lg, "aria-label": label, placeholder: of[lg === "ro" ? "en" : "ro"] || hint,
-    onInput: (e: { currentTarget: { value: string } }) => onChange({ ...of, [lg]: e.currentTarget.value.replace(/\s*\n\s*/g, lines ? "\n" : " ") }),
+const GROWS = CSS.supports("field-sizing", "content");
+/** From one field to the next by the keyboard's own key, so that a whole question is written without reaching for the page. */
+const onwards = (from: HTMLElement) => {
+  const all = [...from.closest("main")!.querySelectorAll<HTMLElement>("input, textarea, select")];
+  const next = all[all.indexOf(from) + 1];
+  next?.matches("select") === false ? next.focus() : from.blur();
+};
+
+/** `lines`: "many" for words with new lines in them; "one" for a single line that is seen whole, however long it is. */
+function Field({ of, lg, max, hint, label, lines, fresh, onChange }: { of: Text; lg: Lang; max: number; hint: string; label: string; lines?: "one" | "many"; fresh?: boolean; onChange: (text: Text) => void }) {
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const many = lines === "many";
+  useLayoutEffect(() => void (fresh && field.current?.focus()), []);
+  const grow = () => {
+    const { style, offsetWidth } = field.current!;
+    if (!offsetWidth) return; // not on the screen yet
+    style.height = "auto";
+    style.height = `${field.current!.offsetHeight - field.current!.clientHeight + field.current!.scrollHeight}px`;
   };
-  return lines ? <textarea rows={2} {...props} /> : <input {...props} />;
+  useEffect(() => void (!GROWS && lines && grow()), [of[lg]]);
+  useEffect(() => {
+    if (GROWS || !lines) return;
+    let wide = 0;
+    const seen = new ResizeObserver(() => wide !== field.current!.offsetWidth && ((wide = field.current!.offsetWidth), grow()));
+    seen.observe(field.current!);
+    return () => seen.disconnect();
+  }, []);
+  const props = {
+    ref: field, value: of[lg], maxLength: max, lang: lg, "aria-label": label, placeholder: of[lg === "ro" ? "en" : "ro"] || hint, enterKeyHint: many ? "enter" as const : "next" as const,
+    onInput: (e: { currentTarget: { value: string } }) => onChange({ ...of, [lg]: e.currentTarget.value.replace(/\s*\n\s*/g, many ? "\n" : " ") }),
+    onKeyDown: (e: KeyboardEvent) => !many && e.key === "Enter" && !e.isComposing && (e.preventDefault(), onwards(field.current!)),
+    // Some phones' keyboards don't say which key it was, only that it would start a new line.
+    onBeforeInput: (e: Event) => !many && (e as InputEvent).inputType === "insertLineBreak" && (e.preventDefault(), onwards(field.current!)),
+  };
+  return lines ? <textarea rows={many ? 2 : 1} {...props} /> : <input {...props} />;
 }
 
-function About({ quiz, lg, change, children }: { quiz: Quiz; lg: Lang; change: (q: Quiz) => void; children?: ComponentChildren }) {
+function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; change: (q: Quiz) => void; fresh: boolean; children?: ComponentChildren }) {
   const source = quiz.source ?? { name: "", url: "" };
   const [badUrl, setBadUrl] = useState(false);
   const setSource = (part: Partial<typeof source>) => {
@@ -270,8 +406,8 @@ function About({ quiz, lg, change, children }: { quiz: Quiz; lg: Lang; change: (
   };
   return (
     <div class="fields">
-      <label>{t.title}<Field of={quiz.title} lg={lg} max={LIMITS.title} hint={t.untitled} label={t.title} onChange={(title) => change({ ...quiz, title })} /></label>
-      <label>{t.description}<Field of={quiz.description} lg={lg} max={LIMITS.question} hint={t.descriptionHint} label={t.description} lines onChange={(description) => change({ ...quiz, description })} /></label>
+      <label>{t.title}<Field of={quiz.title} lg={lg} max={LIMITS.title} hint={t.untitled} label={t.title} fresh={fresh} onChange={(title) => change({ ...quiz, title })} /></label>
+      <label>{t.description}<Field of={quiz.description} lg={lg} max={LIMITS.question} hint={t.descriptionHint} label={t.description} lines="many" onChange={(description) => change({ ...quiz, description })} /></label>
       <label>{t.sourceName}<input value={source.name} maxLength={120} onInput={(e) => setSource({ name: e.currentTarget.value })} /></label>
       <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" aria-invalid={badUrl} aria-describedby="bad-url" onChange={(e) => setUrl(e.currentTarget.value.trim())} /></label>
       <p id="bad-url" class="error" role="alert">{badUrl && t.badUrl}</p>
@@ -282,29 +418,77 @@ function About({ quiz, lg, change, children }: { quiz: Quiz; lg: Lang; change: (
   );
 }
 
-function InfoForm({ slide, lg, put }: { slide: Extract<Slide, { type: "info" }>; lg: Lang; put: (part: Partial<Slide>) => void }) {
+function InfoForm({ slide, lg, put, fresh, children }: { slide: Extract<Slide, { type: "info" }>; lg: Lang; put: (part: Partial<Slide>) => void; fresh: boolean; children?: ComponentChildren }) {
   return (
-    <div class="card paper">
-      <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.infoHere} label={t.infoHere} onChange={(text) => put({ text })} />
-      <Field of={slide.body} lg={lg} max={LIMITS.body} hint={t.bodyHere} label={t.bodyHere} lines onChange={(body) => put({ body })} />
-    </div>
+    <>
+      <div class="card paper">
+        <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.infoHere} label={t.infoHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
+        <Field of={slide.body} lg={lg} max={LIMITS.body} hint={t.bodyHere} label={t.bodyHere} lines="many" onChange={(body) => put({ body })} />
+      </div>
+      {children}
+    </>
   );
 }
 
 const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
-export function LanguageTabs({ lg, of, onPick }: { lg: Lang; of: Quiz | Slide; onPick: (lg: Lang) => void }) {
+export function LanguageTabs({ lg, of, onPick, short = false }: { lg: Lang; of: Quiz | Slide; onPick: (lg: Lang) => void; short?: boolean }) {
   return (
     <div class="tabs" role="group" aria-label={t.language}>
-      {(["ro", "en"] as const).map((l) => (
-        <button key={l} type="button" aria-pressed={lg === l} onClick={() => onPick(l)}>{l === "ro" ? "Română" : "English"}{lacks(of, l) && <i title={t.otherLanguage} aria-label={t.otherLanguage} />}</button>
-      ))}
+      {(["ro", "en"] as const).map((l) => {
+        const name = l === "ro" ? "Română" : "English";
+        return <button key={l} type="button" aria-label={name} aria-pressed={lg === l} onClick={() => onPick(l)}>{short ? l.toUpperCase() : name}{lacks(of, l) && <i title={t.otherLanguage} role="img" aria-label={t.otherLanguage} />}</button>;
+      })}
+    </div>
+  );
+}
+
+const POINTS = [0, 500, USUAL_POINTS, 2000, 3000];
+
+/** The most a right answer earns: one of a few, or a number of their own. */
+function Points({ value, onChange }: { value: number; onChange: (points: number) => void }) {
+  const [own, setOwn] = useState(!POINTS.includes(value));
+  const [bad, setBad] = useState(false);
+  const before = useRef(value);
+  const field = useRef<HTMLInputElement>(null);
+  const asked = useRef(false); // just now: the field is empty, and ready to be written in
+  useLayoutEffect(() => {
+    if (!own || !asked.current) return;
+    field.current!.focus();
+    field.current!.scrollIntoView({ block: "center" });
+  }, [own]);
+  useEffect(() => void (bad && field.current?.parentElement!.scrollIntoView({ block: "nearest" })), [bad]); // with its message
+  const write = (text: string) => {
+    const points = whole(text.trim());
+    const right = points !== null && points <= LIMITS.points;
+    setBad(!right && text.trim() !== "");
+    onChange(right ? points : before.current); // on the way to 5001 there was a 500 that nobody meant
+  };
+  const leave = (text: string) => {
+    if (text.trim()) return; // a number that was refused stays there, with its message
+    if (POINTS.includes(value)) setOwn(false);
+    else field.current!.value = String(value);
+  };
+  const choose = (picked: string) => {
+    asked.current = picked === "own";
+    setOwn(asked.current);
+    setBad(false);
+    if (!asked.current) onChange(Number(picked));
+  };
+  return (
+    <div class="points">
+      <label>{t.pointsFor}<select value={own ? "own" : value} onChange={(e) => choose(e.currentTarget.value)}>
+        {POINTS.map((p) => <option key={p} value={p}>{p ? `${num(p)}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
+        <option value="own">{t.pointsOwn}</option>
+      </select></label>
+      {own && <input ref={field} inputMode="numeric" autoComplete="off" maxLength={9} placeholder={num(2500)} defaultValue={asked.current ? "" : String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget.value)} />}
+      {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}{bad && `. ${pointsStay(before.current)}`}</small>}
     </div>
   );
 }
 
 /** `wordsOnly`: what a question is wherever it is asked, without how one quiz asks it. */
-export function QuestionForm({ slide, lg, put, wordsOnly = false }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; wordsOnly?: boolean }) {
+export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false, children }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh?: boolean; wordsOnly?: boolean; children?: ComponentChildren }) {
   const set = (n: number, part: Partial<Question["options"][number]>) => {
     const options = [0, 1, 2, 3].map((i) => slide.options[i] ?? { text: { ro: "", en: "" }, correct: false });
     put({ options: options.map((o, i) => (i === n ? { ...o, ...part } : o)) });
@@ -313,9 +497,8 @@ export function QuestionForm({ slide, lg, put, wordsOnly = false }: { slide: Que
   return (
     <>
       <div class={`card paper ${slide.showText || wordsOnly ? "" : "unseen"}`}>
-        <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines onChange={(text) => put({ text: { ro: text.ro.replace(/\n/g, " "), en: text.en.replace(/\n/g, " ") } })} />
+        <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
       </div>
-      {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       <div class="options">
         {TILES.map(({ name, symbol }, n) => {
           const o = slide.options[n] ?? { text: { ro: "", en: "" }, correct: false };
@@ -323,16 +506,18 @@ export function QuestionForm({ slide, lg, put, wordsOnly = false }: { slide: Que
           return (
             <div key={n} class={`tile ${name} ${filled(o.text) || n < 2 ? "" : "spare"}`}>
               <Shape name={symbol} />
-              <Field of={o.text} lg={lg} max={LIMITS.option} hint={n < 2 ? label : `${label} ${t.optionMay}`} label={label} onChange={(text) => set(n, { text })} />
+              <Field of={o.text} lg={lg} max={LIMITS.option} hint={n < 2 ? label : `${label} ${t.optionMay}`} label={label} lines="one" onChange={(text) => set(n, { text })} />
               <button type="button" class="tick" role="checkbox" aria-checked={o.correct} aria-label={`${t.markRight}: ${label}`} title={t.markRight} onClick={() => set(n, { correct: !o.correct })}><Icon name="check" /></button>
             </div>
           );
         })}
       </div>
-      <p class="fine">{right > 1 ? t.manyRight : t.tickHint}</p>
+      {children}
+      {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
+      {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       <div class="settings">
         {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
-        <label>{t.pointsFor}<select value={slide.points} onChange={(e) => put({ points: e.currentTarget.value as Question["points"] })}><option value="normal">{t.pointsNormal}</option><option value="double">{t.pointsDouble}</option><option value="none">{t.pointsNone}</option></select></label></>}
+          <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
       </div>
     </>

@@ -51,7 +51,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Iosua 1:1-6",
         "en": "Joshua 1:1-6"
@@ -95,7 +95,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Iosua 6:20",
         "en": "Joshua 6:20"
@@ -139,7 +139,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Judecători 14:5-6",
         "en": "Judges 14:5-6"
@@ -183,7 +183,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Rut 1:16",
         "en": "Ruth 1:16"
@@ -227,7 +227,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 3:2-6",
         "en": "1 Samuel 3:2-6"
@@ -271,7 +271,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Iosua 2:3-4",
         "en": "Joshua 2:3-4"
@@ -315,7 +315,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Rut 4:13",
         "en": "Ruth 4:13"
@@ -359,7 +359,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Judecători 6:37",
         "en": "Judges 6:37"
@@ -403,7 +403,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Judecători 5:7",
         "en": "Judges 5:7"
@@ -447,7 +447,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 2000,
       "reference": {
         "ro": "Rut 4:17",
         "en": "Ruth 4:17"
@@ -491,7 +491,7 @@
         }
       ],
       "seconds": 30,
-      "points": "normal",
+      "points": 2000,
       "reference": {
         "ro": "Rut 1:20",
         "en": "Ruth 1:20"
@@ -535,7 +535,7 @@
         }
       ],
       "seconds": 30,
-      "points": "double",
+      "points": 3000,
       "reference": {
         "ro": "Iosua 2:6",
         "en": "Joshua 2:6"
