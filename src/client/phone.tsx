@@ -178,7 +178,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold"><Icon name="pause" />{t.pause}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
           <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
         </div>}
       </div>

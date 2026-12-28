@@ -14,6 +14,7 @@ import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
+import { fill } from "../words-look";
 import { Login } from "./account";
 
 export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
@@ -494,6 +495,11 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
   );
 }
 
+/** How much of a longer text's room is used. What is pasted past its end is cut off by the browser without a word, so that is said here. */
+const Room = ({ used, max }: { used: number; max: number }) => (
+  <small role="status" class={used >= max ? "error" : ""}>{used >= max ? fill(t.roomFull, { max }) : used > max / 2 && fill(t.placeOf, { n: used, all: max })}</small>
+);
+
 /** `wordsOnly`: what a question is wherever it is asked, without how one quiz asks it. */
 export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false, children }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh?: boolean; wordsOnly?: boolean; children?: ComponentChildren }) {
   const set = (n: number, part: Partial<Question["options"][number]>) => {
@@ -527,7 +533,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
         {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {counted(secondsFor({ ...slide, seconds: undefined }), "second")}</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
-        <label class="why">{t.explanation}<Field of={slide.explanation ?? { ro: "", en: "" }} lg={lg} max={LIMITS.explanation} hint={t.explanationHint} label={t.explanation} lines="one" onChange={(text) => put({ explanation: filled(text) ? text : undefined })} /><small>{t.explanationWhen}</small></label>
+        <label class="why">{t.explanation}<Field of={slide.explanation ?? { ro: "", en: "" }} lg={lg} max={LIMITS.explanation} hint={t.explanationHint} label={t.explanation} lines="one" onChange={(text) => put({ explanation: filled(text) ? text : undefined })} /><small>{t.explanationWhen}</small><Room used={slide.explanation?.[lg].length ?? 0} max={LIMITS.explanation} /></label>
         {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       </div>
       {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
