@@ -318,7 +318,7 @@ describe.concurrent("quizzes", () => {
     expect(list.every((q: any) => q.public && q.title.ro && q.title.en)).toBe(true);
     expect((await guest.send("POST", "/api/games", { quizId: list[0].id })).status).toBe(201);
     // Its right answers are for those who sign in to copy it, not for whoever plays it.
-    expect(list.find((q: any) => q.id === "easy-start").source.name).toBeTruthy();
+    expect(list.find((q: any) => q.id === "easy-start").sources[0].name).toBeTruthy();
     expect(JSON.stringify([list, await guest.send("GET", `/api/quizzes/${list[0].id}`)])).not.toMatch(/correct|options/);
     expect((await dan.send("GET", `/api/quizzes/${list[0].id}`)).body.quiz.slides.length).toBeGreaterThan(0);
 
@@ -385,13 +385,13 @@ describe.concurrent("quizzes", () => {
 
 test.concurrent("the page's tools for assistants do the same as the panel", async () => {
   const tools = (await ana.send("GET", "/api/tools")).body;
-  expect(tools.map((x: any) => x.name)).toEqual(["list_quizzes", "get_quiz", "create_quiz", "add_slides", "update_quiz", "delete_quiz"]);
+  expect(tools.map((x: any) => x.name)).toEqual(["list_quizzes", "get_quiz", "search_questions", "list_question_tags", "create_quiz", "add_slides", "update_quiz", "delete_quiz"]);
   const made = await ana.send("POST", "/api/tools/create_quiz", { quiz: { ...quiz, slides: [] } });
   expect(made.body).toMatchObject({ version: 1, problems: [{ slide: null, problem: "empty" }] });
   const more = await ana.send("POST", "/api/tools/add_slides", { id: made.body.id, version: 1, slides: quiz.slides });
   expect(more.body).toMatchObject({ version: 2, slides: 3, problems: [] });
   expect((await dan.send("POST", "/api/tools/get_quiz", { id: made.body.id })).status).toBe(404);
-  expect((await new Person().send("POST", "/api/tools/create_quiz", { quiz })).status).toBe(401);
+  for (const [name, input] of [["create_quiz", { quiz }], ["search_questions", { words: "David" }]] as const) expect((await new Person().send("POST", `/api/tools/${name}`, input)).status).toBe(401);
   expect((await ana.send("POST", "/api/tools/delete_quiz", { id: made.body.id })).status).toBe(200);
 });
 

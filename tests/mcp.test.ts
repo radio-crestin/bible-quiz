@@ -84,7 +84,7 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(await call(token, "add_slides", { id, version: 2, slides: [{ type: "question", text: "?", options: [], points: 9999 }] })).toEqual({ error: true, value: expect.stringContaining("points") });
   // From questions that are there, and one of the assistant's own, to a game.
   const found = await call(token, "search_questions", { tags: ["Goliath"], bible: "1 Samuel 17", count: 2 });
-  expect(found.value).toMatchObject({ next: 2, questions: [{ id: expect.any(String), options: expect.any(Array) }, {}], sources: expect.any(Array) });
+  expect([found.value.next, found.value.questions.length, found.value.questions.every((q: any) => q.id && q.options.some((o: any) => o.correct))]).toEqual([2, 2, true]);
   expect((await call(token, "list_question_tags", {})).value.people).toContainEqual({ ro: "Goliat", en: "Goliath" });
   expect(await call(token, "search_questions", { bible: "Narnia" })).toEqual({ error: true, value: expect.stringContaining("not one book") });
   const mixed = await call(token, "create_quiz", { quiz: { ...quiz, slides: [...found.value.questions.map((q: any) => ({ type: "public", id: q.id })), ...quiz.slides] } });
