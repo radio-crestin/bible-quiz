@@ -1,12 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, type Viewer, call, me, signedOut, wordsOf } from "../api";
+import { Failed, type Me, call, me, signedOut, wordsOf } from "../api";
 import { go } from "../route";
 import type { Names } from "../../shared/protocol";
 import { Dialog, Icon, NamePick } from "../ui";
 import { lang, t } from "../words";
 
 /** The site gives the nickname, so that nobody writes their own name: right after signing up, and later for another one. */
-function NicknameForm({ who, onDone }: { who: Viewer; onDone: () => void }) {
+function NicknameForm({ who, onDone }: { who: Me; onDone: () => void }) {
   const [names, setNames] = useState<Names | null>(null);
   const [kind, setKind] = useState<keyof Names | null>(null);
   const [failed, setFailed] = useState("");
@@ -33,10 +33,10 @@ function NicknameForm({ who, onDone }: { who: Viewer; onDone: () => void }) {
     </form>
   );
 }
-export const Nickname = (props: { who: Viewer; onDone: () => void }) => <main class="notice"><div class="card pop"><NicknameForm {...props} /></div></main>;
+export const Nickname = (props: { who: Me; onDone: () => void }) => <main class="notice"><div class="card pop"><NicknameForm {...props} /></div></main>;
 
 /** What the site knows about this person: to see, take away or delete. */
-export function MyAccount({ who }: { who: Viewer }) {
+export function MyAccount({ who }: { who: Me }) {
   const [renaming, setRenaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   return (
@@ -55,7 +55,7 @@ export function MyAccount({ who }: { who: Viewer }) {
   );
 }
 
-function DeleteAccount({ who, onClose }: { who: Viewer; onClose: () => void }) {
+function DeleteAccount({ who, onClose }: { who: Me; onClose: () => void }) {
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async (form: HTMLFormElement) => {

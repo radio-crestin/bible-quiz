@@ -1,10 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
-import { CLOSED, type Names, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
+import { CLOSED, type Names, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
-import type { Slide } from "../shared/quiz";
+import type { Question, Slide } from "../shared/quiz";
 import { RESULT_KEY } from "../shared/results";
 import type { Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Player, type Played, type State } from "./game";
+import { keepReport } from "./reports";
 import { twoNames } from "./names";
 import { Results } from "./results";
 import { matches, newSecret, secretHash } from "./hashes";
@@ -13,6 +14,8 @@ import { meeting } from "./stubs";
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
 const OVER_MS = HOUR; // and one whose game is over, sooner
+const MOST_REPORTS = 10; // by one player in one game
+const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
 const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
@@ -22,6 +25,9 @@ const BURST_MS = 5000;
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
 interface Seat { role: Role | null; id: string | null; host: boolean; names?: Names; since?: number } // `names`: offered, and not joined with yet; `since`: online, when they came to choose one
 
+/** What is left of a game that is over: enough to take its players' reports. No names. */
+interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
+
 /** A game that was going on when the site changed may still say its points in words. */
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
 
@@ -29,8 +35,11 @@ const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points ===
 export class GameRoom extends DurableObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
+  private after: After | null = null;
   private music: Tune | undefined;
   private seats = new Map<WebSocket, Seat>();
+  private reported = new Set<string>();
+  private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
   private pace = new WeakMap<WebSocket, { from: number; count: number }>();
 
@@ -45,15 +54,18 @@ export class GameRoom extends DurableObject<Env> {
       this.hostHash = kv.get<string>("host") ?? "";
       this.music = kv.get<Tune>("music");
     }
+    this.after = kv.get<After>("after") ?? null;
+    this.reported = new Set(kv.get<string[]>("reported"));
+    this.fresh = new Map(kv.get<[string, number][]>("fresh"));
     for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
     this.game?.restarted(this.here(), Date.now());
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", quizId?: string): Promise<boolean> {
-    if (this.game) return false;
-    this.game = Game.create(code, quiz, Date.now(), way, quizId);
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall"): Promise<boolean> {
+    if (this.game || this.after) return false;
+    this.game = Game.create(code, quiz, Date.now(), way);
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
@@ -73,7 +85,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!matches(token, this.hostHash)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
     const now = Date.now();
-    this.game.again(now, quiz);
+    this.playAgain(now, quiz);
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.changed(now);
     return null;
@@ -91,6 +103,80 @@ export class GameRoom extends DurableObject<Env> {
 
   async peek(): Promise<{ title: Text; over: boolean; way: Way } | null> {
     return this.game && { title: this.game.state.title, over: this.game.state.phase === "podium", way: this.game.state.way };
+  }
+
+  /** The questions whose right answer this player has seen, to report one. Null: they are not in this game. */
+  async shown(id: string, token: string): Promise<Reportable[] | null> {
+    const games = this.seenBy(id, token);
+    const from = games.find((g) => g.shown >= 0) ?? games[0];
+    if (!from) return null;
+    let number = 0;
+    return from.slides.slice(0, from.shown + 1).flatMap((s) => {
+      if (s.type !== "question") return [];
+      number++;
+      const answer = s.options.filter((o) => o.correct).map((o) => o.text);
+      return s.id ? { id: s.id, number, text: s.showText || from.apart ? s.text : null, reference: s.reference, answer, sent: this.reported.has(this.mark(token, from.quizId, s.id)) } : [];
+    });
+  }
+
+  /** Once for a question, from the moment it is open; nothing that comes back tells its answer. `network`: where it came from, only to slow a flood down; it is not kept. */
+  async report(id: string, token: string, question: string, answer: string, network: string): Promise<"missing" | "sent" | "enough" | null> {
+    const asked = (s: Slide): s is Question => s.type === "question" && s.id === question;
+    const from = this.seenBy(id, token).find((g) => g.slides.slice(0, g.asked + 1).some(asked));
+    if (!from) return "missing";
+    const mark = this.mark(token, from.quizId, question);
+    if (this.reported.has(mark)) return "sent";
+    if (from.slides.filter((s) => s.type === "question" && s.id && this.reported.has(this.mark(token, from.quizId, s.id))).length >= MOST_REPORTS) return "enough";
+    // Marked first, so that the same one sent twice at once counts once.
+    const about = `${from.quizId}:${question}`;
+    const count = (n: number) => this.fresh.set(about, (this.fresh.get(about) ?? 0) + n);
+    const mayAdd = (this.fresh.get(about) ?? 0) < NEW_ANSWERS;
+    this.keepMarks(() => (this.reported.add(mark), mayAdd && count(1)));
+    try {
+      const added = await keepReport(this.env.DB, from.quizId, from.slides.find(asked)!, answer, async () => mayAdd && (await this.env.NEW_ANSWERS.limit({ key: `${network} ${about}` })).success);
+      if (mayAdd && !added) this.keepMarks(() => count(-1));
+    } catch (error) {
+      this.keepMarks(() => (this.reported.delete(mark), mayAdd && count(-1)));
+      throw error;
+    }
+    return null;
+  }
+
+  /** The games in this room that the player was in: the one being played, then the one before it. `asked`: the last slide they could answer or saw the answer of. */
+  private seenBy(id: string, token: string): (Pick<After, "quizId" | "slides" | "shown" | "apart"> & { asked: number })[] {
+    const games = [];
+    const player = this.game?.players.get(id);
+    if (this.game && player && matches(token, player.secret)) {
+      const { state } = this.game;
+      games.push({ ...state, apart: this.game.apart, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown });
+    }
+    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown });
+    return games;
+  }
+
+  /** Only the phone that sent a report can make its mark again: the room itself cannot tell whose it is. */
+  private mark(token: string, quizId: string, question: string) {
+    return secretHash(`${token}:${quizId}:${question}`);
+  }
+
+  /** What to keep of the game that is over: enough to take its players' reports. */
+  private over(): After | null {
+    const { state, players } = this.game!;
+    if (!state.quizId || state.shown < 0 || !players.size) return this.after;
+    return { quizId: state.quizId, slides: state.slides, shown: state.shown, apart: this.game!.apart, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])) };
+  }
+
+  /** The same people play again, this quiz or another; what they saw in the last game can still be reported. */
+  private playAgain(now: number, other?: Played) {
+    this.after = this.over();
+    if (this.after) this.ctx.storage.kv.put("after", this.after);
+    this.game!.again(now, other);
+  }
+
+  private keepMarks(change: () => void) {
+    change();
+    this.ctx.storage.kv.put("fresh", [...this.fresh]);
+    this.ctx.storage.kv.put("reported", [...this.reported]);
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -127,7 +213,9 @@ export class GameRoom extends DurableObject<Env> {
 
   override async alarm() {
     const now = Date.now();
-    if (!this.game || now >= this.expires) return this.end();
+    if (!this.game) return this.erase();
+    // Online the room closes while people may still look at how it ended, and report a question.
+    if (now >= this.expires) return this.game.state.way === "online" ? this.end() : this.erase();
     const { expected } = this.game.state;
     const news = this.gather(now) || expected !== this.game.state.expected;
     if (this.game.deserted(this.here(), now)) this.game.finish(now);
@@ -212,7 +300,7 @@ export class GameRoom extends DurableObject<Env> {
         return this.changed(now);
       case "again":
         if (!(seat.host || this.leads(seat)) || game.state.phase !== "podium") return;
-        game.again(now);
+        this.playAgain(now);
         return this.changed(now);
     }
   }
@@ -245,6 +333,10 @@ export class GameRoom extends DurableObject<Env> {
     const game = this.game!;
     if (!game.remove(id)) return;
     this.ctx.storage.kv.delete("a:" + id);
+    if (this.after?.secrets[id]) {
+      delete this.after.secrets[id];
+      this.ctx.storage.kv.put("after", this.after);
+    }
     for (const [ws, s] of this.seats) if (s.id === id) this.drop(ws, CLOSED.removed, "removed");
     if (this.closeIfDone(now)) return;
     this.gather(now); // a lobby may have waited for them alone
@@ -389,11 +481,29 @@ export class GameRoom extends DurableObject<Env> {
     return this.ctx.storage.setAlarm(Math.min(due ?? Infinity, state.robotsAt || Infinity, state.goneAt || Infinity, this.expires));
   }
 
+  /** The host closed the game. Its names and scores go at once; for an hour more, its players may report a question. */
   private async end() {
+    const after = this.over();
+    const marks = [...this.reported];
+    const fresh = [...this.fresh];
+    await this.erase();
+    if (!after) return;
+    this.after = after;
+    this.reported = new Set(marks);
+    this.fresh = new Map(fresh);
+    this.ctx.storage.kv.put("fresh", fresh);
+    this.ctx.storage.kv.put("after", after);
+    this.ctx.storage.kv.put("reported", marks);
+    await this.ctx.storage.setAlarm(Date.now() + OVER_MS);
+  }
+
+  private async erase() {
     if (this.game) this.announce(false);
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
     this.seats.clear();
-    this.game = null;
+    this.game = this.after = null;
+    this.reported.clear();
+    this.fresh.clear();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }

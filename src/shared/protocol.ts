@@ -1,3 +1,4 @@
+import type { Question } from "./quiz";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -16,6 +17,7 @@ export interface Ranked { id: string; name: string; score: number; rank: number;
 export interface SlideView {
   type: "question" | "info";
   text: Text | null; // null: the question is read aloud
+  id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
   options?: Text[]; // from the moment the question opens
   correct?: number[]; // once it closed (the host's panel: always)
@@ -68,6 +70,19 @@ export interface View {
     leads: boolean; // with friends: may start the game, and another one
   };
 }
+
+/** A question a player may report: it is, or was, on their screen. */
+export interface Reportable {
+  id: string; // the question's own
+  number: number; // among the questions, from 1
+  text: Text | null; // null: it was read aloud
+  answer: Text[]; // the right ones; none while the question is still open
+  reference: Text;
+  sent: boolean; // this player has reported it
+}
+
+/** What players wrote about one question, for whoever looks after it. An empty answer counts further different ones. */
+export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game for their friends

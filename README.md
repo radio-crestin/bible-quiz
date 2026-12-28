@@ -9,6 +9,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. One scre
 - **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
+- **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine
@@ -17,7 +18,8 @@ bun install
 bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
 bun run check    # types
 bun run test     # with `bun run dev` running (another address: TEST_URL=…)
-bun run test:full # all of it, on a site it starts itself
+bun run test:full # all of it, on a site it starts itself, with its data in memory
+bun run test:full tests/live.test.ts # some of the tests, in the same way: a busy disk does not hold them up
 ```
 
 ## Put it online

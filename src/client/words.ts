@@ -110,6 +110,21 @@ const WORDS = {
   lost: ["Reconectare…", "Reconnecting…"],
   goneTitle: ["Jocul s-a încheiat", "This game is over"],
   goneBody: ["Mulțumim că ai jucat!", "Thanks for playing!"],
+  report: ["Raportează o greșeală", "Report a mistake"],
+  reportAfter: ["Raportează o întrebare greșită", "Report a wrong question"],
+  reportTitle: ["Ce este greșit?", "What is wrong?"],
+  reportYours: ["Care crezi că este răspunsul corect?", "What do you think the right answer is?"],
+  reportHint: ["Ajunge la cel care se ocupă de întrebări, fără numele tău. Punctele rămân cum sunt.", "It goes to whoever looks after the questions, without your name. The points stay as they are."],
+  reportThanks: ["Mulțumim, am trimis!", "Thank you, it's sent!"],
+  reportNext: ["Cel care se ocupă de întrebări va verifica și va corecta, dacă e cazul.", "Whoever looks after the questions will check it, and correct it if needed."],
+  reportKept: ["Ce ai scris e păstrat. Răspunde, apoi termină raportul.", "What you wrote is kept. Answer, then finish your report."],
+  reportResume: ["Termină raportul", "Finish your report"],
+  reportWhich: ["Care întrebare este greșită?", "Which question is wrong?"],
+  reportNone: ["Nu e nicio întrebare de raportat.", "There is no question to report."],
+  reportedAlready: ["Ai raportat-o", "You reported it"],
+  reportUnsent: ["Ai început să scrii", "You started writing"],
+  reportEnough: ["Ai raportat deja 10 întrebări din acest joc. Mulțumim!", "You have reported 10 questions of this game already. Thank you!"],
+  reportGone: ["Întrebarea nu mai poate fi raportată.", "This question can't be reported any more."],
   removedTitle: ["Ai fost scos din joc", "You were removed from the game"],
   removedBody: ["Poți intra din nou oricând.", "You can join again at any time."],
   elsewhereTitle: ["Joci în altă fereastră", "You're playing in another window"],
@@ -264,6 +279,20 @@ const WORDS = {
   edit: ["Modifică", "Edit"],
   copy: ["Fă o copie", "Make a copy"],
   remove2: ["Șterge", "Delete"],
+  reports: ["Întrebări raportate", "Reported questions"],
+  reportsHint: ["Jucătorii cred că răspunsul e altul. Verifică, apoi corectează întrebarea sau respinge raportul.", "Players think the answer is another one. Check, then correct the question or dismiss the report."],
+  inQuizzes: ["În:", "In:"],
+  answerNow: ["Răspunsul de acum", "The answer now"],
+  playersWrote: ["Jucătorii au scris", "Players wrote"],
+  dismiss: ["Respinge", "Dismiss"],
+  dismissed: ["Raportul a fost respins. Întrebarea rămâne cum era.", "The report is dismissed. The question stays as it was."],
+  correct: ["Corectează", "Correct it"],
+  correctTitle: ["Corectează întrebarea", "Correct the question"],
+  correctHint: ["Se schimbă în toate concursurile tale care o au. Punctele deja date rămân.", "It changes in all your quizzes that have it. Points already given stay."],
+  correctHintOwner: ["Se schimbă în toate concursurile tale și în copiile altora, dacă nu au modificat întrebarea. Punctele deja date rămân.", "It changes in all your quizzes, and in other people's copies where they left the question as it was. Points already given stay."],
+  correctSave: ["Salvează corectura", "Save the correction"],
+  bothRight: ["Ambele sunt corecte", "Both are right"],
+  staleReport: ["Întrebarea s-a schimbat între timp. Închide și uită-te din nou.", "The question has changed meanwhile. Close this and look again."],
   removeAsk: ["Ștergi definitiv concursul", "Permanently delete"],
   noQuizzes: ["Aici vor sta concursurile tale", "Your quizzes will be here"],
   noQuizzesHint: ["Începe unul nou, importă un fișier sau copiază unul gata făcut.", "Start a new one, import a file, or copy a ready one."],
@@ -396,6 +425,16 @@ export const day = (at: number) => new Date(at).toLocaleDateString(lang.value ==
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
+export const timesWritten = (n: number) => (lang.value === "ro" ? `scris de ${n} ori` : `written ${n} times`);
+export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată ${n === 1 ? "într-un concurs" : `în ${counted(n, "quiz")}`}.` : `The question is corrected in ${counted(n, "quiz")}.`);
+/** Beyond what is kept for a question: src/worker/reports.ts. */
+export const andMore = (n: number) => (lang.value === "ro" ? `și încă ${num(n)}, prea multe ca să fie păstrate` : `and ${num(n)} more, too many to keep`);
+const LANGUAGES = { ro: ["română", "Romanian"], en: ["engleză", "English"] } as const;
+export const languageName = (of: Lang) => LANGUAGES[of][lang.value === "ro" ? 0 : 1];
+export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `În ${languageName(of)} nu ai schimbat nimic: răspunsul corect este tot „${right}”.` : `You changed nothing in ${languageName(of)}: the right answer there is still “${right}”.`);
+export const noLonger = (answer: string) => (lang.value === "ro" ? `„${answer}” nu mai este răspuns corect.` : `“${answer}” is no longer a right answer.`);
+export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
+export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
 export const everyFew = (n: number) => `${lang.value === "ro" ? "La fiecare" : "Every"} ${counted(n, "question")}`;
