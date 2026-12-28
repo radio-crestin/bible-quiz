@@ -1,7 +1,7 @@
 :root {
   --v8: #2b1373; --v7: #3a1a93; --v6: #4925ac; --v5: #6a45d6; --lilac: #cfc2f5; --mist: #ece6fb;
   --ink: #1c1433; --soft: #5f5876; --line: #dcd7e8; --page: #f4f2f9; --field: #8d86a3;
-  --red: #d9213d; --blue: #1668dc; --yellow: #ffc21a; --green: #1f8b36; --gold: #ffc21a; /* in a game the first four mean only the answers */
+  --red: #d9213d; --blue: #1668dc; --yellow: #ffc21a; --green: #1d8432; --gold: #ffc21a; /* in a game the first four mean only the answers */
   --good: #17722b; --good-d: #0f5a20; --bad: #8e1b3a; --bad-d: #6d102a; --danger: #b3132f;
   --out: cubic-bezier(.2, .8, .3, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
   --text: var(--ink); --night: var(--v8); --sapphire: var(--v6); --sapphire-d: var(--v8); --emerald: var(--good); --emerald-d: var(--good-d); --ruby: var(--danger); --paper: #fff; /* names that panel.css and online.css still use */
