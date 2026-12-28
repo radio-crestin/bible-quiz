@@ -43,6 +43,7 @@ export interface State extends Played {
   movesAt: number; // when it moves on by itself, or 0
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
+  goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
 }
 
 export interface Player {
@@ -144,7 +145,9 @@ export class Game {
     // The others, all together, hold them up for so long at most, however often somebody comes and goes.
     s.robotsAt = alone ? Math.min(Math.max(choosing + CHOOSE_MS, ...people.map(until)), until(waiting[0]!) + INVITED_MS) : 0;
     const come = alone && now >= s.robotsAt;
-    s.expected = alone && !come && (people.length > waiting.length || choosing > 0);
+    const away = alone && !come ? people.filter((p) => !here.has(p.id)) : [];
+    s.expected = away.length > 0 || (alone && !come && choosing > 0);
+    s.goneAt = away.length && Math.min(...away.map(until)) + 1;
     if (come) {
       s.robotsAt = 0;
       for (const robot of someRobots()) this.seat({ ...robot, came: now, hidden: false, ready: true });
@@ -363,8 +366,8 @@ export class Game {
   }
 
   private go(phase: Phase, now: number) {
-    this.state.phase = phase;
-    this.state.since = now;
+    // What a lobby waits for ends with it: a time left behind in the past would wake the room again and again.
+    Object.assign(this.state, { phase, since: now, robotsAt: 0, goneAt: 0, expected: false });
     this.time(now);
   }
 

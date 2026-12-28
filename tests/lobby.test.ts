@@ -50,8 +50,12 @@ const says = async (room: Kept, phone: Phone, message: ToServer) => {
 /** Time goes on: a room whose alarm is due wakes up, one that has none never does. */
 const pass = async (room: Kept, ms: number) => {
   const until = Date.now() + ms;
+  let last = 0, same = 0;
   while (room.alarm !== null && room.alarm <= until) {
     setSystemTime(Math.max(room.alarm, Date.now()));
+    same = Date.now() - last > 1 ? 0 : same + 1;
+    if (same > 3) throw new Error("the room wakes itself without end");
+    last = Date.now();
     room.alarm = null;
     await wakes(room).alarm();
     await Promise.all(room.told);
@@ -148,6 +152,21 @@ test("somebody alone gets robots after 50 seconds, and plays with them to the po
   expect(room.kv.size).toBe(0);
 });
 
+test("whoever does not wait for them plays alone: no robot comes later, and the room rests in between", async () => {
+  for (const leaves of [false, true]) {
+    const room = await comes("Noah"), [noah] = room.sockets as [Phone];
+    await pass(room, 5000);
+    if (leaves) await comes("Boaz"), await drops(room, room.sockets[1]!);
+    await says(room, noah, { t: "ready" });
+    await pass(room, 200_000);
+    expect(noah.views.at(-1)!.phase).toBe("podium");
+    expect(JSON.stringify(noah.views)).not.toContain("Robot ");
+    await pass(room, 600_000);
+    expect(room.kv.size).toBe(0);
+    clean();
+  }
+});
+
 test("two people get no robots, however late the second one came; one left alone after that long gets them at once", async () => {
   for (const late of [1000, 49_000]) {
     const room = await comes("Ruth");
@@ -217,6 +236,22 @@ test("robots stay out while the other person drops for a moment, and come once t
     if (back) expect(ruth.views.at(-1)).toMatchObject({ expected: false, robotsAt: 0, movesAt: Date.now() + 29_999 });
     clean();
   }
+});
+
+test("somebody who is gone for good is on the way no longer than their place is kept", async () => {
+  const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
+  await pass(room, 5000);
+  await comes("Boaz");
+  await pass(room, 1000);
+  await drops(room, room.sockets[1]!);
+  const now = () => ruth.views.at(-1)!;
+  expect([now().expected, now().robotsAt]).toEqual([true, START + 50_000]);
+  await pass(room, 10_000);
+  expect(now().expected).toBe(true);
+  await pass(room, 1);
+  expect([now().expected, now().robotsAt]).toEqual([false, START + 50_000]);
+  await pass(room, 34_000);
+  expect(now().names!.some(isRobot)).toBe(true);
 });
 
 test("robots stay out while somebody chooses a name, unless they never do", async () => {

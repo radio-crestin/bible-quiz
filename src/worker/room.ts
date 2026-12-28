@@ -128,9 +128,10 @@ export class GameRoom extends DurableObject<Env> {
   override async alarm() {
     const now = Date.now();
     if (!this.game || now >= this.expires) return this.end();
-    const robots = this.gather(now);
+    const { expected } = this.game.state;
+    const news = this.gather(now) || expected !== this.game.state.expected;
     if (this.game.deserted(this.here(), now)) this.game.finish(now);
-    else if (!this.game.tick(now) && !robots) return this.announce(), this.schedule();
+    else if (!this.game.tick(now) && !news) return this.announce(), this.schedule();
     if (this.game.state.phase === "podium") await this.keep(now);
     this.changed(now);
   }
@@ -382,10 +383,10 @@ export class GameRoom extends DurableObject<Env> {
     return since + (phase !== "podium" ? IDLE_MS : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
-  /** An online lobby with somebody in it always wakes in the end, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
+  /** An online lobby with somebody in it always wakes in the end, for its start, for robots, or once whoever left it is not expected any more. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
   private schedule() {
     const { due, state } = this.game!;
-    return this.ctx.storage.setAlarm(Math.min(due ?? Infinity, state.robotsAt || Infinity, this.expires));
+    return this.ctx.storage.setAlarm(Math.min(due ?? Infinity, state.robotsAt || Infinity, state.goneAt || Infinity, this.expires));
   }
 
   private async end() {
