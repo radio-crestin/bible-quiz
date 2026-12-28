@@ -288,8 +288,9 @@ export class Game {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team };
     }
-    // While a question is on, who is in which team is not on show, and need not be sent again with each answer.
-    if (s.teams) view.teams = standings(this.order(), s.teams, s.left, s.phase !== "ready" && s.phase !== "open");
+    // Who is in which team is told while they gather, with the leaderboard (on phones apart that comes with the answer), and at the end.
+    const named = s.phase === "lobby" || s.phase === "board" || s.phase === "podium" || (s.phase === "reveal" && this.apart && this.ranks);
+    if (s.teams) view.teams = standings(this.order(), s.teams, s.left, named);
     return view;
   }
 

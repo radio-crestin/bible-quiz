@@ -154,7 +154,7 @@ function Countdown({ until }: { until: number }) {
   return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
 }
 
-function Steps({ view, code, onAuto, onEvery, onTeams }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every: number | undefined) => void; onTeams: (teams: number) => void }) {
+function Steps({ view, code, onAuto, onEvery, onTeams }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; onTeams: (teams: number) => void }) {
   return (
     <ol class="steps">
       <li class={`card ${view.screens ? "done" : ""}`}>

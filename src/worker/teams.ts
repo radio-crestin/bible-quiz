@@ -31,7 +31,7 @@ export function placeFor(players: Iterable<Player>, teams: number, free: number[
 export function standings(order: Player[], teams: number, left: number[] = [], members = false): Team[] {
   const all = Array.from({ length: teams }, (_, n) => {
     const of = order.filter((p) => p.team === n);
-    const gained = of.reduce((sum, p) => sum + (p.result?.points ?? 0), 0);
+    const gained = of.reduce((sum, p) => sum + p.score - (p.from ?? 0), 0);
     const score = of.reduce((sum, p) => sum + p.score, left[n] ?? 0);
     return { n, size: of.length, score, gained, members: members ? of.slice(0, MEMBERS).map(({ id, name, score }) => ({ id, name, score })) : undefined };
   });

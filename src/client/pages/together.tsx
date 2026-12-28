@@ -6,8 +6,8 @@ import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
-import { TeamChoice, TeamList, TeamPeople, teamEnd } from "../teams";
 import { Icon, LeaderboardEvery, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { TeamChoice, TeamList, TeamPeople, TeamStanding, teamEnd } from "../teams";
 import { behind, counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
@@ -144,7 +144,7 @@ export function Reveal({ view, me }: Props) {
         <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {view.top ? (view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />) : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
+      {view.teams ? <TeamStanding view={view} me={me} /> : view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
       <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
     </main>
   );
