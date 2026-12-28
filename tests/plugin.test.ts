@@ -5,7 +5,7 @@ import { SITE } from "./support";
 
 const json = (path: string) => Bun.file(path).json() as Promise<any>;
 const [chatgpt, claude, forChatgpt, forClaude, registry] = await Promise.all(["plugin/plugin.json", "plugin/.claude-plugin/plugin.json", "plugin/mcp.json", "plugin/.mcp.json", "server.json"].map(json));
-const HOME = "https://concurs.radiocrestin.ro";
+const HOME = "https://concurs.versete-biblice.ro";
 const openai = chatgpt.extensions["com.openai"];
 
 // developers.openai.com/plugins/deploy/submission-errors, "Final directory submission", read on 2026-12-28.

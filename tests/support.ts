@@ -2,6 +2,8 @@ import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protoc
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
+/** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
+export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
 /** Someone at a browser: their cookies, and the site's own origin on every request. */
 export class Person {
@@ -55,8 +57,8 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">): Promise<Seat> {
-    const ws = new WebSocket(`${SITE.replace("http", "ws")}/api/games/${code}/ws`);
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE): Promise<Seat> {
+    const ws = new WebSocket(`${site.replace("http", "ws")}/api/games/${code}/ws`);
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });

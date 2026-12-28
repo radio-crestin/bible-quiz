@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "bible-quiz": { "type": "http", "url": "https://concurs.radiocrestin.ro/mcp" }
+    "bible-quiz": { "type": "http", "url": "https://concurs.versete-biblice.ro/mcp" }
   }
 }

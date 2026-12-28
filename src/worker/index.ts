@@ -22,6 +22,9 @@ const app = new Hono<App>();
 const CODE = "/api/games/:code{[0-9]{6}}";
 
 const originOf = (c: Context<App>) => new URL(c.req.url).origin;
+const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVED_FROM;
+/** Where the site's pages are, for a link that someone keeps. */
+const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf(c));
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
@@ -133,7 +136,7 @@ app.post("/api/tools/:name", async (c) => {
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
   if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
-  return c.json(await tool.run(await quizzesFor(c), input.data, originOf(c)));
+  return c.json(await tool.run(await quizzesFor(c), input.data, homeOf(c)));
 });
 
 app.all("/mcp", (c) => {
@@ -143,15 +146,15 @@ app.all("/mcp", (c) => {
     authFor(env, origin),
     async (request, claims) => {
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
-      return createMcpHandler(() => mcpServer(quizzes, origin)).fetch(request);
+      return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
     },
     { resource: `${origin}/mcp` },
   )(c.req.raw);
 });
 
-function mcpServer(quizzes: Quizzes, origin: string) {
+function mcpServer(quizzes: Quizzes, home: string) {
   const server = new McpServer(
-    { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${origin}/assistants`, icons: [{ src: `${origin}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
+    { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${home}/assistants`, icons: [{ src: `${home}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
     { instructions: GUIDE },
   );
   for (const tool of TOOLS)
@@ -161,7 +164,7 @@ function mcpServer(quizzes: Quizzes, origin: string) {
       { title: tool.title, description: tool.description, inputSchema: tool.input, annotations: { readOnlyHint: Boolean(tool.readOnly), destructiveHint: Boolean(tool.destructive), openWorldHint: false } },
       async (input) => {
         try {
-          return { content: [{ type: "text", text: JSON.stringify(await tool.run(quizzes, input, origin)) }] };
+          return { content: [{ type: "text", text: JSON.stringify(await tool.run(quizzes, input, home)) }] };
         } catch (error) {
           return { isError: true, content: [{ type: "text", text: whyNot(error) }] };
         }
@@ -201,6 +204,10 @@ app.get("*", async (c) => {
   if (file.ok && c.req.path.endsWith(".mp4")) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
+  // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.
+  // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
+  const { pathname, search, searchParams } = new URL(c.req.url);
+  if (isOldAddress(c) && !(/^\/(login|consent)$/.test(pathname) && searchParams.has("client_id"))) return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
   const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
   if (!isPaper(c.req.path)) return drawn.transform(page);

@@ -26,6 +26,9 @@
     // Whoever puts the site online: the privacy page names them, and where to write to them.
     "CONTROLLER": "Radio Creștin",
     "CONTACT": "contact@radiocrestin.ro",
+    // The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty.
+    "MOVED_FROM": "concurs.radiocrestin.ro",
+    "MOVED_TO": "https://concurs.versete-biblice.ro",
     // Shown at /.well-known/, for the directories that list the site: these prove that its address is ours, and are no secret.
     // ChatGPT's page gives the first one when the plugin is sent in. The second is the open half of the key that publishes server.json.
     "OPENAI_CHALLENGE": "",

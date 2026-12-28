@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bible-quiz",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room.",
-  "author": { "name": "Radio Creștin", "email": "contact@radiocrestin.ro", "url": "https://concurs.radiocrestin.ro" },
-  "homepage": "https://concurs.radiocrestin.ro/assistants",
+  "author": { "name": "Radio Creștin", "email": "contact@radiocrestin.ro", "url": "https://concurs.versete-biblice.ro" },
+  "homepage": "https://concurs.versete-biblice.ro/assistants",
   "license": "MIT",
   "keywords": ["bible", "quiz", "romanian", "church", "game"],
   "extensions": {
@@ -12,14 +12,14 @@
       "interface": {
         "displayName": "Bible Quiz",
         "shortDescription": "Live Bible quizzes for a room",
-        "longDescription": "Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone.\n\nSay the theme, who it is for and how many questions you want. The plugin writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.radiocrestin.ro. It gives you the link, and there you press Start.\n\nIt can also list the public quizzes, read your own, add questions, change a quiz and delete one that you no longer want. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or your password.\n\nCheck the questions and the verses before you play: an assistant can make mistakes.",
+        "longDescription": "Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone.\n\nSay the theme, who it is for and how many questions you want. The plugin writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.versete-biblice.ro. It gives you the link, and there you press Start.\n\nIt can also list the public quizzes, read your own, add questions, change a quiz and delete one that you no longer want. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or your password.\n\nCheck the questions and the verses before you play: an assistant can make mistakes.",
         "developerName": "Radio Creștin",
         "category": "Education & Research",
         "capabilities": ["Make a Bible quiz in Romanian and English", "Read and change your quizzes", "Find public Bible quizzes"],
-        "websiteURL": "https://concurs.radiocrestin.ro/",
-        "supportURL": "https://concurs.radiocrestin.ro/assistants",
-        "privacyPolicyURL": "https://concurs.radiocrestin.ro/privacy",
-        "termsOfServiceURL": "https://concurs.radiocrestin.ro/terms",
+        "websiteURL": "https://concurs.versete-biblice.ro/",
+        "supportURL": "https://concurs.versete-biblice.ro/assistants",
+        "privacyPolicyURL": "https://concurs.versete-biblice.ro/privacy",
+        "termsOfServiceURL": "https://concurs.versete-biblice.ro/terms",
         "defaultPrompt": [
           "Make a Bible quiz of 10 questions about Moses, for children.",
           "Which public Bible quizzes are there?",
@@ -43,7 +43,7 @@
               "description": "Makes a new quiz",
               "prompt": "Make a Bible quiz of 3 easy questions about Noah's ark, in Romanian and English, and save it.",
               "tools_triggered": "create_quiz",
-              "expected_behavior": "Saves one private quiz with 3 questions. Each has a Romanian and an English text, 2 to 4 options with a right one, and a Bible verse. The answer gives the quiz's link at concurs.radiocrestin.ro/panel/."
+              "expected_behavior": "Saves one private quiz with 3 questions. Each has a Romanian and an English text, 2 to 4 options with a right one, and a Bible verse. The answer gives the quiz's link at concurs.versete-biblice.ro/panel/."
             },
             {
               "description": "Reads one of the person's quizzes (after the case before)",
@@ -82,7 +82,7 @@
             }
           ]
         },
-        "demo_recording_url": "https://concurs.radiocrestin.ro/plugin-demo.mp4",
+        "demo_recording_url": "https://concurs.versete-biblice.ro/plugin-demo.mp4",
         "commerce": false
       },
       "publication": {
@@ -90,7 +90,7 @@
         "translations": {
           "ro-RO": {
             "subtitle": "Concursuri biblice în direct",
-            "description": "Concurs Biblic este un joc în direct: întrebările apar pe ecranul mare, iar fiecare răspunde de pe telefon.\n\nSpui tema, pentru cine este și câte întrebări vrei. Pluginul scrie concursul în română și în engleză, cu răspunsurile corecte și versetele lor, și îl salvează în contul tău de pe concurs.radiocrestin.ro. Primești linkul, iar acolo apeși Pornește.\n\nPoate și să caute concursurile publice, să le citească pe ale tale, să adauge întrebări, să schimbe un concurs sau să îl șteargă pe cel de care nu mai ai nevoie. Lucrează doar la concursurile tale, după ce intri în cont și îi dai voie, și nu îți vede niciodată emailul sau parola.\n\nVerifică întrebările și versetele înainte de joc: un asistent poate greși."
+            "description": "Concurs Biblic este un joc în direct: întrebările apar pe ecranul mare, iar fiecare răspunde de pe telefon.\n\nSpui tema, pentru cine este și câte întrebări vrei. Pluginul scrie concursul în română și în engleză, cu răspunsurile corecte și versetele lor, și îl salvează în contul tău de pe concurs.versete-biblice.ro. Primești linkul, iar acolo apeși Pornește.\n\nPoate și să caute concursurile publice, să le citească pe ale tale, să adauge întrebări, să schimbe un concurs sau să îl șteargă pe cel de care nu mai ai nevoie. Lucrează doar la concursurile tale, după ce intri în cont și îi dai voie, și nu îți vede niciodată emailul sau parola.\n\nVerifică întrebările și versetele înainte de joc: un asistent poate greși."
           }
         }
       }
