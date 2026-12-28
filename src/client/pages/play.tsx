@@ -9,8 +9,8 @@ import { type Live, useAwake, useLeft, useLive } from "../live";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
-import { End, Entry, Lobby, NextLobby, Reveal } from "./together";
-import { behind, counted, lang, num, place, streak, t, worth } from "../words";
+import { End, Entry, Lobby, NextLobby, Reveal, Standing } from "./together";
+import { counted, lang, num, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
 
@@ -174,7 +174,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== 0 && (me.score > 0 || result.behind) && <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {slide?.points !== 0 && <Standing me={me} result={result} />}
     </main>
   );
 }

@@ -10,7 +10,7 @@ import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
-import { Back, Dialog, Icon, LanguageButton, Loading, Notice, Switch, TopBar } from "../ui";
+import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
@@ -399,6 +399,7 @@ function Field({ of, lg, max, hint, label, lines, fresh, onChange }: { of: Text;
 
 function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; change: (q: Quiz) => void; fresh: boolean; children?: ComponentChildren }) {
   const source = quiz.source ?? { name: "", url: "" };
+  const questions = quiz.slides.filter((s) => s.type === "question").length;
   const [badUrl, setBadUrl] = useState(false);
   const setSource = (part: Partial<typeof source>) => {
     const { source: _, ...rest } = quiz;
@@ -419,8 +420,9 @@ function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; ch
       <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" aria-invalid={badUrl} aria-describedby="bad-url" onChange={(e) => setUrl(e.currentTarget.value.trim())} /></label>
       <p id="bad-url" class="error" role="alert">{badUrl && t.badUrl}</p>
       <Switch on={quiz.autoAdvance} title={t.auto} hint={t.autoHint} onChange={(autoAdvance) => change({ ...quiz, autoAdvance })} />
+      <LeaderboardEvery every={quiz.leaderboardEvery} questions={questions} onChange={(leaderboardEvery) => change({ ...quiz, leaderboardEvery })} />
       <Switch on={quiz.icons ?? false} title={t.icons} hint={t.iconsHint} onChange={(on) => change({ ...quiz, icons: on || undefined })} />
-      <p class="fine">{counted(quiz.slides.filter((s) => s.type === "question").length, "question")}</p>
+      <p class="fine">{counted(questions, "question")}</p>
       {children}
     </div>
   );
