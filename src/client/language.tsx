@@ -42,7 +42,7 @@ function LanguageWindow({ onClose }: { onClose: () => void }) {
         <label class="find-box">
           <Icon name="search" />
           <input
-            ref={field} type="search" value={typed} placeholder={t.languageSearch} maxLength={40} autoComplete="off" autoCapitalize="off" spellcheck={false} enterKeyHint="done"
+            ref={field} type="text" value={typed} placeholder={t.languageSearch} maxLength={40} autoComplete="off" autoCapitalize="off" spellcheck={false} enterKeyHint="done"
             role="combobox" aria-label={t.languageSearch} aria-expanded="true" aria-autocomplete="list" aria-controls="languages" aria-activedescendant={some[at] ? `language-${some[at].id}` : undefined}
             onInput={(e) => type(e.currentTarget.value)} onKeyDown={press}
           />
