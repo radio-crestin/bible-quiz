@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { readingMs, secondsFor } from "../shared/reading";
-import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
+import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
 import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
@@ -48,7 +48,7 @@ export interface State extends Played {
   closesAt: number;
   since: number;
   shown: number; // the last slide whose right answer everyone saw, -1 for none
-  held: boolean; // a game that moves by itself waits, until the host lets it go on
+  held: boolean; // a game that moves by itself waits, until the host lets it go on, or whoever paused it to read
   movesAt: number; // when it moves on by itself, or 0
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
@@ -217,15 +217,16 @@ export class Game {
   /** Alone, the game stops when its player goes away: a question is asked anew when they are back, and an answer has its whole moment again. */
   pause() {
     const { phase } = this.state;
-    if (!this.alone || phase === "lobby" || phase === "podium") return;
-    Object.assign(this.state, { movesAt: 0, held: true }, (phase === "ready" || phase === "open") && { phase: "ready", opensAt: 0, closesAt: 0 });
+    if (!this.alone) return;
+    if (phase !== "ready" && phase !== "open") this.state.movesAt = 0; // what they were reading waits for them
+    else Object.assign(this.state, { phase: "ready", opensAt: 0, closesAt: 0, movesAt: 0, held: true });
   }
 
   resume(now: number) {
-    if (!this.alone || !this.state.held) return;
-    this.state.held = false;
-    if (this.state.phase === "ready") this.show(this.state.index, now);
-    else this.time(now);
+    const { phase, held } = this.state;
+    if (!this.alone) return;
+    if (phase === "ready" && held) this.show(this.state.index, now);
+    else if (phase !== "ready" && phase !== "open" && !this.state.movesAt) this.time(now);
   }
 
   /**
@@ -382,6 +383,7 @@ export class Game {
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
       view.movesAt = s.movesAt;
+      if (!this.led) view.held = s.held;
       view.boardNext = s.phase === "reveal" && this.ranks && this.boards;
       if (s.way === "online") view.quizId = s.quizId; // a friend's quiz may be theirs alone
       const inLobby = s.phase === "lobby";
@@ -502,6 +504,7 @@ export class Game {
   }
 
   private go(phase: Phase, now: number) {
+    if (!this.led) this.state.held = false; // a pause there is for what is on now
     // What a lobby waits for ends with it: a time left behind in the past would wake the room again and again.
     Object.assign(this.state, { phase, since: now, robotsAt: 0, goneAt: 0, expected: false });
     this.time(now);
@@ -509,6 +512,7 @@ export class Game {
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
   setAuto(on: boolean, now: number) {
+    if (!this.led) return this.setHeld(!on, now);
     const { phase, opensAt } = this.state, slide = this.slide;
     const between = phase === "lobby" || phase === "podium";
     if (on || between) this.state.auto = on;
@@ -518,13 +522,26 @@ export class Game {
     this.time(now);
   }
 
+  /** What is on now is there to be read: whoever paused it goes on at once when they are done. */
+  private get reads(): boolean {
+    return ["reveal", "board", "info"].includes(this.state.phase);
+  }
+
+  /** With no host, a pause to read what is on now: the answer, the leaderboard or a slide. When it ends the game goes on at once, as they have read it; the phones only show the leaderboard first, where it is time for it. Online nobody stops the others. */
+  private setHeld(held: boolean, now: number) {
+    const { phase, way } = this.state;
+    if (way === "online" || held === this.state.held || !this.reads) return;
+    this.state.held = held;
+    this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards && !this.alone ? BOARD_AFTER_MS : 0);
+  }
+
   /** After how many questions the leaderboard is shown, chosen in the lobby. Not a number: as often as usual. */
   setLeaderboard(every: number | undefined) {
     this.state.leaderboardEvery = every;
   }
 
   private get moves() {
-    return !this.led || (this.state.auto && !this.state.held);
+    return !this.state.held && (this.state.auto || !this.led);
   }
 
   private time(now: number) {

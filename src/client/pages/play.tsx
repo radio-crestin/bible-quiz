@@ -55,6 +55,13 @@ export function Play({ code }: { code: string }) {
   const held = useHeld(view ?? { phase: "lobby", since: 0 });
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined } } : view, link === "gone");
+  // Alone nobody else waits, so the game waits for whoever writes a report, or is asked whether to leave, with the answer in front of them.
+  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving), holds = useRef(false);
+  useEffect(() => {
+    if (busy ? view.held : !holds.current) return; // paused already, and not by a window
+    holds.current = busy;
+    game.say({ t: "auto", on: !busy });
+  }, [busy]);
   const never = missing && !view && !reports.some;
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;

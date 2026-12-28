@@ -62,6 +62,7 @@ export interface View {
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
+  held?: boolean; // among friends and alone: somebody paused it, to read
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
@@ -108,7 +109,7 @@ export type ToServer =
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again

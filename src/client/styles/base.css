@@ -133,7 +133,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: var(--gutter, auto); }
 dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
 dialog::backdrop { background: #1c1433b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
 .dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
@@ -235,7 +235,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 /* Saying that a question is wrong: a quiet button on the stage, then one small window. */
 .reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; } .play-corner .btn { min-height: 40px; }
 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; }
-.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time i { background: var(--v6); color: #fff; }
+.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time { height: 14px; margin-block: 8px; } :is(.report, .report-done) .time i, :is(.report, .report-done) .time i > b { background: var(--v6); color: #fff; } :is(.report, .report-done) .time i > b { width: 34px; height: 34px; margin: -17px; font-size: 1rem; box-shadow: none; }
 .report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--page); } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; } .report-now small { color: var(--soft); }
 .report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .sent-well { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--good); color: #fff; font-size: 2rem; }
 .report-list { display: grid; gap: 8px; margin-top: 14px; } .report-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 8px; background: var(--page); color: var(--ink); text-align: left; line-height: 1.2; } .report-list button:hover:not(:disabled) { background: var(--mist); }

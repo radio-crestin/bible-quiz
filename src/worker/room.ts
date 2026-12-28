@@ -290,8 +290,9 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
       case "auto":
-        if (!seat.host || typeof m.on !== "boolean") return;
+        if (!(seat.host || this.leads(seat)) || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
+        game.tick(now);
         return this.changed(now);
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away
         if (seat.host && game.setTeams(m.teams)) this.changed(now);
@@ -499,7 +500,7 @@ export class GameRoom extends DurableObject<Env> {
   private crowd(now: number) {
     const game = this.game!;
     const inLobby = game.state.phase === "lobby";
-    const together = inLobby || (!game.led && game.state.phase === "podium"); // another one may lead now
+    const together = inLobby || (!game.led && (game.state.phase === "podium" || game.state.held)); // another one may lead now, or end the pause
     if (game.state.way === "online" && game.state.phase === "lobby") {
       this.gather(now);
       if (game.tick(now)) return this.changed(now);

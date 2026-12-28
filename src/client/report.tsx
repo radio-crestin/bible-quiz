@@ -68,6 +68,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   // What was written in the game before this one, and not sent, is still there too.
   const all = list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
+    /** Whether somebody is writing now. */
+    open: about !== null && !late,
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
     /** While a question is on the screen: small, under everything else, and always in the same place. */

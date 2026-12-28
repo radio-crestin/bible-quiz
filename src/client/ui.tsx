@@ -140,6 +140,9 @@ export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    // The page behind keeps the place of its scrollbar, where it has one.
+    const root = document.documentElement;
+    root.style.setProperty("--gutter", innerWidth > root.clientWidth ? "stable" : "auto");
     box.current?.showModal();
     return hold(() => box.current?.close());
   }, []);
