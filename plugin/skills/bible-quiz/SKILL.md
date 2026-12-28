@@ -51,6 +51,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 }
 ```
 - `autoAdvance: false`: the host presses for each step. Left out or `true`, the game goes from Start to the podium by itself, and the host can pause it.
+- `icons: true`: each option also carries a small icon, for people who can't tell its colour. Leave it out unless they ask for it.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `seconds`: 5 to 240. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.

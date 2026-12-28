@@ -54,6 +54,7 @@ const noteWords = ({ why, what }: Note): string =>
     correct: () => say(`„${what}” nu este una dintre variante. Alege răspunsul corect după import.`, `“${what}” doesn't match any of its options. Mark the right answer after the import.`),
     cut: () => say(`textul din „${what}” era prea lung, așa că l-am scurtat.`, `the text in “${what}” was too long, so we cut it short.`),
     auto: () => say(`la „Jocul merge singur” se scrie da sau nu, nu „${what}”. Am lăsat da.`, `“The game moves on by itself” takes yes or no, not “${what}”. We left it at yes.`),
+    icons: () => say(`la „Iconițe pe variante” se scrie da sau nu, nu „${what}”. Am lăsat nu.`, `“Icons on the options” takes yes or no, not “${what}”. We left it at no.`),
     link: () => say(`„${what}” nu este o adresă de internet completă, așa că nu am importat-o.`, `“${what}” isn't a full web address, so we left it out.`),
     which: () => say(`am luat „${what}” drept locul variantei în listă. Verifică răspunsul corect.`, `we took “${what}” as the option's place in the list. Check the right answer.`),
   })[why]();

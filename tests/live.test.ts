@@ -289,13 +289,15 @@ describe.concurrent("a live game", () => {
   }, 20_000);
 
   test("another quiz, once one is over, keeps everyone in the room", async () => {
-    const { code, token } = await game(ana);
+    const { code, token } = await game(ana, { ...quiz, icons: true });
     const [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.player(code)]);
     const other = { ...quiz, title: t("Altul", "Another"), slides: [quiz.slides[1], { ...quiz.slides[0], text: t("Cine a fost Rut?", "Who was Ruth?") }] };
     const { id } = (await ana.send("POST", "/api/quizzes", other)).body;
     const change = async (person: Person, quizId: string, key = token) => (await person.send("PUT", `/api/games/${code}/quiz`, { quizId, token: key })).status;
     host.next();
     await phone.phase("open", 0);
+    const icons = () => [host, screen, phone].map((s) => Boolean(s.view!.icons));
+    expect(icons()).toEqual([true, true, true]); // as this quiz asks
     expect(await change(ana, id)).toBe(409); // not in the middle of a game
     host.say({ t: "end" });
     await phone.phase("podium");
@@ -304,6 +306,7 @@ describe.concurrent("a live game", () => {
     expect(phone.view!.phase).toBe("podium");
     expect(await change(ana, id)).toBe(204);
     await Promise.all([host, screen, phone].map((s) => s.phase("lobby")));
+    expect(icons()).toEqual([false, false, false]); // no quiz has them by itself
     expect(phone.view).toMatchObject({ title: other.title, players: 1, total: 2, questions: 1, me: { name: phone.name, score: 0 } });
     host.next();
     await together("info", 0, host, phone);

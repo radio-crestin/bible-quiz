@@ -42,6 +42,7 @@ export interface View {
   players: number;
   answered: number;
   slide: SlideView | null;
+  icons?: boolean; // each option carries its icon
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
