@@ -1,7 +1,7 @@
 {
   "name": "bible-quiz",
   "displayName": "Bible Quiz",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room at concurs.radiocrestin.ro",
   "author": { "name": "Radio Creștin", "url": "https://concurs.radiocrestin.ro" },
   "homepage": "https://concurs.radiocrestin.ro/assistants",

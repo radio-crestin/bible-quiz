@@ -8,7 +8,7 @@ Make live Bible quizzes by asking for them, in Romanian and English. Say the the
 - "Show me my quizzes, and tell me which verses are missing."
 
 ## What it connects to
-Only the MCP server of Bible Quiz, `https://concurs.radiocrestin.ro/mcp`. The first time, that site opens: you sign in there, or make a free account, and press **Allow**. From then on the assistant can read the public quizzes, and list, read, make, change and delete **your own** quizzes. It sends the server only the quizzes it works on. It doesn't see your email or password, and it runs nothing on your computer.
+Only the MCP server of Bible Quiz, `https://concurs.radiocrestin.ro/mcp`. The first time, that site opens: you sign in there, or make an account, and press **Allow**. From then on the assistant can read the public quizzes, and list, read, make, change and delete **your own** quizzes. It sends the server only the quizzes it works on. It doesn't see your email or password, and it runs nothing on your computer.
 
 You can disconnect it at any time in your assistant's settings.
 

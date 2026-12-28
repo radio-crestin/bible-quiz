@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { quizSchema } from "../src/shared/quiz";
-import { TOOLS } from "../src/worker/tools";
+import { GUIDE, TOOLS } from "../src/worker/tools";
 import { SITE } from "./support";
 
 const json = (path: string) => Bun.file(path).json() as Promise<any>;
@@ -29,6 +29,13 @@ describe("the ChatGPT plugin", () => {
       const head = new DataView(await Bun.file(`plugin/${icon}`).arrayBuffer());
       expect([head.getUint32(16), head.getUint32(20)]).toEqual([512, 512]);
     }
+  });
+
+  test("says nothing about prices or other products, which the directory refuses", async () => {
+    const files = ["plugin/plugin.json", "plugin/README.md", "plugin/skills/bible-quiz/SKILL.md", "plugin/.claude-plugin/plugin.json", "server.json"];
+    const texts = [...(await Promise.all(files.map(async (path) => [path, await Bun.file(path).text()]))), ["the tools", JSON.stringify(TOOLS)], ["the guide", GUIDE]];
+    const refused = /\b(free|prices?|pricing|paid|subscri\w+|trials?|discounts?|gratuit\w*|gratis|kahoot)\b/gi;
+    expect(texts.flatMap(([where, text]) => (text!.match(refused) ?? []).map((word) => `${where}: ${word}`))).toEqual([]);
   });
 
   test("gives the reviewers five things that work and three that must not, with tools that exist", () => {

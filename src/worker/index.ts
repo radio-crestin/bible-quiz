@@ -11,6 +11,7 @@ import { everythingAbout, rename } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { newSecret, secretHash } from "./room";
 import { GUIDE, TOOLS, whyNot } from "./tools";
+import { version } from "../../server.json";
 
 export { GameRoom } from "./room";
 export { Vault } from "./vault";
@@ -148,7 +149,7 @@ app.all("/mcp", (c) => {
 
 function mcpServer(quizzes: Quizzes, origin: string) {
   const server = new McpServer(
-    { name: "bible-quiz", title: "Bible Quiz", version: "1.1.0", websiteUrl: `${origin}/assistants`, icons: [{ src: `${origin}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
+    { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${origin}/assistants`, icons: [{ src: `${origin}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
     { instructions: GUIDE },
   );
   for (const tool of TOOLS)

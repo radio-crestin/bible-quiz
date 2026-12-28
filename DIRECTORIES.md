@@ -6,10 +6,10 @@ Everything the forms ask for, ready to copy. Both need an account that only you 
 At [platform.openai.com/plugins](https://platform.openai.com/plugins), on a computer. It is free. You need an OpenAI account whose identity is verified ([settings](https://platform.openai.com/settings/organization/general): as yourself, or as Radio Creștin): the plugin is listed under that name.
 
 1. Download [chatgpt-plugin.zip](https://concurs.radiocrestin.ro/chatgpt-plugin.zip). Don't unpack it.
-2. Press **Upload new or existing plugin**, choose your identity, then the file. The texts, the icon and the eight review examples are read from it.
-3. Under **MCPs** the page shows a code that proves the site is yours. It goes in `OPENAI_CHALLENGE` in `wrangler.jsonc`, then `bun run deploy`. Go on once [this address](https://concurs.radiocrestin.ro/.well-known/openai-apps-challenge) shows it.
-4. Press **Connect**, sign in on the site and allow it. Then **Scan Tools**.
-5. For the reviewers, make a new account on the site, only for them, and write its email and password in **Review details**. Login address: `https://concurs.radiocrestin.ro/login`. No code or email confirmation is asked for. The account can be empty: the examples make what they need, in their order.
+2. Press **Upload new or existing plugin**, choose your identity, then the file. The texts, the icon and the eight review examples are read from it. If the plugin is already there, open it and press **Upload plugin to fix issues**. The check of the skill can take up to two hours; go on meanwhile.
+3. Open **MCPs**, choose `bible-quiz` and press **Connect**. The window shows a code that proves the site is yours. It goes in `OPENAI_CHALLENGE` in `wrangler.jsonc`, then `bun run deploy`. Go on once [this address](https://concurs.radiocrestin.ro/.well-known/openai-apps-challenge) shows it.
+4. In the same window, let it check the site, then sign in on the site and allow it. The scan of the tools starts by itself.
+5. For the reviewers, make a new account on the site, only for them. In it, open a public quiz and press **Copy to my quizzes**, so that the account isn't empty. Then, in ChatGPT's page, open **Metadata & Skills**, **Review information**, **Review details**, write the account's email and password there and press **Save details**. Login address: `https://concurs.radiocrestin.ro/login`. No code or email confirmation is asked for.
    The film for the reviewers is already in the file: [plugin-demo.mp4](https://concurs.radiocrestin.ro/plugin-demo.mp4). It shows a GPT model at work with the tools, not ChatGPT's own window. If OpenAI wants to see that, record your screen while you try the five examples in ChatGPT, and send them that link.
 6. Press **Submit for review**. OpenAI writes to you by email. Once it is approved, press **Publish**.
 
@@ -30,7 +30,7 @@ At [claude.ai/directory/manage](https://claude.ai/directory/manage): **Submit ne
 | Server address | `https://concurs.radiocrestin.ro/mcp` |
 | Name | Bible Quiz |
 | One line | Make live Bible quizzes in Romanian and English, then play them with a whole room. |
-| Description | Bible Quiz is a free live game: the questions show on a big screen and everyone answers on their phone. Say the theme, who it is for and how many questions you want. Claude writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.radiocrestin.ro, where you press Start. It can also find the public quizzes, read your own, add questions, change a quiz and delete one. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or password. |
+| Description | Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone. Say the theme, who it is for and how many questions you want. Claude writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.radiocrestin.ro, where you press Start. It can also find the public quizzes, read your own, add questions, change a quiz and delete one. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or password. |
 | Categories | Education (and Entertainment or Games, if there is one) |
 | Documentation | `https://concurs.radiocrestin.ro/assistants` |
 | Privacy policy | `https://concurs.radiocrestin.ro/privacy` |
