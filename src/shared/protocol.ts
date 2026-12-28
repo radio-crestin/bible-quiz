@@ -28,6 +28,7 @@ export interface SlideView {
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   explanation?: Text; // why, where the quiz's maker wrote it
+  explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud

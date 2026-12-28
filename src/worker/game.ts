@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { readingMs, secondsFor } from "../shared/reading";
-import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
+import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
 import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
@@ -14,7 +14,6 @@ const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone th
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
-export const BOARD_AFTER_MS = 3600; // without a big screen the phones show the leaderboard with the answer, in its last moments: see Turn in client/phone.tsx
 const READ_MS = 4000; // before and after what there is to read
 const AT_MOST_MS = 60_000; // and no reading takes longer than this
 /** Alone, the answer stays for its own moment: the right one is marked, then the points come. After a mistake there is more to look at. */
@@ -470,6 +469,7 @@ export class Game {
       type: "question", text: slide.showText || host || !this.led ? slide.text : null,
       points: slide.points, many: right.length > 1,
     };
+    if (slide.explanation && role === "player") view.explains = true;
     if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen
       view.correct = right;
@@ -539,7 +539,7 @@ export class Game {
     const { phase, way } = this.state;
     if (way === "online" || held === this.state.held || !this.reads) return;
     this.state.held = held;
-    this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards ? BOARD_AFTER_MS : 0);
+    this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards && !this.alone ? BOARD_AFTER_MS : 0);
   }
 
   /** After how many questions the leaderboard is shown, chosen in the lobby. Not a number: as often as usual. */

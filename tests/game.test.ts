@@ -186,6 +186,7 @@ test("until a question closes, no view says which option is right, nor why, not 
   };
   game.next("lobby", -1, 0);
   check();
+  expect([game, start()].map((g) => (g.state.index < 0 && g.next("lobby", -1, 0), g.view("player", 0, all, "Ana").slide!.explains))).toEqual([true, undefined]); // only that there will be one, for its place on the phone
   expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("options");
   game.tick(READY_MS);
   const at = game.state.opensAt;

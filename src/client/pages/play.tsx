@@ -5,7 +5,7 @@ import { call, takePlace } from "../api";
 import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, useAwake, useHeld, useLive } from "../live";
-import { GoOn, Mine, Turn, useTold } from "../phone";
+import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
@@ -54,7 +54,7 @@ export function Play({ code }: { code: string }) {
   const over = view?.way === "online" && view.phase === "podium";
   const held = useHeld(view ?? { phase: "lobby", since: 0 });
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
-  const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined } } : view, link === "gone");
+  const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined, explanation: undefined } } : view, link === "gone");
   const never = missing && !view && !reports.some;
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
@@ -80,7 +80,7 @@ export function Play({ code }: { code: string }) {
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : view.phase === "podium" && (me.result || me.leads || view.way === "online") ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
-        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...scores(view, me)} goOn={alone && <GoOn view={view} say={game.say} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
+        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...scores(view, me)} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
           <main class="play-mid">
@@ -91,7 +91,7 @@ export function Play({ code }: { code: string }) {
             {view.teams && <TeamStanding view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} action={alone && slide.type === "info" ? <GoOn view={view} say={game.say} /> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {me && slide && <div class="play-low">{asked && reports.button}</div>}
       {reports.window}
     </div>

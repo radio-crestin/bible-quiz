@@ -3,6 +3,7 @@ import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../shared/limits";
 import type { View } from "../shared/protocol";
+import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
 import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
@@ -44,6 +45,12 @@ export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
   return <button type="button" class="btn go" style={{ "--part": movesAt ? 1 - left / Math.max(1, movesAt - since) : 0 }} onClick={on}><span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
 }
 
+/** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
+export function Pause({ view, say, words }: { view: View; say: Live["say"]; words?: boolean }) {
+  const { held = false } = view;
+  return <button type="button" class={`btn hold-on ${words ? "wordy" : ""}`} aria-label={held ? t.readOn : t.pause} title={held ? t.readOn : t.pause} onClick={() => say({ t: "auto", on: held })}><Icon name={held ? "play" : "pause"} />{words && <span>{held ? t.readOn : t.pause}</span>}</button>;
+}
+
 /** On an upright screen the answers stand in rows where there are three, or where one of them is long or has a long word; else two by two. On a wide one they are side by side. */
 const inRows = (options: Text[]) => options.length === 3 || options.some((o) => { const said = inLang(o, lang.value); return said.length > 26 || said.split(/\s+/).some((word) => word.length > 12); });
 
@@ -69,6 +76,12 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       if (line) words(line, note!);
       const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
       if (sheet) words(sheet.querySelector("h1")!, sheet);
+      const why = box.querySelector<HTMLElement>(".why-sheet");
+      if (why) {
+        why.style.fontSize = "";
+        const usual = parseFloat(getComputedStyle(why).fontSize); // never under 16 px: a longer one is read by scrolling
+        size((part) => (why.style.fontSize = `${Math.max(16, usual * part)}px`), () => why.scrollHeight <= why.clientHeight);
+      }
       if (says) size((part) => says.style.setProperty("--fit", `${part}`), () => { const all = [...says.children] as HTMLElement[]; return Math.max(...all.map((e) => e.offsetTop + e.offsetHeight)) - Math.min(...all.map((e) => e.offsetTop)) <= says.clientHeight; });
     };
     fit();
@@ -82,9 +95,10 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
 /**
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
- * `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `team`: beside their name.
+ * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
+ * `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name.
  */
-export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; team?: ComponentChildren }) {
+export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
   const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
@@ -104,7 +118,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
   };
   const pick = (n: number) => (!slide.many ? give([n]) : !mine && setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]));
   const letters = (text?: Text | null) => (text ? inLang(text, lang.value).length : 0);
-  const ask = Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
+  const ask = slide.explains ? 0.52 : Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
   const right = (n: number) => Boolean(slide.correct?.includes(n));
 
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -120,11 +134,11 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
     return over.stop;
   }, [told]);
   const [seen, setSeen] = useState(false); // the answer: then what comes `after`
+  const itsTime = phase === "board" || (timed && next <= BOARD_AFTER_MS); // with the big screen's leaderboard at once
   useEffect(() => {
-    if (!told || !after) return setSeen(false);
-    const timer = setTimeout(() => setSeen(true), phase === "board" ? 0 : 3400); // with the big screen's leaderboard at once
-    return () => clearTimeout(timer);
-  }, [told, phase, Boolean(after)]);
+    if (!told || !after) setSeen(false);
+    else if (itsTime) setSeen(true); // and it stays, also while somebody holds the game
+  }, [told, itsTime, Boolean(after)]);
   const [paid, setPaid] = useState(told);
   useEffect(() => {
     if (!told) return setPaid(false);
@@ -141,6 +155,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
   const note = told ? verse
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
+  const why = told && !seen && slide.explanation && (
+    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<p><Words of={slide.explanation} /></p></div>
+  );
   const scene = useRef<HTMLElement>(null);
   useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);
   const send = slide.many && (goes && !mine ? <button type="button" class="btn go" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : null);
@@ -148,19 +165,20 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
     <>
     <main ref={scene} class={`turn ${told ? "told" : ""}`} style={{ "--ask": ask }}>
       <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
-      <div class="turn-top">
-        {told && !goOn ? (
+      <div class={`turn-top ${why ? "explained" : ""}`}>
+        {why && goOn ? why : told && !goOn ? (<>
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
             {standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
-        ) : (
+          {why}
+        </>) : (
           <div key="sheet" class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
+        {told && view.held && !goOn ? <p class="on-hold"><Icon name="pause" />{t.pause}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
           <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
         </div>}
       </div>
@@ -177,7 +195,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
       <div class="turn-note"><p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p></div>
       <canvas ref={canvas} class="sky over" />
     </main>
-    <Mine view={view} me={me} action={goOn ? (told ? goOn : send || null) : slide.many ? send : undefined}>{team}</Mine>
+    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)}>{team}</Mine>
     </>
   );
 }

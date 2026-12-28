@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
-import { sameChoice } from "../src/shared/score";
-import { ALONE_MS, ALONE_RIGHT_MS, ALONE_WRONG_MS, BOARD_AFTER_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
+import { BOARD_AFTER_MS, sameChoice } from "../src/shared/score";
+import { ALONE_MS, ALONE_RIGHT_MS, ALONE_WRONG_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
 import { robotAnswer, someRobots } from "../src/worker/robots";
 
 /** Games that move by themselves: with friends, online and alone. */
@@ -333,7 +333,7 @@ describe("a pause to read", () => {
 
   test("stops the game for as long as they like, and it goes on with one press", () => {
     for (const way of ["friends", "alone"] as const) {
-      const game = told(way), now = game.state.since + 1000;
+      const game = told(way, way === "alone" ? 1 : 0), now = game.state.since + 1000; // alone nobody waits for a leaderboard
       game.setAuto(false, now);
       expect([game.due, seen(game).held]).toEqual([null, true]);
       expect(game.tick(now + 3_600_000)).toBe(false);
