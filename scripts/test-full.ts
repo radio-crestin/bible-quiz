@@ -1,5 +1,8 @@
 /** Every check there is: bun run test:full. The types, the build, then all the tests, on a site it starts and stops itself. */
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const run = async (...cmd: string[]) => (console.log(`\n$ ${cmd.join(" ")}`), Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] }).exited);
 const port = await new Promise<number>((ok) => {
@@ -9,7 +12,10 @@ const port = await new Promise<number>((ok) => {
   });
 });
 const at = `http://127.0.0.1:${port}`;
-const env = { ...process.env, PORT: String(port), INSPECTOR_PORT: "0", TEST_URL: at };
+// Its data is new each time and, where the system has a folder in memory, kept there: a game's clock waits for what it writes, and on a disk that others keep busy that took many seconds.
+const state = mkdtempSync(join(existsSync("/dev/shm") ? "/dev/shm" : tmpdir(), "bible-quiz-"));
+process.on("exit", () => rmSync(state, { recursive: true, force: true, maxRetries: 5 }));
+const env = { ...process.env, PORT: String(port), INSPECTOR_PORT: "0", TEST_URL: at, SITE_STATE: state };
 
 let code = await run("bun", "run", "check");
 if (!code) {

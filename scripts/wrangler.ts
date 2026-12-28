@@ -1,6 +1,9 @@
+/** Where this machine's copy of the site keeps its data: `SITE_STATE`, a folder, or Wrangler's own. */
+export const localState = process.env.SITE_STATE ? ["--persist-to", process.env.SITE_STATE] : [];
+
 /** Wrangler, for the scripts: with its output on the screen, or `quiet` and given back. */
 export async function wrangler(args: string[], { input, quiet }: { input?: string; quiet?: boolean } = {}): Promise<{ ok: boolean; out: string }> {
-  const p = Bun.spawn(["bunx", "wrangler", ...args], {
+  const p = Bun.spawn(["bunx", "wrangler", ...args, ...(args.includes("--local") ? localState : [])], {
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", ...(quiet && { NO_COLOR: "1" }) },
     stdin: input === undefined ? "ignore" : new Blob([input]),
     stdout: quiet ? "pipe" : "inherit",

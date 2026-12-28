@@ -6,16 +6,18 @@ import { Person, SITE, Seat } from "./support";
 setDefaultTimeout(20_000);
 
 const t = (ro: string, en: string) => ({ ro, en });
+// Time enough to answer, however busy the computer is: only `quick` is about the clock.
 const quiz = {
   format: "bible-quiz/1",
   title: t("Probă", "Trial"),
   autoAdvance: false, // the host leads, except where a test says otherwise
   slides: [
-    { type: "question", text: t("Cine a construit corabia?", "Who built the ark?"), options: [{ text: t("Lot", "Lot") }, { text: t("Noe", "Noah"), correct: true }, { text: t("Sem", "Shem") }], seconds: 5, reference: t("Geneza 6:14", "Genesis 6:14") },
+    { type: "question", text: t("Cine a construit corabia?", "Who built the ark?"), options: [{ text: t("Lot", "Lot") }, { text: t("Noe", "Noah"), correct: true }, { text: t("Sem", "Shem") }], seconds: 240, reference: t("Geneza 6:14", "Genesis 6:14") },
     { type: "info", text: t("Pauză", "Break") },
-    { type: "question", text: t("O întrebare citită cu glas tare", "A question read aloud"), showText: false, options: [{ text: t("Da", "Yes"), correct: true }, { text: t("Nu", "No") }], seconds: 5, points: "double" },
+    { type: "question", text: t("O întrebare citită cu glas tare", "A question read aloud"), showText: false, options: [{ text: t("Da", "Yes"), correct: true }, { text: t("Nu", "No") }], seconds: 240, points: "double" },
   ],
 };
+const quick = { ...quiz, slides: quiz.slides.map((s) => (s.type === "question" ? { ...s, seconds: 5 } : s)) };
 
 let ana: Person;
 let dan: Person;
@@ -96,8 +98,7 @@ describe.concurrent("a live game", () => {
   }, 30_000);
 
   test("whenever a phone, the projector or the host lets go, it comes back to the same moment of the same game", async () => {
-    // Long enough to answer that a busy computer changes nothing: only the countdown before the options goes on while they are away.
-    const { code, token } = await game(ana, { ...quiz, slides: [{ ...quiz.slides[0], seconds: 240 }] });
+    const { code, token } = await game(ana, { ...quiz, slides: [quiz.slides[0]] });
     let host = await Seat.open(code, { role: "host", token });
     let screen = await Seat.open(code, { role: "screen" });
     const stayed = await Seat.player(code);
@@ -137,8 +138,8 @@ describe.concurrent("a live game", () => {
   }, 60_000);
 
   test("moves on by itself from Start to the podium, with the host's page closed and no step twice", async () => {
-    const { autoAdvance: _, ...asSaved } = quiz; // a file from before this setting
-    const { code, token } = await game(ana, { ...asSaved, slides: [quiz.slides[0], quiz.slides[1], quiz.slides[0]] });
+    const { autoAdvance: _, ...asSaved } = quick; // a file from before this setting
+    const { code, token } = await game(ana, { ...asSaved, slides: [quick.slides[0], quick.slides[1], quick.slides[0]] });
     const host = await Seat.open(code, { role: "host", token });
     const [screen, phone] = [await Seat.open(code, { role: "screen" }), await Seat.player(code)];
     await host.until((s) => s.view?.names?.length === 1);
@@ -248,16 +249,19 @@ describe.concurrent("a live game", () => {
   }, 30_000);
 
   test("the clock closes a question nobody answers", async () => {
-    const { code, token } = await game(ana);
+    const { code, token } = await game(ana, quick);
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.player(code);
     await host.until((s) => s.view?.names?.length === 1);
     host.next();
     await phone.phase("open");
-    await phone.until((s) => s.view?.phase === "reveal", 7000);
-    expect(Math.abs(phone.view!.since - phone.view!.closesAt)).toBeLessThan(1500);
+    await phone.until((s) => s.view?.phase === "reveal", 15_000);
+    // Never early, and soon after; to the millisecond, on a clock that no other program slows down: lobby.test.ts.
+    const late = phone.view!.since - phone.view!.closesAt;
+    expect(late).toBeGreaterThanOrEqual(0);
+    expect(late).toBeLessThan(5000);
     expect(phone.view!.me!.result).toMatchObject({ answered: false, right: false });
-  }, 20_000);
+  }, 30_000);
 
   test("only the host leads: others cannot move it, end it, remove people or sit in someone's place", async () => {
     const { code, token } = await game(ana);
