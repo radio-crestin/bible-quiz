@@ -1,0 +1,229 @@
+import { FORMAT, LIMITS, USUAL_POINTS } from "./limits";
+import type { Question, Quiz, Slide } from "./quiz";
+import { type Lang, type Text, filled } from "./text";
+
+/** A quiz as a table, for Excel and CSV: a few lines about the quiz, then the columns' names, then one slide on each row. */
+
+/** What a reader gives for a cell that is worked out: it is never run, nor taken. */
+export const FORMULA = "\u0000=";
+/** `n` is the row's number as a spreadsheet shows it. */
+export interface Row { n: number; cells: string[] }
+/** `out`: the row was left out. Else it came in, and there is something to look at. */
+export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which"; what: string; out: boolean }
+/** `rows`: the row that each slide came from. `more`: slides past the most a quiz can have. */
+export interface Found { quiz: Quiz; rows: number[]; notes: Note[]; empty: number; more: number }
+
+type Two = readonly [ro: string, en: string];
+type Name = "text" | "option" | "correct" | "seconds" | "points" | "reference" | "show" | "type" | "body";
+interface Column { field: Name; name: Two; about: Two; worded?: boolean; also: Two }
+
+/** `also`: other names that are understood, plain (see `plain`) and with | between them. */
+export const COLUMNS: Column[] = [
+  { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de litere.`, `The question, ${LIMITS.question} letters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
+  { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei.", "Two, three or four answers to choose from, each in its own column."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
+  { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul variantei corecte, de exemplu 2. Dacă sunt mai multe: 1, 3.", "The number of the right option, for example 2. When there are more: 1, 3."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
+  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Lăsat gol: 20.", "Time to answer, from 5 to 240. Left empty: 20."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
+  { field: "points", name: ["Puncte", "Points"], about: [`Cel mai mult cât aduce un răspuns corect, de la 0 la ${LIMITS.points}. Lăsat gol: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. Left empty: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
+  { field: "reference", worded: true, name: ["Verset", "Bible verse"], about: ["Se arată după răspuns. Poate rămâne gol.", "Shown after the answer. It may stay empty."], also: ["versetul|referinta|referinta biblica", "verse|reference|bible reference"] },
+  { field: "show", name: ["Arată întrebarea", "Show the question"], about: ["nu: apar doar variantele, iar tu citești întrebarea cu voce tare. Lăsat gol: da.", "no: only the options appear, and you read the question aloud. Left empty: yes."], also: ["arata intrebarea pe ecran|se vede intrebarea", "show question|show the question on the screen"] },
+  { field: "type", name: ["Tip", "Type"], about: ["text: un slide fără variante, cu titlul în coloana Întrebare. Lăsat gol: o întrebare.", "text: a slide with no options, its title in the Question column. Left empty: a question."], also: ["tipul|felul", "kind|slide type"] },
+  { field: "body", worded: true, name: ["Detalii", "Details"], about: ["Doar la un slide de tip text: ce scrie sub titlu.", "Only for a slide of the type text: the words under its title."], also: ["textul de sub titlu|continut", "body|content"] },
+];
+const TITLE: Two = ["Titlu", "Title"];
+const DESCRIPTION: Two = ["Descriere", "Description"];
+const AUTO: Two = ["Jocul merge singur", "The game moves by itself"];
+const SOURCE: Two = ["Sursa", "Source"];
+const YES: Two = ["da", "yes"];
+const NO: Two = ["nu", "no"];
+const OTHER: Record<Lang, Two> = { ro: ["română", "Romanian"], en: ["engleză", "English"] };
+
+const LANGS = ["ro", "en"] as const;
+const nth = (lang: Lang) => (lang === "ro" ? 0 : 1);
+/** Small letters without their marks, and nothing but words. */
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const empty = (): Text => ({ ro: "", en: "" });
+
+/** The languages that the quiz has words in, the person's own first. */
+function spoken(quiz: Quiz, lang: Lang): Lang[] {
+  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...s.options.map((o) => o.text)]))];
+  const used = [lang, lang === "ro" ? "en" as const : "ro" as const].filter((l) => texts.some((t) => t[l]));
+  return used.length ? used : [lang];
+}
+
+/** `head`: at which of the rows the columns' names stand. */
+export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; head: number } {
+  const me = nth(lang);
+  const langs = spoken(quiz, lang);
+  const named = (name: string, l: Lang) => (l === lang ? name : `${name} (${OTHER[l][me]})`);
+  const rows: (string | number)[][] = [
+    ...langs.map((l) => [named(TITLE[me], l), quiz.title[l]]),
+    ...langs.filter((l) => quiz.description[l]).map((l) => [named(DESCRIPTION[me], l), quiz.description[l]]),
+    [AUTO[me], (quiz.autoAdvance ? YES : NO)[me]],
+    ...(quiz.source ? [[SOURCE[me], quiz.source.name, quiz.source.url]] : []),
+    [],
+  ];
+  const columns = COLUMNS.flatMap((c) => (c.field === "option" ? [1, 2, 3, 4] : [0]).flatMap((n) => (c.worded ? langs : [lang]).map((l) => ({ field: c.field, n, l, name: named(n ? `${c.name[me]} ${n}` : c.name[me], l) }))));
+  const cell = (s: Slide, { field, n, l }: (typeof columns)[number]): string | number => {
+    if (field === "text") return s.text[l];
+    if (s.type === "info") return field === "body" ? s.body[l] : field === "type" ? "text" : "";
+    switch (field) {
+      case "option": return s.options[n - 1]?.text[l] ?? "";
+      case "correct": return s.options.flatMap((o, i) => (o.correct ? [i + 1] : [])).join(", ");
+      case "seconds": return s.seconds;
+      case "points": return s.points;
+      case "reference": return s.reference[l];
+      case "show": return (s.showText ? YES : NO)[me];
+      default: return "";
+    }
+  };
+  const head = rows.length;
+  return { rows: [...rows, columns.map((c) => c.name), ...quiz.slides.map((s) => columns.map((c) => cell(s, c)))], head };
+}
+
+interface Place { field: Name; n: number; lang: Lang | null; at: number; name: string }
+
+const named = (said: string, names: Two, also?: Two): Lang | null => LANGS.find((l) => plain(names[nth(l)]) === said || also?.[nth(l)].split("|").includes(said)) ?? null;
+const inBrackets = (cell: string): Lang | null => {
+  const said = plain(/\(([^)]*)\)/.exec(cell)?.[1] ?? "");
+  return LANGS.find((l) => said && (l === said || OTHER[l].some((name) => plain(name) === said))) ?? null;
+};
+/** Also as other quiz makers write it: "Answer 1 - max 75 characters", "Time limit (sec)". */
+function placeOf(cell: string, at: number): Place | null {
+  const said = plain(cell.replace(/\(.*/s, "").split(/\s[-–—]\s/)[0]!);
+  const [, word, letter] = /^(.*?)(?: ([1-9]|[a-f]))?$/.exec(said)!;
+  const n = !letter ? 0 : letter < "a" ? Number(letter) : letter.charCodeAt(0) - 96;
+  for (const { field, name, also, worded } of COLUMNS) {
+    const own = named(field === "option" ? word! : said, name, also);
+    if (own && (field === "option") === n > 0) return { field, n, at, name: cell.trim(), lang: worded ? inBrackets(cell) || own : null };
+  }
+  return null;
+}
+
+/** The first table with the columns' names in it, or null. */
+export function fromTables(tables: Row[][]): Found | null {
+  for (const table of tables) {
+    for (const [i, { cells }] of table.slice(0, 30).entries()) {
+      const places = cells.slice(0, 60).flatMap((cell, at) => placeOf(cell, at) ?? []);
+      if (places.some((p) => p.field === "text") && places.some((p) => p.field === "option")) return read(table.slice(0, i), table.slice(i + 1), places);
+    }
+  }
+  return null;
+}
+
+/** How well these rows were cut: the most column names found in one of them. */
+export const wellCut = (table: Row[]) => Math.max(0, ...table.slice(0, 30).map(({ cells }) => cells.slice(0, 60).filter((cell, at) => placeOf(cell, at)).length));
+
+const yes = (said: string): boolean | null => (["da", "yes", "y", "true", "adevarat", "1", "x"].includes(said) ? true : ["nu", "no", "n", "false", "fals", "0"].includes(said) ? false : null);
+/** 1000, also written 1.000, 1,000 or 1 000. */
+const whole = (cell: string) => {
+  const digits = /^\d{1,3}([.,\s]\d{3})+$/.test(cell) ? cell.replace(/\D/g, "") : cell;
+  return /^\d{1,9}$/.test(digits) ? Number(digits) : null;
+};
+
+function read(above: Row[], below: Row[], places: Place[]): Found {
+  const quiz: Quiz = { format: FORMAT, title: empty(), description: empty(), autoAdvance: true, slides: [] };
+  const clean = (cell: string | undefined) => (cell === undefined || cell === FORMULA ? "" : cell.trim());
+  for (const { cells } of above) {
+    const name = clean(cells[0]);
+    const value = clean(cells[1]);
+    const said = plain(name.replace(/\(.*/s, ""));
+    const about = (names: Two) => { const own = named(said, names); return own && (inBrackets(name) || own); };
+    const [title, description] = [about(TITLE), about(DESCRIPTION)];
+    if (title) quiz.title[title] = value.slice(0, LIMITS.title).trim();
+    else if (description) quiz.description[description] = value.slice(0, LIMITS.question).trim();
+    else if (about(AUTO)) quiz.autoAdvance = yes(plain(value)) ?? true;
+    else if (about(SOURCE) && value) quiz.source = { name: value.slice(0, 120).trim(), url: /^https?:\/\/\S+$/.test(clean(cells[2])) ? clean(cells[2]) : "" };
+  }
+
+  const found: Found = { quiz, rows: [], notes: [], empty: 0, more: 0 };
+  let blank = 0;
+  for (const { n: row, cells } of below) {
+    if (!places.some((p) => cells[p.at]?.trim())) {
+      blank++;
+      continue;
+    }
+    found.empty += blank; // those after the last slide are not worth a word
+    blank = 0;
+    const notes: Note[] = [];
+    const note = (why: Note["why"], what: string, out = true) => void notes.push({ row, why, what: what.length > 40 ? `${what.slice(0, 40)}…` : what, out });
+    const slide = slideOf(cells, places, note);
+    const reason = notes.find((x) => x.out); // one is enough to say why a row stays out
+    found.notes.push(...(reason ? [reason] : notes));
+    if (reason) continue;
+    if (quiz.slides.length === LIMITS.slides) {
+      found.more++;
+      continue;
+    }
+    quiz.slides.push(slide);
+    found.rows.push(row);
+  }
+  return found;
+}
+
+function slideOf(cells: string[], places: Place[], note: (why: Note["why"], what: string, out?: boolean) => void): Slide {
+  const formula = places.find((p) => cells[p.at] === FORMULA);
+  if (formula) note("formula", formula.name);
+  const get = (field: Name, n = 0) => {
+    const cell = places.find((p) => p.field === field && p.n === n);
+    return cell ? (cells[cell.at] ?? "").replace(FORMULA, "").trim() : "";
+  };
+  const words = (field: Name, max: number, n = 0): Text => {
+    const text = empty();
+    for (const p of places.filter((p) => p.field === field && p.n === n)) {
+      const value = (cells[p.at] ?? "").replace(FORMULA, "").trim();
+      if (value.length > max) note("long", p.name);
+      if (value) text[p.lang!] = field === "body" ? value : value.replace(/\s+/g, " ");
+    }
+    return text;
+  };
+
+  const text = words("text", LIMITS.question);
+  const options: Question["options"] = [];
+  for (let n = 1; n <= 9; n++) {
+    const option = words("option", LIMITS.option, n);
+    if (n > LIMITS.options && filled(option)) note("options", "");
+    else if (n <= LIMITS.options) options.push({ text: option, correct: false });
+  }
+  const body = words("body", LIMITS.body);
+  const correct = get("correct");
+  const type = plain(get("type"));
+  const none = !options.some((o) => filled(o.text)) && !correct;
+  if (none && (["text", "info", "slide"].includes(type) || filled(body))) return { type: "info", text, body };
+
+  while (options.length > 2 && !filled(options.at(-1)!.text)) options.pop();
+  for (const i of rightOnes(correct, options, note)) options[i]!.correct = true;
+  const number = (field: "seconds" | "points", usual: number, from: number, to: number) => {
+    const cell = get(field);
+    const value = cell ? whole(field === "seconds" ? cell.replace(/\s*s[a-z]*\.?$/i, "") : cell) : usual;
+    if (value !== null && value >= from && value <= to) return value;
+    note(field, cell);
+    return usual;
+  };
+  const shown = plain(get("show"));
+  if (shown && yes(shown) === null) note("show", get("show"));
+  return {
+    type: "question", text, options, reference: words("reference", LIMITS.title), showText: yes(shown) ?? true,
+    seconds: number("seconds", 20, 5, 240), points: number("points", USUAL_POINTS, 0, LIMITS.points),
+  };
+}
+
+/** Which options the cell says are right: by number (2 or 1, 3), by letter (b), or by an option's own words. */
+function rightOnes(cell: string, options: Question["options"], note: (why: Note["why"], what: string, out?: boolean) => void): number[] {
+  if (!cell) return [];
+  const byWords = (s: string) => options.findIndex((o) => LANGS.some((l) => o.text[l] && plain(o.text[l]) === plain(s) && plain(s)));
+  const one = (s: string): number => {
+    const n = /^[1-9]$/.test(s) ? Number(s) : /^[a-f]$/i.test(s) ? s.toLowerCase().charCodeAt(0) - 96 : 0;
+    const same = byWords(s);
+    if (!n || !options[n - 1] || !filled(options[n - 1]!.text)) return same;
+    if (same >= 0 && same !== n - 1) note("which", s, false); // "3" may be the third option, or the one that says 3
+    return n - 1;
+  };
+  const all = one(cell);
+  // A spreadsheet may have taken 1,3 for the number one point three.
+  const right = all >= 0 ? [all] : (/^[1-9](\s*[.,]\s*[1-9])+$/.test(cell) ? cell.split(/[.,]/) : cell.split(/[,;/|+&]|\s(?:și|si|and)\s/i)).map((s) => s.trim()).filter(Boolean).map(one);
+  if (!right.length || right.includes(-1)) {
+    note("correct", cell, false);
+    return [];
+  }
+  return right;
+}
