@@ -4,37 +4,11 @@ import { readdirSync } from "node:fs";
 import { sql } from "../scripts/ready/load";
 import { quizProblems } from "../src/shared/check";
 import { quizSchema } from "../src/shared/quiz";
-import { Quizzes, Refused } from "../src/worker/quizzes";
+import { Refused } from "../src/worker/quizzes";
+import { table } from "./database";
 
-const viewer = { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true };
 const t = (s: string) => ({ ro: s, en: s });
 const quiz = (title: string, slides: unknown[] = [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }]) => ({ title: t(title), slides });
-
-/** D1's part that is used here, over a real SQLite, with a moment between statements for someone else to act in. */
-async function table() {
-  const db = new Database(":memory:");
-  db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  db.run(await Bun.file("migrations/0002_quizzes.sql").text());
-  db.run(await Bun.file("migrations/0006_search.sql").text());
-  let meanwhile: { when: RegExp; act: () => Promise<unknown> } | null = null;
-  const run = async <T>(sql: string, read: () => T): Promise<T> => {
-    const other = meanwhile;
-    if (!other?.when.test(sql)) return read();
-    meanwhile = null;
-    const done = read();
-    await other.act();
-    return done;
-  };
-  const prepare = (sql: string) => ({
-    bind: (...values: any[]) => ({
-      first: () => run(sql, () => db.query(sql).get(...values)),
-      all: () => run(sql, () => ({ results: db.query(sql).all(...values) })),
-      run: () => run(sql, () => ({ meta: { changes: db.query(sql).run(...values).changes } })),
-    }),
-  });
-  const batch = async (some: { run: () => Promise<unknown> }[]) => { for (const one of some) await one.run(); };
-  return { db, quizzes: new Quizzes({ prepare, batch } as unknown as D1Database, viewer), right: (when: RegExp, act: () => Promise<unknown>) => void (meanwhile = { when, act }) };
-}
 
 test("a save answers with what it wrote, not with what someone else wrote right after it", async () => {
   const { quizzes, right } = await table();
@@ -156,9 +130,9 @@ describe("the ready quizzes", () => {
   test("one that the site's owner deleted does not come back with the next deploy", async () => {
     const { db, quizzes } = await table();
     const made = (id: string) => ({ id, questions: [], quiz: quizSchema.parse(quiz(id)) });
-    db.run(sql([made("rc-one"), made("rc-two")]));
+    db.exec(sql([made("rc-one"), made("rc-two")], true));
     await quizzes.remove("rc-one");
-    db.run(sql([made("rc-one"), made("rc-two"), made("rc-three")]));
+    db.exec(sql([made("rc-one"), made("rc-two"), made("rc-three")], true));
     expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-two", "rc-three"]);
   });
 });

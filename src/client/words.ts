@@ -51,6 +51,7 @@ const WORDS = {
   start: ["Pornește", "Start"],
   startThis: ["Pornește concursul", "Start this quiz"],
   source: ["Sursa întrebărilor:", "Questions from:"],
+  questionSource: ["Întrebarea este de la", "This question is from"],
   copyToPanel: ["Copiază în concursurile mele", "Copy to my quizzes"],
   panel: ["Concursurile mele", "My quizzes"],
 

@@ -83,7 +83,26 @@
       "reference": {
         "ro": "Geneza 17:19",
         "en": "Genesis 17:19"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Avraam",
+          "en": "Abraham"
+        },
+        {
+          "ro": "Sara",
+          "en": "Sarah"
+        },
+        {
+          "ro": "Isaac",
+          "en": "Isaac"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -128,7 +147,26 @@
       "reference": {
         "ro": "Geneza 37:3",
         "en": "Genesis 37:3"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iacov, patriarhul",
+          "en": "Jacob"
+        },
+        {
+          "ro": "Iosif, fiul lui Iacov",
+          "en": "Joseph, son of Jacob"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Dragostea",
+          "en": "Love"
+        }
+      ]
     },
     {
       "type": "question",
@@ -173,7 +211,22 @@
       "reference": {
         "ro": "Geneza 35:22",
         "en": "Genesis 35:22"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Iacov, patriarhul",
+          "en": "Jacob"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     },
     {
       "type": "question",
@@ -218,7 +271,30 @@
       "reference": {
         "ro": "Geneza 41:1-4",
         "en": "Genesis 41:1-4"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Faraon",
+          "en": "Pharaoh"
+        },
+        {
+          "ro": "Iosif în Egipt",
+          "en": "Joseph in Egypt"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Visele și vedeniile",
+          "en": "Dreams and visions"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     },
     {
       "type": "question",
@@ -263,7 +339,22 @@
       "reference": {
         "ro": "Geneza 25:27",
         "en": "Genesis 25:27"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Esau",
+          "en": "Esau"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -308,7 +399,26 @@
       "reference": {
         "ro": "Geneza 42:2-3",
         "en": "Genesis 42:2-3"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Iosif, fiul lui Iacov",
+          "en": "Joseph, son of Jacob"
+        },
+        {
+          "ro": "Iosif în Egipt",
+          "en": "Joseph in Egypt"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -353,7 +463,26 @@
       "reference": {
         "ro": "Geneza 27:11",
         "en": "Genesis 27:11"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iacov, patriarhul",
+          "en": "Jacob"
+        },
+        {
+          "ro": "Rebeca",
+          "en": "Rebekah"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -398,7 +527,26 @@
       "reference": {
         "ro": "Geneza 21:5",
         "en": "Genesis 21:5"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Avraam",
+          "en": "Abraham"
+        },
+        {
+          "ro": "Isaac",
+          "en": "Isaac"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -443,7 +591,22 @@
       "reference": {
         "ro": "Geneza 42:4",
         "en": "Genesis 42:4"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iacov, patriarhul",
+          "en": "Jacob"
+        },
+        {
+          "ro": "Iosif în Egipt",
+          "en": "Joseph in Egypt"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -488,7 +651,14 @@
       "reference": {
         "ro": "Geneza 16:15",
         "en": "Genesis 16:15"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        }
+      ]
     },
     {
       "type": "question",
@@ -533,7 +703,26 @@
       "reference": {
         "ro": "Geneza 22:6",
         "en": "Genesis 22:6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Avraam",
+          "en": "Abraham"
+        },
+        {
+          "ro": "Isaac",
+          "en": "Isaac"
+        },
+        {
+          "ro": "Jertfirea lui Isaac",
+          "en": "The offering of Isaac"
+        },
+        {
+          "ro": "Jertfele",
+          "en": "Sacrifices"
+        }
+      ]
     },
     {
       "type": "question",
@@ -578,7 +767,22 @@
       "reference": {
         "ro": "Geneza 42:9",
         "en": "Genesis 42:9"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Iosif, fiul lui Iacov",
+          "en": "Joseph, son of Jacob"
+        },
+        {
+          "ro": "Iosif în Egipt",
+          "en": "Joseph in Egypt"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     }
   ]
 }

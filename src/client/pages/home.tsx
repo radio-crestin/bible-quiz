@@ -117,7 +117,6 @@ function JoinForm() {
 
 function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
-  const { source } = quiz;
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (what: () => Promise<unknown>) => {
@@ -139,7 +138,7 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
           <p class="tag">{counted(quiz.questions, "question")}</p>
           <p><Words of={quiz.description} /></p>
           {quiz.keywords?.length ? <p class="fine">{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
-          {source?.name && <p class="fine">{t.source} <Source of={source} /></p>}
+          {quiz.sources && <p class="fine">{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
           {failed && <p class="error" role="alert">{failed}</p>}
           <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => startGame(quiz.id))}><Icon name="play" />{t.startThis}</button>
           {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}

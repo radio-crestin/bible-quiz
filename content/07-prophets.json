@@ -87,7 +87,22 @@
       "reference": {
         "ro": "Iona 1:2",
         "en": "Jonah 1:2"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Iona",
+          "en": "Jonah"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        }
+      ]
     },
     {
       "type": "question",
@@ -132,7 +147,26 @@
       "reference": {
         "ro": "Daniel 6:22",
         "en": "Daniel 6:22"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Daniel",
+          "en": "Daniel"
+        },
+        {
+          "ro": "Groapa cu lei",
+          "en": "The lions' den"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -177,7 +211,22 @@
       "reference": {
         "ro": "1 Împărați 17:4-6",
         "en": "1 Kings 17:4-6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Ilie",
+          "en": "Elijah"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -222,7 +271,22 @@
       "reference": {
         "ro": "Estera 2:17",
         "en": "Esther 2:17"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Estera",
+          "en": "Esther"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -267,7 +331,26 @@
       "reference": {
         "ro": "2 Împărați 5:10",
         "en": "2 Kings 5:10"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Elisei",
+          "en": "Elisha"
+        },
+        {
+          "ro": "Naaman",
+          "en": "Naaman"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Vindecările",
+          "en": "Healings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -312,7 +395,18 @@
       "reference": {
         "ro": "Iona 1:3",
         "en": "Jonah 1:3"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Iona",
+          "en": "Jonah"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -357,7 +451,22 @@
       "reference": {
         "ro": "2 Împărați 6:5-6",
         "en": "2 Kings 6:5-6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Elisei",
+          "en": "Elisha"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     },
     {
       "type": "question",
@@ -402,7 +511,18 @@
       "reference": {
         "ro": "Neemia 1:11",
         "en": "Nehemiah 1:11"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Neemia",
+          "en": "Nehemiah"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -447,7 +567,18 @@
       "reference": {
         "ro": "Estera 9:24-26",
         "en": "Esther 9:24-26"
-      }
+      },
+      "category": "worship",
+      "tags": [
+        {
+          "ro": "Estera",
+          "en": "Esther"
+        },
+        {
+          "ro": "Sărbătorile",
+          "en": "Feasts"
+        }
+      ]
     },
     {
       "type": "question",
@@ -492,7 +623,22 @@
       "reference": {
         "ro": "Isaia 20:2-3",
         "en": "Isaiah 20:2-3"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isaia",
+          "en": "Isaiah"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        },
+        {
+          "ro": "Haine și podoabe",
+          "en": "Clothes and jewels"
+        }
+      ]
     },
     {
       "type": "question",
@@ -537,7 +683,22 @@
       "reference": {
         "ro": "Daniel 1:7",
         "en": "Daniel 1:7"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Daniel",
+          "en": "Daniel"
+        },
+        {
+          "ro": "Căderea Ierusalimului și robia",
+          "en": "The fall of Jerusalem and the exile"
+        },
+        {
+          "ro": "Ce înseamnă numele",
+          "en": "What names mean"
+        }
+      ]
     },
     {
       "type": "question",
@@ -582,7 +743,22 @@
       "reference": {
         "ro": "Ieremia 32:9",
         "en": "Jeremiah 32:9"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Ieremia",
+          "en": "Jeremiah"
+        },
+        {
+          "ro": "Banii și bogăția",
+          "en": "Money and riches"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     }
   ]
 }

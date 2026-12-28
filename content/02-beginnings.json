@@ -83,7 +83,26 @@
       "reference": {
         "ro": "Geneza 2:8",
         "en": "Genesis 2:8"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Adam",
+          "en": "Adam"
+        },
+        {
+          "ro": "Eva",
+          "en": "Eve"
+        },
+        {
+          "ro": "Creația",
+          "en": "Creation"
+        },
+        {
+          "ro": "Ce înseamnă numele",
+          "en": "What names mean"
+        }
+      ]
     },
     {
       "type": "question",
@@ -128,7 +147,22 @@
       "reference": {
         "ro": "Geneza 3:1-6",
         "en": "Genesis 3:1-6"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Eva",
+          "en": "Eve"
+        },
+        {
+          "ro": "Căderea în păcat",
+          "en": "The fall"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -173,7 +207,14 @@
       "reference": {
         "ro": "Geneza 2:1-3",
         "en": "Genesis 2:1-3"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Creația",
+          "en": "Creation"
+        }
+      ]
     },
     {
       "type": "question",
@@ -218,7 +259,18 @@
       "reference": {
         "ro": "Geneza 7:16",
         "en": "Genesis 7:16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Noe",
+          "en": "Noah"
+        },
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        }
+      ]
     },
     {
       "type": "question",
@@ -263,7 +315,22 @@
       "reference": {
         "ro": "Geneza 4:9",
         "en": "Genesis 4:9"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Cain și Abel",
+          "en": "Cain and Abel"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Păcate și urmările lor",
+          "en": "Sins and their results"
+        }
+      ]
     },
     {
       "type": "question",
@@ -308,7 +375,18 @@
       "reference": {
         "ro": "Geneza 2:7",
         "en": "Genesis 2:7"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Adam",
+          "en": "Adam"
+        },
+        {
+          "ro": "Creația",
+          "en": "Creation"
+        }
+      ]
     },
     {
       "type": "question",
@@ -353,7 +431,22 @@
       "reference": {
         "ro": "Geneza 7:12",
         "en": "Genesis 7:12"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     },
     {
       "type": "question",
@@ -398,7 +491,22 @@
       "reference": {
         "ro": "Geneza 11:4,9",
         "en": "Genesis 11:4,9"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Turnul Babel",
+          "en": "The tower of Babel"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        },
+        {
+          "ro": "Păcate și urmările lor",
+          "en": "Sins and their results"
+        }
+      ]
     },
     {
       "type": "question",
@@ -443,7 +551,22 @@
       "reference": {
         "ro": "Geneza 8:20",
         "en": "Genesis 8:20"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Noe",
+          "en": "Noah"
+        },
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        },
+        {
+          "ro": "Jertfele",
+          "en": "Sacrifices"
+        }
+      ]
     },
     {
       "type": "question",
@@ -488,7 +611,26 @@
       "reference": {
         "ro": "Geneza 8:11",
         "en": "Genesis 8:11"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Noe",
+          "en": "Noah"
+        },
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -533,7 +675,30 @@
       "reference": {
         "ro": "Geneza 3:7",
         "en": "Genesis 3:7"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Adam",
+          "en": "Adam"
+        },
+        {
+          "ro": "Eva",
+          "en": "Eve"
+        },
+        {
+          "ro": "Căderea în păcat",
+          "en": "The fall"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        },
+        {
+          "ro": "Haine și podoabe",
+          "en": "Clothes and jewels"
+        }
+      ]
     },
     {
       "type": "question",
@@ -578,7 +743,22 @@
       "reference": {
         "ro": "Geneza 8:4",
         "en": "Genesis 8:4"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Noe",
+          "en": "Noah"
+        },
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        },
+        {
+          "ro": "Munții Bibliei",
+          "en": "Mountains of the Bible"
+        }
+      ]
     }
   ]
 }

@@ -1,3 +1,4 @@
+import type { Quiz } from "../shared/quiz";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RESURSE_CRESTINE, THEMES } from "../shared/limits";
@@ -104,7 +105,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
 }
 
 /** Where the questions come from, with a link, and the licence they are shared under. */
-export function Source({ of: { name, url, license } }: { of: NonNullable<QuizCard["source"]> }) {
+export function Source({ of: { name, url, license } }: { of: NonNullable<Quiz["source"]> }) {
   const linked = (words: string, to: string) => (to ? <a href={to} target="_blank" rel="noopener noreferrer">{words}</a> : words);
   return <>{linked(name, url)}{license && <> ({linked(license.name, license.url)})</>}</>;
 }

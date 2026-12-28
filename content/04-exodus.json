@@ -83,7 +83,22 @@
       "reference": {
         "ro": "Exodul 13:3",
         "en": "Exodus 13:3"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Ieșirea din Egipt",
+          "en": "The exodus"
+        },
+        {
+          "ro": "Popoare și țări",
+          "en": "Peoples and countries"
+        }
+      ]
     },
     {
       "type": "question",
@@ -128,7 +143,22 @@
       "reference": {
         "ro": "Exodul 7:1",
         "en": "Exodus 7:1"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Aaron",
+          "en": "Aaron"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -173,7 +203,18 @@
       "reference": {
         "ro": "Exodul 3:2",
         "en": "Exodus 3:2"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        }
+      ]
     },
     {
       "type": "question",
@@ -218,7 +259,26 @@
       "reference": {
         "ro": "Exodul 7:14-12:30",
         "en": "Exodus 7:14-12:30"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Urgiile Egiptului",
+          "en": "The plagues of Egypt"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -263,7 +323,22 @@
       "reference": {
         "ro": "Exodul 32:4",
         "en": "Exodus 32:4"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Vițelul de aur",
+          "en": "The golden calf"
+        },
+        {
+          "ro": "Idolii",
+          "en": "Idols"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -308,7 +383,26 @@
       "reference": {
         "ro": "Exodul 34:28-32",
         "en": "Exodus 34:28-32"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Legea dată pe Sinai",
+          "en": "The law at Sinai"
+        },
+        {
+          "ro": "Munții Bibliei",
+          "en": "Mountains of the Bible"
+        },
+        {
+          "ro": "Poruncile",
+          "en": "The commandments"
+        }
+      ]
     },
     {
       "type": "question",
@@ -353,7 +447,26 @@
       "reference": {
         "ro": "Exodul 17:6",
         "en": "Exodus 17:6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -398,7 +511,22 @@
       "reference": {
         "ro": "Exodul 13:21",
         "en": "Exodus 13:21"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Ieșirea din Egipt",
+          "en": "The exodus"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -443,7 +571,26 @@
       "reference": {
         "ro": "Numeri 22:28",
         "en": "Numbers 22:28"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Balaam",
+          "en": "Balaam"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -488,7 +635,26 @@
       "reference": {
         "ro": "Exodul 16:13",
         "en": "Exodus 16:13"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -533,7 +699,26 @@
       "reference": {
         "ro": "Exodul 7:12",
         "en": "Exodus 7:12"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Aaron",
+          "en": "Aaron"
+        },
+        {
+          "ro": "Faraon",
+          "en": "Pharaoh"
+        },
+        {
+          "ro": "Urgiile Egiptului",
+          "en": "The plagues of Egypt"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -578,7 +763,22 @@
       "reference": {
         "ro": "Exodul 15:22-23",
         "en": "Exodus 15:22-23"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     }
   ]
 }

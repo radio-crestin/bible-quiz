@@ -83,7 +83,22 @@
       "reference": {
         "ro": "1 Samuel 17:49-50",
         "en": "1 Samuel 17:49-50"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Goliat",
+          "en": "Goliath"
+        },
+        {
+          "ro": "Războaiele",
+          "en": "Battles and wars"
+        }
+      ]
     },
     {
       "type": "question",
@@ -128,7 +143,18 @@
       "reference": {
         "ro": "1 Samuel 17:15",
         "en": "1 Samuel 17:15"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -173,7 +199,26 @@
       "reference": {
         "ro": "1 Împărați 2:12",
         "en": "1 Kings 2:12"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -218,7 +263,9 @@
       "reference": {
         "ro": "Psalmii 23:1",
         "en": "Psalms 23:1"
-      }
+      },
+      "category": "books",
+      "tags": []
     },
     {
       "type": "question",
@@ -263,7 +310,22 @@
       "reference": {
         "ro": "1 Împărați 7:51",
         "en": "1 Kings 7:51"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Zidirea Templului",
+          "en": "Building the temple"
+        },
+        {
+          "ro": "Templul",
+          "en": "The temple"
+        }
+      ]
     },
     {
       "type": "question",
@@ -308,7 +370,22 @@
       "reference": {
         "ro": "1 Samuel 10:1,19-24",
         "en": "1 Samuel 10:1,19-24"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Împăratul Saul",
+          "en": "King Saul"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -353,7 +430,26 @@
       "reference": {
         "ro": "1 Samuel 16:13",
         "en": "1 Samuel 16:13"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        }
+      ]
     },
     {
       "type": "question",
@@ -398,7 +494,26 @@
       "reference": {
         "ro": "1 Samuel 18:1",
         "en": "1 Samuel 18:1"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Ionatan",
+          "en": "Jonathan"
+        },
+        {
+          "ro": "Prietenia",
+          "en": "Friendship"
+        },
+        {
+          "ro": "Dragostea",
+          "en": "Love"
+        }
+      ]
     },
     {
       "type": "question",
@@ -443,7 +558,22 @@
       "reference": {
         "ro": "Proverbe 6:6",
         "en": "Proverbs 6:6"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Înțelepciunea",
+          "en": "Wisdom"
+        },
+        {
+          "ro": "Munca și lenea",
+          "en": "Work and laziness"
+        }
+      ]
     },
     {
       "type": "question",
@@ -488,7 +618,22 @@
       "reference": {
         "ro": "2 Samuel 5:4",
         "en": "2 Samuel 5:4"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -533,7 +678,22 @@
       "reference": {
         "ro": "1 Împărați 10:19",
         "en": "1 Kings 10:19"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -578,7 +738,26 @@
       "reference": {
         "ro": "1 Împărați 11:43",
         "en": "1 Kings 11:43"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Roboam",
+          "en": "Rehoboam"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     }
   ]
 }

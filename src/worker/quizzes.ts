@@ -2,6 +2,7 @@ import { quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import type { Viewer } from "./auth";
+import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
@@ -18,7 +19,7 @@ export class Refused extends Error {
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
 /** What the public quizzes are about, and how many there are of each. */
 export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
@@ -30,8 +31,10 @@ const COLUMNS = "id, owner_id, public, version, data";
 const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
+// Only a quiz that someone made or changed can have questions from elsewhere: looking through every quiz's questions counts as reading each.
 const CARD = `quiz.id, owner_id, public, quiz.questions, updated_at, json_object(
-  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source', 'theme', data -> '$.theme', 'about', data -> '$.about', 'keywords', data -> '$.keywords') AS card`;
+  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source',
+  'sources', iif((owner_id IS NOT NULL OR version > 1) AND instr(data, '"source":'), (SELECT json_group_array(DISTINCT json(value -> '$.source')) FROM json_each(data, '$.slides') WHERE value -> '$.source' IS NOT NULL), '[]'), 'theme', data -> '$.theme', 'about', data -> '$.about', 'keywords', data -> '$.keywords') AS card`;
 
 /** What someone typed, for the index: every word must be there, whole or as the beginning of a longer one. */
 export function matching(typed: string, loose = false): string {
@@ -89,7 +92,8 @@ export class Quizzes {
   async list({ theme, about, from = 0, count = PAGE }: Shelf = {}): Promise<QuizCard[]> {
     const where = `public = 1${theme ? " AND theme = ?1" : ""}${about ? " AND about ->> '$.ro' = ?2" : ""}`;
     const { results } = await this.db
-      .prepare(`SELECT ${CARD} FROM quiz WHERE ${where} ORDER BY position, updated_at DESC, id LIMIT ?3 OFFSET ?4`)
+      // Which ones, from the index alone: reading a quiz to put it in order means reading all of its questions.
+      .prepare(`SELECT ${CARD} FROM (SELECT rowid AS n, position AS at FROM quiz INDEXED BY ${theme ? "quiz_theme" : "quiz_public"} WHERE ${where} ORDER BY position, rowid DESC LIMIT ?3 OFFSET ?4) AS shown CROSS JOIN quiz ON quiz.rowid = shown.n ORDER BY at, n DESC`)
       .bind(theme ?? null, about ?? null, within(count, 1, PAGE), within(from, 0, 100_000)).all<CardRow>();
     return results.map((r) => this.card(r));
   }
@@ -118,9 +122,9 @@ export class Quizzes {
 
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
     const { results } = await this.db.prepare(
-      `SELECT ${CARD} FROM (SELECT id, bm25(quiz_search, 0, 0, 12, 8, 3, 1) AS far FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2) ORDER BY far LIMIT ${PAGE}) AS found
-       JOIN quiz ON quiz.id = found.id WHERE public = 1 ORDER BY far, position`,
-    ).bind(words, theme || null).all<CardRow>();
+      `SELECT ${CARD} FROM (SELECT id, bm25(quiz_search, 0, 0, 12, 8, 3, 1, 0, 0) AS far FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2) ORDER BY far LIMIT ${PAGE}) AS found
+       CROSS JOIN quiz ON quiz.id = found.id WHERE +public = 1 ORDER BY far, position`,
+    ).bind(`{title keywords description questions} : (${words})`, theme || null).all<CardRow>();
     return results;
   }
 
@@ -129,7 +133,7 @@ export class Quizzes {
     if (!asked) return [];
     // The beginning of the name is enough here (Psalmul 23 is in Psalmii 23–24); which ones really are it is seen below.
     const { results } = await this.db.prepare(
-      `SELECT ${CARD} FROM quiz_search JOIN quiz ON quiz.id = quiz_search.id WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR quiz_search.theme = ?2) AND public = 1 ORDER BY position, updated_at DESC, quiz.id LIMIT 400`,
+      `SELECT ${CARD} FROM quiz_search CROSS JOIN quiz ON quiz.id = quiz_search.id WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR quiz_search.theme = ?2) AND +public = 1 ORDER BY position, quiz.rowid DESC LIMIT 400`,
     ).bind(`title : (${asked.stem.split(" ").map((w) => `"${w}"*`).join(" ")})`, theme || null).all<CardRow>();
     const names = results.map((r) => { const { title } = JSON.parse(r.card) as { title: Text }; return { r, of: [asName(title.ro), asName(title.en)] }; });
     const { chapter } = asked;
@@ -140,11 +144,24 @@ export class Quizzes {
   }
 
   private card(r: CardRow): QuizCard {
-    const { title, description, source, theme, about, keywords } = JSON.parse(r.card);
+    const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
+    const from = [...new Map([source, ...sources].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
     return {
       id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
-      source: source ?? undefined, theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
+      ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
     };
+  }
+
+  /** The questions of the public quizzes one by one. With their right answers, as `get`. */
+  async questions(asked: Asked) {
+    need(this.viewer);
+    return findQuestions(this.db, asked);
+  }
+
+  /** A quiz as an assistant writes it, with public questions by their id: whole, each with its source. */
+  async whole(quiz: Parameters<typeof withPublic>[1]): Promise<Quiz> {
+    need(this.viewer);
+    return parseQuiz(await withPublic(this.db, quiz));
   }
 
   /** With its right answers, so never to someone who only came to play. */

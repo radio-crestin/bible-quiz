@@ -87,7 +87,26 @@
       "reference": {
         "ro": "Iosua 1:1-6",
         "en": "Joshua 1:1-6"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Cucerirea și împărțirea Canaanului",
+          "en": "Taking and dividing Canaan"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        }
+      ]
     },
     {
       "type": "question",
@@ -132,7 +151,26 @@
       "reference": {
         "ro": "Iosua 6:20",
         "en": "Joshua 6:20"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -177,7 +215,22 @@
       "reference": {
         "ro": "Judecători 14:5-6",
         "en": "Judges 14:5-6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Samson",
+          "en": "Samson"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -222,7 +275,30 @@
       "reference": {
         "ro": "Rut 1:16",
         "en": "Ruth 1:16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Naomi",
+          "en": "Naomi"
+        },
+        {
+          "ro": "Cine a spus?",
+          "en": "Who said it?"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -267,7 +343,26 @@
       "reference": {
         "ro": "1 Samuel 3:2-6",
         "en": "1 Samuel 3:2-6"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Eli",
+          "en": "Eli"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -312,7 +407,22 @@
       "reference": {
         "ro": "Iosua 2:3-4",
         "en": "Joshua 2:3-4"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rahav",
+          "en": "Rahab"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -357,7 +467,22 @@
       "reference": {
         "ro": "Rut 4:13",
         "en": "Ruth 4:13"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Boaz",
+          "en": "Boaz"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -402,7 +527,18 @@
       "reference": {
         "ro": "Judecători 6:37",
         "en": "Judges 6:37"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Ghedeon",
+          "en": "Gideon"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -447,7 +583,22 @@
       "reference": {
         "ro": "Judecători 5:7",
         "en": "Judges 5:7"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Debora și Barac",
+          "en": "Deborah and Barak"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Muzica și cântarea",
+          "en": "Music and song"
+        }
+      ]
     },
     {
       "type": "question",
@@ -492,7 +643,26 @@
       "reference": {
         "ro": "Rut 4:17",
         "en": "Ruth 4:17"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Boaz",
+          "en": "Boaz"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -537,7 +707,18 @@
       "reference": {
         "ro": "Rut 1:20",
         "en": "Ruth 1:20"
-      }
+      },
+      "category": "words",
+      "tags": [
+        {
+          "ro": "Naomi",
+          "en": "Naomi"
+        },
+        {
+          "ro": "Ce înseamnă numele",
+          "en": "What names mean"
+        }
+      ]
     },
     {
       "type": "question",
@@ -582,7 +763,30 @@
       "reference": {
         "ro": "Iosua 2:6",
         "en": "Joshua 2:6"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Rahav",
+          "en": "Rahab"
+        },
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     }
   ]
 }

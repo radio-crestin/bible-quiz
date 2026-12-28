@@ -2,8 +2,9 @@
  * The ready quizzes made from the questions of Resurse Creștine (content/resurse-crestine/questions.jsonl).
  * Always the same quizzes from the same questions. Only questions in both languages are used.
  */
-import { RESURSE_CRESTINE, THEMES } from "../../src/shared/limits";
+import { type CATEGORIES, LIMITS, RESURSE_CRESTINE, THEMES } from "../../src/shared/limits";
 import type { Text } from "../../src/shared/text";
+import { BOOKS as BIBLE } from "../../src/worker/bible";
 import { type Quiz, quizSchema } from "../../src/shared/quiz";
 import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./lists";
 
@@ -90,13 +91,18 @@ export function slide(q: Done) {
     options: [...q.ro.o.map((ro, i) => ({ text: bilingual(ro, q.en.o[i]!), correct: !every && q.right.includes(i) })), ...(more ? [more] : [])],
     seconds: Math.min(45, Math.max(20, 5 * Math.round((10 + long / 14) / 5))),
     reference: refs(q),
+    category: q.kind as (typeof CATEGORIES)[number],
+    tags: tagged(q),
   };
 }
+/** What it is about, in our words: the people, the events with their feast, the topics. */
+export const tagged = ({ people = [], events = [], topics = [] }: Pick<Ready, "people" | "events" | "topics">): Text[] =>
+  [...people.map((k) => PEOPLE.get(k)!), ...events.flatMap((k) => [EVENTS.get(k)!, ...(FEASTS[k] ? [FEASTS[k]] : [])]), ...topics.map((k) => TOPICS.get(k)!)].slice(0, LIMITS.tags);
 /** As many of its verses as fit. */
 const refs = (q: Ready): Text => q.refs.reduce((all, r) => (all.ro.length + r.ro.length > 76 || all.en.length + r.en.length > 76 ? all : { ro: all.ro ? `${all.ro}; ${r.ro}` : r.ro, en: all.en ? `${all.en}; ${r.en}` : r.en }), bilingual("", ""));
 
 /** Where it stands in the Bible, to sort by; those without a verse come last. */
-const BOOKS = "Geneza,Exodul,Leviticul,Numeri,Deuteronomul,Iosua,Judecătorii,Rut,1 Samuel,2 Samuel,1 Împărați,2 Împărați,1 Cronici,2 Cronici,Ezra,Neemia,Estera,Iov,Psalmii,Proverbele,Eclesiastul,Cântarea Cântărilor,Isaia,Ieremia,Plângerile lui Ieremia,Ezechiel,Daniel,Osea,Ioel,Amos,Obadia,Iona,Mica,Naum,Habacuc,Țefania,Hagai,Zaharia,Maleahi,Matei,Marcu,Luca,Ioan,Faptele Apostolilor,Romani,1 Corinteni,2 Corinteni,Galateni,Efeseni,Filipeni,Coloseni,1 Tesaloniceni,2 Tesaloniceni,1 Timotei,2 Timotei,Tit,Filimon,Evrei,Iacov,1 Petru,2 Petru,1 Ioan,2 Ioan,3 Ioan,Iuda,Apocalipsa".split(",");
+const BOOKS = BIBLE.map(([ro]) => ro);
 const place = (q: Ready) => {
   const [, book, chapter, verse] = q.refs[0]?.ro.match(/^(.*?)(?: (\d+)(?:-\d+)?(?::(\d+).*)?)?$/) ?? [];
   const at = BOOKS.indexOf(book ?? "");

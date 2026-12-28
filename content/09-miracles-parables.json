@@ -79,7 +79,26 @@
       "reference": {
         "ro": "Luca 6:13",
         "en": "Luke 6:13"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Chemarea ucenicilor",
+          "en": "The calling of the disciples"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     },
     {
       "type": "question",
@@ -124,7 +143,22 @@
       "reference": {
         "ro": "Ioan 2:1-11",
         "en": "John 2:1-11"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -169,7 +203,30 @@
       "reference": {
         "ro": "Matei 4:18",
         "en": "Matthew 4:18"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Andrei",
+          "en": "Andrew"
+        },
+        {
+          "ro": "Chemarea ucenicilor",
+          "en": "The calling of the disciples"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -214,7 +271,30 @@
       "reference": {
         "ro": "Matei 14:29",
         "en": "Matthew 14:29"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Credința",
+          "en": "Faith"
+        }
+      ]
     },
     {
       "type": "question",
@@ -259,7 +339,22 @@
       "reference": {
         "ro": "Ioan 11:43-44",
         "en": "John 11:43-44"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Lazăr",
+          "en": "Lazarus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        }
+      ]
     },
     {
       "type": "question",
@@ -304,7 +399,22 @@
       "reference": {
         "ro": "Matei 18:12",
         "en": "Matthew 18:12"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -349,7 +459,22 @@
       "reference": {
         "ro": "Matei 5:13",
         "en": "Matthew 5:13"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Predica de pe munte",
+          "en": "The Sermon on the Mount"
+        },
+        {
+          "ro": "Roada și trăirea creștină",
+          "en": "Christian living"
+        }
+      ]
     },
     {
       "type": "question",
@@ -394,7 +519,18 @@
       "reference": {
         "ro": "Luca 8:11",
         "en": "Luke 8:11"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -439,7 +575,30 @@
       "reference": {
         "ro": "Matei 17:27",
         "en": "Matthew 17:27"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Banii și bogăția",
+          "en": "Money and riches"
+        }
+      ]
     },
     {
       "type": "question",
@@ -484,7 +643,22 @@
       "reference": {
         "ro": "Marcu 10:46",
         "en": "Mark 10:46"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Vindecările",
+          "en": "Healings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -529,7 +703,22 @@
       "reference": {
         "ro": "Luca 12:18",
         "en": "Luke 12:18"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Banii și bogăția",
+          "en": "Money and riches"
+        }
+      ]
     },
     {
       "type": "question",
@@ -574,7 +763,26 @@
       "reference": {
         "ro": "Luca 17:12-16",
         "en": "Luke 17:12-16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Popoare și țări",
+          "en": "Peoples and countries"
+        },
+        {
+          "ro": "Vindecările",
+          "en": "Healings"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        }
+      ]
     }
   ]
 }

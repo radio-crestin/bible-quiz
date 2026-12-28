@@ -79,7 +79,22 @@
       "reference": {
         "ro": "Geneza 7:7",
         "en": "Genesis 7:7"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Noe",
+          "en": "Noah"
+        },
+        {
+          "ro": "Potopul",
+          "en": "The flood"
+        },
+        {
+          "ro": "Chivotul legământului",
+          "en": "The ark of the covenant"
+        }
+      ]
     },
     {
       "type": "question",
@@ -124,7 +139,26 @@
       "reference": {
         "ro": "Matei 2:1",
         "en": "Matthew 2:1"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -169,7 +203,22 @@
       "reference": {
         "ro": "Iona 1:17",
         "en": "Jonah 1:17"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Iona",
+          "en": "Jonah"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -214,7 +263,26 @@
       "reference": {
         "ro": "Daniel 6:10,16",
         "en": "Daniel 6:10,16"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Daniel",
+          "en": "Daniel"
+        },
+        {
+          "ro": "Groapa cu lei",
+          "en": "The lions' den"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Rugăciunea",
+          "en": "Prayer"
+        }
+      ]
     },
     {
       "type": "question",
@@ -259,7 +327,22 @@
       "reference": {
         "ro": "1 Samuel 17:49-50",
         "en": "1 Samuel 17:49-50"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Goliat",
+          "en": "Goliath"
+        },
+        {
+          "ro": "Războaiele",
+          "en": "Battles and wars"
+        }
+      ]
     },
     {
       "type": "question",
@@ -304,7 +387,26 @@
       "reference": {
         "ro": "Matei 14:19",
         "en": "Matthew 14:19"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Înmulțirea pâinilor",
+          "en": "Feeding the crowds"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -349,7 +451,22 @@
       "reference": {
         "ro": "Luca 19:4-5",
         "en": "Luke 19:4-5"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Zacheu",
+          "en": "Zacchaeus"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -394,7 +511,22 @@
       "reference": {
         "ro": "Ioan 2:1-11",
         "en": "John 2:1-11"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
@@ -439,7 +571,30 @@
       "reference": {
         "ro": "Matei 14:29",
         "en": "Matthew 14:29"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Credința",
+          "en": "Faith"
+        }
+      ]
     },
     {
       "type": "question",
@@ -484,7 +639,30 @@
       "reference": {
         "ro": "Matei 4:18",
         "en": "Matthew 4:18"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Andrei",
+          "en": "Andrew"
+        },
+        {
+          "ro": "Chemarea ucenicilor",
+          "en": "The calling of the disciples"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -529,7 +707,22 @@
       "reference": {
         "ro": "Marcu 14:10",
         "en": "Mark 14:10"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iuda Iscarioteanul",
+          "en": "Judas Iscariot"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        }
+      ]
     },
     {
       "type": "question",
@@ -574,7 +767,30 @@
       "reference": {
         "ro": "Marcu 1:9",
         "en": "Mark 1:9"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Ioan Botezătorul",
+          "en": "John the Baptist"
+        },
+        {
+          "ro": "Botezul lui Isus",
+          "en": "The baptism of Jesus"
+        },
+        {
+          "ro": "Botezul",
+          "en": "Baptism"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     }
   ]
 }

@@ -83,7 +83,26 @@
       "reference": {
         "ro": "Matei 2:1",
         "en": "Matthew 2:1"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -128,7 +147,26 @@
       "reference": {
         "ro": "Luca 2:7",
         "en": "Luke 2:7"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Maria, mama lui Isus",
+          "en": "Mary, mother of Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        }
+      ]
     },
     {
       "type": "question",
@@ -173,7 +211,26 @@
       "reference": {
         "ro": "Luca 2:15-16",
         "en": "Luke 2:15-16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -218,7 +275,30 @@
       "reference": {
         "ro": "Marcu 1:9",
         "en": "Mark 1:9"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Ioan Botezătorul",
+          "en": "John the Baptist"
+        },
+        {
+          "ro": "Botezul lui Isus",
+          "en": "The baptism of Jesus"
+        },
+        {
+          "ro": "Botezul",
+          "en": "Baptism"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     },
     {
       "type": "question",
@@ -263,7 +343,38 @@
       "reference": {
         "ro": "Matei 2:13-14",
         "en": "Matthew 2:13-14"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Iosif din Nazaret",
+          "en": "Joseph of Nazareth"
+        },
+        {
+          "ro": "Maria, mama lui Isus",
+          "en": "Mary, mother of Jesus"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Popoare și țări",
+          "en": "Peoples and countries"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
@@ -308,7 +419,26 @@
       "reference": {
         "ro": "Luca 3:22",
         "en": "Luke 3:22"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Botezul lui Isus",
+          "en": "The baptism of Jesus"
+        },
+        {
+          "ro": "Duhul Sfânt",
+          "en": "The Holy Spirit"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -353,7 +483,30 @@
       "reference": {
         "ro": "Luca 2:42-46",
         "en": "Luke 2:42-46"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Maria, mama lui Isus",
+          "en": "Mary, mother of Jesus"
+        },
+        {
+          "ro": "Iosif din Nazaret",
+          "en": "Joseph of Nazareth"
+        },
+        {
+          "ro": "Templul",
+          "en": "The temple"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
@@ -398,7 +551,26 @@
       "reference": {
         "ro": "Luca 1:13",
         "en": "Luke 1:13"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Zaharia și Elisabeta",
+          "en": "Zechariah and Elizabeth"
+        },
+        {
+          "ro": "Ioan Botezătorul",
+          "en": "John the Baptist"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        },
+        {
+          "ro": "Ce înseamnă numele",
+          "en": "What names mean"
+        }
+      ]
     },
     {
       "type": "question",
@@ -443,7 +615,30 @@
       "reference": {
         "ro": "Matei 2:1",
         "en": "Matthew 2:1"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Irozii",
+          "en": "The Herods"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
@@ -488,7 +683,18 @@
       "reference": {
         "ro": "Luca 1:18-20",
         "en": "Luke 1:18-20"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Zaharia și Elisabeta",
+          "en": "Zechariah and Elizabeth"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        }
+      ]
     },
     {
       "type": "question",
@@ -533,7 +739,34 @@
       "reference": {
         "ro": "Luca 1:26-36",
         "en": "Luke 1:26-36"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Maria, mama lui Isus",
+          "en": "Mary, mother of Jesus"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     },
     {
       "type": "question",
@@ -578,7 +811,34 @@
       "reference": {
         "ro": "Luca 1:33",
         "en": "Luke 1:33"
-      }
+      },
+      "category": "prophecy",
+      "tags": [
+        {
+          "ro": "Maria, mama lui Isus",
+          "en": "Mary, mother of Jesus"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Nașterea lui Isus",
+          "en": "The birth of Jesus"
+        },
+        {
+          "ro": "Crăciun",
+          "en": "Christmas"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        },
+        {
+          "ro": "Profeții despre Mesia",
+          "en": "Prophecies about the Messiah"
+        }
+      ]
     }
   ]
 }
