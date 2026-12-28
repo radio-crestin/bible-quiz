@@ -19,7 +19,7 @@ const id = z.string().min(1).max(64).describe("The quiz's id, from list_quizzes"
 const quiz = quizSchema.describe(
   "The whole quiz. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference.",
 );
-const version = z.number().int().describe("The version get_quiz gave you. If the quiz changed since, read it again first");
+const version = z.number().int().describe("The quiz's version, from get_quiz or from the answer to your last change. If the quiz changed since, read it again first");
 
 const told = (q: QuizFull, origin: string) => ({
   id: q.id, version: q.version, url: `${origin}/panel/${q.id}`, slides: q.quiz.slides.length, public: q.public,
@@ -47,7 +47,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: "create_quiz",
     title: "Make a quiz",
-    description: "Creates a new private quiz for the signed-in person. The answer has its link, and any problems left to fix.",
+    description: "Creates a new private quiz for the signed-in person. The answer has its link. What is unfinished, like a question with no right answer, is saved too, and listed under problems for you to fix.",
     input: z.object({ quiz }),
     run: async (quizzes, input, origin) => told(await quizzes.create(input.quiz), origin),
   }),
@@ -85,7 +85,7 @@ export const TOOLS: Tool[] = [
 /** How to make a good quiz, for an assistant that has only the tools. The plugin's skill says it at length. */
 export const GUIDE = `Bible Quiz is a live game: people see each question on a big screen and answer on their phones.
 A quiz is a list of slides. Write every text in Romanian (ro) and in English (en), each as a native speaker says it.
-Keep questions under 95 characters and options under 28: they are read from far away. Give 2 to 4 options of the same kind, with the right one in a different place each time.
+Keep questions under 95 characters and options under 28: they are read from far away. Longer ones are accepted, but hard to read. Give 2 to 4 options of the same kind, with the right one in a different place each time.
 Check every answer against its Bible verse and give the verse as the reference. Leave out what depends on one translation or one church's teaching.
 Easy questions first. 1000 points is usual; a hard question can have 2000 or 3000.
 After a quiz is saved, fix the problems in the answer, if there are any, and give the person its link: they start the game there.`;
