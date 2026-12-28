@@ -73,7 +73,7 @@ export function fromCsv(text: string, mark: string): Row[] {
   let quoted = false;
   let wasQuoted = false;
   const endCell = () => {
-    if (cells.length < CELLS) cells.push(!wasQuoted && cell.startsWith("=") ? FORMULA : /^'[=+\-@]/.test(cell) ? cell.slice(1) : cell);
+    if (cells.length < CELLS) cells.push(!wasQuoted && cell.startsWith("=") ? FORMULA : /^'+[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell);
     [cell, wasQuoted] = ["", false];
   };
   const endRow = () => {
@@ -320,9 +320,9 @@ export function fileOf(quiz: Quiz, format: Format, lang: Lang): Blob {
 /** With semicolons for a Romanian Excel, which wants them, and with the mark that tells Excel it is UTF-8. */
 export function toCsv(quiz: Quiz, lang: Lang): string {
   const mark = lang === "ro" ? ";" : ",";
-  // A cell that starts like a formula would be run by Excel: the ' says that it is text.
+  // A cell that starts like a formula would be run by Excel: the ' says that it is text. Reading takes it off again.
   const cell = (value: string | number) => {
-    const s = typeof value === "string" && /^[=+\-@\t\r]/.test(value) && !/^[+-]?[\d.,]+$/.test(value) ? `'${value}` : String(value);
+    const s = typeof value === "string" && /^'*[=+\-@\t\r]/.test(value) && !/^[+-]?[\d.,]+$/.test(value) ? `'${value}` : String(value);
     return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
   };
   return `\ufeff${toTable(quiz, lang).rows.map((row) => row.map(cell).join(mark)).join("\r\n")}\r\n`;
