@@ -176,12 +176,16 @@ export class Quizzes {
     return [...named, ...some.filter((r) => !first.has(r.id))].slice(0, PAGE).map((r) => this.card(r));
   }
 
-  /** All that a search finds, not only the closest: the most played of them may be further down. */
+  /**
+   * All that a search finds, to be sorted by something else than how close they are: those that say it in their title or keywords.
+   * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
+   */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? (await this.db.prepare("SELECT id FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2)").bind(`{title keywords description questions} : (${words})`, theme || null).all<{ id: string }>()).results : [];
-    const [named, found] = await Promise.all([this.named(typed, theme), like(matching(typed))]);
-    const some = found.length || named.length ? found : await like(matching(typed, true));
-    return new Set([...named, ...some].map((r) => r.id));
+    const like = async (words: string, where: string) => words ? (await this.db.prepare("SELECT id FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2)").bind(`{${where}} : (${words})`, theme || null).all<{ id: string }>()).results : [];
+    const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed), "title keywords")]);
+    let some: { id: string }[] = [...named, ...about];
+    for (const [loose, where] of [[true, "title keywords"], [false, "description questions"], [true, "description questions"]] as const) some = some.length ? some : await like(matching(typed, loose), where);
+    return new Set(some.map((r) => r.id));
   }
 
   private async closest(words: string, theme?: string): Promise<CardRow[]> {

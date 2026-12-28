@@ -13,8 +13,8 @@ const PAGE = 24;
 /** The most a search answers with (PAGE in src/worker/quizzes.ts). */
 const FOUND = 100;
 
-/** A list in its order, which is settled when it is asked for: what is new in it comes with the next one. `asked`: for how many of its quizzes the page has asked. */
-interface List extends Order { asked: number }
+/** A list in its order, which is settled when it is asked for: what is new in it comes with the next one. `asked`: for how many of its quizzes the page has asked. `by`: what it was sorted by, which stays true while the next one is on its way. */
+interface List extends Order { asked: number; by: Sort }
 /** What someone was looking at in the list when they left the page: coming back, they find it as it was. */
 interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; sort: Sort; list: List }
 let left: Left | null = null;
@@ -43,7 +43,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
     setBusy(true);
     setFailed(null);
     const ask = () => quizzes.order({ sort, search: looking ? typed : undefined, theme: theme ?? undefined, about: about || undefined, count: PAGE })
-      .then((found) => last && (setList({ ...found, asked: PAGE }), setBusy(false)), (e) => last && (setList({ ids: [], some: [], told: {}, asked: 0 }), setBusy(false), setFailed({ say: wordsOf(e), again: retry })));
+      .then((found) => last && (setList({ ...found, asked: PAGE, by: sort }), setBusy(false)), (e) => last && (setList({ ids: [], some: [], told: {}, asked: 0, by: sort }), setBusy(false), setFailed({ say: wordsOf(e), again: retry })));
     const wait = setTimeout(ask, looking ? 180 : 0);
     return () => ((last = false), clearTimeout(wait));
   }, [typed, theme, about, sort, tries]);
@@ -69,7 +69,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
   if (!list || !subjects) return <Loading />;
   if (!subjects.length) return <p>{t.noPublic}</p>;
   const { ids, some, told } = list, total = ids.length, rest = total - list.asked;
-  const says = (id: string) => told[id] === undefined ? null : sort === "hardest" ? rightOf(told[id]) : counted(told[id], "game");
+  const says = (id: string) => told[id] === undefined ? null : list.by === "hardest" ? rightOf(told[id]) : counted(told[id], "game");
   const orders: Record<Sort, string> = { mixed: looking ? t.closestFirst : t.mixed, played: t.mostPlayed, hardest: t.hardest };
   return (
     <>

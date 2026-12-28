@@ -126,6 +126,22 @@ describe("the list that a page gets", () => {
     expect(await order({ sort: "played", search: '"' })).toEqual([]);
   });
 
+  test("a sorted search keeps to the quizzes about what was typed, and goes into the questions only when there are none", async () => {
+    const { quizzes, d1 } = await table();
+    const make = async (title: string, keyword: string, question: string, games: number) => {
+      const made = quiz(title, "people", "x", keyword);
+      const { id } = await quizzes.create({ ...made, slides: [{ ...made.slides[0]!, text: t(question) }] });
+      await quizzes.publish(id, true);
+      for (let i = 0; i < games; i++) await countPlay(d1, id, { games: 1, score: 500 });
+    };
+    await make("Meserii", "Lucru", "Ce era David înainte să fie împărat? Dar Amos?", 9);
+    await make("David (1)", "Goliat", "Cine?", 2);
+    await make("Psalmii", "David", "Cine?", 3);
+    const titles = async (search: string) => (await quizzes.order(await quizzes.shelf(), { sort: "played", search })).some.map((q) => q.title.ro);
+    expect(await titles("david")).toEqual(["Psalmii", "David (1)"]);
+    expect(await titles("amos")).toEqual(["Meserii"]);
+  });
+
   test("the next quizzes come by their ids, in that order, and never one that is not public", async () => {
     const { quizzes, ids } = await shelf();
     expect((await quizzes.some([ids.C!, ids.hidden!, "nothing", ids.A!])).map((q) => q.title.ro)).toEqual(["C", "A"]);
