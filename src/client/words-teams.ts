@@ -19,7 +19,6 @@ export const TEAMS = {
   noneInTeam: ["Încă nimeni", "Nobody yet"],
   teamWon: ["Echipa ta a câștigat!", "Your team won!"],
   teamTied: ["Egalitate pe primul loc!", "A tie for first place!"],
-  yourPoints: ["Punctele tale", "Your points"],
 
   // Teams that players make
   ownTeams: ["Jucătorii își fac echipele", "Players make their own teams"],

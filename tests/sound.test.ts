@@ -1,5 +1,6 @@
 import { plugin } from "bun";
 import { beforeEach, expect, test } from "bun:test";
+import { HOLD_MS } from "../src/client/pace";
 
 // The browser's sound, as far as the big screen uses it.
 class Param {
@@ -10,16 +11,27 @@ class Param {
   /** Where it ends up. */
   get last() { return this.plan.toSorted((a, b) => a[1] - b[1]).at(-1)?.[0]; }
 }
-const gains: { gain: Param }[] = [];
+const gains: { gain: Param; into?: unknown }[] = [];
 class Context {
   currentTime = 10; state = "suspended"; destination = {};
   onstatechange: (() => void) | null = null;
   constructor() { context = this; }
   resume() { this.state = "running"; queueMicrotask(() => this.onstatechange?.()); return Promise.resolve(); }
   node = () => ({ connect: (to: unknown) => to });
-  createGain() { const one = { gain: new Param(), ...this.node() }; gains.push(one); return one; }
+  createGain() { const one = { gain: new Param(), into: undefined as unknown, connect(to: unknown) { return (one.into = to); } }; gains.push(one); return one; }
   createDynamicsCompressor = this.node; createMediaElementSource = this.node;
+  decodeAudioData = async (all: { name: string }) => all;
+  createBufferSource() {
+    const one = { buffer: { name: "" }, loop: false, loopStart: 0, loopEnd: 0, at: NaN, from: 0, until: Infinity, ...this.node(), start(at: number, from = 0) { [one.at, one.from] = [at, from]; }, stop(at: number) { one.until = at; } };
+    sources.push(one);
+    return one;
+  }
 }
+interface Source { buffer: { name: string }; loop: boolean; loopStart: number; loopEnd: number; at: number; from: number; until: number }
+const sources: Source[] = [];
+let slow = 0; // milliseconds that a file takes to come
+const real = globalThis.fetch; // every test file shares one: only the sounds are made up here
+globalThis.fetch = (async (file: string, ...how: RequestInit[]) => { if (!String(file).startsWith("./sounds/")) return real(file, ...how); if (slow) await new Promise((r) => setTimeout(r, slow)); return { ok: true, arrayBuffer: async () => ({ name: file.replace("./sounds/", "").replace(".mp3", "") }) }; }) as never;
 let context: Context, touching = false;
 /** As in Safari: it plays by itself only once it was opened during a touch. */
 class Player {
@@ -39,15 +51,16 @@ Object.assign(globalThis, {
   removeEventListener: (what: string, act: () => void) => void on.get(what)?.delete(act),
 });
 delete (globalThis as any).BroadcastChannel;
-plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/music\.ts$/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
+plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
 const { follow, music, refused, setMusic, wallMusic } = await import("../src/client/music");
+const { cues } = await import("../src/client/cues");
 
 const touch = (what = "pointerdown") => { touching = true; for (const act of [...(on.get(what) ?? [])]) act(); touching = false; };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const playing = () => Player.all.filter((p) => !p.paused).map((p) => p.src.replace("./hymns/", ""));
 let wall: ReturnType<typeof wallMusic> | null = null;
-beforeEach(() => { wall?.stop(); wall = null; sound.mute(false); setMusic({ choice: "none", loud: 50 }); });
+beforeEach(() => { wall?.stop(); wall = null; sound.mute(false); setMusic({ choice: "none", loud: 50, effects: 100 }); cues.quiet(); sources.length = 0; });
 
 test("the host's choice may come before the big screen was ever touched", async () => {
   wall = wallMusic();
@@ -59,7 +72,7 @@ test("the host's choice may come before the big screen was ever touched", async 
 
 test("a hymn chosen long after the touch starts by itself, one player for all, and the next choice replaces it", async () => {
   wall = wallMusic();
-  wall.play("lobby");
+  wall.play(true);
   touch(); touch("click"); await settle();
   setMusic({ choice: "amazing-grace" }); await settle();
   expect(playing()).toEqual(["amazing-grace.mp3"]);
@@ -122,4 +135,120 @@ test("a big screen elsewhere takes only what the host changed, and names that it
     follow({ ...first, choice });
     expect(music.value.choice).toBe("none");
   }
+});
+
+test("the effects have a volume of their own; pulled down to nothing, the music no longer steps back for them", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  const [, band, hits] = gains.map((g) => g.gain);
+  setMusic({ loud: 100, effects: 25 });
+  expect([band!.last, hits!.last]).toEqual([1, 0.125]);
+  sound.duck(8, 0);
+  expect(band!.plan.some(([to, from]) => to === 0 && from === context.currentTime)).toBe(true);
+  setMusic({ effects: 0 });
+  expect([band!.plan.at(-1)![0], hits!.last]).toEqual([1, 0]);
+  expect(band!.plan.some(([to]) => to === 0)).toBe(false);
+  // the host's choice at another computer; one from a page opened before the update says nothing of the effects
+  const said = { choice: "none", loud: 100, off: false };
+  follow({ ...said, effects: 40 }, said);
+  expect(music.value.effects).toBe(40);
+  follow({ ...said, loud: 60 }, { ...said, effects: 40 });
+  expect([music.value.loud, music.value.effects]).toEqual([60, 40]);
+});
+
+const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2), +(until - context.currentTime).toFixed(2)]);
+test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
+  touch(); await settle();
+  const [, band, hits] = gains;
+  const again: string = "../src/client/music?again"; // the same file once more, as in a page that opens
+  for (const [choice, loud, effects] of [["game", 25, 0], ["none", 25, 0], ["holy-holy-holy", 100, 25]] as const) {
+    [sound.music, sound.effects] = [1, 1]; // as the sound is before anybody says how loud
+    kept.set("bq:music", JSON.stringify({ choice, loud, effects }));
+    const opened = ((await import(`${again}-${choice}`)) as typeof import("../src/client/music")).wallMusic();
+    touch(); await settle();
+    opened.play(true); await settle();
+    const [music, others] = [band!.gain.last, hits!.gain.last];
+    opened.stop();
+    expect([choice, music, others]).toEqual([choice, (loud / 100) ** 1.5, (effects / 100) ** 1.5]);
+  }
+});
+
+test("the tension ends exactly when the time does, however late the big screen was opened", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  cues.think(20); await settle();
+  expect(heard()).toEqual([["think", 0, 15.04], ["last", 15, 21.5]]);
+  expect(sources[0]).toMatchObject({ loop: true, loopStart: 0.25, loopEnd: 8.25, from: 0.25 });
+  for (const left of [5, 3.2, 0.4]) {
+    sources.length = 0;
+    cues.think(left); await settle();
+    expect(sources.map((s) => s.buffer.name)).toEqual(["last"]);
+    expect(sources[0]!.at + 5 - sources[0]!.from - context.currentTime).toBeCloseTo(left); // its stroke is at five seconds in the file
+  }
+  sources.length = 0;
+  cues.think(0); await settle();
+  expect(sources).toEqual([]);
+});
+
+test("everyone answered: the tension stops at once; the time ran out: its last stroke rings under the breath before the answer", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  cues.think(20); await settle();
+  context.currentTime += 6;
+  cues.answer(); await settle();
+  expect(heard().map(([name, , until]) => [name, Number(until) < 0.5])).toEqual([["think", true], ["last", true], ["hold", false], ["right", false]]);
+  expect(sources[3]!.at - sources[2]!.at).toBeCloseTo(HOLD_MS / 1000);
+  sources.length = 0;
+  cues.think(4); await settle();
+  context.currentTime += 3.9; // the reveal comes a moment before this clock's zero
+  cues.answer(); await settle();
+  expect(heard()[0]).toEqual(["last", -3.9, 1.6]);
+});
+
+test("a sound that comes too late from the network is left out, or entered where it should be by now", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  slow = 20;
+  cues.climb(); cues.roll(2.6);
+  context.currentTime += 1; // a second has gone by before the files are here
+  await new Promise((r) => setTimeout(r, 60));
+  slow = 0;
+  expect(sources.map((s) => [s.buffer.name, s.from])).toEqual([["roll-long", 1]]);
+  context.currentTime += 1;
+  cues.climb(); await settle(); // now it is here
+  expect(sources.at(-1)!.buffer.name).toBe("climb");
+});
+
+test("the waiting tune goes round until the game starts, through the music's volume", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  cues.lobby(true); cues.lobby(true); await settle();
+  expect(heard()).toEqual([["lobby", 0, Infinity]]);
+  expect(sources[0]).toMatchObject({ loop: true, loopStart: 0.25, loopEnd: 19.45 });
+  const [, band, hits] = gains;
+  expect(gains.at(-1)!.into).toBe(band);
+  cues.join(); await settle();
+  expect(gains.at(-1)!.into).toBe(hits);
+  cues.lobby(false);
+  expect(heard()[0]![2]).toBeLessThan(2);
+});
+
+test("the sound under a question goes on like music and has the music's volume, whatever tune was chosen; what strikes once has the effects'", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  const [, band, hits, tension] = gains, through = () => gains.at(-1)!.into;
+  setMusic({ choice: "amazing-grace", loud: 100, effects: 0 });
+  const usual = tension!.gain.last!;
+  expect(usual).toBeGreaterThan(0);
+  cues.think(20); await settle();
+  expect(sources.map((s) => s.buffer.name)).toEqual(["think", "last"]);
+  expect(gains.slice(-2).map((g) => g.into)).toEqual([tension, tension]);
+  expect(band!.gain.plan.some(([to, from]) => to === 0 && from === context.currentTime)).toBe(true); // the hymn is silent under it, also with no effects to be heard
+  setMusic({ loud: 25 });
+  expect(tension!.gain.last).toBeCloseTo(usual / 8);
+  setMusic({ loud: 0 });
+  expect([tension!.gain.last, band!.gain.last]).toEqual([0, 0]);
+  setMusic({ effects: 100 });
+  expect(tension!.gain.last).toBe(0);
+  for (const cue of [cues.question, cues.climb, cues.answer]) { cue(); await settle(); expect(through()).toBe(hits); }
 });

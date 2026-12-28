@@ -64,7 +64,7 @@ test("nothing trembles for who only looks, on a slide without a question, or bef
 test("only the big screen and the window for its music can make a sound, and only a game's phone trembles", () => {
   const files = (readdirSync("src/client", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
   const that = (use: RegExp) => files.filter((f) => use.test(readFileSync(`src/client/${f}`, "utf8"))).sort();
-  expect(that(/from "\.\.?\/sound"/)).toEqual(["music.ts", "pages/music.tsx", "pages/screen.tsx"]);
+  expect(that(/from "\.\.?\/sound"/)).toEqual(["cues.ts", "music.ts", "pages/music.tsx", "pages/screen.tsx"]);
   expect(that(/new Audio|AudioContext\(|<audio|\.play\(\)/)).toEqual(["music.ts", "sound.ts"]);
   expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["pages/host.tsx", "pages/music.tsx", "pages/screen.tsx"]);
   expect(that(/vibrate/)).toEqual(["feel.ts"]);

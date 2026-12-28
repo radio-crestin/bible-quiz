@@ -1,4 +1,4 @@
-import "@fontsource-variable/baloo-2";
+import "@fontsource-variable/figtree";
 import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
@@ -7,7 +7,7 @@ import "./styles/teams.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { loadMe } from "./api";
-import { Consent, Login } from "./pages/account";
+import { Account, Consent, Login } from "./pages/account";
 import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
@@ -22,18 +22,19 @@ import { Notice } from "./ui";
 import { offerTools } from "./webmcp";
 import { lang, t } from "./words";
 
-/** Each page, and whether it stands on the game's stage or on the panel's light desk. */
-const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] = [
-  [/^\/$/, () => <Home />, "stage"],
+/** Each page, and what it stands on: the game's violet stage, a light page, or the desk where quizzes are made. */
+const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "desk"][] = [
+  [/^\/$/, () => <Home />, "page"],
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
-  [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "stage"],
-  [/^\/results$/, () => <MyResults />, "stage"],
-  [/^\/login$/, () => <Login />, "stage"],
-  [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "stage"],
+  [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "page"],
+  [/^\/results$/, () => <MyResults />, "page"],
+  [/^\/login$/, () => <Login />, "page"],
+  [/^\/account$/, () => <Account />, "page"],
+  [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "page"],
   [/^\/consent$/, () => <Consent />, "stage"],
-  [/^\/panel$/, () => <Panel />, "desk"],
+  [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];
 
@@ -43,7 +44,7 @@ function App() {
   const page = PAGES.find(([pattern]) => pattern.test(here));
   const look = page?.[2] ?? "stage";
   useEffect(() => void (document.body.className = look), [look]);
-  if (!page) return <Notice title={t.errMissing}><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  if (!page) return <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
   return page[1](here.match(page[0])![1] ?? "");
 }
 

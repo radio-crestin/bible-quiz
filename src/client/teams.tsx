@@ -1,9 +1,8 @@
 import { useState } from "preact/hooks";
 import type { ToServer, View } from "../shared/protocol";
 import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
-import { Avatar } from "./art";
 import { SendLink, WhatsApp } from "./online";
-import { Dialog, Icon, QR, joinAddress } from "./ui";
+import { Dialog, Icon, Medal, QR, joinAddress } from "./ui";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
 
@@ -33,7 +32,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
     <ol class="team-list" aria-label={t.teamsNow}>
       {inGame(view).map((team) => (
         <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
-          {!waiting && <span class="team-place">{placeOf(view, team)}</span>}
+          {!waiting && <Medal place={placeOf(view, team)} />}
           <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><p>{namesOf(team, 6, me)}</p></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
@@ -100,8 +99,8 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         <div aria-live="polite">
           {own.size < limit && me.own!.asking.map((p) => (
             <div key={p.id} class="card asks">
-              <Avatar id={p.id} /><p><strong>{p.name}</strong> {t.wantsIn}</p>
-              <button type="button" class="btn small emerald" aria-label={`${t.letIn}: ${p.name}`} onClick={() => say({ t: "answerTo", id: p.id, yes: true })}>{t.letIn}</button>
+              <p><strong>{p.name}</strong> {t.wantsIn}</p>
+              <button type="button" class="btn small" aria-label={`${t.letIn}: ${p.name}`} onClick={() => say({ t: "answerTo", id: p.id, yes: true })}>{t.letIn}</button>
               <button type="button" class="btn small quiet" aria-label={`${t.notIn}: ${p.name}`} onClick={() => say({ t: "answerTo", id: p.id, yes: false })}>{t.notIn}</button>
             </div>
           ))}
@@ -109,7 +108,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         {own.size < limit && (
           <div class="card team-invite">
             <QR text={url} label={t.inviteTeam} />
-            <div><p>{t.inviteTeamHint}</p><div class="invites"><WhatsApp url={url} /><SendLink url={url} look="btn small sapphire" label={t.inviteTeam} /></div></div>
+            <div><p>{t.inviteTeamHint}</p><div class="invites"><WhatsApp url={url} /><SendLink url={url} look="btn small" label={t.inviteTeam} /></div></div>
           </div>
         )}
         <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>
@@ -120,7 +119,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
     <section class="team-door">
       {refused && <p class="error" role="alert">{t.teamGone}</p>}
       {me.unmet && <p class="unmet" role="status"><TeamTag n={me.unmet.n} /> {me.unmet.why === "no" ? t.saidNo : t.filledUp}</p>}
-      <button type="button" class="btn emerald big" onClick={() => say({ t: "create" })}><Icon name="plus" />{t.createTeam}</button>
+      <button type="button" class="btn big" onClick={() => say({ t: "create" })}><Icon name="plus" />{t.createTeam}</button>
       <p class="fine">{t.createTeamHint}</p>
       <h2>{t.orAsk}</h2>
       {!teams.length && <p>{t.noTeamsToAsk}</p>}
@@ -150,7 +149,7 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
     <ul>
       {view.names!.filter((p) => p.team === team).map((p) => (
         <li key={p.id} class={p.here ? "" : "away"}>
-          <Avatar id={p.id} /><span>{p.name}{!p.here && <small>{t.away}</small>}</span>
+          <span>{p.name}{!p.here && <small>{t.away}</small>}</span>
           {view.phase !== "lobby" && <b>{num(p.score)}</b>}
           {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
           {kicks && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}

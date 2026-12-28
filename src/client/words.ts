@@ -1,14 +1,15 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { LOOK } from "./words-look";
 import { ONLINE } from "./words-online";
 import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
+  ...LOOK,
   ...ONLINE,
   ...TEAMS,
-  tagline: ["Răspunde la întrebări din Biblie, singur sau cu alții", "Play a Bible quiz, on your own or with others"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -16,15 +17,14 @@ const WORDS = {
   loading: ["Se încarcă…", "Loading…"],
   again: ["Încearcă din nou", "Try again"],
   sound: ["Sunet", "Sound"],
-  soundOff: ["Oprește sunetul", "Mute"],
   soundIsOff: ["sunet oprit", "sound off"],
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
   musicTitle: ["Muzica ecranului mare", "Music on the big screen"],
-  musicLead: ["Se aude încet, cât ține jocul, și o ia mereu de la capăt. Telefoanele nu scot niciun sunet.", "It plays softly, round and round, for the whole game. The phones make no sound."],
+  musicLead: ["Alege ce se aude cât intră jucătorii. Un imn sau cântecul tău se aude încet și între întrebări. Telefoanele nu scot niciun sunet.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. The phones make no sound."],
   musicLoud: ["Volumul muzicii", "Music volume"],
   gameMusic: ["Muzica jocului", "The game's own music"],
-  gameMusicHint: ["Cât intră jucătorii și la întrebări", "While people join, and during questions"],
+  gameMusicHint: ["Doar cât intră jucătorii.", "Only while people join."],
   noMusic: ["Fără muzică", "No music"],
   listenTo: ["Ascultă", "Listen"],
   stopListening: ["Oprește", "Stop"],
@@ -39,8 +39,10 @@ const WORDS = {
   hymnsFree: ["Cântările sunt din domeniul public, înregistrate pentru acest joc.", "The hymns are in the public domain, recorded for this game."],
   allSound: ["Sunetul ecranului mare", "Big screen sound"],
   allSoundHint: ["Muzica și efectele. Oprit, nu se aude nimic.", "The music and the effects. When it's off, nothing is heard."],
-  soundOn: ["Pornește sunetul", "Unmute"],
   language: ["Limba", "Language"],
+  languageTitle: ["Alege limba", "Choose your language"],
+  languageSearch: ["Caută o limbă", "Search for a language"],
+  languageNone: ["Nu avem încă această limbă.", "We don't have this language yet."],
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
@@ -48,9 +50,6 @@ const WORDS = {
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
-  pickTitle: ["Alege un concurs și pornește-l", "Pick a quiz and start it"],
-  pickHint: ["Nu ai nevoie de cont. Tu alegi cum joci.", "No account needed. You choose how to play."],
-  makeOwn: ["Fă propriul concurs", "Make your own quiz"],
   search: ["Caută", "Search"],
   searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
   clear: ["Șterge ce ai scris", "Clear"],
@@ -75,7 +74,6 @@ const WORDS = {
   credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
-  startThis: ["Pornește concursul", "Start this quiz"],
   source: ["Sursa întrebărilor:", "Questions from:"],
   questionSource: ["Întrebarea este de la", "This question is from"],
   copyToPanel: ["Copiază în concursurile mele", "Copy to my quizzes"],
@@ -97,7 +95,6 @@ const WORDS = {
   pickAll: ["Alege toate răspunsurile corecte", "Pick all the right answers"],
   send: ["Trimite", "Send"],
   sent: ["Răspuns trimis!", "Answer sent!"],
-  waitOthers: ["Îi așteptăm pe ceilalți jucători…", "Waiting for the others…"],
   right: ["Corect!", "Correct!"],
   wrong: ["Nu de data asta", "Not this time"],
   late: ["Timpul a expirat", "Time's up"],
@@ -169,7 +166,6 @@ const WORDS = {
   readThis: ["Citește întrebarea cu voce tare", "Read the question aloud"],
   readThisHint: ["Pe ecran nu apare textul. Când ai terminat, arată variantele.", "Its text is not on the screen. When you're done, show the options."],
   opensAlone: ["Variantele apar singure imediat.", "The options appear by themselves in a moment."],
-  onTheScreen: ["Acum pe ecran", "On the screen now"],
   boardNow: ["Clasamentul", "The leaderboard"],
   podiumNow: ["Podiumul", "The podium"],
   end: ["Încheie jocul", "End the game"],
@@ -191,7 +187,6 @@ const WORDS = {
   withoutFull: ["Continuă în fereastră", "Stay in the window"],
   leaveScreen: ["Închide ecranul mare", "Close the big screen"],
   scan: ["Scanează cu telefonul", "Scan with your phone"],
-  orGoTo: ["sau intră pe", "or go to"],
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
@@ -201,13 +196,12 @@ const WORDS = {
 
   // Account
   signIn: ["Intră în cont", "Sign in"],
-  signUp: ["Fă un cont", "Make an account"],
+  signUp: ["Creează un cont nou", "Create a new account"],
   signOut: ["Ieși din cont", "Sign out"],
   email: ["Email", "Email"],
   password: ["Parolă", "Password"],
   passwordHint: ["Cel puțin 8 caractere", "At least 8 characters"],
   haveAccount: ["Am deja cont", "I have an account"],
-  noAccount: ["Nu am cont", "I have no account"],
   accountWhy: ["Cu un cont faci și păstrezi propriile concursuri. Ca să joci, nu ai nevoie de el.", "With an account you make and keep your own quizzes. You don't need one to play."],
   from16: ["Îți poți face cont de la 16 ani. Dacă îl faci, ești de acord cu termenii.", "You must be at least 16 to make an account. By making one you agree to the terms."],
   nickname: ["Porecla ta", "Your nickname"],

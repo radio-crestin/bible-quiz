@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, call, loadMe, siteFacts, wordsOf, type Site } from "../api";
+import { Failed, call, loadMe, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
-import { Loading, TopBar } from "../ui";
+import { useAct } from "../online";
+import { Icon, Loading, Page } from "../ui";
 import { t } from "../words";
+import { MyAccount } from "./me";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
 export function Login({ stay = false }: { stay?: boolean }) {
@@ -48,30 +50,39 @@ export function Login({ stay = false }: { stay?: boolean }) {
       setBusy(false);
     }
   };
-  if (!site) return <><TopBar account={false} /><Loading /></>;
+  if (!site) return <Page title={t.signIn}><Loading /></Page>;
   return (
-    <>
-      <TopBar account={false} />
-      <main class="notice">
-        <form class="card account pop" key={String(isNew)} onSubmit={(e) => (e.preventDefault(), void send(e.currentTarget))}>
-          <h1>{isNew ? t.signUp : t.signIn}</h1>
-          <p class="fine">{t.accountWhy}</p>
-          {google && (
-            <>
-              <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>
-              <p class="or"><span>{t.orEmail}</span></p>
-            </>
-          )}
-          <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus /></label>
-          <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
-          <p class="error" role="alert">{failed}</p>
-          {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
-          <button type="submit" class="btn emerald big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
-          <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>
-          <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
-        </form>
-      </main>
-    </>
+    <Page title={isNew ? t.signUp : t.signIn} lead={t.accountWhy}>
+      <form class="card account sign-in" key={String(isNew)} onSubmit={(e) => (e.preventDefault(), void send(e.currentTarget))}>
+        {google && (
+          <>
+            <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>
+            <p class="or"><span>{t.orEmail}</span></p>
+          </>
+        )}
+        <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus /></label>
+        <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
+        <p class="error" role="alert">{failed}</p>
+        {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
+        <button type="submit" class="btn big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
+        <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
+        <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
+      </form>
+    </Page>
+  );
+}
+
+/** What the person's account is, and the way out of it. */
+export function Account() {
+  const who = useWho();
+  const { act, failed } = useAct();
+  if (who === undefined) return <Page title={t.myAccount}><Loading /></Page>;
+  if (!who) return <Login stay />;
+  return (
+    <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn sign-out" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
+      {failed && <p class="error" role="alert">{failed}</p>}
+      <MyAccount key={who.id} who={who} />
+    </Page>
   );
 }
 
@@ -121,7 +132,7 @@ export function Consent() {
         <p class="error" role="alert">{failed}</p>
         <div class="row">
           <button type="button" class="btn quiet" disabled={busy || !name} onClick={() => answer(false)}>{t.deny}</button>
-          <button type="button" class="btn emerald" disabled={busy || !name} onClick={() => answer(true)}>{t.allow}</button>
+          <button type="button" class="btn" disabled={busy || !name} onClick={() => answer(true)}>{t.allow}</button>
         </div>
       </div>
     </main>
