@@ -48,7 +48,7 @@ export function Play({ code }: { code: string }) {
 
   // Whoever opened the game may just host it: once the room knows, they go to its controls.
   const hosting = useRef(false);
-  const host = () => ((hosting.current = true), game.say({ t: "lead", plays: false }));
+  const host = () => (view?.way === "hall" ? takePlace(code, false) : ((hosting.current = true), game.say({ t: "lead", plays: false })));
   useEffect(() => void (hosting.current && view?.way === "hall" && takePlace(code, false)), [view]);
 
   // An online game's room closes soon after its end, while people may still be looking at it.

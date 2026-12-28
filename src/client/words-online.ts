@@ -25,7 +25,8 @@ export const ONLINE = {
   playToo: ["Joc și eu", "I'll play too"],
   wall: ["Ecran mare", "Big screen"],
   wallIfYouLike: ["Ecran mare, dacă vrei", "Big screen (optional)"],
-  wallHint: ["Poți arăta jocul și pe televizor sau proiector.", "You can also show the game on a TV or projector."],
+  wallHint: ["Poți arăta jocul și pe un televizor sau proiector. Deschide acolo adresa:", "You can also show the game on a TV or projector. There, open this address:"],
+  openHere: ["Deschide aici", "Open it here"],
 
   // Waiting
   startsIn: ["Începem în", "We start in"],

@@ -236,6 +236,25 @@ describe.concurrent("with friends", () => {
     expect(friend.view!.top).toHaveLength(2);
   });
 
+  test("a quiz whose questions are read aloud starts with its opener as the host, who alone sees the words", async () => {
+    const ana = await Person.signedUp("ana");
+    const { body: { id: quizId } } = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [quiz.slides[0], { ...quiz.slides[1], showText: false }] });
+    const { body: { code, token, hosts } } = await ana.send("POST", "/api/games", { quizId, friends: true });
+    expect(hosts).toBe(true);
+    const [host, friend] = [await Seat.open(code, { role: "host", token }), await Seat.player(code)];
+    await friend.until((s) => s.view!.way === "hall");
+    host.next();
+    await answers(friend, 0, 0);
+    await friend.phase("reveal", 0);
+    expect(friend.heard.join("")).toContain('"Unu"');
+    host.next();
+    await host.until((s) => s.view!.index === 1 || s.view!.phase === "board");
+    if (host.view!.phase === "board") host.next();
+    await friend.phase("ready", 1);
+    await host.phase("ready", 1);
+    expect([friend.view!.slide!.text, host.view!.slide!.text]).toEqual([null, t("Doi")]);
+  });
+
   test("a big screen opened in the middle joins in and leads nothing, and the game goes on when it is closed", async () => {
     const { code, token } = await open();
     const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];

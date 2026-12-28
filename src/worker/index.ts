@@ -146,8 +146,10 @@ app.post("/api/games", async (c) => {
   if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
   const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.boolean().default(false), alone: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(await quizzesFor(c), quizId);
+  // Questions kept off the screens are for somebody to read aloud: whoever opens such a game hosts it, and may still play too.
+  const hosts = !alone && (!friends || quiz.slides.some((s) => s.type === "question" && !s.showText));
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : friends ? "friends" : "hall"), token }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends"), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();

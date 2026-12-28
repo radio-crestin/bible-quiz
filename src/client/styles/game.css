@@ -52,7 +52,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 /* The host's page: what to do now on the left, who is here on the right */
 .host { flex: 1; display: flex; flex-direction: column; } .host-title { min-width: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 620px) { .host .top-logo { display: none; } .host .top-middle { justify-content: start; } }
 .host-main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 6px 16px 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
-.host-now, .host-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
+.host-now, .host-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; } .host-side > .row .btn { flex: 1; }
 .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; counter-reset: step; }
 .steps > li { position: relative; padding-left: 74px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; justify-items: start; }
 .steps > li::before { counter-increment: step; content: counter(step); position: absolute; left: 18px; top: 16px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--mist); color: var(--v6); font-weight: 900; font-size: 1.2rem; transition: background .2s, color .2s; } .steps > li.done::before { content: "✓"; background: var(--good); color: #fff; }
