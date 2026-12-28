@@ -1,4 +1,4 @@
-/** Finds questions that may be the same one asked twice: the same answer, and nearly the same words. */
+/** Finds questions that may be the same one asked twice: the same answer (or none of the three right in both), and nearly the same words. */
 import type { Ready } from "./compose";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -14,7 +14,7 @@ export function lookAlikes(all: Ready[], alike = 0.85): string[] {
   const weight = (w: string) => Math.log((all.length + 1) / often.get(w)!) ** 2;
   const size = said.map((s) => Math.sqrt([...s].reduce((n, w) => n + weight(w), 0)) || 1);
   const groups = new Map<string, number[]>();
-  all.forEach((q, i) => { const a = answer(q); if (a) (groups.get(a) ?? groups.set(a, []).get(a)!).push(i); });
+  all.forEach((q, i) => { const a = answer(q); (groups.get(a) ?? groups.set(a, []).get(a)!).push(i); });
   const found: string[] = [];
   for (const group of groups.values())
     for (const [n, i] of group.entries())

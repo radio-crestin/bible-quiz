@@ -14,10 +14,11 @@ for (const file of files) {
   const problems = quizProblems(quiz);
   if (problems.length) throw new Error(`${file}: ${JSON.stringify(problems)}`);
   const id = file.replace(/^\d+-|\.json$/g, "");
-  // Added to what is there: an id only where there is none, and the questions there may have been edited.
   const ids = quiz.slides.map((slide, i) => (slide.type === "question" ? `, '$.slides[${i}].id', ${quote(slide.id!)}` : "")).join("");
   const whole = quote(id);
-  rows.push(`UPDATE quiz SET data = json_set(json_insert(data${ids}), '$.theme', ${quote(quiz.theme!)}, '$.keywords', json(${quote(JSON.stringify(quiz.keywords))})) WHERE id = ${whole} AND owner_id IS NULL;`);
+  rows.push(`UPDATE quiz SET data = json_set(data, '$.theme', ${quote(quiz.theme!)}, '$.keywords', json(${quote(JSON.stringify(quiz.keywords))})) WHERE id = ${whole} AND owner_id IS NULL;`);
+  // By place, so only where nobody edited the slides since; and an id only where there is none.
+  rows.push(`UPDATE quiz SET data = json_insert(data${ids}) WHERE id = ${whole} AND owner_id IS NULL AND version = 1;`);
   // Asked in another of these quizzes too, in other words: now it is one question, the other quiz's.
   quiz.slides.forEach((slide, i) => {
     if (slide.type === "question" && slide.id !== `${id}-${i + 1}`)

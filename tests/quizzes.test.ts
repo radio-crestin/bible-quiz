@@ -1,5 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { sql } from "../scripts/ready/load";
+import { quizSchema } from "../src/shared/quiz";
 import { Quizzes, Refused } from "../src/worker/quizzes";
 
 const viewer = { id: "ana", name: "Ana", owner: true };
@@ -28,7 +30,8 @@ async function table() {
       run: () => run(sql, () => ({ meta: { changes: db.query(sql).run(...values).changes } })),
     }),
   });
-  return { quizzes: new Quizzes({ prepare } as unknown as D1Database, viewer), right: (when: RegExp, act: () => Promise<unknown>) => void (meanwhile = { when, act }) };
+  const batch = async (some: { run: () => Promise<unknown> }[]) => { for (const one of some) await one.run(); };
+  return { db, quizzes: new Quizzes({ prepare, batch } as unknown as D1Database, viewer), right: (when: RegExp, act: () => Promise<unknown>) => void (meanwhile = { when, act }) };
 }
 
 test("a save answers with what it wrote, not with what someone else wrote right after it", async () => {
@@ -128,5 +131,32 @@ describe("the public list", () => {
     expect(names(await quizzes.search("geneza"))).toEqual(["Geneza 1", "Geneza 2"]);
     expect(names(await quizzes.search("geneza", "books"))).toEqual(["Geneza 1", "Geneza 2"]);
     expect(await quizzes.search("geneza", "people")).toEqual([]);
+  });
+});
+
+describe("the ready quizzes", () => {
+  test("one that the site's owner deleted does not come back with the next deploy", async () => {
+    const { db, quizzes } = await table();
+    const made = (id: string) => ({ id, questions: [], quiz: quizSchema.parse(quiz(id)) });
+    db.run(sql([made("rc-one"), made("rc-two")]));
+    await quizzes.remove("rc-one");
+    db.run(sql([made("rc-one"), made("rc-two"), made("rc-three")]));
+    expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-two", "rc-three"]);
+  });
+
+  test("the first ones get their ids and themes, and one that was edited keeps its slides as they are", async () => {
+    const { db } = await table();
+    db.run(await Bun.file("migrations/0003_ready_quizzes.sql").text());
+    const slides = (id: string) => JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data);
+    const edited = slides("easy-start");
+    edited.slides = [{ type: "info", text: t("Bun venit") }, ...edited.slides.slice(0, 5)];
+    db.query("UPDATE quiz SET data = ?, version = 2 WHERE id = 'easy-start'").run(JSON.stringify(edited));
+    db.run(await Bun.file("migrations/0005_ready_quizzes.sql").text());
+    expect(slides("easy-start").slides).toEqual(edited.slides);
+    for (const { id } of db.query("SELECT id FROM quiz").all() as { id: string }[]) {
+      const now = quizSchema.parse(slides(id));
+      expect(now.theme, id).toBeDefined();
+      if (id !== "easy-start") for (const s of now.slides) if (s.type === "question") expect(s.id, id).toBeDefined();
+    }
   });
 });

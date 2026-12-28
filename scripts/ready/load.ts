@@ -12,11 +12,20 @@ import { type Made, collection, compose } from "./compose";
 const quote = (s: string) => `'${s.replaceAll("'", "''")}'`;
 const mark = (made: Made[]) => new Bun.CryptoHasher("sha256").update(JSON.stringify(made)).digest("hex").slice(0, 16);
 
+/** Those no longer made go, a stretch of ids at a time: one statement may have 100 KB. */
+function gone(made: Made[], each = 500): string[] {
+  const ids = made.map((m) => m.id).sort();
+  return Array.from({ length: Math.max(1, Math.ceil(ids.length / each)) }, (_, k) => {
+    const [first, next] = [k ? ids[k * each] : null, ids[(k + 1) * each]];
+    return `DELETE FROM quiz WHERE id LIKE 'rc-%' AND owner_id IS NULL AND version = 1${first ? ` AND id >= ${quote(first)}` : ""}${next ? ` AND id < ${quote(next)}` : ""} AND id NOT IN (${ids.slice(k * each, (k + 1) * each).map(quote).join(",")});`;
+  });
+}
+
 export function sql(made: Made[], now = Date.now()): string {
   return [
-    `DELETE FROM quiz WHERE id LIKE 'rc-%' AND owner_id IS NULL AND version = 1 AND id NOT IN (${made.map((m) => quote(m.id)).join(",")});`,
+    ...gone(made),
     ...made.map(({ id, quiz }, i) =>
-      `INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) VALUES (${quote(id)}, 1, ${100 + i}, ${quiz.slides.length}, ${quote(JSON.stringify(quiz))}, ${now}, ${now})`
+      `INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) SELECT ${quote(id)}, 1, ${100 + i}, ${quiz.slides.length}, ${quote(JSON.stringify(quiz))}, ${now}, ${now} WHERE NOT EXISTS (SELECT 1 FROM site WHERE key = ${quote(`deleted:${id}`)})`
       + " ON CONFLICT (id) DO UPDATE SET position = excluded.position, questions = excluded.questions, data = excluded.data, updated_at = excluded.updated_at WHERE quiz.version = 1 AND quiz.owner_id IS NULL AND (quiz.data <> excluded.data OR quiz.position <> excluded.position);"),
     `INSERT INTO site (key, value) VALUES ('ready', ${quote(mark(made))}) ON CONFLICT (key) DO UPDATE SET value = excluded.value;`,
   ].join("\n");

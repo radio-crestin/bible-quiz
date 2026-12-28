@@ -18,10 +18,11 @@ describe("the questions of Resurse Creștine", () => {
     expect(lookAlikes(translated).filter((pair) => !read.has(pair))).toEqual([]);
   });
 
-  test("a copy with other small words, letters or order is found", () => {
-    const q = translated.find((x) => x.right.length === 1 && x.ro.q.split(" ").length > 6)!;
+  test.each([1, 0])("a copy with other small words, letters or order is found, with %i of its options right", (right) => {
+    const q = translated.find((x) => x.right.length === right && x.ro.q.split(" ").length > 6)!;
     const copy: Ready = { ...q, id: "rc-copy", ro: { ...q.ro, q: `Care ${q.ro.q.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()}` } };
     expect(lookAlikes([...translated, copy])).toContain([q.id, "rc-copy"].sort().join(" "));
+    if (!right) return;
     const other: Ready = { ...copy, ro: { ...copy.ro, o: copy.ro.o.map((o) => `${o} altul`) } };
     expect(lookAlikes([...translated, other]).join()).not.toContain("rc-copy");
   });
@@ -110,4 +111,15 @@ test("the database gets them once, keeps what the owner changed, and drops those
   expect(rows()).toEqual([{ id: first!.id, version: 2, updated_at: 1 }, { id: third!.id, version: 1, updated_at: 3 }]);
   expect(db.query("SELECT data ->> '$.title.ro' AS title FROM quiz WHERE id = ?").get(first!.id)).toEqual({ title: "Al meu" });
   expect(db.query("SELECT count(*) AS n FROM quiz_search").get()).toEqual({ n: 2 });
+  expect(db.query("SELECT count(*) AS n FROM quiz_place").get()).toEqual({ n: 2 });
+  db.run(sql([third!], 4));
+  expect(rows()).toEqual([{ id: first!.id, version: 2, updated_at: 1 }, { id: third!.id, version: 1, updated_at: 4 }]);
+  // with many more than one statement can name, each that is gone goes, and only those
+  const many = Array.from({ length: 1201 }, (_, n) => ({ ...first!, id: `rc-many-${n}` }));
+  db.run(sql(many, 4));
+  const kept = many.filter((_, n) => n % 2);
+  const load = sql(kept, 5);
+  db.run(load);
+  expect((db.query("SELECT id FROM quiz WHERE id LIKE 'rc-many-%'").all() as { id: string }[]).map((r) => r.id).sort()).toEqual(kept.map((m) => m.id).sort());
+  expect(Math.max(...load.split("\n").map((line) => Buffer.byteLength(line)))).toBeLessThan(100_000);
 });
