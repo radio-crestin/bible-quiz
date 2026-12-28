@@ -118,7 +118,7 @@ export const isNext = (e: KeyboardEvent) =>
   !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
 
 /** Another quiz for the same people: their own ones first, then the public ones. */
-function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
+export function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
   const [mine, setMine] = useState<QuizCard[]>([]);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);

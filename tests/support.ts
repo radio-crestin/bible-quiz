@@ -65,12 +65,12 @@ export class Seat {
     return seat;
   }
 
-  /** Joins with a name the site offers; `name` is that one afterwards. */
-  static async player(code: string, lang: "ro" | "en" = "ro", kind: keyof Names = "woman"): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player" });
+  /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
+  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host });
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
-    seat.say({ t: "join", name: seat.offered[0]![kind] });
+    seat.say({ t: "join", name: seat.offered[0]![kind], key });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
   }

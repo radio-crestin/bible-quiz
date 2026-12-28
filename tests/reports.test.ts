@@ -17,7 +17,7 @@ async function database(whole = true) {
   const db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const prepare = (sql: string) => {
     const bound = (...values: any[]) => ({
       first: async () => db.query(sql).get(...values),
@@ -221,6 +221,14 @@ describe("the reports of a quiz", () => {
   });
 });
 
+test("a correction leaves the scores on the leaderboard as they were given", async () => {
+  const { db, ana } = await database();
+  const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
+  db.run(`INSERT INTO result VALUES ('${id}', 'someone', 'Ana27', 900, 1, 1)`);
+  expect(await ana.reports.correct(id, first(made), fixed(first(made), "Noe"))).toEqual({ quizzes: 1 });
+  expect(db.query("SELECT score FROM result WHERE quiz_id = ?").all(id)).toEqual([{ score: 900 }]);
+});
+
 describe.concurrent("a player's report, on the site", () => {
   let ana: Person;
   beforeAll(async () => void (ana = await Person.signedUp("ana")));
@@ -331,6 +339,32 @@ describe.concurrent("a player's report, on the site", () => {
     host.next();
     await phone.phase("open", 0);
     expect((await anyone.send("POST", `/api/games/${g.code}/reports`, { ...g.as, question: questions(other.quiz)[0]!.id, answer: "Noe" })).status).toBe(204);
+  });
+
+  test("goes from a game among friends too, where every phone shows the question's words", async () => {
+    const made = (await ana.send("POST", "/api/quizzes", quiz(ask("A", { showText: false })))).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id, friends: true })).body;
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    const id = first(made.quiz).id!;
+    const report = (who: Seat, answer: string) => anyone.send("POST", `/api/games/${code}/reports`, { ...who.joined!, question: id, answer });
+    await starter.until((s) => s.view!.names?.length === 2);
+    starter.next();
+    await friend.phase("open", 0);
+    expect(friend.view!.slide!.id).toBe(id);
+    expect(friend.view).not.toHaveProperty("quizId"); // the quiz may be its maker's alone
+    expect((await report(friend, "Noe")).status).toBe(204);
+    await Bun.sleep(Math.max(0, friend.view!.opensAt - Date.now()) + 50);
+    for (const seat of [starter, friend]) seat.answer(0);
+    await friend.phase("reveal", 0);
+    expect((await anyone.send("POST", `/api/games/${code}/shown`, friend.joined!)).body).toMatchObject([{ id, text: t("A"), sent: true }]);
+    expect((await report(starter, "noe")).status).toBe(204);
+    // Among friends too, the last game can be reported once the next one waits.
+    await friend.until((s) => s.view!.phase === "podium", 20_000);
+    starter.say({ t: "again" });
+    await friend.phase("lobby");
+    expect((await anyone.send("POST", `/api/games/${code}/shown`, starter.joined!)).body).toMatchObject([{ id }]);
+    const all = (await ana.send("GET", "/api/reports")).body as Report[];
+    expect(all.find((r) => r.quizzes.some((q) => q.id === made.id))!.answers).toMatchObject([{ times: 2 }]);
   });
 
   test("still goes once the host closed the game, when only its questions are left", async () => {

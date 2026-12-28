@@ -11,6 +11,7 @@ import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
+import { End, Entry, Lobby, NextLobby, Reveal } from "./together";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
@@ -23,24 +24,28 @@ export function Play({ code }: { code: string }) {
   useAwake();
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
-    call("GET", `/api/games/${code}`).catch((e) => e.fault === "missing" && setMissing(true));
+    call<{ at?: string }>("GET", `/api/games/${code}`).then(({ at }) => at && location.replace(`${at}/${code}`), (e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);
 
-  const inside = Boolean(view?.me) && view!.phase !== "podium" && link !== "gone" && link !== "removed" && link !== "elsewhere";
+  // Waiting for others needs no question: going away is leaving (see useLive).
+  const inside = Boolean(view?.me) && view!.phase !== "podium" && !(view!.way !== "hall" && view!.phase === "lobby") && link !== "gone" && link !== "removed" && link !== "elsewhere";
   const [leaving, setLeaving] = useState(false);
   const leave = () => setLeaving(true);
   useHold(inside && !leaving, leave);
 
+  // An online game's room closes soon after its end, while people may still be looking at it.
+  const over = view?.way === "online" && view.phase === "podium";
   const reports = useReports(code, view, link === "gone");
   const never = missing && !view && !reports.some;
-  if (link === "gone") return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn sapphire big" href="/">{t.home}</a></Notice>{reports.window}</>;
+  if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn sapphire big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><header class="play-top"><Back /></header><Loading /></main>;
 
   const { me, slide } = view;
+  const apart = view.way !== "hall";
   const result = me?.result;
   const closed = view.phase === "reveal" || view.phase === "board";
   const mood = closed && result ? (result.right ? "good" : "bad") : "";
@@ -51,9 +56,13 @@ export function Play({ code }: { code: string }) {
         {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
         {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
-      <LinkLost link={link} />
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{t.leavePlayer}</p></Ask>}
-      {!me ? <NameForm title={view.title} game={game} />
+      {!over && <LinkLost link={link} />}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
+      {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
+        : !me ? <NameForm title={view.title} game={game} />
+        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
+        : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
+        : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} report={reports.button} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
