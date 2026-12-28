@@ -190,11 +190,17 @@ const EVERY = [1, 2, 3, 5, 10, 15, 20];
 
 /** After how many questions the leaderboard is shown, and what that means for a game with this many. */
 export function LeaderboardEvery({ every, questions, onChange }: { every?: number; questions: number; onChange: (every?: number) => void }) {
+  // Chosen by mouse or touch, the list lets go of the keys: the next press of a presentation's remote is for the game.
+  const pointed = useRef(false);
+  const choose = (list: HTMLSelectElement) => {
+    onChange(list.value ? Number(list.value) : undefined);
+    if (pointed.current) list.blur();
+  };
   const choices = [...new Set([...EVERY, ...(every ? [every] : [])])].sort((a, b) => a - b);
   return (
     <div class="every">
       <label>{t.leaderboard}
-        <select value={every ?? ""} aria-describedby="every-hint" onChange={(e) => onChange(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)}>
+        <select value={every ?? ""} aria-describedby="every-hint" onPointerDown={() => (pointed.current = true)} onKeyDown={() => (pointed.current = false)} onChange={(e) => choose(e.currentTarget)}>
           <option value="">{t.leaderboardUsual}</option>
           {choices.map((n) => <option key={n} value={n}>{n === 1 ? t.leaderboardEach : everyFew(n)}</option>)}
           <option value="0">{t.leaderboardEnd}</option>
