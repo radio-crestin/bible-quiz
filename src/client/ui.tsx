@@ -228,7 +228,7 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 }
 
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
-export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
+export function TimeLeft({ view }: { view: View }) {
   const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
-  return <div class="time goes" role="timer" style={{ "--part": Math.max(0, left - 1) / all }}><i><b>{left}</b></i>{children}</div>;
+  return <div class="time goes" role="timer" style={{ "--part": Math.max(0, left - 1) / all }}><i><b>{left}</b></i></div>;
 }

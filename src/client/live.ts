@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { icons } from "./art";
-import { HOLD_MS } from "./pace";
+import { heldUntil } from "./pace";
 import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
@@ -153,10 +153,10 @@ export function useLive(code: string, role: Role): Live {
   };
 }
 
-/** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
-/** In a game in one room, the right answer waits a breath after the last answer, on the big screen and on every phone alike. */
-export const useHeld = ({ phase, since, way }: Pick<View, "phase" | "since" | "way">) => useLeft(phase === "reveal" && way === "hall" ? since + HOLD_MS : 0, 50) > 0;
+/** Where there is a big screen, the right answer waits a breath after the last answer, there and on every phone alike. */
+export const useHeld = (view: Pick<View, "phase" | "since" | "screens">) => useLeft(heldUntil(view), 50) > 0;
 
+/** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
 export function useLeft(until: number, every = 100): number {
   const [, draw] = useState(0);
   const left = Math.max(0, until - serverNow());

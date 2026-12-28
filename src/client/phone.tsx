@@ -11,7 +11,7 @@ import { fill } from "./words-look";
 
 type Me = NonNullable<View["me"]>;
 
-/** Whether this question's answer may be told on this phone now: in one room only after the big screen took its breath. */
+/** Whether this question's answer may be told on this phone now: with a big screen only after it took its breath. */
 export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal" || view.phase === "board") && Boolean(view.me?.result);
 
 /** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. */
@@ -19,20 +19,20 @@ export function Mine({ view, me, children }: { view: View; me: Me; children?: Co
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const before = me.score - (closed && me.result ? me.result.points : 0);
   const score = useCount(closed && !told ? before : me.score, before, 750, 250);
-  return <footer class="mine-foot"><strong>{me.name}</strong>{children}<b>{num(score)}</b></footer>;
+  return <footer class="mine-foot"><strong>{me.name || t.you}</strong>{children}<b>{num(score)}</b></footer>;
 }
 
 /**
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
- * `report`: how to say that the question is wrong, once its answer is told. `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard.
+ * `report`: how to say that the question is wrong, once its answer is told. `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question, which waits for them.
  */
-export function Turn({ view, me, live, onAnswer, report, standing, after }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; report?: ComponentChildren; standing?: ComponentChildren; after?: ComponentChildren }) {
-  const slide = view.slide!, { phase } = view, apart = view.way !== "hall";
+export function Turn({ view, me, live, onAnswer, report, standing, after, goOn }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; report?: ComponentChildren; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren }) {
+  const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
   const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
-  const next = useLeft(told && apart ? view.movesAt! : 0, 200);
+  const next = useLeft(told && timed ? view.movesAt! : 0, 200);
 
   const [chosen, setChosen] = useState<number[]>([]);
   const [said, setSaid] = useState<number[] | null>(null);
@@ -69,24 +69,25 @@ export function Turn({ view, me, live, onAnswer, report, standing, after }: { vi
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
   const time = goes ? Math.max(0, seconds - 1) / (all / 1000) : told ? 1 - next / Math.max(1, view.movesAt! - view.since) : phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since);
-  const note = told ? slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />
+  const verse = slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />;
+  const note = told ? verse
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
-    : goes && (mine ? <>{t.sent} {fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
+    : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
   return (
-    <main class={`turn ${told ? "told" : ""}`}>
+    <main class={`turn ${told ? "told" : ""} ${goOn ? "alone" : ""}`}>
       <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
       <div class="turn-top">
         {told ? (
           <div class="says" role="status">
             <h1 class="pop">{result!.right ? t.right : result!.answered ? t.wrong : t.late}</h1>
             {result!.right && result!.points > 0 && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {goOn ? verse && <p class="standing pop">{verse}</p> : standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
         ) : (
           <div class={`sheet ${slide.text ? sizeOf(slide.text, [40, 80, 130, 180]) : ""}`}><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
         )}
       </div>
-      <div class={`time ${goes ? "goes" : told ? (apart ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && apart ? `${view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
+      <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
         <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
       </div>
       {seen ? <div class="turn-after">{after}</div> : (
@@ -99,7 +100,7 @@ export function Turn({ view, me, live, onAnswer, report, standing, after }: { vi
         </div>
       )}
       <div class="turn-note">
-        {goes && slide.many && !mine ? <button type="button" class="btn" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : <p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p>}
+        {goes && slide.many && !mine ? <button type="button" class="btn" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : told && goOn ? goOn : <p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p>}
         {told && report}
       </div>
       <canvas ref={canvas} class="sky over" />

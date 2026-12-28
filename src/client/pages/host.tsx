@@ -3,7 +3,7 @@ import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
-import { Avatar, Window } from "../art";
+import { Window } from "../art";
 import { played } from "../install";
 import { type Live, dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
@@ -15,20 +15,21 @@ import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, muted } from "./music";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
-import { counted, lang, num, t, unit, worth } from "../words";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { counted, lang, num, t, worth } from "../words";
+import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
   ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
 
 /** The big screens may be on another computer: they are told of the music chosen here. */
 function useTune(say: Live["say"], live: boolean) {
-  const { choice, loud } = useStore(music), off = useStore(muted);
+  const { choice, loud, effects } = useStore(music), off = useStore(muted);
   useEffect(() => {
     if (!live) return;
-    const settled = setTimeout(() => say({ t: "music", choice, loud, off }), 250); // not each step of the slider
+    const settled = setTimeout(() => say({ t: "music", choice, loud, effects, off }), 250); // not each step of the slider
     return () => clearTimeout(settled);
-  }, [live, choice, loud, off]);
+  }, [live, choice, loud, effects, off]);
 }
 
 /** The controls of whoever just hosts the game: lets people in and moves it on. */
@@ -61,14 +62,14 @@ export function Host({ code }: { code: string }) {
     return () => removeEventListener("keydown", press);
   }, [view]);
 
-  if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
-  if (link === "gone") return <Notice title={t.goneTitle}><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
-  if (!view) return <><TopBar account={false} /><Loading /></>;
+  if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn big" href="/">{t.home}</a></Notice>;
+  if (link === "gone") return <Notice title={t.goneTitle}><a class="btn big" href="/">{t.home}</a></Notice>;
+  if (!view) return <><TopBar /><Loading /></>;
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class="host">
-      <TopBar account={false} onBack={isOn ? leave : undefined}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={isOn ? leave : undefined}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       <main class="host-main">
         <section class="host-now">
@@ -76,9 +77,9 @@ export function Host({ code }: { code: string }) {
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
-                {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+                {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Medal place={p.rank} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
                 <div class="row">
-                  <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+                  <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
                 </div>
               </div>
@@ -86,7 +87,7 @@ export function Host({ code }: { code: string }) {
             : <Now view={view} />}
           {view.next && (
             <div class="host-next">
-              <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : "emerald"}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
+              <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
                 {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
               {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
@@ -103,7 +104,7 @@ export function Host({ code }: { code: string }) {
             {view.teams ? <TeamPeople view={view} say={game.say} kicks /> : <ul>
               {view.names!.map((p) => (
                 <li key={p.id} class={p.here ? "" : "away"}>
-                  <Avatar id={p.id} /><span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                  <span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
                   {view.phase !== "lobby" && <b>{num(p.score)}</b>}
                   <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => game.say({ t: "kick", id: p.id })}><Icon name="close" /></button>
                 </li>
@@ -143,7 +144,7 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
   const rows = (some: QuizCard[]) => (
     <ul class="pick-list">
       {some.map((q) => (
-        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
+        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
       ))}
     </ul>
   );
@@ -207,7 +208,7 @@ export function CopyLink({ text, label = t.copyLink, said = t.copied }: { text: 
   const copy = async () => setState(await navigator.clipboard.writeText(text).then(() => "done" as const, () => "failed" as const));
   return (
     <>
-      <button type="button" class={`btn small ${state === "done" ? "emerald" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
+      <button type="button" class={`btn small ${state === "done" ? "" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
       {state === "failed" && <label class="by-hand">{t.copyByHand}<input readOnly value={text} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /></label>}
     </>
   );
@@ -241,7 +242,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   return (
     <>
       <div class="row">
-        <button type="button" class={`btn ${view.screens ? "quiet small" : "gold"}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
+        <button type="button" class={`btn ${view.screens ? "quiet small" : ""}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
           <Icon name="screen" />{view.screens ? t.openAnother : t.openScreen}
         </button>
         <CopyLink text={`${location.origin}/screen/${code}`} label={t.copyScreen} said={t.copiedScreen} />
@@ -260,9 +261,9 @@ function Now({ view }: { view: View }) {
   return (
     <div class="card host-card">
       <div class="host-line">
-        <span class="tag">{view.index + 1} / {view.total}</span>
+        <span class="tag">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span>
         {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
-        {(phase === "open" || phase === "reveal") && <span class="tag">{view.answered} / {view.players} {unit(view.players, "answer")}</span>}
+        {(phase === "open" || phase === "reveal") && <span class="tag">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
         {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}
       </div>

@@ -6,7 +6,7 @@ export const LOOK = {
   tabMake: ["Creează", "Create"],
   tabAccount: ["Cont", "Account"],
   heroTitle: ["Jocul biblic în direct", "The live Bible game"],
-  heroLead: ["În sală, cu prietenii sau online. Fără cont.", "In one room, with friends or online. No account needed."],
+  heroLead: ["Cu prietenii, online sau singur. Fără cont.", "With friends, online or on your own. No account needed."],
   gameCode: ["Codul jocului", "Game code"],
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un concurs", "Pick a quiz"],
