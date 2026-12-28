@@ -112,7 +112,7 @@ app.post("/api/games", async (c) => {
   const token = newSecret();
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(c.env, code).create(code, quiz, secretHash(token))) return c.json({ code, token }, 201);
+    if (await roomOf(c.env, code).create(code, quiz, secretHash(token), originOf(c))) return c.json({ code, token }, 201);
   }
   return c.json({ error: "server" }, 503);
 });
@@ -207,8 +207,11 @@ app.get("*", async (c) => {
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.
   // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
+  // A game begun there too, to its end: who hosts it and who plays is known only to their browsers, under that address.
   const { pathname, search, searchParams } = new URL(c.req.url);
-  if (isOldAddress(c) && !(/^\/(login|consent)$/.test(pathname) && searchParams.has("client_id"))) {
+  const asks = /^\/(login|consent)$/.test(pathname) && searchParams.has("client_id");
+  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(pathname)?.[1];
+  if (isOldAddress(c) && !asks && [null, c.env.MOVED_TO].includes(code ? await roomOf(c.env, code).madeAt() : null)) {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
