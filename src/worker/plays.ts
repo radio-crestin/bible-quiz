@@ -34,7 +34,7 @@ export function inOrder(some: OnShelf[], sort: Sort): Omit<Order, "some"> {
   }
   if (sort === "hardest") {
     const known = all.filter((q) => q.ended >= TELLING).sort((a, b) => average(a) - average(b) || b.ended - a.ended);
-    return { ids: known.map((q) => q.id), told: Object.fromEntries(known.map((q) => [q.id, Math.round(average(q) / 10)])) };
+    return { ids: known.map((q) => q.id), told: Object.fromEntries(known.map((q) => [q.id, Math.round(average(q) / 10)])), early: all.length - known.length };
   }
   return { ids: all.map((q) => q.id), told: {} };
 }

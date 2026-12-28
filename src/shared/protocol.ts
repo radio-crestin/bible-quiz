@@ -14,8 +14,8 @@ export type Way = "hall" | "friends" | "online" | "alone";
 /** How the public quizzes are put in order: mixed anew each time (or, for a search, the closest first), the most played first, or the hardest. */
 export const SORTS = ["mixed", "played", "hardest"] as const;
 export type Sort = (typeof SORTS)[number];
-/** A whole list in its order, and its first quizzes. `told`: what it is sorted by, for those that have it: how many games, or how many answers in a hundred were right. */
-export interface Order { ids: string[]; some: QuizCard[]; told: Record<string, number> }
+/** A whole list in its order, and its first quizzes. `told`: what it is sorted by, for those that have it: how many games, or how many answers in a hundred were right. `early`: how many are left out until they are played more. */
+export interface Order { ids: string[]; some: QuizCard[]; told: Record<string, number>; early?: number }
 
 /** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
 export const ROBOT = "robot-";

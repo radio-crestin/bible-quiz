@@ -97,7 +97,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
           </select>
         </div>
       </search>
-      {some.length ? <div class="found-quizzes" aria-busy={busy}>{children(some, says)}</div> : busy || failed ? null : sort === "hardest" ? (
+      {some.length ? <div class="found-quizzes" aria-busy={busy}>{children(some, says)}</div> : busy || failed ? null : list.early ? (
         <div class="card nothing">
           <h3>{t.tooEarly}</h3><p>{tooEarlyHint(TELLING)}</p>
           <button type="button" class="btn quiet" onClick={() => setSort("mixed")}>{t.showAll}</button>

@@ -120,7 +120,7 @@ describe("the list that a page gets", () => {
   }
 
   test("the order goes with the theme, the subject and the search, and what is not public is in none", async () => {
-    const { order, played } = await shelf();
+    const { order, played, quizzes } = await shelf();
     await played("hidden", ...Array<number>(9).fill(0));
     await played("B", ...Array<number>(TELLING).fill(800));
     await played("C", ...Array<number>(TELLING + 1).fill(200));
@@ -134,6 +134,8 @@ describe("the list that a page gets", () => {
     expect(await order({ sort: "hardest", search: "potop", theme: "books" })).toEqual(["B"]);
     expect((await order({ search: "potop" })).toSorted()).toEqual(["B", "C"]);
     expect(await order({ sort: "played", search: '"' })).toEqual([]);
+    const early = async (search: string) => (await quizzes.order(await quizzes.shelf(), { sort: "hardest", search })).early;
+    expect([await early("potop"), await early("A"), await early("zzz")]).toEqual([0, 1, 0]); // nothing found is not the same as too early to tell
   });
 
   test("a sorted search keeps to the quizzes about what was typed, and goes into the questions only when there are none", async () => {
