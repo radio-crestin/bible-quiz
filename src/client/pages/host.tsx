@@ -260,7 +260,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */
 function Now({ view }: { view: View }) {
   const { phase } = view;
-  const slide = useHeld(view) && view.slide ? { ...view.slide, correct: undefined, counts: undefined, reference: undefined } : view.slide;
+  const slide = useHeld(view) && view.slide ? { ...view.slide, correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
   if (!slide) return null;
   const aloud = slide.aloud && phase === "ready";
@@ -288,6 +288,7 @@ function Now({ view }: { view: View }) {
         </div>
       )}
       {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Words of={slide.reference} /></p>}
+      {slide.explanation && <p class="why-card"><b>{t.explanation}</b><Words of={slide.explanation} /></p>}
       {phase === "ready" && view.opensAt > 0 && <p class="fine">{t.opensAlone}</p>}
     </div>
   );
