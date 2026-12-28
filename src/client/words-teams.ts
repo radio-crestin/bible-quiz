@@ -20,4 +20,37 @@ export const TEAMS = {
   teamWon: ["Echipa ta a câștigat!", "Your team won!"],
   teamTied: ["Egalitate pe primul loc!", "A tie for first place!"],
   yourPoints: ["Punctele tale", "Your points"],
+
+  // Teams that players make
+  ownTeams: ["Jucătorii își fac echipele", "Players make their own teams"],
+  ownTeamsHint: ["Oricâte echipe. Fiecare își face o echipă și îi cheamă pe alții sau cere să intre într-una. Cine nu are echipă la pornire este pus într-una.", "Any number of teams. Each player creates a team and invites others, or asks to join one. Whoever has none at the start is put in one."],
+  mostInTeam: ["Cel mult într-o echipă", "The most in a team"],
+  noTeamYet: ["Fără echipă", "No team yet"],
+  newTeam: ["Echipă nouă", "New team"],
+  createTeam: ["Fă o echipă", "Create a team"],
+  createTeamHint: ["Apoi îi chemi pe cei cu care vrei să joci.", "Then invite the people you want to play with."],
+  orAsk: ["Sau cere să intri într-o echipă", "Or ask to join a team"],
+  noTeamsToAsk: ["Nicio echipă încă. Fă tu prima!", "No teams yet. Create the first one!"],
+  askIn: ["Cer să intru", "Ask to join"],
+  asked: ["Ai cerut", "Asked"],
+  askedHint: ["Așteaptă să te primească cineva din echipă.", "Wait for someone in the team to let you in."],
+  cancelAsk: ["Renunț", "Cancel"],
+  teamFull: ["Plină", "Full"],
+  teamGone: ["Echipa este plină sau nu mai există. Alege alta sau fă tu una.", "That team is full or no longer there. Choose another, or create one."],
+  saidNo: ["nu te poate primi acum. Alege altă echipă sau fă tu una.", "can't take you in now. Choose another team, or create one."],
+  filledUp: ["nu mai are loc. Alege altă echipă sau fă tu una.", "has no room any more. Choose another team, or create one."],
+  wantsIn: ["vrea să intre în echipă", "wants to join your team"],
+  letIn: ["Da", "Yes"],
+  notIn: ["Nu", "No"],
+  invited: ["Ai o invitație într-o echipă. Alege-ți numele și intri direct în ea.", "You are invited to a team. Choose your name and you are in it."],
+  inviteTeam: ["Invită în echipă", "Invite to your team"],
+  inviteTeamHint: ["Cine deschide linkul sau scanează codul intră direct în echipa ta.", "Whoever opens the link or scans the code is in your team at once."],
+  quitTeam: ["Ies din echipă", "Leave the team"],
 } as const satisfies Record<string, readonly [string, string]>;
+
+/** The names of the teams that players make, in their order: places of the Bible. */
+export const PLACES: readonly (readonly [string, string])[] = [
+  ["Betleem", "Bethlehem"], ["Ierihon", "Jericho"], ["Nazaret", "Nazareth"], ["Iordan", "Jordan"], ["Sinai", "Sinai"], ["Hebron", "Hebron"], ["Carmel", "Carmel"], ["Betania", "Bethany"],
+  ["Tabor", "Tabor"], ["Galileea", "Galilee"], ["Efes", "Ephesus"], ["Liban", "Lebanon"], ["Capernaum", "Capernaum"], ["Betel", "Bethel"], ["Corint", "Corinth"], ["Cana", "Cana"],
+  ["Hermon", "Hermon"], ["Ninive", "Nineveh"], ["Emaus", "Emmaus"], ["Filipi", "Philippi"], ["Silo", "Shiloh"], ["Antiohia", "Antioch"], ["Damasc", "Damascus"], ["Tesalonic", "Thessalonica"],
+];

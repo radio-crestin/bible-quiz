@@ -17,7 +17,7 @@ import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile,
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
-import { TeamTag, inGame, namesOf, placeOf, teamName } from "../teams";
+import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
 import { nextWords } from "./host";
@@ -195,6 +195,50 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
   );
 }
 
+/** As many names as there is room for, one after the other, and how many more there are. */
+function NameText({ names }: { names: string[] }) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const all = names.join(", ");
+  useLayoutEffect(() => {
+    const p = text.current!;
+    const fit = () => {
+      for (let n = names.length; n >= 0; n--) {
+        const more = names.length - n;
+        p.textContent = names.slice(0, n).join(", ") + (more ? ` +${num(more)}` : "");
+        if (p.scrollHeight <= p.clientHeight) break;
+      }
+    };
+    fit();
+    const size = new ResizeObserver(fit);
+    size.observe(p);
+    return () => size.disconnect();
+  }, [all]);
+  return <p ref={text} />;
+}
+
+const BOXES = 16;
+/** Who is in which team as they gather, and who has none yet. Where players make many teams, the newest that find room, and how many more there are. */
+function TeamBoxes({ view }: { view: View }) {
+  const names = view.names!, limit = view.teamLimit;
+  const alone = names.filter((p) => p.team === undefined);
+  const room = BOXES - (alone.length ? 1 : 0), all = view.teams!.toSorted((a, b) => a.n - b.n);
+  const shown = all.slice(-room), boxes = shown.length + (alone.length ? 1 : 0);
+  // In small boxes the names are only text: more of them can be read so.
+  const people = (some: typeof names) => (limit === undefined || boxes <= 6 ? <NameList names={some} small /> : <NameText names={some.toReversed().map((p) => p.name)} />);
+  const across = limit === undefined ? (boxes === 3 ? 3 : 2) : boxes < 2 ? 1 : boxes <= 4 ? 2 : boxes <= 9 ? 3 : 4;
+  return (
+    <>
+      <div class={`lobby-teams ${across > 2 && limit !== undefined ? "crowded" : ""}`} style={{ "--across": across }}>
+        {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2>{people(alone)}</section>}
+        {shown.map(({ n, size }) => (
+          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} /><span>{limit === undefined ? num(size) : `${size}/${limit}`}</span></h2>{people(names.filter((p) => p.team === n))}</section>
+        ))}
+      </div>
+      {all.length > shown.length && <p class="lobby-more">+{counted(all.length - shown.length, "team")}</p>}
+    </>
+  );
+}
+
 function Lobby({ view }: { view: View }) {
   const names = view.names!;
   const [first, ...rest] = location.host.split(".");
@@ -205,13 +249,8 @@ function Lobby({ view }: { view: View }) {
         <div><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
         <QR text={joinAddress(view.code)} label={`${t.scan}: ${joinAddress(view.code)}`} />
       </div>
-      {view.teams ? (
-        <div class={`lobby-teams of-${view.teams.length}`}>
-          {view.teams.toSorted((a, b) => a.n - b.n).map(({ n, size }) => (
-            <section key={n} class={`team-${n}`}><h2><TeamTag n={n} /><span>{num(size)}</span></h2><NameList names={names.filter((p) => p.team === n)} small /></section>
-          ))}
-        </div>
-      ) : names.length ? <div class="lobby-people"><NameList names={names} /></div>
+      {view.teams ? <TeamBoxes view={view} />
+        : names.length ? <div class="lobby-people"><NameList names={names} /></div>
         : <div class="lobby-empty"><h1><Words of={view.title} /></h1><p>{t.waiting}</p></div>}
       <footer class="foot"><Logo /><span>{names.length || view.teams ? <Words of={view.title} /> : null}</span><b key={names.length} class="bump">{counted(names.length, "player")}</b></footer>
     </div>
@@ -345,7 +384,7 @@ function TeamBoard({ view }: { view: View }) {
 function TeamRow({ team, place, row, moved, names }: { team: Team; place: number | string; row: number; moved: boolean; names: number }) {
   const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
   return (
-    <li style={{ "--row": row }} class={`team-row team-${team.n}`}>
+    <li style={{ "--row": row }} class={`team-row ${teamLook(team.n)}`}>
       <Medal place={place} /><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, names)}</p></div>
       {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
     </li>
@@ -364,7 +403,7 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 function Podium({ view }: { view: View }) {
   // Without points there is no place; a team without any still stands beside those that have some.
   const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
-    : view.teams.some((team) => team.score) ? inGame(view).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
+    : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

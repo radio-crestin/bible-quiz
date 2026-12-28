@@ -8,13 +8,13 @@ import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, LeaderboardEvery, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
-import { TeamChoice, TeamList, TeamPeople, TeamStanding, teamEnd } from "../teams";
+import { TeamChoice, TeamDoor, TeamList, TeamPeople, TeamStanding, teamEnd } from "../teams";
 import { behind, counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
 /** Games with no big screen: with friends, and online. Every phone shows it all. */
 type Me = NonNullable<View["me"]>;
-type Props = { view: View; me: Me; say: Live["say"] };
+type Props = { view: View; me: Me; say: Live["say"]; refused?: Live["refused"] };
 
 /** Someone who came to an online game that has begun: on to the next one. */
 export function NextLobby({ quizId }: { quizId: string }) {
@@ -77,8 +77,10 @@ function OnlineLobby({ view, me, say }: Props) {
   );
 }
 
-function FriendsLobby({ view, me, say }: Props) {
+function FriendsLobby({ view, me, say, refused }: Props) {
   const url = joinAddress(view.code);
+  const own = view.teamLimit !== undefined;
+  const inviting = own && view.teams!.some((team) => team.n === me.team && team.size < view.teamLimit!); // to their team: the other link would only confuse
   const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
   return (
     <main class="play-mid wait">
@@ -93,14 +95,15 @@ function FriendsLobby({ view, me, say }: Props) {
       {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>
-          <TeamChoice view={view} onTeams={(teams) => say({ t: "teams", teams })} />
-          {view.teams && <TeamPeople view={view} onMove={(id, team) => say({ t: "move", id, team })} />}
+          <TeamChoice view={view} say={say} />
+          {view.teams && !own && <TeamPeople view={view} say={say} />}
         </div>
       )}
-      {!view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
+      {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : !view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
+      {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
-        : <SendLink url={url} look="btn small quiet" />}
+        : !inviting && <SendLink url={url} look="btn small quiet" />}
     </main>
   );
 }

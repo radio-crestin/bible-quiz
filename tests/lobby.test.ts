@@ -123,3 +123,38 @@ test("a question opens and closes at its own moments, also when the site stops i
     expect([between, ...moments]).toEqual([between, ["ready", 0], ["open", READY_MS], ["reveal", opens + 20_000 + GRACE_MS]]);
   }
 });
+
+test("in a crowd that makes its teams, whoever chooses is told at once, and the others soon, in a few messages for all of it", async () => {
+  const room = new Kept();
+  setSystemTime(); // its clock is the real one here
+  const game = awake(GameRoom, room);
+  await game.create("123456", quiz, "", "", "hall");
+  const phones = Array.from({ length: 200 }, (_, i) => {
+    let seat: unknown = { role: "player", id: null, host: i === 0, names: { man: `Noah${i}`, woman: `Ruth${i}` } };
+    const phone = { heard: [] as any[], deserializeAttachment: () => seat, serializeAttachment: (s: unknown) => void (seat = s), send: (m: string) => void phone.heard.push(JSON.parse(m)), close: () => {} };
+    return phone;
+  });
+  game.seats = new Map(phones.map((p) => [p, p.deserializeAttachment()]));
+  const says = (p: (typeof phones)[number], m: unknown) => game.webSocketMessage(p, JSON.stringify(m));
+  const last = (p: (typeof phones)[number]) => p.heard.findLast((m) => m.t === "view");
+  for (const [i, p] of phones.entries()) await says(p, { t: "join", name: `Ruth${i}` });
+  await says(phones[0]!, { t: "limit", players: 4 });
+  for (const p of phones) p.heard = [];
+
+  for (let i = 0; i < 200; i += 4) {
+    await says(phones[i]!, { t: "create" });
+    const { key } = last(phones[i]!).me.own; // told at once
+    for (const p of phones.slice(i + 1, i + 4)) {
+      await says(p, { t: "enter", key });
+      expect(last(p).me.team).toBe(last(phones[i]!).me.team);
+    }
+  }
+  const end = Date.now() + 5000;
+  while (last(phones[0]!).teams[0].size < 4 && Date.now() < end) await Bun.sleep(20);
+  for (const p of phones) {
+    expect(p.heard.length).toBeLessThan(20); // of 200 choices
+    const { teams, moreTeams, me } = last(p);
+    expect(teams.length + (moreTeams ?? 0)).toBe(50); // whoever leads the game is told of all
+    expect(teams.find((team: { n: number }) => team.n === me.team)).toMatchObject({ size: 4 });
+  }
+});

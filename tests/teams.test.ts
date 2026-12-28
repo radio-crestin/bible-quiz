@@ -216,3 +216,216 @@ describe("teams", () => {
     expect(make(4, 0, "online").game.setTeams(2)).toBe(false);
   });
 });
+
+describe("teams that players make", () => {
+  const make = (players: number, limit: number, way: Way = "hall") => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask, ask, ask], auto: false }, 0, way);
+    let count = 0;
+    const join = () => {
+      const id = `p${count++}`;
+      game.join(id, id, "hash", new Set(), 0);
+      return id;
+    };
+    for (let i = 0; i < players; i++) join();
+    expect(game.setLimit(limit)).toBe(true);
+    const at = (id: string) => game.players.get(id)!.team;
+    const create = (id: string) => (expect(game.choose(id, (teams, me) => teams.create(me))).toBe(true), at(id)!);
+    const asks = (id: string, team: number | null) => game.choose(id, (teams, me) => teams.ask(me, team));
+    const says = (by: string, id: string, yes: boolean) => game.choose(by, (teams, me) => teams.answer(me, game.players.get(id), yes));
+    const enters = (id: string, key: string) => game.choose(id, (teams, me) => teams.enter(me, key));
+    const quits = (id: string) => game.choose(id, (teams, me) => teams.quit(me));
+    const phone = (id: string) => game.view("player", 0, new Set(), id);
+    return { game, join, at, create, asks, says, enters, quits, phone, key: (id: string) => phone(id).me!.own!.key };
+  };
+
+  test("someone makes a team and invites; whoever has the invitation is in at once, up to the limit", () => {
+    for (const way of ["hall", "friends"] as const) {
+      const { at, create, enters, key, phone } = make(5, 3, way);
+      const team = create("p0");
+      const invitation = key("p0");
+      expect(at("p1")).toBeUndefined();
+      expect([enters("p1", invitation), enters("p2", invitation), enters("p3", invitation)]).toEqual([true, true, false]);
+      expect([at("p1"), at("p2"), at("p3")]).toEqual([team, team, undefined]);
+      expect(phone("p4").teams).toMatchObject([{ n: team, size: 3 }]);
+      expect(phone("p4").teamLimit).toBe(3);
+    }
+  });
+
+  test("whoever asks is let in only by somebody of that team, and the key to it is told to them alone", () => {
+    const { game, at, create, asks, says, enters, phone, key } = make(6, 3);
+    const [one, two] = [create("p0"), create("p1")];
+    expect(asks("p2", one)).toBe(true);
+    expect(at("p2")).toBeUndefined();
+    expect(phone("p0").me!.own!.asking).toEqual([{ id: "p2", name: "p2" }]);
+    expect(phone("p1").me!.own!.asking).toEqual([]);
+    for (const other of ["p1", "p2", "p3"]) expect(says(other, "p2", true)).toBe(false);
+    expect(enters("p3", "guess")).toBe(false);
+    for (const role of ["host", "screen"] as const) expect(JSON.stringify(game.view(role, 0, new Set()))).not.toContain(key("p0"));
+    for (const id of ["p1", "p2", "p3"]) expect(JSON.stringify(phone(id))).not.toContain(key("p0"));
+    expect(says("p0", "p2", true)).toBe(true);
+    expect(at("p2")).toBe(one);
+    expect(asks("p3", two)).toBe(true);
+    expect(says("p1", "p3", false)).toBe(true);
+    expect([at("p3"), phone("p3").me!.asks]).toEqual([undefined, undefined]);
+    expect(asks("p3", one)).toBe(true); // the last asked, and any of the team may answer
+    expect(says("p2", "p3", true)).toBe(true);
+    expect(at("p3")).toBe(one);
+    expect(asks("p4", one)).toBe(false); // full
+  });
+
+  test("whatever players do, no team is over the limit or empty, nobody asks where there is no room, and all play in a team", () => {
+    for (let run = 0; run < 150; run++) {
+      const limit = 2 + (run % 4);
+      const { game, join, asks, says, enters, quits, phone } = make(run % 14, limit, run % 2 ? "hall" : "friends");
+      const some = <T,>(of: T[]) => of[Math.floor(Math.random() * of.length)]!;
+      const keys: string[] = [];
+      const holds = () => {
+        const teams = game.view("host", 0, new Set()).teams!;
+        const size = new Map(teams.map((team) => [team.n, team.size]));
+        for (const team of teams) expect(team.size).toBeWithin(1, limit + 1);
+        for (const p of game.players.values()) {
+          if (p.team !== undefined) expect(size.get(p.team)).toBeGreaterThan(0);
+          if (p.asks !== undefined) expect([p.team, size.get(p.asks)! < limit]).toEqual([undefined, true]);
+        }
+      };
+      for (let step = 0; step < 60; step++) {
+        const ids = [...game.players.keys()], teams = game.view("host", 0, new Set()).teams!.map((team) => team.n);
+        if (!ids.length || Math.random() < 0.1) join();
+        else if (Math.random() < 0.1) game.remove(some(ids));
+        else {
+          const id = some(ids);
+          some([
+            () => game.choose(id, (all, me) => all.create(me)), () => quits(id), () => asks(id, some([...teams, null, 9999])),
+            () => says(id, some(ids), Math.random() < 0.7), () => enters(id, some([...keys, "none"])), () => game.move(id, some([...teams, null, 9999])),
+          ])();
+          const own = phone(id).me!.own;
+          if (own) keys.push(own.key);
+        }
+        holds();
+      }
+      join();
+      expect(game.next("lobby", -1, 1000)).toBe(true);
+      for (let i = 0; i < 3; i++) {
+        for (const p of game.players.values()) expect(p.team).toBeDefined();
+        holds();
+        join(); // someone who comes late
+      }
+    }
+  });
+
+  test("whoever asked in vain is told so, until they choose again, and who leads a friends' game is told of every team", () => {
+    const { game, create, asks, says, enters, key, phone } = make(50, 2, "friends");
+    const team = create("p0");
+    asks("p1", team);
+    says("p0", "p1", false);
+    expect(phone("p1").me!.unmet).toEqual({ n: team, why: "no" });
+    asks("p1", team);
+    expect(phone("p1").me!.unmet).toBeUndefined();
+    enters("p2", key("p0"));
+    expect(phone("p1").me!).toMatchObject({ unmet: { n: team, why: "full" }, asks: undefined });
+    create("p1");
+    expect(phone("p1").me!.unmet).toBeUndefined();
+    for (let i = 3; i < 50; i++) create(`p${i}`);
+    expect(phone("p2").teams).toHaveLength(40);
+    expect(phone("p2").teams![0]!.n).toBe(team);
+    expect(game.view("player", 0, new Set(), "p2", true).teams).toHaveLength(phone("p2").teams!.length + phone("p2").moreTeams!);
+  });
+
+  test("those left without a team play together, and one alone joins the smallest", () => {
+    const two = make(7, 4);
+    const team = two.create("p0");
+    two.game.next("lobby", -1, 1000);
+    expect(two.game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size).toBe(1); // the six are strangers to it
+    expect(two.game.view("host", 0, new Set()).teams!.map((x) => x.size).toSorted()).toEqual([1, 3, 3]);
+    const one = make(4, 3);
+    const [a, b] = [one.create("p0"), one.create("p1")];
+    one.enters("p2", one.key("p0"));
+    one.game.next("lobby", -1, 1000);
+    expect([one.at("p2"), one.at("p3")]).toEqual([a, b]);
+  });
+
+  test("once the game has begun only the host changes teams, and never over the limit", () => {
+    const { game, at, create, asks, enters, quits, key } = make(4, 2);
+    const [one, two] = [create("p0"), create("p1")];
+    const invitation = key("p0");
+    enters("p2", key("p1"));
+    enters("p3", invitation);
+    game.next("lobby", -1, 1000);
+    expect([quits("p0"), asks("p0", two), enters("p1", invitation), game.setLimit(5), game.setTeams(2)]).toEqual([false, false, false, false, false]);
+    expect(game.move("p0", two)).toBe(false);
+    expect(game.move("p0", null)).toBe(true);
+    expect(game.move("p1", one)).toBe(true);
+    expect([at("p1"), at("p3")]).toEqual([one, one]);
+  });
+
+  test("once the game has begun nobody gets into another team by going out and in again, whatever the sizes", () => {
+    for (const set of [[3, 1], [4, 2], [1], [1, 1], [4, 4, 2], [3, 2], [2, 4, 1, 3]])
+      for (const way of ["hall", "friends"] as const)
+        for (const points of [false, true]) {
+          const { game, join, at, create, enters, key } = make(set.reduce((a, b) => a + b), 4, way);
+          let next = 0;
+          for (const size of set) {
+            const first = `p${next++}`;
+            create(first);
+            for (let i = 1; i < size; i++) enters(`p${next++}`, key(first));
+          }
+          round(game, points ? ["p0"] : []);
+          for (let who = 0; who < next; who++) {
+            const team = at(`p${who}`)!, size = game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size;
+            game.remove(`p${who}`);
+            expect(at(join())).toBe(team);
+            expect(game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size).toBe(size);
+          }
+        }
+  });
+
+  test("whoever asked for a place that a lower limit takes away waits no more", () => {
+    const { game, create, enters, asks, phone, key } = make(3, 3);
+    const team = create("p0");
+    enters("p1", key("p0"));
+    expect(asks("p2", team)).toBe(true);
+    expect(game.setLimit(2)).toBe(true);
+    expect(phone("p2").me!.asks).toBeUndefined();
+    expect(phone("p0").me!.own!.asking).toEqual([]);
+  });
+
+  test("the limit may be changed as long as every team fits in it, and an old invitation never leads to another team", () => {
+    const { game, create, enters, quits, key } = make(5, 4);
+    create("p0");
+    const old = key("p0");
+    for (const id of ["p1", "p2"]) enters(id, old);
+    expect([game.setLimit(2), game.setLimit(3), enters("p3", old), game.setLimit(4), enters("p3", old)]).toEqual([false, true, false, true, true]);
+    for (const id of ["p0", "p1", "p2", "p3"]) quits(id);
+    expect(game.view("host", 0, new Set()).teams).toEqual([]);
+    create("p4");
+    expect(enters("p0", old)).toBe(false);
+    for (const limit of [1, 0, 21, 2.5, NaN, "4", null]) expect(game.setLimit(limit as number)).toBe(false);
+    expect(make(0, 4).game.setTeams(0)).toBe(true);
+  });
+
+  test("with many teams a leaderboard has the first five, a phone also its own, and the host all", () => {
+    const { game, create, phone } = make(9, 2);
+    for (let i = 0; i < 9; i++) create(`p${i}`);
+    game.setLeaderboard(1);
+    round(game, ["p0", "p1", "p2", "p3", "p4", "p5"]);
+    game.next("reveal", 0, 0);
+    expect(game.view("screen", 0, new Set()).teams!.map((team) => team.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(game.view("screen", 0, new Set(), undefined, true).teams).toHaveLength(5); // also the big screen that the host opened
+    expect(game.view("host", 0, new Set()).teams).toHaveLength(9);
+    expect(phone("p0").teams).toHaveLength(5);
+    expect(phone("p8").teams!.map((team) => team.rank)).toEqual([1, 2, 3, 4, 5, 7]);
+    expect(phone("p8").teams!.at(-1)!.n).toBe(game.players.get("p8")!.team!);
+  });
+
+  test("again with the same people, their teams stay and start from zero", () => {
+    const { game, create, at } = make(3, 2);
+    create("p0");
+    round(game, ["p0"]);
+    game.finish(0);
+    const before = ["p0", "p1", "p2"].map(at);
+    game.again(0);
+    expect(["p0", "p1", "p2"].map(at)).toEqual(before);
+    for (const team of game.view("host", 0, new Set()).teams!) expect(team.score).toBe(0);
+    expect(Game.create("1", { title: t("Quiz"), slides: [ask], auto: false }, 0, "online").setLimit(4)).toBe(false);
+  });
+});

@@ -416,6 +416,7 @@ const COUNTED = {
   point: [["punct", "puncte"], ["point", "points"]],
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
+  team: [["echipă", "echipe"], ["team", "teams"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],

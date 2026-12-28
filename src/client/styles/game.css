@@ -155,6 +155,6 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 @keyframes grow { from { transform: scaleY(0); } }
 /* A narrow or upright window: still readable, for a phone used as the big screen. */
 @media (max-aspect-ratio: 1/1) {
-  .wall { --u: min(1.75vw, 1.1vh); } .join-bar { grid-template-columns: 1fr auto; gap: calc(var(--u) * 1.6); } .join-bar .qr { grid-area: 1 / 2 / 3 / 3; } .join-bar .join-code { font-size: calc(var(--u) * 7); } .ask-top { flex: 0 1 calc(var(--u) * 58); } .ask-scene .scene-in { justify-content: center; } .lobby-teams.of-3, .lobby-teams.of-4 { grid-template-columns: 1fr 1fr; }
+  .wall { --u: min(1.75vw, 1.1vh); } .join-bar { grid-template-columns: 1fr auto; gap: calc(var(--u) * 1.6); } .join-bar .qr { grid-area: 1 / 2 / 3 / 3; } .join-bar .join-code { font-size: calc(var(--u) * 7); } .ask-top { flex: 0 1 calc(var(--u) * 58); } .ask-scene .scene-in { justify-content: center; }
   .board ol { width: 100%; } .stand { width: 31vw; } .scene .sheet { padding-inline: calc(var(--u) * 3); } .wall .tiles { height: calc(var(--u) * 26); } .foot { height: auto; min-height: calc(var(--u) * 4.2); flex-wrap: wrap; }
 }
