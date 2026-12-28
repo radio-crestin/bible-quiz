@@ -152,18 +152,18 @@ const WORDS = {
   nextStart: ["Pornește jocul", "Start the game"],
   nextOptions: ["Arată variantele", "Show the options"],
   nextClose: ["Încheie întrebarea", "End the question"],
-  nextBoard: ["Arată clasamentul", "Show the scores"],
+  nextBoard: ["Arată clasamentul", "Show the leaderboard"],
   nextSlide: ["Mai departe", "Next"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["De la întrebare la răspuns, la clasament și mai departe. Oprit: după fiecare răspuns apeși tu ca să mergeți mai departe.", "From question to answer, to the scores and on. Off: after each answer, you press to go on."],
+  autoHint: ["De la întrebare la răspuns și mai departe. Oprit: după fiecare răspuns apeși tu ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
   pause: ["Pauză", "Pause"],
   goOn: ["Merge singur", "Go by itself"],
   readThis: ["Citește întrebarea cu voce tare", "Read the question aloud"],
   readThisHint: ["Pe ecran nu apare textul. Când ai terminat, arată variantele.", "Its text is not on the screen. When you're done, show the options."],
   opensAlone: ["Variantele apar singure imediat.", "The options appear by themselves in a moment."],
   onTheScreen: ["Acum pe ecran", "On the screen now"],
-  boardNow: ["Clasamentul", "The scores"],
+  boardNow: ["Clasamentul", "The leaderboard"],
   podiumNow: ["Podiumul", "The podium"],
   end: ["Încheie jocul", "End the game"],
   endAsk: ["Închei jocul acum și arăți podiumul?", "End the game now and show the podium?"],
@@ -188,7 +188,7 @@ const WORDS = {
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
-  scores: ["Clasament", "Scores"],
+  scores: ["Clasament", "Leaderboard"],
   winners: ["Câștigătorii", "The winners"],
   thanks: ["Vă mulțumim!", "Thank you for playing!"],
 
@@ -302,6 +302,10 @@ const WORDS = {
   markRight: ["Răspuns corect", "Right answer"],
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
+  leaderboard: ["Arată clasamentul", "Show the leaderboard"],
+  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10"],
+  leaderboardEach: ["După fiecare întrebare", "After every question"],
+  leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
   iconsHint: ["O flacără, un pește, o stea și o frunză, pentru cine nu deosebește bine culorile.", "A flame, a fish, a star and a leaf, for anyone who can't tell the colours apart."],
   showText: ["Arată întrebarea pe ecran", "Show the question on the screen"],
@@ -398,6 +402,15 @@ export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}$
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
+export const everyFew = (n: number) => `${lang.value === "ro" ? "La fiecare" : "Every"} ${counted(n, "question")}`;
+/** After which questions of this quiz the leaderboard comes, said so that a choice shows at once what it does. */
+export const leaderboardIn = (after: number[]) => {
+  const ro = lang.value === "ro", last = after.at(-1);
+  if (!last) return ro ? "În acest concurs: doar la sfârșit, cu podiumul." : "In this quiz: only at the end, with the podium.";
+  if (after.length === 1) return ro ? `În acest concurs: după întrebarea ${last}, apoi la sfârșit.` : `In this quiz: after question ${last}, then at the end.`;
+  const list = after.length > 5 ? `${after.slice(0, 3).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
+  return ro ? `În acest concurs: după întrebările ${list}, apoi la sfârșit.` : `In this quiz: after questions ${list}, then at the end.`;
+};
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */

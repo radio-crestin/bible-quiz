@@ -1,14 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Names, Ranked, View } from "../../shared/protocol";
+import type { Names, Ranked, Result, View } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { Avatar, Shape } from "../art";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
-import { Icon, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamList, TeamPeople, teamEnd } from "../teams";
-import { counted, lang, num, place, streak, t } from "../words";
+import { Icon, LeaderboardEvery, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { behind, counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
 /** Games with no big screen: with friends, and online. Every phone shows it all. */
@@ -97,6 +97,7 @@ function FriendsLobby({ view, me, say }: Props) {
         </div>
       )}
       {!view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
+      {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
         : <SendLink url={url} look="btn small quiet" />}
     </main>
@@ -125,7 +126,12 @@ const unseen = (view: View, me: Me) => Math.max(0, (view.unnamed ?? 0) - (me.sho
 const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
 const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</span></>;
 
-/** The question closed: how it went, the scores, and when the next one comes. */
+/** Your own place, and how far the next one is: after each question, also when no leaderboard is shown. */
+export const Standing = ({ me, result }: { me: Me; result: Result }) => (me.score > 0 || result.behind) && (
+  <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>
+);
+
+/** The question closed: how it went, the leaderboard when it is time for it, and when the next one comes. */
 export function Reveal({ view, me }: Props) {
   const { slide } = view;
   const result = me.result!;
@@ -138,7 +144,7 @@ export function Reveal({ view, me }: Props) {
         <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
+      {view.top ? (view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />) : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
       <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
     </main>
   );

@@ -13,7 +13,8 @@ import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words,
 import { num, t, unit, worth } from "../words";
 import { TeamTag, inGame, namesOf, placeOf, teamName } from "../teams";
 import type { Team } from "../../shared/teams";
-import { isNext, nextWords } from "./host";
+import { isNext } from "../keys";
+import { nextWords } from "./host";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },

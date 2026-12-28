@@ -1,7 +1,7 @@
 import type { Slide } from "../shared/quiz";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
 import type { NewResult } from "./results";
-import { pointsFor, sameChoice } from "../shared/score";
+import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
 import { deal, isTeams, placeFor, standings } from "./teams";
 
@@ -9,7 +9,7 @@ export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
-const REVEAL_MS = 7000; // the right answer, then the scores: how long each stays in a game that moves by itself
+const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
@@ -23,6 +23,7 @@ export interface Played {
   slides: Slide[];
   auto: boolean; // moves on by itself, from Start to the podium
   icons?: boolean; // each option carries its icon
+  leaderboardEvery?: number; // see leaderboardsAfter
 }
 
 export interface State extends Played {
@@ -50,7 +51,8 @@ export interface Player {
   score: number;
   streak: number;
   rank: number;
-  before: number;
+  before: number; // their place when the leaderboard was last shown
+  from?: number; // and their points then
   result: Result | null;
   hits: number; // right answers
   hidden: boolean; // online: did not agree to be shown to anybody
@@ -109,6 +111,7 @@ export class Game {
     if (this.state.teams) player.team = placeFor(this.players.values(), this.state.teams, this.state.free, this.state.byHand);
     this.players.set(id, player);
     this.rank();
+    player.before = player.rank;
     return player;
   }
 
@@ -167,7 +170,7 @@ export class Game {
     const s = this.state;
     if (s.phase === "ready") this.open(now);
     else if (s.phase === "open") this.close(now);
-    else if (s.phase === "reveal" && !this.last && !this.apart) this.go("board", now); // phones apart show the scores with the answer
+    else if (s.phase === "reveal" && this.ranks && !this.apart) this.go("board", now); // phones apart show it with the answer
     else if (s.phase === "podium") return false;
     else this.show(s.index + 1, now);
     return true;
@@ -207,7 +210,8 @@ export class Game {
   again(now: number, other?: Played) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null, hits: 0, ready: false });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
+    for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, left: [] });
     this.go("lobby", now);
   }
@@ -235,7 +239,6 @@ export class Game {
       p.score += points;
       p.streak = hit ? p.streak + 1 : 0;
       if (hit) p.hits++;
-      p.before = p.rank;
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
@@ -261,6 +264,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
+    if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (this.apart) {
       view.movesAt = s.movesAt;
       view.quizId = s.quizId;
@@ -273,7 +277,7 @@ export class Game {
       if (s.phase === "lobby" || role === "host")
         view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
     }
-    const ranked = this.apart ? (me && (s.phase === "reveal" || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
+    const ranked = this.apart ? (me && ((s.phase === "reveal" && this.ranks) || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
     if (ranked) {
       // Whoever came in after the last question waits for the next game: they are not among this one's winners.
       const order = this.order().filter((p) => !p.hidden);
@@ -297,7 +301,14 @@ export class Game {
     if (phase === "open") return "close";
     if (phase === "podium") return null;
     if (this.last) return "podium";
-    return phase === "reveal" ? "board" : "slide";
+    return phase === "reveal" && this.ranks ? "board" : "slide";
+  }
+
+  /** Whether the leaderboard is shown after the question that is on now. */
+  private get ranks(): boolean {
+    const { slides, index, leaderboardEvery } = this.state;
+    const questions = (some: Slide[]) => some.filter((s) => s.type === "question").length;
+    return this.slide?.type === "question" && leaderboardsAfter(questions(slides), leaderboardEvery).includes(questions(slides.slice(0, index + 1)));
   }
 
   private get last() {
@@ -330,6 +341,8 @@ export class Game {
   }
 
   private show(index: number, now: number) {
+    // The leaderboard was just seen: the next one tells what changed since.
+    if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
     const slide = this.state.slides[index];
     this.answers.clear();
     if (!slide) return this.go("podium", now);
@@ -363,6 +376,11 @@ export class Game {
     // A question already on the screen waits as well, and then has its whole moment again.
     if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
     this.time(now);
+  }
+
+  /** After how many questions the leaderboard is shown, chosen in the lobby. Not a number: as often as usual. */
+  setLeaderboard(every: number | undefined) {
+    this.state.leaderboardEvery = every;
   }
 
   private get moves() {
@@ -406,4 +424,4 @@ const reading = (texts: Text[], perLetter: number) => {
   return Math.min(60_000, 4000 + perLetter * Math.max(letters("ro"), letters("en")));
 };
 const correct = (q: Extract<Slide, { type: "question" }>) => q.options.flatMap((o, i) => (o.correct ? [i] : []));
-const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.result?.points ?? 0, before: p.before });
+const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.score - (p.from ?? 0), before: p.before });
