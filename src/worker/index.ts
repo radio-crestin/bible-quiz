@@ -131,15 +131,15 @@ app.get("/api/quizzes", async (c) => {
 });
 const shelfKey = (c: Context<App>) => new URL("/api/order", c.req.url).href;
 /**
- * What puts the public quizzes in order. Everyone who opens the site needs it, and it is read from every one of them. So it is read
- * once in ten minutes: the free plan lets all the sites of the account read five million rows a day.
+ * What puts the public quizzes in order. Everyone who opens the site needs it, and it is read from every one of them, two rows for each.
+ * So it is read once in half an hour: the free plan lets all the sites of the account read five million rows a day. A game counts in the lists by then.
  */
 const shelfOf = async (c: Context<App>): Promise<OnShelf[]> => {
   const cache = await caches.open("shelf");
   const kept = await cache.match(shelfKey(c));
   if (kept) return kept.json();
   const shelf = await new Quizzes(c.env.DB, null).shelf();
-  c.executionCtx.waitUntil(cache.put(shelfKey(c), c.json(shelf, 200, { "cache-control": "max-age=600" })));
+  c.executionCtx.waitUntil(cache.put(shelfKey(c), c.json(shelf, 200, { "cache-control": "max-age=1800" })));
   return shelf;
 };
 const readAgain = async (c: Context<App>) => void (await (await caches.open("shelf")).delete(shelfKey(c)));
