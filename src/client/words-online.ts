@@ -7,6 +7,8 @@ export const ONLINE = {
   wayFriendsHint: ["Le trimiți un link. Jucați de oriunde, fără ecran mare.", "Send them a link. Play from anywhere, no big screen."],
   wayOnline: ["Online, cu alții", "Online, with others"],
   wayOnlineHint: ["Cu cine e aici acum. Poți intra în clasament.", "With whoever is here now. There is a leaderboard."],
+  wayAlone: ["Singur", "On my own"],
+  wayAloneHint: ["Începi imediat, în ritmul tău.", "Start right away, at your own pace."],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
   // Before an online game
@@ -52,8 +54,12 @@ export const ONLINE = {
   notCounted: ["care nu intră la socoteală aici", "not counted here"],
   onlyYou: ["Doar tu vezi asta", "Only you see this"],
   leaderAgain: ["Cel care v-a invitat poate porni alt joc.", "The person who invited you can start another game."],
+  goOn: ["Mai departe", "Next"],
+  seeResult: ["Vezi rezultatul", "See your result"],
   playNext: ["Joacă din nou", "Play again"],
   leaveApart: ["Jocul merge mai departe fără tine. Cât timp nu s-a terminat, te poți întoarce de pe pagina principală, cu același nume și cu punctele tale.", "The game goes on without you. Until it ends, you can come back from the home page, with the same name and your points."],
+
+  leaveAlone: ["Jocul te așteaptă. Te poți întoarce de pe pagina principală.", "The game waits for you. You can come back from the home page."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],

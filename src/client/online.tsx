@@ -62,6 +62,7 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
       <h3>{t.howToPlay}</h3>
       {way("emerald", "screen", t.wayHall, t.wayHallHint, () => startGame(quiz.id))}
       {way("sapphire", "phone", t.wayFriends, t.wayFriendsHint, () => startGame(quiz.id, { friends: true }))}
+      {way("ruby", "person", t.wayAlone, t.wayAloneHint, () => startGame(quiz.id, { alone: true }))}
       {quiz.public && way("amber", "globe", t.wayOnline, t.wayOnlineHint, () => playOnline(quiz.id), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
       {failed && <p class="error" role="alert">{failed}</p>}
       {quiz.public && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}

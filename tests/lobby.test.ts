@@ -8,6 +8,7 @@ Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
 const { GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
+const { secretHash } = await import("../src/worker/hashes");
 
 const t = (s: string) => ({ ro: s, en: s });
 const slides: Slide[] = [{ type: "question", text: t("One"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] }];
@@ -324,4 +325,45 @@ test("a question opens and closes at its own moments, also when the site stops i
     const opens = READY_MS + LEAD_MS;
     expect([between, ...moments]).toEqual([between, ["ready", 0], ["open", READY_MS], ["reveal", opens + 20_000 + GRACE_MS]]);
   }
+});
+
+test("whoever opened a game to play alone is the only one in it, finds it again as they left it, and is not hurried", async () => {
+  const room = one(rooms, "alone"), token = "the-one-who-opened-it";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "alone");
+  const opens = async (hello: object) => {
+    const phone = line(room, { role: null, id: null, host: false });
+    await says(room, phone, { t: "hello", role: "player", ...hello });
+    return phone;
+  };
+  const stranger = await opens({ host: "somebody-else" });
+  expect([stranger.views.length, stranger.joined]).toEqual([0, null]);
+
+  const first = await opens({ host: token });
+  const now = (phone: Phone) => phone.views.at(-1)!;
+  expect(now(first)).toMatchObject({ phase: "ready", way: "alone", players: 1, me: { name: "", leads: true } });
+  await pass(room, 6000);
+  await says(room, first, { t: "next", phase: "open", index: 0 }); // no way to see the answer early and go on
+  expect(now(first).phase).toBe("open");
+  await says(room, first, { t: "answer", index: 0, choice: [0] });
+  expect(now(first)).toMatchObject({ phase: "reveal", movesAt: 0, me: { result: { right: true } } });
+  const { score } = now(first).me!;
+
+  // Its page closes for hours, or is opened again by a browser that only knows that it opened the game.
+  await drops(room, first);
+  await pass(room, 5 * 3_600_000);
+  const back = await returns(room, first);
+  expect(now(back)).toMatchObject({ phase: "reveal", index: 0, me: { score } });
+  const again = await opens({ host: token });
+  expect(again.joined!.id).toBe(first.joined!.id);
+  expect(now(again)).toMatchObject({ phase: "reveal", index: 0, players: 1, me: { score } });
+  await says(room, again, { t: "next", phase: "reveal", index: 0 });
+  expect(now(again)).toMatchObject({ phase: "ready", index: 1 });
+  await pass(room, 60_000);
+  expect(now(again)).toMatchObject({ phase: "reveal", me: { result: { answered: false } } });
+  await says(room, again, { t: "next", phase: "reveal", index: 1 });
+  expect(now(again)).toMatchObject({ phase: "podium", me: { score, hits: 1 } });
+  await says(room, again, { t: "again" });
+  expect(now(again)).toMatchObject({ phase: "ready", index: 0, me: { score: 0 } });
+  await pass(room, 8 * 3_600_000);
+  expect(room.kv.size).toBe(0);
 });

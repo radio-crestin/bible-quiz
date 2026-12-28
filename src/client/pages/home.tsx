@@ -56,7 +56,7 @@ export function Home() {
 
 /** The way back into a game that this browser left while it was on. */
 function MyGames() {
-  const [games, setGames] = useState<{ as: "host" | "player"; code: string; friends: boolean; title: Text }[]>([]);
+  const [games, setGames] = useState<{ as: "host" | "player"; code: string; plays: boolean; title: Text }[]>([]);
   useEffect(() => {
     void Promise.all(passes().map(async (pass) => {
       try {
@@ -71,9 +71,9 @@ function MyGames() {
   useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   return (
     <>
-      {games.map(({ as, code, friends, title }) => (
-        <a key={as + code} class="card my-game pop" href={as === "host" && !friends ? `/host/${code}` : `/${code}`}>
-          <span><small>{as === "host" && !friends ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
+      {games.map(({ as, code, plays, title }) => (
+        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`}>
+          <span><small>{as === "host" && !plays ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
           <span class="btn small gold">{t.backToGame}<Icon name="next" /></span>
         </a>
       ))}

@@ -316,3 +316,43 @@ test("faster right answers bring more points, and any right answer more than a w
   until(game, "reveal", 0);
   expect(game.view("player", 0, here, "wrong").top!.map((p) => p.name)).toEqual(["fast", "slow", "wrong"]);
 });
+
+describe("alone", () => {
+  const start = (slides: Slide[], now = 1e12) => {
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, now, "alone");
+    game.join("me", "", "secret", new Set(), now);
+    game.next("lobby", -1, now);
+    return game;
+  };
+  const info: Slide = { type: "info", text: t("Read"), body: t("This") };
+
+  test("what there is to read waits for its reader, and only a question has a clock", () => {
+    const game = start([info, ask("One"), ask("Two")]);
+    const here = new Set(["me"]), much = 5 * 3_600_000;
+    expect([game.state.phase, game.due]).toEqual(["info", null]);
+    expect(game.deserted(new Set(), 1e12 + much)).toBe(false); // they may come back tomorrow morning
+    expect(game.next("info", 0, 1e12 + much)).toBe(true);
+    until(game, "open", 1);
+    answers(game, { me: [true, 2000] });
+    expect(game.allAnswered(here)).toBe(true);
+    game.close(game.state.opensAt + 2000);
+    expect([game.state.phase, game.due]).toEqual(["reveal", null]);
+    expect(game.next("reveal", 1, game.state.since + much)).toBe(true);
+    until(game, "reveal", 2); // not answered: its clock closed it
+    expect(game.players.get("me")!.result).toMatchObject({ answered: false });
+    game.next("reveal", 2, 2e12);
+    expect(game.view("player", 2e12, here, "me")).toMatchObject({ phase: "podium", me: { hits: 1 }, players: 1 });
+    expect(game.results()).toEqual([]);
+  });
+
+  test("has one place, and starts again at once, with the same quiz or another", () => {
+    const game = start([ask("One")]);
+    expect(game.join("you", "Ruth1", "secret", new Set(["me"]), 1e12)).toBe("full");
+    game.finish(2e12);
+    game.again(3e12);
+    expect([game.state.phase, game.state.index, game.players.get("me")!.score]).toEqual(["ready", 0, 0]);
+    game.finish(4e12);
+    game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: false });
+    expect([game.state.phase, game.state.title.en]).toEqual(["info", "Other"]);
+  });
+});

@@ -266,8 +266,8 @@ export class GameRoom extends DurableObject<Env> {
         this.show(ws, now);
         return this.closeIfDone(now) || this.tally();
       case "next":
-        // Among friends only the start is anyone's to press: the rest moves by itself.
-        if ((game.apart ? m.phase === "lobby" && this.leads(seat) : seat.host) && game.next(m.phase, m.index, now)) this.changed(now);
+        // Among friends only the start is anyone's to press: the rest moves by itself. Alone, what there is to read waits for its reader.
+        if ((game.alone ? m.phase === "reveal" || m.phase === "info" : game.apart ? m.phase === "lobby" : seat.host) && (!game.apart || this.leads(seat)) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, off } = m;
@@ -322,10 +322,27 @@ export class GameRoom extends DurableObject<Env> {
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
     if (known) player.left = 0;
     const { way } = this.game!.state;
-    this.sit(ws, { role: "player", id: known ? player.id : null, host: way === "friends" && matches(m.host, this.hostHash), ...(!known && way === "online" && { since: now }) });
+    const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
+    if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
+    this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
     this.show(ws, now);
     if (known) this.savePlayers();
     if (known || way === "online") this.crowd(now);
+  }
+
+  /** Whoever opened a game to play it alone has its only place, with no name, and it begins when they come. Also when their browser never heard which place that is. */
+  private alone(ws: WebSocket, now: number) {
+    const game = this.game!;
+    const token = newSecret();
+    const [before] = game.players.values();
+    const player = before ?? game.join(`${game.state.code}-${crypto.randomUUID()}`, "", secretHash(token), this.here(), now);
+    if (typeof player === "string") return;
+    for (const [other, s] of this.seats) if (s.id === player.id) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
+    Object.assign(player, { secret: secretHash(token), left: 0 });
+    this.sit(ws, { role: "player", id: player.id, host: true });
+    send(ws, { t: "joined", id: player.id, token });
+    game.next("lobby", -1, now);
+    this.changed(now);
   }
 
   /** Someone is out of the game, by their own choice or the host's. */
@@ -365,6 +382,7 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */
   private leads(seat: Seat): boolean {
+    if (this.game!.alone) return Boolean(seat.id);
     if (this.game!.state.way !== "friends" || !seat.id) return false;
     if ([...this.seats.values()].some((s) => s.host)) return seat.host;
     const here = this.here();

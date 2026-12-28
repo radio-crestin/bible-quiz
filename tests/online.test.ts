@@ -158,6 +158,27 @@ describe.skipIf(!local).concurrent("online", () => {
   });
 });
 
+test("alone, the first question comes at once, the answer stays until its reader goes on, and nobody else gets in", async () => {
+  const ana = await Person.signedUp("ana");
+  const { body } = await ana.send("POST", "/api/quizzes", quiz); // her own, which is not public
+  const { body: { code, token } } = await ana.send("POST", "/api/games", { quizId: body.id, alone: true });
+  const other = await Seat.open(code, { role: "player" });
+  await other.until((s) => s.closed === CLOSED.gone);
+  expect(other.heard).toEqual([]);
+  const seat = await Seat.open(code, { role: "player", host: token });
+  for (const index of [0, 1]) {
+    await answers(seat, index, index);
+    await seat.phase("reveal", index);
+    await Bun.sleep(300);
+    expect(seat.view).toMatchObject({ phase: "reveal", index, movesAt: 0 });
+    seat.next();
+  }
+  await seat.phase("podium");
+  expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });
+  seat.say({ t: "again" });
+  await seat.phase("ready", 0);
+});
+
 describe.concurrent("with friends", () => {
   const open = async () => {
     const ana = await Person.signedUp("ana");

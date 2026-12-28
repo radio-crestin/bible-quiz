@@ -3,8 +3,8 @@ import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
-/** How a game is played: in one hall with a big screen and a host; or with none, each on their own phone, with friends or with whoever is online. */
-export type Way = "hall" | "friends" | "online";
+/** How a game is played: in one hall with a big screen and a host; or with none, each on their own phone, with friends or with whoever is online; or by one person alone. */
+export type Way = "hall" | "friends" | "online" | "alone";
 
 /** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
 export const ROBOT = "robot-";
@@ -67,7 +67,7 @@ export interface View {
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     invited?: boolean; // there too: sent somebody the link, who has a while to come
-    leads: boolean; // with friends: may start the game, and another one
+    leads: boolean; // with friends: may start the game, and another one. Alone: always
   };
 }
 
@@ -85,7 +85,7 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game for their friends
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby

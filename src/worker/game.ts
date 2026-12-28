@@ -13,7 +13,7 @@ const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each 
 const BOARD_MS = 6000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
-export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: 100, online: 50 };
+export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: 100, online: 50, alone: 1 };
 const ENOUGH = 2; // online: with so many people a game is worth playing
 export const GATHER_MS = 30_000; // how long its lobby then waits for more
 export const ALONE_MS = 50_000; // and with fewer, how long until robots come
@@ -84,6 +84,11 @@ export class Game {
   /** Nobody has a big screen: every phone shows it all, and the game moves by itself. */
   get apart(): boolean {
     return this.state.way !== "hall";
+  }
+
+  /** One person's own game: nothing hurries them but a question's clock, and it waits for them when they go away. */
+  get alone(): boolean {
+    return this.state.way === "alone";
   }
 
   get slide(): Slide | null {
@@ -163,7 +168,7 @@ export class Game {
   /** Everyone went away from a game that moves by itself: nobody is left to play it for. */
   deserted(here: ReadonlySet<string>, now: number): boolean {
     const { phase } = this.state;
-    return this.apart && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
+    return this.apart && !this.alone && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
   }
 
   /** For the leaderboard: those who agreed to be on it and have something to show, best first. */
@@ -224,6 +229,7 @@ export class Game {
     for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
     this.go("lobby", now);
+    if (this.alone) this.step(now); // nobody to wait for
   }
 
   remove(id: string): boolean {
@@ -402,6 +408,7 @@ export class Game {
   private get stay(): number {
     const { phase, opensAt } = this.state;
     const slide = this.slide;
+    if (this.alone && (phase === "reveal" || phase === "info")) return 0; // they go on when they have read it
     if (phase === "reveal") return REVEAL_MS;
     if (phase === "board") return BOARD_MS;
     if (phase === "info" && slide?.type === "info") return reading([slide.text, slide.body], 70);

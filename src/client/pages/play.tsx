@@ -12,7 +12,7 @@ import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
-import { End, Entry, Lobby, NextLobby, Reveal, Standing } from "./together";
+import { End, Entry, GoOn, Lobby, NextLobby, Reveal, Standing } from "./together";
 import { counted, lang, num, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
@@ -46,7 +46,7 @@ export function Play({ code }: { code: string }) {
   if (!view) return <main class="play"><header class="play-top"><Back /></header><Loading /></main>;
 
   const { me, slide } = view;
-  const apart = view.way !== "hall";
+  const apart = view.way !== "hall", alone = view.way === "alone";
   const result = me?.result;
   const closed = view.phase === "reveal" || view.phase === "board";
   const mood = closed && result ? (result.right ? "good" : "bad") : "";
@@ -54,11 +54,11 @@ export function Play({ code }: { code: string }) {
     <div class={`play ${mood}`}>
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
-        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
+        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name || t.you}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
         {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
       {!over && <LinkLost link={link} />}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} />
         : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
@@ -74,7 +74,7 @@ export function Play({ code }: { code: string }) {
         )
         : view.phase === "podium" ? <Final view={view} me={me} report={reports.buttonAfter} />
         : slide?.type === "info" ? (
-          <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
+          <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div>{alone && <GoOn view={view} say={game.say} />}</main>
         )
         : view.phase === "ready" ? <Ready view={view} />
         : view.phase === "open" ? <Question key={view.index} view={view} flag={reports.flag} report={reports.button} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
@@ -137,7 +137,7 @@ function Question({ view, live, flag, report, onAnswer }: { flag: ComponentChild
       <main class="play-mid">
         <div class="sent pop">{mine.map((n) => <Tile key={n} n={n} text={slide.options![n]!} />)}</div>
         <h1>{t.sent}</h1>
-        <p>{t.waitOthers}</p>
+        {view.way !== "alone" && <p>{t.waitOthers}</p>}
         <TimeLeft view={view} />
         {report}
       </main>

@@ -7,7 +7,7 @@ const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]
 const BEAT_MS = 10_000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
-interface Pass { id?: string; token: string; quizId?: string; friends?: boolean; /** The account that started the game, if any. */ by?: string }
+interface Pass { id?: string; token: string; quizId?: string; /** Whoever opened the game plays in it, too. */ plays?: boolean; /** The account that started the game, if any. */ by?: string }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
 export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
@@ -15,8 +15,8 @@ export const keepPass = (code: string, as: "host" | "player", pass: Pass) => loc
 export const passes = () => Object.keys(localStorage).flatMap((k) => {
   const [, as, code] = /^bq:(host|player):(\d{6})$/.exec(k) ?? [];
   if (!code) return [];
-  const friends = Boolean(passOf(code, "host")?.friends);
-  return friends && as === "player" ? [] : [{ as: as as "host" | "player", code, friends }]; // who opened a game among friends has two for it
+  const plays = Boolean(passOf(code, "host")?.plays);
+  return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
 

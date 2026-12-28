@@ -129,7 +129,7 @@ export const Standing = ({ me, result }: { me: Me; result: Result }) => (me.scor
 );
 
 /** The question closed: how it went, the leaderboard when it is time for it, and when the next one comes. */
-export function Reveal({ view, me, report }: Props & { report: ComponentChildren }) {
+export function Reveal({ view, me, say, report }: Props & { report: ComponentChildren }) {
   const { slide } = view;
   const result = me.result!;
   const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
@@ -142,11 +142,16 @@ export function Reveal({ view, me, report }: Props & { report: ComponentChildren
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
       {view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
-      <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
+      {view.way === "alone" ? <GoOn view={view} say={say} /> : <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>}
       {report}
     </main>
   );
 }
+
+/** Alone, what there is to read stays until its reader goes on. */
+export const GoOn = ({ view, say }: Pick<Props, "view" | "say">) => (
+  <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="next" />{view.index + 1 < view.total ? t.goOn : t.seeResult}</button></div>
+);
 
 /** The scores, and that whoever is not shown is not counted: a first place may not be the most points. */
 function Board({ view, me }: { view: View; me: Me }) {

@@ -140,10 +140,10 @@ const toPlay = async (quizzes: Quizzes, id: string) => {
 };
 app.post("/api/games", async (c) => {
   if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
-  const { quizId, friends } = z.object({ quizId: z.string(), friends: z.boolean().default(false) }).parse(await body(c));
+  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.boolean().default(false), alone: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(await quizzesFor(c), quizId);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), friends ? "friends" : "hall"), token }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : friends ? "friends" : "hall"), token }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
