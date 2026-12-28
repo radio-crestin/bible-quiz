@@ -1,7 +1,7 @@
 import type { Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import { keepPass, passOf } from "./live";
+import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store } from "./store";
 import { notRight, t } from "./words";
@@ -45,6 +45,12 @@ export const siteFacts = () => call<Site>("GET", "/api/site");
 export const me = store<Viewer | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
 
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+export function signedOut() {
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  me.set(null);
+}
+
 export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
@@ -58,14 +64,14 @@ export const quizzes = {
 
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
-  const { token } = passOf(code, "host")!;
-  await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
-  keepPass(code, "host", { token, quizId });
+  const pass = passOf(code, "host")!;
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token: pass.token });
+  keepPass(code, "host", { ...pass, quizId });
 }
 
 /** Opens a new room and takes this browser to its controls; with friends, to a place among them. */
 export async function startGame(quizId: string, { replace = false, friends = false } = {}) {
   const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends });
-  keepPass(code, "host", { token, quizId, friends });
+  keepPass(code, "host", { token, quizId, friends, by: me.value?.id });
   go(friends ? `/${code}` : `/host/${code}`, { replace });
 }

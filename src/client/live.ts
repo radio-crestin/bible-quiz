@@ -6,7 +6,7 @@ const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]
 const BEAT_MS = 10_000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
-interface Pass { id?: string; token: string; quizId?: string; friends?: boolean }
+interface Pass { id?: string; token: string; quizId?: string; friends?: boolean; /** The account that started the game, if any. */ by?: string }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
 export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));

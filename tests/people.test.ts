@@ -35,6 +35,12 @@ describe.concurrent("an account", () => {
     expect(body).toMatchObject({ account: { email, signInWith: [{ way: "password" }] }, quizzes: [{ public: false, quiz: { title: { ro: "Al Anei" } } }] });
     expect(body.signedIn).toHaveLength(1);
     expect(JSON.stringify(body)).not.toMatch(new RegExp(`${other}|lui Dan|token|hash|"password":`));
+    // Ana's page, still open after Dan signed in from another window: nothing of Dan's is given or deleted by it.
+    const { id } = (await ana.send("GET", "/api/me")).body;
+    expect((await dan.send("GET", `/api/me/data?of=${id}`)).status).toBe(409);
+    expect(await dan.send("POST", `/api/auth/delete-user?of=${id}`, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: "OTHER_ACCOUNT" } });
+    expect((await dan.send("GET", "/api/me")).body.email).toBe(other);
+    expect((await ana.send("GET", `/api/me/data?of=${id}`)).body.account.email).toBe(email);
     for (const [method, path] of [["GET", "data"], ["POST", "name"]] as const) expect((await new Person().send(method, `/api/me/${path}`, method === "POST" ? { lang: "ro" } : undefined)).status).toBe(401);
   });
 

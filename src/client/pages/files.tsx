@@ -52,6 +52,9 @@ const noteWords = ({ why, what }: Note): string =>
     points: () => say(`punctele trebuie să fie un număr întreg, de la 0 la ${LIMITS.points}, nu „${what}”.`, `the points must be a whole number from 0 to ${LIMITS.points}, not “${what}”.`),
     show: () => say(`la „Arată întrebarea” se scrie da sau nu, nu „${what}”.`, `“Show the question” takes yes or no, not “${what}”.`),
     correct: () => say(`„${what}” nu este una dintre variante. Alege răspunsul corect după import.`, `“${what}” is none of its options. Mark the right answer after the import.`),
+    cut: () => say(`textul din „${what}” era prea lung, așa că l-am scurtat.`, `the text in “${what}” was too long, so we cut it short.`),
+    auto: () => say(`la „Jocul merge singur” se scrie da sau nu, nu „${what}”. Am lăsat da.`, `“The game moves by itself” takes yes or no, not “${what}”. We left it at yes.`),
+    link: () => say(`„${what}” nu este o adresă de internet întreagă, așa că nu am luat-o.`, `“${what}” isn't a whole web address, so we left it out.`),
     which: () => say(`am citit „${what}” ca numărul variantei. Verifică răspunsul corect.`, `we read “${what}” as the option's number. Check the right answer.`),
   })[why]();
 const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];

@@ -79,6 +79,20 @@ describe("a table that a person wrote", () => {
     const { quiz, notes } = await read(`${HEAD}Q;a;b;c;;;2;;;\nQ;a;b;c;;;1, 3;;;\nQ;a;b;c;;;1.3;;;\nQ;a;b;c;;;B;;;\nQ;Moise;Noe și fiii;;;;noe și fiii;;;\nQ;Petru;Ana;Andrei;;;Petru și Andrei;;;\nQ;5;7;12;40;;12;;;\nQ;3;7;12;40;;3;;;\n`);
     expect(rightOnes(quiz)).toEqual(["2", "1,3", "1,3", "2", "2", "1,3", "3", "3"]);
     expect(notes).toEqual(["9 which"]); // 3: the third option, or the one that says 3?
+    // A list of places stays one, also where an option reads the same.
+    const verse = await read(`${HEAD}Q;Geneza;1:3;Exodul;;;1, 3;;;\nQ;1,5;2,5;3,5;;;1,5;;;\n`);
+    expect([rightOnes(verse.quiz), verse.notes]).toEqual([["1,3", "1"], ["2 which"]]);
+    const slide = { ...sample("ro").slides.find((s) => s.type === "question")!, options: ["Geneza", "1:3", "Exodul"].map((ro, i) => ({ text: { ro, en: "" }, correct: i !== 1 })) };
+    for (const format of ["xlsx", "csv"] as const) expect(await read(fileOf({ ...sample("ro"), slides: [slide] }, format, "ro"))).toMatchObject({ notes: [], quiz: { slides: [{ options: slide.options }] } });
+  });
+
+  test("what is said above the table is taken, or it says why not", async () => {
+    const about = (title: string, auto: string, source: string) => read(`Titlu;${title}\nJocul merge singur;${auto}\nSursa;${source}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+    expect(await about("Noe", "nu", ";https://example.org/a")).toMatchObject({ notes: [], quiz: { title: { ro: "Noe" }, autoAdvance: false, source: { name: "", url: "https://example.org/a" } } });
+    const { quiz, notes } = await about("a".repeat(200), "poate", "Cartea;www.example.org");
+    expect(notes).toEqual(["1 cut", "2 auto", "3 link"]);
+    expect(quiz).toMatchObject({ autoAdvance: true, source: { name: "Cartea", url: "" } });
+    expect(quizSchema.safeParse(quiz).success).toBe(true);
   });
 
   test("columns are known in both languages, in any order, and by the names that Kahoot gives them", async () => {
@@ -142,5 +156,10 @@ test("a file that cannot be taken says why, at once, whatever is in it", async (
   }
   for (const evil of ["<a ".repeat(300_000), '<a b="'.repeat(150_000), "<si><t>".repeat(130_000)]) expect(await refused(zip({ "xl/workbook.xml": "", "xl/sharedStrings.xml": evil, [SHEET]: evil }))).toBe("header");
   expect(await refused('"'.repeat(1_900_001))).toBe("header");
+  // One long text, shown by thousands of cells.
+  const long = "a ".repeat(40_000);
+  const row = (n: number) => `<row r="${n}">${'<c t="s"><v>0</v></c>'.repeat(40)}</row>`;
+  expect(await refused(zip({ "xl/workbook.xml": "", "xl/sharedStrings.xml": `<sst><si><t>${long}</t></si></sst>`, [SHEET]: Array.from({ length: 2000 }, (_, i) => row(i + 1)).join("") }))).toBe("unpacks");
+  expect(await refused(zip({ "content.xml": `<table:table><table:table-row table:number-rows-repeated="2000"><table:table-cell table:number-columns-repeated="200"><text:p>${long}</text:p></table:table-cell></table:table-row></table:table>` }))).toBe("unpacks");
   expect(performance.now() - start).toBeLessThan(10_000);
 });

@@ -92,7 +92,7 @@ export function TopBar({ children, account = true, onBack }: { children?: Compon
   return (
     <header class="top">
       {useStore(path) !== "/" && <Back onBack={onBack} />}
-      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`}><Logo /></a>
+      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
         <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>

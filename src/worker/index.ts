@@ -66,7 +66,9 @@ app.post("/api/me/name", async (c) => {
   return c.json({ name: await rename(c.env.DB, need(await meOf(c)), lang) });
 });
 app.get("/api/me/data", async (c) => {
-  const all = await everythingAbout(c.env.DB, need(await meOf(c)));
+  const who = need(await meOf(c));
+  if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed"); // another account has signed in since the page was drawn
+  const all = await everythingAbout(c.env.DB, who);
   return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 

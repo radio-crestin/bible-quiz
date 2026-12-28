@@ -281,6 +281,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!seat?.role) return;
     const view = this.game!.view(seat.role, now, this.here(), seat.id ?? undefined);
     if (view.me) view.me.leads = this.leads(seat);
+    if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "host") view.screens = [...this.seats.values()].filter((s) => s.role === "screen").length;
     send(ws, view);
   }
