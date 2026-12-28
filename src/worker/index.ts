@@ -88,11 +88,10 @@ app.post("/api/forgot", async (c) => {
   if (!hasMail(c.env)) throw new Refused("missing");
   const { email, lang } = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }).parse(await body(c));
   clock(c);
-  if (await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now())) {
-    const request = new Request(c.req.url, { headers: { "accept-language": lang } });
-    // A second later: work that begins at once slows down the answer itself, by a little that can be measured.
-    c.executionCtx.waitUntil(scheduler.wait(1000).then(() => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request })).catch(console.error));
-  }
+  const known = await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now());
+  const mailIt = () => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request: new Request(c.req.url, { headers: { "accept-language": lang } }) });
+  // A second later, and the same wait without an account: work that begins at once, or a request that is kept open, changes the time of the answer by a little that can be measured.
+  c.executionCtx.waitUntil(scheduler.wait(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
   return c.body(null, 204);
 });
 /** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
