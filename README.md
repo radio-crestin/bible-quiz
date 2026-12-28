@@ -4,6 +4,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. One scre
 
 - **Play:** pick a quiz, press **Start**, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. Everyone gets a random funny Bible name. After Start the game moves on by itself; the host can pause it, or lead each step.
 - **Make quizzes:** in the panel, from a JSON file, or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it in the panel, and corrects it in every quiz that has it, or dismisses it.
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
 
 ## On your machine

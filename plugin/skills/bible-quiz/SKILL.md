@@ -44,6 +44,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 }
 ```
 - `autoAdvance: false`: the host presses for each step. Left out or `true`, the game goes from Start to the podium by itself, and the host can pause it.
+- `id`: the site gives each question its own, the same in every quiz that has it. When you change a quiz, send it back as it was; leave it out of a new question.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `seconds`: 5 to 240. `points`: `normal`, `double` or `none`.
