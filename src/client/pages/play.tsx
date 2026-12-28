@@ -4,10 +4,10 @@ import type { Text } from "../../shared/text";
 import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
 import { InstallOffer, played } from "../install";
-import { useAwake, useLeft, useLive } from "../live";
+import { type Live, useAwake, useLeft, useLive } from "../live";
 import { play } from "../sound";
 import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
-import { behind, counted, num, place, streak, t } from "../words";
+import { behind, counted, lang, num, place, streak, t } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
 
@@ -44,7 +44,7 @@ export function Play({ code }: { code: string }) {
         <LanguageButton /><SoundButton />
       </header>
       <LinkLost link={link} />
-      {!me ? <NameForm title={view.title} refused={game.refused} live={link === "live"} onJoin={(name) => game.say({ t: "join", name })} />
+      {!me ? <NameForm title={view.title} game={game} />
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
@@ -63,17 +63,20 @@ export function Play({ code }: { code: string }) {
   );
 }
 
-function NameForm({ title, refused, live, onJoin }: { title: Text; refused: string | null; live: boolean; onJoin: (name: string) => void }) {
-  const [name, setName] = useState("");
-  const words = refused === "taken" ? t.refusedTaken : refused === "full" ? t.refusedFull : refused ? t.refusedName : "";
+/** The site gives the name, so nobody is asked for their own. */
+function NameForm({ title, game }: { title: Text; game: Live }) {
+  const live = game.link === "live";
+  const another = () => game.say({ t: "name", lang: lang.value });
+  useEffect(() => void (live && another()), [live, lang.value, game.refused]);
   return (
     <main class="play-mid">
-      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), onJoin(name))}>
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), game.say({ t: "join" }))}>
         <p class="tag"><Words of={title} /></p>
-        <label for="name"><h1>{t.yourName}</h1></label>
-        <input id="name" class="name-input" value={name} maxLength={20} autoComplete="nickname" autoCapitalize="words" enterKeyHint="go" autoFocus required aria-invalid={Boolean(words)} aria-describedby="name-error" onInput={(e) => setName(e.currentTarget.value)} />
-        <button type="submit" class="btn emerald big" disabled={!live || !name.trim()}>{t.letsGo}</button>
-        <p id="name-error" class="error" role="alert">{words}</p>
+        <h1>{t.yourName}</h1>
+        <p class="new-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong></p>
+        <button type="button" class="btn quiet" disabled={!live} onClick={another}><Icon name="dice" />{t.otherName}</button>
+        <button type="submit" class="btn emerald big" disabled={!live || !game.name}>{t.letsGo}</button>
+        <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
       </form>
     </main>
   );

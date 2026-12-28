@@ -20,6 +20,8 @@ export interface Live {
   view: View | null;
   link: Link;
   refused: Refusal | null;
+  /** The name a player gets if they join now. */
+  name: string | null;
   say(message: ToServer): void;
   retry(): void;
 }
@@ -28,6 +30,7 @@ export function useLive(code: string, role: Role): Live {
   const [view, setView] = useState<View | null>(null);
   const [link, setLink] = useState<Link>("joining");
   const [refused, setRefused] = useState<Refusal | null>(null);
+  const [name, setName] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null);
 
@@ -73,7 +76,8 @@ export function useLive(code: string, role: Role): Live {
         else if (m.t === "joined") {
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else setRefused(m.why);
+        } else if (m.t === "name") setName(m.name);
+        else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
         if (socket.current !== ws) return;
@@ -119,7 +123,7 @@ export function useLive(code: string, role: Role): Live {
   }, [code, role, round]);
 
   return {
-    view, link, refused,
+    view, link, refused, name,
     say: (m) => {
       if (m.t === "join") setRefused(null);
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));

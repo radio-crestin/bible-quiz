@@ -9,7 +9,7 @@ import { Shape, TILES } from "../art";
 import { choose, download, newInfo, newQuestion } from "../files";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Ask, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, TopBar } from "../ui";
+import { Ask, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
@@ -279,6 +279,7 @@ function About({ quiz, lg, change, children }: { quiz: Quiz; lg: Lang; change: (
       <label>{t.sourceName}<input value={source.name} maxLength={120} onInput={(e) => setSource({ name: e.currentTarget.value })} /></label>
       <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" aria-invalid={badUrl} aria-describedby="bad-url" onChange={(e) => setUrl(e.currentTarget.value.trim())} /></label>
       <p id="bad-url" class="error" role="alert">{badUrl && t.badUrl}</p>
+      <Switch on={quiz.autoAdvance} title={t.auto} hint={t.autoHint} onChange={(autoAdvance) => change({ ...quiz, autoAdvance })} />
       <p class="fine">{counted(quiz.slides.filter((s) => s.type === "question").length, "question")}</p>
       {children}
     </div>
@@ -328,13 +329,5 @@ function QuestionForm({ slide, lg, put }: { slide: Question; lg: Lang; put: (par
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
       </div>
     </>
-  );
-}
-
-function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <i /><span><strong>{title}</strong><small>{hint}</small></span>
-    </button>
   );
 }

@@ -7,7 +7,7 @@ import { played } from "../install";
 import { passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { go } from "../route";
-import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
@@ -47,7 +47,7 @@ export function Host({ code }: { code: string }) {
       <LinkLost link={link} />
       <main class="host-main">
         <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} />
+          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} />
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
@@ -62,8 +62,11 @@ export function Host({ code }: { code: string }) {
           {view.next && (
             <div class="host-next">
               <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : "emerald"}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+                {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
+              {view.phase !== "lobby" && (
+                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
+              )}
             </div>
           )}
         </section>
@@ -130,7 +133,12 @@ function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
   );
 }
 
-function Steps({ view, code }: { view: View; code: string }) {
+/** The seconds left until the game takes this step by itself. */
+function Countdown({ until }: { until: number }) {
+  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
+}
+
+function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: boolean) => void }) {
   return (
     <ol class="steps">
       <li class={`card ${view.screens ? "done" : ""}`}>
@@ -147,6 +155,7 @@ function Steps({ view, code }: { view: View; code: string }) {
       <li class="card">
         <h2>{t.startWhenReady}</h2>
         <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
+        <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
       </li>
     </ol>
   );
