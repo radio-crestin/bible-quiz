@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 const html = await Bun.file(`${import.meta.dir}/public/index.html`).text();
 const config = await Bun.file(`${import.meta.dir}/wrangler.jsonc`).text();
 
-test("the four apps, in order, each with an icon, a name, a line and its own link", () => {
+test("the four apps, in order, each with its picture, a name, a line and its own link", () => {
   const apps = [...html.matchAll(/<li>[\s\S]*?<\/li>/g)].map(([app]) => app);
   expect(apps.map((app) => app.match(/<a href="([^"]+)"/)![1])).toEqual([
     "https://concurs.versete-biblice.ro/",
@@ -11,7 +11,7 @@ test("the four apps, in order, each with an icon, a name, a line and its own lin
     "https://chat.whatsapp.com/H7p1WUxtWzT7mA7WUYeDal",
     "https://versete-biblice.ro/api/docs",
   ]);
-  for (const app of apps) for (const part of ['class="icon"', "<h2>", "<p>", 'class="go"']) expect(app).toContain(part);
+  for (const app of apps) for (const part of ['class="shot ', "<h2>", "<p>", 'class="go"']) expect(app).toContain(part);
 });
 
 test("the page takes no address of the API", () => {

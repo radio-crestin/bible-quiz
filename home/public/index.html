@@ -20,60 +20,73 @@
   </head>
   <body>
     <header>
-      <span class="brand">Versete Biblice</span>
+      <span class="brand">versete-biblice.ro</span>
       <button id="lang" type="button" hidden><span lang="en" class="ro">English</span><span lang="ro" class="en">Română</span></button>
     </header>
 
     <main>
-      <h1><span class="ro">Biblia, în fiecare zi.</span><span class="en">The Bible, every day.</span></h1>
-      <p class="lead">
-        <span class="ro">Joacă, citește și construiește cu textul Bibliei.</span>
-        <span class="en">Play, read and build with the text of the Bible.</span>
-      </p>
+      <h1>
+        <span class="ro">Biblia, în fiecare zi. <em>Un concurs, două grupuri de WhatsApp și un API.</em></span>
+        <span class="en">The Bible, every day. <em>A quiz, two WhatsApp groups and an API.</em></span>
+      </h1>
 
       <ul>
-        <li>
+        <li class="wide">
           <a href="https://concurs.versete-biblice.ro/">
-            <img class="icon" src="home/concurs.webp" alt="" width="72" height="72" />
-            <h2>Concurs Biblic</h2>
-            <p>
-              <span class="ro">Un joc biblic în direct: întrebarea pe ecranul mare, răspunsurile de pe telefoane.</span>
-              <span class="en">A live Bible quiz: the question on the big screen, the answers from everyone’s phone. In Romanian and English.</span>
-            </p>
-            <span class="go"><span class="ro">Joacă</span><span class="en">Play</span></span>
+            <div class="about">
+              <h2>Concurs Biblic</h2>
+              <p>
+                <span class="ro">Un joc biblic în direct: întrebarea pe ecranul mare, răspunsurile de pe telefoane.</span>
+                <span class="en">A live Bible quiz: the question on the big screen, the answers from everyone’s phone. In Romanian and English.</span>
+              </p>
+              <span class="go"><span class="ro">Joacă</span><span class="en">Play</span></span>
+            </div>
+            <div class="shot quiz">
+              <img src="home/concurs-ecran.webp" alt="" width="1800" height="1125" />
+              <img src="home/concurs-telefon.webp" alt="" width="600" height="1298" />
+            </div>
           </a>
         </li>
         <li>
           <a href="https://chat.whatsapp.com/BttyyX1UJtOAyPPzlaA2oz">
-            <img class="icon" src="home/capitol.webp" alt="" width="72" height="72" />
-            <h2><span class="ro">Un capitol pe zi</span><span class="en">A chapter a day</span></h2>
-            <p>
-              <span class="ro">Un grup de WhatsApp unde citim Biblia împreună, câte un capitol în fiecare zi.</span>
-              <span class="en">A WhatsApp group where we read the Bible together, one chapter each day. In Romanian.</span>
-            </p>
-            <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            <div class="shot chapter"><img src="home/capitol.webp" alt="" width="640" height="640" /></div>
+            <div class="about">
+              <h2><span class="ro">Un capitol pe zi</span><span class="en">A chapter a day</span></h2>
+              <p>
+                <span class="ro">Un grup de WhatsApp unde citim Biblia împreună, câte un capitol în fiecare zi.</span>
+                <span class="en">A WhatsApp group where we read the Bible together, one chapter each day. In Romanian.</span>
+              </p>
+              <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            </div>
           </a>
         </li>
         <li>
           <a href="https://chat.whatsapp.com/H7p1WUxtWzT7mA7WUYeDal">
-            <img class="icon" src="home/verset.webp" alt="" width="72" height="72" />
-            <h2><span class="ro">Versetul zilei</span><span class="en">Verse of the day</span></h2>
-            <p>
-              <span class="ro">Un verset din Biblie, în fiecare dimineață, pe WhatsApp.</span>
-              <span class="en">One Bible verse every morning, on WhatsApp. In Romanian.</span>
-            </p>
-            <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            <blockquote class="shot verse" lang="ro">
+              <p>Domnul Însuși va merge înaintea ta, El Însuși va fi cu tine, nu te va părăsi și nu te va lăsa; nu te teme și nu te înspăimânta!</p>
+              <cite>Deuteronomul 31:8</cite>
+            </blockquote>
+            <div class="about">
+              <h2><span class="ro">Versetul zilei</span><span class="en">Verse of the day</span></h2>
+              <p>
+                <span class="ro">Un verset din Biblie, în fiecare dimineață, pe WhatsApp.</span>
+                <span class="en">One Bible verse every morning, on WhatsApp. In Romanian.</span>
+              </p>
+              <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            </div>
           </a>
         </li>
-        <li>
+        <li class="wide side">
           <a href="https://versete-biblice.ro/api/docs">
-            <img class="icon" src="home/api.webp" alt="" width="72" height="72" />
-            <h2><span class="ro">API REST</span><span class="en">REST API</span></h2>
-            <p>
-              <span class="ro">Textul Bibliei pentru aplicația ta: versete, capitole și pasaje după referință.</span>
-              <span class="en">The text of the Bible for your app: verses, chapters and passages by reference.</span>
-            </p>
-            <span class="go"><span class="ro">Vezi documentația</span><span class="en">Read the docs</span></span>
+            <div class="about">
+              <h2><span class="ro">API REST</span><span class="en">REST API</span></h2>
+              <p>
+                <span class="ro">Textul Bibliei pentru aplicația ta: versete, capitole și pasaje după referință.</span>
+                <span class="en">The text of the Bible for your app: verses, chapters and passages by reference.</span>
+              </p>
+              <span class="go"><span class="ro">Vezi documentația</span><span class="en">Read the docs</span></span>
+            </div>
+            <div class="shot api"><img src="home/api.webp" alt="" width="1144" height="824" loading="lazy" /></div>
           </a>
         </li>
       </ul>

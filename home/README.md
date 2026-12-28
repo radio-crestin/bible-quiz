@@ -11,4 +11,4 @@ bun home/deploy.ts --remove   # the way back: the address opens the API's docume
 
 **A limit:** Cloudflare's routes don't match a query, so `versete-biblice.ro/?fbclid=…` (a link opened from Facebook) still opens the API's documentation.
 
-`home/inter.woff2` is [Inter](https://rsms.me/inter/) 4.1 (SIL Open Font License), cut down to Latin and Romanian letters. The icons are pictures made with Codex as one set; the quiz's follows the app's own icon. `home/icon.png` is the browser tab's, `home/og.png` a picture of the page for shared links.
+`home/inter.woff2` is [Inter](https://rsms.me/inter/) 4.1 (SIL Open Font License), cut down to Latin and Romanian letters. The pictures are the apps' own: `concurs-*.webp` a live game on concurs.versete-biblice.ro, `api.webp` the API's documentation, `capitol.webp` (and `icon.png`, the browser tab's) the cover of the WhatsApp group. The verse is one the daily verse group's source gave (28 December 2026). `og.png` is a picture of the page, for shared links. The user wants no crosses in any of them.
