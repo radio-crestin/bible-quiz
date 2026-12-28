@@ -3,6 +3,7 @@ import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
 import "./styles/online.css";
+import "./styles/teams.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { loadMe } from "./api";
@@ -11,12 +12,11 @@ import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
 import { Panel } from "./pages/panel";
-import { Privacy } from "./pages/privacy";
+import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { path } from "./route";
-import { play } from "./sound";
 import { useStore } from "./store";
 import { Notice } from "./ui";
 import { offerTools } from "./webmcp";
@@ -31,7 +31,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] 
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "stage"],
   [/^\/results$/, () => <MyResults />, "stage"],
   [/^\/login$/, () => <Login />, "stage"],
-  [/^\/privacy$/, () => <Privacy />, "stage"],
+  [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "stage"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/panel$/, () => <Panel />, "desk"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
@@ -47,7 +47,6 @@ function App() {
   return page[1](here.match(page[0])![1] ?? "");
 }
 
-document.addEventListener("click", (e) => (e.target as Element).closest?.("button:not(:disabled), a, summary, select") && play.tap());
 render(<App />, document.getElementById("app")!);
 void loadMe();
 // A part of the site that a newer version has replaced: the page loads again, as the new one.

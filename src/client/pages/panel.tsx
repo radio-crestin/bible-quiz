@@ -10,11 +10,9 @@ import { useStore } from "../store";
 import { Ask, Dialog, Icon, Loading, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
-import { CopyLink } from "./host";
 import { Login } from "./account";
 import { MyAccount, Nickname } from "./me";
 
-const PLUGIN = ["/plugin marketplace add radio-crestin/bible-quiz", "/plugin install bible-quiz@bible-quiz"];
 
 export function Panel() {
   const who = useStore(me);
@@ -24,7 +22,7 @@ export function Panel() {
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
   const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
-  const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
+  const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
     void load();
@@ -89,12 +87,9 @@ export function Panel() {
           </ul>
         )}
         <details class="card claude">
-          <summary><Icon name="spark" />{t.withClaude}</summary>
-          <p>{t.claudeBody}</p>
-          {PLUGIN.map((line) => <p key={line} class="command"><code>{line}</code><CopyLink text={line} label={t.copyText} /></p>)}
-          <p>{t.claudeSite} <b>{location.origin}</b></p>
-          <p>{t.claudeMcp}</p>
-          <p class="command"><code>{`${location.origin}/mcp`}</code><CopyLink text={`${location.origin}/mcp`} label={t.copyText} /></p>
+          <summary><Icon name="spark" />{t.withAssistant}</summary>
+          <p>{t.assistantBody}</p>
+          <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
         <MyAccount who={who} />
       </main>

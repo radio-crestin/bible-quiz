@@ -8,7 +8,7 @@ const made = new Map<string, ReturnType<typeof create>>();
 /** Google sign-in is there once the site has its two keys. */
 export const hasGoogle = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
-/** Accounts: email and password or Google, and the OAuth sign-in Claude uses for MCP. Set up once: it is most of a request's work. */
+/** Accounts: email and password or Google, and the OAuth sign-in that assistants use for MCP. Set up once: it is most of a request's work. */
 export function authFor(env: Env, origin: string) {
   let auth = made.get(origin);
   if (!auth) made.set(origin, (auth = create(env, origin)));
@@ -67,6 +67,11 @@ function create(env: Env, origin: string) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // ChatGPT doesn't say what it asks access for. Its key would then be for nothing, and /mcp refuses it: so it is for /mcp, the only thing there is.
+        if (ctx.path === "/oauth2/authorize" || ctx.path === "/oauth2/token") {
+          const from = ctx.method === "POST" ? "body" : "query";
+          return ctx[from]?.resource ? undefined : { context: { [from]: { resource: `${origin}/mcp` } } };
+        }
         if (ctx.path !== "/delete-user") return;
         const session = await getSessionFromCtx(ctx);
         // The page says which account it shows: in another window, someone else may have signed in since.
@@ -77,7 +82,7 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/token", "/update-user"],
+    disabledPaths: ["/token", "/update-user", "/oauth2/userinfo"], // the last one: a key given before the scopes below could still ask who the person is
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -87,6 +92,10 @@ function create(env: Env, origin: string) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
+        // An assistant works on quizzes and stays connected. It has no way to ask who the person is: no name, no email.
+        scopes: ["offline_access"],
+        // Everyone's ChatGPT comes from OpenAI's few addresses, so 20 a minute from one (the library's own limit) could cut people off. A key is far too long to guess.
+        rateLimit: { token: { window: 60, max: 120 } },
       }),
     ],
   });

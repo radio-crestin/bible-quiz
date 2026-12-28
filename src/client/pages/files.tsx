@@ -54,6 +54,7 @@ const noteWords = ({ why, what }: Note): string =>
     correct: () => say(`„${what}” nu este una dintre variante. Alege răspunsul corect după import.`, `“${what}” doesn't match any of its options. Mark the right answer after the import.`),
     cut: () => say(`textul din „${what}” era prea lung, așa că l-am scurtat.`, `the text in “${what}” was too long, so we cut it short.`),
     auto: () => say(`la „Jocul merge singur” se scrie da sau nu, nu „${what}”. Am lăsat da.`, `“The game moves on by itself” takes yes or no, not “${what}”. We left it at yes.`),
+    icons: () => say(`la „Iconițe pe variante” se scrie da sau nu, nu „${what}”. Am lăsat nu.`, `“Icons on the options” takes yes or no, not “${what}”. We left it at no.`),
     link: () => say(`„${what}” nu este o adresă de internet completă, așa că nu am importat-o.`, `“${what}” isn't a full web address, so we left it out.`),
     which: () => say(`am luat „${what}” drept locul variantei în listă. Verifică răspunsul corect.`, `we took “${what}” as the option's place in the list. Check the right answer.`),
   })[why]();
@@ -68,6 +69,8 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
   const [failed, setFailed] = useState("");
   const [ready, setReady] = useState<Ready | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => void (failed && !busy && said.current?.scrollIntoView({ block: "end" })), [failed, busy]); // on a small phone it is below the rest
 
   const take = async (files: ArrayLike<File>) => {
     if (!files.length) return;
@@ -93,9 +96,9 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
     return (
       <Dialog label={t.importTitle} onClose={onClose}>
         <Found of={ready} />
-        {replaces && <p><b>{t.importReplaces}</b></p>}
-        <p class="error" role="alert">{failed}</p>
         <div class="row end dialog-end">
+          {replaces && <p><b>{t.importReplaces}</b></p>}
+          <p class="error" role="alert">{failed}</p>
           <button type="button" class="btn quiet" disabled={busy} onClick={() => (setReady(null), setFailed(""))}>{t.otherFile}</button>
           <button type="button" class={`btn ${replaces ? "ruby" : "emerald"}`} disabled={busy || !ready.quiz.slides.length} onClick={bring}><Icon name="upload" />{replaces ? t.replace : t.import}</button>
         </div>
@@ -120,7 +123,7 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
         <Icon name="upload" /><strong>{busy ? t.reading : over ? t.dropNow : t.chooseFile}</strong><small>{t.orDrop}</small>
       </button>
       <input ref={input} type="file" hidden accept=".xlsx,.csv,.json,.ods,.tsv,.txt,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={({ currentTarget }) => (void take([...currentTarget.files!]), (currentTarget.value = ""))} />
-      <p class="error" role="alert">{failed}</p>
+      <p ref={said} class="error" role="alert">{failed}</p>
     </Dialog>
   );
 }

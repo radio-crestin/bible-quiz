@@ -7,7 +7,7 @@
     "build": "vite build",
     "check": "bun run types && tsc --noEmit",
     "test": "bun test tests",
-    "types": "WRANGLER_HIDE_BANNER=true wrangler types src/worker/env.d.ts --include-runtime > /dev/null",
+    "types": "WRANGLER_HIDE_BANNER=true wrangler types src/worker/env.d.ts --include-runtime --strict-vars=false > /dev/null",
     "seed": "bun scripts/seed.ts",
     "deploy": "bun scripts/deploy.ts",
     "owner": "bun scripts/owner.ts"

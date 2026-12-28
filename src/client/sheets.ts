@@ -41,7 +41,7 @@ export async function readFile(file: Blob & { name?: string }): Promise<Read> {
     }
   }
   const cut = [";", ",", "\t"].map((mark) => fromCsv(text, mark)).sort((a, b) => wellCut(b) - wellCut(a))[0]!;
-  return { ...whatIsIn([cut], file.name), lost: /\p{L}\?\p{Ll}/u.test(text) };
+  return { ...whatIsIn([cut], file.name), lost: /\p{L}\?\p{Ll}/u.test(text.replace(/(?:https?:\/\/|www\.)[^\s;,"]+/gi, "")) }; // an address has its own "?"
 }
 
 function whatIsIn(tables: Row[][], name = ""): Read {
@@ -379,7 +379,7 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
 });
 
 /** The files as they are, one after another: they are small, so nothing is packed. */
-export function zip(files: Record<string, string>): Uint8Array<ArrayBuffer> {
+export function zip(files: Record<string, string | Uint8Array>): Uint8Array<ArrayBuffer> {
   const encode = new TextEncoder();
   const parts: Uint8Array[] = [];
   const list: Uint8Array[] = [];
@@ -391,8 +391,8 @@ export function zip(files: Record<string, string>): Uint8Array<ArrayBuffer> {
     for (const [n, size] of of) (size === 2 ? view.setUint16(i, n, true) : view.setUint32(i, n, true), (i += size));
     return out;
   };
-  for (const [name, text] of Object.entries(files)) {
-    const [path, data] = [encode.encode(name), encode.encode(text)];
+  for (const [name, file] of Object.entries(files)) {
+    const [path, data] = [encode.encode(name), typeof file === "string" ? encode.encode(file) : file];
     const crc = ~data.reduce((c, b) => CRC[(c ^ b) & 255]! ^ (c >>> 8), -1) >>> 0;
     const about: [number, 2 | 4][] = [[20, 2], [0x800, 2], [0, 2], [0, 2], [0x21, 2], [crc, 4], [data.length, 4], [data.length, 4], [path.length, 2], [0, 2]];
     const head = numbers([0x04034b50, 4], ...about);

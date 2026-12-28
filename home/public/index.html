@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Versete Biblice</title>
+    <meta name="description" content="Concurs biblic în direct, un capitol și un verset în fiecare zi pe WhatsApp, și un API cu textul Bibliei." />
+    <meta name="theme-color" content="#08090a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://versete-biblice.ro/" />
+    <meta property="og:title" content="Versete Biblice" />
+    <meta property="og:description" content="Concurs biblic în direct, un capitol și un verset în fiecare zi pe WhatsApp, și un API cu textul Bibliei." />
+    <meta property="og:image" content="https://versete-biblice.ro/home/og.png" />
+    <link rel="canonical" href="https://versete-biblice.ro/" />
+    <link rel="icon" href="home/icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="home/icon.png" />
+    <link rel="preload" href="home/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="home/style.css" />
+    <script src="home/lang.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="brand">versete-biblice.ro</span>
+      <button id="lang" type="button" hidden><span lang="en" class="ro">English</span><span lang="ro" class="en">Română</span></button>
+    </header>
+
+    <main>
+      <h1>
+        <span class="ro">Biblia, în fiecare zi. <em>Un concurs, două grupuri de WhatsApp și un API.</em></span>
+        <span class="en">The Bible, every day. <em>A quiz, two WhatsApp groups and an API.</em></span>
+      </h1>
+
+      <ul>
+        <li class="wide">
+          <a href="https://concurs.versete-biblice.ro/">
+            <div class="about">
+              <h2>Concurs Biblic</h2>
+              <p>
+                <span class="ro">Un joc biblic în direct: întrebarea pe ecranul mare, răspunsurile de pe telefoane.</span>
+                <span class="en">A live Bible quiz: the question on the big screen, the answers from everyone’s phone. In Romanian and English.</span>
+              </p>
+              <span class="go"><span class="ro">Joacă</span><span class="en">Play</span></span>
+            </div>
+            <div class="shot quiz">
+              <img src="home/concurs-ecran.webp" alt="" width="1800" height="1125" />
+              <img src="home/concurs-telefon.webp" alt="" width="600" height="1298" />
+            </div>
+          </a>
+        </li>
+        <li>
+          <a href="https://chat.whatsapp.com/BttyyX1UJtOAyPPzlaA2oz">
+            <div class="shot chapter"><img src="home/capitol.webp" alt="" width="640" height="640" /></div>
+            <div class="about">
+              <h2><span class="ro">Un capitol pe zi</span><span class="en">A chapter a day</span></h2>
+              <p>
+                <span class="ro">Un grup de WhatsApp unde citim Biblia împreună, câte un capitol în fiecare zi.</span>
+                <span class="en">A WhatsApp group where we read the Bible together, one chapter each day. In Romanian.</span>
+              </p>
+              <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a href="https://chat.whatsapp.com/H7p1WUxtWzT7mA7WUYeDal">
+            <blockquote class="shot verse" lang="ro">
+              <p>Domnul Însuși va merge înaintea ta, El Însuși va fi cu tine, nu te va părăsi și nu te va lăsa; nu te teme și nu te înspăimânta!</p>
+              <cite><span class="ro">Exemplu: Deuteronomul 31:8</span><span class="en" lang="en">Example: Deuteronomy 31:8</span></cite>
+            </blockquote>
+            <div class="about">
+              <h2><span class="ro">Versetul zilei</span><span class="en">Verse of the day</span></h2>
+              <p>
+                <span class="ro">Un verset din Biblie, în fiecare dimineață, pe WhatsApp.</span>
+                <span class="en">One Bible verse every morning, on WhatsApp. In Romanian.</span>
+              </p>
+              <span class="go"><span class="ro">Intră în grup</span><span class="en">Join the group</span></span>
+            </div>
+          </a>
+        </li>
+        <li class="wide side">
+          <a href="https://versete-biblice.ro/api/docs">
+            <div class="about">
+              <h2><span class="ro">API REST</span><span class="en">REST API</span></h2>
+              <p>
+                <span class="ro">Textul Bibliei pentru aplicația ta: versete, capitole și pasaje după referință.</span>
+                <span class="en">The text of the Bible for your app: verses, chapters and passages by reference.</span>
+              </p>
+              <span class="go"><span class="ro">Vezi documentația</span><span class="en">Read the docs</span></span>
+            </div>
+            <div class="shot api"><img src="home/api.webp" alt="" width="1144" height="824" loading="lazy" /></div>
+          </a>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

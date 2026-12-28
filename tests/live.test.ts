@@ -198,19 +198,42 @@ describe.concurrent("a live game", () => {
     await Promise.all([...screens, late].map((s) => s.until((s) => s.closed === CLOSED.gone)));
   });
 
+  test("the music that the host chooses reaches the big screens anywhere, and nobody else chooses it or hears of it", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen, phone] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "screen" }), await Seat.player(code)];
+    await screen.phase("lobby");
+    expect(screen.view!.music).toBeUndefined();
+    const chosen = { choice: "amazing-grace", loud: 40, off: false };
+    host.say({ t: "music", ...chosen });
+    await screen.until((s) => s.view?.music?.choice === "amazing-grace");
+    expect(screen.view!.music).toEqual(chosen);
+    for (const other of [screen, phone]) other.say({ t: "music", choice: "none", loud: 100, off: true });
+    for (const wrong of [{ choice: "<b>" }, { choice: 7 }, { choice: "x".repeat(41) }, { loud: 101 }, { loud: -1 }, { loud: "a" }, { off: "yes" }]) host.say({ t: "music", ...chosen, ...wrong } as never);
+    const heard = screen.heard.length;
+    host.say({ t: "music", ...chosen }); // the same again, as after a lost connection: the screen may have changed it meanwhile
+    host.say({ t: "music", ...chosen, off: true });
+    await screen.until((s) => s.view?.music?.off === true);
+    expect(screen.heard.slice(heard).filter((m) => m.includes('"music"')).length).toBe(1);
+    const late = await Seat.open(code, { role: "screen" });
+    await late.until((s) => s.view?.music?.off === true); // opened later, or again
+    expect(late.view!.music).toEqual({ ...chosen, off: true });
+    expect(phone.heard.join("")).not.toContain("music");
+  }, 30_000);
+
   test("the site gives every name: a typed one is ignored, and no two are alike", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.open(code, { role: "player" });
-    phone.say({ t: "join", name: "Ion Popescu" } as never); // before a name was given: nothing happens
-    phone.say({ t: "name", lang: "en" });
-    phone.say({ t: "name", lang: "en" });
-    await phone.until((s) => s.given.length === 2);
-    phone.say({ t: "join", name: "Ion Popescu" } as never);
+    phone.say({ t: "join", name: "Ion Popescu" }); // before any was offered: nothing happens
+    phone.say({ t: "names", lang: "en" });
+    phone.say({ t: "names", lang: "en" });
+    await phone.until((s) => s.offered.length === 2);
+    for (const name of ["Ion Popescu", phone.offered[0]!.man, undefined as never]) phone.say({ t: "join", name }); // typed, no longer offered, none
+    phone.say({ t: "join", name: phone.offered[1]!.man });
     await phone.until((s) => s.view?.me !== undefined);
-    expect(phone.name).toBe(phone.given[1]!);
-    phone.say({ t: "name", lang: "en" }); // too late for another
-    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, { lang: i % 2 ? "ro" : "en" })));
+    expect(phone.name).toBe(phone.offered[1]!.man);
+    phone.say({ t: "names", lang: "en" }); // too late for another
+    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, { lang: i % 2 ? "ro" : "en", kind: i % 3 ? "man" : "woman" })));
     await host.until((s) => s.view?.names?.length === 31);
     const names = host.view!.names!.map((p) => p.name);
     expect(new Set(names).size).toBe(31);
@@ -266,13 +289,15 @@ describe.concurrent("a live game", () => {
   }, 20_000);
 
   test("another quiz, once one is over, keeps everyone in the room", async () => {
-    const { code, token } = await game(ana);
+    const { code, token } = await game(ana, { ...quiz, icons: true });
     const [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.player(code)]);
     const other = { ...quiz, title: t("Altul", "Another"), slides: [quiz.slides[1], { ...quiz.slides[0], text: t("Cine a fost Rut?", "Who was Ruth?") }] };
     const { id } = (await ana.send("POST", "/api/quizzes", other)).body;
     const change = async (person: Person, quizId: string, key = token) => (await person.send("PUT", `/api/games/${code}/quiz`, { quizId, token: key })).status;
     host.next();
     await phone.phase("open", 0);
+    const icons = () => [host, screen, phone].map((s) => Boolean(s.view!.icons));
+    expect(icons()).toEqual([true, true, true]); // as this quiz asks
     expect(await change(ana, id)).toBe(409); // not in the middle of a game
     host.say({ t: "end" });
     await phone.phase("podium");
@@ -281,6 +306,7 @@ describe.concurrent("a live game", () => {
     expect(phone.view!.phase).toBe("podium");
     expect(await change(ana, id)).toBe(204);
     await Promise.all([host, screen, phone].map((s) => s.phase("lobby")));
+    expect(icons()).toEqual([false, false, false]); // no quiz has them by itself
     expect(phone.view).toMatchObject({ title: other.title, players: 1, total: 2, questions: 1, me: { name: phone.name, score: 0 } });
     host.next();
     await together("info", 0, host, phone);
@@ -288,6 +314,93 @@ describe.concurrent("a live game", () => {
     await screen.phase("ready", 1);
     expect(screen.view!.slide!.text!.en).toBe("Who was Ruth?");
   }, 30_000);
+
+  test("in teams, every screen shows who is with whom and the same points, and only the host changes that", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" })]);
+    const phones = [await Seat.player(code), await Seat.player(code), await Seat.player(code)];
+    const [first, second, third] = phones.map((p) => p.joined!.id) as [string, string, string];
+    await host.until((s) => s.view!.names?.length === 3);
+    expect(phones.some((p) => /"teams?"/.test(p.heard.join("")))).toBe(false);
+    host.say({ t: "teams", teams: 2 });
+    await Promise.all([host, screen, ...phones].map((s) => s.until((s) => s.view!.teams?.length === 2)));
+    expect(host.view!.teams!.map((x) => x.size).toSorted()).toEqual([1, 2]);
+
+    // By hand: the first two against the third.
+    for (const [id, team] of [[first, 0], [second, 0], [third, 1]] as const) host.say({ t: "move", id, team });
+    const settled = (s: Seat) => [first, second].every((id) => s.view!.teams!.find((x) => x.n === 0)!.members?.some((m) => m.id === id)) && s.view!.teams!.find((x) => x.n === 1)!.members?.[0]?.id === third;
+    await Promise.all([host, screen, ...phones].map((s) => s.until(settled)));
+    for (const s of [screen, ...phones]) {
+      s.say({ t: "teams", teams: 0 });
+      s.say({ t: "teams", teams: 4 });
+      s.say({ t: "move", id: third, team: 0 });
+    }
+    host.say({ t: "teams", teams: 7 });
+    host.say({ t: "move", id: third, team: 2 });
+    // Whoever comes next sees everyone's teams as they are, and joins the smaller one.
+    const last = await Seat.player(code);
+    expect(last.view!.me!.team).toBe(1);
+    await Promise.all([screen, ...phones].map((s) => s.until((s) => settled(s) && s.view!.teams!.every((x) => x.size === 2)))); // told as they gather
+
+    host.next();
+    const all = [...phones, last];
+    await Promise.all(all.map((s) => s.phase("open", 0)));
+    await Bun.sleep(Math.max(0, last.view!.opensAt - Date.now()) + 50);
+    all.forEach((s, i) => s.answer(i === 1 ? 0 : 1)); // all but the second are right
+    await together("reveal", 0, host, screen, ...all);
+    const points = new Map(host.view!.names!.map((p) => [p.id, p.score]));
+    const sums = [points.get(first)! + points.get(second)!, points.get(third)! + points.get(last.joined!.id)!];
+    expect(sums[1]).toBeGreaterThan(sums[0]!);
+    host.next();
+    await together("board", 0, host, screen, ...all);
+    host.say({ t: "end" });
+    await Promise.all([host, screen, ...all].map((s) => s.phase("podium")));
+    for (const s of [host, screen, ...all]) expect(s.view!.teams!.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: sums[1]! }, { n: 0, rank: 2, score: sums[0]! }]);
+
+    // Again, with the same teams, from zero.
+    host.say({ t: "again" });
+    await Promise.all(all.map((s) => s.phase("lobby")));
+    expect(all.map((s) => s.view!.me!.team)).toEqual([0, 0, 1, 1]);
+    expect(last.view!.teams!.every((x) => x.score === 0)).toBe(true);
+  }, 30_000);
+
+  test("with friends, whoever opened the game puts them in teams", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    friend.say({ t: "teams", teams: 3 });
+    starter.say({ t: "teams", teams: 2 });
+    await Promise.all([friend, starter].map((s) => s.until((s) => s.view!.teams !== undefined)));
+    expect(friend.view!.teams).toHaveLength(2);
+    expect(friend.heard.join("")).not.toContain('"n":2');
+    const team = 1 - friend.view!.me!.team!;
+    friend.say({ t: "move", id: starter.joined!.id, team: friend.view!.me!.team! });
+    starter.say({ t: "move", id: friend.joined!.id, team });
+    await starter.until((s) => s.view!.teams!.some((x) => x.n === team && x.size === 2));
+    expect(starter.view!.me!.team).toBe(team);
+  }, 20_000);
+
+  test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    const starter = await Seat.player(code, { host: token });
+    const friend = await Seat.player(code);
+    starter.say({ t: "teams", teams: 2 });
+    await friend.until((s) => s.view!.teams?.length === 2);
+    const team = friend.view!.me!.team!;
+    const { id: me, token: secret } = starter.joined!;
+    starter.leave();
+    await friend.until((s) => s.view!.names!.length === 1);
+    friend.say({ t: "move", id: friend.joined!.id, team: 1 - team });
+    friend.say({ t: "teams", teams: 4 });
+    friend.say({ t: "clock", c: 7 }); // answered after those two were
+    await friend.until((s) => s.heard.some((m) => m.includes('"clock"')));
+    const back = await Seat.open(code, { role: "player", id: me, token: secret, host: token });
+    await back.until((s) => s.view?.names?.length === 2);
+    expect(back.view!.teams).toHaveLength(2);
+    expect(back.view!.names!.find((p) => p.id === friend.joined!.id)!.team).toBe(team);
+  }, 20_000);
 
   // By itself, so that its 650 connections don't slow the others down.
   test.serial("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
@@ -301,8 +414,8 @@ describe.concurrent("a live game", () => {
     await back.until((s) => s.view?.me?.name === ioan.name);
     const many = await Seat.player(code);
     many.say({ t: "hello", role: "player" });
-    many.say({ t: "name", lang: "ro" });
-    many.say({ t: "join" });
+    many.say({ t: "names", lang: "ro" });
+    many.say({ t: "join", name: many.offered[0]!.man });
     const last = await Seat.player(code);
     await host.until((s) => s.view!.names!.some((p) => p.name === last.name));
     expect(host.view!.names!.map((p) => p.name)).toEqual([ioan.name, many.name, last.name]);
@@ -317,7 +430,7 @@ describe.concurrent("quizzes", () => {
     expect(list.every((q: any) => q.public && q.title.ro && q.title.en)).toBe(true);
     expect((await guest.send("POST", "/api/games", { quizId: list[0].id })).status).toBe(201);
     // Its right answers are for those who sign in to copy it, not for whoever plays it.
-    expect(list.find((q: any) => q.id === "easy-start").source.name).toBeTruthy();
+    expect(list.find((q: any) => q.id === "easy-start").sources[0].name).toBeTruthy();
     expect(JSON.stringify([list, await guest.send("GET", `/api/quizzes/${list[0].id}`)])).not.toMatch(/correct|options/);
     expect((await dan.send("GET", `/api/quizzes/${list[0].id}`)).body.quiz.slides.length).toBeGreaterThan(0);
 
@@ -384,13 +497,13 @@ describe.concurrent("quizzes", () => {
 
 test.concurrent("the page's tools for assistants do the same as the panel", async () => {
   const tools = (await ana.send("GET", "/api/tools")).body;
-  expect(tools.map((x: any) => x.name)).toEqual(["list_quizzes", "get_quiz", "create_quiz", "add_slides", "update_quiz", "delete_quiz"]);
+  expect(tools.map((x: any) => x.name)).toEqual(["list_quizzes", "get_quiz", "search_questions", "list_question_tags", "create_quiz", "add_slides", "update_quiz", "delete_quiz"]);
   const made = await ana.send("POST", "/api/tools/create_quiz", { quiz: { ...quiz, slides: [] } });
   expect(made.body).toMatchObject({ version: 1, problems: [{ slide: null, problem: "empty" }] });
   const more = await ana.send("POST", "/api/tools/add_slides", { id: made.body.id, version: 1, slides: quiz.slides });
   expect(more.body).toMatchObject({ version: 2, slides: 3, problems: [] });
   expect((await dan.send("POST", "/api/tools/get_quiz", { id: made.body.id })).status).toBe(404);
-  expect((await new Person().send("POST", "/api/tools/create_quiz", { quiz })).status).toBe(401);
+  for (const [name, input] of [["create_quiz", { quiz }], ["search_questions", { words: "David" }]] as const) expect((await new Person().send("POST", `/api/tools/${name}`, input)).status).toBe(401);
   expect((await ana.send("POST", "/api/tools/delete_quiz", { id: made.body.id })).status).toBe(200);
 });
 

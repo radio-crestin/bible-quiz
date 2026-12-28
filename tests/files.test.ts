@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
 import { type Format, Unread, fileOf, readFile, toCsv, toXlsx, zip } from "../src/client/sheets";
 import { quizProblems } from "../src/shared/check";
+import { LIMITS } from "../src/shared/limits";
 import { type Quiz, quizSchema } from "../src/shared/quiz";
 import { sample } from "../src/shared/sample";
 import { COLUMNS } from "../src/shared/table";
@@ -41,6 +42,7 @@ describe("a quiz as a file", () => {
       const text = (n = 3) => ({ ro: both || lang === "ro" ? words(n) : "", en: both || lang === "en" ? words(n) : "" });
       const quiz: Quiz = {
         format: "bible-quiz/1", title: text(), description: roll(2) ? text() : { ro: "", en: "" }, autoAdvance: roll(2) === 1,
+        ...(roll(2) && { icons: true }),
         ...(roll(2) && { source: { name: words(2), url: roll(2) ? "https://example.org/a" : "" } }),
         slides: Array.from({ length: 1 + roll(5) }, () => roll(4) === 0
           ? { type: "info" as const, text: text(), body: { ro: text().ro && `${words(3)}\n${words(3)}`, en: text().en && words(3) } }
@@ -67,7 +69,7 @@ describe("a table that a person wrote", () => {
   const HEAD = "Întrebare;Varianta 1;Varianta 2;Varianta 3;Varianta 4;Varianta 5;Răspuns corect;Secunde;Puncte;Arată întrebarea\n";
 
   test("says what is wrong by the row's own number, and takes the rest", async () => {
-    const { quiz, notes, rows, empty } = await read(`${HEAD}Q2;a;b;;;;2;20;1.000;da\n\n;;;\nQ5;a;b;;;;;;;\nQ6;a;b;c;d;e;1;;;\nQ7;a;b;;;;1;3;;\nQ8;a;b;;;;1;;5001;\nQ9;=1+1;b;;;;1;;;\nQ10;a;b;;;;Ana;;;\nQ11;a;b;;;;1;;;poate\nQ12;${"a".repeat(91)};b;;;;1;;;\n;;;\n`);
+    const { quiz, notes, rows, empty } = await read(`${HEAD}Q2;a;b;;;;2;20;1.000;da\n\n;;;\nQ5;a;b;;;;;;;\nQ6;a;b;c;d;e;1;;;\nQ7;a;b;;;;1;3;;\nQ8;a;b;;;;1;;5001;\nQ9;=1+1;b;;;;1;;;\nQ10;a;b;;;;Ana;;;\nQ11;a;b;;;;1;;;poate\nQ12;${"a".repeat(LIMITS.option + 1)};b;;;;1;;;\n;;;\n`);
     expect(notes).toEqual(["6 options out", "7 seconds out", "8 points out", "9 formula out", "10 correct", "11 show out", "12 long out"]);
     expect(rows).toEqual([2, 5, 10]);
     expect(empty).toBe(2);
@@ -88,6 +90,10 @@ describe("a table that a person wrote", () => {
 
   test("what is said above the table is taken, or it says why not", async () => {
     const about = (title: string, auto: string, source: string) => read(`Titlu;${title}\nJocul merge singur;${auto}\nSursa;${source}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+    for (const [said, icons, notes] of [["da", true, []], ["nu", undefined, []], ["", undefined, []], ["poate", undefined, ["1 icons"]]] as const) {
+      const found = await read(`Iconițe pe variante;${said}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+      expect([found.quiz.icons, found.notes]).toEqual([icons, [...notes]]);
+    }
     expect(await about("Noe", "nu", ";https://example.org/a")).toMatchObject({ notes: [], quiz: { title: { ro: "Noe" }, autoAdvance: false, source: { name: "", url: "https://example.org/a" } } });
     for (const name of ["The game moves on by itself", "The game moves by itself"]) expect((await read(`${name};no\n\n${HEAD}Q;a;b;;;;1;;;\n`)).quiz.autoAdvance).toBe(false);
     const { quiz, notes } = await about("a".repeat(200), "poate", "Cartea;www.example.org");
@@ -112,6 +118,10 @@ describe("a table that a person wrote", () => {
     const old = Uint8Array.from("Intrebare;Varianta 1;Varianta 2;Raspuns corect\n\xaai \xfeara, p\xe3m\xe2nt \xeen?;a;b;1\n", (c) => c.charCodeAt(0));
     expect(await read(old)).toMatchObject({ quiz: { slides: [{ text: { ro: "Și țara, pământ în?" } }] }, lost: false });
     expect((await read(Uint8Array.from("Intrebare;Varianta 1;Varianta 2\nCite?te ast\xe3zi;a;b\n", (c) => c.charCodeAt(0)))).lost).toBe(true);
+    for (const source of ["https://www.youtube.com/watch?v=abc", "www.exemplu.ro/film?id=5"]) {
+      expect((await read(`Sursa;Un film;${source}\n${rows}`)).lost).toBe(false); // the "?" of an address
+      expect((await read(`Sursa;Un film;${source}\n${rows}Cite?te;a;b;1\n`)).lost).toBe(true);
+    }
   });
 
   test("Excel's and OpenDocument's cells: shared words, numbers, prefixes, gaps and repeats", async () => {

@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { View } from "../../shared/protocol";
+import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { call } from "../api";
-import { Avatar, TILES, Shape } from "../art";
+import { Avatar, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
 import { back, useHold } from "../route";
-import { play } from "../sound";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
+import { feelAnswer, feelView } from "../feel";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
+import { TeamList, TeamTag, teamEnd } from "../teams";
 import { End, Entry, Lobby, NextLobby, Reveal } from "./together";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
@@ -22,14 +23,10 @@ export function Play({ code }: { code: string }) {
   useAwake();
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
-    call("GET", `/api/games/${code}`).catch((e) => e.fault === "missing" && setMissing(true));
+    call<{ at?: string }>("GET", `/api/games/${code}`).then(({ at }) => at && location.replace(`${at}/${code}`), (e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
-  useMoment(view, (now) => {
-    if (!now.me) return;
-    if (now.phase === "open") play.open();
-    if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
-  });
+  useEffect(() => void (view && feelView(code, view)), [view]);
 
   // Waiting for others needs no question: going away is leaving (see useLive).
   const inside = Boolean(view?.me) && view!.phase !== "podium" && !(view!.way !== "hall" && view!.phase === "lobby") && link !== "gone" && link !== "removed" && link !== "elsewhere";
@@ -53,8 +50,8 @@ export function Play({ code }: { code: string }) {
     <div class={`play ${mood}`}>
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
-        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
-        {(!inside || view.phase === "lobby") && <LanguageButton />}<SoundButton />
+        {me ? <><Avatar id={me.id} />{me.team === undefined ? <strong class="play-name">{me.name}</strong> : <div class="play-who"><strong class="play-name">{me.name}</strong><TeamTag n={me.team} /></div>}<span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
+        {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
@@ -68,6 +65,7 @@ export function Play({ code }: { code: string }) {
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
             <p>{view.phase === "podium" ? t.nextGame : view.phase === "lobby" ? t.seeYourName : t.nextQuestion}</p>
+            {view.teams && <TeamList view={view} me={me} />}
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} />
@@ -75,7 +73,7 @@ export function Play({ code }: { code: string }) {
           <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
         )
         : view.phase === "ready" ? <Ready view={view} />
-        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => game.say({ t: "answer", index: view.index, choice })} />
+        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
         : <Outcome view={view} me={me} result={result!} />}
     </div>
   );
@@ -84,16 +82,17 @@ export function Play({ code }: { code: string }) {
 /** The site gives the name, so nobody is asked for their own. */
 function NameForm({ title, game }: { title: Text; game: Live }) {
   const live = game.link === "live";
-  const another = () => game.say({ t: "name", lang: lang.value });
+  const [who, setWho] = useState<keyof Names | null>(null);
+  const name = who && game.names?.[who];
+  const another = () => game.say({ t: "names", lang: lang.value });
   useEffect(() => void (live && another()), [live, lang.value, game.refused]);
   return (
     <main class="play-mid">
-      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), game.say({ t: "join" }))}>
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
         <p class="tag"><Words of={title} /></p>
         <h1>{t.yourName}</h1>
-        <p class="new-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong></p>
-        <button type="button" class="btn quiet" disabled={!live} onClick={another}><Icon name="dice" />{t.otherName}</button>
-        <button type="submit" class="btn emerald big" disabled={!live || !game.name}>{t.letsGo}</button>
+        <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
+        <button type="submit" class="btn emerald big" disabled={!live || !name}>{t.letsGo}</button>
         <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
         <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>
@@ -127,14 +126,12 @@ function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswe
     if (!live || mine || !choice.length) return;
     setSaid(choice);
     onAnswer(choice);
-    play.lock();
-    navigator.vibrate?.(30);
   };
   if (soon > 0) return <main class="play-mid"><p class="soon">{t.getReady}</p></main>;
   if (mine)
     return (
       <main class="play-mid">
-        <div class="sent pop">{mine.map((n) => <span key={n} class={`chip ${TILES[n]!.name}`}><Shape name={TILES[n]!.symbol} /></span>)}</div>
+        <div class="sent pop">{mine.map((n) => <Tile key={n} n={n} text={slide.options![n]!} />)}</div>
         <h1>{t.sent}</h1>
         <p>{t.waitOthers}</p>
         <TimeLeft view={view} left={left} />
@@ -179,24 +176,20 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== 0 && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {view.teams ? <TeamList view={view} me={me} /> : slide?.points !== 0 && (me.score > 0 || result.behind) && <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
     </main>
   );
 }
 
 function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
-  const was = useRef(waiting);
-  useEffect(() => {
-    if (!waiting) played();
-    if (was.current && !waiting) me.rank <= 3 ? play.win() : play.right();
-    was.current = waiting;
-  }, [waiting]);
+  useEffect(() => void (waiting || played()), [waiting]);
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
   return (
     <main class="play-mid">
-      <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>
-      <h1>{t.wellPlayed}</h1>
+      {view.teams ? null : me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
       <InstallOffer after={4000} />

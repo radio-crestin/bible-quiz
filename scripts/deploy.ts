@@ -18,18 +18,33 @@ const must = async (what: string, ...args: Parameters<typeof wrangler>) => {
   return out;
 };
 
-/** Wrangler, run by a script, takes an address from whatever has it now. So: only a free one, or this site's own. */
-async function isFree(name: string): Promise<boolean> {
+/** Whether the whole world is told that there is no such name. The answer is remembered for a while by who gives it. */
+async function isUnknown(name: string): Promise<boolean> {
   const answers = await Promise.all(["A", "AAAA", "CNAME"].map(async (type) => {
     const answer = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=${type}`, { headers: { accept: "application/dns-json" } });
     return ((await answer.json()) as { Status: number }).Status;
   }));
-  if (answers.every((status) => status === 3)) return true; // no such name
-  const tools = await fetch(`https://${name}/api/tools`).then((r) => r.json() as Promise<{ name: string }[]>).catch(() => []);
-  if (Array.isArray(tools) && tools.some((tool) => tool.name === "list_quizzes")) return false; // already this site
+  return answers.every((status) => status === 3);
+}
+async function isThisSite(name: string): Promise<boolean> {
+  const tools = await fetch(`https://${name}/api/tools`, { redirect: "error" }).then((r) => r.json() as Promise<{ name: string }[]>).catch(() => []);
+  return Array.isArray(tools) && tools.some((tool) => tool.name === "list_quizzes");
+}
+
+/** Wrangler, run by a script, takes an address from whatever has it now. So: only a free one, or this site's own. */
+async function isFree(name: string): Promise<boolean> {
+  if (await isUnknown(name)) return true;
+  if (await isThisSite(name)) return false;
   throw new Error(`${name} is already used by something else. Nothing was changed.`);
 }
-const claim = domain && (await isFree(domain)) ? ["--domain", domain] : [];
+const config = await Bun.file("wrangler.jsonc").text();
+// Whoever is told of a new address is told of all of them: the site's list becomes the one that is given here.
+const [before, after] = [/"MOVED_FROM": "([^"]+)"/, /"MOVED_TO": "https:\/\/([^"]+)"/].map((one) => config.match(one)?.[1]);
+const claim = domain && (await isFree(domain)) ? [domain, ...(before && !(await isFree(before)) ? [before] : [])].flatMap((name) => ["--domain", name]) : [];
+
+// The old address may send nobody to a new one that is not there.
+const answers = async (name: string) => !(await isUnknown(name)) && (await isThisSite(name));
+if (before && after && !claim.length && !(await answers(after))) throw new Error(`${after} does not answer, so ${before} may not send people there. Nothing was changed. Take it with --domain ${after}, or empty MOVED_FROM in wrangler.jsonc.`);
 
 const { ok: online, out: said } = await wrangler(["secret", "list"], { quiet: true });
 if (!online && !said.includes(`Worker "${NAME}" not found`)) throw new Error(said); // no answer is not "no Worker yet"
@@ -42,7 +57,6 @@ if (!database) {
   await must("Making the database", ["d1", "create", NAME], { quiet: true });
   database = (await databases()).find((d) => d.name === NAME)!;
 }
-const config = await Bun.file("wrangler.jsonc").text();
 if (!config.includes(database.uuid))
   await Bun.write("wrangler.jsonc", config.replace(/"database_name": "bible-quiz",( "database_id": "[^"]*",)?/, `"database_name": "bible-quiz", "database_id": "${database.uuid}",`));
 
@@ -52,5 +66,14 @@ for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (process.env[
 
 if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
 await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);
-await must("Going online", ["deploy", ...claim]);
+console.log("\n→ The ready quizzes");
+if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--remote"], { stdio: ["ignore", "inherit", "inherit"] }).exited) throw new Error("The ready quizzes: failed");
+if (before && after && claim.length) {
+  await must("Taking the new address", ["deploy", ...claim, "--var", "MOVED_FROM:"]); // both addresses answer as they are, and nobody is sent on
+  for (const patience = Date.now() + 45 * 60_000; !(await answers(after)); await Bun.sleep(15_000)) {
+    if (Date.now() > patience) throw new Error(`${after} does not answer yet, so nobody is sent there: ${before} goes on as it was. Later, run this again.`);
+    console.log(`  ${new Date().toLocaleTimeString()} waiting for ${after}`);
+  }
+  await must("Sending the old address's visitors there", ["deploy"]);
+} else await must("Going online", ["deploy", ...claim]);
 if (!online) console.log(`\nIt is at https://${domain}. Make your account there, then: bun run owner you@example.com`);

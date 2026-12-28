@@ -3,6 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
+import { deal, isTeams, smallest, standings } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
@@ -21,6 +22,7 @@ export interface Played {
   title: Text;
   slides: Slide[];
   auto: boolean; // moves on by itself, from Start to the podium
+  icons?: boolean; // each option carries its icon
 }
 
 export interface State extends Played {
@@ -34,6 +36,9 @@ export interface State extends Played {
   since: number;
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
+  teams?: number; // how many it is played in; none, or 0: everyone for themselves
+  free?: number[]; // the teams of those who went away, the last one at the end
+  left?: number[]; // by team: the points of players who are not in the game any more
 }
 
 export interface Player {
@@ -50,6 +55,7 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
+  team?: number; // which one, from 0, in a game played in teams
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -99,9 +105,29 @@ export class Game {
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
+    if (this.state.teams) player.team = smallest(this.players.values(), this.state.teams, this.state.free);
     this.players.set(id, player);
     this.rank();
     return player;
+  }
+
+  /** Before the start: in how many teams, or none. Everyone is dealt again, also when there are as many as before. */
+  setTeams(teams: number): boolean {
+    const { phase, way } = this.state;
+    if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
+    Object.assign(this.state, { teams, left: [], free: [] });
+    deal(this.players.values(), teams);
+    return true;
+  }
+
+  /** Someone into another team, with the points they have. With a host, also in the middle of a game; never once it is over. */
+  move(id: string, team: number): boolean {
+    const { phase, teams = 0 } = this.state;
+    const player = this.players.get(id);
+    if (!player || !Number.isInteger(team) || team < 0 || team >= teams || phase === "podium" || (this.apart && phase !== "lobby")) return false;
+    player.team = team;
+    this.state.free = []; // the host has seen to it
+    return true;
   }
 
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
@@ -181,12 +207,17 @@ export class Game {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null, hits: 0, ready: false });
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, left: [] });
     this.go("lobby", now);
   }
 
   remove(id: string): boolean {
     this.answers.delete(id);
+    const { team, score = 0 } = this.players.get(id) ?? {};
+    if (team !== undefined) {
+      (this.state.left ??= [])[team] = (this.state.left[team] ?? 0) + score; // won for the team, and stays with it
+      (this.state.free ??= []).push(team);
+    }
     const gone = this.players.delete(id);
     if (gone) this.standings();
     return gone;
@@ -226,7 +257,7 @@ export class Game {
       t: "view", role, code: s.code, way: s.way, title: s.title, phase: s.phase, index: s.index, total: s.slides.length, questions: s.slides.filter((x) => x.type === "question").length,
       opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
       players: this.players.size, answered: this.answers.size,
-      slide: this.slideFor(role), next: role === "player" ? null : this.nextStep,
+      slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (this.apart) {
@@ -235,11 +266,11 @@ export class Game {
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id));
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
-      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
+      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
     }
     if (role !== "player") {
       if (s.phase === "lobby" || role === "host")
-        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
+        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
     }
     const ranked = this.apart ? (me && (s.phase === "reveal" || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
     if (ranked) {
@@ -250,8 +281,10 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team };
     }
+    // While a question is on, who is in which team is not on show, and need not be sent again with each answer.
+    if (s.teams) view.teams = standings(this.order(), s.teams, s.left, s.phase !== "ready" && s.phase !== "open");
     return view;
   }
 
@@ -287,6 +320,7 @@ export class Game {
       view.correct = right;
       view.reference = slide.reference;
     }
+    if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {
       view.counts = slide.options.map(() => 0);
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
@@ -321,9 +355,12 @@ export class Game {
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
   setAuto(on: boolean, now: number) {
-    const between = this.state.phase === "lobby" || this.state.phase === "podium";
+    const { phase, opensAt } = this.state, slide = this.slide;
+    const between = phase === "lobby" || phase === "podium";
     if (on || between) this.state.auto = on;
     this.state.held = !on && !between;
+    // A question already on the screen waits as well, and then has its whole moment again.
+    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
     this.time(now);
   }
 
@@ -350,11 +387,14 @@ export class Game {
     return [...this.players.values()].sort((a, b) => a.rank - b.rank);
   }
 
-  /** Same score, same rank order as before: nobody jumps without earning it. Whoever is hidden takes no place from the others. */
+  /** The same points, the same place; the next one down counts everyone ahead: 1, 2, 2, 4. Whoever is hidden takes no place from the others. */
   private rank() {
-    const order = [...this.players.values()].sort((a, b) => b.score - a.score || a.rank - b.rank);
-    let places = 0;
-    for (const p of order) p.rank = p.hidden ? places + 1 : ++places;
+    const order = [...this.players.values()].sort((a, b) => b.score - a.score);
+    let ahead = 0;
+    order.forEach((p, i) => {
+      p.rank = i && order[i - 1]!.score === p.score ? order[i - 1]!.rank : ahead + 1;
+      if (!p.hidden) ahead++;
+    });
     return order;
   }
 }

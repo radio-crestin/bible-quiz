@@ -1,22 +1,18 @@
-import { useEffect, useState } from "preact/hooks";
-import type { Text } from "../../shared/text";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { type Text, pick } from "../../shared/text";
 import { Failed, type QuizCard, call, me, quizzes, wordsOf } from "../api";
 import { Logo, Window } from "../art";
+import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropPass, passes } from "../live";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Dialog, Icon, Loading, TopBar, Words, spaced } from "../ui";
-import { counted, t } from "../words";
+import { Dialog, Icon, TopBar, Words, spaced } from "../ui";
+import { counted, lang, t } from "../words";
 
 export function Home() {
-  const [list, setList] = useState<QuizCard[] | null>(null);
-  const [failed, setFailed] = useState("");
   const [open, setOpen] = useState<QuizCard | null>(null);
-  const load = () => (setFailed(""), quizzes.list("public").then(setList, (e) => setFailed(wordsOf(e))));
-  useEffect(() => void load(), []);
-
   return (
     <>
       <TopBar />
@@ -32,23 +28,25 @@ export function Home() {
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
             <div class="row"><a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a><a href="/results" class="btn quiet"><Icon name="cup" />{t.myResults}</a></div>
           </div>
-          {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={load}>{t.again}</button></p>
-            : !list ? <Loading />
-            : !list.length ? <p>{t.noPublic}</p>
-            : (
+          <Find keep>
+            {(some) => (
               <ul class="covers">
-                {list.map((q, i) => (
-                  <li key={q.id} style={{ "--n": i }}>
+                {some.map((q, i) => (
+                  <li key={q.id} style={{ "--n": i % 24 }}>
                     <button type="button" class="cover" onClick={() => setOpen(q)}>
                       <Window seed={q.id} wide />
-                      <span class="cover-text"><strong><Words of={q.title} /></strong><span>{counted(q.questions, "question")}</span></span>
+                      <span class="cover-text">
+                        <strong><Words of={q.title} /></strong><span>{counted(q.questions, "question")}</span>
+                        {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
+          </Find>
         </section>
-        <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
+        <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
@@ -70,8 +68,7 @@ function MyGames() {
       }
     })).then((found) => setGames(found.flat()));
   }, []);
-  // Whoever went back out of a game comes to where they were on this page: the way back in must be in sight.
-  useEffect(() => void (games.length && scrollTo(0, 0)), [games]);
+  useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   return (
     <>
       {games.map(({ as, code, friends, title }) => (
@@ -122,7 +119,6 @@ function JoinForm() {
 
 function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
-  const { source } = quiz;
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (what: () => Promise<unknown>) => {
@@ -146,7 +142,8 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
           {failed && <p class="error" role="alert">{failed}</p>}
           <Ways quiz={quiz} />
           {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
-          {source?.name && <p class="fine">{t.source} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a> : source.name}</p>}
+          {quiz.keywords?.length ? <p class="fine">{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
+          {quiz.sources && <p class="fine">{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
         </div>
       </div>
     </Dialog>

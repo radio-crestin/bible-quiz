@@ -2,12 +2,13 @@
 
 A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
 
-- **Play in the same room:** pick a quiz, choose **In the same room**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step.
+- **Play in the same room:** pick a quiz, choose **In the same room**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step. The big screen can play a hymn softly, or a song of the host's own, which stays in their browser ([HYMNS.md](HYMNS.md)); nothing else makes a sound. A phone that can trembles shortly at each new question and answer.
+- **Play in teams:** in the same room or with friends, whoever runs the game can put the players in 2, 3 or 4 teams before the start. Everyone gets a team at random; the host can mix them again or move anyone. A team has its players' points together.
 - **Play with friends:** send them a link. Everyone plays on their own phone, whoever sent it too, with no big screen.
 - **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard.
-- **Names:** everyone gets a random funny Bible name; nobody types one.
+- **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
-- **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine
@@ -23,16 +24,19 @@ bun run test     # with `bun run dev` running (another address: TEST_URL=…)
 bunx wrangler login   # or set CLOUDFLARE_API_TOKEN
 bun run deploy
 ```
-The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change.
+The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change. To move the site, write its old address in `MOVED_FROM` and the new one in `MOVED_TO`, then deploy with `--domain` and the new one: old links lead to the new address, and assistants that were connected at the old one go on there.
 
 Then make your account on the site, and make it the owner's: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
 
-## Claude
-```
-/plugin marketplace add radio-crestin/bible-quiz
-/plugin install bible-quiz@bible-quiz
-```
-Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
+## ChatGPT, Claude and other assistants
+The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assistant signs in and allows it; it then works on that person's quizzes only, and learns nothing else about them. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
+
+`plugin/` is the plugin for both: ChatGPT reads `plugin.json` and `mcp.json`, Claude reads `.claude-plugin/plugin.json` and `.mcp.json`, and the guide in `skills/` is the same. Each build packs ChatGPT's file at `/chatgpt-plugin.zip`. With this repository, Claude Code installs it by `/plugin install bible-quiz --marketplace radio-crestin/bible-quiz`.
+
+### In the directories
+[DIRECTORIES.md](DIRECTORIES.md) has each step and each answer for ChatGPT's and Claude's. For a new version, put a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`, and deploy first.
+
+The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair and deploy.
 
 ## What online games keep
 Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
@@ -45,10 +49,13 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
-| `content` | The ready quizzes. After a change: `bun run seed 0006_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
+| `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
+| `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
+| `scripts/ready` | Makes the themed quizzes from those questions. `bun run dev` puts them all in the database; `bun run deploy` leaves them there, and the site shows some more each hour, all of them after about 15 hours (`src/worker/shelf.ts`): Cloudflare's free plan lets an account write 100,000 rows a day |
 | `migrations` | The database |
-| `plugin` | The Claude plugin |
+| `plugin` | The plugin for ChatGPT and Claude |
+| `server.json` | How the site is listed in the open MCP registry |
 
 A quiz as JSON is described in [the plugin's guide](plugin/skills/bible-quiz/SKILL.md).
 
-The ready quizzes were made from [Bible trivia by liaaron1](https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca) (Apache-2.0): chosen, corrected, given verses and translated.
+The first 12 ready quizzes were made from [Bible trivia by liaaron1](https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca) (Apache-2.0): chosen, corrected, given verses and translated.

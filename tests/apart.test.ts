@@ -160,6 +160,18 @@ test("whoever did not agree is on no board, takes no place, and learns their own
   expect(game.results().map((r) => r.player)).toEqual([`${KEY}ana`, `${KEY}eva`]);
 });
 
+test("the same points are the same place, and whoever is hidden moves nobody's, also when they are level", () => {
+  const game = make("online");
+  const here = join(game, ["ana", "DAN", "eva", "ion"]);
+  game.next("lobby", -1, 1000);
+  until(game, "open", 0);
+  answers(game, { ana: [true, 1000], DAN: [true, 1000], eva: [true, 1000], ion: [true, 3000] });
+  until(game, "reveal", 0);
+  expect(game.view("player", 0, here, "ana").top!.map((p) => [p.name, p.rank])).toEqual([["ana", 1], ["eva", 1], ["ion", 3]]);
+  expect(game.view("player", 0, here, "DAN").me!.rank).toBe(1);
+  expect(game.results().map((r) => r.name)).toEqual(["ana", "eva", "ion"]); // the public list keeps this order
+});
+
 test("a hall and friends keep nothing for the leaderboard, whatever is sent", () => {
   const game = make("friends");
   join(game, ["ana"]);

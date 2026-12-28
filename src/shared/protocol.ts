@@ -1,3 +1,4 @@
+import type { Team } from "./teams";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -19,6 +20,7 @@ export interface SlideView {
   seconds?: number;
   points?: number;
   many?: boolean; // more than one option is right
+  aloud?: boolean; // the host's panel alone: they read it aloud
 }
 
 export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
@@ -41,41 +43,54 @@ export interface View {
   players: number;
   answered: number;
   slide: SlideView | null;
+  icons?: boolean; // each option carries its icon
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
+  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; with no big screen, the players in the lobby
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
+  music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[];
+  teams?: Team[]; // in a game played in teams: all of them, the best first
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     leads: boolean; // with friends: may start the game, and another one
+    team?: number; // which one of `teams`, by its `n`
   };
 }
 
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game for their friends
-  | { t: "name"; lang: Lang } // another random name, for who has not joined yet
-  | { t: "join"; key?: string } // with the last name given. `key`, online: agrees to be on the leaderboard, as the owner of this key
+  | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
+  | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
+  | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
   | { t: "kick"; id: string }
+  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "move"; id: string; team: number }
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
+
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud (0 to 100), and whether all its sound is off. */
+export interface Tune { choice: string; loud: number; off: boolean }
+
+/** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
+export interface Names { man: string; woman: string }
 
 export type Refusal = "taken" | "full" | "host" | "started";
 
 export type ToClient =
   | View
-  | { t: "name"; name: string }
+  | ({ t: "names" } & Names)
   | { t: "joined"; id: string; token: string }
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }

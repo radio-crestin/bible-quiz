@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Ranked, View } from "../../shared/protocol";
+import { useEffect, useState } from "preact/hooks";
+import type { Names, Ranked, View } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { Avatar, Shape } from "../art";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
-import { play } from "../sound";
-import { Icon, Loading, QR, Words, joinAddress, spaced } from "../ui";
+import { Icon, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { TeamChoice, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
@@ -27,11 +27,13 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Before an online lobby: the name the others would see, and whether they may. Nothing is chosen for anybody. */
+/** Before an online lobby: a name, and whether the others may see it. Nothing is chosen for anybody. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
   const { act, busy, failed } = useAct();
-  const another = () => game.say({ t: "name", lang: lang.value });
+  const [who, setWho] = useState<keyof Names | null>(null);
+  const name = live && who ? game.names?.[who] : undefined;
+  const another = () => game.say({ t: "names", lang: lang.value });
   useEffect(() => void (live && another()), [live, lang.value]);
   const facts = [t.topSees, t.topKeeps, t.topRemove];
   return (
@@ -39,13 +41,12 @@ export function Entry({ view, game }: { view: View; game: Live }) {
       <Late code={view.code} />
       <div class="card entry pop">
         <p class="tag"><Words of={view.title} /></p>
-        <p>{t.yourOnlineName}</p>
-        <p class="entry-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong><button type="button" class="round" disabled={!live} title={t.otherName} aria-label={t.otherName} onClick={another}><Icon name="dice" /></button></p>
+        <div class="entry-name"><NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} /></div>
         <h1>{t.askTop}</h1>
         <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
         <div class="pair">
-          <button type="button" class="btn quiet big" disabled={!live || !game.name || busy} onClick={() => act(async () => game.say({ t: "join", key: await keyFor(view.quizId!) }))}>{t.topYes}</button>
-          <button type="button" class="btn quiet big" disabled={!live || !game.name || busy} onClick={() => game.say({ t: "join" })}>{t.topNo}</button>
+          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => act(async () => game.say({ t: "join", name: name!, key: await keyFor(view.quizId!) }))}>{t.topYes}</button>
+          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => game.say({ t: "join", name: name! })}>{t.topNo}</button>
         </div>
         {failed && <p class="error" role="alert">{failed}</p>}
         <p class="fine">{t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
@@ -59,9 +60,6 @@ export const Lobby = (props: Props) => (props.view.way === "online" ? <OnlineLob
 function OnlineLobby({ view, me, say }: Props) {
   const here = view.names!.length + view.unnamed!;
   const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
-  useEffect(() => {
-    if (left > 0 && left <= 5) play.tick(left);
-  }, [left]);
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
@@ -80,6 +78,7 @@ function OnlineLobby({ view, me, say }: Props) {
 
 function FriendsLobby({ view, me, say }: Props) {
   const url = joinAddress(view.code);
+  const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
@@ -90,7 +89,14 @@ function FriendsLobby({ view, me, say }: Props) {
           <SendLink url={url} />
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
-      <People view={view} me={me} />
+      {opened && (
+        <div class="card team-card">
+          <h2>{t.inTeams}</h2>
+          <TeamChoice view={view} onTeams={(teams) => say({ t: "teams", teams })} />
+          {view.teams && <TeamPeople view={view} onMove={(id, team) => say({ t: "move", id, team })} />}
+        </div>
+      )}
+      {!view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
         : <SendLink url={url} look="btn small quiet" />}
     </main>
@@ -132,7 +138,7 @@ export function Reveal({ view, me }: Props) {
         <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      <Board view={view} me={me} />
+      {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
     </main>
   );
@@ -149,7 +155,7 @@ function Scores({ view, me }: { view: View; me: Me }) {
   const top = view.top ?? [];
   const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
   if (me.shown || top.some((p) => p.id === me.id)) return <ol class="rows">{top.map((p) => row(p))}{!top.some((p) => p.id === me.id) && row(me)}</ol>;
-  const [ahead, behind] = [top.filter((p) => p.rank < me.rank), top.filter((p) => p.rank >= me.rank)];
+  const [ahead, behind] = [top.filter((p) => p.score >= me.score), top.filter((p) => p.score < me.score)]; // their places don't count you
   return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
 }
 
@@ -157,18 +163,14 @@ function Scores({ view, me }: { view: View; me: Me }) {
 export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
-  const once = useRef(false);
-  useEffect(() => {
-    if (!once.current) me.rank <= 3 ? play.win() : play.right();
-    once.current = true;
-  }, []);
   return (
     <main class="play-mid">
-      {ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
-      <h1>{t.wellPlayed}</h1>
+      {!view.teams && ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "rightAnswer")}</p>
-      <Board view={view} me={me} />
+      {!view.teams && <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
           {me.shown && <OnTheBoard quizId={view.quizId!} />}

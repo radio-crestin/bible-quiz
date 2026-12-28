@@ -53,11 +53,11 @@ const pass = async (room: Kept, ms: number) => {
 const comes = async (name: string) => {
   const code = await env.ONLINE.get().enter("quiz", quiz);
   const room = rooms.get(code)!;
-  let seat: unknown = { role: "player", id: null, host: false, name };
+  let seat: unknown = { role: "player", id: null, host: false, names: { man: name, woman: "Lydia12" } };
   const ws = { deserializeAttachment: () => seat, serializeAttachment: (s: unknown) => void (seat = s), send: () => {}, close: () => {} };
   room.sockets.push(ws);
   running.delete(room); // it slept, and wakes with the new socket
-  await awake(GameRoom, room).webSocketMessage(ws, JSON.stringify({ t: "join" }));
+  await awake(GameRoom, room).webSocketMessage(ws, JSON.stringify({ t: "join", name }));
   await Promise.all(room.told);
   return room;
 };
