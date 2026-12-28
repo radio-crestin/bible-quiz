@@ -81,12 +81,16 @@ body.stage::before, .band, body.desk .top { background: radial-gradient(circle a
 .top-logo { text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .top > .language { margin-left: auto; }
 .language { width: auto; min-width: 44px; display: flex; justify-content: center; gap: .35em; padding: 0 .8em 0 .65em; border-radius: 99px; }
-.menu a { text-decoration: none; font-weight: 700; white-space: nowrap; }
+.menu a { text-decoration: none; font-weight: 700; white-space: nowrap; } .menu .count { position: absolute; top: -6px; right: 2px; }
 @media (min-width: 760px) {
   .menu { flex: 1; display: flex; gap: 4px; margin-left: 18px; }
   .menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px; color: var(--lilac); transition: background .15s, color .15s; }
   .menu a:hover { color: #fff; } .menu [aria-current] { background: #ffffff24; color: #fff; font-weight: 800; }
   .menu a:last-child { margin-left: auto; }
+  .menu .count { top: -11px; right: -7px; } /* beside its icon, not over it */
+}
+@media (min-width: 760px) and (max-width: 919px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
+  .top { gap: 8px; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 10px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
 }
 @media (max-width: 759px) {
   .menu { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #fff; box-shadow: 0 -2px 0 var(--line); --focus: var(--v5); }
@@ -207,7 +211,8 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; }
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
-@media (max-width: 350px) { .top { gap: 6px; padding-inline: 10px; } .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
+@media (max-width: 374px) { .top { gap: 6px; padding-inline: 10px; } }
+@media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1fr 380px; gap: 40px; align-items: center; justify-items: stretch; padding: 26px 0 24px; } .hero .join { padding: 20px; }
@@ -220,7 +225,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 
 /* Saying that a question is wrong: a quiet button on the stage, then one small window. */
 .reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; } .play-corner .btn { min-height: 40px; }
-.count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; } .menu .count { position: absolute; top: -6px; right: 2px; }
+.count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; }
 .report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time i { background: var(--v6); color: #fff; }
 .report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--page); } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; } .report-now small { color: var(--soft); }
 .report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .sent-well { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--good); color: #fff; font-size: 2rem; }
