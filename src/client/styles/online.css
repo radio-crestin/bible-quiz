@@ -1,11 +1,11 @@
 /* How to play */
 .ways { display: grid; gap: 10px; width: 100%; justify-items: center; } h2 + .ways { justify-items: start; margin-top: 4px; } /* in the panel's window */
-.way { --deep: 5px; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 15px; text-align: left; }
-.way > .icon { width: 2.1em; height: 2.1em; } .way b { display: block; font-size: 1.2rem; } .way small { display: block; font-size: .92rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
+.way { --deep: 5px; width: 100%; min-height: 60px; justify-content: flex-start; gap: 14px; padding: 7px 15px; text-align: left; }
+.way > .icon { width: 1.9em; height: 1.9em; } .way b { display: block; font-size: 1.2rem; line-height: 1.2; } .way small { display: block; font-size: .95rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
 @media not all and (max-height: 480px) and (min-width: 540px) { .quiz-dialog:has(.ways) .window { height: clamp(64px, 13dvh, 130px); } .quiz-dialog:has(.ways) > div { gap: 9px; } }
 @media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: two and two */
   .quiz-dialog:has(.ways) { grid-template-columns: 17% 1fr; } .ways { grid-template-columns: 1fr 1fr; gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; }
-  .quiz-dialog .way { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; text-align: center; } .way b { font-size: 1.02rem; line-height: 1.1; } .way small { font-size: .8rem; line-height: 1.15; margin-top: 3px; }
+  .quiz-dialog .way { min-height: 50px; gap: 10px; padding: 4px 12px; } .way b { font-size: 1.05rem; } .way small { font-size: .85rem; line-height: 1.15; }
 }
 .live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: #0a1033d9; color: #fff; font-size: .85rem; font-style: normal; text-shadow: none; }
 .live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: #4be08a; animation: breathe 1s infinite alternate; }

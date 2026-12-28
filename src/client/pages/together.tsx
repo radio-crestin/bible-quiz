@@ -150,7 +150,7 @@ export function Reveal({ view, me, say, report }: Props & { report: ComponentChi
 
 /** Alone, what there is to read stays until its reader goes on. */
 export const GoOn = ({ view, say }: Pick<Props, "view" | "say">) => (
-  <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="next" />{view.index + 1 < view.total ? t.goOn : t.seeResult}</button></div>
+  <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="next" />{view.index + 1 < view.total ? t.readOn : t.seeResult}</button></div>
 );
 
 /** The scores, and that whoever is not shown is not counted: a first place may not be the most points. */

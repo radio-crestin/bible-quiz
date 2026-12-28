@@ -6,7 +6,7 @@ import { ONLINE } from "./words-online";
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...ONLINE,
-  tagline: ["Jocul biblic în direct: în sală, cu prietenii sau online", "The live Bible game: in one room, with friends or online"],
+  tagline: ["Joacă un concurs biblic, doar tu sau cu alții", "Play a Bible quiz, on your own or with others"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -47,7 +47,7 @@ const WORDS = {
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
   pickTitle: ["Alege un concurs și pornește-l", "Pick a quiz and start it"],
-  pickHint: ["Fără cont. Apoi alegi cum joci: în sală, cu prietenii sau online.", "No account needed. You then choose: in one room, with friends or online."],
+  pickHint: ["Nu ai nevoie de cont. Tu alegi cum joci.", "No account needed. You choose how to play."],
   makeOwn: ["Fă propriul concurs", "Make your own quiz"],
   search: ["Caută", "Search"],
   searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
