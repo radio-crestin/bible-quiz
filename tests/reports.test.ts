@@ -344,11 +344,6 @@ describe.concurrent("a player's report, on the site", () => {
   test("goes from a game among friends too, where every phone shows the question's words", async () => {
     const made = (await ana.send("POST", "/api/quizzes", quiz(ask("A", { showText: false })))).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id, friends: true })).body;
-    // A quiz that is read aloud starts with its opener as the host only: here they play too.
-    const host = await Seat.open(code, { role: "host", token });
-    host.say({ t: "lead", plays: true });
-    await host.until((s) => s.view?.way === "friends");
-    host.leave();
     const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
     const id = first(made.quiz).id!;
     const report = (who: Seat, answer: string) => anyone.send("POST", `/api/games/${code}/reports`, { ...who.joined!, question: id, answer });
