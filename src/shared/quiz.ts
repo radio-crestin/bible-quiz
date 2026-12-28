@@ -57,6 +57,7 @@ export const quizSchema = z.strictObject({
     .boolean()
     .default(true)
     .describe("true: after Start the game moves on by itself, from each question to its answer, the scores and the next slide. false: the host presses for each step"),
+  icons: z.boolean().optional().describe("true: each option also carries a small icon (a flame, a fish, a star, a leaf), for people who can't tell its colour. Left out: none"),
   slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),
 });
 

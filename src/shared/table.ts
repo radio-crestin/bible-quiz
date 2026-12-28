@@ -32,6 +32,7 @@ export const COLUMNS: Column[] = [
 const TITLE: Two = ["Titlu", "Title"];
 const DESCRIPTION: Two = ["Descriere", "Description"];
 const AUTO: Two = ["Jocul merge singur", "The game moves on by itself"];
+const ICONS: Two = ["Iconițe pe variante", "Icons on the options"];
 const AUTO_ONCE: Two = ["jocul merge singur", "the game moves by itself"]; // in files made before
 const SOURCE: Two = ["Sursa", "Source"];
 const YES: Two = ["da", "yes"];
@@ -62,6 +63,7 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     ...langs.map((l) => [named(TITLE[me], l), quiz.title[l]]),
     ...langs.filter((l) => quiz.description[l]).map((l) => [named(DESCRIPTION[me], l), quiz.description[l]]),
     [AUTO[me], (quiz.autoAdvance ? YES : NO)[me]],
+    ...(quiz.icons ? [[ICONS[me], YES[me]]] : []),
     ...(source ? [[SOURCE[me], source.name, source.url]] : []),
     [],
   ];
@@ -147,6 +149,8 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
       const on = yes(plain(value));
       if (value && on === null) note("auto", value);
       quiz.autoAdvance = on ?? true;
+    } else if (about(ICONS)) {
+      if (yes(plain(value))) quiz.icons = true;
     } else if (about(SOURCE)) {
       const link = clean(cells[2]);
       const good = /^https?:\/\/\S+$/.test(link) && URL.canParse(link);

@@ -379,6 +379,8 @@ describe("the quiz format", () => {
     expect(quiz.title).toEqual({ ro: "Test", en: "" });
     expect(quiz.autoAdvance).toBe(true); // a file from before this setting
     expect(quizSchema.parse({ ...quiz, autoAdvance: false }).autoAdvance).toBe(false);
+    expect(quiz.icons).toBeUndefined(); // the options have no icons, unless a quiz asks for them
+    expect(quizSchema.parse({ ...quiz, icons: true }).icons).toBe(true);
   });
 
   test("says what is missing, and leaves empty options out of the game", () => {
