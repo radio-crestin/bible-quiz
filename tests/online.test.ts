@@ -183,7 +183,9 @@ describe.concurrent("with friends", () => {
   const open = async () => {
     const ana = await Person.signedUp("ana");
     const { body } = await ana.send("POST", "/api/quizzes", quiz);
-    return (await ana.send("POST", "/api/games", { quizId: body.id, friends: true })).body as { code: string; token: string };
+    const game = (await ana.send("POST", "/api/games", { quizId: body.id, friends: "unless-aloud" })).body as { code: string; token: string; hosts: boolean };
+    expect(game.hosts).toBe(false); // every question is on the screens: they play too
+    return game;
   };
 
   test("whoever opened it plays, starts it, and starts it again; the rest goes by itself", async () => {
@@ -239,7 +241,7 @@ describe.concurrent("with friends", () => {
   test("a quiz whose questions are read aloud starts with its opener as the host, who alone sees the words", async () => {
     const ana = await Person.signedUp("ana");
     const { body: { id: quizId } } = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [quiz.slides[0], { ...quiz.slides[1], showText: false }] });
-    const { body: { code, token, hosts } } = await ana.send("POST", "/api/games", { quizId, friends: true });
+    const { body: { code, token, hosts } } = await ana.send("POST", "/api/games", { quizId, friends: "unless-aloud" });
     expect(hosts).toBe(true);
     const [host, friend] = [await Seat.open(code, { role: "host", token }), await Seat.player(code)];
     await friend.until((s) => s.view!.way === "hall");
