@@ -25,12 +25,12 @@ export function smallest(players: Iterable<Player>, teams: number): number {
   return least[Math.floor(Math.random() * least.length)]!;
 }
 
-/** Each team's points: its players' together. The best first; with the same points, the same place. `order`: the players, the best first. */
-export function standings(order: Player[], teams: number, members = false): Team[] {
+/** Each team's points: its players' together, and in `left` what those who went away had won for it. The best first; with the same points, the same place. `order`: the players, the best first. */
+export function standings(order: Player[], teams: number, left: number[] = [], members = false): Team[] {
   const all = Array.from({ length: teams }, (_, n) => {
     const of = order.filter((p) => p.team === n);
     const gained = of.reduce((sum, p) => sum + (p.result?.points ?? 0), 0);
-    const score = of.reduce((sum, p) => sum + p.score, 0);
+    const score = of.reduce((sum, p) => sum + p.score, left[n] ?? 0);
     return { n, size: of.length, score, gained, members: members ? of.slice(0, MEMBERS).map(({ id, name, score }) => ({ id, name, score })) : undefined };
   });
   const place = (points: number, of: (team: (typeof all)[number]) => number) => 1 + all.filter((team) => of(team) > points).length;

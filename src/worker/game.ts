@@ -36,6 +36,7 @@ export interface State extends Played {
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
   teams?: number; // how many it is played in; none, or 0: everyone for themselves
+  left?: number[]; // by team: the points of players who are not in the game any more
 }
 
 export interface Player {
@@ -112,7 +113,7 @@ export class Game {
   setTeams(teams: number): boolean {
     const { phase, way } = this.state;
     if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
-    this.state.teams = teams;
+    Object.assign(this.state, { teams, left: [] });
     deal(this.players.values(), teams);
     return true;
   }
@@ -203,12 +204,14 @@ export class Game {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null, hits: 0, ready: false });
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, left: [] });
     this.go("lobby", now);
   }
 
   remove(id: string): boolean {
     this.answers.delete(id);
+    const { team, score = 0 } = this.players.get(id) ?? {};
+    if (team !== undefined) (this.state.left ??= [])[team] = (this.state.left[team] ?? 0) + score; // won for the team, and stays with it
     const gone = this.players.delete(id);
     if (gone) this.standings();
     return gone;
@@ -275,7 +278,7 @@ export class Game {
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team };
     }
     // While a question is on, who is in which team is not on show, and need not be sent again with each answer.
-    if (s.teams) view.teams = standings(this.order(), s.teams, s.phase !== "ready" && s.phase !== "open");
+    if (s.teams) view.teams = standings(this.order(), s.teams, s.left, s.phase !== "ready" && s.phase !== "open");
     return view;
   }
 

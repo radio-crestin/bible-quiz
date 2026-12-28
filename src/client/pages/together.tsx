@@ -79,6 +79,7 @@ function OnlineLobby({ view, me, say }: Props) {
 
 function FriendsLobby({ view, me, say }: Props) {
   const url = joinAddress(view.code);
+  const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
@@ -89,14 +90,14 @@ function FriendsLobby({ view, me, say }: Props) {
           <SendLink url={url} />
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
-      {me.leads && (
+      {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>
           <TeamChoice view={view} onTeams={(teams) => say({ t: "teams", teams })} />
           {view.teams && <TeamPeople view={view} onMove={(id, team) => say({ t: "move", id, team })} />}
         </div>
       )}
-      {!view.teams ? <People view={view} me={me} /> : !me.leads && <TeamList view={view} me={me} />}
+      {!view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
         : <SendLink url={url} look="btn small quiet" />}
     </main>

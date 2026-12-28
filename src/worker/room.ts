@@ -177,7 +177,7 @@ export class GameRoom extends DurableObject<Env> {
         return this.closeIfDone(now) || this.tally();
       case "next":
         // Among friends only the start is anyone's to press: the rest moves by itself.
-        if (this.runs(seat) && (!game.apart || m.phase === "lobby") && game.next(m.phase, m.index, now)) this.changed(now);
+        if ((game.apart ? m.phase === "lobby" && this.leads(seat) : seat.host) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, off } = m;
@@ -192,11 +192,11 @@ export class GameRoom extends DurableObject<Env> {
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
         return this.changed(now);
-      case "teams":
-        if (this.runs(seat) && game.setTeams(m.teams)) this.changed(now);
+      case "teams": // among friends too only whoever opened the game, not who may start it once they are away
+        if (seat.host && game.setTeams(m.teams)) this.changed(now);
         return;
       case "move":
-        if (this.runs(seat) && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
+        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
         return;
       case "kick":
         return seat.host && typeof m.id === "string" && this.remove(m.id, now);
@@ -274,11 +274,6 @@ export class GameRoom extends DurableObject<Env> {
     if ([...this.seats.values()].some((s) => s.host)) return seat.host;
     const here = this.here();
     return seat.id === [...this.game!.players.keys()].find((id) => here.has(id));
-  }
-
-  /** Whose game this is to start, and to put in teams. */
-  private runs(seat: Seat): boolean {
-    return this.game!.apart ? this.leads(seat) : seat.host;
   }
 
   /** Online, at the end: the results of those who agreed go on the quiz's leaderboard. The game ends well even if that fails. */

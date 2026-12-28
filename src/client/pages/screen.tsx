@@ -141,9 +141,9 @@ function NameList({ names }: { names: NonNullable<View["names"]> }) {
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const ul = list.current!;
-    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.offsetWidth <= ul.clientWidth;
+    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.scrollWidth <= li.clientWidth;
     const fit = () => {
-      for (const size of ["3", "2.6", "2.2", "1.9", "1.7"]) {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", "1.4"]) {
         ul.style.setProperty("--size", size);
         if (all.every(fits)) break;
       }
@@ -300,18 +300,18 @@ function TeamBoard({ view }: { view: View }) {
   return (
     <div class="scene board">
       <h1>{t.teamsNow}</h1>
-      <ol class="by-team" style={{ "--rows": teams.length }}>
-        {teams.map((team, i) => <TeamRow key={team.n} team={team} place={moved ? placeOf(view, team) : ""} row={moved ? i : before.indexOf(team)} moved={moved} />)}
+      <ol class={`by-team of-${teams.length}`} style={{ "--rows": teams.length }}>
+        {teams.map((team, i) => <TeamRow key={team.n} team={team} place={moved ? placeOf(view, team) : ""} row={moved ? i : before.indexOf(team)} moved={moved} names={teams.length > 3 ? 4 : 8} />)}
       </ol>
     </div>
   );
 }
 
-function TeamRow({ team, place, row, moved }: { team: Team; place: number | string; row: number; moved: boolean }) {
+function TeamRow({ team, place, row, moved, names }: { team: Team; place: number | string; row: number; moved: boolean; names: number }) {
   const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
   return (
     <li style={{ "--row": row }} class={`team-row team-${team.n}`}>
-      <span class="place">{place}</span><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, 5)}</p></div>
+      <span class="place">{place}</span><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, names)}</p></div>
       {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
     </li>
   );
