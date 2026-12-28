@@ -24,7 +24,7 @@ const USUAL: Music = { choice: "game", loud: 50 };
 function read(): Music {
   try {
     const { choice, loud, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
-    const known = choice && (choice in HYMNS || choice === "none" || (choice === "own" && own));
+    const known = choice && (Object.hasOwn(HYMNS, choice) || choice === "none" || (choice === "own" && own));
     return { choice: known ? choice : USUAL.choice, loud: typeof loud === "number" && loud >= 0 && loud <= 100 ? loud : USUAL.loud, own };
   } catch {
     return USUAL;
@@ -42,7 +42,7 @@ export function setMusic(change: Partial<Music>) {
 
 /** The host, at another computer, chose this. A song of theirs is not here: then nothing plays, unless this browser has one too. */
 export function follow({ choice, loud, off }: Chosen) {
-  const here = choice in HYMNS || choice === "game" || (choice === "own" && music.value.own);
+  const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
   setMusic({ choice: here ? (choice as Music["choice"]) : "none", loud });
   sound.mute(off);
 }
