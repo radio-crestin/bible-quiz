@@ -1,0 +1,151 @@
+import { describe, expect, test } from "bun:test";
+import { TELLING } from "../src/shared/limits";
+import type { Slide } from "../src/shared/quiz";
+import { Game } from "../src/worker/game";
+import { type OnShelf, countPlay, inOrder } from "../src/worker/plays";
+import { table } from "./database";
+
+const t = (s: string) => ({ ro: s, en: s });
+const ask = (): Slide => ({ type: "question", text: t("?"), showText: true, seconds: 20, points: 1000, reference: t(""), options: [{ text: t("a"), correct: true }, { text: t("b"), correct: false }] });
+const info = { type: "info", title: t("!"), body: t("") } as unknown as Slide;
+
+/** Plays a game question by question; for each, what everyone chose (0 is right), and what the site then counts. */
+function play(slides: Slide[], answers: Record<string, number>[], { names = Object.keys(answers[0]!), robots = [] as string[], then = (_: Game) => {} } = {}) {
+  const game = Game.create("123456", { title: t("Quiz"), slides, auto: false }, 0);
+  for (const n of names) game.join(n, n, "hash", new Set(), 0);
+  for (const n of robots) game.players.get(n)!.robot = 0;
+  const counted: unknown[] = [];
+  let now = 1000;
+  const until = (phase: string) => { for (let i = 0; game.state.phase !== phase && i < 10; i++) game.next(game.state.phase, game.state.index, (now += 100)); };
+  for (const round of answers) {
+    until("open");
+    for (const [name, choice] of Object.entries(round)) expect(game.answer(name, game.state.index, [choice], game.state.opensAt + 10)).toBe(true);
+    counted.push(game.counts());
+    until("reveal");
+    counted.push(game.counts(), game.counts());
+    then(game);
+  }
+  return { game, counted: counted.filter(Boolean) };
+}
+
+describe("what a game counts for", () => {
+  test("once as played, from the first answer, and once as over, with the share of right answers", () => {
+    expect(play([ask(), ask(), ask(), info], [{ Ana: 0, Dan: 1 }, { Ana: 0, Dan: 1 }, { Ana: 0, Dan: 0 }]).counted).toEqual([{ games: 1, score: null }, { games: 0, score: 667 }]);
+    expect(play([ask()], [{ Ana: 0 }]).counted).toEqual([{ games: 1, score: 1000 }]); // both at once
+  });
+
+  test("not at all while nobody answered, and never by how far a game stopped early went", () => {
+    expect(play([ask(), ask()], [{}, {}], { names: ["Ana"] }).counted).toEqual([]);
+    const { game, counted } = play([ask(), ask()], [{ Ana: 1 }]);
+    game.finish(9000);
+    expect([counted, game.counts()]).toEqual([[{ games: 1, score: null }], null]);
+  });
+
+  test("robots are not players: alone they count for nothing, and beside a person change nothing", () => {
+    expect(play([ask()], [{ Bot: 1 }], { robots: ["Bot"] }).counted).toEqual([]);
+    expect(play([ask()], [{ Ana: 0, Bot: 1 }], { robots: ["Bot"] }).counted).toEqual([{ games: 1, score: 1000 }]);
+  });
+
+  test("a question let pass is a wrong answer, but not one asked while the phone was away", () => {
+    expect(play([ask(), ask()], [{ Ana: 0 }, {}]).counted.at(-1)).toEqual({ games: 0, score: 500 });
+    expect(play([ask(), ask()], [{ Ana: 0 }, {}], { then: (game) => void (game.players.get("Ana")!.left = 1) }).counted.at(-1)).toEqual({ games: 0, score: 1000 });
+  });
+
+  test("the same people playing again are another game", () => {
+    const { game } = play([ask()], [{ Ana: 0 }]);
+    game.again(20_000);
+    for (let i = 0; game.state.phase !== "open" && i < 5; i++) game.next(game.state.phase, game.state.index, 21_000);
+    expect(game.counts()).toBeNull();
+    game.answer("Ana", 0, [1], game.state.opensAt + 10);
+    game.close(30_000);
+    expect(game.counts()).toEqual({ games: 1, score: 0 });
+  });
+});
+
+describe("the order", () => {
+  const on = (id: string, scores: number[] = [], games = scores.length): OnShelf => ({ id, theme: null, about: null, games, ended: scores.length, score: scores.reduce((a, b) => a + b, 0) });
+  const many = Array.from({ length: 200 }, (_, i) => on(`q${i}`));
+
+  test("mixed: every quiz once, in another order each time, and the first of the list is as likely to end up anywhere", () => {
+    const orders = Array.from({ length: 300 }, () => inOrder(many, "mixed").ids);
+    for (const ids of orders) expect(ids.toSorted()).toEqual(many.map((q) => q.id).toSorted());
+    expect(new Set(orders.map(String)).size).toBe(300);
+    const places = orders.map((ids) => ids.indexOf("q0"));
+    expect(places.reduce((a, b) => a + b) / 300).toBeWithin(75, 125);
+  });
+
+  test("played: the most games first, then all those nobody played", () => {
+    const { ids, told } = inOrder([...many, on("some", [], 3), on("most", [], 40), on("one", [], 1)], "played");
+    expect(ids.slice(0, 3)).toEqual(["most", "some", "one"]);
+    expect(ids.toSorted()).toEqual(["most", "one", "some", ...many.map((q) => q.id)].toSorted());
+    expect(told).toEqual({ most: 40, some: 3, one: 1 });
+  });
+
+  test("hardest: the lowest average first, only among those played often enough, and one bad game does not decide", () => {
+    const good = Array<number>(TELLING).fill(700);
+    const { ids, told } = inOrder([on("easy", good.map(() => 900)), on("hard", good.map(() => 300)), on("unlucky", [...good, 0]), on("once", [0]), on("never")], "hardest");
+    expect(ids).toEqual(["hard", "unlucky", "easy"]);
+    expect(told).toEqual({ hard: 30, unlucky: 58, easy: 90 });
+    expect(inOrder([on("few", good.map(() => 500)), on("lots", [...good, ...good].map(() => 500))], "hardest").ids).toEqual(["lots", "few"]);
+  });
+});
+
+describe("the list that a page gets", () => {
+  const quiz = (title: string, theme = "books", about = "Geneza", word = "x") => ({ title: t(title), theme, about: t(about), keywords: [t(word)], slides: [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }] });
+  async function shelf() {
+    const all = await table();
+    const ids: Record<string, string> = {};
+    for (const [title, ...more] of [["A"], ["B", "books", "Rut", "potop"], ["C", "people", "Noe", "potop"], ["D", "people", "Noe"]] as [string, ...string[]][]) {
+      ids[title] = (await all.quizzes.create(quiz(title, ...more))).id;
+      await all.quizzes.publish(ids[title], true);
+    }
+    ids.hidden = (await all.quizzes.create(quiz("Ascuns", "books", "Geneza", "potop"))).id;
+    const played = async (title: string, ...scores: (number | null)[]) => { for (const score of scores) await countPlay(all.d1, ids[title]!, { games: 1, score }); };
+    const order = async (of: object) => {
+      const found = await all.quizzes.order(await all.quizzes.shelf(), { sort: "mixed", ...of });
+      expect(found.some.map((q) => q.id)).toEqual(found.ids.slice(0, (of as { count?: number }).count ?? 100));
+      return found.ids.map((id) => Object.keys(ids).find((k) => ids[k] === id)!);
+    };
+    return { ...all, ids, played, order };
+  }
+
+  test("the order goes with the theme, the subject and the search, and what is not public is in none", async () => {
+    const { order, played } = await shelf();
+    await played("hidden", ...Array<number>(9).fill(0));
+    await played("B", ...Array<number>(TELLING).fill(800));
+    await played("C", ...Array<number>(TELLING + 1).fill(200));
+    await played("D", null);
+    expect((await order({ count: 2 })).toSorted()).toEqual(["A", "B", "C", "D"]);
+    expect(await order({ sort: "played" })).toEqual(["C", "B", "D", "A"]);
+    expect(await order({ sort: "played", theme: "people" })).toEqual(["C", "D"]);
+    expect(await order({ sort: "played", theme: "books", about: "Geneza" })).toEqual(["A"]);
+    expect(await order({ sort: "played", search: "potop" })).toEqual(["C", "B"]);
+    expect(await order({ sort: "hardest" })).toEqual(["C", "B"]);
+    expect(await order({ sort: "hardest", search: "potop", theme: "books" })).toEqual(["B"]);
+    expect((await order({ search: "potop" })).toSorted()).toEqual(["B", "C"]);
+    expect(await order({ sort: "played", search: '"' })).toEqual([]);
+  });
+
+  test("the next quizzes come by their ids, in that order, and never one that is not public", async () => {
+    const { quizzes, ids } = await shelf();
+    expect((await quizzes.some([ids.C!, ids.hidden!, "nothing", ids.A!])).map((q) => q.title.ro)).toEqual(["C", "A"]);
+    expect(await quizzes.some([""])).toEqual([]);
+  });
+
+  test("with other questions a quiz's average starts again, and its games stay; another title changes neither", async () => {
+    const { quizzes, db, ids, played } = await shelf();
+    await played("A", 500, null);
+    const row = () => db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(ids.A!);
+    const { version, quiz: was } = await quizzes.get(ids.A!);
+    await quizzes.update(ids.A!, version, { ...was, title: t("Alt titlu") });
+    expect(row()).toEqual({ games: 2, ended: 1, score: 500 });
+    await quizzes.update(ids.A!, version + 1, { ...was, slides: [...was.slides, { ...was.slides[0]!, id: undefined }] });
+    expect(row()).toEqual({ games: 2, ended: 0, score: 0 });
+  });
+
+  test("a game of a quiz deleted meanwhile counts for nothing, and is no error", async () => {
+    const { d1, db } = await shelf();
+    await countPlay(d1, "gone", { games: 1, score: 3 });
+    expect(db.query("SELECT * FROM play").all()).toEqual([]);
+  });
+});

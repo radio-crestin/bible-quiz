@@ -1,6 +1,7 @@
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
+import type { QuizCard } from "../worker/quizzes";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
@@ -9,6 +10,12 @@ export type Role = "host" | "screen" | "player";
  * The phones show everything in each. A big screen is an extra, for the first two.
  */
 export type Way = "hall" | "friends" | "online" | "alone";
+
+/** How the public quizzes are put in order: mixed anew each time (or, for a search, the closest first), the most played first, or the hardest. */
+export const SORTS = ["mixed", "played", "hardest"] as const;
+export type Sort = (typeof SORTS)[number];
+/** A whole list in its order, and its first quizzes. `told`: what it is sorted by, for those that have it: how many games, or how many answers in a hundred were right. */
+export interface Order { ids: string[]; some: QuizCard[]; told: Record<string, number> }
 
 /** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
 export const ROBOT = "robot-";

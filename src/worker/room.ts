@@ -7,6 +7,7 @@ import type { Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
 import { twoNames } from "./names";
+import { countPlay } from "./plays";
 import { Results } from "./results";
 import { matches, newSecret, secretHash } from "./hashes";
 import { meeting } from "./stubs";
@@ -459,6 +460,13 @@ export class GameRoom extends DurableObject<Env> {
     if (quizId) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
   }
 
+  /** Every game counts for its quiz, whoever plays it. The game goes on even if that fails. */
+  private count() {
+    const { quizId } = this.game!.state;
+    const news = this.game!.counts();
+    if (quizId && news) this.ctx.waitUntil(countPlay(this.env.DB, quizId, news).catch(console.error));
+  }
+
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */
   private announce(open = this.game!.state.phase === "lobby") {
     const { way, quizId, code, movesAt } = this.game!.state;
@@ -471,6 +479,7 @@ export class GameRoom extends DurableObject<Env> {
 
   /** A new phase: kept, timed, and shown to everyone at once. */
   private changed(now: number) {
+    this.count();
     this.save();
     this.announce();
     this.showAll(now);

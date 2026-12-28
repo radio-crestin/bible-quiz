@@ -10,6 +10,7 @@ export async function table() {
   db.run(await Bun.file("migrations/0002_quizzes.sql").text());
   db.run(await Bun.file("migrations/0005_results.sql").text());
   db.run(await Bun.file("migrations/0007_search.sql").text());
+  db.run(await Bun.file("migrations/0013_plays.sql").text());
   let meanwhile: { when: RegExp; act: () => Promise<unknown> } | null = null;
   const run = async <T>(sql: string, read: () => T): Promise<T> => {
     const other = meanwhile;

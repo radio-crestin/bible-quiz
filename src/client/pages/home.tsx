@@ -28,7 +28,7 @@ export function Home() {
           <WaitingNow title={t.waitingNow} />
           <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
-            {(some) => (
+            {(some, told) => (
               <ul class="covers" aria-labelledby="pick">
                 {some.map((q, i) => (
                   <li key={q.id} style={{ "--n": i % 24 }}>
@@ -36,6 +36,7 @@ export function Home() {
                       <Cover seed={q.id}><Words of={q.title} /></Cover>
                       <span class="cover-text">
                         {counted(q.questions, "question")}
+                        {told(q.id) && <b>{told(q.id)}</b>}
                         {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
                       </span>
                     </button>

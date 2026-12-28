@@ -1,5 +1,6 @@
 import type { Slide } from "../shared/quiz";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
+import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
@@ -50,6 +51,7 @@ export interface State extends Played {
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
+  counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
 }
 
 export interface Player {
@@ -66,6 +68,7 @@ export interface Player {
   from?: number; // and their points then
   result: Result | null;
   hits: number; // right answers
+  asked?: number; // out of so many questions, from the first one they answered, while their phone was here
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
@@ -260,6 +263,21 @@ export class Game {
     return this.order().flatMap((p) => (p.key && p.score ? [{ player: p.key, name: p.name, score: p.score, hits: p.hits }] : []));
   }
 
+  /**
+   * What the site is to count of this game now, or null: once that it is played, when a person has answered, and once how it went, after its last question.
+   * Robots are not counted, nor is how far a game got that stopped early: its first questions may be the easy ones.
+   */
+  counts(): Counted | null {
+    const { slides, shown, counted } = this.state;
+    const people = [...this.players.values()].filter((p) => p.robot === undefined);
+    const asked = people.reduce((n, p) => n + (p.asked ?? 0), 0);
+    if (!asked || counted === "ended") return null;
+    const over = !slides.slice(shown + 1).some((s) => s.type === "question");
+    if (counted && !over) return null;
+    this.state.counted = over ? "ended" : "played";
+    return { games: counted ? 0 : 1, score: over ? Math.round((1000 * people.reduce((n, p) => n + p.hits, 0)) / asked) : null };
+  }
+
   /** The host's button. `phase` and `index` are what they saw: a second press in a hurry changes nothing. */
   next(phase: Phase, index: number, now: number): boolean {
     return phase === this.state.phase && index === this.state.index && this.step(now);
@@ -312,9 +330,9 @@ export class Game {
   again(now: number, other?: Played) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, ready: false });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined });
     this.teams?.again();
     this.go("lobby", now);
     if (this.alone) this.step(now); // nobody to wait for
@@ -342,6 +360,7 @@ export class Game {
       p.score += points;
       p.streak = hit ? p.streak + 1 : 0;
       if (hit) p.hits++;
+      if (a || (p.asked && !p.left)) p.asked = (p.asked ?? 0) + 1;
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
