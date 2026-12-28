@@ -4,11 +4,11 @@ import type { OwnResult } from "../../shared/results";
 import { Avatar, Shape } from "../art";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { myResults } from "../mine";
+import { keyFor, myResults } from "../mine";
 import { Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
 import { play } from "../sound";
 import { Icon, Loading, QR, Words, joinAddress, spaced } from "../ui";
-import { counted, num, place, streak, t } from "../words";
+import { counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
 /** Games with no big screen: with friends, and online. Every phone shows it all. */
@@ -23,6 +23,30 @@ export function NextLobby({ quizId }: { quizId: string }) {
   return (
     <main class="play-mid">
       {failed ? <><p class="error" role="alert">{failed}</p><button type="button" class="btn sapphire big" onClick={go}>{t.again}</button></> : <><Loading /><p>{t.nextLobby}</p></>}
+    </main>
+  );
+}
+
+/** Before an online lobby: the name the others would see, and whether they may. Nothing is chosen for anybody. */
+export function Entry({ view, game }: { view: View; game: Live }) {
+  const live = game.link === "live";
+  const another = () => game.say({ t: "name", lang: lang.value });
+  useEffect(() => void (live && another()), [live, lang.value]);
+  const facts = [t.topSees, t.topKeeps, t.topRemove];
+  return (
+    <main class="play-mid">
+      <div class="card entry pop">
+        <p class="tag"><Words of={view.title} /></p>
+        <p>{t.yourOnlineName}</p>
+        <p class="entry-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong><button type="button" class="round" disabled={!live} title={t.otherName} aria-label={t.otherName} onClick={another}><Icon name="dice" /></button></p>
+        <h1>{t.askTop}</h1>
+        <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+        <div class="pair">
+          <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join", key: keyFor(view.quizId!) })}>{t.topYes}</button>
+          <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join" })}>{t.topNo}</button>
+        </div>
+        <p class="fine">{t.topNoHint}</p>
+      </div>
     </main>
   );
 }
@@ -128,7 +152,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   }, []);
   return (
     <main class="play-mid">
-      {!alone && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      {!alone && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "right")}</p>

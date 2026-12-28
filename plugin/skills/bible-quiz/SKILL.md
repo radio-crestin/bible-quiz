@@ -23,6 +23,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
   "format": "bible-quiz/1",
   "title": { "ro": "Moise", "en": "Moses" },
   "description": { "ro": "Din Egipt până în pustiu.", "en": "From Egypt to the desert." },
+  "autoAdvance": true,
   "slides": [
     { "type": "info", "text": { "ro": "Bine ați venit!", "en": "Welcome!" }, "body": { "ro": "10 întrebări", "en": "10 questions" } },
     {
@@ -42,6 +43,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
   ]
 }
 ```
+- `autoAdvance: false`: the host presses for each step. Left out or `true`, the game goes from Start to the podium by itself, and the host can pause it.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `seconds`: 5 to 240. `points`: `normal`, `double` or `none`.

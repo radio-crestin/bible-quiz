@@ -7,10 +7,11 @@ import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
 import { RESULT_KEY } from "../shared/results";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
-import { newRoom, online } from "./online";
+import { newRoom } from "./online";
 import { Quizzes, Refused } from "./quizzes";
 import { type Mine, Results } from "./results";
-import { newSecret, roomOf, secretHash } from "./room";
+import { newSecret, secretHash } from "./hashes";
+import { meeting, roomOf } from "./stubs";
 import { TOOLS } from "./tools";
 
 export { Online } from "./online";
@@ -69,18 +70,17 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, id: string) => {
-  const { quiz } = await (await quizzesFor(c)).toPlay(id);
+const toPlay = async (quizzes: Quizzes, id: string) => {
+  const { quiz } = await quizzes.toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return quiz;
+  return { title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance };
 };
 app.post("/api/games", async (c) => {
   if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
   const { quizId, friends } = z.object({ quizId: z.string(), friends: z.boolean().default(false) }).parse(await body(c));
-  const quiz = await toPlay(c, quizId);
+  const quiz = await toPlay(await quizzesFor(c), quizId);
   const token = newSecret();
-  const code = await newRoom(c.env, { title: quiz.title, slides: playable(quiz), hostHash: secretHash(token), way: friends ? "friends" : "hall" });
-  return c.json({ code, token }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), friends ? "friends" : "hall"), token }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
@@ -88,29 +88,24 @@ app.get(CODE, async (c) => {
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
-  const quiz = await toPlay(c, quizId);
-  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz.title, playable(quiz));
+  const quiz = await toPlay(await quizzesFor(c), quizId);
+  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
 
-// Playing with whoever is online: only the quizzes everyone sees.
-const publicQuiz = async (env: Env, id: string) => {
-  const found = await new Quizzes(env.DB, null).toPlay(id);
-  if (found.problems.length) throw new Refused("problems");
-  return found.quiz;
-};
-app.get("/api/online", async (c) => c.json(await online(c.env).list()));
+// Playing with whoever is online: the public quizzes alone, whoever asks.
+const publicQuiz = (c: Context<App>, id: string) => toPlay(new Quizzes(c.env.DB, null), id);
+app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
-  const quiz = await publicQuiz(c.env, quizId);
-  return c.json({ code: await online(c.env).enter(quizId, quiz.title, playable(quiz)) });
+  return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId)) });
 });
 
 app.get("/api/quizzes/:id/top", async (c) => {
   const id = c.req.param("id");
-  const { title } = await publicQuiz(c.env, id);
+  const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });
 // A browser proves that results are its own by the keys it made for them: see src/client/mine.ts.

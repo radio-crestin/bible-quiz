@@ -39,6 +39,7 @@ export const ONLINE = {
   startsAlone: ["Întrebările vin una după alta, singure.", "The questions follow one another by themselves."],
 
   // In the game
+  fromNext: ["Joci de la întrebarea următoare.", "You play from the next question on."],
   nextIn: ["Urmează întrebarea în", "Next question in"],
   podiumIn: ["Podiumul în", "The podium in"],
   you: ["Tu", "You"],

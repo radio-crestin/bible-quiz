@@ -36,6 +36,7 @@ export class Seat {
   readonly heard: string[] = [];
   view: View | null = null;
   joined: { id: string; token: string } | null = null;
+  readonly given: string[] = []; // names, the last one is what "join" takes
   closed: number | null = null;
   private waiting: (() => void)[] = [];
 
@@ -45,6 +46,7 @@ export class Seat {
       const m = JSON.parse(String(data)) as ToClient;
       if (m.t === "view") this.view = m;
       if (m.t === "joined") this.joined = m;
+      if (m.t === "name") this.given.push(m.name);
       this.wake();
     };
     ws.onclose = ({ code }) => {
@@ -61,11 +63,18 @@ export class Seat {
     return seat;
   }
 
-  static async player(code: string, name: string): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player" });
-    seat.say({ t: "join", name });
+  /** Joins with the name the site gives; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
+  static async player(code: string, { lang = "ro", key, host }: { lang?: "ro" | "en"; key?: string; host?: string } = {}): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host });
+    seat.say({ t: "name", lang });
+    await seat.until((s) => s.given.length > 0);
+    seat.say({ t: "join", key });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
+  }
+
+  get name() {
+    return this.view!.me!.name;
   }
 
   say(m: ToServer) {

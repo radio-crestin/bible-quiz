@@ -3,7 +3,7 @@ import type { Way } from "../shared/protocol";
 import type { OpenLobby } from "../shared/results";
 import type { Played } from "./game";
 import { Results } from "./results";
-import { newSecret, secretHash } from "./secrets";
+import { newSecret, secretHash } from "./hashes";
 import { roomOf } from "./stubs";
 
 const DAY = 24 * 3_600_000;

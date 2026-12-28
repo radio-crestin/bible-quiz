@@ -4,10 +4,11 @@ import type { Text } from "../../shared/text";
 import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
 import { InstallOffer, played } from "../install";
-import { useAwake, useLeft, useLive } from "../live";
+import { type Live, useAwake, useLeft, useLive } from "../live";
 import { play } from "../sound";
 import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
-import { behind, counted, num, place, streak, t } from "../words";
+import { End, Entry, Lobby, NextLobby, Reveal } from "./together";
+import { behind, counted, lang, num, place, streak, t } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
 
@@ -28,12 +29,15 @@ export function Play({ code }: { code: string }) {
     if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
   });
 
-  if (link === "gone") return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
+  // An online game's room closes soon after its end, while people may still be looking at it.
+  const over = view?.way === "online" && view.phase === "podium";
+  if (link === "gone" && !over) return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><Loading /></main>;
 
   const { me, slide } = view;
+  const apart = view.way !== "hall";
   const result = me?.result;
   const closed = view.phase === "reveal" || view.phase === "board";
   const mood = closed && result ? (result.right ? "good" : "bad") : "";
@@ -43,8 +47,12 @@ export function Play({ code }: { code: string }) {
         {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">Bible Quiz</strong>}
         <LanguageButton /><SoundButton />
       </header>
-      <LinkLost link={link} />
-      {!me ? <NameForm title={view.title} refused={game.refused} live={link === "live"} onJoin={(name) => game.say({ t: "join", name })} />
+      {!over && <LinkLost link={link} />}
+      {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
+        : !me ? <NameForm title={view.title} game={game} />
+        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
+        : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} />
+        : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
@@ -63,17 +71,20 @@ export function Play({ code }: { code: string }) {
   );
 }
 
-function NameForm({ title, refused, live, onJoin }: { title: Text; refused: string | null; live: boolean; onJoin: (name: string) => void }) {
-  const [name, setName] = useState("");
-  const words = refused === "taken" ? t.refusedTaken : refused === "full" ? t.refusedFull : refused ? t.refusedName : "";
+/** The site gives the name, so nobody is asked for their own. */
+function NameForm({ title, game }: { title: Text; game: Live }) {
+  const live = game.link === "live";
+  const another = () => game.say({ t: "name", lang: lang.value });
+  useEffect(() => void (live && another()), [live, lang.value, game.refused]);
   return (
     <main class="play-mid">
-      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), onJoin(name))}>
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), game.say({ t: "join" }))}>
         <p class="tag"><Words of={title} /></p>
-        <label for="name"><h1>{t.yourName}</h1></label>
-        <input id="name" class="name-input" value={name} maxLength={20} autoComplete="nickname" autoCapitalize="words" enterKeyHint="go" autoFocus required aria-invalid={Boolean(words)} aria-describedby="name-error" onInput={(e) => setName(e.currentTarget.value)} />
-        <button type="submit" class="btn emerald big" disabled={!live || !name.trim()}>{t.letsGo}</button>
-        <p id="name-error" class="error" role="alert">{words}</p>
+        <h1>{t.yourName}</h1>
+        <p class="new-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong></p>
+        <button type="button" class="btn quiet" disabled={!live} onClick={another}><Icon name="dice" />{t.otherName}</button>
+        <button type="submit" class="btn emerald big" disabled={!live || !game.name}>{t.letsGo}</button>
+        <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
       </form>
     </main>
   );
