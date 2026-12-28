@@ -67,6 +67,11 @@ function create(env: Env, origin: string) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // ChatGPT doesn't say what it asks access for. Its key would then be for nothing, and /mcp refuses it: so it is for /mcp, the only thing there is.
+        if (ctx.path === "/oauth2/authorize" || ctx.path === "/oauth2/token") {
+          const from = ctx.method === "POST" ? "body" : "query";
+          return ctx[from]?.resource ? undefined : { context: { [from]: { resource: `${origin}/mcp` } } };
+        }
         if (ctx.path !== "/delete-user") return;
         const session = await getSessionFromCtx(ctx);
         // The page says which account it shows: in another window, someone else may have signed in since.
