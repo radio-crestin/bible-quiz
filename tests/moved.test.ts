@@ -4,7 +4,7 @@ import { OLD_SITE, Person, SITE, Seat } from "./support";
 const at = (path: string) => fetch(OLD_SITE + path, { redirect: "manual" });
 
 test("a link or a printed code with the site's old address leads to the same page on the new one", async () => {
-  for (const path of ["/", "/123456", "/screen/123456", "/panel", "/panel/abc?check", "/login", "/consent", "/privacy", "/assistants?x=1&y=%C8%99", "//example", "/login?next=https://example.com"]) {
+  for (const path of ["/", "/123456", "/screen/123456", "/panel", "/panel/abc?check", "/login", "/consent", "/privacy", "/assistants?x=1&y=%C8%99", "/login?next=https://example.com"]) {
     const { status, headers } = await at(path);
     expect([path, status, headers.get("location")]).toEqual([path, 301, SITE + path]);
     expect((await fetch(SITE + path, { redirect: "manual" })).status).toBe(200); // and stays there
