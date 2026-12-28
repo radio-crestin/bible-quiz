@@ -298,7 +298,7 @@ const WORDS = {
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
   leaderboard: ["Arată clasamentul", "Show the leaderboard"],
-  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10 questions"],
+  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10"],
   leaderboardEach: ["După fiecare întrebare", "After every question"],
   leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],

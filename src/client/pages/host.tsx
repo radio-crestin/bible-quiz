@@ -6,6 +6,7 @@ import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } fr
 import { Avatar, Window } from "../art";
 import { played } from "../install";
 import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
+import { isNext } from "../keys";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
@@ -113,9 +114,6 @@ export function Host({ code }: { code: string }) {
     </div>
   );
 }
-
-export const isNext = (e: KeyboardEvent) =>
-  !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
 
 /** Another quiz for the same people: their own ones first, then the public ones. */
 export function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
