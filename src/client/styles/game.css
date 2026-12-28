@@ -76,7 +76,7 @@
 .lobby .qr { width: calc(var(--u) * 28); height: calc(var(--u) * 28); display: block; } .lobby-join p { line-height: 1.2; } .lobby-join b { font-weight: 800; }
 .lobby-scan { font-weight: 800; font-size: calc(var(--u) * 2.5); } .lobby-code { font-weight: 800; font-size: calc(var(--u) * 6); line-height: 1 !important; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
 .lobby-title { display: flex; align-items: center; gap: calc(var(--u) * 2.4); } .lobby-title .logo { font-size: calc(var(--u) * 3); } .lobby-title h1 { font-size: calc(var(--u) * 4); text-shadow: 0 .06em 0 #0006; }
-.lobby-people { min-height: 0; display: flex; flex-direction: column; --size: 2.2; } .lobby-people.roomy { --size: 3; } .lobby-people.packed { --size: 1.7; } .lobby-count { font-size: calc(var(--u) * 2.4); font-weight: 700; } .lobby-count b { font-size: 1.6em; color: var(--gold); }
+.lobby-people { min-height: 0; display: flex; flex-direction: column; } .lobby-count { font-size: calc(var(--u) * 2.4); font-weight: 700; } .lobby-count b { font-size: 1.6em; color: var(--gold); }
 .lobby-people ul { flex: 1; min-height: 0; position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; gap: calc(var(--u) * .45 * var(--size)); margin-top: calc(var(--u) * 1); }
 .lobby-people li { display: flex; align-items: center; gap: .35em; padding: .15em .8em .15em .2em; border-radius: 9em; background: #0a1033c9; font-weight: 800; font-size: calc(var(--u) * var(--size)); animation: pop .5s var(--spring); } .lobby-people li.away { opacity: .4; }
 

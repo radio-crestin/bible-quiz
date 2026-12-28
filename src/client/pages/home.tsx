@@ -44,7 +44,7 @@ export function Home() {
             )}
           </Find>
         </section>
-        <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
+        <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}

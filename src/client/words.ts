@@ -168,7 +168,7 @@ const WORDS = {
   haveAccount: ["Am deja cont", "I have an account"],
   noAccount: ["Nu am cont", "I have no account"],
   accountWhy: ["Cu un cont faci și păstrezi propriile concursuri. Ca să joci, nu ai nevoie de el.", "With an account you make and keep your own quizzes. You don't need one to play."],
-  from16: ["Îți poți face cont de la 16 ani.", "You must be at least 16 to make an account."],
+  from16: ["Îți poți face cont de la 16 ani. Dacă îl faci, ești de acord cu termenii.", "You must be at least 16 to make an account. By making one you agree to the terms."],
   nickname: ["Porecla ta", "Your nickname"],
   nicknameWhy: ["Nu-ți cerem numele adevărat. Îl vrei pe acesta sau altul?", "We don't ask for your real name. Keep this one, or take another?"],
   nicknameDone: ["O păstrez", "Keep it"],
@@ -184,13 +184,7 @@ const WORDS = {
   otherAccount: ["În altă fereastră ai intrat cu alt cont. Închide mesajul și vezi în ce cont ești acum.", "You signed in with another account in another window. Close this message and check which account you are in."],
   signInAgain: ["Ai intrat în cont acum mai mult de o zi. Ieși din cont, intră din nou și apoi șterge-l.", "You signed in more than a day ago. Sign out, sign in again, and then delete it."],
   privacy: ["Ce date păstrăm", "What we keep about you"],
-  privacyLead: ["Cât mai puține. Iată toate, pe scurt.", "As little as we can. Here is all of it, in short."],
-  howLong: ["Cât timp:", "How long:"],
-  yourRights: ["Drepturile tale", "Your rights"],
-  rightsSelf: ["Îți poți vedea, descărca și șterge singur datele, din „Contul meu”, în", "You can see, download and delete your data yourself, under “My account”, in"],
-  rightsAsk: ["Ne poți cere și să corectăm datele, să le mutăm în altă parte sau să nu le mai folosim o vreme, și te poți opune folosirii adresei IP. Scrie-ne la", "You can also ask us to correct your data, to move it elsewhere or to stop using it for a while, and you can object to our use of your IP address. Write to us at"],
-  rightsComplain: ["Poți depune oricând o plângere la autoritatea pentru protecția datelor,", "At any time you can complain to Romania's data protection authority,"],
-  controller: ["De date răspunde", "Responsible for the data:"],
+  terms: ["Termeni de folosire", "Terms of use"],
   badSignIn: ["Emailul sau parola nu se potrivesc.", "The email or the password is wrong."],
   emailTaken: ["Există deja un cont cu acest email.", "There is already an account with this email."],
   install: ["Instalează aplicația", "Install the app"],
@@ -247,10 +241,10 @@ const WORDS = {
   untitled: ["Concurs fără titlu", "Untitled quiz"],
   public: ["Public", "Public"],
   private: ["Doar al meu", "Only mine"],
-  withClaude: ["Fă concursuri cu Claude", "Make quizzes with Claude"],
-  claudeBody: ["Îi spui lui Claude tema, iar concursul apare aici. În Claude Code, scrie pe rând:", "Tell Claude the theme and the quiz appears here. In Claude Code, type one by one:"],
-  claudeSite: ["Când îți cere adresa site-ului, scrie:", "When it asks for the site's address, write:"],
-  claudeMcp: ["Sau conectează orice asistent care știe MCP la adresa:", "Or connect any assistant that speaks MCP to:"],
+  withAssistant: ["Fă concursuri cu ChatGPT sau Claude", "Make quizzes with ChatGPT or Claude"],
+  assistantBody: ["Îi spui tema, iar concursul apare aici.", "Say the theme, and the quiz appears here."],
+  assistantHow: ["Vezi cum îl conectezi", "See how to connect it"],
+  mcpAddress: ["Adresa pentru conectare", "The address to connect to"],
   copied: ["Copiat", "Copied"],
   copyText: ["Copiază", "Copy"],
 
@@ -363,6 +357,7 @@ export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO"
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
+export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */

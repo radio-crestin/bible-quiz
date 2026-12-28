@@ -90,6 +90,24 @@ describe("the database", () => {
     for (const file of readdirSync("migrations").sort()) db.exec(await Bun.file(`migrations/${file}`).text());
   });
 
+  test("an assistant connected before it was told less about people can no longer ask who they are, and stays connected", async () => {
+    const before = new Database(":memory:");
+    const files = readdirSync("migrations").sort(), change = files.indexOf("0006_assistants.sql");
+    for (const file of files.slice(0, change)) before.exec(await Bun.file(`migrations/${file}`).text());
+    const old = '["openid","profile","email","offline_access"]';
+    before.exec(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('ana', '', 'ana@example.com', 0, 0, 0);
+      INSERT INTO oauthClient (id, clientId, scopes, redirectUris) VALUES ('1', 'app', '${old}', '[]');
+      INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt, updatedAt) VALUES ('1', 'app', 'ana', '${old}', 0, 0);
+      INSERT INTO oauthRefreshToken (id, token, clientId, userId, scopes, rotationReplayResponse, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', '{"id_token":"x"}', 0, 0);
+      INSERT INTO oauthAccessToken (id, token, clientId, userId, scopes, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', 0, 0);`);
+    before.exec(await Bun.file(`migrations/${files[change]}`).text());
+    const all = ["oauthClient", "oauthConsent", "oauthRefreshToken"].map((table) => before.query(`SELECT * FROM ${table}`).all());
+    expect(all.map((rows) => rows.length)).toEqual([1, 1, 1]);
+    expect(all.flat()).toEqual(all.flat().map(() => expect.objectContaining({ scopes: '["offline_access"]' })));
+    expect(JSON.stringify(all)).not.toMatch(/openid|email|profile|id_token/);
+    expect(before.query("SELECT count(*) AS n FROM oauthAccessToken").get()).toEqual({ n: 0 });
+  });
+
   test("keeps no trace of a deleted person, in any table", async () => {
     for (const who of ["gone", "stays"]) {
       add("user", { id: who, email: `${who}@example.com` });

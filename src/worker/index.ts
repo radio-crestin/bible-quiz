@@ -4,12 +4,14 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
+import { PAPERS, cardsOf, isPaper } from "../shared/papers";
 import { LIMITS } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { everythingAbout, rename } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { newSecret, secretHash } from "./room";
-import { TOOLS } from "./tools";
+import { GUIDE, TOOLS, whyNot } from "./tools";
+import { version } from "../../server.json";
 
 export { GameRoom } from "./room";
 export { Vault } from "./vault";
@@ -37,6 +39,10 @@ app.use("*", async (c, next) => {
   url.port = "";
   return c.redirect(url.href, 308);
 });
+
+// The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
+for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
+  app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
 
 let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
@@ -124,7 +130,7 @@ app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw)
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>
-  c.json(TOOLS.map(({ name, description, input, readOnly, destructive }) => ({ name, description, readOnly, destructive, inputSchema: z.toJSONSchema(input, { io: "input" }) }))),
+  c.json(TOOLS.map(({ name, title, description, input, readOnly, destructive }) => ({ name, title, description, readOnly, destructive, inputSchema: z.toJSONSchema(input, { io: "input" }) }))),
 );
 app.post("/api/tools/:name", async (c) => {
   const tool = TOOLS.find((t) => t.name === c.req.param("name"));
@@ -148,17 +154,20 @@ app.all("/mcp", (c) => {
 });
 
 function mcpServer(quizzes: Quizzes, origin: string) {
-  const server = new McpServer({ name: "bible-quiz", version: "1.0.0" });
+  const server = new McpServer(
+    { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${origin}/assistants`, icons: [{ src: `${origin}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
+    { instructions: GUIDE },
+  );
   for (const tool of TOOLS)
     server.registerTool(
       tool.name,
-      { description: tool.description, inputSchema: tool.input, annotations: { readOnlyHint: Boolean(tool.readOnly), destructiveHint: Boolean(tool.destructive) } },
+      // Nothing here reaches past this site, so never "open world".
+      { title: tool.title, description: tool.description, inputSchema: tool.input, annotations: { readOnlyHint: Boolean(tool.readOnly), destructiveHint: Boolean(tool.destructive), openWorldHint: false } },
       async (input) => {
         try {
           return { content: [{ type: "text", text: JSON.stringify(await tool.run(quizzes, input, origin)) }] };
         } catch (error) {
-          if (!(error instanceof Refused)) throw error;
-          return { isError: true, content: [{ type: "text", text: error.message }] };
+          return { isError: true, content: [{ type: "text", text: whyNot(error) }] };
         }
       },
     );
@@ -173,14 +182,43 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
+/** Safari plays a film only from a site that gives it in the parts it asks for, which the store of files does not. */
+async function inParts(file: Response, range = "") {
+  const headers = new Headers(file.headers);
+  headers.set("accept-ranges", "bytes");
+  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
+  if (!first && !last) return new Response(file.body, { headers });
+  const film = await file.arrayBuffer(), size = film.byteLength;
+  const from = first ? Number(first) : Math.max(0, size - Number(last)); // "-500": the last 500
+  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  headers.delete("content-length");
+  return new Response(film.slice(from, to + 1), { status: 206, headers });
+}
+
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
   if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
+  if (file.ok && c.req.path.endsWith(".mp4")) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
-  return new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) }).transform(page);
+  const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
+  if (!isPaper(c.req.path)) return drawn.transform(page);
+  // A page that is only text can be read without running the script: see shared/papers.ts.
+  const paper = PAPERS[c.req.path];
+  const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]);
+  const cards = cardsOf(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const answer = drawn
+    .on("html", { element: (e) => void e.setAttribute("lang", lang) })
+    .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}<div class="cards">${cards}</div></main>`, { html: true }) })
+    .transform(page);
+  answer.headers.append("vary", "accept-language");
+  return answer;
 });
 export default app;

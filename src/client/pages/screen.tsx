@@ -114,12 +114,19 @@ function useIdle() {
 const JoinPill = ({ code }: { code: string }) => <span class="pill join-pill">{location.host} · <b>{spaced(code)}</b></span>;
 
 function Lobby({ view }: { view: View }) {
-  // The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above.
+  // As large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above.
   const names = view.names!.toReversed();
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const ul = list.current!;
-    const fit = () => { for (const li of ul.children as HTMLCollectionOf<HTMLElement>) li.style.visibility = li.offsetTop + li.offsetHeight > ul.clientHeight ? "hidden" : ""; };
+    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight;
+    const fit = () => {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7"]) {
+        ul.style.setProperty("--size", size);
+        if (all.every(fits)) break;
+      }
+      for (const li of all) li.style.visibility = fits(li) ? "" : "hidden";
+    };
     fit();
     const size = new ResizeObserver(fit);
     size.observe(ul);
@@ -137,7 +144,7 @@ function Lobby({ view }: { view: View }) {
         </div>
       </div>
       <div class="lobby-title"><Logo /><h1><Words of={view.title} /></h1></div>
-      <div class={`lobby-people ${names.length <= 9 ? "roomy" : names.length > 20 ? "packed" : ""}`}>
+      <div class="lobby-people">
         <p class="lobby-count">{names.length ? <><b>{num(names.length)}</b> {unit(names.length, "player")}</> : t.waiting}</p>
         <ul ref={list}>{names.slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>
       </div>

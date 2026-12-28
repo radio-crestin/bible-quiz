@@ -2,9 +2,9 @@
 
 A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
 
-- **Play:** pick a quiz, press **Start this quiz**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. Everyone gets a random funny Bible name. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step.
+- **Play:** pick a quiz, press **Start this quiz**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. Everyone gets a random name from the Bible with a number, like Miriam 27. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
-- **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
 
 ## On your machine
@@ -24,12 +24,15 @@ The first time, add the site's address, on a domain of the same Cloudflare accou
 
 Then make your account on the site, and make it the owner's: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
 
-## Claude
-```
-/plugin marketplace add radio-crestin/bible-quiz
-/plugin install bible-quiz@bible-quiz
-```
-Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
+## ChatGPT, Claude and other assistants
+The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assistant signs in and allows it; it then works on that person's quizzes only, and learns nothing else about them. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
+
+`plugin/` is the plugin for both: ChatGPT reads `plugin.json` and `mcp.json`, Claude reads `.claude-plugin/plugin.json` and `.mcp.json`, and the guide in `skills/` is the same. Each build packs ChatGPT's file at `/chatgpt-plugin.zip`. With this repository, Claude Code installs it by `/plugin install bible-quiz --marketplace radio-crestin/bible-quiz`.
+
+### In the directories
+[DIRECTORIES.md](DIRECTORIES.md) has each step and each answer for ChatGPT's and Claude's. For a new version, put a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`, and deploy first.
+
+The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.radiocrestin.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair and deploy.
 
 ## Where things are
 | | |
@@ -41,7 +44,8 @@ Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the p
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
 | `scripts/ready` | Makes the themed quizzes from those questions; `bun run dev` and `bun run deploy` put them in the database |
 | `migrations` | The database |
-| `plugin` | The Claude plugin |
+| `plugin` | The plugin for ChatGPT and Claude |
+| `server.json` | How the site is listed in the open MCP registry |
 
 A quiz as JSON is described in [the plugin's guide](plugin/skills/bible-quiz/SKILL.md).
 

@@ -1,4 +1,4 @@
-import { FORMAT, LIMITS, USUAL_POINTS } from "./limits";
+import { FORMAT, LIMITS, USUAL_POINTS, whole } from "./limits";
 import type { Question, Quiz, Slide } from "./quiz";
 import { type Lang, type Text, filled } from "./text";
 
@@ -122,11 +122,6 @@ export function fromTables(tables: Row[][]): Found | null {
 export const wellCut = (table: Row[]) => Math.max(0, ...table.slice(0, 30).map(({ cells }) => cells.slice(0, 60).filter((cell, at) => placeOf(cell, at)).length));
 
 const yes = (said: string): boolean | null => (["da", "yes", "y", "true", "adevarat", "1", "x"].includes(said) ? true : ["nu", "no", "n", "false", "fals", "0"].includes(said) ? false : null);
-/** 1000, also written 1.000, 1,000 or 1 000. */
-const whole = (cell: string) => {
-  const digits = /^\d{1,3}([.,\s]\d{3})+$/.test(cell) ? cell.replace(/\D/g, "") : cell;
-  return /^\d{1,9}$/.test(digits) ? Number(digits) : null;
-};
 
 function read(above: Row[], below: Row[], places: Place[]): Found {
   const quiz: Quiz = { format: FORMAT, title: empty(), description: empty(), autoAdvance: true, slides: [] };
