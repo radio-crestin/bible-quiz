@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { icons } from "./art";
 import { heldUntil } from "./pace";
+import { useStore } from "./store";
+import { lang } from "./words";
 import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
@@ -63,7 +65,7 @@ export function useLive(code: string, role: Role): Live {
         best = Infinity;
         const pass = passOf(code, as);
         // Among friends the one who opened the game plays too: their phone has both passes.
-        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined });
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value });
         for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
         beat = setInterval(() => {
           if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
@@ -139,6 +141,14 @@ export function useLive(code: string, role: Role): Live {
       ws?.close();
     };
   }, [code, role, round]);
+
+  // A question is open for as long as its words take in the languages on the screens.
+  const shown = useStore(lang), told = useRef(shown);
+  useEffect(() => {
+    if (told.current === shown) return;
+    told.current = shown;
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ t: "lang", lang: shown } satisfies ToServer));
+  }, [shown]);
 
   return {
     view, link, refused, names,

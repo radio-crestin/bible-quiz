@@ -28,7 +28,7 @@ export const question = z.strictObject({
     .min(2)
     .max(LIMITS.options)
     .describe("2 to 4 options, at least one of them correct"),
-  seconds: z.number().int().min(5).max(240).default(20).describe("Time to answer, in seconds"),
+  seconds: z.number().int().min(5).max(240).optional().describe("Time to answer, in seconds, only where the quiz's maker wants one of their own. Leave it out: the time then follows the number of words of the question and its options"),
   points: z
     .union([z.number().int().min(0).max(LIMITS.points), z.enum(["normal", "double", "none"]).transform((word) => POINTS_ONCE[word])], { error: `must be a whole number from 0 to ${LIMITS.points}` })
     .default(USUAL_POINTS)
