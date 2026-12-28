@@ -74,7 +74,7 @@ export function TeamPeople({ view, onMove, onKick }: { view: View; onMove: (id: 
           <ul>
             {view.names!.filter((p) => p.team === team.n).map((p) => (
               <li key={p.id} class={p.here ? "" : "away"}>
-                <Avatar id={p.id} /><span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                <Avatar id={p.id} /><span>{p.name}{!p.here && <small>{t.away}</small>}</span>
                 {view.phase !== "lobby" && <b>{num(p.score)}</b>}
                 {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
                 {onKick && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => onKick(p.id)}><Icon name="close" /></button>}
