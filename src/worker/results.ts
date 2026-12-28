@@ -1,0 +1,61 @@
+import { playable } from "../shared/check";
+import type { Quiz, Slide } from "../shared/quiz";
+import { type OwnResult, type Place, KEPT_DAYS, rulesOf } from "../shared/results";
+
+const KEPT_MS = KEPT_DAYS * 24 * 3_600_000;
+const SHOWN = 50;
+
+/** One finished online game of someone who agreed to be on the leaderboard. */
+export interface NewResult extends Place { player: string }
+/** A quiz, and the hash of a browser's key for it. */
+export type Mine = [quizId: string, player: string];
+
+/** What the leaderboards keep: see migrations/0004_results.sql. Nothing older than KEPT_DAYS is ever read, and `sweep` deletes it. */
+export class Results {
+  constructor(private readonly db: D1Database) {}
+
+  /** Each player has one row for a quiz: their best game. `results`: in the game's order, which a tie keeps. Nothing is kept if the quiz changed since the game began with `slides`. */
+  async save(quizId: string, slides: Slide[], results: NewResult[], now: number) {
+    if (!results.length) return;
+    const quiz = await this.db.prepare("SELECT version, data FROM quiz WHERE id = ?").bind(quizId).first<{ version: number; data: string }>();
+    if (!quiz || rulesOf(playable(JSON.parse(quiz.data) as Quiz)) !== rulesOf(slides)) return;
+    const put = this.db.prepare(
+      `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4, ?5, ?6 FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
+       ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > score OR at <= ?8`,
+    );
+    await this.db.batch(results.map((r, i) => put.bind(quizId, r.player, r.name, r.score, r.hits, now + i, quiz.version, now - KEPT_MS)));
+  }
+
+  async top(quizId: string, now: number): Promise<Place[]> {
+    const { results } = await this.db
+      .prepare("SELECT name, score, hits FROM result WHERE quiz_id = ?1 AND at > ?2 ORDER BY score DESC, at LIMIT ?3")
+      .bind(quizId, now - KEPT_MS, SHOWN)
+      .all<Place>();
+    return results;
+  }
+
+  /** The results of one browser, and their places. */
+  async mine(mine: Mine[], now: number): Promise<OwnResult[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT r.quiz_id AS quizId, r.name, r.score, r.hits, r.at, json_extract(q.data, '$.title') AS title,
+           (SELECT count(*) + 1 FROM result o WHERE o.quiz_id = r.quiz_id AND o.at > ?2 AND (o.score > r.score OR (o.score = r.score AND o.at < r.at))) AS place
+         FROM json_each(?1) k JOIN result r ON r.quiz_id = k.value ->> 0 AND r.player = k.value ->> 1 JOIN quiz q ON q.id = r.quiz_id
+         WHERE r.at > ?2 ORDER BY r.at DESC`,
+      )
+      .bind(JSON.stringify(mine), now - KEPT_MS)
+      .all<Omit<OwnResult, "title" | "until"> & { title: string; at: number }>();
+    return results.map(({ at, title, ...r }) => ({ ...r, title: JSON.parse(title), until: at + KEPT_MS }));
+  }
+
+  async remove(mine: Mine[]) {
+    await this.db.prepare("DELETE FROM result WHERE (quiz_id, player) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?1))").bind(JSON.stringify(mine)).run();
+  }
+
+  /** Deletes what is too old, and says when the next one will be. */
+  async sweep(now: number): Promise<number | null> {
+    await this.db.prepare("DELETE FROM result WHERE at <= ?1").bind(now - KEPT_MS).run();
+    const oldest = await this.db.prepare("SELECT min(at) AS at FROM result").first<number | null>("at");
+    return oldest === null ? null : oldest + KEPT_MS;
+  }
+}
