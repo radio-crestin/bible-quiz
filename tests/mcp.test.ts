@@ -96,3 +96,9 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(all).toContain("From Claude");
   expect(all).not.toMatch(/@example\.com|owner|email/i);
 }, 30_000);
+
+test("many people's assistants renew their keys from one address, as ChatGPT's do, and none is sent away for it", async () => {
+  const from = { "cf-connecting-ip": new Person().address };
+  const answers = await Promise.all(Array.from({ length: 40 }, () => form(`${SITE}/api/auth/oauth2/token`, { client_id: "nobody", grant_type: "refresh_token", refresh_token: "none" }, from)));
+  expect(new Set(answers.map((a) => a.error))).toEqual(new Set(["invalid_client"])); // each is looked at, not "too many requests"
+});
