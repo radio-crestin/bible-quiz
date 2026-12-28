@@ -33,7 +33,7 @@ const WORDS = {
   panel: ["Concursurile mele", "My quizzes"],
 
   // Player
-  yourName: ["În joc ești", "In this game you are"],
+  yourName: ["Numele tău în joc", "Your name in the game"],
   otherName: ["Alt nume", "Another name"],
   whoAsk: ["Ești de gen masculin sau feminin?", "Are you male or female?"],
   man: ["Masculin", "Male"],

@@ -182,7 +182,7 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-/** Safari plays a film only from a site that gives it in the parts it asks for, which the store of files does not. */
+/** Safari plays a film or a song only from a site that gives it in the parts it asks for, which the store of files does not. */
 async function inParts(file: Response, range = "") {
   const headers = new Headers(file.headers);
   headers.set("accept-ranges", "bytes");
@@ -202,13 +202,16 @@ app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
   if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
-  if (file.ok && c.req.path.endsWith(".mp4")) return inParts(file, c.req.header("range"));
+  if (file.ok && /\.mp[34]$/.test(c.req.path)) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.
   // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
   const { pathname, search, searchParams } = new URL(c.req.url);
-  if (isOldAddress(c) && !(/^\/(login|consent)$/.test(pathname) && searchParams.has("client_id"))) return c.redirect(c.env.MOVED_TO + pathname + search, 301);
+  if (isOldAddress(c) && !(/^\/(login|consent)$/.test(pathname) && searchParams.has("client_id"))) {
+    c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
+    return c.redirect(c.env.MOVED_TO + pathname + search, 301);
+  }
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
   const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
   if (!isPaper(c.req.path)) return drawn.transform(page);
