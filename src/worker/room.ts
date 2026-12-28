@@ -137,9 +137,8 @@ export class GameRoom extends DurableObject<Env> {
       case "kick":
         if (!seat.host || typeof m.id !== "string" || !game.remove(m.id)) return;
         this.ctx.storage.kv.delete("a:" + m.id);
-        this.savePlayers();
         for (const [other, s] of this.seats) if (s.id === m.id) this.drop(other, CLOSED.removed, "removed");
-        return this.closeIfDone(now) || this.crowd(now);
+        return this.closeIfDone(now) || this.changed(now); // everyone's place may be another now
       case "end":
         if (!seat.host) return;
         if (game.state.phase === "podium" || game.state.phase === "lobby") return this.end();

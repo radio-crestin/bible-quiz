@@ -47,7 +47,7 @@ function useSaved(first: QuizFull) {
   const save = async (): Promise<void> => {
     clearTimeout(timer.current);
     if (now.busy) {
-      await now.busy;
+      await now.busy.catch(() => {});
       return save();
     }
     const sent = now.quiz;
@@ -77,20 +77,32 @@ function useSaved(first: QuizFull) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => save().catch(() => {}), 900);
   };
+  /** Into the public list or out of it: in its turn, as this too makes a new version. */
+  const publish = async (on: boolean) => {
+    await save();
+    let is = !on;
+    now.busy = quizzes.publish(first.id, on).then((q) => void ([now.version, is] = [q.version, q.public]));
+    try {
+      await now.busy;
+    } finally {
+      now.busy = null;
+    }
+    return is;
+  };
   useEffect(() => {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
+    const kept = () => removeEventListener("beforeunload", stay);
+    // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
+    const keep = () => save().then(kept, (e) => (e instanceof Failed && ["offline", "server", "slow"].includes(e.fault) ? void setTimeout(keep, 3000) : kept()));
     addEventListener("beforeunload", stay);
-    return () => {
-      removeEventListener("beforeunload", stay);
-      void save().catch(() => {});
-    };
+    return () => void keep();
   }, []);
-  return { quiz, change, save, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
+  return { quiz, change, save, publish, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
 }
 
 function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
   const who = useStore(me)!;
-  const { quiz, change, save, state, why, clean, version } = useSaved(first);
+  const { quiz, change, save, publish, state, why, clean, version } = useSaved(first);
   const [at, setAt] = useState<number | null>(first.quiz.slides.length ? 0 : null); // null: about the quiz
   const [lg, setLg] = useState<Lang>(lang.value);
   const [isPublic, setPublic] = useState(first.public);
@@ -148,10 +160,10 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
   return (
     <div class="editor">
       <header class="editor-top">
-        <a href="/panel" class="btn small quiet"><Icon name="back" /><span>{t.panel}</span></a>
+        <a href="/panel" class="btn small quiet" aria-label={t.panel}><Icon name="back" /><span>{t.panel}</span></a>
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
-        <button type="button" class="btn small quiet" onClick={() => download(quiz)}><Icon name="download" /><span>{t.download}</span></button>
-        <button type="button" class="btn small quiet" onClick={() => act(async () => { const file = await choose(); if (file !== null) setAsking(file); })}><Icon name="upload" /><span>{t.importHere}</span></button>
+        <button type="button" class="btn small quiet" aria-label={t.download} onClick={() => download(quiz)}><Icon name="download" /><span>{t.download}</span></button>
+        <button type="button" class="btn small quiet" aria-label={t.importHere} onClick={() => act(async () => { const file = await choose(); if (file !== null) setAsking(file); })}><Icon name="upload" /><span>{t.importHere}</span></button>
         <LanguageButton /><SoundButton />
         <button type="button" class="btn emerald editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
@@ -201,8 +213,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
             {who.owner && (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
                 if (on && problems.length) return setShowProblems(true);
-                await save();
-                setPublic((await quizzes.publish(first.id, on)).public);
+                setPublic(await publish(on));
               })} />
             )}
           </About>
@@ -210,7 +221,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
         {slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{words(p)}</p>)}
       </main>
 
-      {gone && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
+      {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {asking !== null && <Ask question={t.importAsk} yes={t.replace} onClose={() => setAsking(null)} onYes={() => act(async () => {
         await save();
         await quizzes.save(first.id, version(), asking as Quiz);

@@ -6,7 +6,7 @@ import { Avatar, TILES, Shape } from "../art";
 import { useAwake, useLeft, useLive } from "../live";
 import { play } from "../sound";
 import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
-import { behind, num, place, streak, t } from "../words";
+import { behind, counted, num, place, streak, t } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
 
@@ -14,12 +14,11 @@ const PODIUM_MS = 6500; // the big screen says first who won
 export function Play({ code }: { code: string }) {
   const game = useLive(code, "player");
   const { view, link } = game;
-  const [title, setTitle] = useState<Text | null>(null);
   const [missing, setMissing] = useState(false);
   useAwake();
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
-    call<{ title: Text }>("GET", `/api/games/${code}`).then((g) => setTitle(g.title), (e) => e.fault === "missing" && setMissing(true));
+    call("GET", `/api/games/${code}`).catch((e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
   useMoment(view, (now) => {
@@ -44,12 +43,12 @@ export function Play({ code }: { code: string }) {
         <LanguageButton /><SoundButton />
       </header>
       <LinkLost link={link} />
-      {!me ? <NameForm title={title ?? view.title} refused={game.refused} live={link === "live"} onJoin={(name) => game.say({ t: "join", name })} />
-        : view.phase === "lobby" || (closed && !result) ? (
+      {!me ? <NameForm title={view.title} refused={game.refused} live={link === "live"} onJoin={(name) => game.say({ t: "join", name })} />
+        : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
-            <p>{t.seeYourName}</p>
+            <p>{view.phase === "podium" ? t.nextGame : t.seeYourName}</p>
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} />
@@ -174,7 +173,7 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
     <main class="play-mid">
       <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>
       <h1>{t.wellPlayed}</h1>
-      <p class="gained">{num(me.score)} {t.points}</p>
+      <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
     </main>
   );

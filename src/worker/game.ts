@@ -122,7 +122,6 @@ export class Game {
     this.go("podium", now);
   }
 
-  /** The same people, from the start. */
   /** The same people, from the start: with these slides, or with another quiz's. */
   again(now: number, other?: Pick<State, "title" | "slides">) {
     if (other) Object.assign(this.state, other);
@@ -135,7 +134,7 @@ export class Game {
   remove(id: string): boolean {
     this.answers.delete(id);
     const gone = this.players.delete(id);
-    if (gone) this.rank();
+    if (gone) this.standings();
     return gone;
   }
 
@@ -152,12 +151,17 @@ export class Game {
       p.before = p.rank;
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
+    this.standings();
+    this.go("reveal", now);
+  }
+
+  /** Everyone's place, and who is just ahead of them. */
+  private standings() {
     const order = this.rank();
     order.forEach((p, i) => {
       const above = order.slice(0, i).findLast((o) => o.score > p.score);
-      if (above) p.result!.behind = { name: above.name, gap: above.score - p.score };
+      if (p.result) p.result.behind = above ? { name: above.name, gap: above.score - p.score } : null;
     });
-    this.go("reveal", now);
   }
 
   view(role: Role, now: number, here: ReadonlySet<string>, id?: string): View {
@@ -174,7 +178,11 @@ export class Game {
         view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
     }
     const ranked = s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
-    if (ranked) view.top = this.order().slice(0, ranked).map(rankedOf);
+    if (ranked) {
+      // Whoever came in after the last question waits for the next game: they are not among this one's winners.
+      const played = this.order().filter((p) => p.result);
+      view.top = (played.length ? played : this.order()).slice(0, ranked).map(rankedOf);
+    }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null };

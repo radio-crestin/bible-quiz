@@ -63,6 +63,31 @@ describe("a question", () => {
     expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 3]);
   });
 
+  test("when someone is removed, the others move up, and nobody is behind them any more", () => {
+    const game = start();
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at + 1000);
+    game.answer("Dan", 0, [0], at + 9000);
+    game.next("open", 0, at + 9100);
+    expect(game.players.get("Dan")!.result!.behind).toMatchObject({ name: "Ana" });
+    game.remove("Ana");
+    expect(game.players.get("Dan")).toMatchObject({ rank: 1, result: { behind: null } });
+    expect(game.players.get("Eva")).toMatchObject({ rank: 2, result: { behind: { name: "Dan" } } });
+  });
+
+  test("whoever comes in after the last question is not among the winners", () => {
+    const game = start([ask()], ["Ana", "Dan"]);
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at + 1000);
+    game.next("open", 0, at + 1100);
+    game.next("reveal", 0, at + 1200);
+    game.join("Târziu", "Târziu", "hash", new Set(), at + 1300);
+    expect(game.state.phase).toBe("podium");
+    expect(game.view("screen", at + 1300, new Set()).top!.map((p) => p.name)).toEqual(["Ana", "Dan"]);
+    game.again(at + 1400);
+    expect(game.view("host", at + 1400, new Set()).names!.map((p) => p.name)).toEqual(["Ana", "Dan", "Târziu"]);
+  });
+
   test("waits for a phone that let go for a moment, not for someone who left before it", () => {
     const game = start();
     const at = opened(game);

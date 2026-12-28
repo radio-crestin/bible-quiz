@@ -21,5 +21,8 @@ if (!account.emailVerified && !Bun.argv.includes("--sure")) {
   console.log(`${who}, signed up with a password, so nothing proves that the email is theirs.\nDid they tell you that they made it? Then: bun run owner ${email} --sure`);
   process.exit(1);
 }
-await ask(`INSERT INTO site (key, value) SELECT 'owner', id FROM user WHERE id = '${account.id}' ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+// What the owner before them had made public is the site's from now on: it goes to the new owner to look after.
+await ask(`
+  UPDATE quiz SET owner_id = NULL WHERE public = 1 AND owner_id = (SELECT value FROM site WHERE key = 'owner') AND owner_id <> '${account.id}';
+  INSERT INTO site (key, value) SELECT 'owner', id FROM user WHERE id = '${account.id}' ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
 console.log(`${who}, is the site's owner.`);

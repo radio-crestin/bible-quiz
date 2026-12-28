@@ -143,5 +143,10 @@ async function body(c: Context<App>): Promise<unknown> {
 }
 
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
-app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+// Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
+app.get("*", async (c) => {
+  const file = await c.env.ASSETS.fetch(c.req.raw);
+  if (file.status !== 404) return file;
+  return c.req.path.includes(".") ? c.notFound() : c.env.ASSETS.fetch(new URL("/", c.req.url));
+});
 export default app;

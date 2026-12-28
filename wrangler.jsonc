@@ -7,10 +7,9 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/*", "!/assets/*"]
+    "run_worker_first": true
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "bible-quiz", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "bible-quiz", "database_id": "521606e8-6b33-455b-bfb8-8ae5cb571194", "migrations_dir": "migrations" }],
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "GameRoom" },

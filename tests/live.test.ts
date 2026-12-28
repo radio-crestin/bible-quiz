@@ -257,6 +257,13 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", `/api/quizzes/${id}`)).body.quiz.title.en).toBe("One");
   });
 
+  test("an address that is a page opens the site, a file that is not there is not found", async () => {
+    const [page, file] = await Promise.all(["/host/123456", "/assets/index-of-yesterday.js"].map((path) => fetch(SITE + path)));
+    expect([page!.status, page!.headers.get("content-type")?.split(";")[0]]).toEqual([200, "text/html"]);
+    expect(file!.status).toBe(404);
+    expect(file!.headers.get("cache-control") ?? "").not.toContain("immutable");
+  });
+
   test("over plain http, nothing is answered but the same address over https", async () => {
     for (const [method, path] of [["GET", "/123456?a=1"], ["GET", "/api/me"], ["POST", "/api/auth/sign-up/email"], ["GET", "/mcp"]] as const) {
       const online = SITE.startsWith("https");

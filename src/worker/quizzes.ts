@@ -22,6 +22,7 @@ export interface QuizCard { id: string; title: Text; description: Text; question
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
 interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
+const COLUMNS = "id, owner_id, public, version, data";
 
 /** The ready quizzes belong to nobody: the site's owner looks after them. */
 const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
@@ -100,20 +101,24 @@ export class Quizzes {
     const row = await this.writable(id);
     const quiz = parseQuiz(input);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
-    const { meta } = await this.db
-      .prepare("UPDATE quiz SET data = ?, questions = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?")
-      .bind(JSON.stringify(quiz), count(quiz), Date.now(), id, version)
-      .run();
-    if (!meta.changes) throw new Refused("changed");
-    return this.get(id);
+    return this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
   }
 
   async publish(id: string, on: boolean): Promise<QuizFull> {
     const row = await this.writable(id);
     if (!this.viewer!.owner) throw new Refused("owner");
     if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
-    await this.db.prepare("UPDATE quiz SET public = ? WHERE id = ?").bind(on ? 1 : 0, id).run();
-    return this.get(id);
+    return this.changed("public = ?3", id, row.version, on ? 1 : 0);
+  }
+
+  /** Writes only over the version it was made on, and gives back exactly what it wrote, even if another change follows at once. */
+  private async changed(set: string, id: string, version: number, ...values: (string | number)[]): Promise<QuizFull> {
+    const row = await this.db
+      .prepare(`UPDATE quiz SET ${set}, version = version + 1 WHERE id = ?1 AND version = ?2 RETURNING ${COLUMNS}`)
+      .bind(id, version, ...values)
+      .first<Row>();
+    if (!row) throw new Refused("changed");
+    return full(row, this.viewer);
   }
 
   async remove(id: string): Promise<void> {
@@ -122,7 +127,7 @@ export class Quizzes {
   }
 
   private async readable(id: string): Promise<Row> {
-    const row = await this.db.prepare("SELECT id, owner_id, public, version, data FROM quiz WHERE id = ?").bind(id).first<Row>();
+    const row = await this.db.prepare(`SELECT ${COLUMNS} FROM quiz WHERE id = ?`).bind(id).first<Row>();
     // Another person's private quiz looks exactly like one that does not exist.
     if (!row || (!row.public && !owns(this.viewer, row))) throw new Refused("missing");
     return row;

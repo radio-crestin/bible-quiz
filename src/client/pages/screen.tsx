@@ -48,9 +48,9 @@ export function BigScreen({ code }: { code: string }) {
     if (now.phase === "lobby" && before.phase === "podium") play.question();
   });
   useEffect(() => {
-    music(view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null);
+    music(link !== "live" && link !== "lost" ? null : view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null);
     return () => music(null);
-  }, [view?.phase, heard]);
+  }, [view?.phase, heard, link]);
   const people = view?.players ?? 0;
   const were = useRef(people);
   useEffect(() => {
@@ -250,13 +250,11 @@ function Podium({ view }: { view: View }) {
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    // Opened again later: it is over already, nothing is played twice.
-    const late = age > 1500;
     const timers = STEPS.flatMap((at, i) => {
-      if (late || !top[i]) return [];
+      if (at <= age || !top[i]) return []; // opened again later: this one is up already
       const show = () => (setAge(at), i ? play.lock() : (play.crash(), play.win()), !i && canvas.current && confetti(canvas.current));
       const steps = [setTimeout(show, at - age)];
-      if (!i) steps.push(setTimeout(() => play.drum((at - 3200) / 1000), 3200 - age));
+      if (!i && age < 3200) steps.push(setTimeout(() => play.drum((at - 3200) / 1000), 3200 - age));
       return steps;
     });
     return () => timers.forEach(clearTimeout);

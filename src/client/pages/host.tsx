@@ -81,8 +81,8 @@ export function Host({ code }: { code: string }) {
             </ul>
           </div>
           {view.phase === "podium" || view.phase === "lobby"
-            ? <button type="button" class="btn quiet" onClick={() => (game.say({ t: "end" }), go("/"))}>{t.leave}</button>
-            : <button type="button" class="btn quiet" onClick={() => setEnding(true)}>{t.end}</button>}
+            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), go("/"))}>{t.leave}</button>
+            : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
