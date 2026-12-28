@@ -38,9 +38,14 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   return answer as T;
 }
 
+/** What the server says about the site itself. */
+export interface Site { google: boolean; controller: string; contact: string }
+export const siteFacts = () => call<Site>("GET", "/api/site");
+
 /** Who is signed in: undefined until the server says. */
-export const me = store<(Viewer & { reports: number }) | null | undefined>(undefined); // reports: the questions reported to them
-export const loadMe = async () => me.set(await call<(Viewer & { reports: number }) | null>("GET", "/api/me").catch(() => null));
+export type Me = Viewer & { reports: number }; // reports: the questions reported to them
+export const me = store<Me | null | undefined>(undefined);
+export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
 export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),

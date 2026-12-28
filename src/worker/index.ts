@@ -6,7 +6,8 @@ import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { LIMITS, questionSchema } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
-import { Quizzes, Refused } from "./quizzes";
+import { everythingAbout, forget, rename } from "./people";
+import { Quizzes, Refused, need } from "./quizzes";
 import { Reports } from "./reports";
 import { newSecret, secretHash } from "./room";
 import { TOOLS } from "./tools";
@@ -50,10 +51,21 @@ app.use("/api/*", async (c, next) => {
 });
 app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
-app.get("/api/google", (c) => c.json(hasGoogle(c.env)));
+/** What the pages say about the site itself: whether Google sign-in works here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+
+const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
-  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
+  const viewer = await meOf(c);
   return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+});
+app.post("/api/me/name", async (c) => {
+  const { lang } = z.object({ lang: z.enum(["ro", "en"]) }).parse(await body(c));
+  return c.json({ name: await rename(c.env.DB, need(await meOf(c)), lang) });
+});
+app.get("/api/me/data", async (c) => {
+  const all = await everythingAbout(c.env.DB, need(await meOf(c)));
+  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": 'attachment; filename="bible-quiz-my-data.json"', "cache-control": "no-store" });
 });
 
 app.get("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).list(c.req.query("mine") === undefined ? "public" : "mine")));
@@ -192,4 +204,7 @@ app.get("*", async (c) => {
   if (file.status !== 404) return file;
   return c.req.path.includes(".") ? c.notFound() : c.env.ASSETS.fetch(new URL("/", c.req.url));
 });
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled: (_event, env, ctx) => ctx.waitUntil(forget(env.DB, Date.now())),
+} satisfies ExportedHandler<Env>;

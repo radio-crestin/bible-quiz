@@ -24,5 +24,12 @@
   ],
   "workers_dev": false,
   "preview_urls": false,
-  "observability": { "enabled": true }
+  "vars": {
+    // Whoever puts the site online: the privacy page names them, and where to write to them.
+    "CONTROLLER": "Nicolae Iosif",
+    "CONTACT": "contact@radiocrestin.ro"
+  },
+  "triggers": { "crons": ["23 * * * *"] },
+  // Errors only: a line for each visit would hold the visitor's address.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

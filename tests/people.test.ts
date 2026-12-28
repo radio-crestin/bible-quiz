@@ -1,0 +1,127 @@
+import { Database } from "bun:sqlite";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { everythingAbout, forget } from "../src/worker/people";
+import { Person } from "./support";
+
+setDefaultTimeout(20_000);
+
+const PASSWORD = "o-parola-buna";
+const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
+const quiz = (title: string) => ({ format: "bible-quiz/1", title: { ro: title, en: title }, slides: [{ type: "info", text: "Salut" }] });
+
+describe.concurrent("an account", () => {
+  test("asks for no name: one that is sent is not kept, and the site gives a random one", async () => {
+    const email = at("nume");
+    const person = new Person();
+    expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
+    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false, reports: 0 });
+    const { name } = (await person.send("POST", "/api/me/name", { lang: "ro" })).body;
+    expect(name).toMatch(/^\S+ .+/);
+    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
+    expect((await person.send("POST", "/api/me/name", { lang: "en" })).body.name).not.toBe(name);
+    expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
+    expect((await person.send("POST", "/api/me/name", { lang: "ro", name: "Ion Popescu" })).body.name).not.toContain("Popescu");
+    const all = JSON.stringify((await person.send("GET", "/api/me/data")).body);
+    expect(all).not.toMatch(/Popescu|me\.jpg/);
+  });
+
+  test("gives its person all their data, and nobody else's", async () => {
+    const [email, other] = [at("ana"), at("dan")];
+    const [ana, dan] = [await Person.signedUp("ana", email), await Person.signedUp("dan", other)];
+    await ana.send("POST", "/api/quizzes", quiz("Al Anei"));
+    await dan.send("POST", "/api/quizzes", quiz("Al lui Dan"));
+    const { body } = await ana.send("GET", "/api/me/data");
+    expect(body).toMatchObject({ account: { email, signInWith: [{ way: "password" }] }, quizzes: [{ public: false, quiz: { title: { ro: "Al Anei" } } }] });
+    expect(body.signedIn).toHaveLength(1);
+    expect(JSON.stringify(body)).not.toMatch(new RegExp(`${other}|lui Dan|token|hash|"password":`));
+    for (const [method, path] of [["GET", "data"], ["POST", "name"]] as const) expect((await new Person().send(method, `/api/me/${path}`, method === "POST" ? { lang: "ro" } : undefined)).status).toBe(401);
+  });
+
+  test("is deleted only with its password, and takes its quizzes and sign-ins with it", async () => {
+    const email = at("pleaca");
+    const person = await Person.signedUp("pleaca", email);
+    const elsewhere = new Person();
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    const { id } = (await person.send("POST", "/api/quizzes", quiz("Pleacă"))).body;
+    for (const body of [{}, { password: "" }, { password: "alta-parola" }]) expect(await person.send("POST", "/api/auth/delete-user", body)).toMatchObject({ status: 400, body: { code: "INVALID_PASSWORD" } });
+    expect((await person.send("GET", `/api/quizzes/${id}`)).status).toBe(200);
+
+    const again = new Person(); // the site allows three tries in ten seconds from one address
+    await again.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    expect((await again.send("POST", "/api/auth/delete-user", { password: PASSWORD })).status).toBe(200);
+    for (const p of [person, elsewhere, again]) expect((await p.send("GET", "/api/me")).body).toBeNull();
+    expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD })).status).toBe(401);
+    const back = await Person.signedUp("pleaca", email); // a new account, and an empty one
+    expect((await back.send("GET", "/api/quizzes?mine")).body).toEqual([]);
+    expect((await back.send("GET", `/api/quizzes/${id}`)).status).toBe(404);
+  });
+});
+
+describe("the database", () => {
+  let db: Database;
+  /** The part of D1 that is used here, over a real SQLite with the site's own tables. */
+  const d1 = () => ({
+    prepare: (sql: string) => {
+      const bound = (values: any[]) => ({ bind: (...v: any[]) => bound(v), all: () => ({ results: db.query(sql).all(...values) }) });
+      return bound([]);
+    },
+    batch: async (all: { all: () => unknown }[]) => all.map((s) => s.all()),
+  }) as unknown as D1Database;
+  const tables = () => db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
+  /** A row with only what its table must have, and these. */
+  const add = (table: string, values: Record<string, string | number>) => {
+    const row: Record<string, string | number> = { ...values };
+    for (const c of db.query<{ name: string; type: string; notnull: number; dflt_value: unknown }, []>(`PRAGMA table_info("${table}")`).all())
+      if (c.notnull && c.dflt_value === null && !(c.name in row)) row[c.name] = /int/i.test(c.type) ? 0 : `${table}-${crypto.randomUUID()}`;
+    const names = Object.keys(row);
+    db.query(`INSERT INTO "${table}" (${names.map((n) => `"${n}"`).join()}) VALUES (${names.map(() => "?").join()})`).run(...Object.values(row));
+  };
+
+  beforeAll(async () => {
+    db = new Database(":memory:");
+    db.run("PRAGMA foreign_keys = ON"); // as D1 always has it
+    for (const file of readdirSync("migrations").sort()) db.exec(await Bun.file(`migrations/${file}`).text());
+  });
+
+  test("keeps no trace of a deleted person, in any table", async () => {
+    for (const who of ["gone", "stays"]) {
+      add("user", { id: who, email: `${who}@example.com` });
+      add("oauthClient", { clientId: `app-of-${who}`, userId: who });
+      // Every table with a column that points to a person gets a row: a new one that forgets to let go is caught here.
+      for (const table of tables()) {
+        const points = db.query<{ table: string; from: string }, []>(`PRAGMA foreign_key_list("${table}")`).all();
+        const toUser = points.find((p) => p.table === "user");
+        if (toUser && table !== "oauthClient") add(table, { [toUser.from]: who, ...(table === "quiz" && { data: "{}" }), ...(points.some((p) => p.from === "clientId") && { clientId: `app-of-${who}` }) });
+      }
+    }
+    const traces = (who: string) => tables().filter((table) => JSON.stringify(db.query(`SELECT * FROM "${table}"`).all()).includes(who));
+    expect(traces("gone")).toEqual(traces("stays"));
+    expect(traces("gone").length).toBeGreaterThanOrEqual(7);
+    expect((await everythingAbout(d1(), { id: "gone" } as never)).assistants).toHaveLength(1);
+    const rows = () => traces("stays").map((table) => [table, db.query<{ n: number }, []>(`SELECT count(*) AS n FROM "${table}"`).get()!.n] as const);
+    const before = rows();
+    db.run("DELETE FROM user WHERE id = 'gone'");
+    expect(traces("gone")).toEqual([]);
+    expect(rows()).toEqual(before.map(([table, n]) => [table, n - 1])); // the rows themselves, not only the name on them
+    expect(traces("stays").length).toBeGreaterThanOrEqual(7);
+  });
+
+  test("forgets addresses after an hour, and whatever has run out", async () => {
+    const now = Date.now();
+    const when = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+    add("rateLimit", { key: "203.0.113.7|/sign-in/email", lastRequest: now - 3_700_000 });
+    add("rateLimit", { key: "203.0.113.8|/sign-in/email", lastRequest: now - 60_000 });
+    for (const [id, expiresAt] of [["old", when(-1)], ["new", when(1)]] as const) {
+      add("verification", { id, expiresAt });
+      add("oauthClientAssertion", { id, expiresAt });
+      add("session", { id: `s-${id}`, userId: "stays", expiresAt });
+    }
+    await forget(d1(), now);
+    const ids = (table: string) => db.query<{ id: string }, []>(`SELECT id FROM "${table}"`).all().map((r) => r.id);
+    expect(db.query("SELECT key FROM rateLimit").all()).toEqual([{ key: "203.0.113.8|/sign-in/email" }]);
+    expect([ids("verification"), ids("oauthClientAssertion")]).toEqual([["new"], ["new"]]);
+    expect(ids("session")).toContain("s-new");
+    expect(ids("session")).not.toContain("s-old");
+  });
+});

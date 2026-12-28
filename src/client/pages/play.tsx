@@ -82,6 +82,7 @@ function NameForm({ title, game }: { title: Text; game: Live }) {
         <button type="button" class="btn quiet" disabled={!live} onClick={another}><Icon name="dice" />{t.otherName}</button>
         <button type="submit" class="btn emerald big" disabled={!live || !game.name}>{t.letsGo}</button>
         <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
+        <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>
     </main>
   );
