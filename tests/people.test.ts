@@ -163,10 +163,12 @@ describe("the database", () => {
     expect(alarms).toEqual([expect.any(Number)]);
     expect(Math.abs(alarms[0]! - Date.now() - 3_600_000)).toBeLessThan(5000);
     add("rateLimit", { key: "203.0.113.9|/sign-in/email", lastRequest: Date.now() - 3_700_000 });
-    await clock(d1()).alarm();
-    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
     const said = console.error;
     console.error = () => {};
+    // The same clock brings the ready quizzes in, after the clean-up: when that fails, here for want of its table, the clean-up is done.
+    const noShelf = { ...d1(), prepare: (sql: string) => { if (sql.includes("ready_part")) throw new Error("no shelf"); return (d1() as any).prepare(sql); } };
+    await clock(noShelf).alarm();
+    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
     await clock({ prepare: () => ({ bind: () => null }), batch: () => Promise.reject(new Error("no database")) }).alarm();
     console.error = said;
     expect(alarms).toHaveLength(3);

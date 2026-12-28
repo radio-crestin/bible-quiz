@@ -17,7 +17,7 @@ If it asks why each tool is marked as it is:
 
 | Tool | Changes something? | Can destroy something? | Reaches outside the site? |
 |---|---|---|---|
-| `list_quizzes`, `get_quiz` | No, they only read | No | No |
+| `list_quizzes`, `get_quiz`, `search_questions`, `list_question_tags` | No, they only read | No | No |
 | `create_quiz`, `add_slides` | Yes, they save a new quiz or new slides | No, what was there stays | No, only the person's own quizzes |
 | `update_quiz` | Yes | Yes, it replaces the whole quiz | No, only the person's own quizzes |
 | `delete_quiz` | Yes | Yes, the quiz can't be brought back | No, only the person's own quizzes |
@@ -30,7 +30,7 @@ At [claude.ai/directory/manage](https://claude.ai/directory/manage): **Submit ne
 | Server address | `https://concurs.versete-biblice.ro/mcp` |
 | Name | Bible Quiz |
 | One line | Make live Bible quizzes in Romanian and English, then play them with a whole room. |
-| Description | Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone. Say the theme, who it is for and how many questions you want. Claude writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.versete-biblice.ro, where you press Start. It can also find the public quizzes, read your own, add questions, change a quiz and delete one. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or password. |
+| Description | Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone. Say the theme, who it is for and how many questions you want. Claude writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.versete-biblice.ro, where you press Start. It looks first through the thousands of questions of the public quizzes, and writes what is missing. It can also find the public quizzes, read your own, add questions, change a quiz and delete one. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or password. |
 | Categories | Education (and Entertainment or Games, if there is one) |
 | Documentation | `https://concurs.versete-biblice.ro/assistants` |
 | Privacy policy | `https://concurs.versete-biblice.ro/privacy` |

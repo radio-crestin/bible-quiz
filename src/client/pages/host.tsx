@@ -7,6 +7,7 @@ import { Avatar, Window } from "../art";
 import { played } from "../install";
 import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
+import { Find } from "../find";
 import { back, go, useHold } from "../route";
 import { useStore } from "../store";
 import { music } from "../music";
@@ -116,15 +117,14 @@ export function Host({ code }: { code: string }) {
 export const isNext = (e: KeyboardEvent) =>
   !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
 
-/** Another quiz for the same people: their own ones first, then everyone's. */
+/** Another quiz for the same people: their own ones first, then the public ones. */
 function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
-  const [list, setList] = useState<QuizCard[] | null>(null);
+  const [mine, setMine] = useState<QuizCard[]>([]);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async () => {
     if (me.value === undefined) await loadMe();
-    const [mine, all] = await Promise.all([me.value ? quizzes.list("mine") : [], quizzes.list("public")]);
-    setList([...mine.filter((q) => !all.some((other) => other.id === q.id)), ...all]);
+    if (me.value) setMine((await quizzes.mine()).filter((q) => !q.public));
   };
   useEffect(() => void load().catch((e) => setFailed(wordsOf(e))), []);
   const choose = async (id: string) => {
@@ -132,18 +132,20 @@ function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
     setFailed("");
     await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
   };
+  const rows = (some: QuizCard[]) => (
+    <ul class="pick-list">
+      {some.map((q) => (
+        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
+      ))}
+    </ul>
+  );
   return (
     <Dialog onClose={onClose} label={t.pickAnother}>
       <h2>{t.pickAnother}</h2>
       <p>{t.pickAnotherHint}</p>
       {failed && <p class="error" role="alert">{failed}</p>}
-      {!list ? !failed && <Loading /> : (
-        <ul class="pick-list">
-          {list.map((q) => (
-            <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
-          ))}
-        </ul>
-      )}
+      {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
+      <Find>{rows}</Find>
     </Dialog>
   );
 }

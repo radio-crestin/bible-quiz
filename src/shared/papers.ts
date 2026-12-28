@@ -82,7 +82,7 @@ const terms: Paper = {
 const out = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 const assistants: Paper = {
   title: ["Fă concursuri cu ChatGPT sau Claude", "Make quizzes with ChatGPT or Claude"],
-  lead: ["Spune-i asistentului tema, iar concursul apare la „Concursurile mele”.", "Tell the assistant the theme, and the quiz appears under “My quizzes”."],
+  lead: ["Spune-i asistentului tema, iar concursul apare la „Concursurile mele”. Caută întâi printre miile de întrebări de aici și scrie ce lipsește.", "Tell the assistant the theme, and the quiz appears under “My quizzes”. It looks first through the thousands of questions here, and writes what is missing."],
   cards: [
     {
       title: ["În ChatGPT", "In ChatGPT"],

@@ -81,7 +81,22 @@ app.get("/api/me/data", async (c) => {
   return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 
-app.get("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).list(c.req.query("mine") === undefined ? "public" : "mine")));
+app.get("/api/quizzes", async (c) => {
+  const quizzes = await quizzesFor(c);
+  const { mine, search, theme, about, from, count } = c.req.query();
+  if (mine !== undefined) return c.json(await quizzes.mine());
+  return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
+});
+// Everyone who opens the site asks for this, and it is counted from every public quiz. So it is counted once in ten minutes: the free plan
+// lets all the sites of the account read five million rows a day.
+app.get("/api/subjects", async (c) => {
+  const [cache, key] = [await caches.open("subjects"), new URL("/api/subjects", c.req.url).href];
+  const kept = await cache.match(key);
+  if (kept) return new Response(kept.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const subjects = await new Quizzes(c.env.DB, null).subjects();
+  c.executionCtx.waitUntil(cache.put(key, c.json(subjects, 200, { "cache-control": "max-age=600" })));
+  return c.json(subjects, 200, { "cache-control": "no-store" });
+});
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
 // Before a file is imported: the same check as saving it, with nothing saved.
 app.post("/api/quizzes/check", async (c) => {
@@ -94,7 +109,11 @@ app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
   return c.json(await (await quizzesFor(c)).update(c.req.param("id"), version, quiz));
 });
-app.put("/api/quizzes/:id/public", async (c) => c.json(await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true)));
+app.put("/api/quizzes/:id/public", async (c) => {
+  const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
+  await (await caches.open("subjects")).delete(new URL("/api/subjects", c.req.url).href);
+  return c.json(quiz);
+});
 app.delete("/api/quizzes/:id", async (c) => {
   await (await quizzesFor(c)).remove(c.req.param("id"));
   return c.body(null, 204);

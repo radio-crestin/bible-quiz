@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
 import { type Format, Unread, fileOf, readFile, toCsv, toXlsx, zip } from "../src/client/sheets";
 import { quizProblems } from "../src/shared/check";
+import { LIMITS } from "../src/shared/limits";
 import { type Quiz, quizSchema } from "../src/shared/quiz";
 import { sample } from "../src/shared/sample";
 import { COLUMNS } from "../src/shared/table";
@@ -67,7 +68,7 @@ describe("a table that a person wrote", () => {
   const HEAD = "Întrebare;Varianta 1;Varianta 2;Varianta 3;Varianta 4;Varianta 5;Răspuns corect;Secunde;Puncte;Arată întrebarea\n";
 
   test("says what is wrong by the row's own number, and takes the rest", async () => {
-    const { quiz, notes, rows, empty } = await read(`${HEAD}Q2;a;b;;;;2;20;1.000;da\n\n;;;\nQ5;a;b;;;;;;;\nQ6;a;b;c;d;e;1;;;\nQ7;a;b;;;;1;3;;\nQ8;a;b;;;;1;;5001;\nQ9;=1+1;b;;;;1;;;\nQ10;a;b;;;;Ana;;;\nQ11;a;b;;;;1;;;poate\nQ12;${"a".repeat(91)};b;;;;1;;;\n;;;\n`);
+    const { quiz, notes, rows, empty } = await read(`${HEAD}Q2;a;b;;;;2;20;1.000;da\n\n;;;\nQ5;a;b;;;;;;;\nQ6;a;b;c;d;e;1;;;\nQ7;a;b;;;;1;3;;\nQ8;a;b;;;;1;;5001;\nQ9;=1+1;b;;;;1;;;\nQ10;a;b;;;;Ana;;;\nQ11;a;b;;;;1;;;poate\nQ12;${"a".repeat(LIMITS.option + 1)};b;;;;1;;;\n;;;\n`);
     expect(notes).toEqual(["6 options out", "7 seconds out", "8 points out", "9 formula out", "10 correct", "11 show out", "12 long out"]);
     expect(rows).toEqual([2, 5, 10]);
     expect(empty).toBe(2);

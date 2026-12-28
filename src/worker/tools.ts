@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { quizSchema } from "../shared/quiz";
-import { type Fault, type QuizFull, Quizzes, Refused, parseQuiz } from "./quizzes";
+import { CATEGORIES } from "../shared/limits";
+import { LIMITS, info, question, quizSchema } from "../shared/quiz";
+import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
+import type { Text } from "../shared/text";
+import { type Fault, type QuizFull, Quizzes, Refused} from "./quizzes";
 
 /** What ChatGPT, Claude and others can do with quizzes. One list for both ways in: the MCP server, and web MCP in the page. */
 interface Tool<S extends z.ZodObject = z.ZodObject> {
@@ -13,11 +16,25 @@ interface Tool<S extends z.ZodObject = z.ZodObject> {
   destructive?: boolean;
   run(quizzes: Quizzes, input: z.output<S>, origin: string): Promise<unknown>;
 }
-const tool = <S extends z.ZodObject>(t: Tool<S>) => t as unknown as Tool;
+const tool = <S extends z.ZodObject>(t: Tool<S>) => {
+  // The MCP library asks for the input's description on every listing. Made once: it takes half of the 10 ms that the free plan gives a request.
+  const { jsonSchema } = t.input["~standard"];
+  const describe = jsonSchema.input;
+  let made: ReturnType<typeof describe> | undefined;
+  Object.assign(jsonSchema, { input: (options: Parameters<typeof describe>[0]) => (made ??= describe(options)) });
+  return t as unknown as Tool;
+};
 
 const id = z.string().min(1).max(64).describe("The quiz's id, from list_quizzes");
-const quiz = quizSchema.describe(
-  "The whole quiz. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference.",
+const taken = z.strictObject({
+  type: z.literal("public"),
+  id: z.string().min(1).max(64).describe("The question's id, from search_questions"),
+  seconds: question.shape.seconds.unwrap().optional(),
+  points: z.number().int().min(0).max(LIMITS.points).optional(),
+}).describe("A public question, taken as it is: the site puts it in whole, with its options, verse and source");
+const slides = z.array(z.discriminatedUnion("type", [question, info, taken])).max(LIMITS.slides);
+const quiz = quizSchema.extend({ slides }).describe(
+  "The whole quiz. A question that is already there goes in by its id; your own you write whole. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference.",
 );
 const version = z.number().int().describe("The quiz's version, from get_quiz or from the answer to your last change. If the quiz changed since, read it again first");
 
@@ -31,10 +48,15 @@ export const TOOLS: Tool[] = [
   tool({
     name: "list_quizzes",
     title: "List quizzes",
-    description: "Lists Bible quizzes with their ids: the public ones that anyone can play, or the signed-in person's own (mine). It gives titles and how many questions each has, not the questions.",
-    input: z.object({ which: z.enum(["public", "mine"]).default("mine") }),
+    description: "Lists Bible quizzes with their ids: the public ones that anyone can play, or the signed-in person's own (mine). It gives titles and how many questions each has, not the questions. The public ones come 100 at a time; with search, the 100 closest matches.",
+    input: z.object({
+      which: z.enum(["public", "mine"]).default("mine"),
+      search: z.string().max(100).optional().describe("Words to look for in the titles, keywords and questions of the public quizzes, in Romanian or English"),
+      from: z.number().int().min(0).default(0).describe("How many public quizzes to skip, for the next 100"),
+    }),
     readOnly: true,
-    run: async (quizzes, { which }) => (await quizzes.list(which)).map(({ updatedAt: _, ...card }) => card),
+    run: async (quizzes, { which, search, from }) =>
+      (await (search?.trim() ? quizzes.search(search) : which === "mine" ? quizzes.mine() : quizzes.list({ from }))).map(({ updatedAt: _, ...card }) => card),
   }),
   tool({
     name: "get_quiz",
@@ -45,20 +67,50 @@ export const TOOLS: Tool[] = [
     run: (quizzes, input) => quizzes.get(input.id),
   }),
   tool({
+    name: "search_questions",
+    title: "Search the public questions",
+    description: "Searches the questions of all the public quizzes, each only once, with their right answers, verses and tags. Look here before you write questions of your own. Every filter can be used alone or with the others, and a question has to fit them all; with none, it gives all the questions. They come a page at a time: ask again with from set to next. Put one in a quiz as {\"type\": \"public\", \"id\": ...}.",
+    input: z.object({
+      words: z.string().max(100).optional().describe("Words from the question, in Romanian or English, with or without ă â î ș ț: one or two are best. The options are not searched"),
+      tags: z.array(z.string().min(1).max(LIMITS.keyword)).max(5).optional().describe("People, events or topics it is about, by their whole name in Romanian or English, from list_question_tags: David, Vindecările"),
+      bible: z.string().max(60).optional().describe("Where its verse is: a book, a chapter, several, or verses: John, Ioan 3, 1 Samuel 16-18, John 3:16-18. The surest way to see whether a question is there already"),
+      category: z.enum(CATEGORIES).optional().describe("What it asks for"),
+      language: z.enum(["ro", "en"]).optional().describe("Only questions written in this language, searched and given in it alone. Left out: both"),
+      from: z.number().int().min(0).max(20_000).default(0).describe("How many to skip: next, from the answer before"),
+      count: z.number().int().min(1).max(50).default(20),
+    }),
+    readOnly: true,
+    run: (quizzes, input) => quizzes.questions(input),
+  }),
+  tool({
+    name: "list_question_tags",
+    title: "List the questions' tags",
+    description: "Lists the people, events and topics to search the public questions by, in Romanian and English, and their categories. The tags and categories are the site's own.",
+    input: z.object({}),
+    readOnly: true,
+    run: async (quizzes) => {
+      // The ready questions' own, also those with too few for a quiz, and whatever else a public quiz is about.
+      const all = await quizzes.subjects();
+      const of = (theme: string, ...known: Iterable<Text>[]) =>
+        [...new Map([...known.flatMap((k) => [...k]), ...all.flatMap((s) => (s.theme === theme && s.about ? [s.about] : []))].map((tag) => [tag.ro, tag])).values()];
+      return { people: of("people", PEOPLE.values()), events: of("events", Object.values(FEASTS), EVENTS.values()), topics: of("topics", TOPICS.values()), categories: CATEGORIES };
+    },
+  }),
+  tool({
     name: "create_quiz",
     title: "Make a quiz",
     description: "Creates a new private quiz for the signed-in person. The answer has its link. What is unfinished, like a question with no right answer, is saved too, and listed under problems for you to fix.",
     input: z.object({ quiz }),
-    run: async (quizzes, input, origin) => told(await quizzes.create(input.quiz), origin),
+    run: async (quizzes, input, origin) => told(await quizzes.create(await quizzes.whole(input.quiz)), origin),
   }),
   tool({
     name: "add_slides",
     title: "Add slides to a quiz",
     description: "Adds new slides to the end of one of the person's quizzes. The slides already there stay as they are.",
-    input: z.object({ id, version, slides: quizSchema.shape.slides }),
+    input: z.object({ id, version, slides }),
     run: async (quizzes, input, origin) => {
       const { quiz } = await quizzes.get(input.id);
-      return told(await quizzes.update(input.id, input.version, parseQuiz({ ...quiz, slides: [...quiz.slides, ...input.slides] })), origin);
+      return told(await quizzes.update(input.id, input.version, await quizzes.whole({ ...quiz, slides: [...quiz.slides, ...input.slides] })), origin);
     },
   }),
   tool({
@@ -67,7 +119,7 @@ export const TOOLS: Tool[] = [
     description: "Changes one of the person's quizzes by replacing all of it: read it with get_quiz first, and send back the whole quiz with the change made. What is left out is lost.",
     input: z.object({ id, version, quiz }),
     destructive: true,
-    run: async (quizzes, input, origin) => told(await quizzes.update(input.id, input.version, input.quiz), origin),
+    run: async (quizzes, input, origin) => told(await quizzes.update(input.id, input.version, await quizzes.whole(input.quiz)), origin),
   }),
   tool({
     name: "delete_quiz",
@@ -87,6 +139,7 @@ export const GUIDE = `Bible Quiz is a live game: people see each question on a b
 A quiz is a list of slides. Write every text in Romanian (ro) and in English (en), each as a native speaker says it.
 Keep questions under 95 characters and options under 28: they are read from far away. Longer ones are accepted, but hard to read. Give 2 to 4 options of the same kind, with the right one in a different place each time.
 Check every answer against its Bible verse and give the verse as the reference. Leave out what depends on one translation or one church's teaching.
+Thousands of checked questions are here already: look with search_questions first, and put the fitting ones in by their id. Write your own for what is missing, or when the person asks for them.
 Easy questions first. 1000 points is usual; a hard question can have 2000 or 3000.
 After a quiz is saved, fix the problems in the answer, if there are any, and give the person its link: they start the game there.`;
 

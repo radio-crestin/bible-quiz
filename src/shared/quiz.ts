@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORMAT, LIMITS, POINTS_ONCE, USUAL_POINTS } from "./limits";
+import { CATEGORIES, FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
 
@@ -12,9 +12,12 @@ const text = (max: number) =>
     z.strictObject({ ro: line(max).default(""), en: line(max).default("") }),
   );
 const none = { ro: "", en: "" };
+const link = z.union([z.url({ protocol: /^https?$/ }), z.literal("")]);
+const source = z.strictObject({ name: line(120), url: link.default(""), license: z.strictObject({ name: line(60), url: link.default("") }).optional() });
 
-const question = z.strictObject({
+export const question = z.strictObject({
   type: z.literal("question"),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The same question in every quiz that has it. Keep it as it is; leave it out of a new question"),
   text: text(LIMITS.question).describe("The question, in Romanian (ro) and English (en)"),
   showText: z
     .boolean()
@@ -31,9 +34,12 @@ const question = z.strictObject({
     .default(USUAL_POINTS)
     .describe(`The most a right answer can earn, from 0 (none) to ${LIMITS.points}; faster answers earn more of it. ${USUAL_POINTS} is the usual, 2000 or 3000 suit a hard question. The words are from older files: normal is ${USUAL_POINTS}, double 2000, none 0`),
   reference: text(LIMITS.title).default(none).describe("The Bible verse of the answer, shown after the question closes"),
+  category: z.enum(CATEGORIES).optional().describe("What it asks for"),
+  tags: z.array(text(LIMITS.keyword)).max(LIMITS.tags).optional().describe("The people, events and topics it is about, such as David or Healings"),
+  source: source.optional().describe("Where this question comes from, when that is not where the whole quiz does. Keep it: its licence asks for it"),
 });
 
-const info = z.strictObject({
+export const info = z.strictObject({
   type: z.literal("info"),
   text: text(LIMITS.question).describe("The slide's title"),
   body: text(LIMITS.body).default(none),
@@ -43,10 +49,10 @@ export const quizSchema = z.strictObject({
   format: z.literal(FORMAT).default(FORMAT),
   title: text(LIMITS.title),
   description: text(LIMITS.question).default(none),
-  source: z
-    .strictObject({ name: line(120), url: z.union([z.url({ protocol: /^https?$/ }), z.literal("")]).default("") })
-    .optional()
-    .describe("Where the questions come from"),
+  theme: z.enum(THEMES).optional().describe("What the quiz is about: a book of the Bible, a person, an event, or a topic"),
+  about: text(LIMITS.keyword).optional().describe("Which one of its theme: the book, the person, the event or the topic, such as Genesis or David"),
+  keywords: z.array(text(LIMITS.keyword)).max(LIMITS.keywords).optional().describe("A few words people would search for to find this quiz"),
+  source: source.optional().describe("Where the questions come from"),
   autoAdvance: z
     .boolean()
     .default(true)
