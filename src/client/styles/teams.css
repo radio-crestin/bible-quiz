@@ -1,3 +1,4 @@
+.team-tag, .team-list strong, .team-list li > b, .lobby-teams li, .team-people li > span:first-child, .asks strong, .team-choice button { font-family: var(--loud); }
 /* Teams: a colour each, none of them an answer's. --on: the words over it. */
 .team-0 { --c: #b89cff; } .team-1 { --c: #ff9ccb; } .team-2 { --c: #45d6d4; } .team-3 { --c: #fff; }
 .team-4 { --c: #ffb08f; } .team-5 { --c: #b9d6ff; } .team-6 { --c: #e0d2ba; } .team-7 { --c: #b4ecc8; } .team-none { --c: #ffffff52; } [class*="team-"] { --on: var(--ink); }
