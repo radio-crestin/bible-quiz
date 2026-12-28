@@ -1,6 +1,6 @@
 {
   "name": "bible-quiz",
-  "owner": { "name": "Bible Quiz" },
-  "description": "Make live Bible quizzes with Claude",
+  "owner": { "name": "Radio Creștin" },
+  "description": "Make live Bible quizzes by asking for them",
   "plugins": [{ "name": "bible-quiz", "source": "./plugin", "description": "Make, read and change live Bible quizzes in Romanian and English" }]
 }

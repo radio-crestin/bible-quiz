@@ -8,7 +8,7 @@ const made = new Map<string, ReturnType<typeof create>>();
 /** Google sign-in is there once the site has its two keys. */
 export const hasGoogle = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
-/** Accounts: email and password or Google, and the OAuth sign-in Claude uses for MCP. Set up once: it is most of a request's work. */
+/** Accounts: email and password or Google, and the OAuth sign-in that assistants use for MCP. Set up once: it is most of a request's work. */
 export function authFor(env: Env, origin: string) {
   let auth = made.get(origin);
   if (!auth) made.set(origin, (auth = create(env, origin)));
@@ -87,6 +87,8 @@ function create(env: Env, origin: string) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
+        // An assistant works on quizzes and stays connected. It has no way to ask who the person is: no name, no email.
+        scopes: ["offline_access"],
       }),
     ],
   });

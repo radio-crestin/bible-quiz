@@ -10,7 +10,7 @@ import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
 import { Panel } from "./pages/panel";
-import { Privacy } from "./pages/privacy";
+import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
 import { BigScreen } from "./pages/screen";
 import { path } from "./route";
@@ -27,7 +27,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] 
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
   [/^\/login$/, () => <Login />, "stage"],
-  [/^\/privacy$/, () => <Privacy />, "stage"],
+  [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "stage"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/panel$/, () => <Panel />, "desk"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],

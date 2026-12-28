@@ -25,7 +25,11 @@
   "vars": {
     // Whoever puts the site online: the privacy page names them, and where to write to them.
     "CONTROLLER": "Radio Creștin",
-    "CONTACT": "contact@radiocrestin.ro"
+    "CONTACT": "contact@radiocrestin.ro",
+    // Shown at /.well-known/, for the directories that list the site: these prove that its address is ours, and are no secret.
+    // ChatGPT's page gives the first one when the plugin is sent in. The second is the open half of the key that publishes server.json.
+    "OPENAI_CHALLENGE": "",
+    "MCP_REGISTRY_PROOF": "v=MCPv1; k=ed25519; p=TP8WSvGp8dT9ysl6I0y2duFxED3tiqbhqyiN6rcvTWQ="
   },
   // Errors only: a line for each visit would hold the visitor's address.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }

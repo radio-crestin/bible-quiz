@@ -11,7 +11,7 @@ const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 4
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
   readonly status: (typeof STATUS)[Fault];
-  /** `detail` says what is wrong in English, for Claude; `at` says where, for the panel's own words. */
+  /** `detail` says what is wrong in English, for an assistant; `at` says where, for the panel's own words. */
   constructor(readonly fault: Fault, readonly detail?: string, readonly at?: { path: (string | number)[]; code: string }) {
     super(detail ? `${fault}: ${detail}` : fault);
     this.status = STATUS[fault];

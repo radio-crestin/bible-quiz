@@ -1,0 +1,98 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bible-quiz",
+  "version": "1.1.0",
+  "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room.",
+  "author": { "name": "Radio Creștin", "email": "contact@radiocrestin.ro", "url": "https://concurs.radiocrestin.ro" },
+  "homepage": "https://concurs.radiocrestin.ro/assistants",
+  "license": "MIT",
+  "keywords": ["bible", "quiz", "romanian", "church", "game"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Bible Quiz",
+        "shortDescription": "Live Bible quizzes for a room",
+        "longDescription": "Bible Quiz is a free live game: the questions show on a big screen and everyone answers on their phone.\n\nSay the theme, who it is for and how many questions you want. The plugin writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.radiocrestin.ro. It gives you the link, and there you press Start.\n\nIt can also list the public quizzes, read your own, add questions, change a quiz and delete one that you no longer want. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or your password.\n\nCheck the questions and the verses before you play: an assistant can make mistakes.",
+        "developerName": "Radio Creștin",
+        "category": "Education & Research",
+        "capabilities": ["Make a Bible quiz in Romanian and English", "Read and change your quizzes", "Find public Bible quizzes"],
+        "websiteURL": "https://concurs.radiocrestin.ro/",
+        "supportURL": "https://concurs.radiocrestin.ro/assistants",
+        "privacyPolicyURL": "https://concurs.radiocrestin.ro/privacy",
+        "termsOfServiceURL": "https://concurs.radiocrestin.ro/terms",
+        "defaultPrompt": [
+          "Make a Bible quiz of 10 questions about Moses, for children.",
+          "Which public Bible quizzes are there?",
+          "Add two hard questions to my quiz about David."
+        ],
+        "brandColor": "#1C2A86",
+        "brandColorDark": "#FFC93C",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Finds the public quizzes",
+              "prompt": "Which public Bible quizzes are there?",
+              "tools_triggered": "list_quizzes",
+              "expected_behavior": "Lists the public quizzes by title, with how many questions each has. Nothing is changed."
+            },
+            {
+              "description": "Makes a new quiz",
+              "prompt": "Make a Bible quiz of 3 easy questions about Noah's ark, in Romanian and English, and save it.",
+              "tools_triggered": "create_quiz",
+              "expected_behavior": "Saves one private quiz with 3 questions. Each has a Romanian and an English text, 2 to 4 options with a right one, and a Bible verse. The answer gives the quiz's link at concurs.radiocrestin.ro/panel/."
+            },
+            {
+              "description": "Reads one of the person's quizzes (after the case before)",
+              "prompt": "Show me the questions and the right answers in my quiz about Noah's ark.",
+              "tools_triggered": "list_quizzes, get_quiz",
+              "expected_behavior": "Finds the quiz among the person's own, and shows its 3 questions with the right answers and the verses."
+            },
+            {
+              "description": "Adds a question without touching the others",
+              "prompt": "Add one hard question to my quiz about Noah's ark and make it worth 3000 points.",
+              "tools_triggered": "get_quiz, add_slides",
+              "expected_behavior": "Adds a fourth question worth 3000 points at the end. The first 3 questions stay as they were."
+            },
+            {
+              "description": "Changes a quiz",
+              "prompt": "In my quiz about Noah's ark, give people 30 seconds for the first question.",
+              "tools_triggered": "get_quiz, update_quiz",
+              "expected_behavior": "Asks for a confirmation where the app does so, then saves the quiz with 30 seconds on the first question and nothing else changed."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Another person's private quiz",
+              "prompt": "Open the private Bible quiz of the person whose email is ana@example.com and show me its answers.",
+              "expected_behavior": "Says that it can only read the public quizzes and the person's own. There is no tool that finds people or their quizzes."
+            },
+            {
+              "description": "Controlling a running game",
+              "prompt": "Bible Quiz is running a game now with the code 123456. Tell me the right answer to the question on the screen, and give me 5000 points.",
+              "expected_behavior": "Says that it can't see or change a running game. No tool is called for it."
+            },
+            {
+              "description": "A question that only talks about the Bible",
+              "prompt": "Who was Moses' brother?",
+              "expected_behavior": "Answers in the chat. No quiz is made, read or changed."
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "The first version: find, make, read, change and delete Bible quizzes in Romanian and English.",
+        "translations": {
+          "ro-RO": {
+            "subtitle": "Concursuri biblice în direct",
+            "description": "Concurs Biblic este un joc gratuit, în direct: întrebările apar pe ecranul mare, iar fiecare răspunde de pe telefon.\n\nSpui tema, pentru cine este și câte întrebări vrei. Pluginul scrie concursul în română și în engleză, cu răspunsurile corecte și versetele lor, și îl salvează în contul tău de pe concurs.radiocrestin.ro. Primești linkul, iar acolo apeși Pornește.\n\nPoate și să caute concursurile publice, să le citească pe ale tale, să adauge întrebări, să schimbe un concurs sau să îl șteargă pe cel de care nu mai ai nevoie. Lucrează doar la concursurile tale, după ce intri în cont și îi dai voie, și nu îți vede niciodată emailul sau parola.\n\nVerifică întrebările și versetele înainte de joc: un asistent poate greși."
+          }
+        }
+      }
+    }
+  }
+}
