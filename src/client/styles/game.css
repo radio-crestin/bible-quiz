@@ -14,7 +14,7 @@
 .play { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); transition: background .3s; }
 .play.good { background: radial-gradient(100% 80% at 50% 20%, #25b56b, #0b5c34); } .play.bad { background: radial-gradient(100% 80% at 50% 20%, #c93350, #5d0f27); }
 .play-top { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
-.play-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
+.play-name { flex: 1; min-width: 0; max-height: 2.2em; overflow: hidden; line-height: 1.08; font-size: 1.1rem; text-wrap: balance; } @media (max-width: 480px) { .play-name { font-size: .95rem; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2.1rem; } .play-mid > p { font-size: 1.15rem; max-width: 26em; }
 .play-mid .card { width: min(460px, 100%); } .body { white-space: pre-line; margin-top: 8px; }

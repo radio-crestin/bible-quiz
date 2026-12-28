@@ -33,7 +33,7 @@ export function Panel() {
   if (who === undefined) return <><TopBar account={false} /><Loading /></>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);
-  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => setNaming(false)} /></>;
+  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} /></>;
 
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
@@ -54,12 +54,10 @@ export function Panel() {
   const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (me.set(null), go("/")));
   return (
     <div class="panel">
-      <TopBar account={false}>
-        <button type="button" class="btn small quiet" onClick={() => act(leave)}>{t.signOut}</button>
-      </TopBar>
+      <TopBar account={false} />
       <main>
         <div class="home-head">
-          <div><h1>{t.panel}</h1><p>{who.name}</p></div>
+          <div><h1>{t.panel}</h1><p class="who">{who.name}<button type="button" class="link" onClick={() => act(leave)}>{t.signOut}</button></p></div>
           <div class="row">
             <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
             <button type="button" class="btn emerald" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>

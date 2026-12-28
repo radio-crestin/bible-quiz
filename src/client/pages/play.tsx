@@ -54,7 +54,7 @@ export function Play({ code }: { code: string }) {
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
         {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
-        <LanguageButton /><SoundButton />
+        {(!inside || view.phase === "lobby") && <LanguageButton />}<SoundButton />
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
