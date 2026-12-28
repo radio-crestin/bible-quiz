@@ -82,7 +82,7 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
 /**
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
- * `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `team`: beside their name.
+ * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `team`: beside their name.
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; team?: ComponentChildren }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
@@ -153,7 +153,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
         ) : (
           <div key="sheet" class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
