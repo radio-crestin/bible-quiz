@@ -93,9 +93,9 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
     return (
       <Dialog label={t.importTitle} onClose={onClose}>
         <Found of={ready} />
-        {replaces && <p><b>{t.importReplaces}</b></p>}
-        <p class="error" role="alert">{failed}</p>
         <div class="row end dialog-end">
+          {replaces && <p><b>{t.importReplaces}</b></p>}
+          <p class="error" role="alert">{failed}</p>
           <button type="button" class="btn quiet" disabled={busy} onClick={() => (setReady(null), setFailed(""))}>{t.otherFile}</button>
           <button type="button" class={`btn ${replaces ? "ruby" : "emerald"}`} disabled={busy || !ready.quiz.slides.length} onClick={bring}><Icon name="upload" />{replaces ? t.replace : t.import}</button>
         </div>

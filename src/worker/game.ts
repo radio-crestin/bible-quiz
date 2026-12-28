@@ -296,10 +296,10 @@ export class Game {
     return [...this.players.values()].sort((a, b) => a.rank - b.rank);
   }
 
-  /** Same score, same rank order as before: nobody jumps without earning it. */
+  /** The same points, the same place; the next one down counts everyone ahead: 1, 2, 2, 4. */
   private rank() {
-    const order = [...this.players.values()].sort((a, b) => b.score - a.score || a.rank - b.rank);
-    order.forEach((p, i) => (p.rank = i + 1));
+    const order = [...this.players.values()].sort((a, b) => b.score - a.score);
+    order.forEach((p, i) => (p.rank = i && order[i - 1]!.score === p.score ? order[i - 1]!.rank : i + 1));
     return order;
   }
 }

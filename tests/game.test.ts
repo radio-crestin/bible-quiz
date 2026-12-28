@@ -59,6 +59,19 @@ describe("points", () => {
     expect(game.view("screen", 0, all).top!.map((p) => p.name)).toEqual(["Eva", "Dan", "Ana"]);
   });
 
+  test("the same points give the same place, and whoever comes next counts everyone ahead", () => {
+    const game = start([ask(), ask()], ["Ana", "Dan", "Eva", "Ion", "Ruth"]);
+    const at = opened(game);
+    for (const [name, ms] of [["Ruth", 1000], ["Dan", 3000], ["Eva", 3000]] as const) game.answer(name, 0, [0], at + ms);
+    game.next("open", 0, at + 9000);
+    const places = () => Object.fromEntries(["Ana", "Dan", "Eva", "Ion", "Ruth"].map((n) => [n, game.view("player", at, all, n).me!.rank]));
+    expect(places()).toEqual({ Ruth: 1, Dan: 2, Eva: 2, Ana: 4, Ion: 4 });
+    game.next("reveal", 0, at + 9100);
+    const top = game.view("screen", at + 9200, all).top!;
+    expect(top.map((p) => p.rank)).toEqual([1, 2, 2, 4, 4]);
+    for (const a of top) for (const b of top) expect(Math.sign(a.rank - b.rank)).toBe(Math.sign(b.score - a.score)); // whoever has more is ahead, always
+  });
+
   test("the words of older files mean what they did, and nothing past the limit gets in", () => {
     const read = (points?: unknown) => (quizSchema.parse({ title: "x", slides: [{ ...ask(), points }] }).slides[0] as Question).points;
     expect([undefined, "normal", "double", "none", 0, 750, 5000].map(read)).toEqual([1000, 1000, 2000, 0, 0, 750, 5000]);
@@ -88,7 +101,7 @@ describe("a question", () => {
     expect(ana!.result).toMatchObject({ right: true, answered: true, points: 975, streak: 1 });
     expect(dan!.result).toMatchObject({ right: false, answered: true, points: 0, behind: { name: "Ana", gap: 975 } });
     expect(eva!.result).toMatchObject({ right: false, answered: false, points: 0 });
-    expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 3]);
+    expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 2]);
   });
 
   test("when someone is removed, the others move up, and nobody is behind them any more", () => {

@@ -135,7 +135,11 @@ dialog[open] { animation: pop .35s var(--spring); }
   .hero { padding-bottom: 34px; }
 }
 @media (max-width: 480px) { .top-account { padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } }
-@media (max-width: 350px) { .top { gap: 4px; padding-inline: 10px; } }
+@media (max-width: 350px) {
+  .top { gap: 4px; padding-inline: 10px; } .home { padding-top: 0; }
+  .hero { gap: 14px; padding-top: 0; } .hero-logo .logo { font-size: 2.1rem; } .hero-logo p { font-size: 1rem; margin-top: 4px; } .hero .join { gap: 8px; }
+}
+@media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install ol { gap: 8px; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1.1fr 1fr; padding: 40px 0 60px; } .hero-logo { text-align: left; } .join { justify-self: end; }
 }
