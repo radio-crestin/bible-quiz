@@ -391,6 +391,26 @@ describe("a big screen is an extra", () => {
     }
   });
 
+  test("no leaderboard is lost, nor shown twice, when a big screen opens or closes while the answer shows", () => {
+    for (const [before, after] of [[1, 0], [0, 1]] as const) {
+      const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(2), auto: true, leaderboardEvery: 1 }, 0, "friends");
+      const here = join(game, ["ana", "dan"]);
+      game.screens = before;
+      game.next("lobby", -1, 0);
+      const boards: string[] = [];
+      for (let steps = 0; game.state.phase !== "podium" && steps < 30; steps++) {
+        const { phase, index } = game.state;
+        if (phase === "open") answers(game, { ana: [true, 1000], dan: [false, 3000] });
+        if (phase === "reveal") game.screens = after;
+        const { top, boardNext } = game.view("player", 0, here, "ana");
+        if (top) boards.push(`${phase} ${index}`);
+        if (phase === "reveal" && index === 0) expect(boardNext).toBe(before > 0); // what the phone says comes next, comes
+        game.tick(game.due!);
+      }
+      expect(boards).toEqual([before ? "board 0" : "reveal 0"]);
+    }
+  });
+
   test("whoever opened the game plays too or just hosts it, and may change that until the start alone", () => {
     const game = make("friends");
     join(game, ["ana"]);

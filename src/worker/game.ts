@@ -48,6 +48,7 @@ export interface State extends Played {
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
+  wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
 }
 
@@ -96,9 +97,9 @@ export class Game {
     return this.state.way === "hall";
   }
 
-  /** The leaderboard has a moment of its own, for the host to speak or on a big screen. Else the phones show it with the answer. */
+  /** The leaderboard has a moment of its own, for the host to speak or on a big screen. Else the phones show it with the answer. Settled when the answer comes: a screen that opens or closes meanwhile takes it from nobody. */
   private get boards(): boolean {
-    return this.led || this.screens > 0;
+    return this.led || this.state.wall === true;
   }
 
   /** Before the start: whoever opened the game just hosts it, or plays too. */
@@ -345,6 +346,7 @@ export class Game {
     }
     this.standings();
     this.state.shown = this.state.index;
+    this.state.wall = this.screens > 0;
     this.go("reveal", now);
   }
 
