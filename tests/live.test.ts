@@ -31,6 +31,9 @@ const game = async (person: Person, body: unknown = quiz) => {
   return started.body as { code: string; token: string };
 };
 
+/** Every one of them sees it. The host too, before a press of theirs: the site leaves out one that names a step already past. */
+const together = (phase: Parameters<Seat["phase"]>[0], index: number, ...seats: Seat[]) => Promise.all(seats.map((s) => s.phase(phase, index)));
+
 describe.concurrent("a live game", () => {
   test("stays in step on every screen, from the lobby to the podium", async () => {
     const { code, token } = await game(ana);
@@ -67,18 +70,18 @@ describe.concurrent("a live game", () => {
     expect(screen.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
 
     host.next();
-    await screen.phase("board");
+    await together("board", 0, host, screen);
     expect(screen.view!.top!.map((r) => r.name)[2]).toBe(p2!.name); // the only one without a point
     host.next();
-    await back.phase("info", 1);
+    await together("info", 1, host, back);
     host.next();
-    await Promise.all([screen, back].map((s) => s.phase("ready", 2)));
+    await together("ready", 2, host, screen, back);
     expect(host.view!.slide!.text!.ro).toContain("glas tare");
     host.next();
     await Promise.all([back, p1!, p2!].map((s) => s.phase("open", 2)));
     await Bun.sleep(Math.max(0, back.view!.opensAt - Date.now()) + 20);
     for (const s of [back, p1!, p2!]) s.answer(0);
-    await screen.phase("reveal", 2); // all answered: it closes without waiting for the clock
+    await together("reveal", 2, host, screen); // all answered: it closes without waiting for the clock
     for (const s of [back, p1!, p2!, screen]) expect(s.heard.join("")).not.toContain("glas tare");
     host.next();
     await back.phase("podium");
@@ -276,7 +279,7 @@ describe.concurrent("a live game", () => {
     await Promise.all([host, screen, phone].map((s) => s.phase("lobby")));
     expect(phone.view).toMatchObject({ title: other.title, players: 1, total: 2, questions: 1, me: { name: phone.name, score: 0 } });
     host.next();
-    await phone.phase("info", 0);
+    await together("info", 0, host, phone);
     host.next();
     await screen.phase("ready", 1);
     expect(screen.view!.slide!.text!.en).toBe("Who was Ruth?");
