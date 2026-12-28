@@ -9,7 +9,7 @@ export const FORMULA = "\u0000=";
 /** `n` is the row's number as a spreadsheet shows it. */
 export interface Row { n: number; cells: string[] }
 /** `out`: the row was left out. Else it came in, and there is something to look at. */
-export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which" | "cut" | "auto" | "link"; what: string; out: boolean }
+export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which" | "cut" | "auto" | "icons" | "link"; what: string; out: boolean }
 /** `rows`: the row that each slide came from. `more`: slides past the most a quiz can have. */
 export interface Found { quiz: Quiz; rows: number[]; notes: Note[]; empty: number; more: number }
 
@@ -150,7 +150,9 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
       if (value && on === null) note("auto", value);
       quiz.autoAdvance = on ?? true;
     } else if (about(ICONS)) {
-      if (yes(plain(value))) quiz.icons = true;
+      const on = yes(plain(value));
+      if (value && on === null) note("icons", value);
+      if (on) quiz.icons = true;
     } else if (about(SOURCE)) {
       const link = clean(cells[2]);
       const good = /^https?:\/\/\S+$/.test(link) && URL.canParse(link);

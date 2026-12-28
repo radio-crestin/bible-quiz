@@ -38,7 +38,9 @@
 .rank { flex-direction: column; gap: 0; padding: .5em 1.3em; border-radius: 22px; font-weight: 800; font-size: 1.25rem !important; } .rank small { font-size: .95rem; font-weight: 600; }
 .medal { display: grid; place-items: center; align-content: center; width: 170px; height: 170px; border-radius: 50%; border: 6px solid var(--ink); background: linear-gradient(#fff5, #fff0 55%), #6f7cc4; box-shadow: 0 10px 0 #0005; } .medal strong { font-size: 5rem; line-height: .9; } .medal.m1 { background: linear-gradient(#fff9, #fff0 55%), #f5b400; color: #3a2500; } .medal.m2 { background: linear-gradient(#fff9, #fff0 55%), #b4bfd8; color: var(--ink); } .medal.m3 { background: linear-gradient(#fff7, #fff0 55%), #d58a4c; color: #2b1300; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .play-question .tiles { grid-template-columns: 1fr 1fr; gap: 16px 12px; font-size: 1.1rem; } .play-mid { gap: 8px; } .verdict, .big-icon { width: 64px; height: 64px; font-size: 2rem; }
+  .play-question .tiles { grid-template-columns: 1fr 1fr; gap: 16px 12px; font-size: 1.1rem; } .play-mid { gap: 8px; }
+  .sent { grid-auto-flow: column; grid-auto-columns: minmax(0, 260px); justify-content: center; width: 100%; gap: 10px; font-size: 1.1rem; } .sent .tile { padding: .4em .6em; }
+  .verdict, .big-icon { width: 64px; height: 64px; font-size: 2rem; }
 }
 
 /* The host's screen */

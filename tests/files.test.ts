@@ -90,6 +90,10 @@ describe("a table that a person wrote", () => {
 
   test("what is said above the table is taken, or it says why not", async () => {
     const about = (title: string, auto: string, source: string) => read(`Titlu;${title}\nJocul merge singur;${auto}\nSursa;${source}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+    for (const [said, icons, notes] of [["da", true, []], ["nu", undefined, []], ["", undefined, []], ["poate", undefined, ["1 icons"]]] as const) {
+      const found = await read(`Iconițe pe variante;${said}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+      expect([found.quiz.icons, found.notes]).toEqual([icons, [...notes]]);
+    }
     expect(await about("Noe", "nu", ";https://example.org/a")).toMatchObject({ notes: [], quiz: { title: { ro: "Noe" }, autoAdvance: false, source: { name: "", url: "https://example.org/a" } } });
     for (const name of ["The game moves on by itself", "The game moves by itself"]) expect((await read(`${name};no\n\n${HEAD}Q;a;b;;;;1;;;\n`)).quiz.autoAdvance).toBe(false);
     const { quiz, notes } = await about("a".repeat(200), "poate", "Cartea;www.example.org");
