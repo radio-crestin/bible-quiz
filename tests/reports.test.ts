@@ -347,7 +347,8 @@ describe.concurrent("a player's report, on the site", () => {
     const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
     const id = first(made.quiz).id!;
     const report = (who: Seat, answer: string) => anyone.send("POST", `/api/games/${code}/reports`, { ...who.joined!, question: id, answer });
-    await starter.until((s) => s.view!.names?.length === 2);
+    starter.say({ t: "lead", plays: true }); // a quiz that is read aloud starts with its opener as the host only
+    await starter.until((s) => s.view!.way === "friends" && s.view!.names?.length === 2);
     starter.next();
     await friend.phase("open", 0);
     expect(friend.view!.slide!.id).toBe(id);
