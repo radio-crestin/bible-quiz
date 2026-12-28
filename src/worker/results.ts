@@ -1,5 +1,5 @@
 import { playable } from "../shared/check";
-import type { Quiz, Slide } from "../shared/quiz";
+import { type Slide, quizSchema } from "../shared/quiz";
 import { type OwnResult, type Place, KEPT_DAYS, rulesOf } from "../shared/results";
 
 const HOUR = 3_600_000;
@@ -19,7 +19,7 @@ export class Results {
   async save(quizId: string, slides: Slide[], results: NewResult[], now: number) {
     if (!results.length) return;
     const quiz = await this.db.prepare("SELECT version, data FROM quiz WHERE id = ?").bind(quizId).first<{ version: number; data: string }>();
-    if (!quiz || rulesOf(playable(JSON.parse(quiz.data) as Quiz)) !== rulesOf(slides)) return;
+    if (!quiz || rulesOf(playable(quizSchema.parse(JSON.parse(quiz.data)))) !== rulesOf(slides)) return;
     const put = this.db.prepare(
       `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4, ?5, ?6 FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
        ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > score OR at <= ?8`,

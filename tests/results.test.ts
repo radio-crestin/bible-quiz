@@ -57,6 +57,13 @@ test("only a public quiz has a board", async () => {
   expect(db.query("SELECT * FROM result").all()).toEqual([]);
 });
 
+test("a quiz saved before points were numbers has a board too", async () => {
+  const { db, results } = await tables();
+  db.query("UPDATE quiz SET data = ? WHERE id = 'one'").run(JSON.stringify(quiz()).replace('"points":1000', '"points":"normal"'));
+  await results.save("one", slides(), [won("a", 900)], NOW);
+  expect(await results.top("one", NOW)).toHaveLength(1);
+});
+
 test("nothing says whose a result is", async () => {
   const { db, results } = await tables();
   await results.save("one", slides(), [won("a", 900)], NOW);
