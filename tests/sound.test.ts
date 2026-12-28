@@ -30,7 +30,8 @@ class Context {
 interface Source { buffer: { name: string }; loop: boolean; loopStart: number; loopEnd: number; at: number; from: number; until: number }
 const sources: Source[] = [];
 let slow = 0; // milliseconds that a file takes to come
-globalThis.fetch = (async (file: string) => { if (slow) await new Promise((r) => setTimeout(r, slow)); return { ok: true, arrayBuffer: async () => ({ name: file.replace("./sounds/", "").replace(".mp3", "") }) }; }) as never;
+const real = globalThis.fetch; // every test file shares one: only the sounds are made up here
+globalThis.fetch = (async (file: string, ...how: RequestInit[]) => { if (!String(file).startsWith("./sounds/")) return real(file, ...how); if (slow) await new Promise((r) => setTimeout(r, slow)); return { ok: true, arrayBuffer: async () => ({ name: file.replace("./sounds/", "").replace(".mp3", "") }) }; }) as never;
 let context: Context, touching = false;
 /** As in Safari: it plays by itself only once it was opened during a touch. */
 class Player {
