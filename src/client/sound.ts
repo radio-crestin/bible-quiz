@@ -12,7 +12,7 @@ const watchers = new Set<() => void>();
 
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
 /** Browsers allow sound only after a touch or a key in the same window. */
-function wake() {
+function wake(): Promise<void> {
   if (!audio) {
     audio = new AudioContext();
     out = audio.createGain();
@@ -26,7 +26,7 @@ function wake() {
     hits.connect(out);
     audio.onstatechange = tell;
   }
-  if (audio.state === "suspended") void audio.resume();
+  return audio.state === "suspended" ? audio.resume() : Promise.resolve();
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
@@ -59,7 +59,7 @@ export const sound = {
    */
   wakeOnTouch(then: () => void) {
     const events = ["pointerdown", "click", "keydown"]; // Safari counts the click
-    const touched = () => (wake(), then());
+    const touched = () => (void wake(), then());
     for (const event of events) addEventListener(event, touched, { capture: true });
     return () => events.forEach((event) => removeEventListener(event, touched, { capture: true }));
   },

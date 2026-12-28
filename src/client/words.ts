@@ -1,11 +1,13 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { LOOK } from "./words-look";
 import { ONLINE } from "./words-online";
 import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
+  ...LOOK,
   ...ONLINE,
   ...TEAMS,
   tagline: ["Jocul biblic în direct: în sală, cu prietenii sau online", "The live Bible game: in one room, with friends or online"],

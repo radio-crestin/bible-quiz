@@ -1,5 +1,4 @@
-import { Fragment } from "preact";
-import { useId, useMemo } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { store, useStore } from "./store";
 import { t } from "./words";
 
@@ -29,10 +28,10 @@ export const Shape = ({ name }: { name: ShapeName }) => (
 
 /** The four answers, always in this order: a colour each, and an icon where the quiz asks for them. */
 export const TILES = [
-  { name: "ruby", symbol: "flame" },
-  { name: "sapphire", symbol: "fish" },
-  { name: "amber", symbol: "star" },
-  { name: "emerald", symbol: "leaf" },
+  { name: "red", symbol: "flame" },
+  { name: "blue", symbol: "fish" },
+  { name: "yellow", symbol: "star" },
+  { name: "green", symbol: "leaf" },
 ] as const satisfies { name: string; symbol: ShapeName }[];
 
 /** Whether the open quiz wants an icon on each option. No quiz does by itself. */
@@ -60,63 +59,12 @@ export function Avatar({ id }: { id: string }) {
   return <span class="avatar" style={{ "--c": GLASS[n % 7] }}><Shape name={NAMES[n % NAMES.length]!} /></span>;
 }
 
-/** The ready quizzes' own signs; any other quiz gets one by chance, always the same. */
-const EMBLEMS: Record<string, ShapeName> = {
-  "easy-start": "sun", beginnings: "leaf", patriarchs: "star", exodus: "flame", "judges-ruth": "heart", "david-solomon": "crown", prophets: "dove",
-  christmas: "star", "miracles-parables": "fish", easter: "cross", "acts-paul": "anchor", books: "book",
-};
-
-const polar = (cx: number, cy: number, r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
-
-/** A stained-glass window, made from the seed alone: a quiz's cover. `wide` fills a card instead of an arch. */
-export function Window({ seed, wide = false }: { seed: string; wide?: boolean }) {
-  const clip = useId();
-  const [w, h, cx, cy] = wide ? [160, 100, 80, 52] : [100, 130, 50, 62];
-  const frame = wide ? "M0 0h160v100H0z" : "M5 126V50a45 45 0 0 1 90 0v76z";
-  const { panes, emblem } = useMemo(() => {
-    const roll = dice(seed);
-    const colors = [...GLASS].map((c) => [roll(), c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
-    const main = colors.slice(0, 4);
-    const count = 10 + Math.floor(roll() * 3) * 2;
-    const turn = roll() * Math.PI;
-    const angles = Array.from({ length: count }, (_, i) => turn + ((i + (roll() - 0.5) * 0.35) / count) * Math.PI * 2);
-    const middle = angles.map(() => 40 + roll() * 9);
-    const panes: { d: string; fill: string; light: number }[] = [];
-    for (let i = 0; i < count; i++) {
-      const [a, b] = [angles[i]!, angles[(i + 1) % count]! + (i + 1 === count ? Math.PI * 2 : 0)];
-      const half = (a + b) / 2;
-      const [m, n] = [middle[i]!, middle[(i + 1) % count]!];
-      const at = (r: number, angle: number) => polar(cx, cy, r, angle).map((v) => v.toFixed(1)).join(" ");
-      panes.push({ d: `M${at(20, a)}L${at(m, a)}L${at((m + n) / 2 + 5, half)}L${at(n, b)}L${at(20, b)}z`, fill: main[i % 2]!, light: 0.85 + roll() * 0.3 });
-      const outer = [`M${at(m, a)}L${at(170, a)}L${at(170, half)}L${at((m + n) / 2 + 5, half)}z`, `M${at(n, b)}L${at(170, b)}L${at(170, half)}L${at((m + n) / 2 + 5, half)}z`];
-      outer.forEach((d, j) => panes.push({ d, fill: main[2 + ((i + j) % 2)]!, light: 0.8 + roll() * 0.35 }));
-    }
-    return { panes, emblem: EMBLEMS[seed] ?? NAMES[Math.floor(roll() * NAMES.length)]! };
-  }, [seed, cx, cy]);
-  return (
-    <svg class="window" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <clipPath id={clip}><path d={frame} /></clipPath>
-        <radialGradient id={`${clip}-l`} cx="50%" cy="45%" r="75%">
-          <stop offset="0" stop-color="#fff" stop-opacity=".5" />
-          <stop offset=".45" stop-color="#fff" stop-opacity=".06" />
-          <stop offset="1" stop-color="#050a2a" stop-opacity=".5" />
-        </radialGradient>
-      </defs>
-      <g clip-path={`url(#${clip})`} stroke="#0a1033" stroke-width="2.2" stroke-linejoin="round">
-        {panes.map((p, i) => <path key={i} d={p.d} fill={p.fill} style={{ filter: `brightness(${p.light.toFixed(2)})` }} />)}
-        <rect width={w} height={h} fill={`url(#${clip}-l)`} stroke="none" />
-        <circle cx={cx} cy={cy} r="21" fill="#0a1033" stroke="#ffd34d" stroke-width="2.6" />
-      </g>
-      <path transform={`translate(${cx - 13.500} ${cy - 13.500}) scale(1.125)`} fill="#ffe9a3" fill-rule="evenodd" d={SHAPES[emblem]} />
-      {!wide && <path d={frame} fill="none" stroke="#0a1033" stroke-width="6" stroke-linejoin="round" />}
-    </svg>
-  );
+/** A quiz's cover: two flat shapes in a colour that stays the same everywhere. What it holds is the quiz's name, in large letters. */
+export function Cover({ seed, children }: { seed: string; children?: ComponentChildren }) {
+  const roll = dice(seed);
+  return <span class={`face c${Math.floor(roll() * 6)} p${Math.floor(roll() * 4)}`} aria-hidden={children ? undefined : "true"}>{children}</span>;
 }
+/** The same, small and without a name. */
+export const Window = ({ seed }: { seed: string; wide?: boolean }) => <span class="window"><Cover seed={seed} /></span>;
 
-export const Logo = () => (
-  <span class="logo">
-    <img src="/logo.svg" alt="" width="346" height="448" />
-    <span>{t.appName.split(" ").map((word) => <Fragment key={word}>{word}<br /></Fragment>)}</span>
-  </span>
-);
+export const Logo = () => <span class="logo"><img src="/logo.svg" alt="" width="40" height="40" /><span>{t.appName}</span></span>;

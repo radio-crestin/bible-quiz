@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
 import { Failed, type QuizCard, call, me, quizzes, wordsOf } from "../api";
-import { Logo, Window } from "../art";
+import { Cover } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropPass, passes } from "../live";
@@ -16,27 +16,26 @@ export function Home() {
   return (
     <>
       <TopBar />
-      <main class="home">
-        <MyGames />
-        <section class="hero">
-          <div class="hero-logo"><Logo /><p>{t.tagline}</p></div>
-          <JoinForm />
-        </section>
-        <WaitingNow title={t.waitingNow} />
-        <section aria-labelledby="pick">
-          <div class="home-head">
-            <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
-            <div class="row"><a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a><a href="/results" class="btn quiet"><Icon name="cup" />{t.myResults}</a></div>
-          </div>
+      <main>
+        <div class="band home-band">
+          <section class="hero">
+            <div class="hero-says"><p>{t.heroTitle}</p><p>{t.heroLead}</p></div>
+            <JoinForm />
+          </section>
+          <MyGames />
+        </div>
+        <div class="home">
+          <WaitingNow title={t.waitingNow} />
+          <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
             {(some) => (
-              <ul class="covers">
+              <ul class="covers" aria-labelledby="pick">
                 {some.map((q, i) => (
                   <li key={q.id} style={{ "--n": i % 24 }}>
                     <button type="button" class="cover" onClick={() => setOpen(q)}>
-                      <Window seed={q.id} wide />
+                      <Cover seed={q.id}><Words of={q.title} /></Cover>
                       <span class="cover-text">
-                        <strong><Words of={q.title} /></strong><span>{counted(q.questions, "question")}</span>
+                        {counted(q.questions, "question")}
                         {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
                       </span>
                     </button>
@@ -45,8 +44,8 @@ export function Home() {
               </ul>
             )}
           </Find>
-        </section>
-        <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
+          <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
+        </div>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
@@ -74,7 +73,7 @@ function MyGames() {
       {games.map(({ as, code, friends, title }) => (
         <a key={as + code} class="card my-game pop" href={as === "host" && !friends ? `/host/${code}` : `/${code}`}>
           <span><small>{as === "host" && !friends ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
-          <span class="btn small gold">{t.backToGame}<Icon name="next" /></span>
+          <span class="btn small">{t.backToGame}<Icon name="next" /></span>
         </a>
       ))}
     </>
@@ -99,10 +98,9 @@ function JoinForm() {
   };
   return (
     <form class="card join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
-      <h1>{t.joinTitle}</h1>
-      <label for="code">{t.joinHint}</label>
+      <h1><label for="code">{t.gameCode}</label></h1>
       <input
-        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-label={t.code} aria-invalid={Boolean(failed)} aria-describedby="code-error"
+        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
         onInput={(e) => {
           const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, 6);
           e.currentTarget.value = digits;
@@ -111,7 +109,8 @@ function JoinForm() {
           if (digits.length === 6) void join(digits);
         }}
       />
-      <button type="submit" class="btn emerald big" disabled={busy}>{t.join}</button>
+      <button type="submit" class="btn big" disabled={busy}>{t.enterGame}</button>
+      {!failed && <p id="code-hint" class="fine">{t.joinHint}</p>}
       <p id="code-error" class="error" role="alert">{failed}</p>
     </form>
   );
@@ -134,11 +133,9 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
   return (
     <Dialog onClose={onClose} label={t.howToPlay}>
       <div class="quiz-dialog">
-        <Window seed={quiz.id} wide />
+        <Cover seed={quiz.id}><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></Cover>
         <div>
-          <h2><Words of={quiz.title} /></h2>
-          <p class="tag">{counted(quiz.questions, "question")}</p>
-          <p><Words of={quiz.description} /></p>
+          {(quiz.description.ro || quiz.description.en) && <p><Words of={quiz.description} /></p>}
           {failed && <p class="error" role="alert">{failed}</p>}
           <Ways quiz={quiz} />
           {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}

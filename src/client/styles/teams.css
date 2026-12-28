@@ -12,7 +12,7 @@
 .outcome:has(.team-list) { gap: 10px; padding-bottom: 20px; } .outcome:has(.team-list) .verdict { width: 72px; height: 72px; font-size: 2.4rem; } /* all four teams fit under the answer */
 
 /* Whoever runs the game */
-.team-choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; padding: 4px; border: 3px solid var(--ink); border-radius: 18px; background: #e6eafc; } .team-choice button { min-height: 46px; padding: 4px; border-radius: 12px; font-weight: 800; line-height: 1.1; } .team-choice [aria-pressed="true"] { background: var(--sapphire); color: #fff; }
+.team-choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; padding: 4px; border: 3px solid var(--ink); border-radius: 18px; background: #e6eafc; } .team-choice button { min-height: 46px; padding: 4px; border-radius: 12px; font-weight: 800; line-height: 1.1; } .team-choice [aria-pressed="true"] { background: var(--v6); color: #fff; }
 @media (max-width: 480px) { .team-choice { grid-template-columns: 1fr 1fr; } }
 .team-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .team-card .team-people { max-height: none; }
 .team-people { max-height: 640px; overflow: auto; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .team-people h3 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; } .team-people h3 span { flex: 1; font-size: .95rem; font-weight: 600; } .team-people ul { grid-template-columns: minmax(0, 1fr); max-height: none; margin-top: 6px; }

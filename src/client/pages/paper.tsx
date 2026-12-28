@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { PAPERS, cardsOf } from "../../shared/papers";
 import { type Site, siteFacts } from "../api";
-import { TopBar } from "../ui";
+import { Page } from "../ui";
 import { lang, t } from "../words";
 import { CopyLink } from "./host";
 
@@ -12,15 +12,10 @@ export function PaperPage({ path }: { path: keyof typeof PAPERS }) {
   const paper = PAPERS[path];
   const at = lang.value === "ro" ? 0 : 1;
   return (
-    <>
-      <TopBar />
-      <main class="leaflet">
-        <h1>{paper.title[at]}</h1>
-        <p class="lead">{paper.lead[at]}</p>
-        {path === "/assistants" && <McpAddress />}
-        <div class="cards" dangerouslySetInnerHTML={{ __html: cardsOf(paper, lang.value, { site: location.origin, controller: site?.controller ?? "", contact: site?.contact ?? "" }) }} />
-      </main>
-    </>
+    <Page look="leaflet" title={paper.title[at]} lead={paper.lead[at]}>
+      {path === "/assistants" && <McpAddress />}
+      <div class="cards" dangerouslySetInnerHTML={{ __html: cardsOf(paper, lang.value, { site: location.origin, controller: site?.controller ?? "", contact: site?.contact ?? "" }) }} />
+    </Page>
   );
 }
 

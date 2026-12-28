@@ -96,6 +96,8 @@ export const cues = {
   place: (rank: number) => one(rank === 2 ? "second" : "third"),
   win: () => (sound.duck(6, 0), one("win")),
   boom: (n: number) => void start((["boom1", "boom2", "boom3", "boom4"] as const)[n % 4]!),
+  /** What the effects sound like now, for whoever moves their volume. */
+  sample: () => void sound.wake().then(() => start("question")),
   /** The waiting tune, as music: round and round until told otherwise. */
   lobby(on: boolean) {
     if (on === Boolean(lobby)) return;

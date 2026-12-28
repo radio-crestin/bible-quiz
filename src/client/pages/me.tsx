@@ -36,11 +36,11 @@ function NicknameForm({ who, onDone }: { who: Viewer; onDone: () => void }) {
 export const Nickname = (props: { who: Viewer; onDone: () => void }) => <main class="notice"><div class="card pop"><NicknameForm {...props} /></div></main>;
 
 /** What the site knows about this person: to see, take away or delete. */
-export function MyAccount({ who }: { who: Viewer }) {
+export function MyAccount({ who, open }: { who: Viewer; open?: boolean }) {
   const [renaming, setRenaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   return (
-    <details class="card claude">
+    <details class="card claude" open={open}>
       <summary><Icon name="person" />{t.myAccount}</summary>
       <p>{t.email}: <b>{who.email}</b></p>
       <p class="my-name">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => setRenaming(true)}><Icon name="dice" />{t.otherName}</button></p>

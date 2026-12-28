@@ -1,13 +1,11 @@
-/* How to play */
+/* How to play: a row for each way, its picture in a square of its own */
 .ways { display: grid; gap: 10px; width: 100%; justify-items: center; } h2 + .ways { justify-items: start; margin-top: 4px; } /* in the panel's window */
-.way { --deep: 5px; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 15px; text-align: left; }
-.way > .icon { width: 2.1em; height: 2.1em; } .way b { display: block; font-size: 1.2rem; } .way small { display: block; font-size: .92rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
-@media not all and (max-height: 480px) and (min-width: 540px) { .quiz-dialog:has(.ways) .window { height: clamp(64px, 13dvh, 130px); } .quiz-dialog:has(.ways) > div { gap: 9px; } }
+.way { --btn: #fff; --btn-t: var(--ink); --over: #4925ac0d; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 14px 14px 12px; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--line), inset 0 -4px 0 var(--line); text-align: left; } .way:active:not(:disabled) { box-shadow: inset 0 0 0 2px var(--line); }
+.way > .icon { box-sizing: border-box; width: 50px; height: 50px; padding: 11px; border-radius: 8px; background: var(--mist); color: var(--v6); } .way b { display: block; font-size: 1.15rem; } .way small { display: block; margin-top: 2px; font-size: .92rem; font-weight: 600; line-height: 1.25; color: var(--soft); }
 @media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: the three side by side */
-  .quiz-dialog:has(.ways) { grid-template-columns: 17% 1fr; } .ways { grid-template-columns: repeat(3, 1fr); gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; }
-  .quiz-dialog .way { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; text-align: center; } .way b { font-size: 1.02rem; line-height: 1.1; } .way small { font-size: .8rem; line-height: 1.15; margin-top: 3px; }
+  .ways { grid-template-columns: repeat(3, 1fr); gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; } .way { flex-direction: column; gap: 6px; padding: 10px 8px 14px; text-align: center; }
 }
-.live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: #0a1033d9; color: #fff; font-size: .85rem; font-style: normal; text-shadow: none; }
+.live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: var(--good); color: #fff; font-size: .85rem; font-style: normal; }
 .live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: #4be08a; animation: breathe 1s infinite alternate; }
 .waiting-now { width: min(560px, 100%); display: grid; gap: 10px; } .waiting-now h2 { font-size: 1.15rem; }
 .waiting-now ul { display: grid; gap: 10px; } .waiting-now li { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 18px; background: #0a1033c9; border: 3px solid #ffffff2b; text-align: left; }
@@ -19,7 +17,7 @@
 .entry { display: grid; gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.5rem; line-height: 1.15; }
 .entry-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: 100%; } .entry-name > :is(fieldset, .none) { flex: 1 1 100%; }
 .entry-name .btn { --deep: 4px; min-height: 44px; gap: .35em; font-size: 1rem; } .entry-name > .btn { padding-inline: .8em; font-size: .95rem; } .entry-name > .new-name { min-height: 46px; font-size: 1.5rem; } .entry-name > .none { font-size: 1rem; } .entry-name > .none + .btn { display: none; } /* a name and the way to another in one row: the answers below stay in view */
-.kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--emerald); }
+.kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--good); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .55em .6em; font-size: 1.1rem; line-height: 1.15; white-space: normal; } /* two answers alike, side by side */
 .wait { gap: 13px; padding-bottom: 20px; } .press { position: sticky; bottom: 10px; z-index: 1; } /* in reach however many people are listed */
  .starts-in { display: block; font-size: 5.2rem; line-height: 1; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
