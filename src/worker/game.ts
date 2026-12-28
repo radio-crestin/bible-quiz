@@ -141,8 +141,8 @@ export class Game {
     const people = [...this.players.values()].filter((p) => p.robot === undefined);
     const robots = people.length < this.players.size;
     const alone = waiting.length > 0 && waiting.length < ENOUGH && !robots;
-    const patience = Math.max(...people.map(until));
-    s.robotsAt = alone ? Math.max(patience, Math.min(choosing, patience) + CHOOSE_MS) : 0;
+    // The others, all together, hold them up for so long at most, however often somebody comes and goes.
+    s.robotsAt = alone ? Math.min(Math.max(choosing + CHOOSE_MS, ...people.map(until)), until(waiting[0]!) + INVITED_MS) : 0;
     const come = alone && now >= s.robotsAt;
     s.expected = alone && !come && (people.length > waiting.length || choosing > 0);
     if (come) {

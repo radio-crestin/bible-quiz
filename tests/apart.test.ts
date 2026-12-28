@@ -106,8 +106,7 @@ describe("robots", () => {
         const came = game.gather(here, now, choosing);
         const have = robots(game).length;
         const alone = here.size === 1 && !had;
-        const patience = Math.max(...people.map(until));
-        const due = Math.max(patience, choosing && Math.min(choosing, patience) + CHOOSE_MS); // nobody holds them up for longer, by coming again and again
+        const due = alone ? Math.min(Math.max(choosing + CHOOSE_MS, ...people.map(until)), until(people.find((p) => here.has(p.id))!) + INVITED_MS) : 0;
         expect([...game.players.keys()].filter((id) => !isRobot({ id }))).toEqual(people.map((p) => p.id));
         expect(came).toBe(alone && now >= due);
         expect(have).toBe(!here.size ? 0 : came ? have : had);
@@ -121,6 +120,24 @@ describe("robots", () => {
       }
     }
     expect(Math.min(seen.came, seen.went, seen.held)).toBeGreaterThan(5); // all of them really happened
+  });
+
+  test("come in the end, however often somebody else comes, sends the link and goes, or looks at the names", () => {
+    for (const visits of ["joins", "invites", "chooses"] as const) {
+      const game = make("online");
+      let now = 1e12, came = false;
+      join(game, ["ana"], now);
+      for (let i = 0; !came && now < 1e12 + 3_600_000; i++) {
+        if (visits !== "chooses") {
+          const here = join(game, [`p${i}`], now), p = game.players.get(`p${i}`)!;
+          if (visits === "invites") p.invited = now;
+          game.gather(here, now);
+          p.left = now += 1000;
+        }
+        for (let s = 0; !came && s < 8; s++) came = game.gather(new Set(["ana"]), (now += 1000), visits === "chooses" ? now : 0);
+      }
+      expect(now - 1e12).toBeWithin(ALONE_MS + INVITED_MS, ALONE_MS + INVITED_MS + 2001);
+    }
   });
 
   test("are two to four, each with another name", () => {
