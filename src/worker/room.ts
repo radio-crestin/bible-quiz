@@ -95,8 +95,8 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
-  /** Once for a question, and never before its answer was shown. */
-  async report(id: string, token: string, question: string, answer: string): Promise<"missing" | "sent" | "enough" | null> {
+  /** Once for a question, and never before its answer was shown. `network`: where it came from, only to slow a flood down; it is not kept. */
+  async report(id: string, token: string, question: string, answer: string, network: string): Promise<"missing" | "sent" | "enough" | null> {
     const asked = (s: Slide): s is Question => s.type === "question" && s.id === question;
     const from = this.seenBy(id, token).find((g) => g.slides.slice(0, g.shown + 1).some(asked));
     if (!from) return "missing";
@@ -109,7 +109,7 @@ export class GameRoom extends DurableObject<Env> {
     const mayAdd = (this.fresh.get(about) ?? 0) < NEW_ANSWERS;
     this.keepMarks(() => (this.reported.add(mark), mayAdd && count(1)));
     try {
-      const added = await keepReport(this.env.DB, from.quizId, from.slides.find(asked)!, answer, mayAdd);
+      const added = await keepReport(this.env.DB, from.quizId, from.slides.find(asked)!, answer, async () => mayAdd && (await this.env.NEW_ANSWERS.limit({ key: `${network} ${about}` })).success);
       if (mayAdd && !added) this.keepMarks(() => count(-1));
     } catch (error) {
       this.keepMarks(() => (this.reported.delete(mark), mayAdd && count(-1)));

@@ -74,7 +74,7 @@ describe("the reports of a quiz", () => {
     expect(first(mine).id).toBe("christmas-2");
   });
 
-  test("the same words count together; past fifty different ones the oldest make room, and stay counted", async () => {
+  test("the same words count together; past fifty different ones the first and the last stay, and the others are counted", async () => {
     const { db, d1, ana } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
     for (const words of ["Noe", "noe", "Sem"]) await keepReport(d1, id, first(made), words);
@@ -83,9 +83,10 @@ describe("the reports of a quiz", () => {
     const [report] = await ana.reports.list();
     expect(report!.answers.find((a) => a.answer === "Noe")!.times).toBe(2);
     expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(63);
-    expect(report!.answers.some((a) => a.answer === "Sem")).toBe(false); // the oldest written once
+    expect(report!.answers.some((a) => a.answer === "Sem")).toBe(true); // no flood drives out what was written before it
+    expect(report!.answers.some((a) => a.answer === "x23")).toBe(false); // the oldest written once, after the first twenty-five
     expect(report!.answers.some((a) => a.answer === "x59")).toBe(true); // a flood before it never shuts out a new one
-    expect(await keepReport(d1, id, first(made), "one too many of a game", false)).toBe(false);
+    expect(await keepReport(d1, id, first(made), "one too many of a game", async () => false)).toBe(false);
     expect((await ana.reports.list())[0]!.answers.at(-1)!.times).toBe(13);
     expect(report!.answers.at(-1)!.answer).toBe("");
     expect(await ana.reports.count()).toBe(1);
@@ -139,10 +140,13 @@ describe("the reports of a quiz", () => {
     const changed = await Promise.all(others.map((part) => dan.quizzes.create(quiz({ ...was, ...part }))));
     await keepReport(d1, "exodus", was, "x");
     await keepReport(d1, copy.id, was, "y");
+    for (const q of changed) await keepReport(d1, q.id, first(q.quiz), "z");
     expect(await olga.reports.correct("exodus", was, fixed(was, "Noe"))).toEqual({ quizzes: 2 });
     expect(first((await ana.quizzes.get(copy.id)).quiz).options).toEqual(fixed(was, "Noe").options);
     for (const q of [own, ...changed]) expect((await dan.quizzes.get(q.id)).quiz).toEqual(q.quiz);
     expect(await ana.reports.count()).toBe(0);
+    // Not corrected, so what was written about them still waits for their maker.
+    expect((await dan.reports.list()).flatMap((r) => r.quizzes.map((q) => q.id)).sort()).toEqual(changed.map((q) => q.id).sort());
   });
 
   test("a correction on a question changed meanwhile, or one that leaves it unplayable, changes nothing", async () => {
@@ -173,14 +177,14 @@ describe.concurrent("a player's report, on the site", () => {
   beforeAll(async () => void (ana = await Person.signedUp("ana")));
   const flood = new Person();
   const anyone = new Person();
-  const game = async (...slides: object[]) => {
-    const made = (await ana.send("POST", "/api/quizzes", quiz(...slides))).body;
+  const game = async (...slides: object[]) => play((await ana.send("POST", "/api/quizzes", quiz(...slides))).body);
+  const play = async (made: { id: string; quiz: Quiz }) => {
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.player(code);
     const as = phone.joined!;
     return {
-      id: made.id as string, code, token, host, phone, as,
+      made, id: made.id, code, token, host, phone, as,
       shown: (who: object = as) => anyone.send("POST", `/api/games/${code}/shown`, who),
       ids: questions(made.quiz).map((q) => q.id!),
       report: (n: number, answer: string, who: object = as) => anyone.send("POST", `/api/games/${code}/reports`, { ...who, question: questions(made.quiz)[n]!.id, answer }),
@@ -284,6 +288,31 @@ describe.concurrent("a player's report, on the site", () => {
     const { answers } = (await g.about())!;
     expect(answers.filter((a) => a.answer)).toHaveLength(5);
     expect(answers.at(-1)).toEqual({ answer: "", times: 7 });
+  });
+
+  test("from one network's many games: a real answer stays, and few new ones are kept", async () => {
+    const real = await game(ask("A"));
+    await real.reveal(0);
+    expect((await real.report(0, "Noe")).status).toBe(204);
+    const games = await Promise.all([1, 2, 3].map(() => play(real.made)));
+    const sent = await Promise.all(games.map(async (g, n) => {
+      const seats = [g.phone, ...(await Promise.all([1, 2, 3].map(() => Seat.player(g.code))))];
+      await g.host.until((s) => s.view?.names?.length === 4);
+      g.host.next();
+      await Promise.all(seats.map((s) => s.phase("open", 0)));
+      await Bun.sleep(Math.max(0, g.phone.view!.opensAt - Date.now()) + 50);
+      for (const s of seats) s.answer(0);
+      await g.phone.phase("reveal", 0);
+      return Promise.all(seats.map((s, i) => {
+        const from = { "cf-connecting-ip": `2001:db8:${real.code.slice(0, 3)}:${real.code.slice(3)}::${n}${i}` };
+        return flood.send("POST", `/api/games/${g.code}/reports`, { ...s.joined!, question: real.ids[0], answer: `junk ${n}-${i}` }, from);
+      }));
+    }));
+    expect(sent.flat().map((r) => r.status)).toEqual(Array(12).fill(204));
+    const { answers } = (await real.about())!;
+    expect(answers.some((a) => a.answer === "Noe")).toBe(true);
+    expect(answers.filter((a) => a.answer.startsWith("junk")).length).toBeLessThanOrEqual(10); // five a minute, and a minute may turn meanwhile
+    expect(answers.reduce((n, a) => n + a.times, 0)).toBe(13);
   });
 
   test("is one person's, in that game: a flood from one address is stopped", async () => {

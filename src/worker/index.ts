@@ -105,13 +105,21 @@ app.post(`${CODE}/shown`, async (c) => {
   const shown = await roomOf(c.env, c.req.param("code")).shown(id, token);
   return shown ? c.json(shown) : c.json({ error: "missing" }, 404);
 });
+/** The address someone comes from; for IPv6 the network, as one home or server has a whole /64 of them. */
+const networkOf = (c: Context<App>) => {
+  const address = c.req.header("cf-connecting-ip") ?? "local";
+  if (!address.includes(":")) return address;
+  const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
+  return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
+};
 app.post(`${CODE}/reports`, async (c) => {
-  const { success } = await c.env.REPORTS.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
+  const network = networkOf(c);
+  const { success } = await c.env.REPORTS.limit({ key: network });
   if (!success) return c.json({ error: "slow" }, 429);
   const { id, token, question, answer } = seat.extend({ question: z.string().max(64), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
   const words = answer.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim().slice(0, LIMITS.report);
   if (!words) throw new Refused("invalid", "answer: empty");
-  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, question, words);
+  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, question, words, network);
   return refused ? c.json({ error: refused }, { missing: 404, sent: 409, enough: 429 }[refused] as 404) : c.body(null, 204);
 });
 

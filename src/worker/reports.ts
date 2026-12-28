@@ -5,7 +5,8 @@ import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { Refused, need } from "./quizzes";
 
-const DIFFERENT = 50; // answers kept for one question of a quiz; past them, a new one takes the place of an old one
+const DIFFERENT = 50; // answers kept for one question of a quiz; past them, a new one takes the place of another
+const FIRST = 25; // of which the oldest, that never make room: no flood drives out what was written before it
 const QUESTIONS = 300; // that the panel reads at a time, the most reported first
 const ROWS = 5000; // and the answers to them
 const TRIES = 5;
@@ -18,9 +19,9 @@ const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.
 
 /**
  * Keeps what a player wrote about a question as it was asked. It stores no trace of who, where or when.
- * `mayAdd`: whether words nobody wrote before may be kept, or only counted. True back when they were kept.
+ * `mayAdd` is asked whether words nobody wrote before may be kept, or only counted. True back when they were kept.
  */
-export async function keepReport(db: D1Database, quizId: string, asked: Question, answer: string, mayAdd = true): Promise<boolean> {
+export async function keepReport(db: D1Database, quizId: string, asked: Question, answer: string, mayAdd = async () => true): Promise<boolean> {
   if (!asked.id) return false;
   const row = await db.prepare("SELECT data FROM quiz WHERE id = ?").bind(quizId).first<{ data: string }>();
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
@@ -35,15 +36,17 @@ export async function keepReport(db: D1Database, quizId: string, asked: Question
     `INSERT INTO report (quiz_id, question, answer, times) SELECT ?1, ?2, ?3, ?4 WHERE ?4 > 0 AND EXISTS (SELECT 1 FROM quiz WHERE id = ?1)
      ON CONFLICT (quiz_id, question, answer) DO UPDATE SET times = times + excluded.times`,
   );
-  if (!mayAdd) {
+  if (!(await mayAdd())) {
     await add.bind(quizId, asked.id, "", 1).run();
     return false;
   }
   await add.bind(quizId, asked.id, answer, 1).run();
-  // Too many different ones: the oldest of those written least make room, and stay counted.
+  // Too many different ones: after the first ones, the oldest of those written least make room, and stay counted.
   const { results } = await db
     .prepare(
-      `DELETE FROM report WHERE id IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' AND answer <> ?3 ORDER BY times DESC, id DESC LIMIT -1 OFFSET ${DIFFERENT - 1})
+      `DELETE FROM report WHERE id IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' AND answer <> ?3
+         AND id NOT IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' ORDER BY id LIMIT ${FIRST})
+         ORDER BY times DESC, id DESC LIMIT -1 OFFSET ${DIFFERENT - FIRST - 1})
        RETURNING times`,
     )
     .bind(quizId, asked.id, answer)
@@ -144,6 +147,7 @@ export class Reports {
     if (slideProblems(now).length) throw new Refused("problems");
 
     let corrected = 0;
+    const settled = new Set<string>(); // the quizzes that now have the right question
     let seen = false;
     for (let tries = 0; tries < TRIES; tries++) {
       const { results } = await this.db
@@ -164,29 +168,32 @@ export class Reports {
         let changed = false;
         const slides = quiz.slides.map((s) => {
           if (!isAsked(was.id!)(s) || !(row.mine ? sameText(s.text, was.text) : sameQuestion(s, was))) return s;
-          if (sameQuestion(s, now)) return s;
+          if (sameQuestion(s, now)) {
+            if (row.mine) settled.add(row.id);
+            return s;
+          }
           changed = true;
           return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference };
         });
         if (!changed) return [];
-        return this.db
+        const write = this.db
           .prepare("UPDATE quiz SET data = ?3, updated_at = ?4, version = version + 1 WHERE id = ?1 AND version = ?2")
           .bind(row.id, row.version, JSON.stringify({ ...quiz, slides }), Date.now());
+        return { id: row.id, write };
       });
       if (!writes.length) break;
-      const done = (await this.db.batch(writes)).filter((r) => r.meta.changes).length;
-      corrected += done;
+      const written = await this.db.batch(writes.map((w) => w.write));
+      const done = writes.filter((_, i) => written[i]!.meta.changes);
+      for (const { id } of done) settled.add(id);
+      corrected += done.length;
       // Someone saved one of them at this very moment: that one is read and corrected again.
-      if (done === writes.length) break;
+      if (done.length === writes.length) break;
       if (tries === TRIES - 1) throw new Refused("changed");
     }
-    // What was written about the old answer is settled everywhere it was corrected.
+    // What was written about the old answer is settled there, and only there: a changed copy keeps its own reports.
     await this.db
-      .prepare(
-        `DELETE FROM report WHERE question = ?3 AND quiz_id IN (SELECT q.id FROM quiz q, json_each(q.data, '$.slides') s
-         WHERE (q.owner_id = ?1 OR ?2) AND s.value ->> '$.id' = ?3 AND json(s.value -> '$.options') = json(?4) AND json(s.value -> '$.text') = json(?5))`,
-      )
-      .bind(...mine, was.id, JSON.stringify(now.options.filter((o) => filled(o.text))), JSON.stringify(now.text))
+      .prepare("DELETE FROM report WHERE question = ?1 AND quiz_id IN (SELECT value FROM json_each(?2))")
+      .bind(was.id, JSON.stringify([...settled]))
       .run();
     return { quizzes: corrected };
   }
