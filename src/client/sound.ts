@@ -50,6 +50,10 @@ export const sound = {
   get awake() {
     return audio?.state === "running";
   },
+  /** Touched once: perhaps not awake yet, but on its way. */
+  get touched() {
+    return audio !== null;
+  },
   wake,
   /** The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. */
   wakeOnTouch() {
