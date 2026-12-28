@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { readdirSync } from "node:fs";
+import { dayOf } from "../src/worker/mail";
 import { everythingAbout, forget } from "../src/worker/people";
 import { Person } from "./support";
 
@@ -144,7 +145,9 @@ describe("the database", () => {
       add("oauthClientAssertion", { id, expiresAt });
       add("session", { id: `s-${id}`, userId: "stays", expiresAt });
     }
+    for (const day of [dayOf(now - 48 * 3_600_000), dayOf(now)]) add("mail", { day, what: "all", n: 1 });
     await forget(d1(), now);
+    expect(db.query("SELECT day FROM mail").all()).toEqual([{ day: dayOf(now) }]);
     const ids = (table: string) => db.query<{ id: string }, []>(`SELECT id FROM "${table}"`).all().map((r) => r.id);
     expect(db.query("SELECT key FROM rateLimit").all()).toEqual([{ key: "203.0.113.8|/sign-in/email" }]);
     expect([ids("verification"), ids("oauthClientAssertion")]).toEqual([["new"], ["new"]]);

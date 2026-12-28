@@ -10,6 +10,7 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
+import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
 import { everythingAbout, rename } from "./people";
@@ -74,13 +75,24 @@ app.use("/api/*", async (c, next) => {
 });
 app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
-/** What the pages say about the site itself: whether Google sign-in works here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
   return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+});
+/** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
+app.post("/api/forgot", async (c) => {
+  if (!hasMail(c.env)) throw new Refused("missing");
+  const { email, lang } = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }).parse(await body(c));
+  clock(c);
+  if (await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now())) {
+    const request = new Request(c.req.url, { headers: { "accept-language": lang } });
+    c.executionCtx.waitUntil(authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request }).catch(console.error));
+  }
+  return c.body(null, 204);
 });
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 app.post("/api/me/name", async (c) => {

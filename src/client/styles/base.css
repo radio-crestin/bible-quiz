@@ -87,6 +87,7 @@ label { font-weight: 700; }
 .notice > .card { width: min(460px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 30px 26px; }
 .account { justify-items: stretch !important; } .account label { display: grid; gap: 4px; text-align: left; } .account small { font-weight: 600; color: var(--soft); }
 .or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: .95rem; } .or::before, .or::after { content: ""; flex: 1; border-top: 2px solid #1a205022; }
+.account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 .account .logo { justify-self: center; color: var(--text); text-shadow: none; } .account .row { justify-content: center; }
 /* In the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
 html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }

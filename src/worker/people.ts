@@ -1,4 +1,5 @@
 import type { Viewer } from "./auth";
+import { dayOf } from "./mail";
 import { isOurs } from "./names";
 import { Refused } from "./quizzes";
 
@@ -31,6 +32,14 @@ export async function everythingAbout(db: D1Database, who: Viewer) {
   };
 }
 
+/** After a new password: whatever was opened with the old one closes. The sessions went already (auth.ts); here the assistants, and the links of older emails. */
+export async function lockOut(db: D1Database, id: string) {
+  await db.batch([
+    ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent"].map((table) => db.prepare(`DELETE FROM ${table} WHERE userId = ?`).bind(id)),
+    db.prepare("DELETE FROM verification WHERE value = ?").bind(id),
+  ]);
+}
+
 export const HOUR = 3_600_000;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
@@ -38,6 +47,7 @@ export async function forget(db: D1Database, now: number) {
   const past = new Date(now).toISOString();
   await db.batch([
     db.prepare("DELETE FROM rateLimit WHERE lastRequest < ?").bind(now - HOUR), // holds addresses
+    db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
     ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM ${table} WHERE expiresAt < ?`).bind(past)),
   ]);
 }

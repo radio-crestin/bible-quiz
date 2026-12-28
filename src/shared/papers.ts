@@ -48,6 +48,11 @@ const privacy: Paper = {
       soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
     },
     {
+      title: ["Când îți uiți parola", "When you forget your password"],
+      text: [["Îți trimitem un email cu un link. Până la sfârșitul zilei numărăm de câte ori s-a cerut unul pentru acea adresă de email și de la acea adresă de internet, ca nimeni să nu trimită prea multe. Pe amândouă le păstrăm doar într-o formă protejată.", "We send you an email with a link. Until the day ends we count how many times one was asked for, for that email address and from that internet address, so that nobody can send too many. We keep both only in a protected form."]],
+      soft: long("Numărătoarea se șterge a doua zi, iar linkul nu mai merge după o oră.", "The count is deleted the next day, and the link stops working after an hour."),
+    },
+    {
       title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
       text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
       soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
@@ -62,6 +67,7 @@ const privacy: Paper = {
       text: [
         ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
         ["Site-ul rulează pe serverele Cloudflare, care lucrează pentru noi. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană. Copiile lor de siguranță se șterg singure în cel mult 30 de zile.", "The site runs on the servers of Cloudflare, who work for us. The contract with them holds the European rules for data that leaves the European Union. Their safety copies are deleted by themselves within 30 days."],
+        ["Emailul cu linkul pentru o parolă nouă îl trimite Telnyx, din Statele Unite, care lucrează pentru noi: primește adresa ta de email și textul mesajului.", "The email with the link for a new password is sent by Telnyx, in the United States, who work for us: they get your email address and the text of the message."],
         ["De ce avem voie: contul și jocul ți le dăm la cererea ta, adică pe baza unui contract cu tine. Adresa IP o folosim pentru siguranța site-ului, un interes legitim. Îți poți face cont de la 16 ani; ca să joci, nu contează vârsta.", "Why we may: we give you the account and the game because you ask for them, which counts as a contract with you. We use the IP address for the site's safety, a legitimate interest. You must be at least 16 to make an account; to play, age doesn't matter."],
       ],
     },

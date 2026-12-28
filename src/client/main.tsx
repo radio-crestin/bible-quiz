@@ -16,6 +16,7 @@ import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
+import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
 import { useStore } from "./store";
 import { Notice } from "./ui";
@@ -31,6 +32,8 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] 
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "stage"],
   [/^\/results$/, () => <MyResults />, "stage"],
   [/^\/login$/, () => <Login />, "stage"],
+  [/^\/forgot$/, () => <Forgot />, "stage"],
+  [/^\/new-password$/, () => <NewPassword />, "stage"],
   [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "stage"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/panel$/, () => <Panel />, "desk"],

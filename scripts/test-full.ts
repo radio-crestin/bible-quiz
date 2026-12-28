@@ -5,17 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const run = async (...cmd: string[]) => (console.log(`\n$ ${cmd.join(" ")}`), Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] }).exited);
-const port = await new Promise<number>((ok) => {
+const freePort = () => new Promise<number>((ok) => {
   const s = createServer().listen(0, "127.0.0.1", () => {
     const { port } = s.address() as { port: number };
     s.close(() => ok(port));
   });
 });
+const [port, mailPort] = await Promise.all([freePort(), freePort()]);
 const at = `http://127.0.0.1:${port}`;
 // Its data is new each time and, where the system has a folder in memory, kept there: a game's clock waits for what it writes, and on a disk that others keep busy that took many seconds.
 const state = mkdtempSync(join(existsSync("/dev/shm") ? "/dev/shm" : tmpdir(), "bible-quiz-"));
 process.on("exit", () => rmSync(state, { recursive: true, force: true, maxRetries: 5 }));
-const env = { ...process.env, PORT: String(port), INSPECTOR_PORT: "0", TEST_URL: at, SITE_STATE: state };
+const env = { ...process.env, PORT: String(port), INSPECTOR_PORT: "0", MAILBOX_PORT: String(mailPort), TEST_URL: at, TEST_MAILBOX: `http://127.0.0.1:${mailPort}`, SITE_STATE: state };
 
 const only = process.argv.slice(2);
 let code = only.length ? 0 : await run("bun", "run", "check");
