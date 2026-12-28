@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { type QuizCard, type Viewer, call, me, quizzes, signedOut, wordsOf } from "../api";
+import { type QuizCard, type Me, call, me, quizzes, signedOut, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
@@ -12,6 +12,7 @@ import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
 import { MyAccount, Nickname } from "./me";
+import { ReportedQuestions } from "./reports";
 
 
 export function Panel() {
@@ -30,7 +31,7 @@ export function Panel() {
   }, [who?.id]);
   useEffect(() => {
     // From another window, someone else may have signed in meanwhile: this page then shows their quizzes, and not the last person's.
-    const look = () => call<Viewer | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
     addEventListener("focus", look);
     return () => removeEventListener("focus", look);
   }, []);
@@ -68,6 +69,7 @@ export function Panel() {
           </div>
         </div>
         {failed && <p class="error" role="alert">{failed}</p>}
+        <ReportedQuestions />
         {!list ? <Loading /> : !list.length ? (
           <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn sapphire" href="/">{t.pickTitle}</a></div>
         ) : (

@@ -38,13 +38,18 @@ const privacy: Paper = {
       soft: long("Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."),
     },
     {
+      title: ["Când raportezi o greșeală", "When you report a mistake"],
+      text: [["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare. Nu păstrăm cine l-a scris, din ce joc sau când.", "The answer you wrote, for whoever looks after the question to see. We don't keep who wrote it, in which game or when."]],
+      soft: long("Până când întrebarea este corectată, raportul este respins sau concursul este șters.", "Until the question is corrected, the report is dismissed or the quiz is deleted."),
+    },
+    {
       title: ["Conectarea cu ChatGPT, Claude sau alt asistent", "The connection to ChatGPT, Claude or another assistant"],
       text: [["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră. Asistentul vede concursurile tale, dar nu și emailul, porecla sau parola.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with. The assistant sees your quizzes, but not your email, nickname or password."]],
       soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
     },
     {
       title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
-      text: [["Ca să oprim pe cine încearcă multe parole la rând sau pornește prea multe jocuri.", "To stop anyone who tries many passwords in a row, or starts too many games."]],
+      text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
       soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
     },
     {

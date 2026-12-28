@@ -18,6 +18,7 @@ const FULL_MS = 5000; // and once nobody else fits
 
 /** What a game takes from a quiz. */
 export interface Played {
+  quizId?: string; // whose question it is, when a player reports one
   title: Text;
   slides: Slide[];
   auto: boolean; // moves on by itself, from Start to the podium
@@ -28,12 +29,12 @@ export interface Played {
 export interface State extends Played {
   code: string;
   way: Way;
-  quizId?: string; // online
   phase: Phase;
   index: number;
   opensAt: number;
   closesAt: number;
   since: number;
+  shown: number; // the last slide whose right answer everyone saw, -1 for none
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
 }
@@ -65,8 +66,8 @@ export class Game {
     readonly answers = new Map<string, Answer>(),
   ) {}
 
-  static create(code: string, quiz: Played, now: number, way: Way = "hall", quizId?: string): Game {
-    return new Game({ ...quiz, code, way, quizId, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0 });
+  static create(code: string, quiz: Played, now: number, way: Way = "hall"): Game {
+    return new Game({ ...quiz, code, way, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, shown: -1 });
   }
 
   /** Nobody has a big screen: every phone shows it all, and the game moves by itself. */
@@ -186,7 +187,7 @@ export class Game {
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
     this.go("lobby", now);
   }
 
@@ -211,6 +212,7 @@ export class Game {
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
+    this.state.shown = this.state.index;
     this.go("reveal", now);
   }
 
@@ -236,7 +238,7 @@ export class Game {
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (this.apart) {
       view.movesAt = s.movesAt;
-      view.quizId = s.quizId;
+      if (s.way === "online") view.quizId = s.quizId; // a friend's quiz may be theirs alone
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id));
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
@@ -299,6 +301,7 @@ export class Game {
       view.correct = right;
       view.reference = slide.reference;
     }
+    if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {
       view.counts = slide.options.map(() => 0);
