@@ -1,6 +1,6 @@
 /**
  * Puts the page on versete-biblice.ro: bun home/deploy.ts. Needs `bunx wrangler login` in the Cloudflare account that has the domain.
- * It starts only once the quiz's address works, and compares what the API answers before and after: one difference, and the page comes off again.
+ * It starts only once the quiz's address works, and compares what the API answers before and after: one difference, or a check that fails, and the page comes off again.
  * --remove: takes the page off; versete-biblice.ro opens the API's documentation again, as before.
  */
 const SITE = "https://versete-biblice.ro";
@@ -42,8 +42,9 @@ const isOurs = async () => (await (await get(SITE + "/")).text()).includes("conc
 const isBefore = async () => (await get(SITE + "/")).headers.get("location")?.endsWith("/api/docs") ?? false;
 
 async function remove() {
-  await wrangler("delete", "--force");
-  if (!(await until(isBefore))) throw new Error(`${SITE} is not back as it was: in Cloudflare's dashboard, delete the Worker versete-biblice-home and its two routes.`);
+  // A failed delete says nothing by itself (perhaps there was no page yet): what the address opens decides.
+  const failure = await wrangler("delete", "--force").then(() => "", (error: Error) => ` (${error.message})`);
+  if (!(await until(isBefore))) throw new Error(`${SITE} is not back as it was${failure}: in Cloudflare's dashboard, delete the Worker versete-biblice-home and its two routes.`);
   console.log(`The page is off: ${SITE} opens the API's documentation again.`);
 }
 
@@ -59,12 +60,16 @@ if (import.meta.main) {
   const unsteady = differences(before, await answers());
   if (unsteady.length) throw new Error(`The API's answers change by themselves, so they can't be compared. Nothing was changed.\n${unsteady.join("\n")}`);
 
-  await wrangler("deploy");
-  const live = await until(isOurs);
-  const changed = differences(before, await answers());
-  if (!live || changed.length) {
+  // From here on, whatever goes wrong takes the page off: a comparison that could not be made counts as a difference.
+  try {
+    await wrangler("deploy");
+    if (!(await until(isOurs))) throw new Error("The page did not show up.");
+    const changed = differences(before, await answers());
+    if (changed.length) throw new Error(`The API answered differently:\n${changed.join("\n")}`);
+  } catch (error) {
+    console.error(`\n${error}\nTaking the page off again.`);
     await remove();
-    throw new Error(live ? `The API answered differently:\n${changed.join("\n")}` : "The page did not show up.");
+    process.exit(1);
   }
   console.log(`\n${SITE} shows the page; all ${API.length} API addresses answer as before.`);
 }
