@@ -68,6 +68,8 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
   const [failed, setFailed] = useState("");
   const [ready, setReady] = useState<Ready | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => void (failed && !busy && said.current?.scrollIntoView({ block: "end" })), [failed, busy]); // on a small phone it is below the rest
 
   const take = async (files: ArrayLike<File>) => {
     if (!files.length) return;
@@ -93,9 +95,9 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
     return (
       <Dialog label={t.importTitle} onClose={onClose}>
         <Found of={ready} />
-        {replaces && <p><b>{t.importReplaces}</b></p>}
-        <p class="error" role="alert">{failed}</p>
         <div class="row end dialog-end">
+          {replaces && <p><b>{t.importReplaces}</b></p>}
+          <p class="error" role="alert">{failed}</p>
           <button type="button" class="btn quiet" disabled={busy} onClick={() => (setReady(null), setFailed(""))}>{t.otherFile}</button>
           <button type="button" class={`btn ${replaces ? "ruby" : "emerald"}`} disabled={busy || !ready.quiz.slides.length} onClick={bring}><Icon name="upload" />{replaces ? t.replace : t.import}</button>
         </div>
@@ -120,7 +122,7 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
         <Icon name="upload" /><strong>{busy ? t.reading : over ? t.dropNow : t.chooseFile}</strong><small>{t.orDrop}</small>
       </button>
       <input ref={input} type="file" hidden accept=".xlsx,.csv,.json,.ods,.tsv,.txt,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={({ currentTarget }) => (void take([...currentTarget.files!]), (currentTarget.value = ""))} />
-      <p class="error" role="alert">{failed}</p>
+      <p ref={said} class="error" role="alert">{failed}</p>
     </Dialog>
   );
 }

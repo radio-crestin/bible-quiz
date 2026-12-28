@@ -17,6 +17,7 @@ export interface SlideView {
   seconds?: number;
   points?: number;
   many?: boolean; // more than one option is right
+  aloud?: boolean; // the host's panel alone: they read it aloud
 }
 
 export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }

@@ -206,7 +206,7 @@ function Now({ view }: { view: View }) {
   const { slide, phase } = view;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
   if (!slide) return null;
-  const aloud = slide.type === "question" && !view.opensAt && phase === "ready";
+  const aloud = slide.aloud && phase === "ready";
   return (
     <div class="card host-card">
       <div class="host-line">
@@ -230,7 +230,7 @@ function Now({ view }: { view: View }) {
         </div>
       )}
       {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Words of={slide.reference} /></p>}
-      {phase === "ready" && !aloud && <p class="fine">{t.opensAlone}</p>}
+      {phase === "ready" && view.opensAt > 0 && <p class="fine">{t.opensAlone}</p>}
     </div>
   );
 }

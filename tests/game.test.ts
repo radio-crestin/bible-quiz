@@ -59,6 +59,19 @@ describe("points", () => {
     expect(game.view("screen", 0, all).top!.map((p) => p.name)).toEqual(["Eva", "Dan", "Ana"]);
   });
 
+  test("the same points give the same place, and whoever comes next counts everyone ahead", () => {
+    const game = start([ask(), ask()], ["Ana", "Dan", "Eva", "Ion", "Ruth"]);
+    const at = opened(game);
+    for (const [name, ms] of [["Ruth", 1000], ["Dan", 3000], ["Eva", 3000]] as const) game.answer(name, 0, [0], at + ms);
+    game.next("open", 0, at + 9000);
+    const places = () => Object.fromEntries(["Ana", "Dan", "Eva", "Ion", "Ruth"].map((n) => [n, game.view("player", at, all, n).me!.rank]));
+    expect(places()).toEqual({ Ruth: 1, Dan: 2, Eva: 2, Ana: 4, Ion: 4 });
+    game.next("reveal", 0, at + 9100);
+    const top = game.view("screen", at + 9200, all).top!;
+    expect(top.map((p) => p.rank)).toEqual([1, 2, 2, 4, 4]);
+    for (const a of top) for (const b of top) expect(Math.sign(a.rank - b.rank)).toBe(Math.sign(b.score - a.score)); // whoever has more is ahead, always
+  });
+
   test("the words of older files mean what they did, and nothing past the limit gets in", () => {
     const read = (points?: unknown) => (quizSchema.parse({ title: "x", slides: [{ ...ask(), points }] }).slides[0] as Question).points;
     expect([undefined, "normal", "double", "none", 0, 750, 5000].map(read)).toEqual([1000, 1000, 2000, 0, 0, 750, 5000]);
@@ -88,7 +101,7 @@ describe("a question", () => {
     expect(ana!.result).toMatchObject({ right: true, answered: true, points: 975, streak: 1 });
     expect(dan!.result).toMatchObject({ right: false, answered: true, points: 0, behind: { name: "Ana", gap: 975 } });
     expect(eva!.result).toMatchObject({ right: false, answered: false, points: 0 });
-    expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 3]);
+    expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 2]);
   });
 
   test("when someone is removed, the others move up, and nobody is behind them any more", () => {
@@ -278,6 +291,30 @@ describe("a game that moves by itself", () => {
     game.finish(at + 909_000);
     game.again(at + 910_000);
     expect(game.view("host", at + 910_000, all).auto).toBe(true);
+  });
+
+  test("a pause also holds a question that is on the screen before its options, and then it has its whole moment again", () => {
+    for (const showText of [true, false]) {
+      const game = start([ask({ showText })], undefined, true);
+      game.next("lobby", -1, 0);
+      expect(game.view("host", 0, all).slide).toMatchObject({ aloud: !showText });
+      expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("aloud");
+      game.setAuto(false, 1000);
+      game.setAuto(false, 1100); // a second press in a hurry
+      expect(run(game, 1000, 600_000)).toEqual([]);
+      game.setAuto(true, 600_000);
+      const due = game.due!;
+      expect(due - 600_000).toBeGreaterThanOrEqual(READY_MS);
+      game.setAuto(true, 601_000);
+      if (showText) expect(game.due).toBe(due); // it is not put off again
+      expect(run(game, 601_000, 620_000)[0]).toStartWith("open 0");
+      // Held, the host may also show the options at once.
+      const other = start([ask({ showText })], undefined, true);
+      other.next("lobby", -1, 0);
+      other.setAuto(false, 1000);
+      expect(other.next("ready", 0, 2000)).toBe(true);
+      expect(other.state.phase).toBe("open");
+    }
   });
 
   test("off, only a question's own clock moves it; switched on in the middle, it goes on from there", () => {

@@ -36,7 +36,7 @@ export function MyAccount({ who }: { who: Viewer }) {
     <details class="card claude">
       <summary><Icon name="person" />{t.myAccount}</summary>
       <p>{t.email}: <b>{who.email}</b></p>
-      <p class="mine">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => (setFailed(""), another(who).catch((e) => setFailed(wordsOf(e))))}><Icon name="dice" />{t.otherName}</button></p>
+      <p class="my-name">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => (setFailed(""), another(who).catch((e) => setFailed(wordsOf(e))))}><Icon name="dice" />{t.otherName}</button></p>
       {failed && <p class="error" role="alert">{failed}</p>}
       <div class="row">
         <a class="btn small quiet" href={`/api/me/data?of=${who.id}`} download={t.myDataFile}><Icon name="download" />{t.myData}</a>

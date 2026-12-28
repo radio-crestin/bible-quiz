@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { RESURSE_CRESTINE, THEMES } from "../shared/limits";
 import { pick } from "../shared/text";
 import { type QuizCard, type Subject, quizzes, wordsOf } from "./api";
@@ -12,7 +12,7 @@ const PAGE = 24;
 const FOUND = 100;
 
 /** What someone was looking at in the list when they left the page: coming back, they find it as it was. */
-interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; some: QuizCard[]; shown: number; scrolled: number }
+interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; some: QuizCard[]; shown: number }
 let left: Left | null = null;
 
 /** The public quizzes: a search over them, the themes to choose from, and the rest as people ask for more. */
@@ -44,16 +44,8 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
     return () => ((last = false), clearTimeout(wait));
   }, [typed, theme, about, tries]);
 
-  useLayoutEffect(() => {
-    if (back) scrollTo(0, back.scrolled);
-  }, []);
-  // The page has scrolled to its top before this one is gone, so where it was is noted as it moves.
   useEffect(() => {
-    if (!keep || !subjects || !some || busy || failed) return;
-    const note = () => void (left = { subjects, typed, theme, about, some, shown, scrolled: scrollY });
-    note();
-    addEventListener("scroll", note, { passive: true });
-    return () => removeEventListener("scroll", note);
+    if (keep && subjects && some && !busy && !failed) left = { subjects, typed, theme, about, some, shown };
   }, [subjects, typed, theme, about, some, shown, busy, failed]);
 
   const of = (subjects ?? []).filter((s) => (!theme || s.theme === theme) && (!about || s.about?.ro === about));

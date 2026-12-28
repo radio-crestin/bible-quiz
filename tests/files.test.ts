@@ -113,6 +113,10 @@ describe("a table that a person wrote", () => {
     const old = Uint8Array.from("Intrebare;Varianta 1;Varianta 2;Raspuns corect\n\xaai \xfeara, p\xe3m\xe2nt \xeen?;a;b;1\n", (c) => c.charCodeAt(0));
     expect(await read(old)).toMatchObject({ quiz: { slides: [{ text: { ro: "Și țara, pământ în?" } }] }, lost: false });
     expect((await read(Uint8Array.from("Intrebare;Varianta 1;Varianta 2\nCite?te ast\xe3zi;a;b\n", (c) => c.charCodeAt(0)))).lost).toBe(true);
+    for (const source of ["https://www.youtube.com/watch?v=abc", "www.exemplu.ro/film?id=5"]) {
+      expect((await read(`Sursa;Un film;${source}\n${rows}`)).lost).toBe(false); // the "?" of an address
+      expect((await read(`Sursa;Un film;${source}\n${rows}Cite?te;a;b;1\n`)).lost).toBe(true);
+    }
   });
 
   test("Excel's and OpenDocument's cells: shared words, numbers, prefixes, gaps and repeats", async () => {

@@ -17,7 +17,7 @@ button:disabled { cursor: default; }
 a { color: inherit; }
 :focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
 .icon, .symbol { width: 1.25em; height: 1.25em; flex: none; }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fine { font-size: .9rem; opacity: .85; }
 .error { color: #ffb3bf; font-weight: 700; } .error:empty { display: none; }
 .card .error, .desk .error, .panel .error { color: #b3132f; }
@@ -75,7 +75,7 @@ label { font-weight: 700; }
 .privacy { flex: 1; width: min(760px, 100%); margin: 0 auto; padding: 10px 18px 60px; display: grid; gap: 18px; align-content: start; } .privacy ul { display: grid; gap: 18px; } .privacy .card { display: grid; gap: 8px; } .privacy .long { color: var(--soft); } .privacy .card a { overflow-wrap: anywhere; }
 .new-name { min-height: 2.5em; display: grid; place-items: center; font-size: 1.9rem; line-height: 1.2; } .new-name strong { font-weight: 800; text-wrap: balance; }
 .code-input { text-align: center; font-weight: 800; font-size: 2rem; min-height: 72px; }
-.code-input { letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.code-input { padding-inline: .3em; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
 
 .notice { flex: 1; display: grid; place-items: center; padding: 24px 16px; }
 .notice > .card { width: min(460px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 30px 26px; }
@@ -147,7 +147,11 @@ dialog[open] { animation: pop .35s var(--spring); }
   .hero { padding-bottom: 34px; }
 }
 @media (max-width: 480px) { .top-account { padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } }
-@media (max-width: 350px) { .top { gap: 4px; padding-inline: 10px; } }
+@media (max-width: 350px) {
+  .top { gap: 4px; padding-inline: 10px; } .home { padding-top: 0; }
+  .hero { gap: 14px; padding-top: 0; } .hero-logo .logo { font-size: 2.1rem; } .hero-logo p { font-size: 1rem; margin-top: 4px; } .hero .join { gap: 8px; }
+}
+@media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install ol { gap: 8px; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1.1fr 1fr; padding: 40px 0 60px; } .hero-logo { text-align: left; } .join { justify-self: end; }
 }

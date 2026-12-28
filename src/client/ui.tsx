@@ -109,7 +109,7 @@ export function Tile({ n, text, state, onPick, pressed, children }: {
   n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
 }) {
   const { name, symbol } = TILES[n]!;
-  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="unseen">({t.rightAnswer})</span>}{children}</>;
+  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
   const look = `tile ${name} ${state ?? ""}`;
   const order = { "--n": n };
   return onPick
