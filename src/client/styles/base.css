@@ -167,7 +167,7 @@ dialog[open] { animation: pop .35s var(--spring); }
 
 /* Reporting a wrong question: a quiet button on the stage, then one small window. */
 .btn.ghost { --c: #0a103399; --d: #050a2a; color: #fff; }
-.round.flag { margin: -10px 0; background: #0a103399; } span.round.flag { color: #8ff0b5; }
+.round.flag { position: relative; width: 34px; height: 34px; margin: -5px 5px -5px 0; background: #0a103399; } .round.flag::after { content: ""; position: absolute; inset: -5px; } span.round.flag { color: #8ff0b5; }
 .reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; }
 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: #c4183a; color: #fff; font-size: .85em; font-weight: 800; text-shadow: none; }
 .report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; }
