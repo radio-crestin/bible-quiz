@@ -42,7 +42,7 @@ The open MCP registry, which other directories copy from, takes `server.json`: `
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
-| `scripts/ready` | Makes the themed quizzes from those questions; `bun run dev` and `bun run deploy` put them in the database |
+| `scripts/ready` | Makes the themed quizzes from those questions. `bun run dev` puts them all in the database; `bun run deploy` leaves them there, and the site shows some more each hour, all of them after about 15 hours (`src/worker/shelf.ts`): Cloudflare's free plan lets an account write 100,000 rows a day |
 | `migrations` | The database |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |
