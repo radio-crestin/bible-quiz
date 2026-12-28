@@ -3,6 +3,7 @@ import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
 import "./styles/online.css";
+import "./styles/teams.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { loadMe } from "./api";

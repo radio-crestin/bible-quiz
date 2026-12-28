@@ -20,6 +20,7 @@ const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote befo
 const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
+const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
 const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
@@ -42,6 +43,7 @@ export class GameRoom extends DurableObject<Env> {
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
+  private telling: ReturnType<typeof setTimeout> | null = null;
   private pace = new WeakMap<WebSocket, { from: number; count: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -283,6 +285,25 @@ export class GameRoom extends DurableObject<Env> {
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
         return this.changed(now);
+      case "teams": // among friends too only whoever opened the game, not who may start it once they are away
+        if (seat.host && game.setTeams(m.teams)) this.changed(now);
+        return;
+      case "limit":
+        if (seat.host && game.setLimit(m.players)) this.changed(now);
+        return;
+      case "move":
+        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
+        return;
+      case "create":
+        return this.choose(seat, now, (teams, me) => teams.create(me));
+      case "quit":
+        return this.choose(seat, now, (teams, me) => teams.quit(me));
+      case "ask":
+        return this.choose(seat, now, (teams, me) => teams.ask(me, m.team));
+      case "answerTo":
+        return this.choose(seat, now, (teams, me) => teams.answer(me, game.players.get(m.id), m.yes === true));
+      case "enter": // the team may be full by now, or gone
+        return this.choose(seat, now, (teams, me) => typeof m.key === "string" && teams.enter(me, m.key)) || send(ws, { t: "refused", why: "team" });
       case "leaderboard": {
         const { every } = m;
         if (!(seat.host || this.leads(seat)) || game.state.way === "online" || game.state.phase !== "lobby") return;
@@ -386,6 +407,31 @@ export class GameRoom extends DurableObject<Env> {
     this.crowd(now);
   }
 
+  /** A player does something about their own team, for everyone to see. False when it may not be, or no more. */
+  private choose(seat: Seat, now: number, what: Parameters<Game["choose"]>[1]): boolean {
+    if (!seat.id || !this.game!.choose(seat.id, what)) return false;
+    this.save();
+    for (const [ws, s] of this.seats) if (s.id === seat.id) this.show(ws, now);
+    this.tell(now, () => true);
+    return true;
+  }
+
+  /** While people gather: at once to those `whom` picks or, among many, in a moment to everyone, so that what others do meanwhile goes out with it. */
+  private tell(now: number, whom: (seat: Seat) => boolean) {
+    const many = this.game!.players.size;
+    const here = this.here();
+    if (many <= CALM) for (const [ws, seat] of this.seats) whom(seat) && this.show(ws, now, here);
+    else this.telling ??= setTimeout(() => {
+      this.telling = null;
+      if (this.game?.state.phase === "lobby") this.showAll(Date.now()); // or else they were told of the start already
+    }, 2 * many);
+  }
+
+  private showAll(now: number) {
+    const here = this.here();
+    for (const ws of this.seats.keys()) this.show(ws, now, here);
+  }
+
   /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */
   private leads(seat: Seat): boolean {
     if (this.game!.alone) return Boolean(seat.id);
@@ -415,13 +461,13 @@ export class GameRoom extends DurableObject<Env> {
   private changed(now: number) {
     this.save();
     this.announce();
-    for (const ws of this.seats.keys()) this.show(ws, now);
+    this.showAll(now);
   }
 
-  private show(ws: WebSocket, now: number) {
+  private show(ws: WebSocket, now: number, here = this.here()) {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
-    const view = this.game!.view(seat.role, now, this.here(), seat.id ?? undefined);
+    const view = this.game!.view(seat.role, now, here, seat.id ?? undefined, seat.host);
     if (view.me) view.me.leads = this.leads(seat);
     if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen") view.music = this.music;
@@ -429,17 +475,21 @@ export class GameRoom extends DurableObject<Env> {
     send(ws, view);
   }
 
-  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none. */
+  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none, and while teams gather. */
   private crowd(now: number) {
     const game = this.game!;
-    const together = game.state.phase === "lobby" || game.state.phase === "podium";
+    const inLobby = game.state.phase === "lobby";
+    const together = game.apart ? inLobby || game.state.phase === "podium" : inLobby && Boolean(game.state.teams); // in teams, each phone shows who is in them
     if (game.state.way === "online" && game.state.phase === "lobby") {
       this.gather(now);
       if (game.tick(now)) return this.changed(now);
       this.save();
       this.announce();
     }
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (game.apart && together && seat.id)) this.show(ws, now);
+    const here = this.here();
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen") this.show(ws, now, here);
+    if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
+    else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, here);
   }
 
   private tally() {

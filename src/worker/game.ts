@@ -4,6 +4,8 @@ import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
+import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
+import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
@@ -45,6 +47,7 @@ export interface State extends Played {
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
+  teams?: TeamsState; // none: everyone for themselves
 }
 
 export interface Player {
@@ -65,6 +68,9 @@ export interface Player {
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
+  team?: number; // which one, in a game played in teams
+  asks?: number; // the team that they ask to be let into
+  unmet?: Unmet; // and what came of the last one, if not a place
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -116,6 +122,7 @@ export class Game {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
       this.players.delete(left.id);
+      this.teams?.gone(left);
     }
     return this.seat({ id, name, secret, came: now, hidden: online && !key, key: online ? key : undefined, ready: false });
   }
@@ -123,10 +130,57 @@ export class Game {
   private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "key" | "ready" | "robot">): Player {
     const rank = this.players.size + 1;
     const player: Player = { ...who, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0 };
+    // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
+    if (this.state.teams && !(this.state.teams.own && this.state.phase === "lobby")) this.teams!.place(player);
     this.players.set(player.id, player);
     this.rank();
     player.before = player.rank;
     return player;
+  }
+
+  get teams(): Teams | null {
+    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12)) : null;
+  }
+
+  /** Before the start: into how many teams everyone is dealt, 0 for none. They are dealt again, also when there are as many as before. */
+  setTeams(count: number): boolean {
+    const teams = Teams.dealt(count);
+    if (!this.gathering || (count !== 0 && !teams)) return false;
+    this.regroup(teams);
+    this.teams?.deal();
+    return true;
+  }
+
+  /** Before the start: players make their own teams, of at most so many. When they do already, only the limit is another. */
+  setLimit(limit: number): boolean {
+    if (!this.gathering) return false;
+    if (this.state.teams?.own) return this.teams!.setLimit(limit);
+    const teams = Teams.own(limit);
+    if (teams) this.regroup(teams);
+    return Boolean(teams);
+  }
+
+  private regroup(teams: TeamsState | null) {
+    this.state.teams = teams ?? undefined;
+    for (const p of this.players.values()) p.team = p.asks = p.unmet = undefined;
+  }
+
+  /** Someone into another team, or into a new one (null), with the points they have. With a host, also in the middle of a game; never once it is over. */
+  move(id: string, team: number | null): boolean {
+    const { phase } = this.state;
+    const player = this.players.get(id);
+    return Boolean(player && phase !== "podium" && (!this.apart || phase === "lobby") && this.teams?.move(player, team));
+  }
+
+  /** What a player does about their own team: before the start alone. */
+  choose(id: string, what: (teams: Teams, player: Player) => boolean): boolean {
+    const player = this.players.get(id);
+    return Boolean(this.gathering && player && this.teams && what(this.teams, player));
+  }
+
+  /** Teams can be made: someone leads this game, and it has not begun. */
+  private get gathering(): boolean {
+    return this.state.phase === "lobby" && this.state.way !== "online";
   }
 
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
@@ -200,7 +254,10 @@ export class Game {
     else if (s.phase === "open") this.close(now);
     else if (s.phase === "reveal" && this.ranks && !this.apart) this.go("board", now); // phones apart show it with the answer
     else if (s.phase === "podium") return false;
-    else this.show(s.index + 1, now);
+    else {
+      if (s.phase === "lobby") this.teams?.settle();
+      this.show(s.index + 1, now);
+    }
     return true;
   }
 
@@ -241,15 +298,19 @@ export class Game {
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
     for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
+    this.teams?.again();
     this.go("lobby", now);
     if (this.alone) this.step(now); // nobody to wait for
   }
 
   remove(id: string): boolean {
     this.answers.delete(id);
-    const gone = this.players.delete(id);
-    if (gone) this.standings();
-    return gone;
+    const player = this.players.get(id);
+    if (!player) return false;
+    this.players.delete(id);
+    this.teams?.gone(player);
+    this.standings();
+    return true;
   }
 
   close(now: number) {
@@ -280,7 +341,7 @@ export class Game {
     });
   }
 
-  view(role: Role, now: number, here: ReadonlySet<string>, id?: string): View {
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
@@ -298,11 +359,11 @@ export class Game {
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
       if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
-      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
+      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
     }
     if (role !== "player") {
       if (s.phase === "lobby" || role === "host")
-        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score }));
+        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
     }
     const ranked = this.apart ? (me && ((s.phase === "reveal" && this.ranks) || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
     if (ranked) {
@@ -313,9 +374,28 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
+      if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
+    }
+    // Who is in which team is told while they gather, with the leaderboard (on phones apart that comes with the answer), and at the end.
+    const named = s.phase === "lobby" || s.phase === "board" || s.phase === "podium" || (s.phase === "reveal" && this.apart && this.ranks);
+    if (this.teams) {
+      view.teamLimit = s.teams!.own?.limit;
+      const all = this.teams.standings(this.order(), named);
+      // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
+      if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
+      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
+  }
+
+  /** There may be hundreds of teams, and a phone for each of their players: each is told of its own team, and of some others, those with room first. */
+  private offer(view: View, all: Team[], me: Player) {
+    const { limit } = this.state.teams!.own!;
+    const first = (team: Team) => (team.n === me.team || team.n === me.asks ? 0 : team.size < limit ? 1 : 2);
+    view.teams = all.sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
+      .map((team) => (team.n === me.team ? team : { ...team, members: team.members!.slice(0, NAMED) }));
+    view.moreTeams = all.length - view.teams.length;
   }
 
   /** What the host's button does now. */

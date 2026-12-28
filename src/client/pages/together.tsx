@@ -8,12 +8,13 @@ import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, LeaderboardEvery, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { TeamChoice, TeamDoor, TeamList, TeamPeople, TeamStanding, teamEnd } from "../teams";
 import { behind, counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
 /** Games with no big screen: with friends, and online. Every phone shows it all. */
 type Me = NonNullable<View["me"]>;
-type Props = { view: View; me: Me; say: Live["say"] };
+type Props = { view: View; me: Me; say: Live["say"]; refused?: Live["refused"] };
 
 /** Someone who came to an online game that has begun: on to the next one. */
 export function NextLobby({ quizId }: { quizId: string }) {
@@ -81,8 +82,11 @@ function OnlineLobby({ view, me, say }: Props) {
   );
 }
 
-function FriendsLobby({ view, me, say }: Props) {
+function FriendsLobby({ view, me, say, refused }: Props) {
   const url = joinAddress(view.code);
+  const own = view.teamLimit !== undefined;
+  const inviting = own && view.teams!.some((team) => team.n === me.team && team.size < view.teamLimit!); // to their team: the other link would only confuse
+  const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
@@ -92,8 +96,16 @@ function FriendsLobby({ view, me, say }: Props) {
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
-      <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />
-      <People view={view} me={me} />
+      {!inviting && <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />}
+      {opened && (
+        <div class="card team-card">
+          <h2>{t.inTeams}</h2>
+          <TeamChoice view={view} say={say} />
+          {view.teams && !own && <TeamPeople view={view} say={say} />}
+        </div>
+      )}
+      {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : !view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
+      {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
@@ -141,7 +153,7 @@ export function Reveal({ view, me, say, report }: Props & { report: ComponentChi
         <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
+      {view.teams ? <TeamStanding view={view} me={me} /> : view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />}
       {view.way === "alone" ? <GoOn view={view} say={say} /> : <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>}
       {report}
     </main>
@@ -174,12 +186,13 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
   const [picking, setPicking] = useState(false);
   return (
     <main class="play-mid">
-      {ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
-      <h1>{t.wellPlayed}</h1>
+      {!view.teams && ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "rightAnswer")}</p>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}
-      <Board view={view} me={me} />
+      {!view.teams && <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
           {me.shown && <OnTheBoard quizId={view.quizId!} />}

@@ -1,11 +1,13 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { ONLINE } from "./words-online";
+import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...ONLINE,
+  ...TEAMS,
   tagline: ["Răspunde la întrebări din Biblie, singur sau cu alții", "Play a Bible quiz, on your own or with others"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
@@ -409,6 +411,7 @@ const COUNTED = {
   point: [["punct", "puncte"], ["point", "points"]],
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
+  team: [["echipă", "echipe"], ["team", "teams"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   robot: [["robot", "roboți"], ["robot", "robots"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],

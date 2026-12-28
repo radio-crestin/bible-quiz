@@ -1,0 +1,186 @@
+import { useState } from "preact/hooks";
+import type { ToServer, View } from "../shared/protocol";
+import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
+import { Avatar } from "./art";
+import { SendLink } from "./online";
+import { Dialog, Icon, QR, joinAddress } from "./ui";
+import { counted, lang, num, place, t } from "./words";
+import { PLACES } from "./words-teams";
+
+/** Teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
+export function teamName(n: number): string {
+  if (n < OWN_FROM) return t[`team${n}` as "team0"];
+  const [at, round] = [(n - OWN_FROM) % PLACES.length, Math.floor((n - OWN_FROM) / PLACES.length)];
+  return PLACES[at]![lang.value === "ro" ? 0 : 1] + (round ? ` ${round + 1}` : "");
+}
+export const teamLook = (n: number) => `team-${n < OWN_FROM ? n : (n - OWN_FROM) % 8}`;
+export const TeamTag = ({ n }: { n: number }) => <b class={`team-tag ${teamLook(n)}`}>{teamName(n)}</b>;
+
+type Me = NonNullable<View["me"]>;
+/** The names of a team in one line, `me` before the others, and how many more there are. */
+export function namesOf(team: Team, most: number, me?: Me | null): string {
+  const named = (team.members ?? []).filter((m) => m.id !== me?.id).map((m) => m.name);
+  if (me?.team === team.n) named.unshift(me.name);
+  const shown = named.slice(0, most);
+  const more = team.size - shown.length;
+  return shown.length ? shown.join(", ") + (more > 0 ? ` +${num(more)}` : "") : t.noneInTeam;
+}
+
+/** Every team with who is in it: on a phone, and on the host's page at the end. Before the start, how many each has; then its place and points. */
+export function TeamList({ view, me }: { view: View; me?: Me | null }) {
+  const waiting = view.phase === "lobby";
+  return (
+    <ol class="team-list" aria-label={t.teamsNow}>
+      {inGame(view).map((team) => (
+        <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
+          {!waiting && <span class="team-place">{placeOf(view, team)}</span>}
+          <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><p>{namesOf(team, 6, me)}</p></div>
+          <b>{num(waiting ? team.size : team.score)}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** On a phone: every team when they are told, as with the leaderboard; between those, the place and points of one's own. */
+export function TeamStanding({ view, me }: { view: View; me: Me }) {
+  if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
+  const own = view.teams!.find((team) => team.n === me.team);
+  return own && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
+}
+
+/** A team that nobody came to is not shown once the game is on. */
+export const inGame = (view: View) => view.teams!.filter((team) => view.phase === "lobby" || team.size || team.score);
+
+/** Without a point anywhere there is no place, as among players. */
+export const placeOf = (view: View, team: Team) => (view.teams!.some((other) => other.score) ? team.rank : "–");
+
+/** What the end is for this player's team, if it came first. */
+export function teamEnd(view: View, me: Me): string | null {
+  const first = view.teams?.filter((team) => team.rank === 1 && team.score) ?? [];
+  return !first.some((team) => team.n === me.team) ? null : first.length > 1 ? t.teamTied : t.teamWon;
+}
+
+/** Before the start, to whoever runs the game: in teams or not, in how many, or in those that the players make. */
+export function TeamChoice({ view, say }: { view: View; say: (m: ToServer) => void }) {
+  const own = view.teamLimit !== undefined;
+  const now = own ? null : view.teams?.length ?? 0;
+  const choices = [[0, t.noTeams], [2, t.teams2], [3, t.teams3], [4, t.teams4]] as const satisfies [0 | 2 | 3 | typeof MAX_TEAMS, string][];
+  const largest = Math.max(LIMIT.least, ...(own ? view.teams!.map((team) => team.size) : []));
+  return (
+    <>
+      <div class="team-choice" role="group" aria-label={t.inTeams}>
+        {choices.map(([n, name]) => <button key={n} type="button" aria-pressed={n === now} onClick={() => n !== now && say({ t: "teams", teams: n })}>{name}</button>)}
+        <button type="button" class="wide" aria-pressed={own} onClick={() => own || say({ t: "limit", players: LIMIT.usual })}>{t.ownTeams}</button>
+      </div>
+      {own && (
+        <label class="team-limit">{t.mostInTeam}
+          <select value={view.teamLimit} onChange={(e) => say({ t: "limit", players: Number(e.currentTarget.value) })}>
+            {Array.from({ length: LIMIT.most - LIMIT.least + 1 }, (_, i) => LIMIT.least + i).map((n) => <option key={n} value={n} disabled={n < largest}>{counted(n, "player")}</option>)}
+          </select>
+        </label>
+      )}
+      <p>{own ? t.ownTeamsHint : now ? t.teamsHint : t.noTeamsHint}</p>
+      {!own && now! > 0 && view.players > 1 && <button type="button" class="btn small quiet" onClick={() => say({ t: "teams", teams: now! })}>{t.mixTeams}</button>}
+    </>
+  );
+}
+
+/** On a phone before the start, where players make their own teams: one's own team and who asks to be let in; or making one, and asking to join another. */
+export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: (m: ToServer) => void; refused: boolean }) {
+  const limit = view.teamLimit!;
+  const teams = view.teams!.toSorted((a, b) => Number(a.size >= limit) - Number(b.size >= limit) || a.n - b.n);
+  const own = teams.find((team) => team.n === me.team);
+  if (own) {
+    const url = `${joinAddress(view.code)}?team=${me.own!.key}`;
+    return (
+      <section class="team-door">
+        {refused && <p class="error" role="alert">{t.teamGone}</p>}
+        <ol class="team-list"><li class={`${teamLook(own.n)} mine`}><div><strong>{teamName(own.n)}<small> · {t.yourTeam}</small></strong><p>{namesOf(own, limit, me)}</p></div><b>{own.size}/{limit}</b></li></ol>
+        <div aria-live="polite">
+          {own.size < limit && me.own!.asking.map((p) => (
+            <div key={p.id} class="card asks">
+              <Avatar id={p.id} /><p><strong>{p.name}</strong> {t.wantsIn}</p>
+              <button type="button" class="btn small emerald" aria-label={`${t.letIn}: ${p.name}`} onClick={() => say({ t: "answerTo", id: p.id, yes: true })}>{t.letIn}</button>
+              <button type="button" class="btn small quiet" aria-label={`${t.notIn}: ${p.name}`} onClick={() => say({ t: "answerTo", id: p.id, yes: false })}>{t.notIn}</button>
+            </div>
+          ))}
+        </div>
+        {own.size < limit && (
+          <div class="card team-invite">
+            <QR text={url} label={t.inviteTeam} />
+            <div><p>{t.inviteTeamHint}</p><SendLink url={url} look="btn small sapphire" label={t.inviteTeam} /></div>
+          </div>
+        )}
+        <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>
+      </section>
+    );
+  }
+  return (
+    <section class="team-door">
+      {refused && <p class="error" role="alert">{t.teamGone}</p>}
+      {me.unmet && <p class="unmet" role="status"><TeamTag n={me.unmet.n} /> {me.unmet.why === "no" ? t.saidNo : t.filledUp}</p>}
+      <button type="button" class="btn emerald big" onClick={() => say({ t: "create" })}><Icon name="plus" />{t.createTeam}</button>
+      <p class="fine">{t.createTeamHint}</p>
+      <h2>{t.orAsk}</h2>
+      {!teams.length && <p>{t.noTeamsToAsk}</p>}
+      <ol class="team-list">
+        {teams.map((team) => {
+          const asked = me.asks === team.n, full = team.size >= limit;
+          return (
+            <li key={team.n} class={`${teamLook(team.n)} ${full ? "full" : ""}`}>
+              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong><p>{asked ? t.askedHint : namesOf(team, NAMED)}</p></div>
+              {full ? <span>{t.teamFull}</span>
+                : <button type="button" class="btn small quiet" aria-label={`${asked ? t.cancelAsk : t.askIn}: ${teamName(team.n)}`} onClick={() => say({ t: "ask", team: asked ? null : team.n })}>{asked ? t.cancelAsk : t.askIn}</button>}
+            </li>
+          );
+        })}
+      </ol>
+      {view.moreTeams! > 0 && <p>+{counted(view.moreTeams!, "team")}</p>}
+    </section>
+  );
+}
+
+/** The players by their teams, to whoever runs the game: each can be moved, and `onKick` takes one out. */
+export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer) => void; kicks?: boolean }) {
+  const [moving, setMoving] = useState<{ id: string; name: string; team?: number } | null>(null);
+  const teams = view.teams!.toSorted((a, b) => a.n - b.n);
+  const own = view.teamLimit !== undefined;
+  const people = (team?: number) => (
+    <ul>
+      {view.names!.filter((p) => p.team === team).map((p) => (
+        <li key={p.id} class={p.here ? "" : "away"}>
+          <Avatar id={p.id} /><span>{p.name}{!p.here && <small>{t.away}</small>}</span>
+          {view.phase !== "lobby" && <b>{num(p.score)}</b>}
+          {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
+          {kicks && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
+        </li>
+      ))}
+    </ul>
+  );
+  const alone = view.names!.filter((p) => p.team === undefined).length;
+  const move = (team: number | null) => (team !== moving!.team && say({ t: "move", id: moving!.id, team }), setMoving(null));
+  return (
+    <div class="team-people">
+      {alone > 0 && <section aria-label={t.noTeamYet}><h3>{t.noTeamYet}<span>{counted(alone, "player")}</span></h3>{people()}</section>}
+      {teams.map((team) => (
+        <section key={team.n} aria-label={teamName(team.n)}>
+          <h3><TeamTag n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b>{num(team.score)}</b>}</h3>
+          {people(team.n)}
+        </section>
+      ))}
+      {moving && (
+        <Dialog onClose={() => setMoving(null)} label={`${moving.name}: ${t.whichTeam}`}>
+          <h2>{moving.name}</h2>
+          <p>{t.whichTeam}</p>
+          <div class="team-pick">
+            {teams.map(({ n, size }) => (
+              <button key={n} type="button" class={`btn big ${teamLook(n)}`} aria-pressed={n === moving.team} disabled={own && n !== moving.team && size >= view.teamLimit!} onClick={() => move(n)}>{teamName(n)}</button>
+            ))}
+            {own && <button type="button" class="btn big quiet" onClick={() => move(null)}><Icon name="plus" />{t.newTeam}</button>}
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
