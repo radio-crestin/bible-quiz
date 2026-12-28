@@ -10,7 +10,7 @@ export interface NewResult extends Place { player: string }
 /** A quiz, and the hash of a browser's key for it. */
 export type Mine = [quizId: string, player: string];
 
-/** What the leaderboards keep: see migrations/0004_results.sql. Nothing older than KEPT_DAYS is ever read, and `sweep` deletes it. */
+/** What the leaderboards keep: see migrations/0005_results.sql. Nothing older than KEPT_DAYS is ever read, and `sweep` deletes it. */
 export class Results {
   constructor(private readonly db: D1Database) {}
 
