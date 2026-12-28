@@ -4,7 +4,7 @@ import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { pointsFor } from "../src/shared/score";
 import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
-import { LONGEST, randomName } from "../src/worker/names";
+import { randomName } from "../src/worker/names";
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (over: Partial<Question> = {}): Question => ({
@@ -217,28 +217,31 @@ test("a second press in a hurry changes nothing, and the last question goes to t
 });
 
 describe("names", () => {
-  test("are from the Bible, short, in the language asked for, and never one that is taken", () => {
+  test("are a plain Biblical name and a number, in the language asked for, and never one that is taken", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 1500; i++) {
       const name = randomName(i % 2 ? "ro" : "en", (n) => seen.has(n));
       expect(seen.has(name)).toBe(false);
-      expect(name.length).toBeWithin(5, LONGEST + 1);
+      expect(name).toMatch(/^\p{Lu}\p{Ll}{2,9} [1-9]\d?$/u);
       seen.add(name);
     }
-    expect(Array.from({ length: 300 }, () => randomName("en")).join("")).not.toMatch(/[ăâîșț]/i);
+    const who = (lang: "ro" | "en") => new Set(Array.from({ length: 5000 }, () => randomName(lang).split(" ")[0]!));
+    expect([...who("ro")]).toContain("Moise");
+    expect([...who("en")]).toContain("Moses");
+    expect([...who("en")].join("")).not.toMatch(/[ăâîșț]|Moise/i);
   });
 
   test("do not run out, whatever a phone asks for", () => {
     const seen = new Set<string>();
-    const few = (n: string) => seen.has(n) || !/^Rut .*pijama/.test(n);
-    for (let i = 0; i < 5; i++) seen.add(randomName("ro", few));
-    expect(seen.size).toBe(5);
+    const few = (n: string) => seen.has(n) || !/^Rut \d/.test(n);
+    for (let i = 0; i < 70; i++) seen.add(randomName("ro", few)); // there are 60 numbers to begin with
+    expect(seen.size).toBe(70);
     expect(randomName("de" as never)).toBeString();
   });
 
   test("one of each in a game", () => {
-    const game = start([ask()], ["Noe pe role"]);
-    expect(game.join("2", "Noe pe role", "h", new Set(), 0)).toBe("taken");
+    const game = start([ask()], ["Noe 27"]);
+    expect(game.join("2", "Noe 27", "h", new Set(), 0)).toBe("taken");
     expect(game.players.size).toBe(1);
   });
 });
