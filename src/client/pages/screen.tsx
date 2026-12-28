@@ -238,6 +238,7 @@ function Question({ view }: { view: View }) {
       {open && <div class={`tiles of-${slide.options!.length}`}>
         {slide.options!.map((o, n) => (
           <Tile key={n} n={n} text={o} state={closed ? (slide.correct!.includes(n) ? "right" : "dim") : undefined}>
+            {closed && <b class="tile-count">{slide.counts![n]}</b>}
             {closed && slide.correct!.includes(n) && <span class="tick"><Icon name="check" /></span>}
           </Tile>
         ))}
