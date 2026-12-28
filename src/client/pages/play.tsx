@@ -4,7 +4,7 @@ import { USUAL_POINTS } from "../../shared/limits";
 import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { call } from "../api";
-import { Avatar, TILES, Shape } from "../art";
+import { Avatar, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
 import { useReports } from "../report";
@@ -125,7 +125,7 @@ function Question({ view, live, report, onAnswer }: { report: ComponentChildren;
   if (mine)
     return (
       <main class="play-mid">
-        <div class="sent pop">{mine.map((n) => <span key={n} class={`chip ${TILES[n]!.name}`}><Shape name={TILES[n]!.symbol} /></span>)}</div>
+        <div class="sent pop">{mine.map((n) => <Tile key={n} n={n} text={slide.options![n]!} />)}</div>
         <h1>{t.sent}</h1>
         <p>{t.waitOthers}</p>
         <TimeLeft view={view} left={left} />

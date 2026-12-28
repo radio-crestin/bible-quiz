@@ -14,6 +14,7 @@ bun install
 bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
 bun run check    # types
 bun run test     # with `bun run dev` running (another address: TEST_URL=…)
+bun run test:full # all of it, on a site it starts itself
 ```
 
 ## Put it online

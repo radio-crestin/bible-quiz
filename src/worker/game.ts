@@ -18,6 +18,7 @@ export interface Played {
   title: Text;
   slides: Slide[];
   auto: boolean; // moves on by itself, from Start to the podium
+  icons?: boolean; // each option carries its icon
 }
 
 export interface State extends Played {
@@ -184,7 +185,7 @@ export class Game {
       t: "view", role, code: s.code, title: s.title, phase: s.phase, index: s.index, total: s.slides.length, questions: s.slides.filter((x) => x.type === "question").length,
       opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
       players: this.players.size, answered: this.answers.size,
-      slide: this.slideFor(role), next: role === "player" ? null : this.nextStep,
+      slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (role !== "player") {

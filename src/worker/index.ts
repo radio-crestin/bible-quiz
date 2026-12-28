@@ -127,7 +127,7 @@ app.delete("/api/quizzes/:id", async (c) => {
 const toPlay = async (c: Context<App>, id: string) => {
   const { quiz } = await (await quizzesFor(c)).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance };
+  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons };
 };
 app.post("/api/games", async (c) => {
   const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });

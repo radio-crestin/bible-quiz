@@ -324,6 +324,8 @@ const WORDS = {
   markRight: ["Răspuns corect", "Right answer"],
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
+  icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
+  iconsHint: ["O flacără, un pește, o stea și o frunză, pentru cine nu deosebește bine culorile.", "A flame, a fish, a star and a leaf, for anyone who can't tell the colours apart."],
   showText: ["Arată întrebarea pe ecran", "Show the question on the screen"],
   showTextOn: ["Pornit: toți o văd pe ecran și pe telefon.", "On: everyone sees it on the screen and on their phone."],
   showTextOff: ["Oprit: apar doar variantele, iar tu citești întrebarea cu voce tare.", "Off: only the options appear, and you read the question aloud."],

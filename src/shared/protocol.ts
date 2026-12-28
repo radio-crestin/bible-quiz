@@ -40,6 +40,7 @@ export interface View {
   players: number;
   answered: number;
   slide: SlideView | null;
+  icons?: boolean; // each option carries its icon
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number }[]; // host and projector
   auto?: boolean; // to the host: the game moves on by itself
