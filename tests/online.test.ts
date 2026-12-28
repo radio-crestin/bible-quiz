@@ -53,6 +53,10 @@ describe.skipIf(!local).concurrent("online", () => {
     expect(await sees(async () => (await waiting(MEET)) === 2)).toBe(true);
     expect(await enter(MEET)).toBe(codes[0]!);
 
+    const eva = await Seat.player(codes[0]!);
+    await ana.until((s) => s.view!.unnamed === 3);
+    eva.say({ t: "leave" });
+    await ana.until((s) => s.view!.unnamed === 2);
     dan.leave();
     await ana.until((s) => s.view!.movesAt === 0);
     expect(await sees(async () => (await waiting(MEET)) === 1)).toBe(true);
@@ -172,5 +176,18 @@ describe.concurrent("with friends", () => {
     friend.next();
     await friend.phase("ready", 0);
     expect(friend.closed).not.toBe(CLOSED.gone);
+  });
+
+  test("nobody waits for a player who left for good, in the lobby or in the middle of a question", async () => {
+    const { code, token } = await open();
+    const [starter, friend, third] = [await Seat.player(code, { host: token }), await Seat.player(code), await Seat.player(code)];
+    third.say({ t: "leave" });
+    await starter.until((s) => s.view!.names?.length === 2);
+    starter.next();
+    await answers(starter, 0, 0);
+    friend.say({ t: "leave" });
+    await starter.phase("reveal", 0);
+    expect(starter.view!.now).toBeLessThan(starter.view!.closesAt); // at once, and not when the time was up
+    expect(starter.view!.top!.map((p) => p.name)).toEqual([starter.name]);
   });
 });

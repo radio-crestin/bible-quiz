@@ -63,6 +63,7 @@ export type ToServer =
   | { t: "name"; lang: Lang } // another random name, for who has not joined yet
   | { t: "join"; key?: string } // with the last name given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
+  | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause

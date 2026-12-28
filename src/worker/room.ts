@@ -169,10 +169,9 @@ export class GameRoom extends DurableObject<Env> {
         game.setAuto(m.on, now);
         return this.changed(now);
       case "kick":
-        if (!seat.host || typeof m.id !== "string" || !game.remove(m.id)) return;
-        this.ctx.storage.kv.delete("a:" + m.id);
-        for (const [other, s] of this.seats) if (s.id === m.id) this.drop(other, CLOSED.removed, "removed");
-        return this.closeIfDone(now) || this.changed(now); // everyone's place may be another now
+        return seat.host && typeof m.id === "string" && this.remove(m.id, now);
+      case "leave":
+        return seat.id && this.remove(seat.id, now);
       case "end":
         if (!seat.host) return;
         if (game.state.phase === "podium" || game.state.phase === "lobby") return this.end();
@@ -206,6 +205,17 @@ export class GameRoom extends DurableObject<Env> {
     if (!known) return;
     this.savePlayers();
     this.crowd(now);
+  }
+
+  /** Someone is out of the game, by their own choice or the host's. */
+  private remove(id: string, now: number) {
+    const game = this.game!;
+    if (!game.remove(id)) return;
+    this.ctx.storage.kv.delete("a:" + id);
+    for (const [ws, s] of this.seats) if (s.id === id) this.drop(ws, CLOSED.removed, "removed");
+    if (this.closeIfDone(now)) return;
+    game.gather(this.here(), now); // a lobby may have waited for them alone
+    this.changed(now); // everyone's place may be another now
   }
 
   private closeIfDone(now: number): boolean {
