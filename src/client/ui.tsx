@@ -82,7 +82,7 @@ export function TopBar({ children, account = true }: { children?: ComponentChild
       <a href="/" class="top-logo" aria-label={`Bible Quiz: ${t.home}`}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
-        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account">
+        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>
           <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>
         </a>
       )}

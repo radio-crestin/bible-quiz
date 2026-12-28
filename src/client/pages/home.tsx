@@ -103,13 +103,15 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
     <Dialog onClose={onClose} label={t.startThis}>
       <div class="quiz-dialog">
         <Window seed={quiz.id} wide />
-        <h2><Words of={quiz.title} /></h2>
-        <p class="tag">{counted(quiz.questions, "question")}</p>
-        <p><Words of={quiz.description} /></p>
-        {source?.name && <p class="fine">{t.source} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a> : source.name}</p>}
-        {failed && <p class="error" role="alert">{failed}</p>}
-        <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => startGame(quiz.id))}><Icon name="play" />{t.startThis}</button>
-        {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
+        <div>
+          <h2><Words of={quiz.title} /></h2>
+          <p class="tag">{counted(quiz.questions, "question")}</p>
+          <p><Words of={quiz.description} /></p>
+          {source?.name && <p class="fine">{t.source} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a> : source.name}</p>}
+          {failed && <p class="error" role="alert">{failed}</p>}
+          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => startGame(quiz.id))}><Icon name="play" />{t.startThis}</button>
+          {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
+        </div>
       </div>
     </Dialog>
   );

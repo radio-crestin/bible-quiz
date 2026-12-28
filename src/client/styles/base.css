@@ -78,10 +78,12 @@ label { font-weight: 700; }
 .notice > .card { width: min(460px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 30px 26px; }
 .account { justify-items: stretch !important; } .account label { display: grid; gap: 4px; text-align: left; } .account small { font-weight: 600; color: var(--soft); }
 .account .logo { justify-self: center; color: var(--text); text-shadow: none; } .account .row { justify-content: center; }
-dialog { border: 0; padding: 0; margin: auto; background: none; color: var(--text); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
+/* In the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--text); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
 dialog::backdrop { background: #050a2acc; }
 dialog[open] { animation: pop .35s var(--spring); }
-.dialog-in { position: relative; background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 22px; box-shadow: 0 8px 0 #c9b98a, 0 9px 0 3px var(--ink); max-height: calc(100dvh - 44px); overflow: auto; }
+.dialog-in { position: relative; background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 22px; box-shadow: 0 8px 0 #c9b98a, 0 9px 0 3px var(--ink); max-height: calc(100dvh - 44px); overflow: auto; overscroll-behavior: contain; }
 .dialog-close { position: absolute; top: 12px; right: 12px; z-index: 1; }
 .dialog-in > h2 { padding-right: 52px; }
 .ask { font-size: 1.25rem; font-weight: 700; padding: 4px 52px 22px 0; }
@@ -107,14 +109,20 @@ dialog[open] { animation: pop .35s var(--spring); }
 .cover:hover { transform: translateY(-5px); } .cover:active { transform: translateY(4px); }
 .cover .window { flex: none; width: 100%; height: 132px; border-bottom: 3px solid var(--ink); }
 .cover-text { display: grid; padding: 10px 14px 12px; } .cover-text strong { font-size: 1.2rem; font-weight: 800; line-height: 1.15; } .cover-text > span { color: var(--soft); font-size: .95rem; }
-.quiz-dialog { display: grid; gap: 12px; justify-items: center; text-align: center; }
-.quiz-dialog .window { width: calc(100% + 44px); height: 150px; margin: -22px -22px 4px; border-radius: 20px 20px 0 0; border-bottom: 3px solid var(--ink); }
+.quiz-dialog > div { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.quiz-dialog .window { width: calc(100% + 44px); height: clamp(84px, 19dvh, 150px); margin: -22px -22px 16px; border-radius: 20px 20px 0 0; border-bottom: 3px solid var(--ink); }
+@media (max-height: 480px) and (min-width: 540px) {
+  dialog:has(.quiz-dialog) { width: min(760px, calc(100vw - 24px)); }
+  .quiz-dialog { display: grid; grid-template-columns: 30% 1fr; gap: 22px; align-items: center; } .quiz-dialog > div { gap: 6px; padding-right: 26px; } .quiz-dialog p { font-size: .88rem; line-height: 1.2; } .quiz-dialog h2 { font-size: 1.25rem; } .quiz-dialog .btn { min-height: 46px; font-size: 1.1rem; }
+  .quiz-dialog .window { width: calc(100% + 22px); height: calc(100% + 44px); margin: -22px 0 -22px -22px; border-radius: 20px 0 0 20px; border-bottom: 0; border-right: 3px solid var(--ink); }
+}
 
 @media (max-width: 620px) {
-  .top { gap: 8px; } .top-account { padding: .3em .7em; }
+  .top { gap: 8px; }
   .covers { grid-template-columns: 1fr 1fr; gap: 20px 14px; } .cover .window { height: 92px; } .cover-text { padding: 8px 10px 10px; } .cover-text strong { font-size: 1.02rem; }
   .hero { padding-bottom: 34px; }
 }
+@media (max-width: 480px) { .top-account { padding: 0; width: 44px; border-radius: 50%; } .top-account span { display: none; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1.1fr 1fr; padding: 40px 0 60px; } .hero-logo { text-align: left; } .join { justify-self: end; }
 }
