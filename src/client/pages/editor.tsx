@@ -5,7 +5,7 @@ import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
-import { Shape, TILES } from "../art";
+import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { go, useHold } from "../route";
@@ -47,6 +47,7 @@ const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "sl
 /** Everything typed is kept by itself, a moment later. */
 function useSaved(first: QuizFull) {
   const [quiz, setQuiz] = useState(first.quiz);
+  useLayoutEffect(() => icons.set(quiz.icons ?? false), [quiz.icons]);
   const [state, setState] = useState<State>("saved");
   const [why, setWhy] = useState("");
   const now = useRef({ quiz, version: first.version, kept: quiz, busy: null as Promise<void> | null }).current;
@@ -418,6 +419,7 @@ function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; ch
       <label>{t.sourceUrl}<input type="url" value={source.url} placeholder="https://" aria-invalid={badUrl} aria-describedby="bad-url" onChange={(e) => setUrl(e.currentTarget.value.trim())} /></label>
       <p id="bad-url" class="error" role="alert">{badUrl && t.badUrl}</p>
       <Switch on={quiz.autoAdvance} title={t.auto} hint={t.autoHint} onChange={(autoAdvance) => change({ ...quiz, autoAdvance })} />
+      <Switch on={quiz.icons ?? false} title={t.icons} hint={t.iconsHint} onChange={(on) => change({ ...quiz, icons: on || undefined })} />
       <p class="fine">{counted(quiz.slides.filter((s) => s.type === "question").length, "question")}</p>
       {children}
     </div>
@@ -494,12 +496,12 @@ function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
       </div>
       <div class="options">
-        {TILES.map(({ name, symbol }, n) => {
+        {TILES.map(({ name }, n) => {
           const o = slide.options[n] ?? { text: { ro: "", en: "" }, correct: false };
           const label = `${t.option} ${n + 1}`;
           return (
             <div key={n} class={`tile ${name} ${filled(o.text) || n < 2 ? "" : "spare"}`}>
-              <Shape name={symbol} />
+              <OptionIcon n={n} />
               <Field of={o.text} lg={lg} max={LIMITS.option} hint={n < 2 ? label : `${label} ${t.optionMay}`} label={label} lines="one" onChange={(text) => set(n, { text })} />
               <button type="button" class="tick" role="checkbox" aria-checked={o.correct} aria-label={`${t.markRight}: ${label}`} title={t.markRight} onClick={() => set(n, { correct: !o.correct })}><Icon name="check" /></button>
             </div>

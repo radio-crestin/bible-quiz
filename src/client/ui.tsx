@@ -4,7 +4,7 @@ import { encode } from "uqr";
 import type { Names, View } from "../shared/protocol";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
-import { Logo, Shape, TILES } from "./art";
+import { Logo, OptionIcon, TILES } from "./art";
 import type { Link as LinkState } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
@@ -119,9 +119,8 @@ export function TopBar({ children, account = true, onBack }: { children?: Compon
 export function Tile({ n, text, state, onPick, pressed, children }: {
   n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
 }) {
-  const { name, symbol } = TILES[n]!;
-  const inside = <><Shape name={symbol} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
-  const look = `tile ${name} ${state ?? ""}`;
+  const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
+  const look = `tile ${TILES[n]!.name} ${state ?? ""}`;
   const order = { "--n": n };
   return onPick
     ? <button type="button" class={look} style={order} aria-pressed={pressed} onClick={onPick}>{inside}</button>

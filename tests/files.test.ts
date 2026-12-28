@@ -42,6 +42,7 @@ describe("a quiz as a file", () => {
       const text = (n = 3) => ({ ro: both || lang === "ro" ? words(n) : "", en: both || lang === "en" ? words(n) : "" });
       const quiz: Quiz = {
         format: "bible-quiz/1", title: text(), description: roll(2) ? text() : { ro: "", en: "" }, autoAdvance: roll(2) === 1,
+        ...(roll(2) && { icons: true }),
         ...(roll(2) && { source: { name: words(2), url: roll(2) ? "https://example.org/a" : "" } }),
         slides: Array.from({ length: 1 + roll(5) }, () => roll(4) === 0
           ? { type: "info" as const, text: text(), body: { ro: text().ro && `${words(3)}\n${words(3)}`, en: text().en && words(3) } }
@@ -89,6 +90,10 @@ describe("a table that a person wrote", () => {
 
   test("what is said above the table is taken, or it says why not", async () => {
     const about = (title: string, auto: string, source: string) => read(`Titlu;${title}\nJocul merge singur;${auto}\nSursa;${source}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+    for (const [said, icons, notes] of [["da", true, []], ["nu", undefined, []], ["", undefined, []], ["poate", undefined, ["1 icons"]]] as const) {
+      const found = await read(`Iconițe pe variante;${said}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+      expect([found.quiz.icons, found.notes]).toEqual([icons, [...notes]]);
+    }
     expect(await about("Noe", "nu", ";https://example.org/a")).toMatchObject({ notes: [], quiz: { title: { ro: "Noe" }, autoAdvance: false, source: { name: "", url: "https://example.org/a" } } });
     for (const name of ["The game moves on by itself", "The game moves by itself"]) expect((await read(`${name};no\n\n${HEAD}Q;a;b;;;;1;;;\n`)).quiz.autoAdvance).toBe(false);
     const { quiz, notes } = await about("a".repeat(200), "poate", "Cartea;www.example.org");
