@@ -36,7 +36,7 @@ export interface State extends Played {
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
   teams?: number; // how many it is played in; none, or 0: everyone for themselves
-  free?: number[]; // the teams of those who went away, the last one at the end: whoever comes next takes that place, so that going out and in again changes no team
+  free?: number[]; // the teams of those who went away, the last one at the end
   left?: number[]; // by team: the points of players who are not in the game any more
 }
 
@@ -104,7 +104,7 @@ export class Game {
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
-    if (this.state.teams) player.team = this.state.free?.pop() ?? smallest(this.players.values(), this.state.teams);
+    if (this.state.teams) player.team = smallest(this.players.values(), this.state.teams, this.state.free);
     this.players.set(id, player);
     this.rank();
     return player;

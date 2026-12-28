@@ -137,24 +137,32 @@ function useIdle() {
 const JoinPill = ({ code }: { code: string }) => <span class="pill join-pill">{location.host} · <b>{spaced(code)}</b></span>;
 
 /** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
-function NameList({ names }: { names: NonNullable<View["names"]> }) {
+function NameList({ names, small }: { names: NonNullable<View["names"]>; small?: boolean }) {
+  const [unseen, setUnseen] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const ul = list.current!;
     const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.scrollWidth <= li.clientWidth;
     const fit = () => {
-      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", "1.4"]) {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : [])]) {
         ul.style.setProperty("--size", size);
         if (all.every(fits)) break;
       }
-      for (const li of all) li.style.visibility = li.offsetTop + li.offsetHeight <= ul.clientHeight ? "" : "hidden";
+      const seen = all.filter((li) => li.offsetTop + li.offsetHeight <= ul.clientHeight);
+      for (const li of all) li.style.visibility = seen.includes(li) ? "" : "hidden";
+      setUnseen(names.length - seen.length);
     };
     fit();
     const size = new ResizeObserver(fit);
     size.observe(ul);
     return () => size.disconnect();
   }, [names]);
-  return <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>;
+  return (
+    <>
+      <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>
+      {small && unseen > 0 && <b class="team-more">+{num(unseen)}</b>}
+    </>
+  );
 }
 
 function Lobby({ view }: { view: View }) {
@@ -176,7 +184,7 @@ function Lobby({ view }: { view: View }) {
         {view.teams ? (
           <div class={`lobby-teams of-${view.teams.length}`}>
             {view.teams.toSorted((a, b) => a.n - b.n).map(({ n, size }) => (
-              <section key={n} class={`team-${n}`}><h2><TeamTag n={n} />{num(size)}</h2><NameList names={names.filter((p) => p.team === n)} /></section>
+              <section key={n} class={`team-${n}`}><h2><TeamTag n={n} />{num(size)}</h2><NameList names={names.filter((p) => p.team === n)} small /></section>
             ))}
           </div>
         ) : <NameList names={names} />}

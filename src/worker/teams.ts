@@ -17,11 +17,13 @@ export function deal(players: Iterable<Player>, teams: number) {
   all.forEach((p, i) => (p.team = (first + i) % teams));
 }
 
-/** The team for someone new: the smallest, or one of those by chance. */
-export function smallest(players: Iterable<Player>, teams: number): number {
+/** The team for someone new: the smallest. Of those alike, the one that somebody left last (`free`, which loses that place), so that going out and in again changes no team; or else by chance. */
+export function smallest(players: Iterable<Player>, teams: number, free: number[] = []): number {
   const sizes = Array.from({ length: teams }, () => 0);
   for (const p of players) sizes[p.team!]!++;
   const least = sizes.flatMap((size, n) => (size === Math.min(...sizes) ? [n] : []));
+  const left = free.findLastIndex((n) => least.includes(n));
+  if (left >= 0) return free.splice(left, 1)[0]!;
   return least[Math.floor(Math.random() * least.length)]!;
 }
 

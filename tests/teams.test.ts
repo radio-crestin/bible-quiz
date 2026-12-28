@@ -91,6 +91,21 @@ describe("teams", () => {
         }
   });
 
+  test("whoever comes next evens the teams out, however many went away before", () => {
+    for (let run = 0; run < 300; run++) {
+      const teams = 2 + (run % 3);
+      const { game, join } = make(9, teams);
+      for (let step = 0; step < 25; step++) {
+        const people = [...game.players.keys()];
+        if (people.length && Math.random() < 0.55) game.remove(people[Math.floor(Math.random() * people.length)]!);
+        else {
+          const before = new Map(game.view("host", 0, new Set()).teams!.map((team) => [team.n, team.size]));
+          expect(before.get(game.players.get(join())!.team!)).toBe(Math.min(...before.values()));
+        }
+      }
+    }
+  });
+
   test("points add up after every question, and the places before it are known", () => {
     const { game, here } = make(7, 3);
     for (const right of [["p0", "p3"], ["p1", "p2", "p5"], []]) {
