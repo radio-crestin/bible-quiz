@@ -11,7 +11,7 @@ import { go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
-import { counted, lang, t } from "../words";
+import { counted, lang, num, t } from "../words";
 import { Login } from "./account";
 
 const words = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
@@ -175,7 +175,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
     const follow = (e: PointerEvent) => void (y = e.clientY);
     const step = () => {
       const roll = y < 110 ? -9 : y > innerHeight - 180 ? 9 : 0;
-      if (roll) (nav.current!.scrollHeight > nav.current!.clientHeight ? nav.current! : document.scrollingElement!).scrollBy(0, roll);
+      if (roll) (small ? document.scrollingElement! : nav.current!).scrollBy(0, roll);
       const over = [...list.children].findIndex((li) => y < li.getBoundingClientRect().bottom);
       const to = over < 0 ? list.children.length - 1 : over;
       if (to !== from) {
@@ -431,7 +431,7 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
   return (
     <div class="points">
       <label>{t.pointsFor}<select value={own ? "own" : value} onChange={({ currentTarget: { value: picked } }) => (setOwn(picked === "own"), setBad(false), picked !== "own" && onChange(Number(picked)))}>
-        {POINTS.map((p) => <option key={p} value={p}>{p ? `${counted(p, "point")}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
+        {POINTS.map((p) => <option key={p} value={p}>{p ? `${num(p)}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
         <option value="own">{t.pointsOwn}</option>
       </select></label>
       {own && <input type="number" inputMode="numeric" min={0} max={LIMITS.points} step={1} defaultValue={String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} autoFocus onInput={(e) => write(e.currentTarget.value)} />}
@@ -465,7 +465,7 @@ function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg
         })}
       </div>
       {children}
-      <p class="fine">{right > 1 ? t.manyRight : t.tickHint}</p>
+      {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
       <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />
       <div class="settings">
         <label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>

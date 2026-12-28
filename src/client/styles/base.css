@@ -40,7 +40,7 @@ body.stage::before { content: ""; position: fixed; inset: -70vmax; z-index: -1; 
 .btn:hover:not(:disabled) { filter: brightness(1.08); }
 .btn:active:not(:disabled), button.tile:active { transform: translateY(calc(var(--deep) - 2px)); box-shadow: 0 2px 0 var(--d), 0 3px 0 3px var(--ink), inset 0 3px 0 #fff3, inset 0 -4px 0 #0002; }
 .btn:disabled { filter: grayscale(.85) brightness(.8); }
-.btn.small { --deep: 4px; min-height: 42px; border-radius: 14px; font-size: .95rem; padding: .3em .9em; }
+.btn.small { --deep: 4px; min-height: 44px; border-radius: 14px; font-size: .95rem; padding: .3em .9em; }
 .btn.big { font-size: 1.35rem; min-height: 60px; }
 .btn.huge { font-size: 1.6rem; min-height: 72px; border-radius: 22px; padding: .5em 1.4em; }
 .btn.quiet { --c: #f3f5ff; --d: #a7b0da; color: var(--text); text-shadow: none; }
