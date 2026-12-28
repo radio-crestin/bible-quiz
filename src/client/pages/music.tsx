@@ -18,8 +18,7 @@ export function MusicButton({ onWall = false }: { onWall?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {onWall ? <button type="button" class="round" aria-label={t.music} title={t.music} onClick={() => setOpen(true)}><Icon name="note" /></button>
-        : <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : nameOf(now)}</span></button>}
+      <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : nameOf(now)}</span></button>
       {open && <MusicWindow onWall={onWall} onClose={() => setOpen(false)} />}
     </>
   );

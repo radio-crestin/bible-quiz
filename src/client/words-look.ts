@@ -11,4 +11,13 @@ export const LOOK = {
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un concurs", "Pick a quiz"],
   effectsLoud: ["Volumul efectelor", "Effects volume"],
+  goTo: ["Intră pe", "Go to"],
+  soundPanel: ["Sunet și muzică", "Sound and music"],
+  placeOf: ["{n} din {all}", "{n} of {all}"],
+  answeredOf: ["Au răspuns {n} din {all}", "{n} of {all} answered"],
 } as const satisfies Record<string, readonly [string, string]>;
+
+/** Puts numbers into a text that says where they go. */
+export const fill = (text: string, what: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, name: string) => String(what[name]));
+/** "s-au", "l-a", "Beer-Șeba": a line never ends inside such a word. */
+export const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, "$1-\u2060");

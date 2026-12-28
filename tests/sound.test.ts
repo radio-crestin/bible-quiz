@@ -1,5 +1,6 @@
 import { plugin } from "bun";
 import { beforeEach, expect, test } from "bun:test";
+import { HOLD_MS } from "../src/client/pace";
 
 // The browser's sound, as far as the big screen uses it.
 class Param {
@@ -52,7 +53,7 @@ delete (globalThis as any).BroadcastChannel;
 plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts$/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
 const { follow, music, refused, setMusic, wallMusic } = await import("../src/client/music");
-const { HOLD, cues } = await import("../src/client/cues");
+const { cues } = await import("../src/client/cues");
 
 const touch = (what = "pointerdown") => { touching = true; for (const act of [...(on.get(what) ?? [])]) act(); touching = false; };
 const settle = () => new Promise((r) => setTimeout(r, 5));
@@ -70,7 +71,7 @@ test("the host's choice may come before the big screen was ever touched", async 
 
 test("a hymn chosen long after the touch starts by itself, one player for all, and the next choice replaces it", async () => {
   wall = wallMusic();
-  wall.play("lobby");
+  wall.play(true);
   touch(); touch("click"); await settle();
   setMusic({ choice: "amazing-grace" }); await settle();
   expect(playing()).toEqual(["amazing-grace.mp3"]);
@@ -179,7 +180,7 @@ test("everyone answered: the tension stops at once; the time ran out: its last s
   context.currentTime += 6;
   cues.answer(); await settle();
   expect(heard().map(([name, , until]) => [name, Number(until) < 0.5])).toEqual([["think", true], ["last", true], ["hold", false], ["right", false]]);
-  expect(sources[3]!.at - sources[2]!.at).toBeCloseTo(HOLD);
+  expect(sources[3]!.at - sources[2]!.at).toBeCloseTo(HOLD_MS / 1000);
   sources.length = 0;
   cues.think(4); await settle();
   context.currentTime += 3.9; // the reveal comes a moment before this clock's zero

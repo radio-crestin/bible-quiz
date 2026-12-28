@@ -1,0 +1,15 @@
+import type { View } from "../shared/protocol";
+import { PLACES_MS } from "./pace";
+import { useHeld, useLeft } from "./live";
+
+/**
+ * The stage's two giant shapes, which feel what the room feels: they step in with each heartbeat of the last five seconds,
+ * are closest while everyone waits for the answer, and swing open with it. `--k`: how far in, from 0 to 5.4.
+ */
+export function Walls({ view }: { view: View }) {
+  const { phase } = view;
+  const left = Math.ceil(useLeft(phase === "open" ? view.closesAt : phase === "podium" ? view.since + PLACES_MS[0] : 0, 200) / 1000);
+  const held = useHeld(view);
+  const [k, dark] = held ? [5.4, 0.42] : phase === "open" && left > 0 && left <= 5 ? [6 - left, (6 - left) * 0.075] : phase === "ready" ? [1.4, 0.12] : phase === "podium" && left > 0 && (view.teams ?? view.top)?.some((one) => one.score) ? [2, 0.3] : [0, 0];
+  return <div class={`walls ${k ? "" : "open"}`} style={{ "--k": k, "--dark": dark }} aria-hidden="true"><i class="disc" /><i class="wedge" /><i class="dark" /></div>;
+}

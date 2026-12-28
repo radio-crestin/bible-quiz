@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
+import { fill, whole } from "../src/client/words-look";
 
 const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => `${folder}/${f}`);
 const read = (file: string) => Bun.file(file).text();
@@ -47,4 +48,11 @@ test("each class means one thing: what only a screen reader says hides no field,
   }
   expect(hiding).not.toBe("");
   for (const file of files("src/client").filter((f) => f.endsWith(".tsx"))) for (const line of (await read(file)).split("\n")) if (new RegExp(`["\`\\s]${hiding}["\`\\s]`).test(line)) expect(line).toContain(`<span class="${hiding}">`);
+});
+
+test("a line never ends inside a word with a hyphen, and a dash between words stays as it was", () => {
+  expect(whole("Zidurile s-au prăbușit")).toBe("Zidurile s-\u2060au prăbușit");
+  expect(whole("Beer-Șeba, l-a dus-o")).toBe("Beer-\u2060Șeba, l-\u2060a dus-\u2060o");
+  for (const same of ["Ioan 3:16-18", "Moise - Iosua", "-a", "da-"]) expect(whole(same)).toBe(same);
+  expect(fill("{n} of {all} answered", { n: 7, all: 12 })).toBe("7 of 12 answered");
 });

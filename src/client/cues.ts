@@ -1,4 +1,5 @@
 /** The recorded sounds of a game (SOUNDS.md), and when each is heard. Only the big screen plays them; a file is loaded only once it wakes. */
+import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
 
 const FILES = import.meta.glob<string>("./sounds/*.mp3", { eager: true, query: "?url", import: "default" });
@@ -9,7 +10,7 @@ const MORE = 0.25;
 const ROUND: Partial<Record<Cue, number>> = { lobby: 19.2, think: 8 };
 const LAST = 5, RINGS = 1.5; // seconds of `last` before its stroke, which falls when the time is up, and after it
 const ROLLS = { roll: 0.95, "roll-long": 2.6 } as const;
-const HOLD = 1.33;
+const HOLD = HOLD_MS / 1000;
 
 const files = new Map<Cue, Promise<AudioBuffer | null>>();
 function load(cue: Cue): Promise<AudioBuffer | null> {
@@ -77,7 +78,7 @@ export const cues = {
     held.push(start("last", { at: Math.max(0, calm), from: Math.max(0, -calm), fits: true, long: Math.min(left, LAST) + RINGS, rings: RINGS }));
     sound.duck(left + 1, 0);
   },
-  /** The breath, then the answer lights up: `HOLD` seconds later. */
+  /** The breath, then the answer lights up: `HOLD_MS` later. */
   answer() {
     quiet(0.2);
     held.push(start("hold"));
@@ -105,4 +106,3 @@ export const cues = {
     if (sound.awake) lobby = start("lobby", { music: true });
   },
 };
-export { HOLD };

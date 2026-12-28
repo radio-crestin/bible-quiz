@@ -1,6 +1,7 @@
 import type { Tune as Chosen } from "../shared/protocol";
 import type { Text } from "../shared/text";
-import { type Tune, loop, sound } from "./sound";
+import { cues } from "./cues";
+import { sound } from "./sound";
 import { store } from "./store";
 
 /** Where each comes from, and that it is free to use: HYMNS.md. */
@@ -114,9 +115,9 @@ function start() {
   const mine = on;
   player!.play().then(() => mine === on && refused.set(false), (e: Error) => mine === on && e.name === "NotAllowedError" && refused.set(true));
 }
-/** Plays this, round and round, instead of what was playing. A song is loaded only now. */
-function put(choice: Music["choice"] | null, tune: Tune | null) {
-  loop(choice === "game" ? tune : null);
+/** Plays this, round and round, instead of what was playing. A song is loaded only now. The game's own is a tune for `waits`, while people join: its questions have their own sounds. */
+function put(choice: Music["choice"] | null, waits: boolean) {
+  cues.lobby(choice === "game" && waits);
   const what = choice === null || choice === "game" || choice === "none" ? "" : choice === "own" ? `own ${music.value.own?.at}` : choice;
   if ((on?.what ?? "") === what) return void (refused.value && start());
   if (on) {
@@ -145,18 +146,18 @@ const windows = "BroadcastChannel" in globalThis ? new BroadcastChannel("bq:musi
 let listening = false;
 export function listen(choice: Music["choice"] | null) {
   if (choice) {
-    sound.wake();
+    void sound.wake().then(() => listening && put(choice, true)); // the first time, it is awake only then
     ready();
   }
   if (Boolean(choice) !== listening) windows?.postMessage((listening = Boolean(choice)));
-  put(choice, "lobby");
+  put(choice, true);
 }
 addEventListener("pagehide", () => listening && listen(null));
 
-/** The big screen's music, from here until `stop`: `tune` says what the game's own would play now. */
+/** The big screen's music, from here until `stop`. `waits`: people are joining. */
 export function wallMusic() {
-  let tune: Tune | null = null, held: ReturnType<typeof setTimeout> | undefined, open = true;
-  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, held ? null : tune));
+  let waits = false, held: ReturnType<typeof setTimeout> | undefined, open = true;
+  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, waits));
   const hold = ({ data }: MessageEvent<boolean>) => {
     clearTimeout(held);
     held = data ? setTimeout(() => ((held = undefined), now()), 180_000) : undefined; // should that window vanish
@@ -165,7 +166,7 @@ export function wallMusic() {
   windows?.addEventListener("message", hold);
   const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now()))];
   return {
-    play: (next: Tune | null) => ((tune = next), now()),
-    stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, null)),
+    play: (next: boolean) => ((waits = next), now()),
+    stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
   };
 }

@@ -11,6 +11,7 @@ import type { Link as LinkState } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
+import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
 export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
@@ -39,7 +40,7 @@ export function NamePick({ names, who, onWho, onOther }: { names: Names | null; 
 /** Words written by people, marked with the language they are really in. */
 export function Words({ of, size = false }: { of: Text; size?: boolean }) {
   const shown = pick(of, lang.value);
-  return <span class="words" lang={of[lang.value] ? undefined : lang.value === "ro" ? "en" : "ro"} style={size ? { "--long": shown.length } : undefined}>{shown}</span>;
+  return <span class="words" lang={of[lang.value] ? undefined : lang.value === "ro" ? "en" : "ro"} style={size ? { "--long": shown.length } : undefined}>{whole(shown)}</span>;
 }
 
 /** How big long words may be: the class of a question or an option by its number of letters. */
@@ -103,6 +104,9 @@ export function Tile({ n, text, state, onPick, pressed, children }: {
     ? <button type="button" class={look} style={order} aria-pressed={pressed} onClick={onPick}>{inside}</button>
     : <div class={look} style={order}>{inside}</div>;
 }
+
+/** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
+export const Medal = ({ place }: { place: number | string }) => <span class={`medal m${place}`}>{place || "–"}</span>;
 
 export function QR({ text, label }: { text: string; label: string }) {
   const { d, size } = useMemo(() => {
