@@ -1,25 +1,38 @@
-/** Every sound of the game, made by the browser itself: no files to load, nobody's rights. */
+/** The sounds of the big screen, made by the browser itself. Nothing else on the site makes one: only pages/screen.tsx and music.ts use this file. */
 
 let audio: AudioContext | null = null;
 let out: GainNode;
+/** The music, apart from the effects: it has a volume of its own, and steps back for them. */
+let band: GainNode;
+let into: GainNode; // where a note goes: one of the two
+let level = 1;
 let muted = localStorage.getItem("bq:muted") === "1";
 const watchers = new Set<() => void>();
 
-/** Browsers allow sound only after a touch or a key: the first one, anywhere, wakes it. */
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
+/** Browsers allow sound only after a touch or a key in the same window. */
 function wake() {
   if (!audio) {
     audio = new AudioContext();
     out = audio.createGain();
     out.gain.value = muted ? 0 : LOUD;
-    const even = audio.createDynamicsCompressor();
-    out.connect(even).connect(audio.destination);
+    out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+    into = out;
+    band = audio.createGain();
+    band.gain.value = level;
+    band.connect(out);
   }
   if (audio.state === "suspended") void audio.resume().then(tell);
   tell();
 }
 const tell = () => watchers.forEach((w) => w());
-for (const event of ["pointerdown", "keydown"]) addEventListener(event, wake, { capture: true });
+function hush(on: boolean) {
+  muted = on;
+  if (audio) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.03);
+  tell();
+}
+// The host's page and the big screen are two windows of one browser: the switch in either turns off both.
+globalThis.addEventListener("storage", (e: StorageEvent) => e.key === "bq:muted" && hush(e.newValue === "1"));
 
 export const sound = {
   get muted() {
@@ -28,11 +41,31 @@ export const sound = {
   get awake() {
     return audio?.state === "running";
   },
+  wake,
+  /** The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. */
+  wakeOnTouch() {
+    const events = ["pointerdown", "keydown"];
+    for (const event of events) addEventListener(event, wake, { capture: true });
+    return () => events.forEach((event) => removeEventListener(event, wake, { capture: true }));
+  },
+  /** A song's way out, through the music's volume. */
+  carry(song: HTMLAudioElement) {
+    audio!.createMediaElementSource(song).connect(band);
+  },
+  set music(loud: number) {
+    level = loud;
+    if (audio) band.gain.setTargetAtTime(level, audio.currentTime, 0.05);
+  },
+  /** The music steps back while something else is to be heard. */
+  duck(seconds: number) {
+    if (!audio) return;
+    band.gain.cancelScheduledValues(audio.currentTime);
+    band.gain.setTargetAtTime(level * 0.25, audio.currentTime, 0.08);
+    band.gain.setTargetAtTime(level, audio.currentTime + seconds, 0.5);
+  },
   mute(on: boolean) {
-    muted = on;
     localStorage.setItem("bq:muted", on ? "1" : "0");
-    if (audio) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.03);
-    tell();
+    hush(on);
   },
   watch(watcher: () => void) {
     watchers.add(watcher);
@@ -54,7 +87,7 @@ function note({ f, to, at = 0, long = 0.2, loud = 0.2, wave = "triangle", soft =
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(loud, t + soft);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  osc.connect(gain).connect(out);
+  osc.connect(gain).connect(into);
   osc.start(t);
   osc.stop(t + long + 0.02);
 }
@@ -80,7 +113,7 @@ function wind({ at = 0, long = 0.3, loud = 0.15, from = 600, to = 3000, q = 1 })
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(loud, t + long * 0.3);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  source.connect(filter).connect(gain).connect(out);
+  source.connect(filter).connect(gain).connect(into);
   source.start(t);
   source.stop(t + long + 0.02);
 }
@@ -93,38 +126,36 @@ const bell = (midi: number, at = 0, loud = 0.16, long = 0.9) => {
 };
 const run = (notes: number[], step: number, loud = 0.16, long = 0.9) => notes.forEach((n, i) => bell(n, i * step, loud, long));
 
+/** In D, as the hymns are played (HYMNS.md), so that the two go together. */
 export const play = {
-  tap: () => note({ f: 520, to: 340, long: 0.07, loud: 0.4, wave: "square" }),
-  join: () => run([72, 79 + Math.floor(Math.random() * 3) * 2], 0.07, 0.13, 0.5),
+  join: () => run([74, 81 + Math.floor(Math.random() * 3) * 2], 0.07, 0.13, 0.5),
   question: () => (wind({ long: 0.5, from: 300, to: 2400, loud: 0.12 }), run([62, 69, 74, 78], 0.09, 0.14, 1.2)),
   open: () => [0, 1, 2, 3].forEach((i) => note({ f: 380 + i * 110, to: 760 + i * 160, at: i * 0.06, long: 0.1, loud: 0.26 })),
   tick: (left: number) => note({ f: left <= 1 ? 1320 : 880 + (5 - left) * 60, long: 0.09, loud: 0.42, wave: "square" }),
-  lock: () => (note({ f: 180, to: 90, long: 0.16, loud: 0.8, wave: "sine" }), bell(76, 0.05, 0.22, 0.4)),
+  lock: () => (note({ f: 180, to: 90, long: 0.16, loud: 0.8, wave: "sine" }), bell(78, 0.05, 0.22, 0.4)),
   close: () => [0, 7, 12].forEach((n) => note({ f: hz(45 + n), long: 1.8, loud: 0.14, wave: "triangle", soft: 0.01 })),
-  right: () => (run([72, 76, 79, 84, 88], 0.07, 0.18, 0.9), wind({ at: 0.25, long: 0.7, from: 4000, to: 9000, loud: 0.05, q: 3 })),
-  wrong: () => (note({ f: hz(58), to: hz(55), long: 0.3, loud: 0.2 }), note({ f: hz(53), to: hz(46), at: 0.22, long: 0.55, loud: 0.2 })),
   board: () => (wind({ long: 0.6, from: 400, to: 5000, loud: 0.14 }), run([67, 71, 74, 79], 0.1, 0.12, 0.7)),
   drum: (seconds: number) => {
     for (let at = 0; at < seconds; at += 0.055) wind({ at, long: 0.05, from: 260, to: 180, loud: 0.3 + 0.9 * (at / seconds), q: 0.7 });
   },
   crash: () => (wind({ long: 1.4, from: 7000, to: 3000, loud: 0.22, q: 0.4 }), note({ f: 90, to: 40, long: 0.5, loud: 0.4, wave: "sine" })),
   win: () => {
-    const melody: [number, number][] = [[67, 0], [67, 0.14], [67, 0.28], [72, 0.42], [71, 0.8], [72, 0.96], [76, 1.12], [79, 1.45]];
+    const melody: [number, number][] = [[69, 0], [69, 0.14], [69, 0.28], [74, 0.42], [73, 0.8], [74, 0.96], [78, 1.12], [81, 1.45]];
     for (const [n, at] of melody) for (const add of [0, 4, 7]) note({ f: hz(n + add), at, long: at > 1.3 ? 1.6 : 0.24, loud: 0.09, wave: "sawtooth", soft: 0.015 });
-    run([84, 88, 91, 96, 100], 0.09, 0.1, 1.2);
+    run([86, 90, 93, 98, 102], 0.09, 0.1, 1.2);
   },
 };
-export type Effect = keyof typeof play;
 
-/** Two loops: a warm one while people join, a tighter one while they think. */
+/** The game's own music, two loops: a warm one while people join, a tighter one while they think. */
 const TUNES = {
-  lobby: { beat: 0.27, chords: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 59, 62], [45, 52, 57, 61]], loud: 0.07 },
-  think: { beat: 0.2, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 61]], loud: 0.06 },
+  lobby: { beat: 0.27, chords: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 59, 62], [45, 52, 57, 61]], loud: 0.2 },
+  think: { beat: 0.2, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 61]], loud: 0.17 },
 };
 const PATTERN = [0, 2, 3, 2, 1, 2, 3, 1];
-let playing: { tune: keyof typeof TUNES; stop: () => void } | null = null;
+export type Tune = keyof typeof TUNES;
+let playing: { tune: Tune; stop: () => void } | null = null;
 
-export function music(tune: keyof typeof TUNES | null) {
+export function loop(tune: Tune | null) {
   if (playing?.tune === tune) return;
   playing?.stop();
   playing = null;
@@ -133,6 +164,7 @@ export function music(tune: keyof typeof TUNES | null) {
   let step = 0;
   let next = audio.currentTime + 0.05;
   const ahead = () => {
+    into = band;
     while (audio && next < audio.currentTime + 0.4) {
       const chord = chords[Math.floor(step / 8) % chords.length]!;
       const at = next - audio.currentTime;
@@ -142,6 +174,7 @@ export function music(tune: keyof typeof TUNES | null) {
       next += beat;
       step++;
     }
+    into = out;
   };
   ahead();
   const timer = setInterval(ahead, 120);

@@ -5,9 +5,11 @@ import { Avatar, Logo, TILES, Shape, Window } from "../art";
 import { confetti } from "../confetti";
 import { serverNow, useAwake, useLeft, useLive } from "../live";
 import { back } from "../route";
-import { music, play, sound } from "../sound";
+import { wallMusic } from "../music";
+import { play, sound } from "../sound";
+import { MusicButton, muted } from "./music";
 import { useStore } from "../store";
-import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, SoundButton, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
+import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
 import { num, t, unit, worth } from "../words";
 import { isNext, nextWords } from "./host";
 
@@ -36,7 +38,7 @@ export function BigScreen({ code }: { code: string }) {
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) return void toggleFull();
-      if (!isNext(e) || !view?.next) return;
+      if (!isNext(e) || !view?.next || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       game.say({ t: "next", phase: view.phase, index: view.index });
     };
@@ -45,16 +47,21 @@ export function BigScreen({ code }: { code: string }) {
   }, [view]);
 
   useMoment(view, (now, before) => {
+    if (now.phase !== "podium") sound.duck(1.2);
     if (now.phase === "ready" || now.phase === "info") play.question();
     if (now.phase === "open") play.open();
     if (now.phase === "reveal") play.close();
     if (now.phase === "board") play.board();
     if (now.phase === "lobby" && before.phase === "podium") play.question();
   });
+  const band = useRef<ReturnType<typeof wallMusic> | null>(null);
+  const on = Boolean(view) && (link === "live" || link === "lost");
   useEffect(() => {
-    music(link !== "live" && link !== "lost" ? null : view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null);
-    return () => music(null);
-  }, [view?.phase, heard, link]);
+    if (!on) return;
+    band.current = wallMusic();
+    return () => (band.current?.stop(), (band.current = null));
+  }, [on]);
+  useEffect(() => void band.current?.play(view?.phase === "lobby" ? "lobby" : view?.phase === "open" ? "think" : null), [on, view?.phase]);
   const people = view?.players ?? 0;
   const were = useRef(people);
   useEffect(() => {
@@ -78,9 +85,10 @@ export function BigScreen({ code }: { code: string }) {
       <div class="big-controls">
         {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small quiet" onClick={next}>{nextWords(view.next)}<Icon name="next" /></button>}
         <button type="button" class="round" aria-label={t.leaveScreen} title={t.leaveScreen} onClick={leaveScreen}><Icon name="close" /></button>
-        <LanguageButton /><SoundButton />
+        <LanguageButton /><SoundButton /><MusicButton onWall />
         <button type="button" class="round" aria-label={isFull ? t.leaveFull : t.fullScreenKey} title={isFull ? t.leaveFull : t.fullScreenKey} onClick={toggleFull}><Icon name={isFull ? "small" : "full"} /></button>
       </div>
+      {(isFull || inWindow) && !heard && <p class="lost" role="status">{t.soundWaits}</p>}
       {!isFull && !inWindow && (
         <div class="big-start">
           <button type="button" class="btn gold huge" onClick={() => (setInWindow(true), toggleFull())} autoFocus><Icon name="full" />{t.fullScreen}</button>
@@ -90,6 +98,12 @@ export function BigScreen({ code }: { code: string }) {
       )}
     </div>
   );
+}
+
+/** Turns off all that the big screen plays, music and effects. */
+function SoundButton() {
+  const off = useStore(muted);
+  return <button type="button" class="round" aria-pressed={off} aria-label={off ? t.soundOn : t.soundOff} title={off ? t.soundOn : t.soundOff} onClick={() => sound.mute(!off)}><Icon name={off ? "mute" : "sound"} /></button>;
 }
 
 /** True when the mouse has not moved for a while: its arrow and the buttons go away. */
@@ -262,6 +276,8 @@ function Podium({ view }: { view: View }) {
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    const left = (STEPS[0]! - age) / 1000;
+    if (top.length && left > 0) sound.duck(left + 3); // until after the fanfare
     const timers = STEPS.flatMap((at, i) => {
       if (at <= age || !top[i]) return []; // opened again later: this one is up already
       const show = () => (setAge(at), i ? play.lock() : (play.crash(), play.win()), !i && canvas.current && confetti(canvas.current));

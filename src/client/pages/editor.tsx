@@ -10,7 +10,7 @@ import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
-import { Back, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
+import { Back, Dialog, Icon, LanguageButton, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
@@ -255,7 +255,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         <Back onBack={small && open ? () => setOpen(false) : undefined} />
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
         {!small && fileButtons}
-        {small && open ? tabs : <><LanguageButton /><SoundButton /></>}
+        {small && open ? tabs : <LanguageButton />}
         <button type="button" class="btn emerald editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
 

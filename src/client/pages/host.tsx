@@ -9,6 +9,7 @@ import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
+import { MusicButton } from "./music";
 import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
@@ -77,7 +78,7 @@ export function Host({ code }: { code: string }) {
           )}
         </section>
         <aside class="host-side">
-          {view.phase !== "lobby" && <ScreenButton view={view} code={code} />}
+          {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -153,6 +154,7 @@ function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: 
         <h2>{view.screens ? t.screenOpen : t.openScreen}</h2>
         <p>{t.openScreenHint} {t.screenLinkHint}</p>
         <ScreenButton view={view} code={code} />
+        <MusicButton />
       </li>
       <li class={`card ${view.players ? "done" : ""}`}>
         <h2>{t.peopleJoin}</h2>

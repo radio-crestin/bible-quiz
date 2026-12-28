@@ -23,10 +23,20 @@ test("an account and a game are the same ones at both addresses, so what was ope
   expect((await after.send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(200);
   expect((await after.send("GET", `/api/quizzes/${id}`)).body.quiz.title.en).toBe("Moved");
 
+  // Its pages stay: a reload finds the host's key and the player's place, which the browser keeps for this address alone.
+  for (const page of [`/host/${code}`, `/${code}`, `/screen/${code}`]) expect([page, (await at(page)).status]).toEqual([page, 200]);
   const [host, phone] = [await Seat.open(code, { role: "host", token }, OLD_SITE), await Seat.player(code)];
   await host.until((s) => s.view?.names?.[0]?.name === phone.name);
   host.next();
   await phone.phase("ready");
+
+  const made = (await after.send("POST", "/api/games", { quizId: id })).body.code; // at the new address: that is where it is
+  for (const page of [`/host/${made}`, `/${made}`, `/screen/${made}`]) expect((await at(page)).headers.get("location")).toBe(SITE + page);
+  host.say({ t: "end" });
+  await host.phase("podium");
+  host.say({ t: "end" });
+  await host.until((s) => s.closed !== null);
+  expect((await at(`/${code}`)).headers.get("location")).toBe(`${SITE}/${code}`);
 }, 30_000);
 
 test("the old address keeps its files and never sends an assistant's request elsewhere", async () => {

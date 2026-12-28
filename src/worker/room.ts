@@ -47,15 +47,21 @@ export class GameRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** False when this code has a game already. */
-  async create(code: string, quiz: Played, hostHash: string): Promise<boolean> {
+  /** False when this code has a game already. `at`: the address of the site where it is made. */
+  async create(code: string, quiz: Played, hostHash: string, at: string): Promise<boolean> {
     if (this.game) return false;
     this.game = Game.create(code, quiz, Date.now());
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
+    this.ctx.storage.kv.put("at", at);
     this.save();
     return true;
+  }
+
+  /** The site's address where this game was made, "" if that was before it was written down, null without a game. */
+  async madeAt(): Promise<string | null> {
+    return this.game && (this.ctx.storage.kv.get<string>("at") ?? "");
   }
 
   /** Another quiz for the people already here, once this one is over. */

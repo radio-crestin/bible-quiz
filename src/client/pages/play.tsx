@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
@@ -7,8 +7,8 @@ import { Avatar, TILES, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
 import { back, useHold } from "../route";
-import { play } from "../sound";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
+import { feelAnswer, feelView } from "../feel";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
@@ -24,11 +24,7 @@ export function Play({ code }: { code: string }) {
     call("GET", `/api/games/${code}`).catch((e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
-  useMoment(view, (now) => {
-    if (!now.me) return;
-    if (now.phase === "open") play.open();
-    if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
-  });
+  useEffect(() => void (view && feelView(code, view)), [view]);
 
   const inside = Boolean(view?.me) && view!.phase !== "podium" && link !== "gone" && link !== "removed" && link !== "elsewhere";
   const [leaving, setLeaving] = useState(false);
@@ -49,7 +45,7 @@ export function Play({ code }: { code: string }) {
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
         {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
-        {(!inside || view.phase === "lobby") && <LanguageButton />}<SoundButton />
+        {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
       <LinkLost link={link} />
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{t.leavePlayer}</p></Ask>}
@@ -66,7 +62,7 @@ export function Play({ code }: { code: string }) {
           <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
         )
         : view.phase === "ready" ? <Ready view={view} />
-        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => game.say({ t: "answer", index: view.index, choice })} />
+        : view.phase === "open" ? <Question key={view.index} view={view} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
         : <Outcome view={view} me={me} result={result!} />}
     </div>
   );
@@ -119,8 +115,6 @@ function Question({ view, live, onAnswer }: { view: View; live: boolean; onAnswe
     if (!live || mine || !choice.length) return;
     setSaid(choice);
     onAnswer(choice);
-    play.lock();
-    navigator.vibrate?.(30);
   };
   if (soon > 0) return <main class="play-mid"><p class="soon">{t.getReady}</p></main>;
   if (mine)
@@ -178,12 +172,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
 
 function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   const waiting = useLeft(view.since + PODIUM_MS, 250) > 0;
-  const was = useRef(waiting);
-  useEffect(() => {
-    if (!waiting) played();
-    if (was.current && !waiting) me.score > 0 && me.rank <= 3 ? play.win() : play.right();
-    was.current = waiting;
-  }, [waiting]);
+  useEffect(() => void (waiting || played()), [waiting]);
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
   return (
     <main class="play-mid">
