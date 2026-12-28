@@ -71,8 +71,8 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
     <>
       <search class="find">
         <label class="find-box">
-          <Icon name="search" /><span class="unseen">{t.search}</span>
-          <input type="search" value={typed} placeholder={t.searchHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => (setTyped(e.currentTarget.value), setAbout(""))} />
+          <Icon name="search" />
+          <input type="search" aria-label={t.search} value={typed} placeholder={t.searchHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => (setTyped(e.currentTarget.value), setAbout(""))} />
           {typed && <button type="button" class="round tiny" aria-label={t.clear} onClick={(e) => (setTyped(""), e.currentTarget.parentElement?.querySelector("input")?.focus())}><Icon name="close" /></button>}
         </label>
         <div class="themes" role="group" aria-label={t.themes}>
