@@ -180,11 +180,11 @@ export class GameRoom extends DurableObject<Env> {
         if ((game.apart ? m.phase === "lobby" && this.leads(seat) : seat.host) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
       case "music": {
-        const { choice, loud, off } = m;
-        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !(loud >= 0 && loud <= 100) || typeof off !== "boolean") return;
+        const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
+        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !volume(loud) || !(effects === undefined || volume(effects)) || typeof off !== "boolean") return;
         const { music } = this;
-        if (music && music.choice === choice && music.loud === loud && music.off === off) return;
-        this.ctx.storage.kv.put("music", (this.music = { choice, loud: Number(loud), off }));
+        if (music && music.choice === choice && music.loud === loud && music.effects === effects && music.off === off) return;
+        this.ctx.storage.kv.put("music", (this.music = { choice, loud, effects, off }));
         for (const [other, s] of this.seats) if (s.role === "screen") this.show(other, now);
         return;
       }

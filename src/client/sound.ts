@@ -2,11 +2,11 @@
 
 let audio: AudioContext | null = null;
 let out: GainNode;
-/** The music, apart from the effects: it has a volume of its own, and steps back for them. */
-let band: GainNode;
+/** The music and the effects each have a volume of their own, and the music steps back for the effects. */
+let band: GainNode, hits: GainNode;
 let into: GainNode; // where a note goes: one of the two
-let level = 1;
-let softUntil = 0; // the music is held back till then
+let level = 1, hit = 1;
+let softUntil = 0, soft = 0.25; // the music is held back till then, to this part of its volume
 let muted = localStorage.getItem("bq:muted") === "1";
 const watchers = new Set<() => void>();
 
@@ -18,21 +18,23 @@ function wake() {
     out = audio.createGain();
     out.gain.value = muted ? 0 : LOUD;
     out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
-    into = out;
     band = audio.createGain();
     band.gain.value = level;
     band.connect(out);
+    into = hits = audio.createGain();
+    hits.gain.value = hit;
+    hits.connect(out);
     audio.onstatechange = tell;
   }
   if (audio.state === "suspended") void audio.resume();
 }
 const tell = () => watchers.forEach((w) => w());
-/** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. */
+/** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
 function setBand() {
   if (!audio) return;
   const now = audio.currentTime;
   band.gain.cancelScheduledValues(now);
-  if (softUntil > now) band.gain.setTargetAtTime(level * 0.25, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
+  if (softUntil > now && hit) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
   else band.gain.setTargetAtTime(level, now, 0.05);
 }
 function hush(on: boolean) {
@@ -69,10 +71,20 @@ export const sound = {
     level = loud;
     setBand();
   },
-  /** The music steps back while something else is to be heard. */
-  duck(seconds: number) {
-    if (audio) softUntil = Math.max(softUntil, audio.currentTime + seconds);
+  set effects(loud: number) {
+    hit = loud;
+    if (audio) hits.gain.setTargetAtTime(loud, audio.currentTime, 0.05);
     setBand();
+  },
+  /** The music steps back while something else is to be heard: to a part of its volume, or to nothing. What is said last counts. */
+  duck(seconds: number, to = 0.25) {
+    if (audio) softUntil = audio.currentTime + seconds;
+    soft = to;
+    setBand();
+  },
+  /** Where recorded sounds go, once the first touch woke it. */
+  get desk() {
+    return audio && { audio, music: band, effects: hits };
   },
   mute(on: boolean) {
     localStorage.setItem("bq:muted", on ? "1" : "0");
@@ -185,7 +197,7 @@ export function loop(tune: Tune | null) {
       next += beat;
       step++;
     }
-    into = out;
+    into = hits;
   };
   ahead();
   const timer = setInterval(ahead, 120);
