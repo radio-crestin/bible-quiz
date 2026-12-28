@@ -1,10 +1,12 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { ONLINE } from "./words-online";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
-  tagline: ["Jocul biblic în direct, pentru toată sala", "The live Bible game for the whole room"],
+  ...ONLINE,
+  tagline: ["Jocul biblic în direct: în sală, cu prietenii sau online", "The live Bible game: in one room, with friends or online"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -40,12 +42,12 @@ const WORDS = {
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
-  joinHint: ["Scrie codul de pe ecranul mare", "Type the code on the big screen"],
+  joinHint: ["Scrie codul de pe ecranul mare sau de la prieteni", "Type the code from the big screen or from a friend"],
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
   pickTitle: ["Alege un concurs și pornește-l", "Pick a quiz and start it"],
-  pickHint: ["Nu ai nevoie de cont. Ceilalți intră de pe telefon.", "No account needed. Everyone else joins from their phone."],
+  pickHint: ["Fără cont. Apoi alegi cum joci: în sală, cu prietenii sau online.", "No account needed. You then choose: in one room, with friends or online."],
   makeOwn: ["Fă propriul concurs", "Make your own quiz"],
   search: ["Caută", "Search"],
   searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
@@ -180,7 +182,7 @@ const WORDS = {
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
   copyLink: ["Copiază linkul", "Copy the link"],
   pickAnother: ["Alt concurs", "Another quiz"],
-  pickAnotherHint: ["Toți jucătorii rămân, iar ecranul mare și telefoanele trec singure la el.", "Every player stays; the big screen and the phones move to it by themselves."],
+  pickAnotherHint: ["Toți jucătorii rămân, iar jocul trece singur la el, pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
   notHostHint: ["Doar browserul care l-a pornit îl poate conduce.", "Only the browser that started it can run it."],
 
@@ -401,6 +403,9 @@ const COUNTED = {
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],
   point: [["punct", "puncte"], ["point", "points"]],
+  waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
+  here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
+  unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
   emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],
@@ -411,6 +416,7 @@ export function unit(n: number, what: keyof typeof COUNTED): string {
   return lang.value === "ro" && n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? `de ${many}` : many;
 }
 export const counted = (n: number, what: keyof typeof COUNTED) => `${num(n)} ${unit(n, what)}`;
+export const day = (at: number) => new Date(at).toLocaleDateString(lang.value === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long" });
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);

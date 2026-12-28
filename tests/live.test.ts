@@ -233,7 +233,7 @@ describe.concurrent("a live game", () => {
     await phone.until((s) => s.view?.me !== undefined);
     expect(phone.name).toBe(phone.offered[1]!.man);
     phone.say({ t: "names", lang: "en" }); // too late for another
-    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, i % 2 ? "ro" : "en", i % 3 ? "man" : "woman")));
+    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, { lang: i % 2 ? "ro" : "en", kind: i % 3 ? "man" : "woman" })));
     await host.until((s) => s.view?.names?.length === 31);
     const names = host.view!.names!.map((p) => p.name);
     expect(new Set(names).size).toBe(31);

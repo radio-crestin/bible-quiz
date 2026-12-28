@@ -137,7 +137,7 @@ export class Reports {
    * Corrects a question in every quiz that has it, and gives how many those were. `was` is the question the person saw.
    * In their own quizzes, it is the question with the same id that still asks the same thing. The site's owner corrects
    * it for everyone: also in other people's quizzes, but only where they left it exactly as it was.
-   * Its time, points and place are each quiz's own. A game being played has its own copy, so no score changes.
+   * Its time, points and place are each quiz's own. A game being played has its own copy and the leaderboards stay, so no score changes.
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
     const mine = this.mine;
