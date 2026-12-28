@@ -95,6 +95,25 @@ describe("teams", () => {
     expect(game.view("player", 0, here, "p0").teams!.map((team) => team.rank)).toEqual(game.view("screen", 0, here).teams!.map((team) => team.rank).toSorted());
   });
 
+  test("whoever leaves in the middle, or is taken out, leaves the team what they won for it", () => {
+    const { game, here } = make(6, 2);
+    round(game, ["p0", "p1", "p2", "p3"]);
+    const scores = () => new Map(game.view("screen", 0, here).teams!.map((team) => [team.n, team.score]));
+    const won = scores();
+    for (const id of ["p0", "p1"]) {
+      expect(game.players.get(id)!.score).toBeGreaterThan(0);
+      expect(game.remove(id)).toBe(true);
+      expect(scores()).toEqual(won);
+    }
+    expect(sizes(game).reduce((a, b) => a + b)).toBe(4);
+    round(game, ["p2"]);
+    const { team, result } = game.players.get("p2")!;
+    expect(scores()).toEqual(new Map(won).set(team!, won.get(team!)! + result!.points));
+    game.finish(0);
+    game.again(0);
+    expect([...scores().values()]).toEqual([0, 0]); // a new game owes nothing to who left the last one
+  });
+
   test("how many there are is chosen only before the start, and only as 2, 3 or 4", () => {
     const { game } = make(4, 0);
     for (const n of [1, 5, -2, 2.5, NaN, "2", null, undefined]) expect(game.setTeams(n as number)).toBe(false);

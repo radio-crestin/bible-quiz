@@ -378,6 +378,27 @@ describe.concurrent("a live game", () => {
     expect(starter.view!.me!.team).toBe(team);
   }, 20_000);
 
+  test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    const starter = await Seat.player(code, { host: token });
+    const friend = await Seat.player(code);
+    starter.say({ t: "teams", teams: 2 });
+    await friend.until((s) => s.view!.teams?.length === 2);
+    const team = friend.view!.me!.team!;
+    const { id: me, token: secret } = starter.joined!;
+    starter.leave();
+    await friend.until((s) => s.view!.names!.length === 1);
+    friend.say({ t: "move", id: friend.joined!.id, team: 1 - team });
+    friend.say({ t: "teams", teams: 4 });
+    friend.say({ t: "clock", c: 7 }); // answered after those two were
+    await friend.until((s) => s.heard.some((m) => m.includes('"clock"')));
+    const back = await Seat.open(code, { role: "player", id: me, token: secret, host: token });
+    await back.until((s) => s.view?.names?.length === 2);
+    expect(back.view!.teams).toHaveLength(2);
+    expect(back.view!.names!.find((p) => p.id === friend.joined!.id)!.team).toBe(team);
+  }, 20_000);
+
   // By itself, so that its 650 connections don't slow the others down.
   test.serial("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
     const { code, token } = await game(ana);
