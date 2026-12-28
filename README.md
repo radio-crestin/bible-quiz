@@ -37,7 +37,7 @@ Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the p
 | `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online |
-| `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here |
+| `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
 | `scripts/ready` | Makes the themed quizzes from those questions; `bun run dev` and `bun run deploy` put them in the database |
 | `migrations` | The database |
 | `plugin` | The Claude plugin |

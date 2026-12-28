@@ -18,6 +18,14 @@ describe("the questions of Resurse Creștine", () => {
     expect(lookAlikes(translated).filter((pair) => !read.has(pair))).toEqual([]);
   });
 
+  test("none of the 19,557 read is missing: each is a question here, a copy of one, or left out with the reason", async () => {
+    const left = (await Bun.file("content/resurse-crestine/left-out.tsv").text()).trim().split("\n").map((l) => l.split("\t"));
+    expect(left.every(([from, question, why]) => from && question && why)).toBe(true);
+    const dates = [...all.flatMap((q) => q.from), ...left.flatMap(([from]) => from!.split(" "))];
+    expect(dates.length).toBe(19557);
+    expect(new Set(dates).size).toBe(19557);
+  });
+
   test.each([1, 0])("a copy with other small words, letters or order is found, with %i of its options right", (right) => {
     const q = translated.find((x) => x.right.length === right && x.ro.q.split(" ").length > 6)!;
     const copy: Ready = { ...q, id: "rc-copy", ro: { ...q.ro, q: `Care ${q.ro.q.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()}` } };
