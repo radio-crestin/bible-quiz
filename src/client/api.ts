@@ -48,9 +48,9 @@ export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
 export function signedOut() {
-  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, "host"), dropPass(code, "player");
   me.set(null);
 }
 
@@ -81,9 +81,17 @@ export async function changeGame(code: string, quizId: string) {
   keepPass(code, "host", { ...pass, quizId });
 }
 
-/** Opens a new room and takes this browser to its controls; with friends, to a place among them. */
-export async function startGame(quizId: string, { replace = false, friends = false } = {}) {
-  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends });
-  keepPass(code, "host", { token, quizId, friends, by: me.value?.id });
-  go(friends ? `/${code}` : `/host/${code}`, { replace });
+/** Whoever opened a game goes to their place in it, or to its controls. */
+export function takePlace(code: string, plays: boolean) {
+  const pass = passOf(code, "host");
+  if (pass) keepPass(code, "host", { ...pass, plays });
+  go(plays ? `/${code}` : `/host/${code}`, { replace: true });
+}
+
+/** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
+export async function startGame(quizId: string, { replace = false, hosts = false, alone = false } = {}) {
+  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone });
+  const plays = !game.hosts;
+  keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
+  go(plays ? `/${code}` : `/host/${code}`, { replace });
 }

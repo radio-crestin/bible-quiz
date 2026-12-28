@@ -1,11 +1,12 @@
 /* How to play */
 .ways { display: grid; gap: 10px; width: 100%; justify-items: center; } h2 + .ways { justify-items: start; margin-top: 4px; } /* in the panel's window */
-.way { --deep: 5px; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 15px; text-align: left; }
-.way > .icon { width: 2.1em; height: 2.1em; } .way b { display: block; font-size: 1.2rem; } .way small { display: block; font-size: .92rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
-@media not all and (max-height: 480px) and (min-width: 540px) { .quiz-dialog:has(.ways) .window { height: clamp(64px, 13dvh, 130px); } .quiz-dialog:has(.ways) > div { gap: 9px; } }
-@media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: the three side by side */
-  .quiz-dialog:has(.ways) { grid-template-columns: 17% 1fr; } .ways { grid-template-columns: repeat(3, 1fr); gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; }
-  .quiz-dialog .way { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; text-align: center; } .way b { font-size: 1.02rem; line-height: 1.1; } .way small { font-size: .8rem; line-height: 1.15; margin-top: 3px; }
+.way { --deep: 5px; width: 100%; min-height: 60px; justify-content: flex-start; gap: 14px; padding: 7px 15px; text-align: left; }
+.way > .icon { width: 1.9em; height: 1.9em; } .way b { display: block; font-size: 1.2rem; line-height: 1.2; } .way small { display: block; font-size: .95rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
+@media not all and (max-height: 480px) and (min-width: 540px) { .quiz-dialog:has(.ways) .window { height: clamp(20px, 100dvh - 600px, 130px); } .quiz-dialog:has(.ways) > div { gap: 9px; } } /* on a small phone the picture gives way: all four are in view */
+@media (max-width: 539px) and (max-height: 600px) { .quiz-dialog:has(.ways) > div { gap: 5px; } .quiz-dialog h2 { padding-inline: 34px; font-size: 1.3rem; } .quiz-dialog:has(.ways) p { font-size: .92rem; line-height: 1.2; } .ways { gap: 7px; } .way { min-height: 54px; padding-block: 4px; } }
+@media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: side by side */
+  .quiz-dialog:has(.ways) { grid-template-columns: 17% 1fr; } .ways { grid-template-columns: 1.3fr 1.05fr 1fr; gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; }
+  .quiz-dialog .way { min-height: 50px; gap: 10px; padding: 4px 12px; } .way b { font-size: 1.05rem; } .way small { font-size: .85rem; line-height: 1.15; }
 }
 .live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: #0a1033d9; color: #fff; font-size: .85rem; font-style: normal; text-shadow: none; }
 .live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: #4be08a; animation: breathe 1s infinite alternate; }
@@ -16,13 +17,24 @@
 
 /* Before and in the lobby */
 .entry .tag { justify-self: center; }
-.entry { display: grid; gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.5rem; line-height: 1.15; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.5rem; line-height: 1.15; }
 .entry-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: 100%; } .entry-name > :is(fieldset, .none) { flex: 1 1 100%; }
 .entry-name .btn { --deep: 4px; min-height: 44px; gap: .35em; font-size: 1rem; } .entry-name > .btn { padding-inline: .8em; font-size: .95rem; } .entry-name > .new-name { min-height: 46px; font-size: 1.5rem; } .entry-name > .none { font-size: 1rem; } .entry-name > .none + .btn { display: none; } /* a name and the way to another in one row: the answers below stay in view */
+@media (max-width: 350px) { .entry .pick-kind .btn { gap: .25em; padding-inline: 4px; font-size: .95rem; } .entry .pair { gap: 8px; } .entry .pair .btn { padding-inline: 4px; font-size: 1rem; } }
+.wall-window { display: grid; gap: 12px; justify-items: start; text-align: left; } .address b { min-width: 0; overflow-wrap: anywhere; } /* the real one is longer than a small phone is wide */
+.join-by { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; } .join-by .qr { flex: none; width: 132px; height: 132px; } .join-by > div { flex: 1 1 220px; min-width: 0; display: grid; gap: 10px; }
 .kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--emerald); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .55em .6em; font-size: 1.1rem; line-height: 1.15; white-space: normal; } /* two answers alike, side by side */
-.wait { gap: 13px; padding-bottom: 20px; } .press { position: sticky; bottom: 10px; z-index: 1; } /* in reach however many people are listed */
- .starts-in { display: block; font-size: 5.2rem; line-height: 1; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .55em .6em; font-size: 1.1rem; line-height: 1.15; white-space: normal; } /* two answers alike, side by side */
+.wait { gap: 13px; padding-bottom: 20px; } .wait > p { text-wrap: balance; } .press { position: sticky; bottom: 10px; z-index: 1; } /* in reach however many people are listed */
+/* In a waiting room there is more to choose below it: that scrolls under a strip of its own, so no choice is half behind the button, where a tap would start the game. */
+.wait .press { align-self: stretch; bottom: 0; padding: 4px 0 max(12px, env(safe-area-inset-bottom)); } .wait .press::before { content: ""; position: absolute; z-index: -1; inset: -14px -18px 0; background: linear-gradient(#0b144000, var(--night) 14px); }
+.starts-in { display: block; font-size: 5.2rem; line-height: 1; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.invites { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; } .steps .invites { justify-content: start; } .whatsapp { color: #128c4a; } /* its dark green: on white, theirs is too pale to see */
+@media (max-width: 374px) { .play-mid .invites { gap: 8px; } .play-mid .invites .btn { gap: .35em; padding-inline: .6em; font-size: clamp(.84rem, 4.3vw, .95rem); } } /* both in one row */
+@media (max-height: 760px) { .wait:has([role=timer]) .big-avatar { display: none; } } @media (orientation: landscape) and (max-height: 520px) { .wait { gap: 8px; } } @media (orientation: landscape) and (max-height: 360px) { .wait > .pill { display: none; } .wait h1 { font-size: 1.7rem; } }
+/* Inviting friends on a low screen: the ways to do it stay clear of the start button. Sideways they come first, and the code stands beside a smaller QR. */
+@media (max-height: 760px) { .wait:has(.invite) { gap: 10px; } .wait .invite { padding: 10px 16px; } .wait .invite .qr { width: 112px; } }
+@media (orientation: landscape) and (max-height: 520px) { .wait:has(.invite) > :is(.pill, h1) { order: -2; } .wait:has(.invite) > .invites { order: -1; } .wait .invite { grid-auto-flow: column; align-items: center; gap: 16px; } .wait .invite .qr { width: 76px; } .wait:has(.invite) > .pill { display: none; } .wait:has(.invite) .press { padding: 2px 0 max(6px, env(safe-area-inset-bottom)); } .wait:has(.invite) .press::before { top: -8px; } .wait:has(.invite) .press .btn { min-height: 46px; padding-block: .2em; font-size: 1.2rem; } } /* the code stays whole above the start button. Your face is at the top and in the list too: how to invite stays in view */
 .who-is-here { display: grid; gap: 8px; } .who-is-here ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .who-is-here li { display: flex; align-items: center; gap: .4em; padding: .15em .85em .15em .2em; border: 3px solid transparent; border-radius: 99px; background: #0a1033c9; font-weight: 800; animation: pop .4s var(--spring); } .who-is-here li:not(:has(.avatar)) { padding-left: .9em; } .who-is-here .me { border-color: var(--gold); } .who-is-here li > .icon { color: #7dffb4; }
 .invite { width: auto !important; display: grid; gap: 6px; justify-items: center; padding: 14px 18px; } .invite .qr { width: clamp(112px, 22dvh, 180px); height: auto; aspect-ratio: 1; display: block; } .invite strong { font-size: 1.8rem; line-height: 1; letter-spacing: .03em; font-variant-numeric: tabular-nums; }

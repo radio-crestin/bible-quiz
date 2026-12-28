@@ -48,3 +48,11 @@ test("each class means one thing: what only a screen reader says hides no field,
   expect(hiding).not.toBe("");
   for (const file of files("src/client").filter((f) => f.endsWith(".tsx"))) for (const line of (await read(file)).split("\n")) if (new RegExp(`["\`\\s]${hiding}["\`\\s]`).test(line)) expect(line).toContain(`<span class="${hiding}">`);
 });
+
+test("no text hides another one of the same name", async () => {
+  const names = (words: string) => [...words.matchAll(/^ {2}(\w+): \[/gm)].map(([, name]) => name!);
+  const online = names(await read("src/client/words-online.ts"));
+  const rest = names(/\n {2}\.\.\.ONLINE,\n[^]*?\n\}/.exec(await read("src/client/words.ts"))![0]);
+  expect(Math.min(online.length, rest.length)).toBeGreaterThan(50);
+  expect(online.filter((name) => rest.includes(name))).toEqual([]);
+});

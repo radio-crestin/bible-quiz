@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { wrangler } from "../scripts/wrangler";
 import { CLOSED } from "../src/shared/protocol";
 import { KEPT_DAYS } from "../src/shared/results";
-import { Person, SITE, Seat } from "./support";
+import { Person, SITE, Seat, sql } from "./support";
 
-/** Whole games with no big screen, over real sockets. Its quizzes go straight into this machine's own database: the online ones must be public. */
+/** Whole games with no big screen, over real sockets. Its quizzes go straight into the database of the site on this machine: the online ones must be public. */
 setDefaultTimeout(60_000);
 const local = SITE.includes("127.0.0.1");
 const t = (ro: string, en = ro) => ({ ro, en });
@@ -14,11 +13,6 @@ const quiz = {
 };
 const run = crypto.randomUUID().slice(0, 8);
 const [MEET, EMPTY, PLAY, HIDE, EDIT] = ["meet", "empty", "play", "hide", "edit"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string];
-const sql = async (command: string) => {
-  const { ok, out } = await wrangler(["d1", "execute", "DB", "--local", "--json", "--command", command], { quiet: true });
-  if (!ok) throw new Error(out);
-  return (JSON.parse(out) as { results: any[] }[])[0]!.results;
-};
 beforeAll(async () => {
   if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
 });
@@ -27,7 +21,11 @@ afterAll(async () => {
 });
 
 const someone = () => new Person();
-const enter = async (quizId: string): Promise<string> => (await someone().send("POST", "/api/online", { quizId })).body.code;
+const enter = async (quizId: string): Promise<string> => {
+  const { status, body } = await someone().send("POST", "/api/online", { quizId });
+  if (!body.code) throw new Error(`no lobby for ${quizId}: ${status} ${JSON.stringify(body)}`);
+  return body.code;
+};
 /** What a phone does when its player says yes to the leaderboard. */
 const keyOf = async (who: Person, quizId: string): Promise<string> => (await who.send("POST", "/api/results/key", { quizId })).body.key;
 const waiting = async (quizId: string): Promise<number> => (await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === quizId)?.waiting ?? 0;
@@ -160,11 +158,34 @@ describe.skipIf(!local).concurrent("online", () => {
   });
 });
 
+test("alone, the first question comes at once, the answer stays until its reader goes on, and nobody else gets in", async () => {
+  const ana = await Person.signedUp("ana");
+  const { body } = await ana.send("POST", "/api/quizzes", quiz); // her own, which is not public
+  const { body: { code, token } } = await ana.send("POST", "/api/games", { quizId: body.id, alone: true });
+  const other = await Seat.open(code, { role: "player" });
+  await other.until((s) => s.closed === CLOSED.gone);
+  expect(other.heard).toEqual([]);
+  const seat = await Seat.open(code, { role: "player", host: token });
+  for (const index of [0, 1]) {
+    await answers(seat, index, index);
+    await seat.phase("reveal", index);
+    await Bun.sleep(300);
+    expect(seat.view).toMatchObject({ phase: "reveal", index, movesAt: 0 });
+    seat.next();
+  }
+  await seat.phase("podium");
+  expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });
+  seat.say({ t: "again" });
+  await seat.phase("ready", 0);
+});
+
 describe.concurrent("with friends", () => {
   const open = async () => {
     const ana = await Person.signedUp("ana");
     const { body } = await ana.send("POST", "/api/quizzes", quiz);
-    return (await ana.send("POST", "/api/games", { quizId: body.id, friends: true })).body as { code: string; token: string };
+    const game = (await ana.send("POST", "/api/games", { quizId: body.id, friends: "unless-aloud" })).body as { code: string; token: string; hosts: boolean };
+    expect(game.hosts).toBe(false); // every question is on the screens: they play too
+    return game;
   };
 
   test("whoever opened it plays, starts it, and starts it again; the rest goes by itself", async () => {
@@ -215,6 +236,70 @@ describe.concurrent("with friends", () => {
     await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
     await friend.phase("podium");
     expect(friend.view!.top).toHaveLength(2);
+  });
+
+  test("a quiz whose questions are read aloud starts with its opener as the host, who alone sees the words", async () => {
+    const ana = await Person.signedUp("ana");
+    const { body: { id: quizId } } = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [quiz.slides[0], { ...quiz.slides[1], showText: false }] });
+    const { body: { code, token, hosts } } = await ana.send("POST", "/api/games", { quizId, friends: "unless-aloud" });
+    expect(hosts).toBe(true);
+    const [host, friend] = [await Seat.open(code, { role: "host", token }), await Seat.player(code)];
+    await friend.until((s) => s.view!.way === "hall");
+    host.next();
+    await answers(friend, 0, 0);
+    await friend.phase("reveal", 0);
+    expect(friend.heard.join("")).toContain('"Unu"');
+    host.next();
+    await host.until((s) => s.view!.index === 1 || s.view!.phase === "board");
+    if (host.view!.phase === "board") host.next();
+    await friend.phase("ready", 1);
+    await host.phase("ready", 1);
+    expect([friend.view!.slide!.text, host.view!.slide!.text]).toEqual([null, t("Doi")]);
+  });
+
+  test("a big screen opened in the middle joins in and leads nothing, and the game goes on when it is closed", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    starter.next();
+    await friend.phase("open", 0);
+    const screen = await Seat.open(code, { role: "screen" });
+    await screen.phase("open", 0);
+    screen.next();
+    screen.say({ t: "lead", plays: false });
+    await Promise.all([answers(starter, 0, 0), answers(friend, 0, 1)]);
+    await Promise.all([screen, friend].map((s) => s.phase("reveal", 0)));
+    expect(screen.heard.slice(0, -1).join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza/);
+    expect(screen.heard.join("")).not.toMatch(/"token"|"leads":true/);
+    // The leaderboard has a moment of its own now, on the big screen and on every phone.
+    await Promise.all([screen, starter, friend].map((s) => s.phase("board", 0)));
+    for (const s of [screen, starter, friend]) expect(s.view!.top!.map((p) => p.id)).toEqual([starter, friend].map((s) => s.joined!.id));
+    screen.leave();
+    await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
+    await Promise.all([starter, friend].map((s) => s.phase("podium")));
+    expect(starter.view!.me!.leads).toBe(true);
+  });
+
+  test("whoever opened it can just host it, and play after all, until it starts; a friend decides neither", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    friend.say({ t: "lead", plays: false });
+    await friend.until((s) => s.view!.names?.length === 2);
+    expect(friend.view!.way).toBe("friends");
+    starter.say({ t: "lead", plays: false });
+    await starter.until((s) => s.view!.way === "hall");
+    starter.say({ t: "leave" }); // as the page does, on its way to the host's
+    await friend.until((s) => s.view!.way === "hall" && s.view!.names?.length === 1);
+    const host = await Seat.open(code, { role: "host", token });
+    await host.phase("lobby");
+    host.say({ t: "lead", plays: true });
+    await friend.until((s) => s.view!.way === "friends");
+    const again = await Seat.player(code, { host: token });
+    await friend.until((s) => s.view!.names?.length === 2);
+    again.next();
+    await friend.phase("ready", 0);
+    again.say({ t: "lead", plays: false }); // too late: the game began
+    await answers(friend, 0, 0);
+    expect([again, friend].map((s) => s.view!.way)).toEqual(["friends", "friends"]);
   });
 
   test("nobody waits for a player who left for good, in the lobby or in the middle of a question", async () => {

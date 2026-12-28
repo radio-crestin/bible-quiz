@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ToServer, View } from "../shared/protocol";
 import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { Avatar } from "./art";
-import { SendLink } from "./online";
+import { SendLink, WhatsApp } from "./online";
 import { Dialog, Icon, QR, joinAddress } from "./ui";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
@@ -109,7 +109,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         {own.size < limit && (
           <div class="card team-invite">
             <QR text={url} label={t.inviteTeam} />
-            <div><p>{t.inviteTeamHint}</p><SendLink url={url} look="btn small sapphire" label={t.inviteTeam} /></div>
+            <div><p>{t.inviteTeamHint}</p><div class="invites"><WhatsApp url={url} /><SendLink url={url} look="btn small sapphire" label={t.inviteTeam} /></div></div>
           </div>
         )}
         <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>

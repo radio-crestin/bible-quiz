@@ -140,17 +140,19 @@ const toPlay = async (quizzes: Quizzes, id: string) => {
 };
 app.post("/api/games", async (c) => {
   if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
-  const { quizId, friends } = z.object({ quizId: z.string(), friends: z.boolean().default(false) }).parse(await body(c));
+  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(await quizzesFor(c), quizId);
+  // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
+  const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), friends ? "friends" : "hall"), token }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends"), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
   if (!game) return c.json({ error: "missing" }, 404);
   const { way, ...rest } = game;
   // An online game is played at the new address alone, where its player finds their result again: a page still open at the old one goes there.
-  return c.json(way === "online" && isOldAddress(c) ? { ...rest, at: c.env.MOVED_TO } : rest);
+  return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));

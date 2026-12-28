@@ -171,15 +171,17 @@ describe("a question", () => {
   });
 });
 
-test("until a question closes, no view but the host's says which option is right", () => {
+test("until a question closes, no view says which option is right, not even the host's", () => {
   const game = start();
   const check = () => {
-    for (const role of ["player", "screen"] as const) {
+    for (const role of ["player", "screen", "host"] as const) {
       const { slide } = game.view(role, 0, all, "Ana");
-      expect(slide).not.toHaveProperty("correct");
+      if (role === "host") expect(slide!.correct).toEqual([]); // a page opened before this rule reads the list, and finds nothing in it
+      else expect(slide).not.toHaveProperty("correct");
       expect(slide).not.toHaveProperty("counts");
       expect(slide).not.toHaveProperty("reference");
     }
+    expect(game.view("host", 0, all).slide!.options).toHaveLength(3); // who may read them aloud
   };
   game.next("lobby", -1, 0);
   check();
@@ -194,6 +196,7 @@ test("until a question closes, no view but the host's says which option is right
   expect(game.view("player", at, all, "Ana").slide!.correct).toEqual([0]);
   expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
   expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
+  expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
 });
 
 describe("the leaderboard", () => {
@@ -341,13 +344,13 @@ describe("a game that moves by itself", () => {
     expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
   });
 
-  test("tells the host when it goes on; going on sooner takes that step alone", () => {
+  test("tells everyone when it goes on; going on sooner takes that step alone", () => {
     const game = start(undefined, undefined, true);
     const at = opened(game);
     game.close(at + 1000);
     const view = game.view("host", at + 1000, all);
     expect(view).toMatchObject({ auto: true, movesAt: at + 8000 });
-    expect(game.view("player", at + 1000, all, "Ana")).not.toHaveProperty("movesAt");
+    expect(game.view("player", at + 1000, all, "Ana").movesAt).toBe(at + 8000); // a phone counts down, too: there may be no big screen
     expect(game.next("reveal", 0, at + 7990)).toBe(true); // the host's press and the clock, at almost the same time
     expect(game.next("reveal", 0, at + 7995)).toBe(false);
     expect(game.tick(at + 8001)).toBe(false);

@@ -57,7 +57,7 @@ export function MyResults() {
       <TopBar />
       <main class="top-page">
         <h1>{t.myResults}</h1>
-        <p class="fine">{t.myResultsHint}</p>
+        {got && got.length > 0 && <p class="fine">{t.myResultsHint}</p>}
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
         {!got ? !failed && <Loading /> : !got.length ? <p>{t.noResults}</p> : (
           <>
