@@ -57,7 +57,7 @@ export function Home() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <p class="open-source"><a class="link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" /><span>{t.openSource}</span></a></p>;
+  return url && <p class="open-source"><a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a></p>;
 }
 
 /** The way back into a game that this browser left while it was on. */
