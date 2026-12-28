@@ -109,6 +109,7 @@ export function Host({ code }: { code: string }) {
                 </li>
               ))}
             </ul>}
+            {view.phase === "lobby" && <button type="button" class="btn small quiet" disabled={link !== "live"} onClick={() => game.say({ t: "lead", plays: true })}><Icon name="person" />{t.playToo}</button>}
           </div>
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
@@ -191,7 +192,6 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
         <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
         <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
         <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={onEvery} />
-        <button type="button" class="btn small quiet" onClick={() => say({ t: "lead", plays: true })}><Icon name="person" />{t.playToo}</button>
       </li>
     </ol>
   );

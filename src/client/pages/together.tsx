@@ -101,6 +101,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
       {!inviting && <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />}
+      {!view.teams && <People view={view} me={me} />}
       {opened && <WallButton view={view} say={say} />}
       {opened && (
         <div class="card team-card">
@@ -109,7 +110,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
           {view.teams && !own && <TeamPeople view={view} say={say} />}
         </div>
       )}
-      {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : !view.teams ? <People view={view} me={me} /> : !opened && <TeamList view={view} me={me} />}
+      {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
@@ -155,7 +156,7 @@ export function Reveal({ view, me, say, report }: Props & { report: ComponentChi
   const next = view.way === "alone" ? <GoOn view={view} say={say} />
     : view.movesAt! > 0 && <p class="soon" role="timer">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>;
   const standing = view.teams ? <TeamStanding view={view} me={me} /> : view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />;
-  if (view.phase === "board") return <main class="play-mid reveal"><h1 class="pop">{t.boardNow}</h1>{standing}{next}{report}</main>;
+  if (view.phase === "board") return <main class="play-mid reveal"><h1 class="pop">{t.boardNow}</h1>{view.teams ? standing : <Scores view={view} me={me} />}{next}{report}</main>;
   return (
     <main class="play-mid reveal">
       <h1 class="pop">{result.right ? t.right : result.answered ? t.wrong : t.late}{result.right && result.points > 0 && <em>+{num(result.points)}</em>}</h1>

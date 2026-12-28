@@ -2,7 +2,7 @@
 export const ONLINE = {
   howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
   wayFriends: ["Cu prietenii", "With friends"],
-  wayFriendsHint: ["În aceeași sală sau prin link", "In one room or by a link"],
+  wayFriendsHint: ["În aceeași sală sau de oriunde", "In the same room or anywhere"],
   wayOnline: ["Online", "Online"],
   wayOnlineHint: ["Cu cine e aici acum", "With whoever is here now"],
   wayAlone: ["Doar eu", "Just me"],
@@ -21,11 +21,11 @@ export const ONLINE = {
   cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
 
   // Whoever opened the game
-  justHost: ["Doar conduc jocul", "I'll just host"],
+  justHost: ["Sunt doar gazdă", "I'll just host"],
   playToo: ["Joc și eu", "I'll play too"],
   wall: ["Ecran mare", "Big screen"],
-  wallIfYouLike: ["Ecran mare, dacă vrei", "Big screen, if you like"],
-  wallHint: ["Arată întrebările pe un televizor sau proiector. Jocul merge și fără el.", "Show the questions on a TV or projector. The game works without it too."],
+  wallIfYouLike: ["Ecran mare, dacă vrei", "Big screen (optional)"],
+  wallHint: ["Poți arăta jocul și pe televizor sau proiector.", "You can also show the game on a TV or projector."],
 
   // Waiting
   startsIn: ["Începem în", "We start in"],

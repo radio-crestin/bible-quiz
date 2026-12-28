@@ -62,7 +62,7 @@ export function Play({ code }: { code: string }) {
   const alone = view.way === "alone";
   const result = me?.result;
   const closed = view.phase === "reveal" || view.phase === "board";
-  const mood = closed && result ? (result.right ? "good" : "bad") : "";
+  const mood = view.phase === "reveal" && result ? (result.right ? "good" : "bad") : "";
   return (
     <div class={`play ${mood}`}>
       <header class="play-top">
