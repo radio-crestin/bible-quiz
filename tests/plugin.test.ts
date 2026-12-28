@@ -40,9 +40,18 @@ describe("the ChatGPT plugin", () => {
     for (const one of [...positive, ...negative]) for (const field of ["description", "prompt", "expected_behavior"]) expect(one[field]).toMatch(/\S/);
   });
 
-  test("has its demo recording on the site", async () => {
-    const film = await fetch(openai.review.demo_recording_url.replace(HOME, SITE), { method: "HEAD" });
-    expect([film.status, film.headers.get("content-type")]).toEqual([200, "video/mp4"]);
+  test("has its demo recording on the site, in parts as Safari wants it", async () => {
+    const film = openai.review.demo_recording_url.replace(HOME, SITE);
+    const whole = await fetch(film), all = Buffer.from(await whole.arrayBuffer());
+    expect([whole.status, whole.headers.get("content-type"), whole.headers.get("accept-ranges")]).toEqual([200, "video/mp4", "bytes"]);
+    // Safari asks for two bytes first, and plays nothing if it gets them all.
+    const size = all.length;
+    for (const [range, from, to] of [["0-1", 0, 1], ["100-", 100, size - 1], ["-50", size - 50, size - 1], [`${size - 5}-${size + 99}`, size - 5, size - 1]] as const) {
+      const part = await fetch(film, { headers: { range: `bytes=${range}` } });
+      expect([part.status, part.headers.get("content-range")]).toEqual([206, `bytes ${from}-${to}/${size}`]);
+      expect(Buffer.from(await part.arrayBuffer()).equals(all.subarray(from, to + 1))).toBe(true);
+    }
+    expect((await fetch(film, { headers: { range: `bytes=${size}-` } })).status).toBe(416);
   });
 
   test("is at /chatgpt-plugin.zip, whole and with nothing else", async () => {

@@ -175,11 +175,27 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
+/** Safari plays a film only from a site that gives it in the parts it asks for, which the store of files does not. */
+async function inParts(file: Response, range = "") {
+  const headers = new Headers(file.headers);
+  headers.set("accept-ranges", "bytes");
+  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
+  if (!first && !last) return new Response(file.body, { headers });
+  const film = await file.arrayBuffer(), size = film.byteLength;
+  const from = first ? Number(first) : Math.max(0, size - Number(last)); // "-500": the last 500
+  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  headers.delete("content-length");
+  return new Response(film.slice(from, to + 1), { status: 206, headers });
+}
+
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
   if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
+  if (file.ok && c.req.path.endsWith(".mp4")) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
