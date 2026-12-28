@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Problem, quizProblems, slideProblems } from "../../shared/check";
 import { LIMITS, USUAL_POINTS } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
@@ -364,7 +364,7 @@ const onwards = (from: HTMLElement) => {
 function Field({ of, lg, max, hint, label, lines, fresh, onChange }: { of: Text; lg: Lang; max: number; hint: string; label: string; lines?: "one" | "many"; fresh?: boolean; onChange: (text: Text) => void }) {
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const many = lines === "many";
-  useEffect(() => void (fresh && field.current?.focus()), []);
+  useLayoutEffect(() => void (fresh && field.current?.focus()), []);
   const grow = () => {
     const { style, offsetWidth } = field.current!;
     if (!offsetWidth) return; // not on the screen yet
