@@ -19,7 +19,7 @@ const KEPT: { what: Pair; why: Pair; long: Pair; at?: [href: string, name: Pair]
   },
   {
     what: ["Dacă îți faci cont", "If you make an account"],
-    why: ["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla este dată la întâmplare.", "Your email and password, so that you can sign in, and when you made the account. We keep the password only in a protected form, never as you type it. With Google we keep only the email and your account's number there, not your name or picture. The nickname is random."],
+    why: ["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Cât ești conectat, și când ai intrat. Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla este dată la întâmplare.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so. We keep the password only in a protected form, never as you type it. With Google we keep only the email and your account's number there, not your name or picture. The nickname is random."],
     long: ["Până îți ștergi contul.", "Until you delete your account."],
   },
   {
