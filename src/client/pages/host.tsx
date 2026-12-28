@@ -141,7 +141,7 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
   return (
     <Dialog onClose={onClose} label={t.pickAnother}>
       <h2>{t.pickAnother}</h2>
-      {!alone && <p>{t.pickAnotherHint}</p>}
+      <p>{alone ? t.wayAloneHint : t.pickAnotherHint}</p>
       {failed && <p class="error" role="alert">{failed}</p>}
       {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
       <Find>{rows}</Find>
