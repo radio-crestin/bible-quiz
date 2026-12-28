@@ -40,6 +40,11 @@ describe("the ChatGPT plugin", () => {
     for (const one of [...positive, ...negative]) for (const field of ["description", "prompt", "expected_behavior"]) expect(one[field]).toMatch(/\S/);
   });
 
+  test("has its demo recording on the site", async () => {
+    const film = await fetch(openai.review.demo_recording_url.replace(HOME, SITE), { method: "HEAD" });
+    expect([film.status, film.headers.get("content-type")]).toEqual([200, "video/mp4"]);
+  });
+
   test("is at /chatgpt-plugin.zip, whole and with nothing else", async () => {
     const file = Buffer.from(await (await fetch(`${SITE}/chatgpt-plugin.zip`)).arrayBuffer());
     const found: Record<string, Buffer> = {};

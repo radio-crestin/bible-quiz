@@ -10,6 +10,7 @@ At [platform.openai.com/plugins](https://platform.openai.com/plugins), on a comp
 3. Under **MCPs** the page shows a code that proves the site is yours. It goes in `OPENAI_CHALLENGE` in `wrangler.jsonc`, then `bun run deploy`. Go on once [this address](https://concurs.radiocrestin.ro/.well-known/openai-apps-challenge) shows it.
 4. Press **Connect**, sign in on the site and allow it. Then **Scan Tools**.
 5. For the reviewers, make a new account on the site, only for them, and write its email and password in **Review details**. Login address: `https://concurs.radiocrestin.ro/login`. No code or email confirmation is asked for. The account can be empty: the examples make what they need, in their order.
+   The film for the reviewers is already in the file: [plugin-demo.mp4](https://concurs.radiocrestin.ro/plugin-demo.mp4). It shows a GPT model at work with the tools, not ChatGPT's own window. If OpenAI wants to see that, record your screen while you try the five examples in ChatGPT, and send them that link.
 6. Press **Submit for review**. OpenAI writes to you by email. Once it is approved, press **Publish**.
 
 If it asks why each tool is marked as it is:
