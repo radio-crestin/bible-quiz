@@ -14,7 +14,14 @@ interface Tool<S extends z.ZodObject = z.ZodObject> {
   destructive?: boolean;
   run(quizzes: Quizzes, input: z.output<S>, origin: string): Promise<unknown>;
 }
-const tool = <S extends z.ZodObject>(t: Tool<S>) => t as unknown as Tool;
+const tool = <S extends z.ZodObject>(t: Tool<S>) => {
+  // The MCP library asks for the input's description on every listing. Made once: it takes half of the 10 ms that the free plan gives a request.
+  const { jsonSchema } = t.input["~standard"];
+  const describe = jsonSchema.input;
+  let made: ReturnType<typeof describe> | undefined;
+  Object.assign(jsonSchema, { input: (options: Parameters<typeof describe>[0]) => (made ??= describe(options)) });
+  return t as unknown as Tool;
+};
 
 const id = z.string().min(1).max(64).describe("The quiz's id, from list_quizzes");
 const taken = z.strictObject({
