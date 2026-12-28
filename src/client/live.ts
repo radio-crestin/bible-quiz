@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { icons } from "./art";
 import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
@@ -79,6 +80,7 @@ export function useLive(code: string, role: Role): Live {
         } else if (m.t === "view") {
           if (best === Infinity) offset = m.now - Date.now();
           tries = 0;
+          icons.set(m.icons ?? false);
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });

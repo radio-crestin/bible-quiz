@@ -1,5 +1,6 @@
 import { Fragment } from "preact";
 import { useId, useMemo } from "preact/hooks";
+import { store, useStore } from "./store";
 import { t } from "./words";
 
 /** Solid shapes on a 24×24 grid: the four answers, the avatars and the windows' medallions. */
@@ -26,13 +27,18 @@ export const Shape = ({ name }: { name: ShapeName }) => (
   </svg>
 );
 
-/** The four answers, always in this order: a colour and a shape each, so that neither is needed alone. */
+/** The four answers, always in this order: a colour each, and an icon where the quiz asks for them. */
 export const TILES = [
   { name: "ruby", symbol: "flame" },
   { name: "sapphire", symbol: "fish" },
   { name: "amber", symbol: "star" },
   { name: "emerald", symbol: "leaf" },
 ] as const satisfies { name: string; symbol: ShapeName }[];
+
+/** Whether the open quiz wants an icon on each option. No quiz does by itself. */
+export const icons = store(false);
+/** The icon of the option with this number, if there is to be one: every option on every screen takes it from here. */
+export const OptionIcon = ({ n }: { n: number }) => (useStore(icons) ? <Shape name={TILES[n]!.symbol} /> : null);
 
 export const GLASS = ["#e0304e", "#1d74e4", "#f0a014", "#17a35b", "#7c4df0", "#2bb7e8", "#ef5da0", "#ffd34d"];
 

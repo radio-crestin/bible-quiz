@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { Ranked, Tune, View } from "../../shared/protocol";
-import { Avatar, Logo, TILES, Shape, Window } from "../art";
+import { Avatar, Logo, OptionIcon, TILES, Window } from "../art";
 import { confetti } from "../confetti";
 import { passOf, serverNow, useAwake, useLeft, useLive } from "../live";
 import { back } from "../route";
@@ -241,7 +241,7 @@ function Question({ view }: { view: View }) {
             <div class="bars">
               {slide.counts!.map((n, i) => (
                 <div key={i} class={`bar ${TILES[i]!.name} ${slide.correct!.includes(i) ? "right" : "dim"}`} style={{ "--part": n / most }}>
-                  <b>{n}{slide.correct!.includes(i) && <Icon name="check" />}</b><i /><Shape name={TILES[i]!.symbol} />
+                  <b>{n}{slide.correct!.includes(i) && <Icon name="check" />}</b><i /><OptionIcon n={i} />
                 </div>
               ))}
             </div>
@@ -258,6 +258,7 @@ function Question({ view }: { view: View }) {
       {open && <div class={`tiles of-${slide.options!.length}`}>
         {slide.options!.map((o, n) => (
           <Tile key={n} n={n} text={o} state={closed ? (slide.correct!.includes(n) ? "right" : "dim") : undefined}>
+            {closed && <b class="tile-count">{slide.counts![n]}</b>}
             {closed && slide.correct!.includes(n) && <span class="tick"><Icon name="check" /></span>}
           </Tile>
         ))}
