@@ -167,9 +167,11 @@ dialog[open] { animation: pop .35s var(--spring); }
 
 /* Reporting a wrong question: a quiet button on the stage, then one small window. */
 .btn.ghost { --c: #0a103399; --d: #050a2a; color: #fff; }
+.round.flag { margin: -10px 0; background: #0a103399; } span.round.flag { color: #8ff0b5; }
 .reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; }
 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: #c4183a; color: #fff; font-size: .85em; font-weight: 800; text-shadow: none; }
 .report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; }
+:is(.report, .report-done) .time { max-width: none; } :is(.report, .report-done) .time-bar { background: #0a103322; } :is(.report, .report-done) .time.hurry strong { color: #c4183a; }
 .report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: #0a10330f; } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; }
 .report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .report-done div.verdict { color: #138a4c; width: 72px; height: 72px; font-size: 2.2rem; }
 .report-list { display: grid; gap: 8px; margin-top: 14px; } .report-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: #0a10330f; color: var(--text); text-align: left; line-height: 1.2; } .report-list button:hover:not(:disabled) { background: #0a10331f; }

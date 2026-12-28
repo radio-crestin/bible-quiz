@@ -96,7 +96,8 @@ export class GameRoom extends DurableObject<Env> {
 
   /** The questions whose right answer this player has seen, to report one. Null: they are not in this game. */
   async shown(id: string, token: string): Promise<Reportable[] | null> {
-    const from = this.seenBy(id, token)[0];
+    const games = this.seenBy(id, token);
+    const from = games.find((g) => g.shown >= 0) ?? games[0];
     if (!from) return null;
     let number = 0;
     return from.slides.slice(0, from.shown + 1).flatMap((s) => {
@@ -107,10 +108,10 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
-  /** Once for a question, and never before its answer was shown. `network`: where it came from, only to slow a flood down; it is not kept. */
+  /** Once for a question, from the moment it is open; nothing that comes back tells its answer. `network`: where it came from, only to slow a flood down; it is not kept. */
   async report(id: string, token: string, question: string, answer: string, network: string): Promise<"missing" | "sent" | "enough" | null> {
     const asked = (s: Slide): s is Question => s.type === "question" && s.id === question;
-    const from = this.seenBy(id, token).find((g) => g.slides.slice(0, g.shown + 1).some(asked));
+    const from = this.seenBy(id, token).find((g) => g.slides.slice(0, g.asked + 1).some(asked));
     if (!from) return "missing";
     const mark = this.mark(token, from.quizId, question);
     if (this.reported.has(mark)) return "sent";
@@ -130,14 +131,16 @@ export class GameRoom extends DurableObject<Env> {
     return null;
   }
 
-  /** The games in this room that the player was in and saw an answer of: the one being played, then the one before it. */
-  private seenBy(id: string, token: string): Pick<After, "quizId" | "slides" | "shown">[] {
+  /** The games in this room that the player was in: the one being played, then the one before it. `asked`: the last slide they could answer or saw the answer of. */
+  private seenBy(id: string, token: string): (Pick<After, "quizId" | "slides" | "shown"> & { asked: number })[] {
     const games = [];
     const player = this.game?.players.get(id);
-    if (this.game && player && matches(token, player.secret)) games.push({ ...this.game.state, quizId: this.game.state.quizId ?? "" });
-    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push(this.after);
-    const shown = games.filter((g) => g.shown >= 0);
-    return shown.length ? shown : games;
+    if (this.game && player && matches(token, player.secret)) {
+      const { state } = this.game;
+      games.push({ ...state, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown });
+    }
+    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown });
+    return games;
   }
 
   /** Only the phone that sent a report can make its mark again: the room itself cannot tell whose it is. */

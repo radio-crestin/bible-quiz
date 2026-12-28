@@ -10,7 +10,7 @@ export interface Ranked { id: string; name: string; score: number; rank: number;
 export interface SlideView {
   type: "question" | "info";
   text: Text | null; // null: the question is read aloud
-  id?: string; // the question's own, once it closed: to report it
+  id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
   options?: Text[]; // from the moment the question opens
   correct?: number[]; // once it closed (the host's panel: always)
@@ -51,12 +51,12 @@ export interface View {
   me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
 }
 
-/** A question a player may still report: its right answer was on their screen. */
+/** A question a player may report: it is, or was, on their screen. */
 export interface Reportable {
   id: string; // the question's own
   number: number; // among the questions, from 1
   text: Text | null; // null: it was read aloud
-  answer: Text[];
+  answer: Text[]; // the right ones; none while the question is still open
   reference: Text;
   sent: boolean; // this player has reported it
 }

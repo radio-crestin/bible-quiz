@@ -5,7 +5,7 @@ import type { Names, View } from "../shared/protocol";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
-import type { Link as LinkState } from "./live";
+import { type Link as LinkState, useLeft } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
 import { lang, t } from "./words";
@@ -173,6 +173,18 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
+  );
+}
+
+/** The time a player still has to answer the open question. */
+export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
+  const left = useLeft(view.closesAt, 100);
+  return (
+    <div class={`time ${left < 5000 ? "hurry" : ""}`}>
+      <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
+      <strong role="timer">{Math.ceil(left / 1000)}</strong>
+      {children}
+    </div>
   );
 }
 

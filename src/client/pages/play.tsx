@@ -10,7 +10,7 @@ import { type Live, useAwake, useLeft, useLive } from "../live";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
@@ -66,7 +66,7 @@ export function Play({ code }: { code: string }) {
           <main class="play-mid"><div class="card pop"><h1><Words of={slide.text!} /></h1>{slide.body && <p class="body"><Words of={slide.body} /></p>}</div></main>
         )
         : view.phase === "ready" ? <Ready view={view} />
-        : view.phase === "open" ? <Question key={view.index} view={view} report={reports.resume} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
+        : view.phase === "open" ? <Question key={view.index} view={view} flag={reports.flag} report={reports.button} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} />
         : <Outcome view={view} me={me} result={result!} report={reports.button} />}
       {reports.window}
     </div>
@@ -107,10 +107,9 @@ function Ready({ view }: { view: View }) {
   );
 }
 
-function Question({ view, live, report, onAnswer }: { report: ComponentChildren; view: View; live: boolean; onAnswer: (choice: number[]) => void }) {
+function Question({ view, live, flag, report, onAnswer }: { flag: ComponentChildren; report: ComponentChildren; view: View; live: boolean; onAnswer: (choice: number[]) => void }) {
   const slide = view.slide!;
   const soon = useLeft(view.opensAt, 40);
-  const left = useLeft(view.closesAt, 100);
   const [chosen, setChosen] = useState<number[]>([]);
   const [said, setSaid] = useState<number[] | null>(null);
   // Sent, but the line fell before the server had it: the player may answer again.
@@ -128,14 +127,14 @@ function Question({ view, live, report, onAnswer }: { report: ComponentChildren;
         <div class="sent pop">{mine.map((n) => <Tile key={n} n={n} text={slide.options![n]!} />)}</div>
         <h1>{t.sent}</h1>
         <p>{t.waitOthers}</p>
-        <TimeLeft view={view} left={left} />
+        <TimeLeft view={view} />
         {report}
       </main>
     );
   return (
     <main class="play-question">
       {slide.text ? <div class={`card question ${sizeOf(slide.text, [40, 80, 130, 180])}`}><h1><Words of={slide.text} /></h1></div> : <p class="soon"><Icon name="ear" /> {t.readAloud}</p>}
-      <TimeLeft view={view} left={left} />
+      <TimeLeft view={view}>{flag}</TimeLeft>
       {slide.many && <p class="many">{t.pickAll}</p>}
       <div class={`tiles of-${slide.options!.length}`}>
         {slide.options!.map((o, n) => (
@@ -147,13 +146,6 @@ function Question({ view, live, report, onAnswer }: { report: ComponentChildren;
     </main>
   );
 }
-
-const TimeLeft = ({ view, left }: { view: View; left: number }) => (
-  <div class={`time ${left < 5000 ? "hurry" : ""}`} role="timer">
-    <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
-    <strong>{Math.ceil(left / 1000)}</strong>
-  </div>
-);
 
 function Outcome({ view, me, result, report }: { report: ComponentChildren; view: View; me: NonNullable<View["me"]>; result: NonNullable<NonNullable<View["me"]>["result"]> }) {
   const slide = view.slide;

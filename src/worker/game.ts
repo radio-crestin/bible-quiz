@@ -236,8 +236,8 @@ export class Game {
     if (host || closed) {
       view.correct = right;
       view.reference = slide.reference;
-      view.id = slide.id;
     }
+    if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {
       view.counts = slide.options.map(() => 0);

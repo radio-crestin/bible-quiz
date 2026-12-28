@@ -288,6 +288,51 @@ describe.concurrent("a player's report, on the site", () => {
     expect(before).toBeGreaterThan(0);
   });
 
+  test("goes while the question is still open, not before, and tells nothing of its answer", async () => {
+    const g = await game(ask("A"), ask("Secret", { showText: false }), ask("C"));
+    const { phone, host } = g;
+    const screen = await Seat.open(g.code, { role: "screen" });
+    const open = async (index: number) => {
+      host.next();
+      await phone.phase("ready", index);
+      expect(phone.view!.slide).not.toHaveProperty("id");
+      expect((await g.report(index, "Noe")).status).toBe(404);
+      if (host.view!.next === "options") host.next();
+      await phone.phase("open", index);
+    };
+    await open(0);
+    const heard = phone.heard.length;
+    expect(phone.view!.slide!.id).toBe(g.ids[0]!);
+    expect((await g.shown()).body).toEqual([]); // that list has the right answers
+    expect(await g.report(0, "Noe")).toMatchObject({ status: 204, body: "" });
+    expect((await g.report(0, "Sem")).status).toBe(409);
+    expect((await g.report(1, "Noe")).status).toBe(404);
+    expect((await g.about())!.answers).toEqual([{ answer: "Noe", times: 1 }]);
+    for (const seat of [phone, screen]) expect(seat.view!.slide).not.toHaveProperty("correct");
+    expect(screen.view!.slide).not.toHaveProperty("id");
+    expect(phone.heard.slice(heard).join("") + screen.heard.join("")).not.toContain("Noe");
+    // It took no answer from them and gave none.
+    await Bun.sleep(Math.max(0, phone.view!.opensAt - Date.now()) + 50);
+    phone.answer(0);
+    await phone.phase("reveal", 0);
+    expect(phone.view!.me!.result).toMatchObject({ right: true });
+    expect((await g.shown()).body).toMatchObject([{ id: g.ids[0], sent: true }]);
+    host.next();
+    await host.phase("board");
+    await open(1);
+    expect(phone.view!.slide!.text).toBeNull();
+    expect((await g.report(1, "Sem")).status).toBe(204);
+    // Another quiz in the same room: its first question, while only the last game has shown answers.
+    host.say({ t: "end" });
+    await host.phase("podium");
+    const other = (await ana.send("POST", "/api/quizzes", quiz(ask("D")))).body;
+    expect((await ana.send("PUT", `/api/games/${g.code}/quiz`, { token: g.token, quizId: other.id })).status).toBeLessThan(300);
+    await host.phase("lobby");
+    host.next();
+    await phone.phase("open", 0);
+    expect((await anyone.send("POST", `/api/games/${g.code}/reports`, { ...g.as, question: questions(other.quiz)[0]!.id, answer: "Noe" })).status).toBe(204);
+  });
+
   test("still goes once the host closed the game, when only its questions are left", async () => {
     const g = await game(ask("A"), ask("B"));
     await g.reveal(0);

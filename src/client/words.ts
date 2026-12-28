@@ -415,7 +415,7 @@ export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO"
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const timesWritten = (n: number) => (lang.value === "ro" ? `scris de ${n} ori` : `written ${n} times`);
-export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată în ${n === 1 ? "un concurs" : counted(n, "quiz")}.` : `The question is corrected in ${counted(n, "quiz")}.`);
+export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată ${n === 1 ? "într-un concurs" : `în ${counted(n, "quiz")}`}.` : `The question is corrected in ${counted(n, "quiz")}.`);
 /** Beyond what is kept for a question: src/worker/reports.ts. */
 export const andMore = (n: number) => (lang.value === "ro" ? `și încă ${num(n)}, prea multe ca să fie păstrate` : `and ${num(n)} more, too many to keep`);
 const LANGUAGES = { ro: ["română", "Romanian"], en: ["engleză", "English"] } as const;

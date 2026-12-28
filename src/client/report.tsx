@@ -1,22 +1,23 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { LIMITS } from "../shared/limits";
 import type { Reportable, View } from "../shared/protocol";
 import { pick } from "../shared/text";
 import { Failed, call, wordsOf } from "./api";
 import { dropPass, passOf } from "./live";
-import { Dialog, Icon, Loading, Words } from "./ui";
+import { Dialog, Icon, Loading, TimeLeft, Words } from "./ui";
 import { lang, t } from "./words";
 
-/** The question on the phone right now, once its right answer is there too. */
+/** The question on the phone right now: while it is open, then with its right answer. */
 function onScreen(view: View | null): Reportable | null {
   const { slide, phase } = view ?? {};
-  if ((phase !== "reveal" && phase !== "board") || slide?.type !== "question" || !slide.correct || !slide.id) return null;
-  return { id: slide.id, number: 0, text: slide.text, answer: slide.correct.map((n) => slide.options![n]!), reference: slide.reference!, sent: false };
+  if ((phase !== "open" && phase !== "reveal" && phase !== "board") || slide?.type !== "question" || !slide.id) return null;
+  return { id: slide.id, number: 0, text: slide.text, answer: (slide.correct ?? []).map((n) => slide.options![n]!), reference: slide.reference ?? { ro: "", en: "" }, sent: false };
 }
 
 /**
- * A player says that a question is wrong and what the answer should be: under its right answer, and after the game for
- * any of its questions. The window never covers the next question, and what was typed waits for the end of the game.
+ * A player says that a question is wrong and what the answer should be: while it is open, under its right answer, and
+ * after the game for any of its questions. The window never covers the next question, and what was typed waits for the end of the game.
  */
 export function useReports(code: string, view: View | null, gone: boolean) {
   const [drafts, setDrafts] = useState<{ q: Reportable; words: string }[]>([]);
@@ -46,7 +47,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   const now = onScreen(view);
   const over = gone || view?.phase === "podium" || view?.phase === "lobby";
   const busy = !over && (view?.phase === "ready" || (view?.phase === "open" && !view.me?.choice));
-  const late = about !== null && busy;
+  const late = about !== null && busy && about.id !== now?.id;
   const wordsAbout = (q: Reportable) => drafts.find((d) => d.q.id === q.id)?.words ?? "";
   useEffect(() => {
     if (!late) return;
@@ -69,9 +70,11 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   return {
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
-    /** Back to what was not sent, while the player waits for the others. */
-    resume,
-    /** Under the right answer. */
+    /** Beside the time, while the player still has to answer: small, and away from the answers. */
+    flag: now && (done(now)
+      ? <span class="round flag" role="img" aria-label={t.reportedAlready} title={t.reportedAlready}><Icon name="check" /></span>
+      : <button type="button" class="round flag" aria-label={t.report} title={t.report} onClick={() => setAbout(now)}><Icon name="flag" /></button>),
+    /** Once they answered, and under the right answer. */
     button: <>{now && (done(now)
       ? <p class="reported" role="status"><Icon name="check" />{t.reportThanks}</p>
       : <button type="button" class="btn small ghost" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
@@ -84,7 +87,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
         {kept && <p class="kept" role="status">{t.reportKept}</p>}
         {about && !late ? (
           <Dialog key="form" onClose={close} label={t.report}>
-            <ReportForm code={code} pass={pass.current} about={about} sent={done(about)} words={wordsAbout(about)}
+            <ReportForm code={code} pass={pass.current} about={now?.id === about.id ? now : about} clock={busy && <TimeLeft view={view!} />} sent={done(about)} words={wordsAbout(about)}
               onWords={(words) => setDrafts((was) => [...was.filter((d) => d.q.id !== about.id), { q: about, words }])} onSent={() => setSent((was) => [...was, about.id])}
               onBack={listing ? () => setAbout(null) : undefined} onClose={close} />
           </Dialog>
@@ -97,7 +100,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
                   <li key={q.id}>
                     <button type="button" disabled={done(q)} onClick={() => setAbout(q)}>
                       <b>{q.number || "•"}</b>
-                      <span>{q.text ? <Words of={q.text} /> : `${t.readAloud}: ${q.answer.map((a) => pick(a, lang.value)).join(", ")}`}
+                      <span>{q.text ? <Words of={q.text} /> : [t.readAloud, q.answer.map((a) => pick(a, lang.value)).join(", ")].filter(Boolean).join(": ")}
                         {done(q) ? <small>{t.reportedAlready}</small> : wordsAbout(q).trim() && <small>{t.reportUnsent}</small>}</span>
                       <Icon name={done(q) ? "check" : "next"} />
                     </button>
@@ -112,8 +115,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   };
 }
 
-function ReportForm({ code, pass, about, sent, words, onWords, onSent, onBack, onClose }: {
-  code: string; pass: ReturnType<typeof passOf>; about: Reportable; sent: boolean; words: string;
+function ReportForm({ code, pass, about, clock, sent, words, onWords, onSent, onBack, onClose }: {
+  code: string; pass: ReturnType<typeof passOf>; about: Reportable; clock: ComponentChildren; sent: boolean; words: string;
   onWords: (words: string) => void; onSent: () => void; onBack?: () => void; onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -124,6 +127,7 @@ function ReportForm({ code, pass, about, sent, words, onWords, onSent, onBack, o
         <div class="verdict"><Icon name="check" /></div>
         <h2>{t.reportThanks}</h2>
         <p>{t.reportNext}</p>
+        {clock}
         <button type="button" class="btn sapphire" onClick={onBack ?? onClose} autoFocus>{onBack ? t.back : t.close}</button>
       </div>
     );
@@ -143,9 +147,10 @@ function ReportForm({ code, pass, about, sent, words, onWords, onSent, onBack, o
   return (
     <form class="report" onSubmit={(e) => (e.preventDefault(), void send())}>
       <h2>{t.reportTitle}</h2>
+      {clock}
       <div class="report-now">
         {about.text ? <p><Words of={about.text} /></p> : <p>{t.readAloud}</p>}
-        <p><small>{t.rightAnswer}</small>{about.answer.map((a, n) => <strong key={n}><Words of={a} /></strong>)}</p>
+        {about.answer.length > 0 && <p><small>{t.rightAnswer}</small>{about.answer.map((a, n) => <strong key={n}><Words of={a} /></strong>)}</p>}
       </div>
       <label for="report-answer">{t.reportYours}</label>
       <textarea id="report-answer" rows={2} maxLength={LIMITS.report} required autoFocus value={words} aria-describedby="report-hint report-error"
