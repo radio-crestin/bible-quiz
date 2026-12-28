@@ -50,6 +50,7 @@ export interface View {
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
+  expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
@@ -61,6 +62,7 @@ export interface View {
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
+    invited?: boolean; // there too: sent somebody the link, who has a while to come
     leads: boolean; // with friends: may start the game, and another one
   };
 }
@@ -70,7 +72,7 @@ export type ToServer =
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
-  | { t: "invited" } // the same: has just sent the link to somebody
+  | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing

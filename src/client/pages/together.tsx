@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Names, type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { Avatar, Shape } from "../art";
@@ -54,7 +54,10 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   );
 }
 
-export const Lobby = (props: Props) => (props.view.way === "online" ? <OnlineLobby {...props} /> : <FriendsLobby {...props} />);
+export function Lobby(props: Props) {
+  useLayoutEffect(() => scrollTo(0, 0), []); // from its top, however far down the last answer was
+  return props.view.way === "online" ? <OnlineLobby {...props} /> : <FriendsLobby {...props} />;
+}
 
 function OnlineLobby({ view, me, say }: Props) {
   const here = view.names!.length + view.unnamed!;
@@ -66,8 +69,8 @@ function OnlineLobby({ view, me, say }: Props) {
       <Late code={view.code} />
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
-        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
-      <Invite code={view.code} onSend={() => say({ t: "invited" })} />
+        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
+      <Invite code={view.code} onSend={(sent) => say({ t: "invited", sent })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
         : <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}

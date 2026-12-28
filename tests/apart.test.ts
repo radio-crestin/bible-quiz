@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { sameChoice } from "../src/shared/score";
-import { ALONE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, READY_MS } from "../src/worker/game";
+import { ALONE_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, type Player, READY_MS } from "../src/worker/game";
 import { robotAnswer, someRobots } from "../src/worker/robots";
 
 /** Games with no big screen: with friends, and online. */
@@ -88,8 +88,8 @@ describe("robots", () => {
   const robots = (game: Game) => [...game.players.values()].filter(isRobot);
   const some = (n: number) => Math.floor(Math.random() * n);
 
-  test("come only to one person who has been alone and waiting long enough, and go when nobody is left, whoever comes and leaves", () => {
-    const seen = { came: 0, went: 0 };
+  test("come only to one person who has been alone and waiting long enough with nobody on the way, and go when nobody is left, whoever comes and leaves", () => {
+    const seen = { came: 0, went: 0, held: 0 };
     for (let round = 0; round < 2500; round++) {
       const game = make("online"), here = new Set<string>();
       let now = 1e12;
@@ -99,20 +99,28 @@ describe("robots", () => {
         if (what === 0 || !step) join(game, [`p${step}`], now), here.add(`p${step}`);
         if (what === 1) for (const id of [...here].slice(0, 1 + some(2))) here.delete(id), (game.players.get(id)!.left = now);
         if (what === 2) for (const id of here) game.players.get(id)!.invited = now;
+        const choosing = some(4) ? 0 : now - some(60_000);
         const had = robots(game).length;
-        const came = game.gather(here, now);
+        const until = (p: Player) => Math.max(here.has(p.id) ? p.came + ALONE_MS : p.left + 10_000, p.invited ? p.invited + INVITED_MS : 0);
+        const people = [...game.players.values()].filter((p) => !isRobot(p) && (here.has(p.id) || now <= until(p)));
+        const came = game.gather(here, now, choosing);
         const have = robots(game).length;
-        const [due] = [...here].map((id) => game.players.get(id)!).map((p) => Math.max(p.came + ALONE_MS, p.invited ? p.invited + INVITED_MS : 0));
-        expect(came).toBe(!had && here.size === 1 && now >= due!);
+        const alone = here.size === 1 && !had;
+        const patience = Math.max(...people.map(until));
+        const due = Math.max(patience, choosing && Math.min(choosing, patience) + CHOOSE_MS); // nobody holds them up for longer, by coming again and again
+        expect([...game.players.keys()].filter((id) => !isRobot({ id }))).toEqual(people.map((p) => p.id));
+        expect(came).toBe(alone && now >= due);
         expect(have).toBe(!here.size ? 0 : came ? have : had);
-        expect(game.state.robotsAt).toBe(here.size === 1 && !have ? due! : 0);
+        expect(game.state.robotsAt).toBe(alone && !came ? due : 0);
+        expect(game.state.expected).toBe(alone && !came && (people.length > 1 || choosing > 0));
         expect(Boolean(game.state.movesAt)).toBe(here.size > 1 || have > 0);
+        seen.held += Number(alone && !came && now >= game.players.get([...here][0]!)!.came + ALONE_MS);
         seen.came += Number(came);
         seen.went += Number(had && !have);
         game.tick(now);
       }
     }
-    expect(Math.min(seen.came, seen.went)).toBeGreaterThan(5); // both really happened
+    expect(Math.min(seen.came, seen.went, seen.held)).toBeGreaterThan(5); // all of them really happened
   });
 
   test("are two to four, each with another name", () => {

@@ -18,6 +18,7 @@ const ENOUGH = 2; // online: with so many people a game is worth playing
 export const GATHER_MS = 30_000; // how long its lobby then waits for more
 export const ALONE_MS = 50_000; // and with fewer, how long until robots come
 export const INVITED_MS = 120_000; // or, from when somebody was sent the link: they need time to come
+export const CHOOSE_MS = 45_000; // and that much for somebody who is just choosing a name
 export const SOON_MS = 5000; // the lobby's last moments, once robots came or nobody else fits
 
 /** What a game takes from a quiz. */
@@ -40,6 +41,7 @@ export interface State extends Played {
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
+  expected?: boolean; // and whether somebody is known to be on the way to them
 }
 
 export interface Player {
@@ -125,18 +127,21 @@ export class Game {
   /**
    * An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten.
    * Somebody who has waited long enough alone gets robots to play with: true when they have just come. They stay only as long as a person does.
-   * Whoever sends the link from another app may be gone from here meanwhile, and keeps their place.
+   * Robots stay out while another person is on the way: whoever dropped for a moment, or sends the link from another app, keeps their place, and somebody may be choosing a name (`choosing`: since when, or 0).
    */
-  gather(here: ReadonlySet<string>, now: number): boolean {
+  gather(here: ReadonlySet<string>, now: number, choosing = 0): boolean {
     const s = this.state;
     if (s.way !== "online" || s.phase !== "lobby") return false;
     const waiting = [...this.players.values()].filter((p) => here.has(p.id));
-    const invites = ({ invited = -Infinity }: Player) => now < invited + INVITED_MS;
-    for (const p of this.players.values()) if (p.robot === undefined ? !here.has(p.id) && now - p.left > AWAY_MS && !invites(p) : !waiting.length) this.players.delete(p.id);
-    const robots = [...this.players.values()].some((p) => p.robot !== undefined);
+    const until = ({ id, came, left, invited = -Infinity }: Player) => Math.max(here.has(id) ? came + ALONE_MS : left + AWAY_MS, invited + INVITED_MS); // how long robots stay out for this one
+    for (const p of this.players.values()) if (p.robot === undefined ? !here.has(p.id) && now > until(p) : !waiting.length) this.players.delete(p.id);
+    const people = [...this.players.values()].filter((p) => p.robot === undefined);
+    const robots = people.length < this.players.size;
     const alone = waiting.length > 0 && waiting.length < ENOUGH && !robots;
-    s.robotsAt = alone ? Math.max(waiting[0]!.came + ALONE_MS, (waiting[0]!.invited ?? 0) + INVITED_MS) : 0;
+    const patience = Math.max(...people.map(until));
+    s.robotsAt = alone ? Math.max(patience, Math.min(choosing, patience) + CHOOSE_MS) : 0;
     const come = alone && now >= s.robotsAt;
+    s.expected = alone && !come && (people.length > waiting.length || choosing > 0);
     if (come) {
       s.robotsAt = 0;
       for (const robot of someRobots()) this.seat({ ...robot, came: now, hidden: false, ready: true });
@@ -263,7 +268,7 @@ export class Game {
       view.quizId = s.quizId;
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
-      if (inLobby) view.robotsAt = s.robotsAt;
+      if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
       if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
     }
@@ -280,7 +285,7 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false };
     }
     return view;
   }

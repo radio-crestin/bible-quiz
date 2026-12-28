@@ -14,7 +14,7 @@ const quiz = { title: t("Quiz"), slides, auto: false };
 const START = Date.UTC(2027, 0, 1);
 
 /** A phone's end of its line, with every view it got, and what lets it back in. */
-interface Phone { views: View[]; joined: { id: string; token: string } | null; [socket: string]: unknown }
+interface Phone { views: View[]; names?: { man: string }; joined: { id: string; token: string } | null; [socket: string]: unknown }
 /** What outlives a stop of the site: an object's storage and its alarm. Its sockets do not. */
 class Kept {
   kv = new Map<string, unknown>();
@@ -64,6 +64,7 @@ const line = (room: Kept, seat: unknown): Phone => {
     send: (sent: string) => {
       const m = JSON.parse(sent) as ToClient;
       if (m.t === "view") phone.views.push(m);
+      if (m.t === "names") phone.names = m;
       if (m.t === "joined") phone.joined = m;
     } };
   room.sockets.push(phone);
@@ -76,12 +77,25 @@ const comes = async (name: string) => {
   await says(room, line(room, { role: "player", id: null, host: false, names: { man: name, woman: "Lydia12" } }), { t: "join", name });
   return room;
 };
+/** Their phone lets go of the page: they may be in another app, or gone. */
+const drops = async (room: Kept, phone: Phone) => {
+  await wakes(room).webSocketClose(phone);
+  room.sockets.splice(room.sockets.indexOf(phone), 1);
+  await Promise.all(room.told);
+};
+/** And opens it again. */
+const returns = async (room: Kept, { joined }: Phone) => {
+  const phone = line(room, { role: null, id: null, host: false });
+  await says(room, phone, { t: "hello", role: "player", id: joined!.id, token: joined!.token });
+  return phone;
+};
 const waiting = async () => (await site.list()).map((l: { waiting: number }) => l.waiting);
 
-beforeEach(() => {
+const clean = () => {
   setSystemTime(START);
   [rooms, meeting, running] = [new Map(), new Kept(), new Map()];
-});
+};
+beforeEach(clean);
 afterAll(() => void setSystemTime());
 
 test("a lobby is shown while people wait in it, and no longer once the site stopped and they did not come back", async () => {
@@ -157,8 +171,11 @@ test("two people get no robots, however late the second one came; one left alone
 test("whoever sends the link to a friend gets two minutes for them to come, and keeps their place while in the other app", async () => {
   const room = await comes("Noah"), [noah] = room.sockets as [Phone];
   await pass(room, 45_000);
-  await says(room, noah, { t: "invited" });
-  expect(noah.views.at(-1)!.robotsAt).toBe(Date.now() + 120_000);
+  await says(room, noah, { t: "invited", sent: true });
+  expect(noah.views.at(-1)).toMatchObject({ robotsAt: Date.now() + 120_000, me: { invited: true } });
+  await says(room, noah, { t: "invited", sent: false }); // closed the phone's window without sending
+  expect(noah.views.at(-1)).toMatchObject({ robotsAt: START + 50_000, me: { invited: false } });
+  await says(room, noah, { t: "invited", sent: true });
   await pass(room, 60_000); // no robots meanwhile
   expect(noah.views.at(-1)).toMatchObject({ phase: "lobby", movesAt: 0 });
 
@@ -176,9 +193,66 @@ test("whoever sends the link to a friend gets two minutes for them to come, and 
 
 test("a friend who never comes is not waited for longer than that", async () => {
   const room = await comes("Noah"), [noah] = room.sockets as [Phone];
-  await says(room, noah, { t: "invited" });
+  await says(room, noah, { t: "invited", sent: true });
   await pass(room, 119_999);
   expect(noah.views.at(-1)!.names!.some(isRobot)).toBe(false);
   await pass(room, 1);
   expect(noah.views.at(-1)!.names!.some(isRobot)).toBe(true);
+});
+
+test("robots stay out while the other person drops for a moment, and come once that one is gone", async () => {
+  for (const back of [true, false]) {
+    const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
+    await pass(room, 35_000);
+    await comes("Boaz");
+    const boaz = room.sockets[1]!;
+    await pass(room, 20_000); // Ruth has been waiting for longer than 50 seconds
+    await drops(room, boaz);
+    expect(ruth.views.at(-1)).toMatchObject({ expected: true, movesAt: 0, robotsAt: Date.now() + 10_000 });
+    await pass(room, 9999);
+    expect(JSON.stringify(ruth.views)).not.toContain("Robot ");
+    if (back) await returns(room, boaz);
+    await pass(room, 1);
+    expect(ruth.views.at(-1)!.names!.some(isRobot)).toBe(!back);
+    if (back) expect(ruth.views.at(-1)).toMatchObject({ expected: false, robotsAt: 0, movesAt: Date.now() + 29_999 });
+    clean();
+  }
+});
+
+test("robots stay out while somebody chooses a name, unless they never do", async () => {
+  for (const does of ["join", "leave", "nothing"] as const) {
+    const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
+    await pass(room, 34_000);
+    const boaz = line(room, { role: null, id: null, host: false });
+    await says(room, boaz, { t: "hello", role: "player" });
+    await says(room, boaz, { t: "names", lang: "en" });
+    expect(ruth.views.at(-1)).toMatchObject({ expected: true, robotsAt: START + 79_000 });
+    await pass(room, 22_000);
+    expect(JSON.stringify(ruth.views)).not.toContain("Robot ");
+    if (does === "join") {
+      await says(room, boaz, { t: "join", name: boaz.names!.man });
+      await pass(room, 30_000);
+      expect(boaz.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
+    }
+    if (does === "leave") await drops(room, boaz);
+    if (does === "nothing") await pass(room, 23_000);
+    expect(JSON.stringify(ruth.views).includes("Robot ")).toBe(does !== "join");
+    clean();
+  }
+});
+
+test("a friend who opens the link while the one who sent it is still in the other app waits for them, not for robots", async () => {
+  const room = await comes("Noah"), [noah] = room.sockets as [Phone];
+  await pass(room, 10_000);
+  await says(room, noah, { t: "invited", sent: true });
+  await drops(room, noah);
+  await pass(room, 17_000);
+  await comes("Ruth");
+  const [ruth] = room.sockets as [Phone];
+  expect(ruth.views.at(-1)).toMatchObject({ expected: true, robotsAt: START + 130_000 });
+  await pass(room, 68_000);
+  const back = await returns(room, noah);
+  expect(back.views.at(-1)).toMatchObject({ phase: "lobby", expected: false, unnamed: 2, movesAt: Date.now() + 30_000 });
+  await pass(room, 30_000);
+  expect(ruth.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
 });

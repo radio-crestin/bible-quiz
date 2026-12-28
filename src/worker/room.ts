@@ -20,7 +20,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; names?: Names } // `names`: offered, and not joined with yet
+interface Seat { role: Role | null; id: string | null; host: boolean; names?: Names; since?: number } // `names`: offered, and not joined with yet; `since`: online, when they came to choose one
 
 /** A game that was going on when the site changed may still say its points in words. */
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
@@ -128,7 +128,7 @@ export class GameRoom extends DurableObject<Env> {
   override async alarm() {
     const now = Date.now();
     if (!this.game || now >= this.expires) return this.end();
-    const robots = this.game.gather(this.here(), now);
+    const robots = this.gather(now);
     if (this.game.deserted(this.here(), now)) this.game.finish(now);
     else if (!this.game.tick(now) && !robots) return this.announce(), this.schedule();
     if (this.game.state.phase === "podium") await this.keep(now);
@@ -157,7 +157,7 @@ export class GameRoom extends DurableObject<Env> {
         const key = typeof m.key === "string" && RESULT_KEY.test(m.key) ? secretHash(m.key) : undefined;
         const player = game.join(id, m.name, secretHash(token), this.here(), now, key);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id, names: undefined });
+        this.sit(ws, { ...seat, id: player.id, names: undefined, since: undefined });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
@@ -168,7 +168,7 @@ export class GameRoom extends DurableObject<Env> {
         const player = game.players.get(seat.id ?? "");
         if (!player || game.state.way !== "online" || game.state.phase !== "lobby") return;
         if (m.t === "ready") player.ready = true;
-        else player.invited = now;
+        else player.invited = m.sent ? now : undefined;
         return this.crowd(now);
       }
       case "answer":
@@ -225,11 +225,11 @@ export class GameRoom extends DurableObject<Env> {
     const known = player && matches(m.token, player.secret);
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
     if (known) player.left = 0;
-    this.sit(ws, { role: "player", id: known ? player.id : null, host: this.game!.state.way === "friends" && matches(m.host, this.hostHash) });
+    const { way } = this.game!.state;
+    this.sit(ws, { role: "player", id: known ? player.id : null, host: way === "friends" && matches(m.host, this.hostHash), ...(!known && way === "online" && { since: now }) });
     this.show(ws, now);
-    if (!known) return;
-    this.savePlayers();
-    this.crowd(now);
+    if (known) this.savePlayers();
+    if (known || way === "online") this.crowd(now);
   }
 
   /** Someone is out of the game, by their own choice or the host's. */
@@ -239,7 +239,7 @@ export class GameRoom extends DurableObject<Env> {
     this.ctx.storage.kv.delete("a:" + id);
     for (const [ws, s] of this.seats) if (s.id === id) this.drop(ws, CLOSED.removed, "removed");
     if (this.closeIfDone(now)) return;
-    game.gather(this.here(), now); // a lobby may have waited for them alone
+    this.gather(now); // a lobby may have waited for them alone
     this.changed(now); // everyone's place may be another now
   }
 
@@ -253,7 +253,7 @@ export class GameRoom extends DurableObject<Env> {
   private leave(ws: WebSocket) {
     const seat = this.seats.get(ws);
     this.seats.delete(ws);
-    if (!this.game || !(seat?.id || seat?.role === "screen")) return;
+    if (!this.game || !(seat?.id || seat?.since || seat?.role === "screen")) return;
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
@@ -310,7 +310,7 @@ export class GameRoom extends DurableObject<Env> {
     const game = this.game!;
     const together = game.state.phase === "lobby" || game.state.phase === "podium";
     if (game.state.way === "online" && game.state.phase === "lobby") {
-      game.gather(this.here(), now);
+      this.gather(now);
       if (game.tick(now)) return this.changed(now);
       this.save();
       this.announce();
@@ -322,6 +322,10 @@ export class GameRoom extends DurableObject<Env> {
     const { players, answers } = this.game!;
     for (const [ws, seat] of this.seats)
       if (seat.role === "host" || seat.role === "screen") send(ws, { t: "tally", players: players.size, answered: answers.size });
+  }
+
+  private gather(now: number): boolean {
+    return this.game!.gather(this.here(), now, Math.max(0, ...[...this.seats.values()].map((s) => s.since ?? 0)));
   }
 
   private here(): Set<string> {
@@ -371,7 +375,7 @@ export class GameRoom extends DurableObject<Env> {
     return since + (phase !== "podium" ? IDLE_MS : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
-  /** An online lobby with somebody in it always wakes within a minute, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
+  /** An online lobby with somebody in it always wakes in the end, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
   private schedule() {
     const { due, state } = this.game!;
     return this.ctx.storage.setAlarm(Math.min(due ?? Infinity, state.robotsAt || Infinity, this.expires));
