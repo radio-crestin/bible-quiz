@@ -4,7 +4,7 @@ const html = await Bun.file(`${import.meta.dir}/public/index.html`).text();
 const config = await Bun.file(`${import.meta.dir}/wrangler.jsonc`).text();
 
 test("the four apps, in order, each with its picture, a name, a line and its own link", () => {
-  const apps = [...html.matchAll(/<li>[\s\S]*?<\/li>/g)].map(([app]) => app);
+  const apps = [...html.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(([app]) => app);
   expect(apps.map((app) => app.match(/<a href="([^"]+)"/)![1])).toEqual([
     "https://concurs.versete-biblice.ro/",
     "https://chat.whatsapp.com/BttyyX1UJtOAyPPzlaA2oz",
