@@ -4,9 +4,10 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
-import { LIMITS } from "../shared/quiz";
+import { LIMITS, questionSchema } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { Quizzes, Refused } from "./quizzes";
+import { Reports } from "./reports";
 import { newSecret, secretHash } from "./room";
 import { TOOLS } from "./tools";
 
@@ -19,6 +20,7 @@ const CODE = "/api/games/:code{[0-9]{6}}";
 
 const originOf = (c: Context<App>) => new URL(c.req.url).origin;
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+const reportsFor = async (c: Context<App>) => new Reports(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
 app.onError((error, c) => {
@@ -49,7 +51,10 @@ app.use("/api/*", async (c, next) => {
 app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
 app.get("/api/google", (c) => c.json(hasGoogle(c.env)));
-app.get("/api/me", async (c) => c.json(await viewerOf(c.env, c.req.raw, originOf(c))));
+app.get("/api/me", async (c) => {
+  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+});
 
 app.get("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).list(c.req.query("mine") === undefined ? "public" : "mine")));
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
@@ -72,11 +77,12 @@ const toPlay = async (c: Context<App>, id: string) => {
 app.post("/api/games", async (c) => {
   const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
   if (!success) return c.json({ error: "slow" }, 429);
-  const quiz = await toPlay(c, z.object({ quizId: z.string() }).parse(await body(c)).quizId);
+  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const quiz = await toPlay(c, quizId);
   const token = newSecret();
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(c.env, code).create(code, quiz.title, playable(quiz), secretHash(token))) return c.json({ code, token }, 201);
+    if (await roomOf(c.env, code).create(code, quizId, quiz.title, playable(quiz), secretHash(token))) return c.json({ code, token }, 201);
   }
   return c.json({ error: "server" }, 503);
 });
@@ -87,10 +93,38 @@ app.get(CODE, async (c) => {
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
   const quiz = await toPlay(c, quizId);
-  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz.title, playable(quiz));
+  const refused = await roomOf(c.env, c.req.param("code")).change(token, quizId, quiz.title, playable(quiz));
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
+
+// A player reports a question as wrong. What shows that they played is their place in the room, as for its socket.
+const seat = z.object({ id: z.string().max(100), token: z.string().max(100) });
+app.post(`${CODE}/shown`, async (c) => {
+  const { id, token } = seat.parse(await body(c));
+  const shown = await roomOf(c.env, c.req.param("code")).shown(id, token);
+  return shown ? c.json(shown) : c.json({ error: "missing" }, 404);
+});
+app.post(`${CODE}/reports`, async (c) => {
+  const { success } = await c.env.REPORTS.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
+  if (!success) return c.json({ error: "slow" }, 429);
+  const { id, token, index, answer } = seat.extend({ index: z.number().int(), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
+  const words = answer.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim().slice(0, LIMITS.report);
+  if (!words) throw new Refused("invalid", "answer: empty");
+  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, index, words);
+  return refused ? c.json({ error: refused }, { missing: 404, sent: 409, enough: 429 }[refused] as 404) : c.body(null, 204);
+});
+
+// What was reported, for whoever looks after the quiz.
+app.get("/api/reports", async (c) => c.json(await (await reportsFor(c)).list()));
+app.post("/api/reports/dismiss", async (c) => {
+  await (await reportsFor(c)).dismiss(z.array(z.number().int()).max(1000).parse(await body(c)));
+  return c.body(null, 204);
+});
+app.post("/api/reports/correct", async (c) => {
+  const { quizId, was, now } = z.object({ quizId: z.string(), was: questionSchema.required({ id: true }), now: z.unknown() }).parse(await body(c));
+  return c.json(await (await reportsFor(c)).correct(quizId, was, now));
+});
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

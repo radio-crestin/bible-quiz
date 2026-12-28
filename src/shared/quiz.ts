@@ -15,6 +15,11 @@ const none = { ro: "", en: "" };
 
 const question = z.strictObject({
   type: z.literal("question"),
+  id: z
+    .string()
+    .regex(/^[\w-]{1,64}$/)
+    .optional()
+    .describe("The question's own id, the same in every quiz that has it. Send it back as it was; leave it out of a new question"),
   text: text(LIMITS.question).describe("The question, in Romanian (ro) and English (en)"),
   showText: z
     .boolean()
@@ -29,6 +34,8 @@ const question = z.strictObject({
   points: z.enum(["normal", "double", "none"]).default("normal"),
   reference: text(LIMITS.title).default(none).describe("The Bible verse of the answer, shown after the question closes"),
 });
+
+export const questionSchema = question;
 
 const info = z.strictObject({
   type: z.literal("info"),

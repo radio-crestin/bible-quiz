@@ -45,6 +45,19 @@ export interface View {
   me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
 }
 
+/** A question a player may still report: its right answer was on their screen. */
+export interface Reportable {
+  index: number;
+  number: number; // among the questions, from 1
+  text: Text | null; // null: it was read aloud
+  answer: Text[];
+  reference: Text;
+  sent: boolean; // this player has reported it
+}
+
+/** What players wrote about one question, for whoever looks after it. An empty answer counts further different ones. */
+export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
+
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string }
   | { t: "join"; name: string }

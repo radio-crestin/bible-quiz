@@ -13,6 +13,7 @@ export const MAX_PLAYERS = 500;
 
 export interface State {
   code: string;
+  quizId: string;
   title: Text;
   slides: Slide[];
   phase: Phase;
@@ -20,6 +21,7 @@ export interface State {
   opensAt: number;
   closesAt: number;
   since: number;
+  shown: number; // the last slide whose right answer everyone saw, -1 for none
 }
 
 export interface Player {
@@ -44,8 +46,8 @@ export class Game {
     readonly answers = new Map<string, Answer>(),
   ) {}
 
-  static create(code: string, title: Text, slides: Slide[], now: number): Game {
-    return new Game({ code, title, slides, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now });
+  static create(code: string, title: Text, slides: Slide[], now: number, quizId = ""): Game {
+    return new Game({ code, quizId, title, slides, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, shown: -1 });
   }
 
   get slide(): Slide | null {
@@ -123,11 +125,11 @@ export class Game {
   }
 
   /** The same people, from the start: with these slides, or with another quiz's. */
-  again(now: number, other?: Pick<State, "title" | "slides">) {
+  again(now: number, other?: Pick<State, "quizId" | "title" | "slides">) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, streak: 0, result: null });
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0 });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, shown: -1 });
     this.go("lobby", now);
   }
 
@@ -152,6 +154,7 @@ export class Game {
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
+    this.state.shown = this.state.index;
     this.go("reveal", now);
   }
 

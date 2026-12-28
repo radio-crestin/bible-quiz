@@ -6,7 +6,7 @@ import { lang } from "./words";
 
 export const newQuiz = () => ({ format: FORMAT, title: { ro: "", en: "" }, slides: [newQuestion()] });
 export const newQuestion = (): Quiz["slides"][number] => ({
-  type: "question", text: { ro: "", en: "" }, showText: true, seconds: 20, points: "normal", reference: { ro: "", en: "" },
+  type: "question", id: crypto.randomUUID(), text: { ro: "", en: "" }, showText: true, seconds: 20, points: "normal", reference: { ro: "", en: "" },
   options: [0, 1, 2, 3].map(() => ({ text: { ro: "", en: "" }, correct: false })),
 });
 export const newInfo = (): Quiz["slides"][number] => ({ type: "info", text: { ro: "", en: "" }, body: { ro: "", en: "" } });
