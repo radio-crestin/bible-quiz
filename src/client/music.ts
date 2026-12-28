@@ -17,22 +17,24 @@ type Hymn = keyof typeof HYMNS;
 const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?url", import: "default" });
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
-export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; own?: { at: number; name: string } }
+export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string } }
 const KEY = "bq:music";
-const USUAL: Music = { choice: "game", loud: 50 };
+const USUAL: Music = { choice: "game", loud: 50, effects: 70 };
+const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
 
 function read(): Music {
   try {
-    const { choice, loud, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
+    const { choice, loud, effects, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
     const known = choice && (Object.hasOwn(HYMNS, choice) || choice === "none" || (choice === "own" && own));
-    return { choice: known ? choice : USUAL.choice, loud: typeof loud === "number" && loud >= 0 && loud <= 100 ? loud : USUAL.loud, own };
+    return { choice: known ? choice : USUAL.choice, loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), own };
   } catch {
     return USUAL;
   }
 }
 /** What the host chose. It is kept in this browser, so the big screen opened from here has it at once. */
 export const music = store<Music>(read());
-const loudness = () => void (sound.music = (music.value.loud / 100) ** 1.5);
+const heard = (n: number) => (n / 100) ** 1.5; // half way sounds like half as loud
+const loudness = () => void ((sound.music = heard(music.value.loud)), (sound.effects = heard(music.value.effects)));
 music.watch(loudness);
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));
 export function setMusic(change: Partial<Music>) {
@@ -44,10 +46,11 @@ export function setMusic(change: Partial<Music>) {
  * The host, at another computer, chose this. Only what is new since `before` counts: what was picked at the big screen itself stays when the host moves the volume.
  * A song of theirs is not here: then nothing plays, unless this browser has one too.
  */
-export function follow({ choice, loud, off }: Chosen, before?: Chosen) {
+export function follow({ choice, loud, effects, off }: Chosen, before?: Chosen) {
   const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
   if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none" });
   if (loud !== before?.loud) setMusic({ loud });
+  if (effects !== undefined && effects !== before?.effects) setMusic({ effects });
   if (off !== before?.off) sound.mute(off);
 }
 
