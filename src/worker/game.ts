@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
-import { deal, isTeams, smallest, standings } from "./teams";
+import { deal, isTeams, placeFor, standings } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
@@ -37,6 +37,7 @@ export interface State extends Played {
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
   teams?: number; // how many it is played in; none, or 0: everyone for themselves
+  byHand?: boolean; // the host moved somebody since the teams were dealt
   free?: number[]; // the teams of those who went away, the last one at the end
   left?: number[]; // by team: the points of players who are not in the game any more
 }
@@ -105,7 +106,7 @@ export class Game {
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
-    if (this.state.teams) player.team = smallest(this.players.values(), this.state.teams, this.state.free);
+    if (this.state.teams) player.team = placeFor(this.players.values(), this.state.teams, this.state.free, this.state.byHand);
     this.players.set(id, player);
     this.rank();
     return player;
@@ -115,7 +116,7 @@ export class Game {
   setTeams(teams: number): boolean {
     const { phase, way } = this.state;
     if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
-    Object.assign(this.state, { teams, left: [], free: [] });
+    Object.assign(this.state, { teams, left: [], free: [], byHand: false });
     deal(this.players.values(), teams);
     return true;
   }
@@ -126,7 +127,7 @@ export class Game {
     const player = this.players.get(id);
     if (!player || !Number.isInteger(team) || team < 0 || team >= teams || phase === "podium" || (this.apart && phase !== "lobby")) return false;
     player.team = team;
-    this.state.free = []; // the host has seen to it
+    Object.assign(this.state, { free: [], byHand: true });
     return true;
   }
 

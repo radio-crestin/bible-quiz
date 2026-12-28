@@ -91,6 +91,20 @@ describe("teams", () => {
         }
   });
 
+  test("nobody undoes the teams that the host set by hand by going out and in again, however uneven", () => {
+    for (const set of [[3, 1], [1, 4], [5, 2], [3, 3, 1], [6, 0], [1, 1, 5, 2]])
+      for (const way of ["hall", "friends"] as const) {
+        const teams = set.flatMap((size, n) => Array.from({ length: size }, () => n));
+        for (let who = 0; who < teams.length; who++) {
+          const { game, join } = make(teams.length, set.length, way);
+          teams.forEach((team, i) => game.move(`p${i}`, team));
+          game.remove(`p${who}`);
+          expect(game.players.get(join())!.team).toBe(teams[who]!);
+          expect(set[game.players.get(join())!.team!]).toBe(Math.min(...set)); // no place is free any more: a new one goes to a smallest team
+        }
+      }
+  });
+
   test("whoever comes next evens the teams out, however many went away before", () => {
     for (let run = 0; run < 300; run++) {
       const teams = 2 + (run % 3);
