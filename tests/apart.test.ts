@@ -1,0 +1,195 @@
+import { describe, expect, test } from "bun:test";
+import type { Slide } from "../src/shared/quiz";
+import { Game, GATHER_MS, LEAD_MS, MAX_IN, READY_MS } from "../src/worker/game";
+
+/** Games with no big screen: with friends, and online. */
+const t = (s: string) => ({ ro: s, en: s });
+const ask = (text: string, showText = true): Slide => ({
+  type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
+  options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }],
+});
+const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { title: t("Quiz"), slides, auto: false }, 0, way, way === "online" ? "easy-start" : undefined);
+const KEY = "hash-of-";
+/** Joins them; a name in capitals did not agree to be shown. */
+const join = (game: Game, names: string[], now = 0) => {
+  const here = new Set(game.players.keys());
+  for (const n of names) {
+    here.add(n);
+    game.join(n, n, "secret", here, now, n === n.toUpperCase() ? undefined : KEY + n);
+  }
+  return here;
+};
+/** Moves the game by its own clock alone, up to this phase. */
+const until = (game: Game, phase: string, index?: number) => {
+  for (let steps = 0; steps < 50 && !(game.state.phase === phase && (index ?? game.state.index) === game.state.index); steps++) {
+    expect(game.due).toBeGreaterThan(0); // never waits for a host
+    game.tick(game.due!);
+  }
+  expect(game.state.phase).toBe(phase as never);
+};
+const answers = (game: Game, given: Record<string, [ok: boolean, ms: number]>) => {
+  for (const [who, [ok, ms]] of Object.entries(given)) expect(game.answer(who, game.state.index, [ok ? 0 : 1], game.state.opensAt + ms)).toBe(true);
+};
+
+describe("an online lobby", () => {
+  test("starts half a minute after the second person came, and waits again when they leave", () => {
+    const game = make("online");
+    let here = join(game, ["ana"]);
+    game.gather(here, 1000);
+    expect(game.due).toBeNull();
+    here = join(game, ["dan"], 5000);
+    game.gather(here, 5000);
+    expect(game.due).toBe(5000 + GATHER_MS);
+    here = join(game, ["eva"], 9000);
+    game.gather(here, 9000);
+    expect(game.due).toBe(5000 + GATHER_MS); // a third one does not make the others wait longer
+
+    game.gather(new Set(["ana"]), 10_000);
+    expect(game.due).toBeNull();
+    game.gather(here, 20_000);
+    expect(game.due).toBe(20_000 + GATHER_MS);
+    expect(game.tick(20_000 + GATHER_MS - 1)).toBe(false);
+    expect(game.tick(20_000 + GATHER_MS)).toBe(true);
+    expect(game.state.phase).toBe("ready");
+  });
+
+  test("starts at once when everyone here is ready, even one alone", () => {
+    const game = make("online");
+    const here = join(game, ["ana", "dan"]);
+    game.players.get("ana")!.ready = true;
+    game.gather(here, 1000);
+    expect(game.due).toBe(1000 + GATHER_MS);
+    game.gather(new Set(["ana"]), 2000);
+    expect(game.tick(2000)).toBe(true);
+  });
+
+  test("forgets who left it, and takes nobody once it began or is full", () => {
+    const game = make("online");
+    let here = join(game, ["ana", "dan"]);
+    game.players.get("dan")!.left = 1000;
+    game.gather(new Set(["ana"]), 5000);
+    expect(game.players.has("dan")).toBe(true); // a phone that only blinked
+    game.gather(new Set(["ana"]), 20_000);
+    expect(game.players.has("dan")).toBe(false);
+
+    here = join(game, Array.from({ length: MAX_IN.online - 1 }, (_, i) => `p${i}`));
+    expect(game.join("one-more", "one-more", "s", here, 0)).toBe("full");
+    game.gather(here, 21_000);
+    expect(game.due).toBeLessThan(21_000 + GATHER_MS); // nobody else fits: why wait
+    game.tick(game.due!);
+    expect(game.join("late", "late", "s", here, 60_000)).toBe("started");
+  });
+});
+
+describe.each(["friends", "online"] as const)("a game %s", (way) => {
+  test("goes from its start to the podium by itself, and shows every question and the scores on the phones", () => {
+    const game = make(way);
+    const here = join(game, ["ana", "dan"]);
+    expect(game.next("lobby", -1, 1000)).toBe(true);
+    for (const [index, text] of ["One", "Two"].entries()) { // the second one is read aloud in a hall
+      until(game, "ready", index);
+      expect(game.state.opensAt - game.state.since).toBe(READY_MS);
+      expect(game.view("player", 0, here, "ana").slide).toMatchObject({ text: t(text) });
+      until(game, "open", index);
+      const open = game.view("player", 0, here, "ana");
+      expect(JSON.stringify(open)).not.toMatch(/"correct"|"reference"|"counts"|"top"/);
+      answers(game, { ana: [true, 1000], dan: [true, 3000] });
+      until(game, "reveal", index);
+      const closed = game.view("player", 0, here, "dan");
+      expect(closed.top!.map((p) => p.name)).toEqual(["ana", "dan"]);
+      expect(closed.movesAt).toBeGreaterThan(0);
+      game.tick(game.due!); // the scores were with the answer: no board of its own
+      expect(game.state.phase).toBe(index ? "podium" : "ready");
+    }
+    expect(game.view("player", 0, here, "dan").me).toMatchObject({ rank: 2, hits: 2 });
+  });
+
+  test("ends when everyone has been away for a while, and not before", () => {
+    const game = make(way);
+    join(game, ["ana", "dan"]);
+    expect(game.deserted(new Set(), 1e6)).toBe(false); // nothing began
+    game.next("lobby", -1, 1000);
+    game.players.get("ana")!.left = 10_000;
+    game.players.get("dan")!.left = 30_000;
+    expect(game.deserted(new Set(["ana"]), 200_000)).toBe(false);
+    expect(game.deserted(new Set(), 80_000)).toBe(false);
+    expect(game.deserted(new Set(), 100_000)).toBe(true);
+  });
+
+  test("goes on after the site restarts, with everyone whose phone comes back", () => {
+    const now = 1e12, back = now + 2000;
+    const lobby = make("online");
+    join(lobby, ["ana", "dan"], now);
+    lobby.restarted(new Set(), now);
+    lobby.gather(new Set(["ana"]), back); // hers came back first
+    expect([...lobby.players.keys()]).toEqual(["ana", "dan"]);
+
+    const game = make(way);
+    join(game, ["ana", "dan", "eva"], now);
+    game.players.get("eva")!.left = now - 90_000;
+    game.next("lobby", -1, now);
+    game.restarted(new Set(), now);
+    expect(game.deserted(new Set(), back)).toBe(false);
+    expect(game.players.get("eva")!.left).toBe(now - 90_000); // gone long before
+    until(game, "open");
+    answers(game, { ana: [true, 1000] });
+    expect(game.allAnswered(new Set(["ana"]))).toBe(false); // the other one may still answer
+  });
+});
+
+test("whoever did not agree is on no board, takes no place, and learns their own", () => {
+  const game = make("online");
+  const here = join(game, ["ana", "DAN", "eva"]);
+  const lobby = game.view("player", 0, here, "ana");
+  expect(lobby.names!.map((p) => p.name)).toEqual(["ana", "eva"]);
+  expect(lobby.unnamed).toBe(1);
+  game.next("lobby", -1, 1000);
+  until(game, "open", 0);
+  answers(game, { ana: [true, 1000], DAN: [true, 2000], eva: [true, 3000] });
+  until(game, "reveal", 0);
+  for (const phase of ["reveal", "podium"]) {
+    until(game, phase);
+    for (const who of ["ana", "eva"]) {
+      const seen = game.view("player", 0, here, who);
+      expect(JSON.stringify(seen)).not.toContain("DAN");
+      expect(seen.top!.map((p) => [p.name, p.rank])).toEqual([["ana", 1], ["eva", 2]]); // no gap that gives them away
+      expect(seen.unnamed).toBe(1); // and that somebody is not counted, without who or how well
+    }
+    expect(game.view("player", 0, here, "DAN").me).toMatchObject({ rank: 2, shown: false });
+  }
+  expect(game.results().map((r) => r.player)).toEqual([`${KEY}ana`, `${KEY}eva`]);
+});
+
+test("the same points are the same place, and whoever is hidden moves nobody's, also when they are level", () => {
+  const game = make("online");
+  const here = join(game, ["ana", "DAN", "eva", "ion"]);
+  game.next("lobby", -1, 1000);
+  until(game, "open", 0);
+  answers(game, { ana: [true, 1000], DAN: [true, 1000], eva: [true, 1000], ion: [true, 3000] });
+  until(game, "reveal", 0);
+  expect(game.view("player", 0, here, "ana").top!.map((p) => [p.name, p.rank])).toEqual([["ana", 1], ["eva", 1], ["ion", 3]]);
+  expect(game.view("player", 0, here, "DAN").me!.rank).toBe(1);
+  expect(game.results().map((r) => r.name)).toEqual(["ana", "eva", "ion"]); // the public list keeps this order
+});
+
+test("a hall and friends keep nothing for the leaderboard, whatever is sent", () => {
+  const game = make("friends");
+  join(game, ["ana"]);
+  game.next("lobby", -1, 0);
+  until(game, "open", 0);
+  answers(game, { ana: [true, 100] });
+  until(game, "podium");
+  expect(game.players.get("ana")!.score).toBeGreaterThan(0);
+  expect(game.results()).toEqual([]);
+});
+
+test("faster right answers bring more points, and any right answer more than a wrong one", () => {
+  const game = make("online");
+  const here = join(game, ["slow", "wrong", "fast"]);
+  game.next("lobby", -1, 0);
+  until(game, "open", 0);
+  expect(game.state.opensAt).toBe(READY_MS + LEAD_MS);
+  answers(game, { slow: [true, 19_000], wrong: [false, 100], fast: [true, 900] });
+  until(game, "reveal", 0);
+  expect(game.view("player", 0, here, "wrong").top!.map((p) => p.name)).toEqual(["fast", "slow", "wrong"]);
+});

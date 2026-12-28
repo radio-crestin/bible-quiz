@@ -114,7 +114,7 @@ test("a question about a chapter says of which book, unless it does already or a
 test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
   const db = new Database(":memory:");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0005_results", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const [first, second, third] = made;
   const load = (some: typeof made) => db.exec(sql(some, true));
   const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
@@ -140,4 +140,17 @@ test("the database gets them once, keeps what the owner changed, and drops those
   expect((db.query("SELECT id FROM quiz WHERE id LIKE 'rc-many-%'").all() as { id: string }[]).map((r) => r.id).sort()).toEqual(kept.map((m) => m.id).sort());
   expect(db.query("SELECT count(*) AS n FROM ready_part").get()).toEqual({ n: 0 });
   expect(Math.max(...sql(kept).split("\n").map((line) => Buffer.byteLength(line)))).toBeLessThan(100_000);
+});
+
+test("a ready quiz that comes back with other questions starts its leaderboard again, one with another title does not", async () => {
+  const db = new Database(":memory:");
+  db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
+  for (const file of ["0002_quizzes", "0005_results", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  const [first, second, third] = made;
+  db.exec(sql([first!, second!, third!], true));
+  db.query("UPDATE quiz SET version = 2 WHERE id = ?").run(third!.id); // the owner's own now: it stays, and so do its results
+  for (const { id } of [first!, second!, third!]) db.query("INSERT INTO result VALUES (?, 'someone', 'Miriam27', 900, 1, 1)").run(id);
+  const other = (m: typeof first) => ({ ...m!, quiz: { ...m!.quiz, slides: m!.quiz.slides.slice(1) } });
+  db.exec(sql([{ ...first!, quiz: { ...first!.quiz, title: { ro: "Nou", en: "New" } } }, other(second), other(third)], true));
+  expect((db.query("SELECT quiz_id AS id FROM result").all() as { id: string }[]).map((r) => r.id).sort()).toEqual([first!.id, third!.id].sort());
 });

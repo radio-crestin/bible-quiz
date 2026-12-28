@@ -68,14 +68,14 @@ export const quizzes = {
 
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
-  const { token, by } = passOf(code, "host")!;
-  await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
-  keepPass(code, "host", { token, quizId, by });
+  const pass = passOf(code, "host")!;
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token: pass.token });
+  keepPass(code, "host", { ...pass, quizId });
 }
 
-/** Opens a new room and takes this browser to its controls. */
-export async function startGame(quizId: string, { replace = false } = {}) {
-  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId });
-  keepPass(code, "host", { token, quizId, by: me.value?.id });
-  go(`/host/${code}`, { replace });
+/** Opens a new room and takes this browser to its controls; with friends, to a place among them. */
+export async function startGame(quizId: string, { replace = false, friends = false } = {}) {
+  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends });
+  keepPass(code, "host", { token, quizId, friends, by: me.value?.id });
+  go(friends ? `/${code}` : `/host/${code}`, { replace });
 }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { Failed, type QuizCard, type Viewer, call, me, quizzes, signedOut, startGame, wordsOf } from "../api";
+import { type QuizCard, type Viewer, call, me, quizzes, signedOut, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
+import { Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Ask, Icon, Loading, TopBar } from "../ui";
+import { Ask, Dialog, Icon, Loading, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
@@ -19,6 +20,7 @@ export function Panel() {
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
+  const [starting, setStarting] = useState<QuizCard | null>(null);
   const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
   const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
@@ -47,10 +49,6 @@ export function Panel() {
   };
   const nameOf = (q: QuizCard) => pick(q.title, lang.value) || t.untitled;
   const open = async (quiz: unknown) => go(`/panel/${(await quizzes.create(quiz)).id}`);
-  const start = (q: QuizCard) => startGame(q.id).catch((e) => {
-    if (!(e instanceof Failed) || e.fault !== "problems") throw e;
-    go(`/panel/${q.id}?check`);
-  });
   const copy = async (q: QuizCard) => {
     const { quiz } = await quizzes.get(q.id);
     const add = (s: string, more: string) => (s ? `${s} ${more}`.slice(0, 80) : s);
@@ -78,7 +76,7 @@ export function Panel() {
               <li key={q.id} class="card">
                 <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} wide /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.public ? t.public : t.private}</small></span></a>
                 <div class="row">
-                  <button type="button" class="btn small emerald" onClick={() => act(() => start(q))}><Icon name="play" />{t.start}</button>
+                  <button type="button" class="btn small emerald" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
@@ -95,6 +93,7 @@ export function Panel() {
         </details>
         <MyAccount who={who} />
       </main>
+      {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
       {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </div>

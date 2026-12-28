@@ -1,13 +1,14 @@
-import { quizProblems } from "../shared/check";
+import { playable, quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Viewer } from "./auth";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -197,7 +198,10 @@ export class Quizzes {
     const row = await this.writable(id);
     const quiz = parseQuiz(input);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
-    return this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
+    const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
+    // Its results were won with other questions, answers or points: they can't be compared with the next ones.
+    if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz))) await this.db.prepare("DELETE FROM result WHERE quiz_id = ?").bind(id).run();
+    return saved;
   }
 
   async publish(id: string, on: boolean): Promise<QuizFull> {
