@@ -64,7 +64,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   const close = () => (setAbout(null), setListing(false));
   const done = (q: Reportable) => sent.includes(q.id) || q.sent;
   const unsent = drafts.findLast((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id)?.q;
-  const resume = unsent && <button type="button" class="btn small quiet" onClick={() => setAbout(unsent)}><Icon name="pencil" />{t.reportResume}</button>;
+  const resume = unsent && <button type="button" class="btn small quiet" aria-label={t.reportResume} title={t.reportResume} onClick={() => setAbout(unsent)}><Icon name="pencil" /><span>{t.reportResume}</span></button>;
   // What was written in the game before this one, and not sent, is still there too.
   const all = list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
@@ -76,8 +76,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
       : <button type="button" class="round" aria-label={t.report} title={t.report} onClick={() => setAbout(now)}><Icon name="flag" /></button>),
     /** Once they answered, and under the right answer. */
     button: <>{now && (done(now)
-      ? <p class="reported" role="status"><Icon name="check" />{t.reportThanks}</p>
-      : <button type="button" class="btn small quiet" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
+      ? <p class="reported" role="status" aria-label={t.reportThanks}><Icon name="check" /><span>{t.reportThanks}</span></p>
+      : <button type="button" class="btn small quiet" aria-label={t.report} title={t.report} onClick={() => setAbout(now)}><Icon name="flag" /><span>{t.report}</span></button>)}{resume}</>,
     /** After the game. */
     buttonAfter: (
       <button type="button" class="btn small quiet" onClick={() => (setListing(true), void load())}><Icon name="flag" />{t.reportAfter}</button>

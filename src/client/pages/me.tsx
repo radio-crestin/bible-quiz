@@ -2,11 +2,11 @@ import { useEffect, useState } from "preact/hooks";
 import { Failed, type Me, call, me, signedOut, wordsOf } from "../api";
 import { go } from "../route";
 import type { Names } from "../../shared/protocol";
-import { Dialog, Icon, NamePick } from "../ui";
+import { Dialog, Icon, NamePick, Page } from "../ui";
 import { lang, t } from "../words";
 
 /** The site gives the nickname, so that nobody writes their own name: right after signing up, and later for another one. */
-function NicknameForm({ who, onDone }: { who: Me; onDone: () => void }) {
+function NicknameForm({ who, onDone, named }: { who: Me; onDone: () => void; /** The page around it has said what it is. */ named?: boolean }) {
   const [names, setNames] = useState<Names | null>(null);
   const [kind, setKind] = useState<keyof Names | null>(null);
   const [failed, setFailed] = useState("");
@@ -25,15 +25,14 @@ function NicknameForm({ who, onDone }: { who: Me; onDone: () => void }) {
   const name = kind && names?.[kind];
   return (
     <form class="join" onSubmit={(e) => (e.preventDefault(), name && void keep(name))}>
-      <h1>{t.nickname}</h1>
-      <p>{t.nicknameWhy}</p>
+      {!named && <><h1>{t.nickname}</h1><p>{t.nicknameWhy}</p></>}
       <NamePick names={names} who={kind} onWho={setKind} onOther={roll} />
       <p class="error" role="alert">{failed}</p>
       <button type="submit" class="btn big" disabled={!name}>{t.nicknameDone}</button>
     </form>
   );
 }
-export const Nickname = (props: { who: Me; onDone: () => void }) => <main class="notice"><div class="card pop"><NicknameForm {...props} /></div></main>;
+export const Nickname = (props: { who: Me; onDone: () => void }) => <Page title={t.nickname} lead={t.nicknameWhy}><div class="card sign-in pop"><NicknameForm {...props} named /></div></Page>;
 
 /** What the site knows about this person: to see, take away or delete. */
 export function MyAccount({ who }: { who: Me }) {

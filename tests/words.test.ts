@@ -53,7 +53,8 @@ test("each class means one thing: what only a screen reader says hides no field,
 test("a line never ends inside a word with a hyphen, and a dash between words stays as it was", () => {
   expect(whole("Zidurile s-au prăbușit")).toBe("Zidurile s-\u2060au prăbușit");
   expect(whole("Beer-Șeba, l-a dus-o")).toBe("Beer-\u2060Șeba, l-\u2060a dus-\u2060o");
-  for (const same of ["Ioan 3:16-18", "Moise - Iosua", "-a", "da-"]) expect(whole(same)).toBe(same);
+  expect(whole("Ioan 3:16-18; 1 Samuel 21:19-22")).toBe("Ioan 3:16-\u206018; 1 Samuel 21:19-\u206022");
+  for (const same of ["Moise - Iosua", "-a", "da-", "Psalmul-23", "2-a"]) expect(whole(same)).toBe(same);
   expect(fill("{n} of {all} answered", { n: 7, all: 12 })).toBe("7 of 12 answered");
 });
 

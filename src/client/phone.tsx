@@ -1,12 +1,14 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { RefObject } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../shared/limits";
 import type { View } from "../shared/protocol";
+import { type Text, pick as inLang } from "../shared/text";
 import { type Shell, sky } from "./fireworks";
 import { serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
-import { Icon, Medal, Tile, Words, sizeOf, useCount } from "./ui";
-import { behind, num, place, t, unit, worth } from "./words";
+import { Icon, Medal, Tile, Words, useCount } from "./ui";
+import { behind, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
 type Me = NonNullable<View["me"]>;
@@ -20,6 +22,35 @@ export function Mine({ view, me, children }: { view: View; me: Me; children?: Co
   const before = me.score - (closed && me.result ? me.result.points : 0);
   const score = useCount(closed && !told ? before : me.score, before, 750, 250);
   return <footer class="mine-foot"><strong>{me.name || t.you}</strong>{children}<b>{num(score)}</b></footer>;
+}
+
+/** The scene's places have the heights that the screen gives them, whatever stands there, so nothing moves. The question, its answers and the verdict each take the largest letters that fit. */
+function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
+  useLayoutEffect(() => {
+    const box = scene.current!;
+    const inside = (e: Element) => { const { paddingTop, paddingBottom } = getComputedStyle(e); return e.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom); };
+    /** From the usual size down to half of it, the first that fits. */
+    const size = (set: (part: number) => void, fits: () => boolean) => { let part = 1; for (set(part); part > 0.5 && !fits(); set((part -= 0.03))); return part; };
+    const words = (text: HTMLElement, place: HTMLElement) => {
+      const usual = parseFloat(getComputedStyle(place).fontSize), room = inside(place);
+      return size((part) => (text.style.fontSize = `${usual * part}px`), () => text.offsetHeight <= room && text.scrollWidth <= text.clientWidth) * usual;
+    };
+    const fit = () => {
+      const answers = [...box.querySelectorAll<HTMLElement>(".tile")].map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
+      const least = Math.min(...answers.map(({ large }) => large));
+      for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
+      if (line) words(line, note!);
+      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
+      if (sheet) words(sheet.querySelector("h1")!, sheet);
+      if (says) size((part) => says.style.setProperty("--fit", `${part}`), () => { const all = [...says.children] as HTMLElement[]; return Math.max(...all.map((e) => e.offsetTop + e.offsetHeight)) - Math.min(...all.map((e) => e.offsetTop)) <= says.clientHeight; });
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    const turned = new ResizeObserver(fit);
+    turned.observe(box);
+    return () => turned.disconnect();
+  }, again);
 }
 
 /**
@@ -45,6 +76,8 @@ export function Turn({ view, me, live, onAnswer, report, standing, after, goOn }
     onAnswer(choice);
   };
   const pick = (n: number) => (!slide.many ? give([n]) : !mine && setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]));
+  const letters = (text?: Text | null) => (text ? inLang(text, lang.value).length : 0);
+  const roomy = letters(slide.text) <= 110 && slide.options?.some((o) => letters(o) > 45); // long answers under a short question
   const right = (n: number) => Boolean(slide.correct?.includes(n));
 
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -73,8 +106,10 @@ export function Turn({ view, me, live, onAnswer, report, standing, after, goOn }
   const note = told ? verse
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
+  const scene = useRef<HTMLElement>(null);
+  useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);
   return (
-    <main class={`turn ${told ? "told" : ""} ${goOn ? "alone" : ""}`}>
+    <main ref={scene} class={`turn ${told ? "told" : ""} ${goOn ? "alone" : ""} ${slide.many ? "many" : ""}`}>
       <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
       <div class="turn-top">
         {told ? (
@@ -84,14 +119,14 @@ export function Turn({ view, me, live, onAnswer, report, standing, after, goOn }
             {goOn ? verse && <p class="standing pop">{verse}</p> : standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
         ) : (
-          <div class={`sheet ${slide.text ? sizeOf(slide.text, [40, 80, 130, 180]) : ""}`}><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
+          <div class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
         )}
       </div>
       <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
         <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
       </div>
       {seen ? <div class="turn-after">{after}</div> : (
-        <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0}`}>
+        <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0} ${roomy ? "roomy" : ""}`}>
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={state(n)} idle={!goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => pick(n)}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}

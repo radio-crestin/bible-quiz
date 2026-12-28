@@ -25,5 +25,5 @@ export const LOOK = {
 
 /** Puts numbers into a text that says where they go. */
 export const fill = (text: string, what: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, name: string) => String(what[name]));
-/** "s-au", "l-a", "Beer-Șeba": a line never ends inside such a word. */
-export const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, "$1-\u2060");
+/** "s-au", "Beer-Șeba", "Ioan 3:16-18": a line never ends inside one. */
+export const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})|(\d)-(?=\d)/gu, "$1$2-\u2060");

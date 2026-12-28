@@ -6,7 +6,7 @@ import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
 import { go } from "../route";
-import { Ask, Dialog, Icon, Loading, Page, TopBar } from "../ui";
+import { Ask, Dialog, Icon, Loading, Page } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
@@ -31,7 +31,7 @@ export function Panel() {
   if (who === undefined) return <Page title={t.panel}><Loading /></Page>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);
-  if (naming) return <><TopBar /><Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} /></>;
+  if (naming) return <Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} />;
 
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
