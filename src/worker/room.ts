@@ -283,9 +283,22 @@ export class GameRoom extends DurableObject<Env> {
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away
         if (seat.host && game.setTeams(m.teams)) this.changed(now);
         return;
+      case "limit":
+        if (seat.host && game.setLimit(m.players)) this.changed(now);
+        return;
       case "move":
         if (seat.host && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
         return;
+      case "create":
+        return this.choose(seat, now, (teams, me) => teams.create(me));
+      case "quit":
+        return this.choose(seat, now, (teams, me) => teams.quit(me));
+      case "ask":
+        return this.choose(seat, now, (teams, me) => teams.ask(me, m.team));
+      case "answerTo":
+        return this.choose(seat, now, (teams, me) => teams.answer(me, game.players.get(m.id), m.yes === true));
+      case "enter": // the team may be full by now, or gone
+        return this.choose(seat, now, (teams, me) => typeof m.key === "string" && teams.enter(me, m.key)) || send(ws, { t: "refused", why: "team" });
       case "leaderboard": {
         const { every } = m;
         if (!(seat.host || this.leads(seat)) || game.state.way === "online" || game.state.phase !== "lobby") return;
@@ -365,6 +378,13 @@ export class GameRoom extends DurableObject<Env> {
       this.savePlayers();
     }
     this.crowd(now);
+  }
+
+  /** A player does something about their own team, for everyone to see. False when it may not be, or no more. */
+  private choose(seat: Seat, now: number, what: Parameters<Game["choose"]>[1]): boolean {
+    const did = Boolean(seat.id && this.game!.choose(seat.id, what));
+    if (did) this.changed(now);
+    return did;
   }
 
   /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */

@@ -10,8 +10,8 @@ import { play, sound } from "../sound";
 import { MusicButton, muted } from "./music";
 import { useStore } from "../store";
 import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
-import { num, t, unit, worth } from "../words";
-import { TeamTag, inGame, namesOf, placeOf, teamName } from "../teams";
+import { counted, num, t, unit, worth } from "../words";
+import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
 import { nextWords } from "./host";
@@ -166,6 +166,27 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
   );
 }
 
+const BOXES = 16;
+/** Who is in which team as they gather, and who has none yet. Where players make many teams, the newest that find room, and how many more there are. */
+function TeamBoxes({ view }: { view: View }) {
+  const names = view.names!, limit = view.teamLimit;
+  const alone = names.filter((p) => p.team === undefined);
+  const room = BOXES - (alone.length ? 1 : 0), all = view.teams!.toSorted((a, b) => a.n - b.n);
+  const shown = all.slice(-room), boxes = shown.length + (alone.length ? 1 : 0);
+  const across = limit === undefined ? (boxes === 3 ? 3 : 2) : boxes <= 4 ? 2 : boxes <= 9 ? 3 : 4;
+  return (
+    <>
+      <div class={`lobby-teams ${boxes > 6 ? "many" : ""}`} style={{ "--across": across }}>
+        {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2><NameList names={alone} small /></section>}
+        {shown.map(({ n, size }) => (
+          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} />{limit === undefined ? num(size) : `${size}/${limit}`}</h2><NameList names={names.filter((p) => p.team === n)} small /></section>
+        ))}
+      </div>
+      {all.length > shown.length && <p class="lobby-more">+{counted(all.length - shown.length, "team")}</p>}
+    </>
+  );
+}
+
 function Lobby({ view }: { view: View }) {
   const names = view.names!;
   return (
@@ -183,11 +204,7 @@ function Lobby({ view }: { view: View }) {
       <div class="lobby-people">
         <p class="lobby-count">{names.length ? <><b>{num(names.length)}</b> {unit(names.length, "player")}</> : t.waiting}</p>
         {view.teams ? (
-          <div class={`lobby-teams of-${view.teams.length}`}>
-            {view.teams.toSorted((a, b) => a.n - b.n).map(({ n, size }) => (
-              <section key={n} class={`team-${n}`}><h2><TeamTag n={n} />{num(size)}</h2><NameList names={names.filter((p) => p.team === n)} small /></section>
-            ))}
-          </div>
+          <TeamBoxes view={view} />
         ) : <NameList names={names} />}
       </div>
     </div>
@@ -320,7 +337,7 @@ function TeamBoard({ view }: { view: View }) {
 function TeamRow({ team, place, row, moved, names }: { team: Team; place: number | string; row: number; moved: boolean; names: number }) {
   const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
   return (
-    <li style={{ "--row": row }} class={`team-row team-${team.n}`}>
+    <li style={{ "--row": row }} class={`team-row ${teamLook(team.n)}`}>
       <span class="place">{place}</span><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, names)}</p></div>
       {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
     </li>
@@ -332,7 +349,7 @@ const STEPS = [5200, 2600, 900, 300]; // when the first, second, third and, in t
 function Podium({ view }: { view: View }) {
   // Without points there is no place; a team without any still stands beside those that have some.
   const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
-    : view.teams.some((team) => team.score) ? inGame(view).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
+    : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -354,7 +371,7 @@ function Podium({ view }: { view: View }) {
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];
           return (
-            <div key={i} class={`stand s${p?.rank ?? i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"} ${p?.team ? `team-${p.team.n}` : ""}`}>
+            <div key={i} class={`stand s${p?.rank ?? i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"} ${p?.team ? teamLook(p.team.n) : ""}`}>
               {p && <><div class={`winner ${p.team ? "team-winner" : ""}`}>{p.team ? <><TeamTag n={p.team.n} /><p>{namesOf(p.team, 6)}</p></> : <><Avatar id={p.key} /><strong>{p.name}</strong></>}<span>{num(p.score)}</span></div><div class="block"><b>{p.rank}</b></div></>}
             </div>
           );

@@ -3,7 +3,8 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { NewResult } from "./results";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
-import { deal, isTeams, placeFor, standings } from "./teams";
+import { SHOWN } from "../shared/teams";
+import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
@@ -38,10 +39,7 @@ export interface State extends Played {
   shown: number; // the last slide whose right answer everyone saw, -1 for none
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
-  teams?: number; // how many it is played in; none, or 0: everyone for themselves
-  byHand?: boolean; // the host moved somebody since the teams were dealt
-  free?: number[]; // the teams of those who went away, the last one at the end
-  left?: number[]; // by team: the points of players who are not in the game any more
+  teams?: TeamsState; // none: everyone for themselves
 }
 
 export interface Player {
@@ -59,7 +57,8 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
-  team?: number; // which one, from 0, in a game played in teams
+  team?: number; // which one, in a game played in teams
+  asks?: number; // the team that they ask to be let into
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -106,33 +105,61 @@ export class Game {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
       this.players.delete(left.id);
+      this.teams?.gone(left);
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
-    if (this.state.teams) player.team = placeFor(this.players.values(), this.state.teams, this.state.free, this.state.byHand);
+    // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
+    if (this.state.teams && !(this.state.teams.own && this.state.phase === "lobby")) this.teams!.place(player);
     this.players.set(id, player);
     this.rank();
     player.before = player.rank;
     return player;
   }
 
-  /** Before the start: in how many teams, or none. Everyone is dealt again, also when there are as many as before. */
-  setTeams(teams: number): boolean {
-    const { phase, way } = this.state;
-    if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
-    Object.assign(this.state, { teams, left: [], free: [], byHand: false });
-    deal(this.players.values(), teams);
+  get teams(): Teams | null {
+    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12)) : null;
+  }
+
+  /** Before the start: into how many teams everyone is dealt, 0 for none. They are dealt again, also when there are as many as before. */
+  setTeams(count: number): boolean {
+    const teams = Teams.dealt(count);
+    if (!this.gathering || (count !== 0 && !teams)) return false;
+    this.regroup(teams);
+    this.teams?.deal();
     return true;
   }
 
-  /** Someone into another team, with the points they have. With a host, also in the middle of a game; never once it is over. */
-  move(id: string, team: number): boolean {
-    const { phase, teams = 0 } = this.state;
+  /** Before the start: players make their own teams, of at most so many. When they do already, only the limit is another. */
+  setLimit(limit: number): boolean {
+    if (!this.gathering) return false;
+    if (this.state.teams?.own) return this.teams!.setLimit(limit);
+    const teams = Teams.own(limit);
+    if (teams) this.regroup(teams);
+    return Boolean(teams);
+  }
+
+  private regroup(teams: TeamsState | null) {
+    this.state.teams = teams ?? undefined;
+    for (const p of this.players.values()) p.team = p.asks = undefined;
+  }
+
+  /** Someone into another team, or into a new one (null), with the points they have. With a host, also in the middle of a game; never once it is over. */
+  move(id: string, team: number | null): boolean {
+    const { phase } = this.state;
     const player = this.players.get(id);
-    if (!player || !Number.isInteger(team) || team < 0 || team >= teams || phase === "podium" || (this.apart && phase !== "lobby")) return false;
-    player.team = team;
-    Object.assign(this.state, { free: [], byHand: true });
-    return true;
+    return Boolean(player && phase !== "podium" && (!this.apart || phase === "lobby") && this.teams?.move(player, team));
+  }
+
+  /** What a player does about their own team: before the start alone. */
+  choose(id: string, what: (teams: Teams, player: Player) => boolean): boolean {
+    const player = this.players.get(id);
+    return Boolean(this.gathering && player && this.teams && what(this.teams, player));
+  }
+
+  /** Teams can be made: someone leads this game, and it has not begun. */
+  private get gathering(): boolean {
+    return this.state.phase === "lobby" && this.state.way !== "online";
   }
 
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
@@ -173,7 +200,10 @@ export class Game {
     else if (s.phase === "open") this.close(now);
     else if (s.phase === "reveal" && this.ranks && !this.apart) this.go("board", now); // phones apart show it with the answer
     else if (s.phase === "podium") return false;
-    else this.show(s.index + 1, now);
+    else {
+      if (s.phase === "lobby") this.teams?.settle();
+      this.show(s.index + 1, now);
+    }
     return true;
   }
 
@@ -213,20 +243,19 @@ export class Game {
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, left: [] });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
+    this.teams?.again();
     this.go("lobby", now);
   }
 
   remove(id: string): boolean {
     this.answers.delete(id);
-    const { team, score = 0 } = this.players.get(id) ?? {};
-    if (team !== undefined) {
-      (this.state.left ??= [])[team] = (this.state.left[team] ?? 0) + score; // won for the team, and stays with it
-      (this.state.free ??= []).push(team);
-    }
-    const gone = this.players.delete(id);
-    if (gone) this.standings();
-    return gone;
+    const player = this.players.get(id);
+    if (!player) return false;
+    this.players.delete(id);
+    this.teams?.gone(player);
+    this.standings();
+    return true;
   }
 
   close(now: number) {
@@ -288,11 +317,17 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team, asks: me.asks };
+      if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     // Who is in which team is told while they gather, with the leaderboard (on phones apart that comes with the answer), and at the end.
     const named = s.phase === "lobby" || s.phase === "board" || s.phase === "podium" || (s.phase === "reveal" && this.apart && this.ranks);
-    if (s.teams) view.teams = standings(this.order(), s.teams, s.left, named);
+    if (this.teams) {
+      view.teamLimit = s.teams!.own?.limit;
+      const all = this.teams.standings(this.order(), named);
+      // The host has them all; before the start everyone does, to choose from. A leaderboard has the best, and a phone also its own.
+      view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+    }
     return view;
   }
 

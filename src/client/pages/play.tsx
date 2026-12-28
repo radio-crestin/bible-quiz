@@ -11,7 +11,7 @@ import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
-import { TeamList, TeamStanding, TeamTag, teamEnd } from "../teams";
+import { TeamDoor, TeamList, TeamStanding, TeamTag, teamEnd } from "../teams";
 import { End, Entry, Lobby, NextLobby, Reveal, Standing } from "./together";
 import { counted, lang, num, streak, t, worth } from "../words";
 
@@ -29,6 +29,16 @@ export function Play({ code }: { code: string }) {
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);
+
+  // Opened from an invitation to a team: straight into it, once there is a player to let in. The address then says no more of it, so that a reload is no second try.
+  const [invitation, setInvitation] = useState(() => new URLSearchParams(location.search).get("team"));
+  const here = Boolean(view?.me) && link === "live";
+  useEffect(() => {
+    if (!invitation || !here) return;
+    if (view!.phase === "lobby" && view!.teamLimit !== undefined) game.say({ t: "enter", key: invitation });
+    setInvitation(null);
+    history.replaceState(history.state, "", location.pathname);
+  }, [invitation, here]);
 
   // Waiting for others needs no question: going away is leaving (see useLive).
   const inside = Boolean(view?.me) && view!.phase !== "podium" && !(view!.way !== "hall" && view!.phase === "lobby") && link !== "gone" && link !== "removed" && link !== "elsewhere";
@@ -60,10 +70,11 @@ export function Play({ code }: { code: string }) {
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
-        : !me ? <NameForm title={view.title} game={game} />
-        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
+        : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} />
+        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} />
         : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
         : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} report={reports.button} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
+        : view.phase === "lobby" && view.teamLimit !== undefined ? <main class="play-mid wait"><h1>{t.youAreIn}</h1><TeamDoor view={view} me={me} say={game.say} refused={game.refused === "team"} /></main>
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
@@ -85,7 +96,7 @@ export function Play({ code }: { code: string }) {
 }
 
 /** The site gives the name, so nobody is asked for their own. */
-function NameForm({ title, game }: { title: Text; game: Live }) {
+function NameForm({ title, game, invited }: { title: Text; game: Live; invited: boolean }) {
   const live = game.link === "live";
   const [who, setWho] = useState<keyof Names | null>(null);
   const name = who && game.names?.[who];
@@ -95,6 +106,7 @@ function NameForm({ title, game }: { title: Text; game: Live }) {
     <main class="play-mid">
       <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
         <p class="tag"><Words of={title} /></p>
+        {invited && <p class="invited">{t.invited}</p>}
         <h1>{t.yourName}</h1>
         <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
         <button type="submit" class="btn emerald big" disabled={!live || !name}>{t.letsGo}</button>

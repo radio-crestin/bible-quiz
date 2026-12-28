@@ -92,7 +92,7 @@ export function WaitingNow({ title, except }: { title: string; except?: string }
 }
 
 /** The phone's own way to send a link, or a copy of it where there is none. */
-export function SendLink({ url, look = "btn sapphire big" }: { url: string; look?: string }) {
+export function SendLink({ url, look = "btn sapphire big", label }: { url: string; look?: string; label?: string }) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -104,7 +104,7 @@ export function SendLink({ url, look = "btn sapphire big" }: { url: string; look
     if (navigator.share) return void navigator.share({ text: t.shareWords, url }).catch(() => {});
     await navigator.clipboard.writeText(url).then(() => setDone(true), () => {});
   };
-  return <button type="button" class={look} onClick={send}><Icon name={done ? "check" : "share"} />{done ? t.copied : t.sendLink}</button>;
+  return <button type="button" class={look} onClick={send}><Icon name={done ? "check" : "share"} />{done ? t.copied : label ?? t.sendLink}</button>;
 }
 
 /** A place on a board: the same on a phone during a game and on the public list. */
