@@ -26,7 +26,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
     <ol class="team-list" aria-label={t.teamsNow}>
       {inGame(view).map((team) => (
         <li key={team.n} class={`team-${team.n} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
-          {!waiting && <span class="team-place">{team.rank}</span>}
+          {!waiting && <span class="team-place">{placeOf(view, team)}</span>}
           <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><p>{namesOf(team, 6, me)}</p></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
@@ -37,6 +37,15 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
 
 /** A team that nobody came to is not shown once the game is on. */
 export const inGame = (view: View) => view.teams!.filter((team) => view.phase === "lobby" || team.size || team.score);
+
+/** Without a point anywhere there is no place, as among players. */
+export const placeOf = (view: View, team: Team) => (view.teams!.some((other) => other.score) ? team.rank : "–");
+
+/** What the end is for this player's team, if it came first. */
+export function teamEnd(view: View, me: Me): string | null {
+  const first = view.teams?.filter((team) => team.rank === 1 && team.score) ?? [];
+  return !first.some((team) => team.n === me.team) ? null : first.length > 1 ? t.teamTied : t.teamWon;
+}
 
 /** Before the start, to whoever runs the game: in teams or not, and in how many. */
 export function TeamChoice({ view, onTeams }: { view: View; onTeams: (n: number) => void }) {

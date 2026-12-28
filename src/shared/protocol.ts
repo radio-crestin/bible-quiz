@@ -1,3 +1,4 @@
+import type { Team } from "./teams";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -43,19 +44,21 @@ export interface View {
   answered: number;
   slide: SlideView | null;
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
+  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; with no big screen, the players in the lobby
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
   music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[];
+  teams?: Team[]; // in a game played in teams: all of them, the best first
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     leads: boolean; // with friends: may start the game, and another one
+    team?: number; // which one of `teams`, by its `n`
   };
 }
 
@@ -70,6 +73,8 @@ export type ToServer =
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
   | { t: "kick"; id: string }
+  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "move"; id: string; team: number }
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };

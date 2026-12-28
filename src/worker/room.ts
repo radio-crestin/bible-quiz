@@ -177,7 +177,7 @@ export class GameRoom extends DurableObject<Env> {
         return this.closeIfDone(now) || this.tally();
       case "next":
         // Among friends only the start is anyone's to press: the rest moves by itself.
-        if ((game.apart ? m.phase === "lobby" && this.leads(seat) : seat.host) && game.next(m.phase, m.index, now)) this.changed(now);
+        if (this.runs(seat) && (!game.apart || m.phase === "lobby") && game.next(m.phase, m.index, now)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, off } = m;
@@ -192,6 +192,12 @@ export class GameRoom extends DurableObject<Env> {
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
         return this.changed(now);
+      case "teams":
+        if (this.runs(seat) && game.setTeams(m.teams)) this.changed(now);
+        return;
+      case "move":
+        if (this.runs(seat) && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
+        return;
       case "kick":
         return seat.host && typeof m.id === "string" && this.remove(m.id, now);
       case "leave":
@@ -270,6 +276,11 @@ export class GameRoom extends DurableObject<Env> {
     return seat.id === [...this.game!.players.keys()].find((id) => here.has(id));
   }
 
+  /** Whose game this is to start, and to put in teams. */
+  private runs(seat: Seat): boolean {
+    return this.game!.apart ? this.leads(seat) : seat.host;
+  }
+
   /** Online, at the end: the results of those who agreed go on the quiz's leaderboard. The game ends well even if that fails. */
   private async keep(now: number) {
     const { quizId, slides } = this.game!.state;
@@ -304,17 +315,18 @@ export class GameRoom extends DurableObject<Env> {
     send(ws, view);
   }
 
-  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none. */
+  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none, and while teams gather. */
   private crowd(now: number) {
     const game = this.game!;
-    const together = game.state.phase === "lobby" || game.state.phase === "podium";
+    const inLobby = game.state.phase === "lobby";
+    const together = game.apart ? inLobby || game.state.phase === "podium" : inLobby && Boolean(game.state.teams); // in teams, each phone shows who is in them
     if (game.state.way === "online" && game.state.phase === "lobby") {
       game.gather(this.here(), now);
       if (game.tick(now)) return this.changed(now);
       this.save();
       this.announce();
     }
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (game.apart && together && seat.id)) this.show(ws, now);
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (together && seat.id)) this.show(ws, now);
   }
 
   private tally() {

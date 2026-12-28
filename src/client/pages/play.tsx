@@ -9,6 +9,7 @@ import { type Live, useAwake, useLeft, useLive } from "../live";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
+import { TeamList, TeamTag, teamEnd } from "../teams";
 import { End, Entry, Lobby, NextLobby, Reveal } from "./together";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
@@ -49,7 +50,7 @@ export function Play({ code }: { code: string }) {
     <div class={`play ${mood}`}>
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
-        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
+        {me ? <><Avatar id={me.id} />{me.team === undefined ? <strong class="play-name">{me.name}</strong> : <div class="play-who"><strong class="play-name">{me.name}</strong><TeamTag n={me.team} /></div>}<span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
         {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
       {!over && <LinkLost link={link} />}
@@ -64,6 +65,7 @@ export function Play({ code }: { code: string }) {
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
             <p>{view.phase === "podium" ? t.nextGame : view.phase === "lobby" ? t.seeYourName : t.nextQuestion}</p>
+            {view.teams && <TeamList view={view} me={me} />}
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} />
@@ -174,7 +176,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== 0 && (me.score > 0 || result.behind) && <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {view.teams ? <TeamList view={view} me={me} /> : slide?.points !== 0 && (me.score > 0 || result.behind) && <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
     </main>
   );
 }
@@ -185,8 +187,9 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
   return (
     <main class="play-mid">
-      {me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
-      <h1>{t.wellPlayed}</h1>
+      {view.teams ? null : me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
       <InstallOffer after={4000} />

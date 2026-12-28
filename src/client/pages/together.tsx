@@ -7,6 +7,7 @@ import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
 import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
+import { TeamChoice, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
 
@@ -88,7 +89,14 @@ function FriendsLobby({ view, me, say }: Props) {
           <SendLink url={url} />
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
-      <People view={view} me={me} />
+      {me.leads && (
+        <div class="card team-card">
+          <h2>{t.inTeams}</h2>
+          <TeamChoice view={view} onTeams={(teams) => say({ t: "teams", teams })} />
+          {view.teams && <TeamPeople view={view} onMove={(id, team) => say({ t: "move", id, team })} />}
+        </div>
+      )}
+      {!view.teams ? <People view={view} me={me} /> : !me.leads && <TeamList view={view} me={me} />}
       {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
         : <SendLink url={url} look="btn small quiet" />}
     </main>
@@ -130,7 +138,7 @@ export function Reveal({ view, me }: Props) {
         <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      <Board view={view} me={me} />
+      {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
     </main>
   );
@@ -157,11 +165,12 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   return (
     <main class="play-mid">
-      {ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
-      <h1>{t.wellPlayed}</h1>
+      {!view.teams && ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <p>{counted(me.hits, "rightAnswer")}</p>
-      <Board view={view} me={me} />
+      {!view.teams && <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
           {me.shown && <OnTheBoard quizId={view.quizId!} />}
