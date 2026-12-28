@@ -288,6 +288,36 @@ describe.concurrent("a live game", () => {
     await noisy.until((s) => s.closed === 1008);
   }, 20_000);
 
+  test("the leaderboard comes as often as the quiz says, or as its host chooses in the lobby", async () => {
+    const [one, , last] = quiz.slides;
+    const { code, token } = await game(ana, { ...quiz, leaderboardEvery: 2, slides: [one, one, last] });
+    const [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.player(code)]);
+    /** The host presses through the whole game. */
+    const played = async () => {
+      const after: number[] = [];
+      while (host.view!.phase !== "podium") {
+        const { phase, index } = host.view!;
+        if (phase === "board") after.push(index + 1), await screen.phase("board", index), expect(screen.view!.top).toHaveLength(1);
+        host.next();
+        await host.until((s) => s.view!.phase !== phase || s.view!.index !== index);
+      }
+      await screen.phase("podium");
+      return after;
+    };
+    await host.until((s) => s.view?.players === 1);
+    expect(host.view!.leaderboardEvery).toBe(2);
+    expect(await played()).toEqual([2]);
+    host.say({ t: "again" });
+    await together("lobby", -1, host, phone);
+    phone.say({ t: "leaderboard", every: 3 }); // not theirs to choose
+    for (const every of [null, 1]) {
+      host.say({ t: "leaderboard", every });
+      await host.until((s) => s.view!.leaderboardEvery === (every ?? undefined));
+    }
+    expect(host.heard.map((m) => JSON.parse(m).leaderboardEvery)).not.toContain(3);
+    expect(await played()).toEqual([1, 2]);
+  }, 30_000);
+
   test("another quiz, once one is over, keeps everyone in the room", async () => {
     const { code, token } = await game(ana, { ...quiz, icons: true });
     const [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.player(code)]);

@@ -10,7 +10,7 @@ setDefaultTimeout(30_000);
 
 const t = (ro: string, en = ro) => ({ ro, en });
 const ask = (text: string, more: object = {}) => ({ type: "question", text: t(text), options: [{ text: t("da"), correct: true }, { text: t("nu") }], seconds: 5, ...more });
-const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), autoAdvance: false, slides });
+const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), autoAdvance: false, leaderboardEvery: 1, slides });
 
 /** D1 over a real SQLite, with every migration. */
 async function database(whole = true) {

@@ -136,7 +136,7 @@ app.delete("/api/quizzes/:id", async (c) => {
 const toPlay = async (quizzes: Quizzes, id: string) => {
   const { quiz } = await quizzes.toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons };
+  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 app.post("/api/games", async (c) => {
   if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);

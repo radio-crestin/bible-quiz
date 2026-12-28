@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { CLOSED, type Names, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
-import { POINTS_ONCE } from "../shared/limits";
+import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
 import { RESULT_KEY } from "../shared/results";
 import type { Text } from "../shared/text";
@@ -280,6 +280,13 @@ export class GameRoom extends DurableObject<Env> {
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
         return this.changed(now);
+      case "leaderboard": {
+        const { every } = m;
+        if (!(seat.host || this.leads(seat)) || game.state.way === "online" || game.state.phase !== "lobby") return;
+        if (every !== null && !(Number.isInteger(every) && every >= 0 && every <= LIMITS.slides)) return;
+        game.setLeaderboard(every ?? undefined);
+        return this.changed(now);
+      }
       case "kick":
         return seat.host && typeof m.id === "string" && this.remove(m.id, now);
       case "leave":

@@ -11,7 +11,8 @@ import { MusicButton, muted } from "./music";
 import { useStore } from "../store";
 import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
 import { num, t, unit, worth } from "../words";
-import { isNext, nextWords } from "./host";
+import { isNext } from "../keys";
+import { nextWords } from "./host";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },
