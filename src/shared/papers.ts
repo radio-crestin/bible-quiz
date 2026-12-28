@@ -74,7 +74,7 @@ const privacy: Paper = {
     {
       title: ["Drepturile tale", "Your rights"],
       text: [
-        ["Îți poți vedea, descărca și șterge singur datele, din „Contul meu”, în <a href=\"/panel\">Concursurile mele</a>.", "You can see, download and delete your data yourself, under “My account”, in <a href=\"/panel\">My quizzes</a>."],
+        ["Îți poți vedea, descărca și șterge singur datele, din <a href=\"/account\">Contul meu</a>.", "You can see, download and delete your data yourself, in <a href=\"/account\">My account</a>."],
         ["Ne poți cere și să corectăm datele, să le mutăm în altă parte sau să nu le mai folosim o vreme, și te poți opune folosirii adresei IP. Scrie-ne la {mail}. Poți depune oricând o plângere la autoritatea pentru protecția datelor, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>.", "You can also ask us to correct your data, to move it elsewhere or to stop using it for a while, and you can object to our use of your IP address. Write to us at {mail}. At any time you can complain to Romania's data protection authority, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>."],
         ["De date răspunde <b>{controller}</b>, {mail}.", "Responsible for the data: <b>{controller}</b>, {mail}."],
       ],

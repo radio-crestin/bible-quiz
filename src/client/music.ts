@@ -1,6 +1,7 @@
 import type { Tune as Chosen } from "../shared/protocol";
 import type { Text } from "../shared/text";
-import { type Tune, loop, sound } from "./sound";
+import { cues } from "./cues";
+import { sound } from "./sound";
 import { store } from "./store";
 
 /** Where each comes from, and that it is free to use: HYMNS.md. */
@@ -17,23 +18,26 @@ type Hymn = keyof typeof HYMNS;
 const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?url", import: "default" });
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
-export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; own?: { at: number; name: string } }
+export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string } }
 const KEY = "bq:music";
-const USUAL: Music = { choice: "game", loud: 50 };
+const USUAL: Music = { choice: "game", loud: 50, effects: 70 };
+const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
 
 function read(): Music {
   try {
-    const { choice, loud, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
+    const { choice, loud, effects, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
     const known = choice && (Object.hasOwn(HYMNS, choice) || choice === "none" || (choice === "own" && own));
-    return { choice: known ? choice : USUAL.choice, loud: typeof loud === "number" && loud >= 0 && loud <= 100 ? loud : USUAL.loud, own };
+    return { choice: known ? choice : USUAL.choice, loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), own };
   } catch {
     return USUAL;
   }
 }
 /** What the host chose. It is kept in this browser, so the big screen opened from here has it at once. */
 export const music = store<Music>(read());
-const loudness = () => void (sound.music = (music.value.loud / 100) ** 1.5);
+const heard = (n: number) => (n / 100) ** 1.5; // half way sounds like half as loud
+const loudness = () => void ((sound.music = heard(music.value.loud)), (sound.effects = heard(music.value.effects)));
 music.watch(loudness);
+loudness(); // what was kept counts from the first sound on
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));
 export function setMusic(change: Partial<Music>) {
   music.set({ ...music.value, ...change });
@@ -44,10 +48,11 @@ export function setMusic(change: Partial<Music>) {
  * The host, at another computer, chose this. Only what is new since `before` counts: what was picked at the big screen itself stays when the host moves the volume.
  * A song of theirs is not here: then nothing plays, unless this browser has one too.
  */
-export function follow({ choice, loud, off }: Chosen, before?: Chosen) {
+export function follow({ choice, loud, effects, off }: Chosen, before?: Chosen) {
   const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
   if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none" });
   if (loud !== before?.loud) setMusic({ loud });
+  if (effects !== undefined && effects !== before?.effects) setMusic({ effects });
   if (off !== before?.off) sound.mute(off);
 }
 
@@ -111,9 +116,9 @@ function start() {
   const mine = on;
   player!.play().then(() => mine === on && refused.set(false), (e: Error) => mine === on && e.name === "NotAllowedError" && refused.set(true));
 }
-/** Plays this, round and round, instead of what was playing. A song is loaded only now. */
-function put(choice: Music["choice"] | null, tune: Tune | null) {
-  loop(choice === "game" ? tune : null);
+/** Plays this, round and round, instead of what was playing. A song is loaded only now. The game's own is a tune for `waits`, while people join: its questions have their own sounds. */
+function put(choice: Music["choice"] | null, waits: boolean) {
+  cues.lobby(choice === "game" && waits);
   const what = choice === null || choice === "game" || choice === "none" ? "" : choice === "own" ? `own ${music.value.own?.at}` : choice;
   if ((on?.what ?? "") === what) return void (refused.value && start());
   if (on) {
@@ -142,18 +147,18 @@ const windows = "BroadcastChannel" in globalThis ? new BroadcastChannel("bq:musi
 let listening = false;
 export function listen(choice: Music["choice"] | null) {
   if (choice) {
-    sound.wake();
+    void sound.wake().then(() => listening && put(choice, true)); // the first time, it is awake only then
     ready();
   }
   if (Boolean(choice) !== listening) windows?.postMessage((listening = Boolean(choice)));
-  put(choice, "lobby");
+  put(choice, true);
 }
 addEventListener("pagehide", () => listening && listen(null));
 
-/** The big screen's music, from here until `stop`: `tune` says what the game's own would play now. */
+/** The big screen's music, from here until `stop`. `waits`: people are joining. */
 export function wallMusic() {
-  let tune: Tune | null = null, held: ReturnType<typeof setTimeout> | undefined, open = true;
-  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, held ? null : tune));
+  let waits = false, held: ReturnType<typeof setTimeout> | undefined, open = true;
+  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, waits));
   const hold = ({ data }: MessageEvent<boolean>) => {
     clearTimeout(held);
     held = data ? setTimeout(() => ((held = undefined), now()), 180_000) : undefined; // should that window vanish
@@ -162,7 +167,7 @@ export function wallMusic() {
   windows?.addEventListener("message", hold);
   const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now()))];
   return {
-    play: (next: Tune | null) => ((tune = next), now()),
-    stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, null)),
+    play: (next: boolean) => ((waits = next), now()),
+    stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
   };
 }

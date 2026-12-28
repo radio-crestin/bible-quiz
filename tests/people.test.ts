@@ -39,13 +39,28 @@ describe.concurrent("an account", () => {
     expect(body).toMatchObject({ account: { email, signInWith: [{ way: "password" }] }, quizzes: [{ public: false, quiz: { title: { ro: "Al Anei" } } }] });
     expect(body.signedIn).toHaveLength(1);
     expect(JSON.stringify(body)).not.toMatch(new RegExp(`${other}|lui Dan|token|hash|"password":`));
-    // Ana's page, still open after Dan signed in from another window: nothing of Dan's is given or deleted by it.
+    // Ana's page, still open after Dan signed in from another window: nothing of Dan's is given, renamed or deleted by it.
     const { id } = (await ana.send("GET", "/api/me")).body;
     expect((await dan.send("GET", `/api/me/data?of=${id}`)).status).toBe(409);
     expect(await dan.send("POST", `/api/auth/delete-user?of=${id}`, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: "OTHER_ACCOUNT" } });
-    expect((await dan.send("GET", "/api/me")).body.email).toBe(other);
+    const { woman } = (await dan.send("GET", "/api/names?lang=ro")).body;
+    expect((await dan.send("POST", `/api/me/name?of=${id}`, { name: woman })).status).toBe(409);
+    expect((await dan.send("GET", "/api/me")).body).toMatchObject({ email: other, name: "" });
     expect((await ana.send("GET", `/api/me/data?of=${id}`)).body.account.email).toBe(email);
     for (const [method, path] of [["GET", "data"], ["POST", "name"]] as const) expect((await new Person().send(method, `/api/me/${path}`, method === "POST" ? { lang: "ro" } : undefined)).status).toBe(401);
+  });
+
+  test("is signed out where its person asks for it, for good, and stays signed in elsewhere", async () => {
+    const email = at("iese");
+    const person = await Person.signedUp("iese", email);
+    const [elsewhere, copy] = [new Person(), new Person()];
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    for (const [name, value] of person["cookies"]) copy["cookies"].set(name, value); // what this browser kept until then opens nothing after
+    for (const p of [person, elsewhere, copy]) expect((await p.send("GET", "/api/me")).body).toMatchObject({ email });
+    expect((await person.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+    for (const p of [person, copy]) expect((await p.send("GET", "/api/me")).body).toBeNull();
+    expect((await person.send("GET", "/api/me/data")).status).toBe(401);
+    expect((await elsewhere.send("GET", "/api/me")).body).toMatchObject({ email });
   });
 
   test("is deleted only with its password, and takes its quizzes and sign-ins with it", async () => {

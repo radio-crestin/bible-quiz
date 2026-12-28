@@ -8,7 +8,7 @@ import { quizProblems, playable } from "../shared/check";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
-import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
@@ -101,14 +101,18 @@ app.post("/api/forgot/link", async (c) => {
   return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
+/** `of` says whose account the page shows: another one may have signed in since it was drawn. */
+const whoseThis = (c: Context<App>, who: Viewer) => {
+  if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed");
+  return who;
+};
 app.post("/api/me/name", async (c) => {
-  const who = need(await meOf(c));
+  const who = whoseThis(c, need(await meOf(c)));
   const { name } = z.object({ name: z.string() }).parse(await body(c));
   return c.json({ name: await rename(c.env.DB, who, name) });
 });
 app.get("/api/me/data", async (c) => {
-  const who = need(await meOf(c));
-  if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed"); // another account has signed in since the page was drawn
+  const who = whoseThis(c, need(await meOf(c)));
   const all = await everythingAbout(c.env.DB, who);
   return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });

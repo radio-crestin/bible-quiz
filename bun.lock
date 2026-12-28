@@ -6,7 +6,7 @@
       "name": "bible-quiz",
       "dependencies": {
         "@better-auth/mcp": "1.7.32",
-        "@fontsource-variable/baloo-2": "6.0.1",
+        "@fontsource-variable/figtree": "6.0.0",
         "@modelcontextprotocol/server": "2.6.0",
         "better-auth": "1.7.32",
         "hono": "5.0.6",
@@ -162,7 +162,7 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
-    "@fontsource-variable/baloo-2": ["@fontsource-variable/baloo-2@6.0.1", "", {}, "sha512-QD23qlfMCHyWWQ5n6WW22yIuVyS4dxYrppqMLPIzYAekfxpmKw3K7kVppCxMDFcWaZFVGTlTOtczjepdhGvYEQ=="],
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@6.0.0", "", {}, "sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

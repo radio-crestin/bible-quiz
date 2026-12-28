@@ -29,12 +29,12 @@ export function Editor({ id }: { id: string }) {
   const load = () => (setFailed(""), quizzes.get(id).then(setLoaded, (e) => setFailed(wordsOf(e))));
   useEffect(() => void (who && load()), [id, who?.id]);
   if (who === null) return <Login stay />;
-  if (failed) return <Notice title={failed}><a class="btn sapphire big" href="/panel">{t.panel}</a></Notice>;
-  if (!loaded) return <><TopBar account={false} /><Loading /></>;
+  if (failed) return <Notice title={failed}><a class="btn big" href="/panel">{t.panel}</a></Notice>;
+  if (!loaded) return <><TopBar /><Loading /></>;
   if (!loaded.mine)
     return (
       <Notice title={t.readOnlyTitle}>
-        <button type="button" class="btn emerald big" onClick={() => quizzes.create(loaded.quiz).then((q) => go(`/panel/${q.id}`, { replace: true }), (e) => setFailed(wordsOf(e)))}><Icon name="copy" />{t.copyToPanel}</button>
+        <button type="button" class="btn big" onClick={() => quizzes.create(loaded.quiz).then((q) => go(`/panel/${q.id}`, { replace: true }), (e) => setFailed(wordsOf(e)))}><Icon name="copy" />{t.copyToPanel}</button>
         <a class="btn quiet" href="/panel">{t.panel}</a>
       </Notice>
     );
@@ -250,12 +250,12 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
         {!small && fileButtons}
         {small && open ? tabs : <LanguageButton />}
-        <button type="button" class="btn emerald editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
+        <button type="button" class="btn editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
 
       <div class="editor-says">
-        {state === "changed" && <p class="banner"><span><b>{t.changedTitle}.</b> {t.changedBody}</span><button type="button" class="btn small sapphire" onClick={reload}>{t.load}</button></p>}
-        {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small sapphire" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
+        {state === "changed" && <p class="banner"><span><b>{t.changedTitle}.</b> {t.changedBody}</span><button type="button" class="btn small" onClick={reload}>{t.load}</button></p>}
+        {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
         {failed && <p class="error" role="alert">{failed}</p>}
       </div>
 
@@ -269,6 +269,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
               onDragOver={(e) => dragged !== null && e.preventDefault()} onDrop={(e) => (e.preventDefault(), dragged !== null && dragged !== i && move(dragged, i), setDragged(null))}>
               <button type="button" class="strip-item" aria-current={at === i} onClick={() => show(i)}>
                 <b>{i + 1}</b><span>{pick(s.text, lang.value) || (s.type === "info" ? t.addInfo : t.addQuestion)}</span>
+                {s.type === "question" && <span class="minis" aria-hidden="true">{TILES.map(({ name }, n) => <i key={n} class={`${name} ${s.options[n]?.correct ? "on" : ""}`} />)}</span>}
                 {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{slideProblems(s).length > 0 && <Mark />}
               </button>
               {finger && <button type="button" class="grip" aria-label={`${i + 1}. ${t.grip}`} onPointerDown={(e) => grab(e, i)} onKeyDown={(e) => nudge(e, i)}><Icon name="grip" /></button>}
@@ -319,7 +320,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
           <button type="button" class="round" aria-label={t.slideBefore} disabled={at === null} onClick={() => show(at ? at - 1 : null)}><Icon name="back" /></button>
           <button type="button" class="to-list" aria-label={t.allSlides} onClick={() => setOpen(false)}><Icon name="list" />{at !== null && `${at + 1}/`}{quiz.slides.length}</button>
           <button type="button" class="round" aria-label={t.slideAfter} disabled={(at ?? -1) + 1 >= quiz.slides.length} onClick={() => show((at ?? -1) + 1)}><Icon name="next" /></button>
-          <button type="button" class="btn small sapphire" disabled={full} onClick={() => add(newQuestion())}><Icon name="plus" />{t.addQuestion}</button>
+          <button type="button" class="btn small" disabled={full} onClick={() => add(newQuestion())}><Icon name="plus" />{t.addQuestion}</button>
         </nav>
       )}
 
@@ -426,10 +427,10 @@ function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; ch
 function InfoForm({ slide, lg, put, fresh, children }: { slide: Extract<Slide, { type: "info" }>; lg: Lang; put: (part: Partial<Slide>) => void; fresh: boolean; children?: ComponentChildren }) {
   return (
     <>
-      <div class="card paper">
+      <div class="ed-stage"><div class="card paper">
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.infoHere} label={t.infoHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
         <Field of={slide.body} lg={lg} max={LIMITS.body} hint={t.bodyHere} label={t.bodyHere} lines="many" onChange={(body) => put({ body })} />
-      </div>
+      </div></div>
       {children}
     </>
   );
@@ -501,6 +502,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
   const right = slide.options.filter((o) => o.correct).length;
   return (
     <>
+      <div class="ed-stage">
       <div class={`card paper ${slide.showText || wordsOnly ? "" : "unseen"}`}>
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
       </div>
@@ -517,13 +519,14 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
           );
         })}
       </div>
+      </div>
       {children}
       {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
-      {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       <div class="settings">
         {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
+        {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       </div>
       {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
     </>

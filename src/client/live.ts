@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { icons } from "./art";
+import { heldUntil } from "./pace";
 import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
@@ -151,6 +152,9 @@ export function useLive(code: string, role: Role): Live {
     },
   };
 }
+
+/** Where there is a big screen, the right answer waits a breath after the last answer, there and on every phone alike. */
+export const useHeld = (view: Pick<View, "phase" | "since" | "screens">) => useLeft(heldUntil(view), 50) > 0;
 
 /** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
 export function useLeft(until: number, every = 100): number {

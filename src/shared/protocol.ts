@@ -124,8 +124,8 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud (0 to 100), and whether all its sound is off. */
-export interface Tune { choice: string; loud: number; off: boolean }
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
+export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
 
 /** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
 export interface Names { man: string; woman: string }
