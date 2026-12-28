@@ -96,8 +96,8 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
   .menu a:last-child { margin-left: auto; }
   .menu .count { top: -11px; right: -7px; } /* beside its icon, not over it */
 }
-@media (min-width: 760px) and (max-width: 919px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
-  .top { gap: 8px; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 10px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
+@media (min-width: 760px) and (max-width: 939px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
+  .top { gap: 8px; } .top .logo { font-size: 1.15rem; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 8px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
 }
 @media (max-width: 759px) {
   .menu { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #fff; box-shadow: 0 -2px 0 var(--line); --focus: var(--v5); }
@@ -133,7 +133,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: var(--gutter, auto); }
 dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
 dialog::backdrop { background: #1c1433b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
 .dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
@@ -220,7 +220,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; }
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
-@media (max-width: 374px) { .top { gap: 6px; padding-inline: 10px; } }
+@media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } .back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 156px) / 11.3)); } } /* the name beside the way back and the language */
 @media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
@@ -235,7 +235,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 /* Saying that a question is wrong: a quiet button on the stage, then one small window. */
 .reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; } .play-corner .btn { min-height: 40px; }
 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; }
-.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time i { background: var(--v6); color: #fff; }
+.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time { height: 14px; margin-block: 8px; } :is(.report, .report-done) .time i, :is(.report, .report-done) .time i > b { background: var(--v6); color: #fff; } :is(.report, .report-done) .time i > b { width: 34px; height: 34px; margin: -17px; font-size: 1rem; box-shadow: none; }
 .report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--page); } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; } .report-now small { color: var(--soft); }
 .report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .sent-well { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--good); color: #fff; font-size: 2rem; }
 .report-list { display: grid; gap: 8px; margin-top: 14px; } .report-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 8px; background: var(--page); color: var(--ink); text-align: left; line-height: 1.2; } .report-list button:hover:not(:disabled) { background: var(--mist); }

@@ -372,6 +372,13 @@ describe("a pause to read", () => {
     expect(game.due).toBe(now + 90_000 + BOARD_AFTER_MS);
   });
 
+  test("alone, after a window lay over the explanation there is its whole time again", () => {
+    const game = told("alone"), whole = game.due! - game.state.since;
+    game.setAuto(false, game.state.since + 1000);
+    game.setAuto(true, 50_000, true);
+    expect(game.due).toBe(50_000 + whole);
+  });
+
   test("online nobody stops the others", () => {
     const game = told("online"), { due } = game;
     game.setAuto(false, game.state.since + 1000);

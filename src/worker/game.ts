@@ -514,8 +514,8 @@ export class Game {
   }
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
-  setAuto(on: boolean, now: number) {
-    if (!this.led) return this.setHeld(!on, now);
+  setAuto(on: boolean, now: number, anew = false) {
+    if (!this.led) return this.setHeld(!on, now, anew);
     const { phase, opensAt } = this.state, slide = this.slide;
     const between = phase === "lobby" || phase === "podium";
     const { held, heldAt = 0, since } = this.state;
@@ -535,10 +535,11 @@ export class Game {
   }
 
   /** With no host, a pause to read what is on now: the answer, the leaderboard or a slide. When it ends the game goes on at once, as they have read it; the phones only show the leaderboard first, where it is time for it. Online nobody stops the others. */
-  private setHeld(held: boolean, now: number) {
+  private setHeld(held: boolean, now: number, anew: boolean) {
     const { phase, way } = this.state;
     if (way === "online" || held === this.state.held || !this.reads) return;
     this.state.held = held;
+    if (!held && anew) return this.time(now); // it was no pause to read: a window lay over it
     this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards && !this.alone ? BOARD_AFTER_MS : 0);
   }
 
