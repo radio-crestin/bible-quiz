@@ -478,3 +478,22 @@ test("no big screen shows a game online or alone: it would show who did not agre
     expect(wall.views).toEqual([]);
   }
 });
+
+test("a room that stays awake knows at once when a big screen comes and when it goes", async () => {
+  const room = one(rooms, "awake"), game = awake(GameRoom, room);
+  await game.create("123456", quiz, "", "", "friends");
+  const opens = async (seat: object, first: ToServer) => {
+    const phone = line(room, null);
+    game.seats.set(phone, { id: null, host: false, ...seat });
+    await game.webSocketMessage(phone, JSON.stringify(first));
+    return phone;
+  };
+  const ana = await opens({ role: "player", names: { man: "Dan1", woman: "Ana1" } }, { t: "join", name: "Ana1" });
+  const screens = () => ana.views.at(-1)!.screens;
+  const walls = [await opens({ role: null }, { t: "hello", role: "screen" }), await opens({ role: null }, { t: "hello", role: "screen" })];
+  expect(screens()).toBe(2);
+  for (const [i, wall] of walls.entries()) {
+    await game.webSocketClose(wall);
+    expect(screens()).toBe(1 - i);
+  }
+});
