@@ -12,7 +12,7 @@ const CONFIG = ["--config", `${import.meta.dir}/wrangler.jsonc`];
 const API = [
   "/api/docs", "/api/doc", "/api/swagger", "/llms.txt", "/robots.txt", "/publica", "/api/v1/mcp",
   "/api/v1/bible/translations", "/api/v1/bible/vdcc/reference?reference=ioan%203:16",
-  "/api/v1/bible/vdcc/passage?startBook=john&startChapter=3&startVerse=16&endVerse=18",
+  "/api/v1/bible/vdcc/passage?book=john&chapter=3&verse=16&endVerse=18",
   "/api/v1/bible/quotes?bibleTranslationSlug=vdcc", "/api/v1/bible/daily-verse?bibleTranslationSlug=vdcc&date=2025-11-05",
   "/api", "/home", "/no-such-page",
 ];
