@@ -193,7 +193,7 @@ app.get("*", async (c) => {
   const answer = drawn
     .on("html", { element: (e) => void e.setAttribute("lang", lang) })
     .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p><div class="cards">${cards}</div></main>`, { html: true }) })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}<div class="cards">${cards}</div></main>`, { html: true }) })
     .transform(page);
   answer.headers.append("vary", "accept-language");
   return answer;

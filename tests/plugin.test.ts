@@ -74,6 +74,7 @@ test("the pages that the directories link to say what they should without any sc
       expect(page).not.toMatch(/\{(site|mail|controller)\}|undefined/);
     }
   }
+  expect(await (await fetch(supportURL.replace(HOME, SITE))).text()).toContain(`<code>${SITE}/mcp</code>`); // the address that its steps speak of
   const home = await (await fetch(websiteURL.replace(HOME, SITE))).text();
   expect(home).toContain('<div id="app"></div>'); // the game itself is drawn by the browser
 });

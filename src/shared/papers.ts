@@ -88,18 +88,19 @@ const assistants: Paper = {
       title: ["În ChatGPT", "In ChatGPT"],
       steps: [
         [`Pe calculator, deschide în ChatGPT pagina ${out("https://chatgpt.com/plugins", "Plugins")}. Apasă <b>+</b>, apoi <b>Add custom MCP server</b>.`, `On a computer, open the ${out("https://chatgpt.com/plugins", "Plugins")} page in ChatGPT. Press <b>+</b>, then <b>Add custom MCP server</b>.`],
-        ["Scrie numele <b>Concurs Biblic</b>, lipește adresa de mai sus și apasă <b>Create as a plugin</b>.", "Write the name <b>Bible Quiz</b>, paste the address above and press <b>Create as a plugin</b>."],
-        ["Se deschide acest site: intră în cont sau fă-ți unul, apoi apasă <b>Permite</b>.", "This site opens: sign in or make an account, then press <b>Allow</b>."],
+        ["Scrie numele <b>Concurs Biblic</b>, lipește adresa de mai sus la <b>Server URL</b> și alege <b>OAuth</b>.", "Write the name <b>Bible Quiz</b>, paste the address above under <b>Server URL</b> and choose <b>OAuth</b>."],
+        ["ChatGPT te avertizează, ca la orice server adăugat de tine: citește, alege <b>I understand and want to continue</b>, apoi apasă <b>Create as a plugin</b>.", "ChatGPT warns you, as for any server that you add yourself: read it, choose <b>I understand and want to continue</b>, then press <b>Create as a plugin</b>."],
+        ["Instalează pluginul nou din lista ta de pluginuri. Când se deschide acest site, intră în cont sau fă-ți unul și apasă <b>Permit</b>.", "Install the new plugin from your list of plugins. When this site opens, sign in or make an account and press <b>Allow</b>."],
         ["Într-o discuție nouă scrie <b>@</b>, alege <b>Concurs Biblic</b> și spune ce concurs vrei.", "In a new chat type <b>@</b>, choose <b>Bible Quiz</b> and say which quiz you want."],
       ],
-      soft: ["Nu găsești butonul? ChatGPT nu îl arată în toate conturile.", "Can't find the button? ChatGPT doesn't show it in every account."],
+      soft: ["Butonul apare mai ales în conturile ChatGPT Business, Enterprise și Edu, la administrator. Nu îl ai? Descarcă exemplul Excel din <b>Importă</b>, la <a href=\"/panel\">Concursurile mele</a>, cere-i lui ChatGPT să scrie întrebările în el, apoi importă fișierul.", "The button shows mainly in ChatGPT Business, Enterprise and Edu accounts, to their administrator. Don't have it? Download the Excel sample from <b>Import</b>, under <a href=\"/panel\">My quizzes</a>, ask ChatGPT to write the questions in it, then import the file."],
     },
     {
       title: ["În Claude", "In Claude"],
       steps: [
         [`Deschide în Claude pagina ${out("https://claude.ai/customize/connectors", "Connectors")}. Apasă <b>Add</b>, apoi <b>Add custom connector</b>.`, `Open the ${out("https://claude.ai/customize/connectors", "Connectors")} page in Claude. Press <b>Add</b>, then <b>Add custom connector</b>.`],
         ["Lipește adresa de mai sus, apasă <b>Continue</b>, apoi <b>Add</b> și <b>Connect</b>.", "Paste the address above, press <b>Continue</b>, then <b>Add</b> and <b>Connect</b>."],
-        ["Se deschide acest site: intră în cont sau fă-ți unul, apoi apasă <b>Permite</b>.", "This site opens: sign in or make an account, then press <b>Allow</b>."],
+        ["Se deschide acest site: intră în cont sau fă-ți unul, apoi apasă <b>Permit</b>.", "This site opens: sign in or make an account, then press <b>Allow</b>."],
         ["Într-o discuție nouă, spune ce concurs vrei.", "In a new chat, say which quiz you want."],
       ],
     },
