@@ -410,6 +410,7 @@ describe("teams that players make", () => {
     round(game, ["p0", "p1", "p2", "p3", "p4", "p5"]);
     game.next("reveal", 0, 0);
     expect(game.view("screen", 0, new Set()).teams!.map((team) => team.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(game.view("screen", 0, new Set(), undefined, true).teams).toHaveLength(5); // also the big screen that the host opened
     expect(game.view("host", 0, new Set()).teams).toHaveLength(9);
     expect(phone("p0").teams).toHaveLength(5);
     expect(phone("p8").teams!.map((team) => team.rank)).toEqual([1, 2, 3, 4, 5, 7]);
