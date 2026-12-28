@@ -15,6 +15,8 @@ export const LOOK = {
   soundPanel: ["Sunet și muzică", "Sound and music"],
   placeOf: ["{n} din {all}", "{n} of {all}"],
   answeredOf: ["Au răspuns {n} din {all}", "{n} of {all} answered"],
+  youWon: ["Ai câștigat!", "You won!"],
+  hitsRight: ["corecte", "right"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 /** Puts numbers into a text that says where they go. */

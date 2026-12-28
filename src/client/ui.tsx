@@ -93,15 +93,15 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
   );
 }
 
-/** One answer: as a button on a phone, as a plate anywhere else. */
-export function Tile({ n, text, state, onPick, pressed, children }: {
-  n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
+/** One answer: as a button on a phone, as a plate anywhere else. `idle`: a button that takes no more answers. `own`: what was answered, and was wrong. */
+export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
+  n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; idle?: boolean; own?: boolean; children?: ComponentChildren;
 }) {
   const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
-  const look = `tile ${TILES[n]!.name} ${state ?? ""}`;
+  const look = `tile ${TILES[n]!.name} ${state ?? ""} ${own ? "own" : ""}`;
   const order = { "--n": n };
   return onPick
-    ? <button type="button" class={look} style={order} aria-pressed={pressed} onClick={onPick}>{inside}</button>
+    ? <button type="button" class={look} style={order} disabled={idle} aria-pressed={pressed} onClick={onPick}>{inside}</button>
     : <div class={look} style={order}>{inside}</div>;
 }
 
