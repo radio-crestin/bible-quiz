@@ -116,7 +116,7 @@ const WORDS = {
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
   copyLink: ["Copiază linkul", "Copy the link"],
   pickAnother: ["Alt concurs", "Another quiz"],
-  pickAnotherHint: ["Toți jucătorii rămân, iar ecranul mare și telefoanele trec singure la el.", "Every player stays; the big screen and the phones move to it by themselves."],
+  pickAnotherHint: ["Toți jucătorii rămân, iar jocul trece singur la el, pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
   notHostHint: ["Doar browserul care l-a pornit îl poate conduce.", "Only the browser that started it can run it."],
 

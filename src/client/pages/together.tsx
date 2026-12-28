@@ -5,7 +5,7 @@ import { Avatar, Shape } from "../art";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
-import { Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
+import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
 import { play } from "../sound";
 import { Icon, Loading, QR, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, place, streak, t } from "../words";
@@ -18,7 +18,7 @@ type Props = { view: View; me: Me; say: Live["say"] };
 /** Someone who came to an online game that has begun: on to the next one. */
 export function NextLobby({ quizId }: { quizId: string }) {
   const { act, failed } = useAct();
-  const go = () => act(() => playOnline(quizId, { replace: true }));
+  const go = () => act(() => playOnline(quizId, { replace: true, late: true }));
   useEffect(() => void go(), []);
   return (
     <main class="play-mid">
@@ -36,6 +36,7 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const facts = [t.topSees, t.topKeeps, t.topRemove];
   return (
     <main class="play-mid">
+      <Late code={view.code} />
       <div class="card entry pop">
         <p class="tag"><Words of={view.title} /></p>
         <p>{t.yourOnlineName}</p>
@@ -64,6 +65,7 @@ function OnlineLobby({ view, me, say }: Props) {
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
+      <Late code={view.code} />
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="countdown">{left}</strong></div>
         : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p></>}

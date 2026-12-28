@@ -24,10 +24,15 @@ export function useLobbies(on = true): OpenLobby[] {
 }
 
 /** To the lobby of this quiz where people wait now, or a new one. */
-export async function playOnline(quizId: string, { replace = false } = {}) {
+export async function playOnline(quizId: string, { replace = false, late = false } = {}) {
   const { code } = await call<{ code: string }>("POST", "/api/online", { quizId });
+  if (late) lateFor = code;
   go(`/${code}`, { replace });
 }
+
+let lateFor = "";
+/** In the lobby somebody was taken to because the game they opened had begun: why they are here, and not with whoever sent the link. */
+export const Late = ({ code }: { code: string }) => (code === lateFor ? <p class="late">{t.cameLate}</p> : null);
 
 /** Does what a button asks: one thing at a time, and says when it failed. */
 export function useAct() {

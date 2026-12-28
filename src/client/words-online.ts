@@ -19,6 +19,7 @@ export const ONLINE = {
   topNo: ["Nu, vreau doar să joc", "No, I just want to play"],
   topNoHint: ["Dacă alegi nu, joci la fel. Ceilalți nu îți văd numele și rezultatul, iar noi nu păstrăm nimic.", "If you choose no, you play the same game. Nobody else sees your name or result, and we keep nothing."],
   nextLobby: ["Jocul acesta a început deja. Te ducem la următorul…", "This game has already started. Taking you to the next one…"],
+  cameLate: ["Jocul pe care l-ai deschis începuse deja. Aici se adună lumea pentru următorul.", "The game you opened had already started. This is the lobby for the next one."],
 
   // Waiting
   startsIn: ["Începem în", "We start in"],
