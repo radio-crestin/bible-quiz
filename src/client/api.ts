@@ -1,10 +1,11 @@
+import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
 import type { Report } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
-import { store } from "./store";
+import { store, useStore } from "./store";
 import { notRight, t } from "./words";
 
 export type { QuizCard, QuizFull, Subject, Viewer };
@@ -46,6 +47,15 @@ export const siteFacts = () => call<Site>("GET", "/api/site");
 export type Me = Viewer & { reports: number }; // reports: the questions reported to them
 export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
+/** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
+export function useWho() {
+  useEffect(() => {
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, []);
+  return useStore(me);
+}
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */

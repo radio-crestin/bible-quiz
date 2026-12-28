@@ -15,11 +15,11 @@ function NicknameForm({ who, onDone }: { who: Me; onDone: () => void }) {
   const keep = async (name: string) => {
     setFailed("");
     try {
-      await call("POST", "/api/me/name", { name });
+      await call("POST", `/api/me/name?of=${who.id}`, { name });
       me.set({ ...who, name });
       onDone();
     } catch (e) {
-      setFailed(wordsOf(e));
+      setFailed(e instanceof Failed && e.fault === "changed" ? t.otherAccount : wordsOf(e));
     }
   };
   const name = kind && names?.[kind];

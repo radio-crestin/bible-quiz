@@ -1,12 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { type QuizCard, type Me, call, me, quizzes, wordsOf } from "../api";
+import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
 import { go } from "../route";
-import { useStore } from "../store";
 import { Ask, Dialog, Icon, Loading, Page, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
@@ -16,7 +15,7 @@ import { ReportedQuestions } from "./reports";
 
 
 export function Panel() {
-  const who = useStore(me);
+  const who = useWho();
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
@@ -29,12 +28,6 @@ export function Panel() {
     void load();
     return onToolChange(load);
   }, [who?.id]);
-  useEffect(() => {
-    // From another window, someone else may have signed in meanwhile: this page then shows their quizzes, and not the last person's.
-    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
-    addEventListener("focus", look);
-    return () => removeEventListener("focus", look);
-  }, []);
   if (who === undefined) return <Page title={t.panel}><Loading /></Page>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);

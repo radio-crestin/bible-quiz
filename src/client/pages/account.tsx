@@ -1,9 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, call, loadMe, me, signedOut, siteFacts, wordsOf, type Site } from "../api";
+import { Failed, call, loadMe, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
 import { useAct } from "../online";
-import { useStore } from "../store";
 import { Icon, Loading, Page } from "../ui";
 import { t } from "../words";
 import { MyAccount } from "./me";
@@ -75,14 +74,14 @@ export function Login({ stay = false }: { stay?: boolean }) {
 
 /** What the person's account is, and the way out of it. */
 export function Account() {
-  const who = useStore(me);
+  const who = useWho();
   const { act, failed } = useAct();
   if (who === undefined) return <Page title={t.myAccount}><Loading /></Page>;
   if (!who) return <Login stay />;
   return (
     <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
       {failed && <p class="error" role="alert">{failed}</p>}
-      <MyAccount who={who} />
+      <MyAccount key={who.id} who={who} />
     </Page>
   );
 }
