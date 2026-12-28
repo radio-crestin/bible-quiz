@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
-import { Game, GATHER_MS, LEAD_MS, MAX_IN, READY_MS } from "../src/worker/game";
+import { sameChoice } from "../src/shared/score";
+import { ALONE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, READY_MS } from "../src/worker/game";
+import { robotAnswer, someRobots } from "../src/worker/robots";
 
 /** Games with no big screen: with friends, and online. */
 const t = (s: string) => ({ ro: s, en: s });
@@ -78,6 +81,83 @@ describe("an online lobby", () => {
     expect(game.due).toBeLessThan(21_000 + GATHER_MS); // nobody else fits: why wait
     game.tick(game.due!);
     expect(game.join("late", "late", "s", here, 60_000)).toBe("started");
+  });
+});
+
+describe("robots", () => {
+  const robots = (game: Game) => [...game.players.values()].filter(isRobot);
+  const some = (n: number) => Math.floor(Math.random() * n);
+
+  test("come only to one person who has been alone and waiting long enough, and go when nobody is left, whoever comes and leaves", () => {
+    const seen = { came: 0, went: 0 };
+    for (let round = 0; round < 2500; round++) {
+      const game = make("online"), here = new Set<string>();
+      let now = 1e12;
+      for (let step = 0; step < 25 && game.state.phase === "lobby"; step++) {
+        now += some(30_000);
+        const what = some(5); // else nothing happens but time
+        if (what === 0 || !step) join(game, [`p${step}`], now), here.add(`p${step}`);
+        if (what === 1) for (const id of [...here].slice(0, 1 + some(2))) here.delete(id), (game.players.get(id)!.left = now);
+        if (what === 2) for (const id of here) game.players.get(id)!.invited = now;
+        const had = robots(game).length;
+        const came = game.gather(here, now);
+        const have = robots(game).length;
+        const [due] = [...here].map((id) => game.players.get(id)!).map((p) => Math.max(p.came + ALONE_MS, p.invited ? p.invited + INVITED_MS : 0));
+        expect(came).toBe(!had && here.size === 1 && now >= due!);
+        expect(have).toBe(!here.size ? 0 : came ? have : had);
+        expect(game.state.robotsAt).toBe(here.size === 1 && !have ? due! : 0);
+        expect(Boolean(game.state.movesAt)).toBe(here.size > 1 || have > 0);
+        seen.came += Number(came);
+        seen.went += Number(had && !have);
+        game.tick(now);
+      }
+    }
+    expect(Math.min(seen.came, seen.went)).toBeGreaterThan(5); // both really happened
+  });
+
+  test("are two to four, each with another name", () => {
+    const counts = new Set(Array.from({ length: 200 }, () => {
+      const all = someRobots();
+      expect(new Set(all.map((r) => r.name)).size).toBe(all.length);
+      return all.length;
+    }));
+    expect([...counts].sort()).toEqual([2, 3, 4]);
+  });
+
+  test("give one that can be given, in time, and are right as often as they are good", () => {
+    for (const rights of [[1, 0], [1, 0, 0, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1, 0]]) for (const seconds of [5, 20, 240]) {
+      const slide = { ...ask("?"), seconds, options: rights.map((r, i) => ({ text: t(`${i}`), correct: Boolean(r) })) } as Extract<Slide, { type: "question" }>;
+      const right = rights.flatMap((r, i) => (r ? [i] : []));
+      for (const skill of [0, 1]) for (let i = 0; i < 50; i++) {
+        const { choice, ms } = robotAnswer(skill, slide);
+        expect(sameChoice(choice, right)).toBe(skill === 1);
+        expect(choice.length > 0 && choice.every((n) => n in rights)).toBe(true);
+        expect(ms).toBeWithin(500, seconds * 1000);
+      }
+    }
+  });
+
+  test("answer every question, can be beaten and can win, and are on no leaderboard", () => {
+    const places = new Set<number>();
+    for (let round = 0; round < 60; round++) {
+      const game = make("online", [ask("One"), ask("Two"), ask("Three")]);
+      const here = join(game, ["ana"], 1e12);
+      expect(game.gather(here, 1e12 + ALONE_MS)).toBe(true);
+      for (const index of [0, 1, 2]) {
+        until(game, "open", index);
+        expect(game.allAnswered(here)).toBe(false);
+        answers(game, { ana: [index !== 1, 6000] });
+        expect(game.allAnswered(here)).toBe(true); // nobody waits for a robot
+        until(game, "reveal", index);
+        for (const r of robots(game)) expect(r.result).toMatchObject({ answered: true });
+      }
+      until(game, "podium");
+      const view = game.view("player", 0, here, "ana");
+      expect(view.top!.length).toBe(1 + robots(game).length);
+      places.add(view.me!.rank);
+      expect(game.results().map((r) => r.name)).toEqual(["ana"]);
+    }
+    expect(places.size).toBeGreaterThan(1);
   });
 });
 

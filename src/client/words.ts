@@ -377,6 +377,7 @@ const COUNTED = {
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
+  robot: [["robot", "roboți"], ["robot", "robots"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
   emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],

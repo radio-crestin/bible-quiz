@@ -5,6 +5,10 @@ export type Role = "host" | "screen" | "player";
 /** How a game is played: in one hall with a big screen and a host; or with none, each on their own phone, with friends or with whoever is online. */
 export type Way = "hall" | "friends" | "online";
 
+/** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
+export const ROBOT = "robot-";
+export const isRobot = ({ id }: { id: string }) => id.startsWith(ROBOT);
+
 export interface Ranked { id: string; name: string; score: number; rank: number; gained: number; before: number }
 
 /** The slide as a role may see it now: no field holds more than what is on show. */
@@ -45,6 +49,7 @@ export interface View {
   icons?: boolean; // each option carries its icon
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
+  robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
@@ -65,6 +70,7 @@ export type ToServer =
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
+  | { t: "invited" } // the same: has just sent the link to somebody
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing

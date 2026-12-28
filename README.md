@@ -4,7 +4,8 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. One scre
 
 - **Play in the same room:** pick a quiz, choose **In the same room**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step. The big screen can play a hymn softly, or a song of the host's own, which stays in their browser ([HYMNS.md](HYMNS.md)); nothing else makes a sound. A phone that can trembles shortly at each new question and answer.
 - **Play with friends:** send them a link. Everyone plays on their own phone, whoever sent it too, with no big screen.
-- **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard.
+- **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard. Whoever waits alone for 50 seconds gets two to four robots to play with: everyone sees that they are robots, and they are never on the leaderboard.
+- **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or in any other way their phone has.
 - **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
@@ -47,7 +48,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | | |
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `results.ts` the leaderboards |
+| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |

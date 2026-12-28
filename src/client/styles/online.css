@@ -23,6 +23,7 @@
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .55em .6em; font-size: 1.1rem; line-height: 1.15; white-space: normal; } /* two answers alike, side by side */
 .wait { gap: 13px; padding-bottom: 20px; } .press { position: sticky; bottom: 10px; z-index: 1; } /* in reach however many people are listed */
  .starts-in { display: block; font-size: 5.2rem; line-height: 1; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.invites { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; } .steps .invites { justify-content: start; } .whatsapp { color: #128c4a; } /* its dark green: on white, theirs is too pale to see */
 .who-is-here { display: grid; gap: 8px; } .who-is-here ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .who-is-here li { display: flex; align-items: center; gap: .4em; padding: .15em .85em .15em .2em; border: 3px solid transparent; border-radius: 99px; background: #0a1033c9; font-weight: 800; animation: pop .4s var(--spring); } .who-is-here li:not(:has(.avatar)) { padding-left: .9em; } .who-is-here .me { border-color: var(--gold); } .who-is-here li > .icon { color: #7dffb4; }
 .invite { width: auto !important; display: grid; gap: 6px; justify-items: center; padding: 14px 18px; } .invite .qr { width: clamp(112px, 22dvh, 180px); height: auto; aspect-ratio: 1; display: block; } .invite strong { font-size: 1.8rem; line-height: 1; letter-spacing: .03em; font-variant-numeric: tabular-nums; }

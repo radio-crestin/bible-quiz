@@ -6,6 +6,7 @@ import { call } from "../api";
 import { Avatar, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
+import { Invite } from "../online";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, Words, sizeOf, useCount } from "../ui";
@@ -64,6 +65,7 @@ export function Play({ code }: { code: string }) {
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
             <p>{view.phase === "podium" ? t.nextGame : view.phase === "lobby" ? t.seeYourName : t.nextQuestion}</p>
+            {view.phase === "lobby" && <Invite code={code} />}
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} />

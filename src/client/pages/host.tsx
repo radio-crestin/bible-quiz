@@ -6,6 +6,7 @@ import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } fr
 import { Avatar, Window } from "../art";
 import { played } from "../install";
 import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
+import { WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
@@ -168,7 +169,7 @@ function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: 
         <h2>{t.peopleJoin}</h2>
         <p>{t.peopleJoinHint}</p>
         <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
-        <CopyLink text={joinAddress(code)} />
+        <div class="invites"><CopyLink text={joinAddress(code)} /><WhatsApp code={code} /></div>
       </li>
       <li class="card">
         <h2>{t.startWhenReady}</h2>

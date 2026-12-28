@@ -14,7 +14,6 @@ const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
 const OVER_MS = HOUR; // and one whose game is over, sooner
 const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
-const LOOK_MS = 60_000; // how often an online lobby looks who still waits in it
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
 const BURST = 30; // messages a socket may send in BURST_MS
@@ -129,9 +128,9 @@ export class GameRoom extends DurableObject<Env> {
   override async alarm() {
     const now = Date.now();
     if (!this.game || now >= this.expires) return this.end();
-    this.game.gather(this.here(), now);
+    const robots = this.game.gather(this.here(), now);
     if (this.game.deserted(this.here(), now)) this.game.finish(now);
-    else if (!this.game.tick(now)) return this.announce(), this.schedule();
+    else if (!this.game.tick(now) && !robots) return this.announce(), this.schedule();
     if (this.game.state.phase === "podium") await this.keep(now);
     this.changed(now);
   }
@@ -164,10 +163,12 @@ export class GameRoom extends DurableObject<Env> {
         this.show(ws, now);
         return this.crowd(now);
       }
-      case "ready": {
+      case "ready":
+      case "invited": {
         const player = game.players.get(seat.id ?? "");
         if (!player || game.state.way !== "online" || game.state.phase !== "lobby") return;
-        player.ready = true;
+        if (m.t === "ready") player.ready = true;
+        else player.invited = now;
         return this.crowd(now);
       }
       case "answer":
@@ -370,11 +371,10 @@ export class GameRoom extends DurableObject<Env> {
     return since + (phase !== "podium" ? IDLE_MS : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
-  /** An online lobby with somebody in it wakes to look again: when the site stops, as for a new version, nothing says that they are gone. */
+  /** An online lobby with somebody in it always wakes within a minute, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
   private schedule() {
-    const { way, phase } = this.game!.state;
-    const look = way === "online" && phase === "lobby" && this.here().size ? Date.now() + LOOK_MS : Infinity;
-    return this.ctx.storage.setAlarm(Math.min(this.game!.due ?? Infinity, this.expires, look));
+    const { due, state } = this.game!;
+    return this.ctx.storage.setAlarm(Math.min(due ?? Infinity, state.robotsAt || Infinity, this.expires));
   }
 
   private async end() {

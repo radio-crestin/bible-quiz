@@ -1,11 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Names, Ranked, View } from "../../shared/protocol";
+import { type Names, type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { Avatar, Shape } from "../art";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
-import { Late, Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
+import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, Loading, NamePick, QR, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, place, streak, t } from "../words";
 import { PickQuiz } from "./host";
@@ -58,18 +58,20 @@ export const Lobby = (props: Props) => (props.view.way === "online" ? <OnlineLob
 
 function OnlineLobby({ view, me, say }: Props) {
   const here = view.names!.length + view.unnamed!;
-  const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
+  const robots = view.names!.some(isRobot);
+  const left = Math.ceil(useLeft(view.movesAt || view.robotsAt || 0, 200) / 1000);
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>
       <Late code={view.code} />
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
-        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p></>}
+        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
         : <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
-      {here > 1 ? <p class="fine">{t.readyHint}</p> : <SendLink url={joinAddress(view.code)} look="btn sapphire" />}
+      {here > 1 && <p class="fine">{robots ? t.robotsCame : t.readyHint}</p>}
+      <Invite code={view.code} onSend={() => say({ t: "invited" })} />
       {here === 1 && <WaitingNow title={t.waitElsewhere} except={view.quizId} />}
     </main>
   );
@@ -84,12 +86,11 @@ function FriendsLobby({ view, me, say }: Props) {
         <>
           <h1>{t.invite}</h1>
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
-          <SendLink url={url} />
         </>
       ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
+      <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />
       <People view={view} me={me} />
-      {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
-        : <SendLink url={url} look="btn small quiet" />}
+      {me.leads && <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
   );
 }
@@ -99,9 +100,10 @@ function People({ view, me }: { view: View; me: Me }) {
   // Yourself first, whether or not the others see your name.
   const others = names.filter((p) => p.id !== me.id);
   const hidden = unseen(view, me);
+  const robots = names.filter(isRobot).length;
   return (
     <section class="who-is-here" aria-live="polite">
-      <p><b>{counted(names.length + unnamed, "here")}</b></p>
+      <p><b>{counted(names.length - robots + unnamed, "here")}{robots > 0 && ` + ${counted(robots, "robot")}`}</b></p>
       <ul>
         <li class="me"><Avatar id={me.id} />{me.name}{me.ready && <Tick />}</li>
         {others.map((p) => <li key={p.id}><Avatar id={p.id} />{p.name}{p.ready && <Tick />}</li>)}

@@ -1,6 +1,7 @@
 import type { Slide } from "../shared/quiz";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
 import type { NewResult } from "./results";
+import { robotAnswer, someRobots } from "./robots";
 import { pointsFor, sameChoice } from "../shared/score";
 import type { Text } from "../shared/text";
 
@@ -13,8 +14,11 @@ const BOARD_MS = 6000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: 100, online: 50 };
-export const GATHER_MS = 30_000; // online: how long a lobby waits for more, once two are there
-const FULL_MS = 5000; // and once nobody else fits
+const ENOUGH = 2; // online: with so many people a game is worth playing
+export const GATHER_MS = 30_000; // how long its lobby then waits for more
+export const ALONE_MS = 50_000; // and with fewer, how long until robots come
+export const INVITED_MS = 120_000; // or, from when somebody was sent the link: they need time to come
+export const SOON_MS = 5000; // the lobby's last moments, once robots came or nobody else fits
 
 /** What a game takes from a quiz. */
 export interface Played {
@@ -35,12 +39,15 @@ export interface State extends Played {
   since: number;
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
+  robotsAt: number; // online: when robots come to whoever waits alone, or 0
 }
 
 export interface Player {
   id: string;
   name: string;
   secret: string; // a hash: lets the same phone back in
+  came: number;
+  invited?: number; // online: when they last sent the link to somebody from the lobby
   left: number; // when their phone last let go, 0 while it is here
   score: number;
   streak: number;
@@ -51,6 +58,7 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
+  robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
 }
 
 export interface Answer { choice: number[]; ms: number }
@@ -64,7 +72,7 @@ export class Game {
   ) {}
 
   static create(code: string, quiz: Played, now: number, way: Way = "hall", quizId?: string): Game {
-    return new Game({ ...quiz, code, way, quizId, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0 });
+    return new Game({ ...quiz, code, way, quizId, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0 });
   }
 
   /** Nobody has a big screen: every phone shows it all, and the game moves by itself. */
@@ -98,9 +106,13 @@ export class Game {
       if (!left) return "full";
       this.players.delete(left.id);
     }
+    return this.seat({ id, name, secret, came: now, hidden: online && !key, key: online ? key : undefined, ready: false });
+  }
+
+  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "key" | "ready" | "robot">): Player {
     const rank = this.players.size + 1;
-    const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
-    this.players.set(id, player);
+    const player: Player = { ...who, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0 };
+    this.players.set(player.id, player);
     this.rank();
     return player;
   }
@@ -110,15 +122,30 @@ export class Game {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
   }
 
-  /** An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten. */
-  gather(here: ReadonlySet<string>, now: number) {
+  /**
+   * An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten.
+   * Somebody who has waited long enough alone gets robots to play with: true when they have just come. They stay only as long as a person does.
+   * Whoever sends the link from another app may be gone from here meanwhile, and keeps their place.
+   */
+  gather(here: ReadonlySet<string>, now: number): boolean {
     const s = this.state;
-    if (s.way !== "online" || s.phase !== "lobby") return;
-    for (const p of this.players.values()) if (!here.has(p.id) && now - p.left > AWAY_MS) this.players.delete(p.id);
+    if (s.way !== "online" || s.phase !== "lobby") return false;
     const waiting = [...this.players.values()].filter((p) => here.has(p.id));
+    const invites = ({ invited = -Infinity }: Player) => now < invited + INVITED_MS;
+    for (const p of this.players.values()) if (p.robot === undefined ? !here.has(p.id) && now - p.left > AWAY_MS && !invites(p) : !waiting.length) this.players.delete(p.id);
+    const robots = [...this.players.values()].some((p) => p.robot !== undefined);
+    const alone = waiting.length > 0 && waiting.length < ENOUGH && !robots;
+    s.robotsAt = alone ? Math.max(waiting[0]!.came + ALONE_MS, (waiting[0]!.invited ?? 0) + INVITED_MS) : 0;
+    const come = alone && now >= s.robotsAt;
+    if (come) {
+      s.robotsAt = 0;
+      for (const robot of someRobots()) this.seat({ ...robot, came: now, hidden: false, ready: true });
+    }
     if (waiting.length && waiting.every((p) => p.ready)) s.movesAt = now;
-    else if (waiting.length < 2) s.movesAt = 0;
-    else s.movesAt = Math.min(s.movesAt || now + GATHER_MS, this.players.size >= MAX_IN.online ? now + FULL_MS : Infinity);
+    else if (come) s.movesAt = now + SOON_MS;
+    else if (waiting.length < ENOUGH && !robots) s.movesAt = 0;
+    else if (!robots) s.movesAt = Math.min(s.movesAt || now + GATHER_MS, this.players.size >= MAX_IN.online ? now + SOON_MS : Infinity);
+    return come;
   }
 
   /** Everyone went away from a game that moves by itself: nobody is left to play it for. */
@@ -163,11 +190,11 @@ export class Game {
     return true;
   }
 
-  /** Nobody is left to wait for. A phone that let go during this question, or just before, may come back and answer. */
+  /** Nobody is left to wait for: robots answer when the question closes. A phone that let go during this question, or just before, may come back and answer. */
   allAnswered(here: ReadonlySet<string>): boolean {
     if (this.state.phase !== "open" || !this.answers.size) return false;
     const recent = this.state.opensAt - AWAY_MS;
-    for (const p of this.players.values()) if (!this.answers.has(p.id) && (here.has(p.id) || p.left > recent)) return false;
+    for (const p of this.players.values()) if (p.robot === undefined && !this.answers.has(p.id) && (here.has(p.id) || p.left > recent)) return false;
     return true;
   }
 
@@ -198,6 +225,7 @@ export class Game {
     if (slide?.type !== "question") return;
     const right = correct(slide);
     for (const p of this.players.values()) {
+      if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide));
       const a = this.answers.get(p.id);
       const hit = Boolean(a && sameChoice(a.choice, right));
       const points = hit ? pointsFor(slide.points, a!.ms, slide.seconds) : 0;
@@ -234,7 +262,8 @@ export class Game {
       view.movesAt = s.movesAt;
       view.quizId = s.quizId;
       const inLobby = s.phase === "lobby";
-      const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id));
+      const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
+      if (inLobby) view.robotsAt = s.robotsAt;
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
       if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready }));
     }
