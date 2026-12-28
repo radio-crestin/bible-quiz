@@ -70,8 +70,9 @@ const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => c.json(await meOf(c)));
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 app.post("/api/me/name", async (c) => {
+  const who = need(await meOf(c));
   const { name } = z.object({ name: z.string() }).parse(await body(c));
-  return c.json({ name: await rename(c.env.DB, need(await meOf(c)), name) });
+  return c.json({ name: await rename(c.env.DB, who, name) });
 });
 app.get("/api/me/data", async (c) => {
   const who = need(await meOf(c));

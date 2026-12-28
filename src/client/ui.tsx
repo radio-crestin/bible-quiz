@@ -59,7 +59,7 @@ export const Icon = ({ name }: { name: IconName }) => (
 export function NamePick({ names, who, onWho, onOther }: { names: Names | null; who: keyof Names | null; onWho: (who: keyof Names) => void; onOther: () => void }) {
   return (
     <>
-      <fieldset class="who">
+      <fieldset class="pick-kind">
         <legend>{t.whoAsk}</legend>
         {(["man", "woman"] as const).map((one) => (
           <label key={one} class={`btn ${who === one ? "sapphire" : "quiet"}`}>
