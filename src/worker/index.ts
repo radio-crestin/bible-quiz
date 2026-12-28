@@ -150,7 +150,7 @@ app.get(CODE, async (c) => {
   if (!game) return c.json({ error: "missing" }, 404);
   const { way, ...rest } = game;
   // An online game is played at the new address alone, where its player finds their result again: a page still open at the old one goes there.
-  return c.json(way === "online" && isOldAddress(c) ? { ...rest, at: c.env.MOVED_TO } : rest);
+  return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
