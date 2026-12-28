@@ -50,7 +50,7 @@ Object.assign(globalThis, {
   removeEventListener: (what: string, act: () => void) => void on.get(what)?.delete(act),
 });
 delete (globalThis as any).BroadcastChannel;
-plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts$/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
+plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
 const { follow, music, refused, setMusic, wallMusic } = await import("../src/client/music");
 const { cues } = await import("../src/client/cues");
@@ -156,6 +156,22 @@ test("the effects have a volume of their own; pulled down to nothing, the music 
 });
 
 const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2), +(until - context.currentTime).toFixed(2)]);
+test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
+  touch(); await settle();
+  const [, band, hits] = gains;
+  const again: string = "../src/client/music?again"; // the same file once more, as in a page that opens
+  for (const [choice, loud, effects] of [["game", 25, 0], ["none", 25, 0], ["holy-holy-holy", 100, 25]] as const) {
+    [sound.music, sound.effects] = [1, 1]; // as the sound is before anybody says how loud
+    kept.set("bq:music", JSON.stringify({ choice, loud, effects }));
+    const opened = ((await import(`${again}-${choice}`)) as typeof import("../src/client/music")).wallMusic();
+    touch(); await settle();
+    opened.play(true); await settle();
+    const [music, others] = [band!.gain.last, hits!.gain.last];
+    opened.stop();
+    expect([choice, music, others]).toEqual([choice, (loud / 100) ** 1.5, (effects / 100) ** 1.5]);
+  }
+});
+
 test("the tension ends exactly when the time does, however late the big screen was opened", async () => {
   wall = wallMusic();
   touch(); await settle();
