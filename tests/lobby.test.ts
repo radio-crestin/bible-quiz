@@ -141,9 +141,9 @@ test("somebody alone gets robots after 50 seconds, and plays with them to the po
   await pass(room, 900);
   await says(room, noah, { t: "answer", index: 0, choice: [0] });
   expect(now()).toMatchObject({ phase: "reveal", me: { result: { right: true } } }); // robots keep nobody waiting
-  expect(now().top!.map((p) => p.id).sort()).toEqual(came.map((p) => p.id).sort());
   await pass(room, 7000);
   expect(now()).toMatchObject({ phase: "podium", me: { hits: 1 } });
+  expect(now().top!.map((p) => p.id).sort()).toEqual(came.map((p) => p.id).sort());
   await pass(room, 11 * 60_000);
   expect(room.kv.size).toBe(0);
 });

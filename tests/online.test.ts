@@ -178,7 +178,7 @@ describe.concurrent("with friends", () => {
     for (const index of [0, 1]) {
       await Promise.all([answers(starter, index, 0), answers(friend, index, 1)]);
       await Promise.all([starter, friend].map((s) => s.phase("reveal", index)));
-      expect(friend.view!.top!.map((p) => p.id)).toEqual([starter, friend].map((s) => s.joined!.id));
+      expect(friend.view!.top?.map((p) => p.id)).toEqual(index ? undefined : [starter, friend].map((s) => s.joined!.id)); // once, in the middle
     }
     await friend.until((s) => s.view?.phase === "podium", 15_000);
     friend.say({ t: "again" });
@@ -192,6 +192,27 @@ describe.concurrent("with friends", () => {
     friend.next();
     await friend.phase("ready", 0);
     expect(friend.closed).not.toBe(CLOSED.gone);
+  });
+
+  test("whoever leads it chooses in the lobby how often the leaderboard is shown, and nobody else", async () => {
+    const { code, token } = await open();
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    await starter.until((s) => s.view!.names?.length === 2);
+    friend.say({ t: "leaderboard", every: 1 });
+    for (const every of [-1, 1.5, 101, "2", undefined] as any[]) starter.say({ t: "leaderboard", every });
+    starter.say({ t: "leaderboard", every: 0 });
+    await friend.until((s) => s.view!.leaderboardEvery !== undefined);
+    expect(friend.heard.map((m) => JSON.parse(m).leaderboardEvery).filter((x) => x !== undefined)).toEqual([0]);
+    starter.next();
+    await Promise.all([answers(starter, 0, 0), answers(friend, 0, 1)]);
+    await friend.phase("reveal", 0);
+    expect(friend.view).not.toHaveProperty("top");
+    starter.say({ t: "leaderboard", every: 1 }); // too late: the game began
+    await friend.phase("ready", 1);
+    await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
+    await friend.phase("podium");
+    expect(friend.view!.top).toHaveLength(2);
   });
 
   test("nobody waits for a player who left for good, in the lobby or in the middle of a question", async () => {

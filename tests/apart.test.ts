@@ -184,12 +184,30 @@ describe.each(["friends", "online"] as const)("a game %s", (way) => {
       answers(game, { ana: [true, 1000], dan: [true, 3000] });
       until(game, "reveal", index);
       const closed = game.view("player", 0, here, "dan");
-      expect(closed.top!.map((p) => p.name)).toEqual(["ana", "dan"]);
+      expect(closed.top?.map((p) => p.name)).toEqual(index ? undefined : ["ana", "dan"]); // in the middle of the game; at its end, the podium has them
+      expect(closed.me).toMatchObject({ rank: 2, result: { behind: { name: "ana" } } }); // each always sees their own place
       expect(closed.movesAt).toBeGreaterThan(0);
-      game.tick(game.due!); // the scores were with the answer: no board of its own
+      game.tick(game.due!); // the leaderboard was with the answer: no board of its own
       expect(game.state.phase).toBe(index ? "podium" : "ready");
     }
     expect(game.view("player", 0, here, "dan").me).toMatchObject({ rank: 2, hits: 2 });
+  });
+
+  test("shows the leaderboard on the phones only as often as was set", () => {
+    for (const [every, after] of [[undefined, [3]], [2, [2, 4]], [0, []]] as const) {
+      const game = make(way, Array.from({ length: 6 }, (_, i) => ask(`Question ${i}`)));
+      const here = join(game, ["ana", "dan"]);
+      game.setLeaderboard(every);
+      game.next("lobby", -1, 1000);
+      const shown: number[] = [];
+      for (let index = 0; index < 6; index++) {
+        until(game, "reveal", index);
+        if (game.view("player", 0, here, "ana").top) shown.push(index + 1);
+      }
+      expect(shown).toEqual([...after]);
+      until(game, "podium");
+      expect(game.view("player", 0, here, "ana").top).toHaveLength(2);
+    }
   });
 
   test("ends when everyone has been away for a while, and not before", () => {
