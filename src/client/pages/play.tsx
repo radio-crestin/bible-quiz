@@ -170,7 +170,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== 0 && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {slide?.points !== 0 && (me.score > 0 || result.behind) && <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
     </main>
   );
 }
@@ -180,13 +180,13 @@ function Final({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   const was = useRef(waiting);
   useEffect(() => {
     if (!waiting) played();
-    if (was.current && !waiting) me.rank <= 3 ? play.win() : play.right();
+    if (was.current && !waiting) me.score > 0 && me.rank <= 3 ? play.win() : play.right();
     was.current = waiting;
   }, [waiting]);
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
   return (
     <main class="play-mid">
-      <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>
+      {me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
       <h1>{t.wellPlayed}</h1>
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>

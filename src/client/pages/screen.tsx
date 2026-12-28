@@ -239,7 +239,7 @@ function Board({ view }: { view: View }) {
 
 function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
   const score = useCount(moved ? p.score : p.score - p.gained, p.score - p.gained, 800);
-  const place = !moved ? row + 1 : p.score ? p.rank : 0; // the same points share a place; without any, there is none yet
+  const place = !moved ? row + 1 : p.score > 0 ? p.rank : 0; // the same points share a place; without any there is none
   return (
     <li style={{ "--row": row }} class={place === 1 ? "first" : ""}>
       <span class="place">{place || "–"}</span><Avatar id={p.id} /><strong>{p.name}</strong>
@@ -251,7 +251,7 @@ function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
 const STEPS = [5200, 2600, 900]; // when the first, second and third places appear
 
 function Podium({ view }: { view: View }) {
-  const top = view.top!;
+  const top = view.top!.filter((p) => p.score > 0); // without points there is no place
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -266,7 +266,7 @@ function Podium({ view }: { view: View }) {
   }, []);
   return (
     <div class="scene podium">
-      <h1>{t.winners}</h1>
+      <h1>{top.length ? t.winners : t.thanks}</h1>
       <div class="stands">
         {[1, 0, 2].map((i) => {
           const p = top[i];
