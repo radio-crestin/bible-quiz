@@ -21,13 +21,12 @@ h1 { font-size: clamp(2.25rem, 7vw, 3.75rem); font-weight: 600; line-height: 1.0
 
 ul { list-style: none; padding: 0; margin-top: clamp(36px, 7vh, 64px); display: grid; gap: 12px; }
 a {
-  height: 100%; display: grid; grid-template: "icon name" auto "icon text" auto "icon go" 1fr / 44px 1fr; column-gap: 16px;
+  height: 100%; display: grid; grid-template: "icon name" auto "icon text" auto "icon go" 1fr / 56px 1fr; column-gap: 16px;
   padding: 20px; color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: 14px;
   background: linear-gradient(#ffffff0a, #ffffff04); transition: border-color .15s, background-color .15s;
 }
 a:hover { border-color: #ffffff2e; background-color: #ffffff08; }
-.icon { grid-area: icon; width: 44px; height: 44px; border-radius: 10px; }
-svg.icon { background: #ffffff0d; box-shadow: inset 0 0 0 1px var(--line); fill: none; stroke: #d5d8df; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icon { grid-area: icon; width: 56px; height: 56px; }
 h2 { grid-area: name; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; letter-spacing: -.012em; }
 a p { grid-area: text; margin-top: 4px; color: var(--soft); text-wrap: pretty; }
 .go { grid-area: go; align-self: end; margin-top: 14px; font-size: 14px; font-weight: 500; color: #d5d8df; }
@@ -37,6 +36,7 @@ a:hover .go::after { transform: translateX(3px); }
 @media (min-width: 720px) {
   ul { grid-template-columns: 1fr 1fr; gap: 16px; }
   a { grid-template: "icon" auto "name" auto "text" auto "go" 1fr / 1fr; padding: 24px; }
+  .icon { width: 64px; height: 64px; }
   h2 { margin-top: 20px; }
   .go { margin-top: 20px; }
 }

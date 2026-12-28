@@ -11,4 +11,4 @@ bun home/deploy.ts --remove   # the way back: the address opens the API's docume
 
 **A limit:** Cloudflare's routes don't match a query, so `versete-biblice.ro/?fbclid=…` (a link opened from Facebook) still opens the API's documentation.
 
-`home/inter.woff2` is [Inter](https://rsms.me/inter/) 4.1 (SIL Open Font License), cut down to Latin and Romanian letters. `home/concurs.svg` is the quiz's own icon.
+`home/inter.woff2` is [Inter](https://rsms.me/inter/) 4.1 (SIL Open Font License), cut down to Latin and Romanian letters. `home/concurs.svg` is the quiz's own icon; the other three are drawn to match it.
