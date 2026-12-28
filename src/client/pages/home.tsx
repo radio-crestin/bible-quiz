@@ -70,6 +70,8 @@ function MyGames() {
       }
     })).then((found) => setGames(found.flat()));
   }, []);
+  // Whoever went back out of a game comes to where they were on this page: the way back in must be in sight.
+  useEffect(() => void (games.length && scrollTo(0, 0)), [games]);
   return (
     <>
       {games.map(({ as, code, friends, title }) => (
