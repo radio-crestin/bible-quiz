@@ -50,6 +50,7 @@ export interface State extends Played {
   since: number;
   shown: number; // the last slide whose right answer everyone saw, -1 for none
   held: boolean; // a game that moves by itself waits, until the host lets it go on, or whoever paused it to read
+  heldAt?: number; // since when a host holds it
   movesAt: number; // when it moves on by itself, or 0
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
@@ -517,17 +518,26 @@ export class Game {
     if (!this.led) return this.setHeld(!on, now);
     const { phase, opensAt } = this.state, slide = this.slide;
     const between = phase === "lobby" || phase === "podium";
+    const { held, heldAt = 0, since } = this.state;
+    const wasRead = on && held && heldAt >= since && this.reads; // paused at this very step, and not on the way from an earlier one
     if (on || between) this.state.auto = on;
     this.state.held = !on && !between;
+    if (!held && this.state.held) this.state.heldAt = now;
     // A question already on the screen waits as well, and then has its whole moment again.
     if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
     this.time(now);
+    if (wasRead) this.state.movesAt = now;
+  }
+
+  /** What is on now is there to be read: whoever paused it goes on at once when they are done. */
+  private get reads(): boolean {
+    return ["reveal", "board", "info"].includes(this.state.phase);
   }
 
   /** With no host, a pause to read what is on now: the answer, the leaderboard or a slide. When it ends the game goes on at once, as they have read it; the phones only show the leaderboard first, where it is time for it. Online nobody stops the others. */
   private setHeld(held: boolean, now: number) {
     const { phase, way } = this.state;
-    if (way === "online" || held === this.state.held || !(phase === "reveal" || phase === "board" || phase === "info")) return;
+    if (way === "online" || held === this.state.held || !this.reads) return;
     this.state.held = held;
     this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards ? BOARD_AFTER_MS : 0);
   }

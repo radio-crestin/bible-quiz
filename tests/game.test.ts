@@ -224,6 +224,7 @@ test("a quiz from before explanations is taken as it is, and one that is too lon
   const quiz = (explanation?: unknown) => quizSchema.safeParse({ title: "Q", slides: [{ ...ask(), ...(explanation !== undefined && { explanation }) }] });
   expect(quiz().data!.slides[0]).toEqual(ask());
   expect(quiz("De ce").data!.slides[0]).toMatchObject({ explanation: { ro: "De ce", en: "" } });
+  for (const none of ["", " ", { ro: " ", en: "" }]) expect(JSON.stringify(quiz(none).data!.slides[0])).toBe(JSON.stringify(quiz().data!.slides[0])); // no words are no explanation
   expect([quiz(t("x".repeat(400))).success, quiz(t("x".repeat(401))).success]).toEqual([true, false]);
 });
 
@@ -408,7 +409,7 @@ describe("a game that moves by itself", () => {
     expect(game.state.phase).toBe("board");
   });
 
-  test("a pause holds it where it is, and going on gives that step its whole time again", () => {
+  test("a pause holds it where it is, to read, and one press goes on at once; a pause from an earlier step gives this one its whole time", () => {
     const game = start(undefined, undefined, true);
     const at = opened(game);
     game.close(at + 1000);
@@ -416,7 +417,16 @@ describe("a game that moves by itself", () => {
     expect(game.view("host", at + 7000, all)).toMatchObject({ auto: false, movesAt: 0 });
     expect(run(game, at + 7000, at + 900_000)).toEqual([]);
     game.setAuto(true, at + 900_000);
-    expect(run(game, at + 900_000, at + 907_000)).toEqual(["board 0 after 7.0"]);
+    expect(game.due).toBe(at + 900_000);
+    expect(run(game, at + 900_000, at + 900_050)).toHaveLength(1);
+    expect(game.state.phase).toBe("board");
+    game.setAuto(false, at + 901_000);
+    game.next("board", 0, at + 902_000); // the host leads on, held all the while
+    game.next("ready", 1, at + 903_000);
+    game.close(at + 910_000);
+    expect(game.due).toBeNull();
+    game.setAuto(true, at + 911_000);
+    expect(game.due).toBe(at + 918_000);
     // Paused at the podium's door, the next game with these people moves again.
     game.setAuto(false, at + 908_000);
     game.finish(at + 909_000);

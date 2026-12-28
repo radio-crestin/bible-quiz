@@ -174,7 +174,7 @@ export class Reports {
             return s;
           }
           changed = true;
-          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference, explanation: now.explanation && filled(now.explanation) ? now.explanation : undefined };
+          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference, explanation: now.explanation };
         });
         if (!changed) return [];
         const write = this.db
