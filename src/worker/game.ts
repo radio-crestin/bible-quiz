@@ -15,7 +15,8 @@ const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each 
 const BOARD_MS = 6000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
-export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: 100, online: 50, alone: 1 };
+export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
+export const NAMES = 40; // of the players in a lobby, as many as a phone is told
 const ENOUGH = 2; // online: with so many people a game is worth playing
 export const GATHER_MS = 30_000; // how long its lobby then waits for more
 export const ALONE_MS = 50_000; // and with fewer, how long until robots come
@@ -87,9 +88,24 @@ export class Game {
     return new Game({ ...quiz, code, way, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0, shown: -1 });
   }
 
-  /** Nobody has a big screen: every phone shows it all, and the game moves by itself. */
-  get apart(): boolean {
-    return this.state.way !== "hall";
+  /** How many big screens show this game, as the room says: an extra, which may come and go. */
+  screens = 0;
+
+  /** Whoever opened the game just hosts it, at their own pace if they like. Every other game moves by itself. */
+  get led(): boolean {
+    return this.state.way === "hall";
+  }
+
+  /** The leaderboard has a moment of its own, for the host to speak or on a big screen. Else the phones show it with the answer. */
+  private get boards(): boolean {
+    return this.led || this.screens > 0;
+  }
+
+  /** Before the start: whoever opened the game just hosts it, or plays too. */
+  setLed(led: boolean): boolean {
+    if (!this.gathering || this.alone) return false;
+    this.state.way = led ? "hall" : "friends";
+    return true;
   }
 
   /** One person's own game: nothing hurries them but a question's clock, and it waits for them when they go away. */
@@ -169,7 +185,7 @@ export class Game {
   move(id: string, team: number | null): boolean {
     const { phase } = this.state;
     const player = this.players.get(id);
-    return Boolean(player && phase !== "podium" && (!this.apart || phase === "lobby") && this.teams?.move(player, team));
+    return Boolean(player && phase !== "podium" && (this.led || phase === "lobby") && this.teams?.move(player, team));
   }
 
   /** What a player does about their own team: before the start alone. */
@@ -235,7 +251,7 @@ export class Game {
   /** Everyone went away from a game that moves by itself: nobody is left to play it for. */
   deserted(here: ReadonlySet<string>, now: number): boolean {
     const { phase } = this.state;
-    return this.apart && !this.alone && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
+    return !this.led && !this.alone && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
   }
 
   /** For the leaderboard: those who agreed to be on it and have something to show, best first. */
@@ -252,7 +268,7 @@ export class Game {
     const s = this.state;
     if (s.phase === "ready") this.open(now);
     else if (s.phase === "open") this.close(now);
-    else if (s.phase === "reveal" && this.ranks && !this.apart) this.go("board", now); // phones apart show it with the answer
+    else if (s.phase === "reveal" && this.ranks && this.boards) this.go("board", now);
     else if (s.phase === "podium") return false;
     else {
       if (s.phase === "lobby") this.teams?.settle();
@@ -347,25 +363,31 @@ export class Game {
     const view: View = {
       t: "view", role, code: s.code, way: s.way, title: s.title, phase: s.phase, index: s.index, total: s.slides.length, questions: s.slides.filter((x) => x.type === "question").length,
       opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
-      players: this.players.size, answered: this.answers.size,
+      players: this.players.size, answered: this.answers.size, screens: this.screens,
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
-    if (this.apart) {
+    if (role === "player") {
       view.movesAt = s.movesAt;
+      view.boardNext = s.phase === "reveal" && this.ranks && this.boards;
       if (s.way === "online") view.quizId = s.quizId; // a friend's quiz may be theirs alone
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
       if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
       if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
-      if (me && inLobby) view.names = shownTo.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
-    }
-    if (role !== "player") {
+      if (me && inLobby) {
+        const named = shownTo.filter((p) => !p.hidden);
+        const told = leads ? named : named.slice(0, NAMES);
+        view.names = told.map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
+        view.moreNames = named.length - told.length;
+      }
+    } else {
       if (s.phase === "lobby" || role === "host")
         view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
     }
-    const ranked = this.apart ? (me && ((s.phase === "reveal" && this.ranks) || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : s.phase === "board" && role !== "player" ? 5 : 0;
+    const board = s.phase === "board" || (s.phase === "reveal" && this.ranks && !this.boards);
+    const ranked = role === "player" ? (me && (board || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : board ? 5 : 0;
     if (ranked) {
       // Whoever came in after the last question waits for the next game: they are not among this one's winners.
       const order = this.order().filter((p) => !p.hidden);
@@ -377,8 +399,8 @@ export class Game {
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
-    // Who is in which team is told while they gather, with the leaderboard (on phones apart that comes with the answer), and at the end.
-    const named = s.phase === "lobby" || s.phase === "board" || s.phase === "podium" || (s.phase === "reveal" && this.apart && this.ranks);
+    // Who is in which team is told while they gather, with the leaderboard, and at the end.
+    const named = s.phase === "lobby" || board || s.phase === "podium";
     if (this.teams) {
       view.teamLimit = s.teams!.own?.limit;
       const all = this.teams.standings(this.order(), named);
@@ -429,7 +451,7 @@ export class Game {
     const host = role === "host";
     const right = correct(slide);
     const view: SlideView = {
-      type: "question", text: slide.showText || host || this.apart ? slide.text : null,
+      type: "question", text: slide.showText || host || !this.led ? slide.text : null,
       seconds: slide.seconds, points: slide.points, many: right.length > 1,
     };
     if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
@@ -455,7 +477,7 @@ export class Game {
     this.state.index = index;
     this.state.closesAt = 0;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || this.apart) ? now + READY_MS : 0;
+    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + READY_MS : 0;
     this.go(slide.type === "info" ? "info" : "ready", now);
   }
 
@@ -490,7 +512,7 @@ export class Game {
   }
 
   private get moves() {
-    return this.apart || (this.state.auto && !this.state.held);
+    return !this.led || (this.state.auto && !this.state.held);
   }
 
   private time(now: number) {

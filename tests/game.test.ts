@@ -341,13 +341,13 @@ describe("a game that moves by itself", () => {
     expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
   });
 
-  test("tells the host when it goes on; going on sooner takes that step alone", () => {
+  test("tells everyone when it goes on; going on sooner takes that step alone", () => {
     const game = start(undefined, undefined, true);
     const at = opened(game);
     game.close(at + 1000);
     const view = game.view("host", at + 1000, all);
     expect(view).toMatchObject({ auto: true, movesAt: at + 8000 });
-    expect(game.view("player", at + 1000, all, "Ana")).not.toHaveProperty("movesAt");
+    expect(game.view("player", at + 1000, all, "Ana").movesAt).toBe(at + 8000); // a phone counts down, too: there may be no big screen
     expect(game.next("reveal", 0, at + 7990)).toBe(true); // the host's press and the clock, at almost the same time
     expect(game.next("reveal", 0, at + 7995)).toBe(false);
     expect(game.tick(at + 8001)).toBe(false);

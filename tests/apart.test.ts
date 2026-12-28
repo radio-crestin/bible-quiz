@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { sameChoice } from "../src/shared/score";
-import { ALONE_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, type Player, READY_MS } from "../src/worker/game";
+import { ALONE_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
 import { robotAnswer, someRobots } from "../src/worker/robots";
 
-/** Games with no big screen: with friends, and online. */
+/** Games that move by themselves: with friends, online and alone. */
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (text: string, showText = true): Slide => ({
   type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
@@ -354,5 +354,64 @@ describe("alone", () => {
     game.finish(4e12);
     game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: false });
     expect([game.state.phase, game.state.title.en]).toEqual(["info", "Other"]);
+  });
+});
+
+describe("a big screen is an extra", () => {
+  const quiz = (n: number) => Array.from({ length: n }, (_, i) => ask(`Q${i + 1}`));
+  /** A game of the first two ways, played to its end: what each phase told a phone and a screen. */
+  const played = (way: "hall" | "friends", screens: number) => {
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(4), auto: true, leaderboardEvery: 2 }, 0, way);
+    const here = join(game, ["ana", "dan"]);
+    game.screens = screens;
+    game.next("lobby", -1, 0);
+    const seen: { phase: string; index: number; phone: ReturnType<Game["view"]>; screen: ReturnType<Game["view"]> }[] = [];
+    for (let steps = 0; steps < 60; steps++) {
+      const { phase, index } = game.state;
+      if (phase === "open") answers(game, { ana: [true, 1000], dan: [index > 1, 3000] });
+      seen.push({ phase, index, phone: game.view("player", 0, here, "ana"), screen: game.view("screen", 0, here) });
+      if (phase === "podium") break;
+      game.tick(game.due!);
+    }
+    return seen;
+  };
+
+  test("the phones show every leaderboard and the podium, with or without one, whoever leads", () => {
+    for (const way of ["hall", "friends"] as const) for (const screens of [0, 1]) {
+      const seen = played(way, screens), what = `${way}, ${screens} screens`;
+      const boards = seen.filter((s) => s.phase !== "podium" && s.phone.top);
+      expect([what, ...boards.map((s) => s.index)]).toEqual([what, 1]); // after 2 of the 4 questions, and the end is the podium
+      expect([what, boards[0]!.phase]).toEqual([what, way === "friends" && !screens ? "reveal" : "board"]); // with a host or a screen it has a moment of its own
+      expect(boards[0]!.phone.top!.map((p) => p.name)).toEqual(["ana", "dan"]);
+      if (screens) expect(boards[0]!.screen.top!.map((p) => p.name)).toEqual(["ana", "dan"]);
+      expect(seen.at(-1)!.phone.top!.map((p) => p.name)).toEqual(["ana", "dan"]);
+      expect(seen.every((s) => s.phone.screens === screens)).toBe(true);
+      for (const { phase, phone, screen } of seen) if (phase === "ready" || phase === "open") for (const v of [phone, screen]) expect(JSON.stringify(v)).not.toMatch(/"correct"|"counts"|"reference"/);
+      expect(seen.filter((s) => s.phase === "reveal").map((s) => s.phone.boardNext)).toEqual([false, boards[0]!.phase === "board", false, false]);
+    }
+  });
+
+  test("whoever opened the game plays too or just hosts it, and may change that until the start alone", () => {
+    const game = make("friends");
+    join(game, ["ana"]);
+    expect([game.setLed(true), game.led, game.setLed(false), game.led]).toEqual([true, true, true, false]);
+    game.setLed(true);
+    game.next("lobby", -1, 0);
+    expect([game.setLed(false), game.led]).toEqual([false, true]);
+    game.finish(1000);
+    expect(game.setLed(false)).toBe(false);
+    game.again(2000);
+    expect(game.setLed(false)).toBe(true);
+    expect(make("online").setLed(true)).toBe(false);
+    expect(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(1), auto: false }, 0, "alone").setLed(true)).toBe(false);
+  });
+
+  test("among hundreds a phone is told of some names and how many there are; whoever opened the game of all", () => {
+    const game = make("friends");
+    const here = join(game, Array.from({ length: 300 }, (_, i) => `p${i}`));
+    const phone = game.view("player", 0, here, "p299");
+    expect([phone.names!.length, phone.moreNames]).toEqual([NAMES, 300 - NAMES]);
+    expect(game.view("player", 0, here, "p0", true).names).toHaveLength(300);
+    expect(game.join("late", "late", "s", here, 0)).toMatchObject({ name: "late" });
   });
 });

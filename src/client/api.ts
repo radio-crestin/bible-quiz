@@ -81,10 +81,17 @@ export async function changeGame(code: string, quizId: string) {
   keepPass(code, "host", { ...pass, quizId });
 }
 
-/** Opens a new room and takes this browser to its controls; with friends or alone, to a place in the game. */
-export async function startGame(quizId: string, { replace = false, friends = false, alone = false } = {}) {
-  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends, alone });
-  const plays = friends || alone;
+/** Whoever opened a game goes to their place in it, or to its controls. */
+export function takePlace(code: string, plays: boolean) {
+  const pass = passOf(code, "host");
+  if (pass) keepPass(code, "host", { ...pass, plays });
+  go(plays ? `/${code}` : `/host/${code}`, { replace: true });
+}
+
+/** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
+export async function startGame(quizId: string, { replace = false, hosts = false, alone = false } = {}) {
+  const plays = !hosts;
+  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId, friends: plays && !alone, alone });
   keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
   go(plays ? `/${code}` : `/host/${code}`, { replace });
 }

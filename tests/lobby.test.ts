@@ -414,3 +414,67 @@ test("in a crowd that makes its teams, whoever chooses is told at once, and the 
     expect(teams.find((team: { n: number }) => team.n === me.team)).toMatchObject({ size: 4 });
   }
 });
+
+test("whoever opened a game goes from playing to hosting and back; nobody else can, and their own pages tell no answer early", async () => {
+  const room = one(rooms, "led"), token = "the-one-who-opened-it";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends");
+  const opens = async (hello: object) => {
+    const phone = line(room, { role: null, id: null, host: false });
+    await says(room, phone, { t: "hello", role: "player", ...hello } as ToServer);
+    return phone;
+  };
+  const comesIn = async (name: string, hello = {}) => {
+    const phone = line(room, { role: "player", id: null, host: false, names: { man: name, woman: "Lydia12" }, ...hello });
+    await says(room, phone, { t: "join", name });
+    return phone;
+  };
+  const now = (phone: Phone) => phone.views.at(-1)!;
+  const dan = await comesIn("Dan");
+  const opener = await opens({ host: token });
+  await says(room, dan, { t: "lead", plays: false });
+  expect(now(dan).way).toBe("friends");
+
+  // Before they took a name: they just host it, from the host's page.
+  await says(room, opener, { t: "lead", plays: false });
+  expect(now(opener).way).toBe("hall");
+  const host = await opens({ role: "host", token });
+  expect(now(host)).toMatchObject({ way: "hall", next: "start", screens: 0, players: 1 });
+  expect(now(dan).me!.leads).toBe(false);
+
+  // And back. The host's page is told no more than a big screen.
+  await says(room, host, { t: "lead", plays: true });
+  expect(now(host)).toMatchObject({ way: "friends", role: "screen" });
+  const ana = await comesIn("Ana", { host: true });
+  expect(now(ana).me!.leads).toBe(true);
+
+  // Big screens: the opener's own can start the game, one from the link cannot, and neither can press further.
+  const [own, linked] = [await opens({ role: "screen", token }), await opens({ role: "screen" })];
+  expect([now(own).next, now(linked).next, now(ana).screens]).toEqual(["start", null, 2]);
+  await says(room, linked, { t: "next", phase: "lobby", index: -1 });
+  expect(now(ana).phase).toBe("lobby");
+  await says(room, own, { t: "next", phase: "lobby", index: -1 });
+  expect([ana, dan, own, linked, host].map((p) => [now(p).phase, now(p).next])).toEqual([["ready", null], ["ready", null], ["ready", null], ["ready", null], ["ready", null]]);
+  await says(room, host, { t: "lead", plays: false }); // too late
+  expect(now(host).way).toBe("friends");
+  await pass(room, READY_MS + 1000);
+  for (const p of [ana, dan, own, linked, host]) expect(JSON.stringify(p.views)).not.toMatch(/"correct"|"reference"/);
+  await says(room, own, { t: "next", phase: "open", index: 0 });
+  expect(now(own).phase).toBe("open");
+
+  // The screens go away in the middle of the game, and it goes on without them.
+  for (const screen of [own, linked, host]) await drops(room, screen);
+  for (const p of [ana, dan]) await says(room, p, { t: "answer", index: 0, choice: [0] });
+  expect(now(ana)).toMatchObject({ phase: "reveal", screens: 0, boardNext: false });
+  await pass(room, 60_000);
+  expect(now(ana)).toMatchObject({ phase: "podium", me: { hits: 1 } });
+});
+
+test("no big screen shows a game online or alone: it would show who did not agree to be shown", async () => {
+  const online = await comes("Noah"), alone = one(rooms, "mine"), token = "the-one-who-opened-it";
+  await awake(GameRoom, alone).create("123456", quiz, secretHash(token), "", "alone");
+  for (const [room, key] of [[online, undefined], [alone, undefined], [alone, token]] as const) for (const role of ["screen", "host"] as const) {
+    const wall = line(room, { role: null, id: null, host: false });
+    await says(room, wall, { t: "hello", role, token: key });
+    expect(wall.views).toEqual([]);
+  }
+});

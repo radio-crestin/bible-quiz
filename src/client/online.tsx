@@ -60,10 +60,9 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
   return (
     <section class="ways" aria-label={t.howToPlay}>
       <h3>{t.howToPlay}</h3>
-      {way("emerald", "screen", t.wayHall, t.wayHallHint, () => startGame(quiz.id))}
-      {way("sapphire", "phone", t.wayFriends, t.wayFriendsHint, () => startGame(quiz.id, { friends: true }))}
-      {way("ruby", "person", t.wayAlone, t.wayAloneHint, () => startGame(quiz.id, { alone: true }))}
+      {way("sapphire", "phone", t.wayFriends, t.wayFriendsHint, () => startGame(quiz.id))}
       {quiz.public && way("amber", "globe", t.wayOnline, t.wayOnlineHint, () => playOnline(quiz.id), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
+      {way("ruby", "person", t.wayAlone, t.wayAloneHint, () => startGame(quiz.id, { alone: true }))}
       {failed && <p class="error" role="alert">{failed}</p>}
       {quiz.public && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
     </section>
@@ -94,12 +93,12 @@ export function WaitingNow({ title, except }: { title: string; except?: string }
 
 /** For everyone who waits: how to call others into this game. `onSend`: somebody was called. */
 export const Invite = ({ code, look = "btn small quiet", onSend }: { code: string; look?: string; onSend?: (sent: boolean) => void }) => (
-  <div class="invites"><WhatsApp code={code} onSend={onSend} /><SendLink url={joinAddress(code)} look={look} onSend={onSend} /></div>
+  <div class="invites"><WhatsApp url={joinAddress(code)} onSend={onSend} /><SendLink url={joinAddress(code)} look={look} onSend={onSend} /></div>
 );
 
 /** Opens WhatsApp, the app or its page on a computer, with a message ready to send. WhatsApp is not told where that came from. */
-export const WhatsApp = ({ code, onSend }: { code: string; onSend?: (sent: boolean) => void }) => (
-  <a class="btn small quiet" href={`https://wa.me/?text=${encodeURIComponent(`${t.shareWords} ${joinAddress(code)}`)}`} target="_blank" rel="noopener noreferrer" aria-label={t.whatsApp} title={t.whatsApp} onClick={() => onSend?.(true)}>
+export const WhatsApp = ({ url, onSend }: { url: string; onSend?: (sent: boolean) => void }) => (
+  <a class="btn small quiet" href={`https://wa.me/?text=${encodeURIComponent(`${t.shareWords} ${url}`)}`} target="_blank" rel="noopener noreferrer" aria-label={t.whatsApp} title={t.whatsApp} onClick={() => onSend?.(true)}>
     <svg class="icon whatsapp" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={WHATSAPP} /></svg>WhatsApp
   </a>
 );

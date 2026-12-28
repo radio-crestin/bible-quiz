@@ -131,7 +131,7 @@ export function useLive(code: string, role: Role): Live {
       const ws = socket.current;
       socket.current = null;
       // Whoever goes away from a lobby on their phone has left it: nobody waits for them.
-      if (ws?.readyState === WebSocket.OPEN && seen?.me && seen.way !== "hall" && seen.phase === "lobby") {
+      if (ws?.readyState === WebSocket.OPEN && seen?.me && seen.phase === "lobby") {
         ws.send(JSON.stringify({ t: "leave" } satisfies ToServer));
         dropPass(code, as);
       }
