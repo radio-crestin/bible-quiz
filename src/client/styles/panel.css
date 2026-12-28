@@ -4,6 +4,7 @@
 .quiz-open { display: flex; align-items: center; gap: 14px; flex: 1 1 280px; min-width: 0; border-radius: 8px; text-decoration: none; } .quiz-open .window { width: 84px; height: 62px; flex: none; } .quiz-open strong { display: block; font-size: 1.15rem; font-weight: 800; line-height: 1.18; } .quiz-open:hover strong { text-decoration: underline; text-underline-offset: 3px; } .quiz-open small { color: var(--soft); } .quiz-list .row { gap: 8px; }
 .empty { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 38px 22px; }
 .claude { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; } .claude summary { display: flex; align-items: center; gap: .5em; font-weight: 800; cursor: pointer; list-style: none; border-radius: 6px; } .claude summary .icon { color: var(--v6); } .claude p { margin-top: 10px; }
+@media (max-width: 620px) { .sign-out { width: 100%; } } /* the first thing under the name */
 .my-account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; } .my-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .my-account .row { padding-top: 14px; border-top: 2px solid var(--line); }
 
 /* Making a quiz: the slides on the left, the stage in the middle as the players will see it, its settings on the right. */

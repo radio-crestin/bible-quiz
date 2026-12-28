@@ -65,7 +65,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
         <p class="error" role="alert">{failed}</p>
         {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
         <button type="submit" class="btn big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
-        <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>
+        <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
         <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
       </form>
     </Page>
@@ -79,7 +79,7 @@ export function Account() {
   if (who === undefined) return <Page title={t.myAccount}><Loading /></Page>;
   if (!who) return <Login stay />;
   return (
-    <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
+    <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn sign-out" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
       {failed && <p class="error" role="alert">{failed}</p>}
       <MyAccount key={who.id} who={who} />
     </Page>
