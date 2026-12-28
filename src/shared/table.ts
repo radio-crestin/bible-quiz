@@ -68,7 +68,11 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     if (s.type === "info") return field === "body" ? s.body[l] : field === "type" ? "text" : "";
     switch (field) {
       case "option": return s.options[n - 1]?.text[l] ?? "";
-      case "correct": return s.options.flatMap((o, i) => (o.correct ? [i + 1] : [])).join(", ");
+      case "correct": {
+        // By number; by letter where an option itself says a number, so that nobody takes one for the other.
+        const numbers = s.options.some((o) => LANGS.some((l) => /^\s*[1-9]\s*$/.test(o.text[l])));
+        return s.options.flatMap((o, i) => (o.correct ? [numbers ? "ABCD"[i]! : i + 1] : [])).join(", ");
+      }
       case "seconds": return s.seconds;
       case "points": return s.points;
       case "reference": return s.reference[l];

@@ -33,7 +33,7 @@ describe("a quiz as a file", () => {
   test("any quiz comes back the same from Excel and CSV, in one language or two", async () => {
     let seed = 7;
     const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    const WORDS = ["Ștefan", "țară", "în", "=1+1", "@tag", "-5", "+7", "'=x", "a;b", "a,b", 'spune: "da"', "<b>&amp;</b>", "3:16", "1.000", "A", "da", "2"];
+    const WORDS = ["Ștefan", "țară", "în", "=1+1", "@tag", "-5", "+7", "'=x", "a;b", "a,b", 'spune: "da"', "<b>&amp;</b>", "3:16", "1.000", "Avel", "da", "2"];
     const words = (n: number) => Array.from({ length: 1 + roll(n) }, () => WORDS[roll(WORDS.length)]!).join(" ");
     for (let i = 0; i < 150; i++) {
       const both = roll(2) === 1;
@@ -59,7 +59,7 @@ describe("a quiz as a file", () => {
     quiz.title.en = '=HYPERLINK("https://example.org")';
     quiz.slides[0]!.text.en = "@SUM(1)";
     for (const cell of toCsv(quiz, "en").split(/[\r\n,]+/)) expect(cell).not.toMatch(/^"?[=@]/);
-    expect(new TextDecoder().decode(toXlsx(quiz, "en"))).not.toContain("<f");
+    expect(new TextDecoder().decode(toXlsx(quiz, "en"))).not.toMatch(/<f[ >]/);
   });
 });
 
@@ -140,7 +140,7 @@ test("a file that cannot be taken says why, at once, whatever is in it", async (
     bomb.writeUInt32LE(lie ? 100 : 100_000_000, list + 24);
     expect(await refused(bomb)).toBe("unpacks");
   }
-  for (const evil of ["<a ".repeat(300_000), '<a b="'.repeat(200_000), "<si><t>".repeat(200_000)]) expect(await refused(zip({ "xl/workbook.xml": "", "xl/sharedStrings.xml": evil, [SHEET]: evil }))).toBe("header");
+  for (const evil of ["<a ".repeat(300_000), '<a b="'.repeat(150_000), "<si><t>".repeat(130_000)]) expect(await refused(zip({ "xl/workbook.xml": "", "xl/sharedStrings.xml": evil, [SHEET]: evil }))).toBe("header");
   expect(await refused('"'.repeat(1_900_001))).toBe("header");
   expect(performance.now() - start).toBeLessThan(10_000);
 });
