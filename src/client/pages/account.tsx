@@ -6,6 +6,7 @@ import { useAct } from "../online";
 import { Icon, Loading, Page } from "../ui";
 import { t } from "../words";
 import { MyAccount } from "./me";
+import { typed } from "./password";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
 export function Login({ stay = false }: { stay?: boolean }) {
@@ -60,10 +61,11 @@ export function Login({ stay = false }: { stay?: boolean }) {
             <p class="or"><span>{t.orEmail}</span></p>
           </>
         )}
-        <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus /></label>
+        <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus defaultValue={typed.value} onInput={(e) => typed.set(e.currentTarget.value)} /></label>
         <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
         <p class="error" role="alert">{failed}</p>
-        {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
+        {!isNew && site.mail && <a class="link forgot" href={`/forgot${asked ? `?${asked}` : ""}`}>{t.forgot}</a>}
+        {joins && !site.mail && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
         <button type="submit" class="btn big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
         <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
         <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>

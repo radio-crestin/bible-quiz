@@ -30,6 +30,8 @@ bun run deploy
 ```
 The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change. To move the site, write its old address in `MOVED_FROM` and the new one in `MOVED_TO`, then deploy with `--domain` and the new one: old links lead to the new address, and assistants that were connected at the old one go on there.
 
+**Forgotten passwords:** `TELNYX_API_KEY=… bun run deploy` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart); once is enough, the site keeps the key. They come from `MAIL_FROM` in `wrangler.jsonc`, on a domain that Telnyx has checked. Without the key, sign-in shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.dev.vars` it sends them.
+
 Then make your account on the site, and make it the owner's: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
 
 ## ChatGPT, Claude and other assistants
@@ -51,7 +53,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | | |
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards |
+| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |

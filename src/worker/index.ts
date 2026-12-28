@@ -10,9 +10,10 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
+import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
-import { everythingAbout, rename } from "./people";
+import { everythingAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import { type Mine, Results } from "./results";
@@ -74,13 +75,30 @@ app.use("/api/*", async (c, next) => {
 });
 app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
-/** What the pages say about the site itself: whether Google sign-in works here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
   return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+});
+/** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
+app.post("/api/forgot", async (c) => {
+  if (!hasMail(c.env)) throw new Refused("missing");
+  const { email, lang } = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }).parse(await body(c));
+  clock(c);
+  const known = await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now());
+  const mailIt = () => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request: new Request(c.req.url, { headers: { "accept-language": lang } }) });
+  // A second later, and the same wait without an account: work that begins at once, or a request that is kept open, changes the time of the answer by a little that can be measured.
+  c.executionCtx.waitUntil(scheduler.wait(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
+  return c.body(null, 204);
+});
+/** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
+app.post("/api/forgot/link", async (c) => {
+  const { token } = z.object({ token: z.string().max(100) }).parse(await body(c));
+  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
+  return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 /** `of` says whose account the page shows: another one may have signed in since it was drawn. */
@@ -255,14 +273,16 @@ app.post("/api/tools/:name", async (c) => {
 app.all("/mcp", (c) => {
   const origin = originOf(c);
   const { env } = c;
-  return requireMcpAuth(
+  const door: (request: Request) => Promise<Response> = requireMcpAuth(
     authFor(env, origin),
     async (request, claims) => {
+      if (!(await stillAllowed(env.DB, claims))) return door(new Request(request.url)); // as with no key at all: the assistant then asks to be let in again
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
       return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
     },
     { resource: `${origin}/mcp` },
-  )(c.req.raw);
+  );
+  return door(c.req.raw);
 });
 
 function mcpServer(quizzes: Quizzes, home: string) {
