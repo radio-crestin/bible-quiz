@@ -29,12 +29,12 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
-  const { choice, loud, effects } = useStore(music), off = useStore(muted);
+  const { choice, loud } = useStore(music), off = useStore(muted);
   useEffect(() => {
     if (link !== "live") return;
-    const settled = setTimeout(() => game.say({ t: "music", choice, loud, effects, off }), 250); // not each step of the slider
+    const settled = setTimeout(() => game.say({ t: "music", choice, loud, off }), 250); // not each step of the slider
     return () => clearTimeout(settled);
-  }, [link, choice, loud, effects, off]);
+  }, [link, choice, loud, off]);
   const quizId = passOf(code, "host")?.quizId;
   const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
   const [leaving, setLeaving] = useState(false);

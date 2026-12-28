@@ -82,7 +82,7 @@ export function Account() {
   return (
     <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
       {failed && <p class="error" role="alert">{failed}</p>}
-      <MyAccount who={who} open />
+      <MyAccount who={who} />
     </Page>
   );
 }
