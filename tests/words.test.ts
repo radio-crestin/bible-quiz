@@ -36,6 +36,15 @@ test("Romanian says Concurs Biblic and concurs, English says Bible Quiz and quiz
   expect((await read("public/offline.html")).match(/<body>[^]*?<script>/)![0]).not.toMatch(/quiz|concurs/i);
 });
 
+test("whoever has no account is offered a new one, in the words the site's owner chose", async () => {
+  const all = await pairs();
+  for (const [file, ro, en] of all) expect({ file, ro, en }).not.toMatchObject({ ro: expect.stringMatching(/nu am (un )?cont/i) });
+  const [, name] = /^ {2}(\w+): \["Creează un cont nou", "Create a new account"\]/m.exec(await read("src/client/words.ts")) ?? [];
+  const page = await read("src/client/pages/account.tsx");
+  expect(page).toContain(`title={isNew ? t.${name} : t.signIn}`);
+  expect(page).toContain(`{isNew ? t.haveAccount : t.${name}}</button>`);
+});
+
 test("each class means one thing: what only a screen reader says hides no field, and no plain name is styled in two files", async () => {
   const meaning = new Map<string, string>(); let hiding = "";
   for (const file of files("src/client/styles")) {

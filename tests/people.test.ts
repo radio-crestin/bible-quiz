@@ -49,6 +49,19 @@ describe.concurrent("an account", () => {
     for (const [method, path] of [["GET", "data"], ["POST", "name"]] as const) expect((await new Person().send(method, `/api/me/${path}`, method === "POST" ? { lang: "ro" } : undefined)).status).toBe(401);
   });
 
+  test("is signed out where its person asks for it, for good, and stays signed in elsewhere", async () => {
+    const email = at("iese");
+    const person = await Person.signedUp("iese", email);
+    const [elsewhere, copy] = [new Person(), new Person()];
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    for (const [name, value] of person["cookies"]) copy["cookies"].set(name, value); // what this browser kept until then opens nothing after
+    for (const p of [person, elsewhere, copy]) expect((await p.send("GET", "/api/me")).body).toMatchObject({ email });
+    expect((await person.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+    for (const p of [person, copy]) expect((await p.send("GET", "/api/me")).body).toBeNull();
+    expect((await person.send("GET", "/api/me/data")).status).toBe(401);
+    expect((await elsewhere.send("GET", "/api/me")).body).toMatchObject({ email });
+  });
+
   test("is deleted only with its password, and takes its quizzes and sign-ins with it", async () => {
     const email = at("pleaca");
     const person = await Person.signedUp("pleaca", email);
