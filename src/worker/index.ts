@@ -90,7 +90,8 @@ app.post("/api/forgot", async (c) => {
   clock(c);
   if (await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now())) {
     const request = new Request(c.req.url, { headers: { "accept-language": lang } });
-    c.executionCtx.waitUntil(authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request }).catch(console.error));
+    // A second later: work that begins at once slows down the answer itself, by a little that can be measured.
+    c.executionCtx.waitUntil(scheduler.wait(1000).then(() => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request })).catch(console.error));
   }
   return c.body(null, 204);
 });

@@ -33,7 +33,7 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const taken = await env.DB.prepare(
     `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM user WHERE email = ?2))
-     ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n WHERE n < ?3
+     ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n, asked = asked + 1 WHERE n < ?3
      RETURNING (SELECT count(*) FROM user WHERE email = ?2) AS known`,
   ).bind(day, email, A_DAY.all).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
