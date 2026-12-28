@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { Failed, type QuizCard, type Viewer, call, me, quizzes, signedOut, startGame, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { go } from "../route";
@@ -28,6 +28,12 @@ export function Panel() {
     void load();
     return onToolChange(load);
   }, [who?.id]);
+  useEffect(() => {
+    // From another window, someone else may have signed in meanwhile: this page then shows their quizzes, and not the last person's.
+    const look = () => call<Viewer | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, []);
   if (who === undefined) return <><TopBar account={false} /><Loading /></>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);
@@ -53,7 +59,7 @@ export function Panel() {
     await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
     await load();
   };
-  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (me.set(null), go("/")));
+  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/")));
   return (
     <div class="panel">
       <TopBar account={false} />

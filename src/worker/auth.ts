@@ -67,10 +67,12 @@ function create(env: Env, origin: string) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // Better Auth takes a fresh sign-in as enough. But who finds a laptop open should not delete an account that has a password.
-        if (ctx.path !== "/delete-user" || ctx.body?.password) return;
+        if (ctx.path !== "/delete-user") return;
         const session = await getSessionFromCtx(ctx);
-        if (session && (await passwordOf(env.DB, session.user.id))) throw new APIError("BAD_REQUEST", { code: "INVALID_PASSWORD" });
+        // The page says which account it shows: in another window, someone else may have signed in since.
+        if (session && ctx.query?.of && ctx.query.of !== session.user.id) throw new APIError("CONFLICT", { code: "OTHER_ACCOUNT" });
+        // Better Auth takes a fresh sign-in as enough. But who finds a laptop open should not delete an account that has a password.
+        if (session && !ctx.body?.password && (await passwordOf(env.DB, session.user.id))) throw new APIError("BAD_REQUEST", { code: "INVALID_PASSWORD" });
       }),
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },

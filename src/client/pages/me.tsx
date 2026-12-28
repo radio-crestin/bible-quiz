@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, type Viewer, call, me, wordsOf } from "../api";
+import { Failed, type Viewer, call, me, signedOut, wordsOf } from "../api";
 import { go } from "../route";
 import { Dialog, Icon } from "../ui";
 import { lang, t } from "../words";
@@ -39,7 +39,7 @@ export function MyAccount({ who }: { who: Viewer }) {
       <p class="mine">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => (setFailed(""), another(who).catch((e) => setFailed(wordsOf(e))))}><Icon name="dice" />{t.otherName}</button></p>
       {failed && <p class="error" role="alert">{failed}</p>}
       <div class="row">
-        <a class="btn small quiet" href="/api/me/data" download={t.myDataFile}><Icon name="download" />{t.myData}</a>
+        <a class="btn small quiet" href={`/api/me/data?of=${who.id}`} download={t.myDataFile}><Icon name="download" />{t.myData}</a>
         <button type="button" class="btn small quiet" onClick={() => setLeaving(true)}><Icon name="trash" />{t.deleteAccount}</button>
         <a class="link" href="/privacy">{t.privacy}</a>
       </div>
@@ -55,12 +55,12 @@ function DeleteAccount({ who, onClose }: { who: Viewer; onClose: () => void }) {
     setBusy(true);
     setFailed("");
     try {
-      await call("POST", "/api/auth/delete-user", Object.fromEntries(new FormData(form)));
-      me.set(null);
+      await call("POST", `/api/auth/delete-user?of=${who.id}`, Object.fromEntries(new FormData(form)));
+      signedOut();
       go("/", { replace: true });
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";
-      setFailed(fault === "INVALID_PASSWORD" ? t.badPassword : fault === "SESSION_EXPIRED" ? t.signInAgain : wordsOf(e));
+      setFailed(fault === "INVALID_PASSWORD" ? t.badPassword : fault === "SESSION_EXPIRED" ? t.signInAgain : fault === "OTHER_ACCOUNT" ? t.otherAccount : wordsOf(e));
       setBusy(false);
     }
   };

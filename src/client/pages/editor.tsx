@@ -37,7 +37,7 @@ export function Editor({ id }: { id: string }) {
         <a class="btn quiet" href="/panel">{t.panel}</a>
       </Notice>
     );
-  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} />;
+  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} replaced={setLoaded} />;
 }
 
 /** Everything typed is kept by itself, a moment later. */
@@ -104,7 +104,7 @@ function useSaved(first: QuizFull) {
   return { quiz, change, save, publish, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
 }
 
-function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
+function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void; replaced: (now: QuizFull) => void }) {
   const who = useStore(me)!;
   const { quiz, change, save, publish, state, why, clean, version } = useSaved(first);
   const nameless = !filled(first.quiz.title);
@@ -116,7 +116,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
   const [lg, setLg] = useState<Lang>(lang.value);
   const [isPublic, setPublic] = useState(first.public);
   const [files, setFiles] = useState<{ windows: FileWindows; bring: boolean } | null>(null);
-  const [showProblems, setShowProblems] = useState(location.search === "?check");
+  const [showProblems, setShowProblems] = useState(false);
   const [failed, setFailed] = useState("");
   const [gone, setGone] = useState<{ slide: Slide; at: number } | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
@@ -139,6 +139,12 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
     return () => clearTimeout(timer);
   }, [gone]);
   useHold(small && open, () => setOpen(false)); // the phone's own way back goes from a slide to the list
+  useEffect(() => {
+    // Sent here by Start, as something is missing. Said once the page itself stands, so that going back closes this first.
+    if (location.search !== "?check") return;
+    history.replaceState(history.state, "", location.pathname);
+    setShowProblems(true);
+  }, []);
   const seen = useRef(false);
   useEffect(() => {
     if (small && open) {
@@ -147,7 +153,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
     } else if (dragged === null) {
       const now = nav.current?.querySelector<HTMLElement>("[aria-current=true]");
       now?.scrollIntoView({ block: small ? "center" : "nearest" });
-      if (small && seen.current) now?.focus({ preventScroll: true });
+      if (small && seen.current && !nav.current!.contains(document.activeElement)) now?.focus({ preventScroll: true });
     }
     seen.current = true;
   }, [at, open, small]);
@@ -318,7 +324,7 @@ function Desk({ first, reload }: { first: QuizFull; reload: () => void }) {
 
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {files && (files.bring
-        ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); await quizzes.save(first.id, version(), quiz); reload(); }} />
+        ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
@@ -359,11 +365,20 @@ function Field({ of, lg, max, hint, label, lines, fresh, onChange }: { of: Text;
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const many = lines === "many";
   useEffect(() => void (fresh && field.current?.focus()), []);
+  const grow = () => {
+    const { style, offsetWidth } = field.current!;
+    if (!offsetWidth) return; // not on the screen yet
+    style.height = "auto";
+    style.height = `${field.current!.offsetHeight - field.current!.clientHeight + field.current!.scrollHeight}px`;
+  };
+  useEffect(() => void (!GROWS && lines && grow()), [of[lg]]);
   useEffect(() => {
     if (GROWS || !lines) return;
-    field.current!.style.height = "auto";
-    field.current!.style.height = `${field.current!.offsetHeight - field.current!.clientHeight + field.current!.scrollHeight}px`;
-  }, [of[lg]]);
+    let wide = 0;
+    const seen = new ResizeObserver(() => wide !== field.current!.offsetWidth && ((wide = field.current!.offsetWidth), grow()));
+    seen.observe(field.current!);
+    return () => seen.disconnect();
+  }, []);
   const props = {
     ref: field, value: of[lg], maxLength: max, lang: lg, "aria-label": label, placeholder: of[lg === "ro" ? "en" : "ro"] || hint, enterKeyHint: many ? "enter" as const : "next" as const,
     onInput: (e: { currentTarget: { value: string } }) => onChange({ ...of, [lg]: e.currentTarget.value.replace(/\s*\n\s*/g, many ? "\n" : " ") }),
@@ -422,11 +437,16 @@ const POINTS = [0, 500, USUAL_POINTS, 2000, 3000];
 function Points({ value, onChange }: { value: number; onChange: (points: number) => void }) {
   const [own, setOwn] = useState(!POINTS.includes(value));
   const [bad, setBad] = useState(false);
+  const before = useRef(value);
   const write = (text: string) => {
     const points = Number(text);
     const right = /^\d+$/.test(text) && points <= LIMITS.points;
     setBad(!right);
-    if (right) onChange(points);
+    onChange(right ? points : before.current); // on the way to 5001 there was a 500 that nobody meant
+  };
+  const leave = (field: HTMLInputElement) => {
+    if (bad) field.value = String(before.current);
+    setBad(false);
   };
   return (
     <div class="points">
@@ -434,7 +454,7 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
         {POINTS.map((p) => <option key={p} value={p}>{p ? `${num(p)}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
         <option value="own">{t.pointsOwn}</option>
       </select></label>
-      {own && <input type="number" inputMode="numeric" min={0} max={LIMITS.points} step={1} defaultValue={String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} autoFocus onInput={(e) => write(e.currentTarget.value)} />}
+      {own && <input type="number" inputMode="numeric" min={0} max={LIMITS.points} step={1} defaultValue={String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} autoFocus onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget)} />}
       {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}</small>}
     </div>
   );

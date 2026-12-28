@@ -42,6 +42,10 @@ describe.concurrent("a live game", () => {
     const [p1, p2, p3] = await Promise.all([1, 2, 3].map(() => Seat.player(code)));
     await screen.until((s) => s.view?.names?.length === 3);
     const everyone = [host, screen, p1!, p2!, p3!];
+    // A screen opened from its link shows the game, and is not told of a step that it cannot take. The host's own can take it.
+    const own = await Seat.open(code, { role: "screen", token });
+    await own.until((s) => s.view !== null);
+    expect([host, own, screen, p1!].map((s) => s.view!.next)).toEqual(["start", "start", null, null]);
 
     host.next();
     await Promise.all(everyone.map((s) => s.phase("open", 0)));

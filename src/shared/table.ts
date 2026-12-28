@@ -9,7 +9,7 @@ export const FORMULA = "\u0000=";
 /** `n` is the row's number as a spreadsheet shows it. */
 export interface Row { n: number; cells: string[] }
 /** `out`: the row was left out. Else it came in, and there is something to look at. */
-export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which"; what: string; out: boolean }
+export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which" | "cut" | "auto" | "link"; what: string; out: boolean }
 /** `rows`: the row that each slide came from. `more`: slides past the most a quiz can have. */
 export interface Found { quiz: Quiz; rows: number[]; notes: Note[]; empty: number; more: number }
 
@@ -69,9 +69,11 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     switch (field) {
       case "option": return s.options[n - 1]?.text[l] ?? "";
       case "correct": {
-        // By number; by letter where an option itself says a number, so that nobody takes one for the other.
-        const numbers = s.options.some((o) => LANGS.some((l) => /^\s*[1-9]\s*$/.test(o.text[l])));
-        return s.options.flatMap((o, i) => (o.correct ? [numbers ? "ABCD"[i]! : i + 1] : [])).join(", ");
+        // By number; by letter where an option itself says a number. Never what an option says, so that nobody takes one for the other.
+        const words = s.options.flatMap((o) => LANGS.map((l) => plain(o.text[l])));
+        const ways = ["1234", "ABCD"].map((names) => s.options.flatMap((o, i) => (o.correct ? [names[i]!] : [])));
+        if (words.some((w) => /^[1-9]( [1-9])*$/.test(w))) ways.reverse();
+        return (ways.find((way) => ![...way, way.join(" ")].some((said) => words.includes(said.toLowerCase()))) ?? ways[0]!).join(", ");
       }
       case "seconds": return s.seconds;
       case "points": return s.points;
@@ -93,6 +95,7 @@ const inBrackets = (cell: string): Lang | null => {
 };
 /** Also as other quiz makers write it: "Answer 1 - max 75 characters", "Time limit (sec)". */
 function placeOf(cell: string, at: number): Place | null {
+  if (cell.length > 100) return null; // no column has such a name
   const said = plain(cell.replace(/\(.*/s, "").split(/\s[-–—]\s/)[0]!);
   const [, word, letter] = /^(.*?)(?: ([1-9]|[a-f]))?$/.exec(said)!;
   const n = !letter ? 0 : letter < "a" ? Number(letter) : letter.charCodeAt(0) - 96;
@@ -126,20 +129,34 @@ const whole = (cell: string) => {
 
 function read(above: Row[], below: Row[], places: Place[]): Found {
   const quiz: Quiz = { format: FORMAT, title: empty(), description: empty(), autoAdvance: true, slides: [] };
+  const found: Found = { quiz, rows: [], notes: [], empty: 0, more: 0 };
+  const short = (s: string) => (s.length > 40 ? `${s.slice(0, 40)}…` : s);
   const clean = (cell: string | undefined) => (cell === undefined || cell === FORMULA ? "" : cell.trim());
-  for (const { cells } of above) {
-    const name = clean(cells[0]);
+  for (const { n: row, cells } of above) {
+    const name = clean(cells[0]).slice(0, 100);
     const value = clean(cells[1]);
     const said = plain(name.replace(/\(.*/s, ""));
     const about = (names: Two) => { const own = named(said, names); return own && (inBrackets(name) || own); };
+    const note = (why: Note["why"], what: string) => void found.notes.push({ row, why, what: short(what), out: false });
+    const upTo = (max: number) => {
+      if (value.length > max) note("cut", name);
+      return value.slice(0, max).trim();
+    };
     const [title, description] = [about(TITLE), about(DESCRIPTION)];
-    if (title) quiz.title[title] = value.slice(0, LIMITS.title).trim();
-    else if (description) quiz.description[description] = value.slice(0, LIMITS.question).trim();
-    else if (about(AUTO)) quiz.autoAdvance = yes(plain(value)) ?? true;
-    else if (about(SOURCE) && value) quiz.source = { name: value.slice(0, 120).trim(), url: /^https?:\/\/\S+$/.test(clean(cells[2])) ? clean(cells[2]) : "" };
+    if (title) quiz.title[title] = upTo(LIMITS.title);
+    else if (description) quiz.description[description] = upTo(LIMITS.question);
+    else if (about(AUTO)) {
+      const on = yes(plain(value));
+      if (value && on === null) note("auto", value);
+      quiz.autoAdvance = on ?? true;
+    } else if (about(SOURCE)) {
+      const link = clean(cells[2]);
+      const good = /^https?:\/\/\S+$/.test(link) && URL.canParse(link);
+      if (link && !good) note("link", link);
+      if (value || good) quiz.source = { name: upTo(120), url: good ? link : "" };
+    }
   }
 
-  const found: Found = { quiz, rows: [], notes: [], empty: 0, more: 0 };
   let blank = 0;
   for (const { n: row, cells } of below) {
     if (!places.some((p) => cells[p.at]?.trim())) {
@@ -148,28 +165,28 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
     }
     found.empty += blank; // those after the last slide are not worth a word
     blank = 0;
-    const notes: Note[] = [];
-    const note = (why: Note["why"], what: string, out = true) => void notes.push({ row, why, what: what.length > 40 ? `${what.slice(0, 40)}…` : what, out });
-    const slide = slideOf(cells, places, note);
-    const reason = notes.find((x) => x.out); // one is enough to say why a row stays out
-    found.notes.push(...(reason ? [reason] : notes));
-    if (reason) continue;
     if (quiz.slides.length === LIMITS.slides) {
       found.more++;
       continue;
     }
+    const notes: Note[] = [];
+    const slide = slideOf(cells, places, notes, (why, what, out = true) => void notes.push({ row, why, what: short(what), out }));
+    const reason = notes.find((x) => x.out); // one is enough to say why a row stays out
+    found.notes.push(...(reason ? [reason] : notes));
+    if (reason || !slide) continue;
     quiz.slides.push(slide);
     found.rows.push(row);
   }
   return found;
 }
 
-function slideOf(cells: string[], places: Place[], note: (why: Note["why"], what: string, out?: boolean) => void): Slide {
+type Say = (why: Note["why"], what: string, out?: boolean) => void;
+function slideOf(cells: string[], places: Place[], notes: Note[], note: Say): Slide | null {
   const formula = places.find((p) => cells[p.at] === FORMULA);
   if (formula) note("formula", formula.name);
   const get = (field: Name, n = 0) => {
     const cell = places.find((p) => p.field === field && p.n === n);
-    return cell ? (cells[cell.at] ?? "").replace(FORMULA, "").trim() : "";
+    return cell ? (cells[cell.at] ?? "").replace(FORMULA, "").trim().slice(0, 1000) : "";
   };
   const words = (field: Name, max: number, n = 0): Text => {
     const text = empty();
@@ -189,6 +206,7 @@ function slideOf(cells: string[], places: Place[], note: (why: Note["why"], what
     else if (n <= LIMITS.options) options.push({ text: option, correct: false });
   }
   const body = words("body", LIMITS.body);
+  if (notes.length) return null; // it stays out: its answers, however long, are not worth reading
   const correct = get("correct");
   const type = plain(get("type"));
   const none = !options.some((o) => filled(o.text)) && !correct;
@@ -212,19 +230,30 @@ function slideOf(cells: string[], places: Place[], note: (why: Note["why"], what
 }
 
 /** Which options the cell says are right: by number (2 or 1, 3), by letter (b), or by an option's own words. */
-function rightOnes(cell: string, options: Question["options"], note: (why: Note["why"], what: string, out?: boolean) => void): number[] {
+function rightOnes(cell: string, options: Question["options"], note: Say): number[] {
   if (!cell) return [];
-  const byWords = (s: string) => options.findIndex((o) => LANGS.some((l) => o.text[l] && plain(o.text[l]) === plain(s) && plain(s)));
-  const one = (s: string): number => {
-    const n = /^[1-9]$/.test(s) ? Number(s) : /^[a-f]$/i.test(s) ? s.toLowerCase().charCodeAt(0) - 96 : 0;
-    const same = byWords(s);
-    if (!n || !options[n - 1] || !filled(options[n - 1]!.text)) return same;
-    if (same >= 0 && same !== n - 1) note("which", s, false); // "3" may be the third option, or the one that says 3
-    return n - 1;
+  const words = options.map((o) => LANGS.map((l) => plain(o.text[l])).filter(Boolean));
+  const byWords = (s: string) => words.findIndex((said) => said.includes(plain(s)));
+  const byPlace = (s: string) => {
+    const at = /^[1-9]$/.test(s) ? Number(s) - 1 : /^[a-f]$/i.test(s) ? s.toLowerCase().charCodeAt(0) - 97 : -1;
+    return words[at]?.length ? at : -1;
   };
+  const one = (s: string): number => {
+    const [at, same] = [byPlace(s), byWords(s)];
+    if (at < 0) return same;
+    if (same >= 0 && same !== at) note("which", s, false); // "3" may be the third option, or the one that says 3
+    return at;
+  };
+  // A list of places, before the words: "1, 3" is the first and the third, also where an option says 1:3. A spreadsheet may have made it 1.3.
+  if (/^[1-9a-f](\s*[.,;/|+&]\s*[1-9a-f])+$/i.test(cell)) {
+    const places = cell.split(/[^1-9a-f]+/i).map(byPlace);
+    if (!places.includes(-1)) {
+      if (byWords(cell) >= 0) note("which", cell, false);
+      return places;
+    }
+  }
   const all = one(cell);
-  // A spreadsheet may have taken 1,3 for the number one point three.
-  const right = all >= 0 ? [all] : (/^[1-9](\s*[.,]\s*[1-9])+$/.test(cell) ? cell.split(/[.,]/) : cell.split(/[,;/|+&]|\s(?:și|si|and)\s/i)).map((s) => s.trim()).filter(Boolean).map(one);
+  const right = all >= 0 ? [all] : cell.split(/[,;/|+&]|\s(?:și|si|and)\s/i).map((s) => s.trim()).filter(Boolean).map(one);
   if (!right.length || right.includes(-1)) {
     note("correct", cell, false);
     return [];

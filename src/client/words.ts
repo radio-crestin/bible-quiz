@@ -157,6 +157,7 @@ const WORDS = {
   deleteAccountWhat: ["Se șterg emailul, porecla și toate concursurile tale, și cele din lista publică. Nu se mai poate reveni. Dacă vrei să le păstrezi, descarcă-ți întâi datele.", "Your email, your nickname and all your quizzes are deleted, those in the public list too. This cannot be undone. To keep them, download your data first."],
   deleteForGood: ["Șterge definitiv", "Delete for good"],
   badPassword: ["Parola nu se potrivește.", "The password is wrong."],
+  otherAccount: ["Între timp s-a intrat cu alt cont, din altă fereastră. Închide și uită-te din nou.", "Another account has signed in meanwhile, in another window. Close this and look again."],
   signInAgain: ["Ai intrat în cont acum mai mult de o zi. Ieși din cont, intră din nou și apoi șterge-l.", "You signed in more than a day ago. Sign out, sign in again, and then delete it."],
   privacy: ["Ce date păstrăm", "What we keep about you"],
   privacyLead: ["Cât mai puține. Iată toate, pe scurt.", "As little as we can. Here is all of it, in short."],

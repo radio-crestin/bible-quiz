@@ -15,6 +15,11 @@ export class Unread extends Error {
 const MAX_FILE = 2_000_000;
 const MAX_UNPACKED = 12_000_000; // of all that is read from one file: a small zip can hold gigabytes
 const ROWS = 2000;
+/** Counts the letters of all the cells: a small file can show one long text in thousands of them. */
+const meter = (left = MAX_UNPACKED) => (cells: string[], times = 1) => {
+  for (const cell of cells) left -= cell.length * times;
+  if (left < 0) throw new Unread("unpacks");
+};
 const CELLS = 200;
 
 /** `lost`: letters that were already gone from the file, as Excel's plain CSV loses ș and ț. */
@@ -202,7 +207,7 @@ function sharedStrings(xml: string): string[] {
     } else if (p.close === "t") inText = false;
     else if (p.close === "rPh") aside = false;
     else if (p.close === "si") {
-      strings.push(now);
+      strings.push(tidy(now));
       now = "";
     }
   }
@@ -215,6 +220,7 @@ const columnOf = (ref: string) => [.../^[A-Z]{1,3}/.exec(ref)?.[0] ?? ""].reduce
 
 function sheetRows(xml: string, strings: string[]): Row[] {
   const rows: Row[] = [];
+  const count = meter();
   let n = 0;
   let at = -1;
   let cells: string[] = [];
@@ -226,7 +232,7 @@ function sheetRows(xml: string, strings: string[]): Row[] {
     if (at < 0 || at >= CELLS) return;
     while (cells.length < at) cells.push("");
     cells[at] = formula || kind === "e" ? FORMULA
-      : kind === "s" ? tidy(strings[Number(value)] ?? "")
+      : kind === "s" ? (strings[Number(value)] ?? "")
       : kind === "b" ? (value === "1" ? "true" : "false")
       : kind === "" || kind === "n" ? (value.trim() && Number.isFinite(Number(value)) ? String(Number(value)) : value)
       : tidy(value);
@@ -247,6 +253,7 @@ function sheetRows(xml: string, strings: string[]): Row[] {
     } else if (p.close === "v" || p.close === "t") inValue = false;
     else if (p.close === "c") put();
     else if (p.close === "row") {
+      count(cells);
       // Rows never written to are not in the file: they count as empty ones.
       if (rows.push({ n, cells }) >= ROWS) break;
     }
@@ -267,6 +274,7 @@ function withGaps(rows: Row[]): Row[] {
 
 function openTables(xml: string): Row[][] {
   const tables: Row[][] = [];
+  const count = meter();
   let n = 0;
   let again = 1; // how many times this row stands there
   let cells: string[] = [];
@@ -303,6 +311,7 @@ function openTables(xml: string): Row[][] {
     else if (p.close === "table-row" && tables.length) {
       const table = tables.at(-1)!;
       const empty = !cells.some(Boolean);
+      count(cells, Math.min(again, ROWS));
       for (let i = 0; i < Math.min(again, empty ? 200 : ROWS) && table.length < ROWS; i++) table.push({ n: n + i + 1, cells });
       n += again;
     }
