@@ -29,7 +29,11 @@ export class Online extends DurableObject<Env> {
 
   private async find(quizId: string, quiz: Played): Promise<string> {
     const open = this.ctx.storage.kv.get<Lobby>(KEY + quizId);
-    if (open && (await roomOf(this.env, open.code).takes())) return open.code;
+    if (open && (await roomOf(this.env, open.code).takes(quiz))) {
+      const lobby = this.ctx.storage.kv.get<Lobby>(KEY + quizId); // it may have said something meanwhile
+      if (lobby?.code === open.code) this.ctx.storage.kv.put<Lobby>(KEY + quizId, { ...lobby, title: quiz.title });
+      return open.code;
+    }
     const code = await newRoom(this.env, quiz, secretHash(newSecret()), "online", quizId); // a host nobody can be
     this.ctx.storage.kv.put<Lobby>(KEY + quizId, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0 });
     return code;

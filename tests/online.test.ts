@@ -13,14 +13,14 @@ const quiz = {
   slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: 1000, reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
 };
 const run = crypto.randomUUID().slice(0, 8);
-const [MEET, EMPTY, PLAY, HIDE] = ["meet", "empty", "play", "hide"].map((n) => `test-${n}-${run}`) as [string, string, string, string];
+const [MEET, EMPTY, PLAY, HIDE, EDIT] = ["meet", "empty", "play", "hide", "edit"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string];
 const sql = async (command: string) => {
   const { ok, out } = await wrangler(["d1", "execute", "DB", "--local", "--json", "--command", command], { quiet: true });
   if (!ok) throw new Error(out);
   return (JSON.parse(out) as { results: any[] }[])[0]!.results;
 };
 beforeAll(async () => {
-  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
+  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
 });
 afterAll(async () => {
   if (local) await sql(`DELETE FROM quiz WHERE id LIKE 'test-%-${run}'`);
@@ -122,6 +122,23 @@ describe.skipIf(!local).concurrent("online", () => {
     expect(JSON.stringify(row)).not.toContain(keys[0]!);
     await ana.send("DELETE", "/api/results");
     expect(await board()).toEqual([]);
+  });
+
+  test("a quiz changed while its lobby is open is played, and kept, as it is now", async () => {
+    const code = await enter(EDIT);
+    const [early, who] = [await Seat.player(code), someone()];
+    await sql(`UPDATE quiz SET data = replace(replace(data, 'Unu', 'Trei'), 'Online trial', 'Changed') WHERE id = '${EDIT}'`);
+    expect(await enter(EDIT)).toBe(code);
+    const late = await Seat.player(code, { key: await keyOf(who, EDIT) });
+    expect((await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === EDIT).title.en).toBe("Changed");
+    for (const s of [early, late]) s.say({ t: "ready" });
+    for (const index of [0, 1]) await Promise.all([early, late].map((s) => answers(s, index, 0)));
+    for (const s of [early, late]) {
+      await s.until((x) => x.view?.phase === "podium", 15_000);
+      expect([s.view!.title.en, s.heard.some((m) => m.includes("Trei")), s.heard.some((m) => m.includes("Unu"))]).toEqual(["Changed", true, false]);
+    }
+    await sees(async () => (await who.send("GET", "/api/results")).body.length > 0);
+    expect((await who.send("GET", "/api/results")).body).toMatchObject([{ quizId: EDIT, score: late.view!.me!.score }]);
   });
 
   test("what says a result is a browser's own is a cookie that no page reads, and it outlives the result", async () => {

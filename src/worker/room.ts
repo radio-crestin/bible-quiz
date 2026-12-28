@@ -71,10 +71,12 @@ export class GameRoom extends DurableObject<Env> {
     return null;
   }
 
-  /** Online: whether someone new may still come and wait here. */
-  async takes(): Promise<boolean> {
+  /** Online: whether someone new may still come and wait here. A quiz that was changed since the lobby opened is played as it is now. */
+  async takes(quiz: Played): Promise<boolean> {
     if (this.game?.state.phase !== "lobby" || this.game.players.size >= MAX_IN.online) return false;
     if (!this.here().size) this.game.state.since = Date.now(); // empty until now: its time starts again
+    Object.assign(this.game.state, quiz);
+    this.ctx.storage.kv.put("slides", quiz.slides);
     this.save();
     return true;
   }
