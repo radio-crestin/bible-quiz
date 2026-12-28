@@ -49,6 +49,13 @@ test("the board is by points, with one row for each player: their best game", as
   expect(await results.top("two", NOW)).toEqual([]); // each quiz has its own
 });
 
+test("only a public quiz has a board", async () => {
+  const { db, results } = await tables();
+  db.run("UPDATE quiz SET public = 0 WHERE id = 'one'");
+  await results.save("one", slides(), [won("a", 900)], NOW);
+  expect(db.query("SELECT * FROM result").all()).toEqual([]);
+});
+
 test("nothing says whose a result is", async () => {
   const { db, results } = await tables();
   await results.save("one", slides(), [won("a", 900)], NOW);

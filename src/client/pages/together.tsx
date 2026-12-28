@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Ranked, View } from "../../shared/protocol";
+import type { OwnResult } from "../../shared/results";
+import { Avatar, Shape } from "../art";
+import type { Live } from "../live";
+import { passOf, useLeft } from "../live";
+import { myResults } from "../mine";
+import { Row, SendLink, WaitingNow, playOnline, useAct } from "../online";
+import { play } from "../sound";
+import { Icon, Loading, QR, Words, joinAddress, spaced } from "../ui";
+import { counted, num, place, streak, t } from "../words";
+import { PickQuiz } from "./host";
+
+/** Games with no big screen: with friends, and online. Every phone shows it all. */
+type Me = NonNullable<View["me"]>;
+type Props = { view: View; me: Me; say: Live["say"] };
+
+/** Someone who came to an online game that has begun: on to the next one. */
+export function NextLobby({ quizId }: { quizId: string }) {
+  const { act, failed } = useAct();
+  const go = () => act(() => playOnline(quizId, { replace: true }));
+  useEffect(() => void go(), []);
+  return (
+    <main class="play-mid">
+      {failed ? <><p class="error" role="alert">{failed}</p><button type="button" class="btn sapphire big" onClick={go}>{t.again}</button></> : <><Loading /><p>{t.nextLobby}</p></>}
+    </main>
+  );
+}
+
+export const Lobby = (props: Props) => (props.view.way === "online" ? <OnlineLobby {...props} /> : <FriendsLobby {...props} />);
+
+function OnlineLobby({ view, me, say }: Props) {
+  const here = view.names!.length + view.unnamed!;
+  const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
+  useEffect(() => {
+    if (left > 0 && left <= 5) play.tick(left);
+  }, [left]);
+  return (
+    <main class="play-mid wait">
+      <p class="pill"><Words of={view.title} /></p>
+      {view.movesAt! > 0
+        ? <div role="timer"><h1>{t.startsIn}</h1><strong class="countdown">{left}</strong></div>
+        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.firstHere}</h1><p>{t.firstHereHint}</p></>}
+      <People view={view} me={me} />
+      {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
+        : <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
+      {here > 1 ? <p class="fine">{t.readyHint}</p> : <SendLink url={joinAddress(view.code)} look="btn sapphire" />}
+      {here === 1 && <WaitingNow title={t.waitElsewhere} except={view.quizId} />}
+    </main>
+  );
+}
+
+function FriendsLobby({ view, me, say }: Props) {
+  const url = joinAddress(view.code);
+  return (
+    <main class="play-mid wait">
+      <p class="pill"><Words of={view.title} /></p>
+      {me.leads ? (
+        <>
+          <h1>{t.invite}</h1>
+          <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
+          <SendLink url={url} />
+        </>
+      ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
+      <People view={view} me={me} />
+      {me.leads ? <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>
+        : <SendLink url={url} look="btn small quiet" />}
+    </main>
+  );
+}
+
+function People({ view, me }: { view: View; me: Me }) {
+  const { names = [], unnamed = 0 } = view;
+  // Yourself first, whether or not the others see your name.
+  const others = names.filter((p) => p.id !== me.id);
+  const hidden = unnamed - (me.shown ? 0 : 1);
+  return (
+    <section class="people" aria-live="polite">
+      <p><b>{counted(names.length + unnamed, "here")}</b></p>
+      <ul>
+        <li class="me"><Avatar id={me.id} />{me.name}{me.ready && <Tick />}</li>
+        {others.map((p) => <li key={p.id}><Avatar id={p.id} />{p.name}{p.ready && <Tick />}</li>)}
+        {hidden > 0 && <li>+{counted(hidden, "unnamed")}</li>}
+      </ul>
+    </section>
+  );
+}
+const Tick = () => <><Icon name="check" /><span class="unseen">({t.isReady})</span></>;
+
+/** The question closed: how it went, the scores, and when the next one comes. */
+export function Reveal({ view, me }: Props) {
+  const { slide } = view;
+  const result = me.result!;
+  const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
+  return (
+    <main class="play-mid reveal">
+      <h1 class="pop">{result.right ? t.right : result.answered ? t.wrong : t.late}{result.right && result.points > 0 && <em>+{num(result.points)}</em>}</h1>
+      {result.streak > 1 && <p class="streak"><Shape name="flame" />{streak(result.streak)}</p>}
+      {!result.right && slide?.correct && (
+        <div class="card answer"><span>{t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
+      )}
+      {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
+      <Board view={view} me={me} />
+      <p class="soon" role="timer">{view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>
+    </main>
+  );
+}
+
+/** The best five, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. */
+function Board({ view, me }: { view: View; me: Me }) {
+  const top = view.top ?? [];
+  const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
+  if (view.players < 2) return null;
+  if (me.shown || top.some((p) => p.id === me.id)) return <ol class="rows">{top.map((p) => row(p))}{!top.some((p) => p.id === me.id) && row(me)}</ol>;
+  const [ahead, behind] = [top.filter((p) => p.rank < me.rank), top.filter((p) => p.rank >= me.rank)];
+  return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
+}
+
+/** The end: your place, the winners, and what comes next. */
+export function End({ view, me, say, live }: Props & { live: boolean }) {
+  const { act, busy, failed } = useAct();
+  const [picking, setPicking] = useState(false);
+  const alone = view.players < 2;
+  const once = useRef(false);
+  useEffect(() => {
+    if (!once.current) me.rank <= 3 ? play.win() : play.right();
+    once.current = true;
+  }, []);
+  return (
+    <main class="play-mid">
+      {!alone && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
+      <h1>{t.wellPlayed}</h1>
+      <p class="gained">{counted(me.score, "point")}</p>
+      <p>{counted(me.hits, "right")}</p>
+      <Board view={view} me={me} />
+      {view.way === "online" ? (
+        <>
+          {me.shown && <OnTheBoard quizId={view.quizId!} />}
+          {failed && <p class="error" role="alert">{failed}</p>}
+          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!))}><Icon name="play" />{t.playNext}</button>
+          <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>
+        </>
+      ) : me.leads ? (
+        <>
+          <button type="button" class="btn emerald big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+          {passOf(view.code, "host") && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
+        </>
+      ) : <p class="soon">{t.leaderAgain}</p>}
+      <a class="link" href="/">{t.home}</a>
+      {picking && <PickQuiz code={view.code} onClose={() => setPicking(false)} />}
+    </main>
+  );
+}
+
+/** Where this browser's best game stands on the public leaderboard now. */
+function OnTheBoard({ quizId }: { quizId: string }) {
+  const [mine, setMine] = useState<OwnResult | null>(null);
+  useEffect(() => void myResults(quizId).then(([r]) => setMine(r ?? null), () => {}), []);
+  return mine && <p class="pill">{t.topTitle}: {place(mine.place)}</p>;
+}

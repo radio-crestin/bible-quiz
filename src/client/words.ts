@@ -1,8 +1,10 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { ONLINE } from "./words-online";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
+  ...ONLINE,
   tagline: ["Jocul biblic în direct, pentru toată sala", "The live Bible game for the whole room"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
@@ -255,6 +257,10 @@ const COUNTED = {
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],
   point: [["punct", "puncte"], ["point", "points"]],
+  right: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
+  waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
+  here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
+  unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
 } as const;
 export function unit(n: number, what: keyof typeof COUNTED): string {
   const [one, many] = COUNTED[what][lang.value === "ro" ? 0 : 1];
@@ -262,6 +268,7 @@ export function unit(n: number, what: keyof typeof COUNTED): string {
   return lang.value === "ro" && n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? `de ${many}` : many;
 }
 export const counted = (n: number, what: keyof typeof COUNTED) => `${num(n)} ${unit(n, what)}`;
+export const day = (at: number) => new Date(at).toLocaleDateString(lang.value === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long" });
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);

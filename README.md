@@ -2,9 +2,11 @@
 
 A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
 
-- **Play:** pick a quiz, press **Start**, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits.
+- **Play in the same room:** pick a quiz, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits.
+- **Play with friends:** send them a link. Everyone plays on their own phone, whoever sent it too, with no big screen.
+- **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard.
 - **Make quizzes:** in the panel, from a JSON file, or by asking Claude (the plugin, MCP, or web MCP in Chrome).
-- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
+- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine
 ```sh
@@ -30,11 +32,16 @@ Then make your account on the site, and say that it is yours: `bun run owner you
 ```
 Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
 
+## What online games keep
+Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random key in their browser is all that says it is theirs, and the site has only its hash.
+
+A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when its quiz's questions or points change.
+
 ## Where things are
 | | |
 |---|---|
 | `src/shared` | The quiz format, what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock |
+| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online |
 | `migrations` | The database |

@@ -1,0 +1,62 @@
+/** The words of playing with friends and online: [Romanian, English]. */
+export const ONLINE = {
+  howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
+  wayHall: ["În aceeași sală", "In the same room"],
+  wayHallHint: ["Un ecran mare, iar voi răspundeți de pe telefon.", "One big screen, and you answer on your phones."],
+  wayFriends: ["Cu prietenii mei", "With my friends"],
+  wayFriendsHint: ["Le trimiți un link. Jucați de oriunde, fără ecran mare.", "Send them a link. Play from anywhere, no big screen."],
+  wayOnline: ["Online, cu alții", "Online, with others"],
+  wayOnlineHint: ["Cu cine e aici acum. Poți intra în clasament.", "With whoever is here now. There is a leaderboard."],
+  seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
+
+  // Before an online game
+  yourOnlineName: ["Ceilalți te văd ca", "The others see you as"],
+  askTop: ["Vrei să apari în clasament?", "Do you want to be on the leaderboard?"],
+  topSees: ["Oricine vede doar numele hazliu de mai sus, punctele și câte răspunsuri corecte ai dat.", "Anyone sees only the funny name above, your points and how many answers you got right."],
+  topKeeps: ["Păstrăm doar atât, plus data, cel mult 30 de zile.", "We keep only that and the date, for 30 days at most."],
+  topRemove: ["Îți poți șterge rezultatul oricând, din acest browser.", "You can remove your result at any time, from this browser."],
+  topYes: ["Da, vreau în clasament", "Yes, put me on it"],
+  topNo: ["Nu, vreau doar să joc", "No, I just want to play"],
+  topNoHint: ["Dacă alegi nu, joci la fel. Ceilalți nu îți văd numele și rezultatul, iar noi nu păstrăm nimic.", "If you choose no, you play the same game. Nobody else sees your name or result, and we keep nothing."],
+  nextLobby: ["Jocul acesta a început deja. Te ducem la următorul…", "This game has already started. Taking you to the next one…"],
+
+  // Waiting
+  startsIn: ["Începem în", "We start in"],
+  firstHere: ["Încă nu a venit nimeni altcineva", "You're the first one here"],
+  firstHereHint: ["Jocul începe la 30 de secunde după ce mai vine cineva.", "The game starts 30 seconds after someone else comes."],
+  startAlone: ["Încep acum, fără alții", "Start now, alone"],
+  imReady: ["Sunt gata", "I'm ready"],
+  youAreReady: ["Gata! Îi așteptăm pe ceilalți", "Ready! Waiting for the others"],
+  readyHint: ["Când toți sunt gata, începem imediat.", "It starts at once when everyone is ready."],
+  isReady: ["gata", "ready"],
+  waitElsewhere: ["Acum se așteaptă și aici", "People are waiting here too"],
+  waitingNow: ["Joacă online acum", "Play online now"],
+  goThere: ["Intră", "Join"],
+  invite: ["Invită-ți prietenii", "Invite your friends"],
+  sendLink: ["Trimite linkul", "Send the link"],
+  shareWords: ["Hai să jucăm un concurs biblic!", "Let's play a Bible quiz!"],
+  leaderStarts: ["Începem când apasă pe start cel care v-a invitat.", "It starts when the person who invited you presses Start."],
+  startsAlone: ["Întrebările vin una după alta, singure.", "The questions follow one another by themselves."],
+
+  // In the game
+  nextIn: ["Urmează întrebarea în", "Next question in"],
+  podiumIn: ["Podiumul în", "The podium in"],
+  you: ["Tu", "You"],
+  onlyYou: ["Doar tu vezi asta", "Only you see this"],
+  leaderAgain: ["Cel care v-a invitat poate porni alt joc.", "The person who invited you can start another game."],
+  playNext: ["Joacă din nou", "Play again"],
+
+  // The leaderboard
+  topTitle: ["Clasament online", "Online leaderboard"],
+  topHint: ["Cel mai bun joc al fiecăruia, din ultimele 30 de zile.", "Everyone's best game of the last 30 days."],
+  topEmpty: ["Încă nu e nimeni aici. Numele tău poate fi primul!", "Nobody is here yet. You can be the first!"],
+  playOnline: ["Joacă online", "Play online"],
+  removeResult: ["Șterge rezultatul meu", "Remove my result"],
+  removeResultAsk: ["Îți ștergem definitiv rezultatul din clasament?", "Remove your result from the leaderboard for good?"],
+  myResults: ["Rezultatele mele", "My results"],
+  myResultsHint: ["Rezultatele tale din clasamentele online. Doar acest browser știe că sunt ale tale: dacă îi ștergi datele, nu le mai poți șterge de aici, dar dispar singure la data scrisă.", "Your results on the online leaderboards. Only this browser knows they are yours: if you clear its data, you can't remove them here any more, but they go by themselves on the date shown."],
+  noResults: ["Acest browser nu are niciun rezultat în clasamente.", "This browser has no results on the leaderboards."],
+  goesOn: ["Se șterge singur pe", "Goes by itself on"],
+  removeAll: ["Șterge-le pe toate", "Remove them all"],
+  removeAllAsk: ["Îți ștergem definitiv toate rezultatele?", "Remove all your results for good?"],
+} as const satisfies Record<string, readonly [string, string]>;

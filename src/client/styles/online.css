@@ -1,0 +1,36 @@
+/* How to play */
+.ways { display: grid; gap: 10px; width: 100%; justify-items: center; } h2 + .ways { justify-items: start; margin-top: 4px; } /* in the panel's window */
+.way { --deep: 5px; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 15px; text-align: left; }
+.way > .icon { width: 2.1em; height: 2.1em; } .way b { display: block; font-size: 1.2rem; } .way small { display: block; font-size: .92rem; font-weight: 600; line-height: 1.25; text-shadow: 0 1px 0 #0004; }
+@media not all and (max-height: 480px) and (min-width: 540px) { .quiz-dialog:has(.ways) .window { height: clamp(64px, 13dvh, 130px); } .quiz-dialog:has(.ways) > div { gap: 9px; } }
+@media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: the three side by side */
+  .quiz-dialog:has(.ways) { grid-template-columns: 17% 1fr; } .ways { grid-template-columns: repeat(3, 1fr); gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; }
+  .quiz-dialog .way { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; text-align: center; } .way b { font-size: 1.02rem; line-height: 1.1; } .way small { font-size: .8rem; line-height: 1.15; margin-top: 3px; }
+}
+.live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: #0a1033d9; color: #fff; font-size: .85rem; font-style: normal; text-shadow: none; }
+.live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .4em; border-radius: 50%; background: #4be08a; animation: breathe 1s infinite alternate; }
+.waiting-now { width: min(560px, 100%); display: grid; gap: 10px; } .waiting-now h2 { font-size: 1.15rem; }
+.waiting-now ul { display: grid; gap: 10px; } .waiting-now li { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 18px; background: #0a1033c9; border: 3px solid #ffffff2b; text-align: left; }
+.waiting-now .window { width: 66px; height: 46px; flex: none; border-radius: 10px; } .waiting-now li > span { flex: 1; min-width: 0; } .waiting-now :is(strong, small) { display: block; line-height: 1.2; } .waiting-now li .btn { margin-bottom: 4px; }
+.home > .waiting-now { margin: 0 auto 34px; }
+
+/* Before and in the lobby */
+.entry .tag { justify-self: center; }
+.entry { display: grid; gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.5rem; line-height: 1.15; }
+.entry-name { display: flex; align-items: center; justify-content: center; gap: .4em; font-size: 1.5rem; font-weight: 800; line-height: 1.15; }
+.kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--emerald); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .55em .6em; font-size: 1.1rem; line-height: 1.15; white-space: normal; } /* two answers alike, side by side */
+.wait { gap: 13px; padding-bottom: 20px; } .press { position: sticky; bottom: 10px; z-index: 1; } /* in reach however many people are listed */
+ .countdown { display: block; font-size: 5.2rem; line-height: 1; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.people { display: grid; gap: 8px; } .people ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.people li { display: flex; align-items: center; gap: .4em; padding: .15em .85em .15em .2em; border: 3px solid transparent; border-radius: 99px; background: #0a1033c9; font-weight: 800; animation: pop .4s var(--spring); } .people li:not(:has(.avatar)) { padding-left: .9em; } .people .me { border-color: var(--gold); } .people li > .icon { color: #7dffb4; }
+.invite { width: auto !important; display: grid; gap: 6px; justify-items: center; padding: 14px 18px; } .invite .qr { width: clamp(112px, 22dvh, 180px); height: auto; aspect-ratio: 1; display: block; } .invite strong { font-size: 1.8rem; line-height: 1; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+
+/* Boards on a phone, and the public one */
+.rows { width: min(460px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.rows li { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 5px 12px; border: 3px solid #ffffff2b; border-radius: 16px; background: #0a1033d9; text-align: left; }
+.rows .place { min-width: 1.2em; font-weight: 800; } .rows strong { flex: 1; min-width: 0; line-height: 1.15; font-weight: 800; } .rows b { font-weight: 800; text-align: right; line-height: 1.15; font-variant-numeric: tabular-nums; } .rows small { display: block; font-weight: 600; font-size: .82rem; opacity: .9; }
+.rows .first { background: linear-gradient(#fff7, #fff0 50%), var(--gold); color: #3a2500; border-color: var(--ink); } .rows .me { outline: 3px solid var(--gold); outline-offset: 1px; } .rows .first.me { outline-color: #fff; }
+.reveal { gap: 11px; padding-bottom: 18px; } .reveal h1 em { display: block; font-style: normal; font-size: 1.3em; line-height: 1.05; }
+.top-page { width: min(620px, 100%); margin: 0 auto; padding: 8px 16px 50px; display: grid; gap: 14px; justify-items: center; text-align: center; grid-template-columns: minmax(0, 1fr); }
+.own { width: 100%; display: grid; gap: 16px; } .own li { display: flex; align-items: center; gap: 12px; padding: 12px; text-align: left; } .own a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-decoration: none; } .own .window { width: 84px; height: 72px; flex: none; border-radius: 12px; } .own :is(strong, small) { display: block; line-height: 1.25; } .own small { color: var(--soft); font-size: .95rem; }

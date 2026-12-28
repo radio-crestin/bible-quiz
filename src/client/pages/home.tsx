@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { type QuizCard, call, me, quizzes, wordsOf } from "../api";
 import { Logo, Window } from "../art";
 import { InstallButton, InstallOffer } from "../install";
+import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
 import { Dialog, Icon, Loading, TopBar, Words } from "../ui";
@@ -22,6 +23,7 @@ export function Home() {
           <div class="hero-logo"><Logo /><p>{t.tagline}</p></div>
           <JoinForm />
         </section>
+        <WaitingNow title={t.waitingNow} />
         <section aria-labelledby="pick">
           <div class="home-head">
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
@@ -103,17 +105,17 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
     go(`/panel/${id}`);
   };
   return (
-    <Dialog onClose={onClose} label={t.startThis}>
+    <Dialog onClose={onClose} label={t.howToPlay}>
       <div class="quiz-dialog">
         <Window seed={quiz.id} wide />
         <div>
           <h2><Words of={quiz.title} /></h2>
           <p class="tag">{counted(quiz.questions, "question")}</p>
           <p><Words of={quiz.description} /></p>
-          {source?.name && <p class="fine">{t.source} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a> : source.name}</p>}
           {failed && <p class="error" role="alert">{failed}</p>}
-          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => startGame(quiz.id))}><Icon name="play" />{t.startThis}</button>
+          <Ways quiz={quiz} />
           {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
+          {source?.name && <p class="fine">{t.source} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a> : source.name}</p>}
         </div>
       </div>
     </Dialog>

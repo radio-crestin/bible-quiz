@@ -5,11 +5,15 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
+import { RESULT_KEY } from "../shared/results";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { newRoom, online } from "./online";
 import { Quizzes, Refused } from "./quizzes";
-import { newSecret, secretHash } from "./room";
+import { type Mine, Results } from "./results";
+import { newSecret, roomOf, secretHash } from "./room";
 import { TOOLS } from "./tools";
 
+export { Online } from "./online";
 export { GameRoom } from "./room";
 export { Vault } from "./vault";
 
@@ -19,7 +23,8 @@ const CODE = "/api/games/:code{[0-9]{6}}";
 
 const originOf = (c: Context<App>) => new URL(c.req.url).origin;
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
-const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
+/** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
+const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -70,15 +75,12 @@ const toPlay = async (c: Context<App>, id: string) => {
   return quiz;
 };
 app.post("/api/games", async (c) => {
-  const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
-  if (!success) return c.json({ error: "slow" }, 429);
-  const quiz = await toPlay(c, z.object({ quizId: z.string() }).parse(await body(c)).quizId);
+  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
+  const { quizId, friends } = z.object({ quizId: z.string(), friends: z.boolean().default(false) }).parse(await body(c));
+  const quiz = await toPlay(c, quizId);
   const token = newSecret();
-  for (let tries = 0; tries < 10; tries++) {
-    const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(c.env, code).create(code, quiz.title, playable(quiz), secretHash(token))) return c.json({ code, token }, 201);
-  }
-  return c.json({ error: "server" }, 503);
+  const code = await newRoom(c.env, { title: quiz.title, slides: playable(quiz), hostHash: secretHash(token), way: friends ? "friends" : "hall" });
+  return c.json({ code, token }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
@@ -91,6 +93,34 @@ app.put(`${CODE}/quiz`, async (c) => {
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
+
+// Playing with whoever is online: only the quizzes everyone sees.
+const publicQuiz = async (env: Env, id: string) => {
+  const found = await new Quizzes(env.DB, null).toPlay(id);
+  if (found.problems.length) throw new Refused("problems");
+  return found.quiz;
+};
+app.get("/api/online", async (c) => c.json(await online(c.env).list()));
+app.post("/api/online", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const quiz = await publicQuiz(c.env, quizId);
+  return c.json({ code: await online(c.env).enter(quizId, quiz.title, playable(quiz)) });
+});
+
+app.get("/api/quizzes/:id/top", async (c) => {
+  const id = c.req.param("id");
+  const { title } = await publicQuiz(c.env, id);
+  return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
+});
+// A browser proves that results are its own by the keys it made for them: see src/client/mine.ts.
+const ownKeys = async (c: Context<App>): Promise<Mine[]> => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const { mine } = z.object({ mine: z.array(z.tuple([z.string().max(64), z.string().regex(RESULT_KEY)])).max(500) }).parse(await body(c));
+  return mine.map(([quizId, key]) => [quizId, secretHash(key)]);
+};
+app.post("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownKeys(c), Date.now())));
+app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownKeys(c)), c.body(null, 204)));
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

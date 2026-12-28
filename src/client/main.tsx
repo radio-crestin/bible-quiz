@@ -2,6 +2,7 @@ import "@fontsource-variable/baloo-2";
 import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
+import "./styles/online.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { loadMe } from "./api";
@@ -11,6 +12,7 @@ import { Home } from "./pages/home";
 import { Host } from "./pages/host";
 import { Panel } from "./pages/panel";
 import { Play } from "./pages/play";
+import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { path } from "./route";
 import { play } from "./sound";
@@ -25,6 +27,8 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] 
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
+  [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "stage"],
+  [/^\/results$/, () => <MyResults />, "stage"],
   [/^\/login$/, () => <Login />, "stage"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/panel$/, () => <Panel />, "desk"],

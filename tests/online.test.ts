@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { wrangler } from "../scripts/wrangler";
+import { CLOSED } from "../src/shared/protocol";
+import { Person, SITE, Seat } from "./support";
+
+/** Whole games with no big screen, over real sockets. Its quizzes go straight into this machine's own database: the online ones must be public. */
+setDefaultTimeout(60_000);
+const local = SITE.includes("127.0.0.1");
+const t = (ro: string, en = ro) => ({ ro, en });
+const quiz = {
+  format: "bible-quiz/1", title: t("Probă online", "Online trial"), description: t("Doar pentru teste", "For tests only"),
+  slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: "normal", reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
+};
+const run = crypto.randomUUID().slice(0, 8);
+const [MEET, EMPTY, PLAY, HIDE] = ["meet", "empty", "play", "hide"].map((n) => `test-${n}-${run}`) as [string, string, string, string];
+const sql = async (command: string) => {
+  const { ok, out } = await wrangler(["d1", "execute", "DB", "--local", "--json", "--command", command], { quiet: true });
+  if (!ok) throw new Error(out);
+  return (JSON.parse(out) as { results: any[] }[])[0]!.results;
+};
+beforeAll(async () => {
+  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
+});
+afterAll(async () => {
+  if (local) await sql(`DELETE FROM quiz WHERE id LIKE 'test-%-${run}'`);
+});
+
+const someone = () => new Person();
+const enter = async (quizId: string): Promise<string> => (await someone().send("POST", "/api/online", { quizId })).body.code;
+const newKey = () => Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url");
+const waiting = async (quizId: string): Promise<number> => (await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === quizId)?.waiting ?? 0;
+const sees = async (what: () => Promise<boolean>) => {
+  for (let i = 0; i < 40; i++) if (await what()) return true; else await Bun.sleep(100);
+  return false;
+};
+/** Answers as soon as the question opens, or `late` ms after that. */
+const answers = async (seat: Seat, index: number, choice: number, late = 0) => {
+  await seat.until((s) => s.view?.phase === "open" && s.view.index === index, 20_000);
+  await Bun.sleep(Math.max(0, seat.view!.opensAt - Date.now()) + 60 + late);
+  seat.answer(choice);
+};
+
+describe.skipIf(!local).concurrent("online", () => {
+  test("people who come at the same moment meet in one lobby, which the site shows until it starts", async () => {
+    const codes = await Promise.all(Array.from({ length: 8 }, () => enter(MEET)));
+    expect(new Set(codes).size).toBe(1);
+    expect(await waiting(MEET)).toBe(0); // nobody has joined yet
+    const [ana, dan] = [await Seat.player(codes[0]!), await Seat.player(codes[0]!)];
+    await ana.until((s) => s.view!.movesAt! > 0);
+    expect(ana.view!.movesAt! - Date.now()).toBeWithin(25_000, 31_000);
+    expect(await sees(async () => (await waiting(MEET)) === 2)).toBe(true);
+    expect(await enter(MEET)).toBe(codes[0]!);
+
+    dan.leave();
+    await ana.until((s) => s.view!.movesAt === 0);
+    expect(await sees(async () => (await waiting(MEET)) === 1)).toBe(true);
+    ana.say({ t: "ready" }); // alone, and does not want to wait
+    await ana.phase("ready", 0);
+    expect(await sees(async () => (await waiting(MEET)) === 0)).toBe(true);
+
+    // Whoever comes now is told that it began, and gets another lobby.
+    const late = await Seat.open(codes[0]!, { role: "player" });
+    late.say({ t: "name", lang: "en" });
+    late.say({ t: "join" });
+    await late.until((s) => s.heard.some((m) => m.includes('"started"')));
+    expect(await enter(MEET)).not.toBe(codes[0]!);
+    // Nobody can be the host here, nor look on as a projector does, nor move the game on.
+    for (const role of ["host", "screen"] as const) {
+      const other = await Seat.open(codes[0]!, { role, token: "" });
+      await other.until((s) => s.closed === CLOSED.gone);
+      expect(other.heard).toEqual([]);
+    }
+    ana.next();
+    ana.say({ t: "end" });
+    await Bun.sleep(300);
+    expect([ana.view!.phase, ana.view!.index, ana.closed]).toEqual(["ready", 0, null]);
+  });
+
+  test("a game goes by itself to the podium; only who agreed is seen and kept, and can remove it", async () => {
+    const code = await enter(PLAY);
+    const keys = [newKey(), newKey()];
+    const [fast, slow, hidden] = [await Seat.player(code, { key: keys[0] }), await Seat.player(code, { key: keys[1] }), await Seat.player(code)];
+    const all = [fast, slow, hidden];
+    const secret = hidden.view!.me!.name;
+    for (const s of all) s.say({ t: "ready" });
+    for (const index of [0, 1]) {
+      await Promise.all([answers(fast, index, 0), answers(slow, index, 0, 1500), answers(hidden, index, 0, 700)]);
+      for (const s of all) expect(s.heard.filter((m) => m.includes(`"phase":"open","index":${index}`)).join("")).not.toMatch(/"correct"|"reference"/);
+      await Promise.all(all.map((s) => s.phase("reveal", index)));
+    }
+    await Promise.all(all.map((s) => s.until((x) => x.view?.phase === "podium", 15_000)));
+    const names = [fast, slow].map((s) => s.view!.me!.name);
+    for (const s of all) expect(s.view!.top!.map((p) => p.name)).toEqual(names);
+    for (const s of [fast, slow]) expect(s.heard.join("")).not.toContain(secret);
+    expect(hidden.view!.me).toMatchObject({ rank: 2, shown: false, hits: 2 });
+
+    const visitor = someone();
+    const board = async () => (await visitor.send("GET", `/api/quizzes/${PLAY}/top`)).body.top;
+    const top = await board();
+    expect(top.map((r: any) => [r.name, r.score])).toEqual([fast, slow].map((s) => [s.view!.me!.name, s.view!.me!.score])); // as in the game
+    expect(JSON.stringify(top)).not.toContain(secret);
+
+    const mine = [[PLAY, keys[1]]];
+    expect((await visitor.send("POST", "/api/results", { mine })).body).toMatchObject([{ quizId: PLAY, name: names[1], place: 2, title: quiz.title }]);
+    expect((await visitor.send("DELETE", "/api/results", { mine: [[PLAY, newKey()]] })).status).toBe(204); // a guess removes nothing
+    expect(await board()).toHaveLength(2);
+    expect((await visitor.send("DELETE", "/api/results", { mine })).status).toBe(204);
+    expect((await board()).map((r: any) => r.name)).toEqual([names[0]]);
+    // What is in the database about the one left.
+    const [row] = await sql(`SELECT * FROM result WHERE quiz_id = '${PLAY}'`);
+    expect(Object.keys(row).sort()).toEqual(["at", "hits", "name", "player", "quiz_id", "score"]);
+    expect(JSON.stringify(row)).not.toContain(keys[0]!);
+  });
+
+  test("only public quizzes are played online, and a private one's board is nobody's to see", async () => {
+    const ana = await Person.signedUp("ana");
+    const { body } = await ana.send("POST", "/api/quizzes", quiz);
+    expect((await ana.send("POST", "/api/online", { quizId: body.id })).status).toBe(404);
+    expect((await ana.send("GET", `/api/quizzes/${body.id}/top`)).status).toBe(404);
+    expect((await ana.send("GET", `/api/quizzes/${EMPTY}/top`)).body).toEqual({ title: quiz.title, top: [] });
+  });
+});
+
+describe.concurrent("with friends", () => {
+  const open = async () => {
+    const ana = await Person.signedUp("ana");
+    const { body } = await ana.send("POST", "/api/quizzes", quiz);
+    return (await ana.send("POST", "/api/games", { quizId: body.id, friends: true })).body as { code: string; token: string };
+  };
+
+  test("whoever opened it plays, starts it, and starts it again; the rest goes by itself", async () => {
+    const { code, token } = await open();
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    await friend.until((s) => s.view!.names?.length === 2);
+    expect([starter.view!.me!.leads, friend.view!.me!.leads]).toEqual([true, false]);
+    friend.next();
+    await Bun.sleep(200);
+    expect(friend.view!.phase).toBe("lobby");
+    starter.next();
+    for (const index of [0, 1]) {
+      await Promise.all([answers(starter, index, 0), answers(friend, index, 1)]);
+      await Promise.all([starter, friend].map((s) => s.phase("reveal", index)));
+      expect(friend.view!.top!.map((p) => p.id)).toEqual([starter, friend].map((s) => s.joined!.id));
+    }
+    await friend.until((s) => s.view?.phase === "podium", 15_000);
+    friend.say({ t: "again" });
+    starter.say({ t: "again" });
+    await friend.phase("lobby");
+    expect(friend.view!.me).toMatchObject({ score: 0, hits: 0 });
+
+    // Whoever opened it is gone for good: a friend can start it.
+    starter.leave();
+    await friend.until((s) => s.view!.me!.leads);
+    friend.next();
+    await friend.phase("ready", 0);
+    expect(friend.closed).not.toBe(CLOSED.gone);
+  });
+});
