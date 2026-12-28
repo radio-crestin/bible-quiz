@@ -9,7 +9,7 @@ export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "l
 export class Person {
   private cookies = new Map<string, string>();
   /** An address of their own: sign-up is limited per address. (Cloudflare sets this header itself: a visitor cannot.) */
-  private readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
+  readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
 
   constructor(private readonly site = SITE) {}
 

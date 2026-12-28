@@ -10,7 +10,7 @@ const ASSISTANTS = [
   { name: "ChatGPT", redirect: "https://chatgpt.com/connector_platform_oauth_redirect", site: OLD_SITE, where: "at the site's old address", saysWhere: false },
 ] as const;
 
-const form = (url: string, fields: Record<string, string>) => fetch(url, { method: "POST", body: new URLSearchParams(fields) }).then((r) => r.json() as any);
+const form = (url: string, fields: Record<string, string>, headers: Record<string, string>) => fetch(url, { method: "POST", headers, body: new URLSearchParams(fields) }).then((r) => r.json() as any);
 
 /** What an assistant does to sign in: finds the server, registers, sends the person to agree, and trades the code. */
 async function connect(person: Person, { name, redirect, site, saysWhere }: (typeof ASSISTANTS)[number]): Promise<string> {
@@ -18,11 +18,14 @@ async function connect(person: Person, { name, redirect, site, saysWhere }: (typ
   expect(metadata.resource).toBe(`${site}/mcp`);
   const server = (await person.send("GET", "/.well-known/oauth-authorization-server/api/auth")).body;
   expect(server.scopes_supported).toEqual(["offline_access"]); // nothing about who the person is
-  const client = await fetch(server.registration_endpoint, {
+  const from = { "cf-connecting-ip": person.address }; // of its own, as the site takes only so many a minute from one
+  const registered = await fetch(server.registration_endpoint, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { ...from, "content-type": "application/json" },
     body: JSON.stringify({ client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }),
-  }).then((r) => r.json() as any);
+  });
+  expect(registered.ok).toBe(true);
+  const client = (await registered.json()) as any;
   const verifier = randomBytes(32).toString("base64url");
   const resource: Record<string, string> = saysWhere ? { resource: metadata.resource } : {};
   const ask = async (scope: string) => new URL((await person.send("GET", `${new URL(server.authorization_endpoint).pathname}?${new URLSearchParams({
@@ -37,8 +40,8 @@ async function connect(person: Person, { name, redirect, site, saysWhere }: (typ
   expect(agreed.href).toStartWith(`${redirect}?`);
   if (server.authorization_response_iss_parameter_supported) expect(agreed.searchParams.get("iss")).toBe(server.issuer);
   const shared = { client_id: client.client_id, ...resource };
-  const first = await form(server.token_endpoint, { ...shared, grant_type: "authorization_code", code: agreed.searchParams.get("code")!, redirect_uri: redirect, code_verifier: verifier });
-  const next = await form(server.token_endpoint, { ...shared, grant_type: "refresh_token", refresh_token: first.refresh_token }); // so that it stays connected
+  const first = await form(server.token_endpoint, { ...shared, grant_type: "authorization_code", code: agreed.searchParams.get("code")!, redirect_uri: redirect, code_verifier: verifier }, from);
+  const next = await form(server.token_endpoint, { ...shared, grant_type: "refresh_token", refresh_token: first.refresh_token }, from); // so that it stays connected
   for (const { access_token } of [first, next]) {
     expect((await rpc(site, access_token, "tools/list", {})).status).toBe(200); // the first key as well as each renewed one
     expect((await fetch(`${site}/api/auth/oauth2/userinfo`, { headers: { authorization: `Bearer ${access_token}` } })).status).toBe(404);
