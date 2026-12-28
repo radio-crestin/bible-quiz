@@ -94,3 +94,39 @@ describe("search", () => {
     expect(await ids("corabia")).toEqual([]);
   });
 });
+
+describe("the public list", () => {
+  const of = (title: string, theme?: string, about?: string) => ({ ...quiz(title), ...(theme && { theme }), ...(about && { about: { ro: about, en: `${about} (en)` } }) });
+  async function shelf() {
+    const { quizzes } = await table();
+    for (const q of [of("Bun venit"), of("Geneza 1", "books", "Geneza"), of("Geneza 2", "books", "Geneza"), of("Rut", "books", "Rut"), of("Moise", "people", "Moise")])
+      await quizzes.publish((await quizzes.create(q)).id, true);
+    await quizzes.create(of("Ascuns", "books", "Iov"));
+    return quizzes;
+  }
+  const names = (some: { title: { ro: string } }[]) => some.map((q) => q.title.ro).sort();
+
+  test("comes a page at a time, by theme, or by one book, person, event or topic", async () => {
+    const quizzes = await shelf();
+    const pages = [await quizzes.list({ count: 2 }), await quizzes.list({ from: 2, count: 2 }), await quizzes.list({ from: 4, count: 2 })];
+    expect(pages.map((p) => p.length)).toEqual([2, 2, 1]);
+    expect(names(pages.flat())).toEqual(names(await quizzes.list()));
+    expect(names(await quizzes.list({ theme: "books" }))).toEqual(["Geneza 1", "Geneza 2", "Rut"]);
+    expect(names(await quizzes.list({ theme: "books", about: "Geneza" }))).toEqual(["Geneza 1", "Geneza 2"]);
+    expect(await quizzes.list({ theme: "people", about: "Geneza" })).toEqual([]);
+    for (const odd of [{ from: NaN, count: NaN }, { from: -5, count: -1 }, { count: 1e9 }]) expect((await quizzes.list(odd)).length).toBeGreaterThan(0);
+  });
+
+  test("says what there is to choose from: only what is public", async () => {
+    const quizzes = await shelf();
+    const subjects = (await quizzes.subjects()).map((s) => [s.theme, s.about?.ro ?? null, s.about?.en ?? null, s.count]);
+    expect(subjects.sort()).toEqual([[null, null, null, 1], ["books", "Geneza", "Geneza (en)", 2], ["books", "Rut", "Rut (en)", 1], ["people", "Moise", "Moise (en)", 1]].sort());
+  });
+
+  test("a search keeps to the theme chosen", async () => {
+    const quizzes = await shelf();
+    expect(names(await quizzes.search("geneza"))).toEqual(["Geneza 1", "Geneza 2"]);
+    expect(names(await quizzes.search("geneza", "books"))).toEqual(["Geneza 1", "Geneza 2"]);
+    expect(await quizzes.search("geneza", "people")).toEqual([]);
+  });
+});

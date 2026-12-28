@@ -1,39 +1,17 @@
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
+import { Find } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Dialog, Icon, Loading, TopBar, Words } from "../ui";
-import { THEMES } from "../../shared/limits";
+import { Dialog, Icon, TopBar, Words } from "../ui";
+import { RESURSE_CRESTINE } from "../../shared/limits";
 import { pick } from "../../shared/text";
-import { counted, lang, num, t } from "../words";
-
-type Theme = (typeof THEMES)[number];
-const PAGE = 24;
+import { counted, lang, t } from "../words";
 
 export function Home() {
-  const [list, setList] = useState<QuizCard[] | null>(null);
-  const [failed, setFailed] = useState("");
   const [open, setOpen] = useState<QuizCard | null>(null);
-  const [typed, setTyped] = useState("");
-  const [found, setFound] = useState<QuizCard[] | null>(null);
-  const [theme, setTheme] = useState<Theme | null>(null);
-  const [shown, setShown] = useState(PAGE);
-  const load = () => (setFailed(""), quizzes.list("public").then(setList, (e) => setFailed(wordsOf(e))));
-  useEffect(() => void load(), []);
-  // Only the answer to the last thing typed counts, however late an earlier one comes.
-  useEffect(() => {
-    setShown(PAGE);
-    if (!typed.trim()) return setFound(null);
-    let last = true;
-    const wait = setTimeout(() => quizzes.search(typed).then((some) => last && (setFound(some), setFailed("")), (e) => last && setFailed(wordsOf(e))), 180);
-    return () => ((last = false), clearTimeout(wait));
-  }, [typed]);
-  const all = found ?? list ?? [];
-  const some = theme ? all.filter((q) => q.theme === theme) : all;
-  const credits = [...new Map((list ?? []).flatMap((q) => (q.source?.license ? [[q.source.url, q.source] as const] : []))).values()];
-
   return (
     <>
       <TopBar />
@@ -47,48 +25,24 @@ export function Home() {
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
             <a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a>
           </div>
-          {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={load}>{t.again}</button></p>
-            : !list ? <Loading />
-            : !list.length ? <p>{t.noPublic}</p>
-            : (
-              <>
-                <search class="find">
-                  <label class="find-box">
-                    <Icon name="search" /><span class="unseen">{t.search}</span>
-                    <input type="search" value={typed} placeholder={t.searchHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => setTyped(e.currentTarget.value)} />
-                    {typed && <button type="button" class="round tiny" aria-label={t.clear} onClick={(e) => (setTyped(""), e.currentTarget.parentElement?.querySelector("input")?.focus())}><Icon name="close" /></button>}
-                  </label>
-                  <div class="themes" role="group" aria-label={t.themes}>
-                    {([null, ...THEMES] as const).filter((x) => !x || list.some((q) => q.theme === x)).map((x) => (
-                      <button key={x} type="button" class="theme" aria-pressed={theme === x} onClick={() => (setTheme(x), setShown(PAGE))}>{x ? t[x] : t.allThemes}</button>
-                    ))}
-                  </div>
-                  <p class="fine" role="status">{found || theme ? counted(some.length, "quiz") : ""}</p>
-                </search>
-                {!some.length ? (
-                  <div class="card nothing">
-                    <h3>{t.noneFound}</h3><p>{t.noneFoundHint}</p>
-                    <button type="button" class="btn quiet" onClick={() => (setTyped(""), setTheme(null))}>{t.showAll}</button>
-                  </div>
-                ) : (
-                  <ul class="covers">
-                    {some.slice(0, shown).map((q, i) => (
-                      <li key={q.id} style={{ "--n": i % PAGE }}>
-                        <button type="button" class="cover" onClick={() => setOpen(q)}>
-                          <Window seed={q.id} wide />
-                          <span class="cover-text">
-                            <strong><Words of={q.title} /></strong><span>{counted(q.questions, "question")}</span>
-                            {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {some.length > shown && <p class="more"><button type="button" class="btn quiet" onClick={() => setShown(shown + PAGE)}><Icon name="down" />{t.more} ({num(some.length - shown)})</button></p>}
-                {credits.map((c) => <p key={c.url} class="fine credit">{t.credit} <Source of={c} /></p>)}
-              </>
+          <Find>
+            {(some) => (
+              <ul class="covers">
+                {some.map((q, i) => (
+                  <li key={q.id} style={{ "--n": i % 24 }}>
+                    <button type="button" class="cover" onClick={() => setOpen(q)}>
+                      <Window seed={q.id} wide />
+                      <span class="cover-text">
+                        <strong><Words of={q.title} /></strong><span>{counted(q.questions, "question")}</span>
+                        {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
+          </Find>
+          <p class="fine credit">{t.credit} <Source of={RESURSE_CRESTINE} /></p>
         </section>
         <footer class="home-foot"><InstallButton /></footer>
       </main>

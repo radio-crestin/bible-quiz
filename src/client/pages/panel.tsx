@@ -18,7 +18,7 @@ export function Panel() {
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [removing, setRemoving] = useState<QuizCard | null>(null);
-  const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
+  const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
     void load();

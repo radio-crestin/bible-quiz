@@ -18,14 +18,20 @@ export class Refused extends Error {
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"]; theme?: Quiz["theme"]; keywords?: Quiz["keywords"] }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
+/** What the public quizzes are about, and how many there are of each. */
+export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
+export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
 interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
 const COLUMNS = "id, owner_id, public, version, data";
+/** The most quizzes in one answer. */
+const PAGE = 100;
+const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
 const CARD = `quiz.id, owner_id, public, quiz.questions, updated_at, json_object(
-  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source', 'theme', data -> '$.theme', 'keywords', data -> '$.keywords') AS card`;
+  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source', 'theme', data -> '$.theme', 'about', data -> '$.about', 'keywords', data -> '$.keywords') AS card`;
 
 /** What someone typed, for the index: every word must be there, whole or as the beginning of a longer one. */
 export function matching(typed: string, loose = false): string {
@@ -61,35 +67,51 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 export class Quizzes {
   constructor(private readonly db: D1Database, private readonly viewer: Viewer | null) {}
 
-  async list(which: "public" | "mine"): Promise<QuizCard[]> {
-    const mine = which === "mine" ? need(this.viewer) : null;
-    const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
-    const query = this.db.prepare(
-      `SELECT ${CARD} FROM quiz WHERE ${where} ORDER BY ${mine ? "owner_id IS NULL, " : ""}position, updated_at DESC LIMIT 500`,
-    );
-    const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<CardRow>();
+  /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
+  async mine(): Promise<QuizCard[]> {
+    const viewer = need(this.viewer);
+    const { results } = await this.db
+      .prepare(`SELECT ${CARD} FROM quiz WHERE owner_id = ?1 OR (owner_id IS NULL AND public = 0 AND ?2) ORDER BY owner_id IS NULL, position, updated_at DESC LIMIT 500`)
+      .bind(viewer.id, viewer.owner ? 1 : 0).all<CardRow>();
     return results.map((r) => this.card(r));
   }
 
+  /** The public ones, a page at a time: all, those of a theme, or those about one book, person, event or topic (its Romanian name). */
+  async list({ theme, about, from = 0, count = PAGE }: Shelf = {}): Promise<QuizCard[]> {
+    const where = `public = 1${theme ? " AND theme = ?1" : ""}${about ? " AND about ->> '$.ro' = ?2" : ""}`;
+    const { results } = await this.db
+      .prepare(`SELECT ${CARD} FROM quiz WHERE ${where} ORDER BY position, updated_at DESC, id LIMIT ?3 OFFSET ?4`)
+      .bind(theme ?? null, about ?? null, within(count, 1, PAGE), within(from, 0, 100_000)).all<CardRow>();
+    return results.map((r) => this.card(r));
+  }
+
+  /** In the order of the list: the books as they stand in the Bible. */
+  async subjects(): Promise<Subject[]> {
+    const { results } = await this.db
+      .prepare("SELECT theme, about, count(*) AS count FROM quiz WHERE public = 1 GROUP BY theme, about ORDER BY min(position)").bind()
+      .all<{ theme: Subject["theme"]; about: string | null; count: number }>();
+    return results.map((r) => ({ ...r, about: r.about ? JSON.parse(r.about) : null }));
+  }
+
   /** The public quizzes with these words in their title, keywords, description or questions, the closest first. Never by an option: that could give an answer away. */
-  async search(typed: string): Promise<QuizCard[]> {
+  async search(typed: string, theme?: string): Promise<QuizCard[]> {
     const query = this.db.prepare(
-      `SELECT ${CARD} FROM quiz_search JOIN quiz ON quiz.id = quiz_search.id
-       WHERE quiz_search MATCH ?1 AND public = 1 ORDER BY bm25(quiz_search, 0, 12, 8, 3, 1), position LIMIT 100`,
+      `SELECT ${CARD} FROM (SELECT id, bm25(quiz_search, 0, 0, 12, 8, 3, 1) AS far FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2) ORDER BY far LIMIT ${PAGE}) AS found
+       JOIN quiz ON quiz.id = found.id WHERE public = 1 ORDER BY far, position`,
     );
     for (const words of [matching(typed), matching(typed, true)]) {
       if (!words) return [];
-      const { results } = await query.bind(words).all<CardRow>();
+      const { results } = await query.bind(words, theme || null).all<CardRow>();
       if (results.length) return results.map((r) => this.card(r));
     }
     return [];
   }
 
   private card(r: CardRow): QuizCard {
-    const { title, description, source, theme, keywords } = JSON.parse(r.card);
+    const { title, description, source, theme, about, keywords } = JSON.parse(r.card);
     return {
       id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
-      source: source ?? undefined, theme: theme ?? undefined, keywords: keywords ?? undefined,
+      source: source ?? undefined, theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
     };
   }
 

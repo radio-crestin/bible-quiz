@@ -28,13 +28,14 @@ const told = (q: QuizFull, origin: string) => ({
 export const TOOLS: Tool[] = [
   tool({
     name: "list_quizzes",
-    description: "Lists Bible quizzes: the public ones anyone can play, or the signed-in person's own (mine). With search, only the public ones that match.",
+    description: "Lists Bible quizzes: the public ones anyone can play, or the signed-in person's own (mine). The public ones come 100 at a time; with search, the 100 closest matches.",
     input: z.object({
       which: z.enum(["public", "mine"]).default("mine"),
       search: z.string().max(100).optional().describe("Words to look for in the titles, keywords and questions of the public quizzes, in Romanian or English"),
+      from: z.number().int().min(0).default(0).describe("How many public quizzes to skip, for the next 100"),
     }),
     readOnly: true,
-    run: (quizzes, { which, search }) => (search?.trim() ? quizzes.search(search) : quizzes.list(which)),
+    run: (quizzes, { which, search, from }) => (search?.trim() ? quizzes.search(search) : which === "mine" ? quizzes.mine() : quizzes.list({ from })),
   }),
   tool({
     name: "get_quiz",

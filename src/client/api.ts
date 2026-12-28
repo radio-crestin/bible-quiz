@@ -1,12 +1,12 @@
 import type { Quiz } from "../shared/quiz";
-import type { QuizCard, QuizFull } from "../worker/quizzes";
+import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
 import { keepPass, passOf } from "./live";
 import { go } from "./route";
 import { store } from "./store";
 import { notRight, t } from "./words";
 
-export type { QuizCard, QuizFull, Viewer };
+export type { QuizCard, QuizFull, Subject, Viewer };
 
 /** What the server refused, with words for the person. */
 export class Failed extends Error {
@@ -41,9 +41,12 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 export const me = store<Viewer | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
 
+const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 export const quizzes = {
-  list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
-  search: (typed: string) => call<QuizCard[]>("GET", `/api/quizzes?search=${encodeURIComponent(typed)}`),
+  mine: () => call<QuizCard[]>("GET", "/api/quizzes?mine"),
+  list: (of: Shelf) => call<QuizCard[]>("GET", `/api/quizzes?${asked(of)}`),
+  search: (typed: string, theme?: string) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ search: typed, theme })}`),
+  subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),

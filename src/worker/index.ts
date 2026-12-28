@@ -53,9 +53,11 @@ app.get("/api/me", async (c) => c.json(await viewerOf(c.env, c.req.raw, originOf
 
 app.get("/api/quizzes", async (c) => {
   const quizzes = await quizzesFor(c);
-  const typed = c.req.query("search");
-  return c.json(await (typed !== undefined ? quizzes.search(typed) : quizzes.list(c.req.query("mine") === undefined ? "public" : "mine")));
+  const { mine, search, theme, about, from, count } = c.req.query();
+  if (mine !== undefined) return c.json(await quizzes.mine());
+  return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
 });
+app.get("/api/subjects", async (c) => c.json(await (await quizzesFor(c)).subjects()));
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {

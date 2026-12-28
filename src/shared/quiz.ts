@@ -43,6 +43,7 @@ export const quizSchema = z.strictObject({
   title: text(LIMITS.title),
   description: text(LIMITS.question).default(none),
   theme: z.enum(THEMES).optional().describe("What the quiz is about: a book of the Bible, a person, an event, or a topic"),
+  about: text(LIMITS.keyword).optional().describe("Which one of its theme: the book, the person, the event or the topic, such as Genesis or David"),
   keywords: z.array(text(LIMITS.keyword)).max(LIMITS.keywords).optional().describe("A few words people would search for to find this quiz"),
   source: z
     .strictObject({ name: line(120), url: link.default(""), license: z.strictObject({ name: line(60), url: link.default("") }).optional() })
