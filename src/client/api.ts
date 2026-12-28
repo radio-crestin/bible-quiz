@@ -42,6 +42,9 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 /** What the server says about the site itself. */
 export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
+/** Where the site's code can be read, once everyone can. */
+export const source = store<string | null>(null);
+export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});
 
 /** Who is signed in: undefined until the server says. */
 export type Me = Viewer & { reports: number }; // reports: the questions reported to them

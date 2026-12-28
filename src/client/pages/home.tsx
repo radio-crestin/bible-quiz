@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
-import { Failed, type QuizCard, call, me, quizzes, wordsOf } from "../api";
+import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
 import { Cover } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
@@ -44,13 +44,20 @@ export function Home() {
               </ul>
             )}
           </Find>
-          <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a></footer>
+          <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a><OpenSource /></footer>
         </div>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+/** That the code is open, once it is: the server says nothing while the repository is private. */
+function OpenSource() {
+  const url = useStore(source);
+  useEffect(() => void loadSource(), []);
+  return url && <p class="open-source"><a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a></p>;
 }
 
 /** The way back into a game that this browser left while it was on. */
