@@ -1,4 +1,5 @@
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/rubik";
 import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
