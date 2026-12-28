@@ -22,8 +22,9 @@ function wake() {
     band = audio.createGain();
     band.gain.value = level;
     band.connect(out);
+    audio.onstatechange = tell;
   }
-  if (audio.state === "suspended") void audio.resume().then(tell);
+  if (audio.state === "suspended") void audio.resume();
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. */
@@ -48,10 +49,6 @@ export const sound = {
   },
   get awake() {
     return audio?.state === "running";
-  },
-  /** Touched once: perhaps not awake yet, but on its way. */
-  get touched() {
-    return audio !== null;
   },
   wake,
   /**

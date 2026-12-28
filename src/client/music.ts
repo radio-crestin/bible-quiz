@@ -99,7 +99,6 @@ let player: HTMLAudioElement | null = null;
 /** The browser would not start the song: the next touch does. */
 export const refused = store(false);
 function ready() {
-  if (!sound.touched) return;
   if (!player) {
     player = new Audio();
     player.loop = true;
