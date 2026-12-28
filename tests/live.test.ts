@@ -535,6 +535,21 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", `/api/quizzes/${id}`)).status).toBe(200);
   });
 
+  test("the home page gets the whole list mixed, then its quizzes by their ids, each once", async () => {
+    const guest = new Person();
+    const order = async (of: string) => (await guest.send("GET", `/api/order?${of}`)).body as { ids: string[]; some: { id: string }[] };
+    const [one, other] = [await order("sort=mixed&count=24"), await order("sort=mixed&count=24")];
+    const total = (await guest.send("GET", "/api/subjects")).body.reduce((n: number, s: { count: number }) => n + s.count, 0);
+    expect(one.ids).toHaveLength(total);
+    expect(new Set(one.ids).size).toBe(total);
+    expect(one.ids).not.toEqual(other.ids);
+    expect(one.some.map((q) => q.id)).toEqual(one.ids.slice(0, 24));
+    const next = one.ids.slice(24, 48);
+    expect((await guest.send("GET", `/api/quizzes?ids=${next}`)).body.map((q: { id: string }) => q.id)).toEqual(next);
+    expect((await order("sort=played&count=24")).ids.toSorted()).toEqual(one.ids.toSorted());
+    expect((await guest.send("GET", "/api/order?sort=newest")).status).toBe(422);
+  });
+
   test("signing up makes nobody the site's owner, who alone fills the public list", async () => {
     // Seen to fail on an empty database, where the first account used to become the owner.
     for (const person of [ana, dan]) expect((await person.send("GET", "/api/me")).body.owner).toBe(false);
