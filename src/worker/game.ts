@@ -9,6 +9,7 @@ import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
+export const ALONE_READY_MS = 2000; // and when one person plays alone: nobody looks up from another screen
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
@@ -491,7 +492,7 @@ export class Game {
     this.state.index = index;
     this.state.closesAt = 0;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + READY_MS : 0;
+    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + (this.alone ? ALONE_READY_MS : READY_MS) : 0;
     this.go(slide.type === "info" ? "info" : "ready", now);
   }
 
