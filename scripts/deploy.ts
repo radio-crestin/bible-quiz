@@ -29,7 +29,10 @@ async function isFree(name: string): Promise<boolean> {
   if (Array.isArray(tools) && tools.some((tool) => tool.name === "list_quizzes")) return false; // already this site
   throw new Error(`${name} is already used by something else. Nothing was changed.`);
 }
-const claim = domain && (await isFree(domain)) ? ["--domain", domain] : [];
+const config = await Bun.file("wrangler.jsonc").text();
+// Whoever is told of a new address is told of all of them: the site's list becomes the one that is given here.
+const before = config.match(/"MOVED_FROM": "([^"]+)"/)?.[1];
+const claim = domain && (await isFree(domain)) ? [domain, ...(before && !(await isFree(before)) ? [before] : [])].flatMap((name) => ["--domain", name]) : [];
 
 const { ok: online, out: said } = await wrangler(["secret", "list"], { quiet: true });
 if (!online && !said.includes(`Worker "${NAME}" not found`)) throw new Error(said); // no answer is not "no Worker yet"
@@ -42,7 +45,6 @@ if (!database) {
   await must("Making the database", ["d1", "create", NAME], { quiet: true });
   database = (await databases()).find((d) => d.name === NAME)!;
 }
-const config = await Bun.file("wrangler.jsonc").text();
 if (!config.includes(database.uuid))
   await Bun.write("wrangler.jsonc", config.replace(/"database_name": "bible-quiz",( "database_id": "[^"]*",)?/, `"database_name": "bible-quiz", "database_id": "${database.uuid}",`));
 

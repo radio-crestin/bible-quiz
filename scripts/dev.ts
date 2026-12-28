@@ -11,7 +11,8 @@ if ((await run("vite", "build").exited) || (await run("wrangler", "d1", "migrati
 if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
 
 const watch = process.argv.includes("--once") ? null : run("vite", "build", "--watch");
-const site = run("wrangler", "dev", "--ip", "127.0.0.1", "--port", port, "--inspector-port", process.env.INSPECTOR_PORT ?? "0", "--show-interactive-dev-session=false");
+// "localhost" plays the address that the site had before it moved.
+const site = run("wrangler", "dev", "--var", `MOVED_FROM:localhost:${port}`, "--var", `MOVED_TO:http://127.0.0.1:${port}`, "--ip", "127.0.0.1", "--port", port, "--inspector-port", process.env.INSPECTOR_PORT ?? "0", "--show-interactive-dev-session=false");
 const stop = () => (watch?.kill(), site.kill());
 process.on("SIGINT", stop).on("SIGTERM", stop);
 await site.exited;

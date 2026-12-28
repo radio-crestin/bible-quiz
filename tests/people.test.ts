@@ -16,12 +16,15 @@ describe.concurrent("an account", () => {
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
     expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false });
-    const { name } = (await person.send("POST", "/api/me/name", { lang: "ro" })).body;
-    expect(name).toMatch(/^\S+ .+/);
-    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
-    expect((await person.send("POST", "/api/me/name", { lang: "en" })).body.name).not.toBe(name);
+    for (const [lang, kind] of [["ro", "man"], ["en", "woman"]] as const) {
+      const offered = (await person.send("GET", `/api/names?lang=${lang}`)).body;
+      expect((await person.send("POST", "/api/me/name", { name: offered[kind] })).status).toBe(200);
+      expect((await person.send("GET", "/api/me")).body.name).toBe(offered[kind]);
+    }
+    const { name } = (await person.send("GET", "/api/me")).body;
     expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
-    expect((await person.send("POST", "/api/me/name", { lang: "ro", name: "Ion Popescu" })).body.name).not.toContain("Popescu");
+    for (const typed of ["Ion Popescu", "Ion7", "Miriam 27", "Miriam", "Miriam0", "Miriam999", "constructor1", ""]) expect((await person.send("POST", "/api/me/name", { name: typed })).status).toBe(422);
+    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
     const all = JSON.stringify((await person.send("GET", "/api/me/data")).body);
     expect(all).not.toMatch(/Popescu|me\.jpg/);
   });

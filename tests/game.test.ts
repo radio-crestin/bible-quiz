@@ -4,7 +4,7 @@ import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { pointsFor } from "../src/shared/score";
 import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
-import { randomName } from "../src/worker/names";
+import { PEOPLE, isOurs, twoNames } from "../src/worker/names";
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (over: Partial<Question> = {}): Question => ({
@@ -217,31 +217,43 @@ test("a second press in a hurry changes nothing, and the last question goes to t
 });
 
 describe("names", () => {
-  test("are a plain Biblical name and a number, in the language asked for, and never one that is taken", () => {
+  test("every one is a single word from the Bible, in the list where it belongs", () => {
+    const all = Object.values(PEOPLE).flat();
+    for (const one of all.flat()) expect(one).toMatch(/^\p{Lu}\p{Ll}{1,9}$/u); // so no space, with a number or without
+    for (const [, en] of all) expect(en).not.toMatch(/[ăâîșț]/i);
+    for (const i of [0, 1]) expect(new Set(all.map((pair) => pair[i])).size).toBe(all.length); // nobody is in both, or twice
+    // Romanian women's names end so; the men whose names do too are known by heart.
+    const like = (people: [string, string][]) => people.map(([ro]) => ro).filter((ro) => /a$/.test(ro));
+    expect(like(PEOPLE.man).sort()).toEqual(["Barnaba", "Ezechia", "Ezra", "Iona", "Iosia", "Iosua", "Luca", "Metusala", "Neemia", "Sila", "Toma"]);
+    expect(PEOPLE.woman.map(([ro]) => ro).filter((ro) => !/a$/.test(ro)).sort()).toEqual(["Abigail", "Eunice", "Lois", "Miriam", "Naomi", "Rut"]);
+  });
+
+  test("a man's and a woman's are offered, with a number and no space, in the language asked for, and never one that is taken", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 1500; i++) {
-      const name = randomName(i % 2 ? "ro" : "en", (n) => seen.has(n));
-      expect(seen.has(name)).toBe(false);
-      expect(name).toMatch(/^\p{Lu}\p{Ll}{2,9} [1-9]\d?$/u);
-      seen.add(name);
+      const lang = i % 2 ? "ro" : "en", names = twoNames(lang, (n) => seen.has(n));
+      for (const kind of ["man", "woman"] as const) {
+        const [, who, number] = /^(\p{L}+)(\d+)$/u.exec(names[kind])!;
+        expect(PEOPLE[kind].map((pair) => pair[lang === "ro" ? 0 : 1])).toContain(who!);
+        expect(Number(number)).toBeWithin(1, 100);
+        expect(seen.has(names[kind])).toBe(false);
+      }
+      seen.add(names[i % 3 ? "man" : "woman"]);
     }
-    const who = (lang: "ro" | "en") => new Set(Array.from({ length: 5000 }, () => randomName(lang).split(" ")[0]!));
-    expect([...who("ro")]).toContain("Moise");
-    expect([...who("en")]).toContain("Moses");
-    expect([...who("en")].join("")).not.toMatch(/[ăâîșț]|Moise/i);
+    for (let i = 0; i < 500; i++) for (const name of Object.values(twoNames(i % 2 ? "ro" : "en"))) expect(isOurs(name)).toBe(true);
   });
 
   test("do not run out, whatever a phone asks for", () => {
     const seen = new Set<string>();
-    const few = (n: string) => seen.has(n) || !/^Rut \d/.test(n);
-    for (let i = 0; i < 70; i++) seen.add(randomName("ro", few)); // there are 60 numbers to begin with
+    const few = (n: string) => seen.has(n) || !/^(Rut|Noe)\d/.test(n);
+    for (let i = 0; i < 70; i++) seen.add(twoNames("ro", few).woman); // there are 60 numbers to begin with
     expect(seen.size).toBe(70);
-    expect(randomName("de" as never)).toBeString();
+    expect(twoNames("de" as never).man).toBeString();
   });
 
   test("one of each in a game", () => {
-    const game = start([ask()], ["Noe 27"]);
-    expect(game.join("2", "Noe 27", "h", new Set(), 0)).toBe("taken");
+    const game = start([ask()], ["Noe27"]);
+    expect(game.join("2", "Noe27", "h", new Set(), 0)).toBe("taken");
     expect(game.players.size).toBe(1);
   });
 });

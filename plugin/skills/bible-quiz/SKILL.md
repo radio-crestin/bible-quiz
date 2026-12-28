@@ -1,6 +1,6 @@
 ---
 name: bible-quiz
-description: Make or change a live Bible quiz in Romanian and English, saved in the person's account at concurs.radiocrestin.ro or as a JSON file to import. Use when someone wants Bible quiz questions, a quiz for a church, a youth group or Sunday school, or wants a quiz translated, extended or fixed.
+description: Make or change a live Bible quiz in Romanian and English, saved in the person's account at concurs.versete-biblice.ro or as a JSON file to import. Use when someone wants Bible quiz questions, a quiz for a church, a youth group or Sunday school, or wants a quiz translated, extended or fixed.
 ---
 
 # Bible Quiz

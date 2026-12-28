@@ -202,15 +202,16 @@ describe.concurrent("a live game", () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.open(code, { role: "player" });
-    phone.say({ t: "join", name: "Ion Popescu" } as never); // before a name was given: nothing happens
-    phone.say({ t: "name", lang: "en" });
-    phone.say({ t: "name", lang: "en" });
-    await phone.until((s) => s.given.length === 2);
-    phone.say({ t: "join", name: "Ion Popescu" } as never);
+    phone.say({ t: "join", name: "Ion Popescu" }); // before any was offered: nothing happens
+    phone.say({ t: "names", lang: "en" });
+    phone.say({ t: "names", lang: "en" });
+    await phone.until((s) => s.offered.length === 2);
+    for (const name of ["Ion Popescu", phone.offered[0]!.man, undefined as never]) phone.say({ t: "join", name }); // typed, no longer offered, none
+    phone.say({ t: "join", name: phone.offered[1]!.man });
     await phone.until((s) => s.view?.me !== undefined);
-    expect(phone.name).toBe(phone.given[1]!);
-    phone.say({ t: "name", lang: "en" }); // too late for another
-    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, i % 2 ? "ro" : "en")));
+    expect(phone.name).toBe(phone.offered[1]!.man);
+    phone.say({ t: "names", lang: "en" }); // too late for another
+    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, i % 2 ? "ro" : "en", i % 3 ? "man" : "woman")));
     await host.until((s) => s.view?.names?.length === 31);
     const names = host.view!.names!.map((p) => p.name);
     expect(new Set(names).size).toBe(31);
@@ -301,8 +302,8 @@ describe.concurrent("a live game", () => {
     await back.until((s) => s.view?.me?.name === ioan.name);
     const many = await Seat.player(code);
     many.say({ t: "hello", role: "player" });
-    many.say({ t: "name", lang: "ro" });
-    many.say({ t: "join" });
+    many.say({ t: "names", lang: "ro" });
+    many.say({ t: "join", name: many.offered[0]!.man });
     const last = await Seat.player(code);
     await host.until((s) => s.view!.names!.some((p) => p.name === last.name));
     expect(host.view!.names!.map((p) => p.name)).toEqual([ioan.name, many.name, last.name]);

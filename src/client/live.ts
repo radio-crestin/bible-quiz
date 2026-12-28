@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CLOSED, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
+import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
@@ -22,8 +22,8 @@ export interface Live {
   view: View | null;
   link: Link;
   refused: Refusal | null;
-  /** The name a player gets if they join now. */
-  name: string | null;
+  /** The names a player can take now. */
+  names: Names | null;
   say(message: ToServer): void;
   retry(): void;
 }
@@ -32,7 +32,7 @@ export function useLive(code: string, role: Role): Live {
   const [view, setView] = useState<View | null>(null);
   const [link, setLink] = useState<Link>("joining");
   const [refused, setRefused] = useState<Refusal | null>(null);
-  const [name, setName] = useState<string | null>(null);
+  const [names, setNames] = useState<Names | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null);
 
@@ -78,7 +78,7 @@ export function useLive(code: string, role: Role): Live {
         else if (m.t === "joined") {
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else if (m.t === "name") setName(m.name);
+        } else if (m.t === "names") setNames(m);
         else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
@@ -125,7 +125,7 @@ export function useLive(code: string, role: Role): Live {
   }, [code, role, round]);
 
   return {
-    view, link, refused, name,
+    view, link, refused, names,
     say: (m) => {
       if (m.t === "join") setRefused(null);
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));

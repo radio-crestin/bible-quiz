@@ -1,11 +1,11 @@
 {
   "name": "bible-quiz",
   "displayName": "Bible Quiz",
-  "version": "1.1.1",
-  "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room at concurs.radiocrestin.ro",
-  "author": { "name": "Radio Creștin", "url": "https://concurs.radiocrestin.ro" },
-  "homepage": "https://concurs.radiocrestin.ro/assistants",
-  "privacyPolicyUrl": "https://concurs.radiocrestin.ro/privacy",
+  "version": "1.2.0",
+  "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room at concurs.versete-biblice.ro",
+  "author": { "name": "Radio Creștin", "url": "https://concurs.versete-biblice.ro" },
+  "homepage": "https://concurs.versete-biblice.ro/assistants",
+  "privacyPolicyUrl": "https://concurs.versete-biblice.ro/privacy",
   "license": "MIT",
   "keywords": ["bible", "quiz", "romanian", "church", "game"]
 }
