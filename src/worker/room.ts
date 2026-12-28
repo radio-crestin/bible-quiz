@@ -14,6 +14,7 @@ const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
 const OVER_MS = HOUR; // and one whose game is over, sooner
 const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
+const LOOK_MS = 60_000; // how often an online lobby looks who still waits in it
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
 const BURST = 30; // messages a socket may send in BURST_MS
@@ -122,7 +123,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.game || now >= this.expires) return this.end();
     this.game.gather(this.here(), now);
     if (this.game.deserted(this.here(), now)) this.game.finish(now);
-    else if (!this.game.tick(now)) return this.schedule();
+    else if (!this.game.tick(now)) return this.announce(), this.schedule();
     if (this.game.state.phase === "podium") await this.keep(now);
     this.changed(now);
   }
@@ -259,10 +260,10 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */
-  private announce() {
-    const { way, quizId, code, phase, movesAt } = this.game!.state;
+  private announce(open = this.game!.state.phase === "lobby") {
+    const { way, quizId, code, movesAt } = this.game!.state;
     if (way !== "online") return;
-    const news: [string, string, number | null, number] = [quizId!, code, phase === "lobby" ? this.here().size : null, movesAt];
+    const news: [string, string, number | null, number] = [quizId!, code, open ? this.here().size : null, movesAt];
     if (JSON.stringify(news) === this.told) return;
     this.told = JSON.stringify(news);
     this.ctx.waitUntil(meeting(this.env).tell(...news).catch(console.error));
@@ -350,11 +351,15 @@ export class GameRoom extends DurableObject<Env> {
     return since + (phase !== "podium" ? IDLE_MS : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
+  /** An online lobby with somebody in it wakes to look again: when the site stops, as for a new version, nothing says that they are gone. */
   private schedule() {
-    return this.ctx.storage.setAlarm(Math.min(this.game!.due ?? Infinity, this.expires));
+    const { way, phase } = this.game!.state;
+    const look = way === "online" && phase === "lobby" && this.here().size ? Date.now() + LOOK_MS : Infinity;
+    return this.ctx.storage.setAlarm(Math.min(this.game!.due ?? Infinity, this.expires, look));
   }
 
   private async end() {
+    if (this.game) this.announce(false);
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
     this.seats.clear();
     this.game = null;
