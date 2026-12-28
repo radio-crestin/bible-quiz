@@ -43,6 +43,7 @@ describe("a quiz as a file", () => {
       const quiz: Quiz = {
         format: "bible-quiz/1", title: text(), description: roll(2) ? text() : { ro: "", en: "" }, autoAdvance: roll(2) === 1,
         ...(roll(2) && { icons: true }),
+        ...(roll(2) && { leaderboardEvery: roll(101) }),
         ...(roll(2) && { source: { name: words(2), url: roll(2) ? "https://example.org/a" : "" } }),
         slides: Array.from({ length: 1 + roll(5) }, () => roll(4) === 0
           ? { type: "info" as const, text: text(), body: { ro: text().ro && `${words(3)}\n${words(3)}`, en: text().en && words(3) } }
@@ -93,6 +94,10 @@ describe("a table that a person wrote", () => {
     for (const [said, icons, notes] of [["da", true, []], ["nu", undefined, []], ["", undefined, []], ["poate", undefined, ["1 icons"]]] as const) {
       const found = await read(`Iconițe pe variante;${said}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
       expect([found.quiz.icons, found.notes]).toEqual([icons, [...notes]]);
+    }
+    for (const [said, every, notes] of [["5", 5, []], ["0", 0, []], ["", undefined, []], ["101", undefined, ["1 leaderboard"]], ["des", undefined, ["1 leaderboard"]]] as const) for (const name of ["Clasament la câte întrebări", "Leaderboard after how many questions"]) {
+      const found = await read(`${name};${said}\n\n${HEAD}Q;a;b;;;;1;;;\n`);
+      expect([found.quiz.leaderboardEvery, found.notes]).toEqual([every, [...notes]]);
     }
     expect(await about("Noe", "nu", ";https://example.org/a")).toMatchObject({ notes: [], quiz: { title: { ro: "Noe" }, autoAdvance: false, source: { name: "", url: "https://example.org/a" } } });
     for (const name of ["The game moves on by itself", "The game moves by itself"]) expect((await read(`${name};no\n\n${HEAD}Q;a;b;;;;1;;;\n`)).quiz.autoAdvance).toBe(false);

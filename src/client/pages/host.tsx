@@ -12,7 +12,7 @@ import { back, go, useHold } from "../route";
 import { useStore } from "../store";
 import { music } from "../music";
 import { MusicButton, muted } from "./music";
-import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
@@ -62,7 +62,7 @@ export function Host({ code }: { code: string }) {
       <LinkLost link={link} />
       <main class="host-main">
         <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} />
+          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} />
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
@@ -155,7 +155,7 @@ function Countdown({ until }: { until: number }) {
   return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
 }
 
-function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: boolean) => void }) {
+function Steps({ view, code, onAuto, onEvery }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void }) {
   return (
     <ol class="steps">
       <li class={`card ${view.screens ? "done" : ""}`}>
@@ -174,6 +174,7 @@ function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: 
         <h2>{t.startWhenReady}</h2>
         <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
         <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
+        <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={onEvery} />
       </li>
     </ol>
   );
