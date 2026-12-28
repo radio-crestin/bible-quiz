@@ -13,7 +13,7 @@ import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
-import { everythingAbout, rename } from "./people";
+import { everythingAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import { type Mine, Results } from "./results";
@@ -93,6 +93,12 @@ app.post("/api/forgot", async (c) => {
     c.executionCtx.waitUntil(authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request }).catch(console.error));
   }
   return c.body(null, 204);
+});
+/** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
+app.post("/api/forgot/link", async (c) => {
+  const { token } = z.object({ token: z.string().max(100) }).parse(await body(c));
+  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
+  return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 app.post("/api/me/name", async (c) => {
@@ -263,14 +269,16 @@ app.post("/api/tools/:name", async (c) => {
 app.all("/mcp", (c) => {
   const origin = originOf(c);
   const { env } = c;
-  return requireMcpAuth(
+  const door: (request: Request) => Promise<Response> = requireMcpAuth(
     authFor(env, origin),
     async (request, claims) => {
+      if (!(await stillAllowed(env.DB, claims))) return door(new Request(request.url)); // as with no key at all: the assistant then asks to be let in again
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
       return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
     },
     { resource: `${origin}/mcp` },
-  )(c.req.raw);
+  );
+  return door(c.req.raw);
 });
 
 function mcpServer(quizzes: Quizzes, home: string) {

@@ -104,6 +104,7 @@ function create(env: Env, origin: string) {
         clientRegistrationDefaultApplicationType: "infer",
         // An assistant works on quizzes and stays connected. It has no way to ask who the person is: no name, no email.
         scopes: ["offline_access"],
+        signedQueryExpiresIn: 3600, // whoever forgot their password goes to their email and back before they sign in
         // Everyone's ChatGPT comes from OpenAI's few addresses, so 20 a minute from one (the library's own limit) could cut people off. A key is far too long to guess.
         rateLimit: { token: { window: 60, max: 120 } },
       }),

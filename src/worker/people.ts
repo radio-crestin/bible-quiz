@@ -40,6 +40,13 @@ export async function lockOut(db: D1Database, id: string) {
   ]);
 }
 
+/**
+ * Whether the person's yes to an assistant still stands, and came before its key. A key says by itself that it is good for an hour,
+ * whatever has happened since: so each use asks here, and after a new password (lockOut) or a deleted account it opens nothing.
+ */
+export const stillAllowed = async (db: D1Database, { sub, azp, iat }: { sub?: string; azp?: unknown; iat?: number }) =>
+  (await db.prepare("SELECT 1 FROM oauthConsent WHERE userId = ? AND clientId = ? AND createdAt <= ?").bind(sub ?? "", String(azp), new Date(((iat ?? 0) + 1) * 1000).toISOString()).first()) !== null; // a key's time is in whole seconds
+
 export const HOUR = 3_600_000;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */

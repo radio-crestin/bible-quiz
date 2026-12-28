@@ -66,7 +66,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
           <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus defaultValue={typed.value} onInput={(e) => typed.set(e.currentTarget.value)} /></label>
           <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
           <p class="error" role="alert">{failed}</p>
-          {!isNew && site.mail && <a class="link forgot" href="/forgot">{t.forgot}</a>}
+          {!isNew && site.mail && <a class="link forgot" href={`/forgot${asked ? `?${asked}` : ""}`}>{t.forgot}</a>}
           {joins && !site.mail && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
           <button type="submit" class="btn emerald big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
           <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>

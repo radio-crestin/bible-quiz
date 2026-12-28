@@ -1,23 +1,14 @@
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import type { Taken } from "../scripts/mailbox";
 import { dayOf, netOf, resetMail } from "../src/worker/mail";
-import { OLD_SITE, Person, SITE, sql } from "./support";
+import { OLD_SITE, Person, SITE, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
-/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
-const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 const [OLD, NEW] = ["o-parola-buna", "alta-parola-buna"];
 const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
-const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
 const ask = (email: string, lang = "ro", person = new Person()) => person.send("POST", "/api/forgot", { email, lang });
-/** Until so many emails came: they go out after the answer. */
-async function came(part: string, count: number) {
-  for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(50)) if ((await mailsTo(part)).length >= count) break;
-  return mailsTo(part);
-}
-const keyIn = (mail: Taken) => mail.text_body.match(/\/new-password#([\w-]+)/)![1]!;
 const change = (token: string, newPassword = NEW) => new Person().send("POST", "/api/auth/reset-password", { token, newPassword });
+const works = async (token: string) => (await new Person().send("POST", "/api/forgot/link", { token })).body.works;
 const signIn = async (email: string, password: string) => (await new Person().send("POST", "/api/auth/sign-in/email", { email, password })).status;
 
 beforeEach(async () => void (await sql("DELETE FROM mail"))); // each test has a day of its own
@@ -40,13 +31,17 @@ describe("a forgotten password", () => {
     expect(new Set(both).size).toBe(2);
     expect(JSON.stringify(await sql(`SELECT * FROM verification WHERE value = '${id}'`))).not.toMatch(new RegExp(both.join("|"))); // only their hashes
 
+    expect([await works(both[0]!), await works(both[1]!), await works("x"), await works("")]).toEqual([true, true, false, false]);
     expect((await change(both[0]!, "scurta")).body.code).toBe("PASSWORD_TOO_SHORT");
     expect(await signIn(email, OLD)).toBe(200);
     expect((await change(both[0]!)).status).toBe(200);
     expect([await signIn(email, OLD), await signIn(email, NEW)]).toEqual([401, 200]);
     expect((await before.send("GET", "/api/me")).body).toBeNull();
     expect(await sql(`SELECT id FROM oauthConsent WHERE userId = '${id}' UNION SELECT id FROM oauthRefreshToken WHERE userId = '${id}'`)).toEqual([]);
-    for (const token of [both[0]!, both[1]!, "x"]) expect((await change(token, "a-treia-parola")).body.code).toBe("INVALID_TOKEN");
+    for (const token of [both[0]!, both[1]!, "x"]) {
+      expect(await works(token)).toBe(false);
+      expect((await change(token, "a-treia-parola")).body.code).toBe("INVALID_TOKEN");
+    }
     expect(await signIn(email, NEW)).toBe(200);
   });
 
@@ -58,6 +53,7 @@ describe("a forgotten password", () => {
     const [{ expiresAt }] = await sql(`SELECT expiresAt FROM verification WHERE value = '${id}'`);
     expect(Math.abs(Date.parse(expiresAt) - Date.now() - 3_600_000)).toBeLessThan(60_000);
     await sql(`UPDATE verification SET expiresAt = '${new Date(Date.now() - 1000).toISOString()}' WHERE value = '${id}'`);
+    expect(await works(keyIn(mail!))).toBe(false);
     expect((await change(keyIn(mail!))).body.code).toBe("INVALID_TOKEN");
     expect(await signIn(email, OLD)).toBe(200);
   });

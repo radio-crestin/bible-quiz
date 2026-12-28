@@ -234,6 +234,7 @@ const WORDS = {
   forgotSent: ["Uită-te în email", "Check your email"],
   forgotSentTo: ["Dacă există un cont cu această adresă, linkul ajunge acolo în câteva minute:", "If there is an account with this address, the link gets there in a few minutes:"],
   forgotSentHint: ["Merge o singură dată, timp de o oră. Nu îl găsești? Uită-te și în Spam.", "It works once, for one hour. Can't find it? Look in Spam too."],
+  forgotThenBack: ["După ce schimbi parola, întoarce-te aici și intră în cont, ca să termini conectarea asistentului.", "Once you have changed the password, come back here and sign in, to finish connecting your assistant."],
   forgotOther: ["Altă adresă sau încă o dată", "Another address, or once more"],
   badEmail: ["Adresa de email nu pare corectă.", "This email address doesn't look right."],
   mailOften: ["Ai cerut de prea multe ori astăzi. Caută emailurile primite, și în Spam, sau încearcă din nou mâine.", "You have asked too many times today. Look for the emails you got, in Spam too, or try again tomorrow."],
