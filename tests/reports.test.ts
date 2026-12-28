@@ -83,6 +83,7 @@ describe("the reports of a quiz", () => {
     const [report] = await ana.reports.list();
     expect(report!.answers.find((a) => a.answer === "Noe")!.times).toBe(2);
     expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(63);
+    expect(report!.answers.some((a) => a.answer === "Sem")).toBe(false); // the oldest written once
     expect(report!.answers.some((a) => a.answer === "x59")).toBe(true); // a flood before it never shuts out a new one
     expect(await keepReport(d1, id, first(made), "one too many of a game", false)).toBe(false);
     expect((await ana.reports.list())[0]!.answers.at(-1)!.times).toBe(13);
