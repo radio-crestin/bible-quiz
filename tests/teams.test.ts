@@ -361,6 +361,16 @@ describe("teams that players make", () => {
         }
   });
 
+  test("whoever asked for a place that a lower limit takes away waits no more", () => {
+    const { game, create, enters, asks, phone, key } = make(3, 3);
+    const team = create("p0");
+    enters("p1", key("p0"));
+    expect(asks("p2", team)).toBe(true);
+    expect(game.setLimit(2)).toBe(true);
+    expect(phone("p2").me!.asks).toBeUndefined();
+    expect(phone("p0").me!.own!.asking).toEqual([]);
+  });
+
   test("the limit may be changed as long as every team fits in it, and an old invitation never leads to another team", () => {
     const { game, create, enters, quits, key } = make(5, 4);
     create("p0");
