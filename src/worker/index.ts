@@ -6,7 +6,7 @@ import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
-import { everythingAbout, forget, rename } from "./people";
+import { everythingAbout, rename } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { newSecret, secretHash } from "./room";
 import { TOOLS } from "./tools";
@@ -38,7 +38,11 @@ app.use("*", async (c, next) => {
   return c.redirect(url.href, 308);
 });
 
-app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => authFor(c.env, originOf(c)).handler(c.req.raw));
+let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
+app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
+  if (!ticking) c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true)));
+  return authFor(c.env, originOf(c)).handler(c.req.raw);
+});
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.
 app.use("/api/*", async (c, next) => {
@@ -173,7 +177,4 @@ app.get("*", async (c) => {
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
   return new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) }).transform(page);
 });
-export default {
-  fetch: app.fetch,
-  scheduled: (_event, env, ctx) => ctx.waitUntil(forget(env.DB, Date.now())),
-} satisfies ExportedHandler<Env>;
+export default app;

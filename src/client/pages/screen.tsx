@@ -184,7 +184,7 @@ function Question({ view }: { view: View }) {
         <JoinPill code={view.code} />
       </div>
       {slide.text ? <div ref={card} class={`card question pop ${sizeOf(slide.text, [30, 60, 110, 170])}`}><h1><Words of={slide.text} /></h1></div>
-        : <div ref={card} class="card question aloud-card pop">{!closed && <Icon name="ear" />}<h1>{closed ? t.rightAnswer : t.listen}</h1></div>}
+        : <div ref={card} class="card question aloud-card pop">{!closed && <Icon name="ear" />}<h1>{!closed ? t.listen : slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer}</h1></div>}
       <div class="ask-middle">
         {phase === "ready" ? (
           view.opensAt > 0 && <div class="fill" style={{ "--part": 1 - soon / (view.opensAt - view.since) }} />

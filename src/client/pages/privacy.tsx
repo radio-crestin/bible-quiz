@@ -8,39 +8,39 @@ type Pair = [ro: string, en: string];
 const KEPT: { what: Pair; why: Pair; long: Pair }[] = [
   {
     what: ["Când joci", "When you play"],
-    why: ["Numele dat la întâmplare, răspunsurile și punctele tale. Nu te întrebăm cum te cheamă și nu ai nevoie de cont.", "The random name you got, your answers and your points. We don't ask who you are, and you don't need an account."],
-    long: ["Se șterg la o oră după podium sau, dacă jocul a rămas neterminat, după 6 ore.", "Deleted one hour after the podium or, if the game was left unfinished, after 6 hours."],
+    why: ["Numele dat la întâmplare, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament. Numele și punctele apar pe ecranul mare, pe care îl poate deschide oricine are codul jocului. Nu te întrebăm cum te cheamă și nu ai nevoie de cont.", "The random name you got, your answers, how fast you gave them and your points, for the scores. The name and the points show on the big screen, which anyone with the game's code can open. We don't ask who you are, and you don't need an account."],
+    long: ["Se șterg când cel care conduce închide jocul, sau singure: la o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat.", "Deleted when the host closes the game, or by themselves: one hour after the podium, or after 6 hours in which the game has not moved."],
   },
   {
     what: ["Dacă îți faci cont", "If you make an account"],
-    why: ["Emailul și parola, ca să intri în cont. Din parolă păstrăm doar o amprentă, din care nu o poate citi nimeni. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla este dată la întâmplare.", "Your email and password, so that you can sign in. Of the password we keep only a fingerprint, from which nobody can read it. With Google we keep only the email and your account's number there, not your name or picture. The nickname is random."],
+    why: ["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla este dată la întâmplare.", "Your email and password, so that you can sign in, and when you made the account. We keep the password only in a protected form, never as you type it. With Google we keep only the email and your account's number there, not your name or picture. The nickname is random."],
     long: ["Până îți ștergi contul.", "Until you delete your account."],
   },
   {
     what: ["Concursurile pe care le faci", "The quizzes you make"],
-    why: ["Ca să le poți juca și schimba. Sunt doar ale tale, în afara celor din lista publică.", "So that you can play and change them. Only you see them, except those in the public list."],
-    long: ["Până le ștergi sau îți ștergi contul.", "Until you delete them, or your account."],
+    why: ["Ca să le poți juca și schimba. Pe cele din lista publică le vede oricine. Pe celelalte le vezi doar tu și, în timpul jocului, cei cu care joci.", "So that you can play and change them. Anyone sees those in the public list. Only you see the others and, during a game, the people you play with."],
+    long: ["Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."],
   },
   {
     what: ["Conectarea cu Claude sau alt asistent", "The connection to Claude or another assistant"],
-    why: ["Doar dacă o permiți: ce asistent este și că are voie să lucreze la concursurile tale.", "Only if you allow it: which assistant it is, and that it may work on your quizzes."],
-    long: ["Până îți ștergi contul. O poți opri oricând din asistent.", "Until you delete your account. You can stop it at any time in the assistant."],
+    why: ["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră. Asistentul vede concursurile tale.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with. The assistant sees your quizzes."],
+    long: ["Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."],
   },
   {
     what: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
-    why: ["Ca să oprim pe cine încearcă multe parole la rând.", "To stop anyone who tries many passwords in a row."],
-    long: ["Cel mult două ore.", "Two hours at most."],
+    why: ["Ca să oprim pe cine încearcă multe parole la rând sau pornește prea multe jocuri.", "To stop anyone who tries many passwords in a row, or starts too many games."],
+    long: ["Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."],
   },
   {
     what: ["În browserul tău", "In your browser"],
-    why: ["Limba, sunetul, locul tău din joc și faptul că ți-am propus aplicația. Dacă ai cont, și un cookie care te ține conectat. Toate sunt necesare, de aceea nu te întrebăm despre cookie-uri.", "The language, the sound, your place in the game, and that we offered you the app. With an account, also a cookie that keeps you signed in. All are necessary, which is why we don't ask about cookies."],
-    long: ["Cookie-ul: 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser.", "The cookie: 7 days from your last visit. The rest: until you clear the site's data in your browser."],
+    why: ["Limba, sunetul, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Dacă ai cont, și un cookie care te ține conectat. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the sound, the game you are in or running, and whether we offered you the app. With an account, also a cookie that keeps you signed in. Nothing follows you around, which is why we don't ask about cookies."],
+    long: ["Cookie-ul: cel mult 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser.", "The cookie: 7 days at most from your last visit. The rest: until you clear the site's data in your browser."],
   },
 ];
 const MORE: Pair[] = [
-  ["Nu avem reclame, nu urmărim ce faci și nu dăm datele nimănui altcuiva.", "There are no ads, we don't track you, and we give your data to nobody else."],
-  ["Site-ul rulează pe serverele Cloudflare, care lucrează pentru noi, după regulile europene. Copiile lor de siguranță se șterg singure în cel mult 30 de zile.", "The site runs on the servers of Cloudflare, who work for us under the European rules. Their safety copies are deleted by themselves within 30 days."],
-  ["Folosim aceste date ca să-ți oferim contul și jocul pe care le ceri, iar adresa IP pentru siguranța site-ului, un interes legitim. Conturile sunt pentru cei de cel puțin 16 ani; ca să joci, nu contează vârsta.", "We use this data to give you the account and the game you ask for, and the IP address for the site's safety, a legitimate interest. Accounts are for people of 16 or older; to play, age doesn't matter."],
+  ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
+  ["Site-ul rulează pe serverele Cloudflare, care lucrează pentru noi. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană. Copiile lor de siguranță se șterg singure în cel mult 30 de zile.", "The site runs on the servers of Cloudflare, who work for us. The contract with them holds the European rules for data that leaves the European Union. Their safety copies are deleted by themselves within 30 days."],
+  ["De ce avem voie: contul și jocul ți le dăm la cererea ta, adică pe baza unui contract cu tine. Adresa IP o folosim pentru siguranța site-ului, un interes legitim. Îți poți face cont de la 16 ani; ca să joci, nu contează vârsta.", "Why we may: we give you the account and the game because you ask for them, which counts as a contract with you. We use the IP address for the site's safety, a legitimate interest. You must be at least 16 to make an account; to play, age doesn't matter."],
 ];
 
 export function Privacy() {

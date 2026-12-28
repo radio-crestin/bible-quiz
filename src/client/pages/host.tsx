@@ -69,7 +69,7 @@ export function Host({ code }: { code: string }) {
               <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : "emerald"}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
                 {view.next === "start" && <Icon name="play" />}{nextWords(view.next)}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
-              {view.phase !== "lobby" && (
+              {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
                 <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
               )}
             </div>

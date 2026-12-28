@@ -27,7 +27,6 @@
     "CONTROLLER": "Radio Creștin",
     "CONTACT": "contact@radiocrestin.ro"
   },
-  "triggers": { "crons": ["23 * * * *"] },
   // Errors only: a line for each visit would hold the visitor's address.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

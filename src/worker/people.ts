@@ -31,9 +31,9 @@ export async function everythingAbout(db: D1Database, who: Viewer) {
   };
 }
 
-const HOUR = 3_600_000;
+export const HOUR = 3_600_000;
 
-/** Every hour: what has served its purpose goes. Live games delete themselves: room.ts. */
+/** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
 export async function forget(db: D1Database, now: number) {
   const past = new Date(now).toISOString();
   await db.batch([
