@@ -115,6 +115,26 @@ describe.each(["friends", "online"] as const)("a game %s", (way) => {
     expect(game.deserted(new Set(), 80_000)).toBe(false);
     expect(game.deserted(new Set(), 100_000)).toBe(true);
   });
+
+  test("goes on after the site restarts, with everyone whose phone comes back", () => {
+    const now = 1e12, back = now + 2000;
+    const lobby = make("online");
+    join(lobby, ["ana", "dan"], now);
+    lobby.restarted(new Set(), now);
+    lobby.gather(new Set(["ana"]), back); // hers came back first
+    expect([...lobby.players.keys()]).toEqual(["ana", "dan"]);
+
+    const game = make(way);
+    join(game, ["ana", "dan", "eva"], now);
+    game.players.get("eva")!.left = now - 90_000;
+    game.next("lobby", -1, now);
+    game.restarted(new Set(), now);
+    expect(game.deserted(new Set(), back)).toBe(false);
+    expect(game.players.get("eva")!.left).toBe(now - 90_000); // gone long before
+    until(game, "open");
+    answers(game, { ana: [true, 1000] });
+    expect(game.allAnswered(new Set(["ana"]))).toBe(false); // the other one may still answer
+  });
 });
 
 test("whoever did not agree is on no board, takes no place, and learns their own", () => {

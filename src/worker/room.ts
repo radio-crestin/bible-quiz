@@ -40,6 +40,7 @@ export class GameRoom extends DurableObject<Env> {
       this.hostHash = kv.get<string>("host") ?? "";
     }
     for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
+    this.game?.restarted(this.here(), Date.now());
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -199,9 +200,12 @@ export class GameRoom extends DurableObject<Env> {
     const player = typeof m.id === "string" ? this.game!.players.get(m.id) : undefined;
     const known = player && matches(m.token, player.secret);
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
+    if (known) player.left = 0;
     this.sit(ws, { role: "player", id: known ? player.id : null, host: this.game!.state.way === "friends" && matches(m.host, this.hostHash) });
     this.show(ws, now);
-    if (known) this.crowd(now);
+    if (!known) return;
+    this.savePlayers();
+    this.crowd(now);
   }
 
   private closeIfDone(now: number): boolean {

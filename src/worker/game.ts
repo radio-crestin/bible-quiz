@@ -40,7 +40,7 @@ export interface Player {
   id: string;
   name: string;
   secret: string; // a hash: lets the same phone back in
-  left: number; // when their phone last let go
+  left: number; // when their phone last let go, 0 while it is here
   score: number;
   streak: number;
   rank: number;
@@ -102,6 +102,11 @@ export class Game {
     this.players.set(id, player);
     this.rank();
     return player;
+  }
+
+  /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
+  restarted(here: ReadonlySet<string>, now: number) {
+    for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
   }
 
   /** An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten. */
