@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { CATEGORIES } from "../shared/limits";
 import { LIMITS, info, question, quizSchema } from "../shared/quiz";
+import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
+import type { Text } from "../shared/text";
 import { type Fault, type QuizFull, Quizzes, Refused} from "./quizzes";
 
 /** What ChatGPT, Claude and others can do with quizzes. One list for both ways in: the MCP server, and web MCP in the page. */
@@ -87,9 +89,11 @@ export const TOOLS: Tool[] = [
     input: z.object({}),
     readOnly: true,
     run: async (quizzes) => {
+      // The ready questions' own, also those with too few for a quiz, and whatever else a public quiz is about.
       const all = await quizzes.subjects();
-      const of = (theme: string) => all.flatMap((s) => (s.theme === theme && s.about ? [s.about] : []));
-      return { people: of("people"), events: of("events"), topics: of("topics"), categories: CATEGORIES };
+      const of = (theme: string, ...known: Iterable<Text>[]) =>
+        [...new Map([...known.flatMap((k) => [...k]), ...all.flatMap((s) => (s.theme === theme && s.about ? [s.about] : []))].map((tag) => [tag.ro, tag])).values()];
+      return { people: of("people", PEOPLE.values()), events: of("events", Object.values(FEASTS), EVENTS.values()), topics: of("topics", TOPICS.values()), categories: CATEGORIES };
     },
   }),
   tool({

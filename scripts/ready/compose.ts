@@ -6,7 +6,7 @@ import { type CATEGORIES, LIMITS, RESURSE_CRESTINE, THEMES } from "../../src/sha
 import type { Text } from "../../src/shared/text";
 import { BOOKS as BIBLE } from "../../src/worker/bible";
 import { type Quiz, quizSchema } from "../../src/shared/quiz";
-import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./lists";
+import { EVENTS, FEASTS, PEOPLE, TOPICS } from "../../src/worker/tags";
 
 type Words = { q: string; o: string[] };
 export interface Ready {
