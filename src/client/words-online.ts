@@ -10,7 +10,6 @@ export const ONLINE = {
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
   // Before an online game
-  yourOnlineName: ["Ceilalți te văd ca", "The others see you as"],
   askTop: ["Vrei să apari în clasament?", "Do you want to be on the leaderboard?"],
   topSees: ["Oricine vede doar numele de mai sus, punctele și câte răspunsuri corecte ai dat.", "Anyone sees only the name above, your points and how many answers you got right."],
   topKeeps: ["Păstrăm doar atât, plus data, cel mult 30 de zile.", "We keep only that and the date, for 30 days at most."],

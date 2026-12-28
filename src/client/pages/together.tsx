@@ -26,7 +26,7 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Before an online lobby: the name the others would see, and whether they may. Nothing is chosen for anybody. */
+/** Before an online lobby: a name, and whether the others may see it. Nothing is chosen for anybody. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
   const { act, busy, failed } = useAct();
@@ -40,8 +40,7 @@ export function Entry({ view, game }: { view: View; game: Live }) {
       <Late code={view.code} />
       <div class="card entry pop">
         <p class="tag"><Words of={view.title} /></p>
-        <p>{t.yourOnlineName}</p>
-        <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
+        <div class="entry-name"><NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} /></div>
         <h1>{t.askTop}</h1>
         <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
         <div class="pair">
@@ -147,7 +146,7 @@ function Scores({ view, me }: { view: View; me: Me }) {
   const top = view.top ?? [];
   const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
   if (me.shown || top.some((p) => p.id === me.id)) return <ol class="rows">{top.map((p) => row(p))}{!top.some((p) => p.id === me.id) && row(me)}</ol>;
-  const [ahead, behind] = [top.filter((p) => p.rank <= me.rank), top.filter((p) => p.rank > me.rank)];
+  const [ahead, behind] = [top.filter((p) => p.score >= me.score), top.filter((p) => p.score < me.score)]; // their places don't count you
   return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
 }
 
