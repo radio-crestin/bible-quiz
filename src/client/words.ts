@@ -41,6 +41,9 @@ const WORDS = {
   allSoundHint: ["Muzica și efectele. Oprit, nu se aude nimic.", "The music and the effects. When it's off, nothing is heard."],
   soundOn: ["Pornește sunetul", "Unmute"],
   language: ["Limba", "Language"],
+  languageTitle: ["Alege limba", "Choose your language"],
+  languageSearch: ["Caută o limbă", "Search for a language"],
+  languageNone: ["Nu avem încă această limbă.", "We don't have this language yet."],
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
