@@ -287,6 +287,7 @@ export class Game {
       view.correct = right;
       view.reference = slide.reference;
     }
+    if (host) view.aloud = !slide.showText;
     if (closed && role !== "player") {
       view.counts = slide.options.map(() => 0);
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
@@ -321,9 +322,12 @@ export class Game {
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
   setAuto(on: boolean, now: number) {
-    const between = this.state.phase === "lobby" || this.state.phase === "podium";
+    const { phase, opensAt } = this.state, slide = this.slide;
+    const between = phase === "lobby" || phase === "podium";
     if (on || between) this.state.auto = on;
     this.state.held = !on && !between;
+    // A question already on the screen waits as well, and then has its whole moment again.
+    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
     this.time(now);
   }
 
@@ -350,11 +354,14 @@ export class Game {
     return [...this.players.values()].sort((a, b) => a.rank - b.rank);
   }
 
-  /** Same score, same rank order as before: nobody jumps without earning it. Whoever is hidden takes no place from the others. */
+  /** The same points, the same place; the next one down counts everyone ahead: 1, 2, 2, 4. Whoever is hidden takes no place from the others. */
   private rank() {
-    const order = [...this.players.values()].sort((a, b) => b.score - a.score || a.rank - b.rank);
-    let places = 0;
-    for (const p of order) p.rank = p.hidden ? places + 1 : ++places;
+    const order = [...this.players.values()].sort((a, b) => b.score - a.score);
+    let ahead = 0;
+    order.forEach((p, i) => {
+      p.rank = i && order[i - 1]!.score === p.score ? order[i - 1]!.rank : ahead + 1;
+      if (!p.hidden) ahead++;
+    });
     return order;
   }
 }

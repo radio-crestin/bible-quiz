@@ -5,9 +5,13 @@ import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
 import { played } from "../install";
-import { passOf, useAwake, useLeft, useLive } from "../live";
+import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
+import { Find } from "../find";
 import { back, go, useHold } from "../route";
+import { useStore } from "../store";
+import { music } from "../music";
+import { MusicButton, muted } from "./music";
 import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
@@ -23,6 +27,12 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
+  const { choice, loud } = useStore(music), off = useStore(muted);
+  useEffect(() => {
+    if (link !== "live") return;
+    const settled = setTimeout(() => game.say({ t: "music", choice, loud, off }), 250); // not each step of the slider
+    return () => clearTimeout(settled);
+  }, [link, choice, loud, off]);
   const quizId = passOf(code, "host")?.quizId;
   const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
   const [leaving, setLeaving] = useState(false);
@@ -56,7 +66,7 @@ export function Host({ code }: { code: string }) {
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
-                <ol class="host-top">{view.top!.map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
+                <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
                 <div class="row">
                   <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -76,7 +86,7 @@ export function Host({ code }: { code: string }) {
           )}
         </section>
         <aside class="host-side">
-          {view.phase !== "lobby" && <ScreenButton view={view} code={code} />}
+          {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -91,7 +101,7 @@ export function Host({ code }: { code: string }) {
             </ul>
           </div>
           {view.phase === "podium" || view.phase === "lobby"
-            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), go("/"))}>{t.leave}</button>
+            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
@@ -107,15 +117,14 @@ export function Host({ code }: { code: string }) {
 export const isNext = (e: KeyboardEvent) =>
   !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && ["ArrowRight", "PageDown", " ", "Enter"].includes(e.key) && (e.key.length > 1 && e.key !== "Enter" ? true : !(e.target as Element).closest?.("button, a, input"));
 
-/** Another quiz for the same people: their own ones first, then everyone's. */
+/** Another quiz for the same people: their own ones first, then the public ones. */
 export function PickQuiz({ code, onClose }: { code: string; onClose: () => void }) {
-  const [list, setList] = useState<QuizCard[] | null>(null);
+  const [mine, setMine] = useState<QuizCard[]>([]);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async () => {
     if (me.value === undefined) await loadMe();
-    const [mine, all] = await Promise.all([me.value ? quizzes.list("mine") : [], quizzes.list("public")]);
-    setList([...mine.filter((q) => !all.some((other) => other.id === q.id)), ...all]);
+    if (me.value) setMine((await quizzes.mine()).filter((q) => !q.public));
   };
   useEffect(() => void load().catch((e) => setFailed(wordsOf(e))), []);
   const choose = async (id: string) => {
@@ -123,18 +132,20 @@ export function PickQuiz({ code, onClose }: { code: string; onClose: () => void 
     setFailed("");
     await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
   };
+  const rows = (some: QuizCard[]) => (
+    <ul class="pick-list">
+      {some.map((q) => (
+        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
+      ))}
+    </ul>
+  );
   return (
     <Dialog onClose={onClose} label={t.pickAnother}>
       <h2>{t.pickAnother}</h2>
       <p>{t.pickAnotherHint}</p>
       {failed && <p class="error" role="alert">{failed}</p>}
-      {!list ? !failed && <Loading /> : (
-        <ul class="pick-list">
-          {list.map((q) => (
-            <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} wide /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
-          ))}
-        </ul>
-      )}
+      {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
+      <Find>{rows}</Find>
     </Dialog>
   );
 }
@@ -151,6 +162,7 @@ function Steps({ view, code, onAuto }: { view: View; code: string; onAuto: (on: 
         <h2>{view.screens ? t.screenOpen : t.openScreen}</h2>
         <p>{t.openScreenHint} {t.screenLinkHint}</p>
         <ScreenButton view={view} code={code} />
+        <MusicButton />
       </li>
       <li class={`card ${view.players ? "done" : ""}`}>
         <h2>{t.peopleJoin}</h2>
@@ -204,7 +216,7 @@ function Now({ view }: { view: View }) {
   const { slide, phase } = view;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
   if (!slide) return null;
-  const aloud = slide.type === "question" && !view.opensAt && phase === "ready";
+  const aloud = slide.aloud && phase === "ready";
   return (
     <div class="card host-card">
       <div class="host-line">
@@ -228,7 +240,7 @@ function Now({ view }: { view: View }) {
         </div>
       )}
       {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Words of={slide.reference} /></p>}
-      {phase === "ready" && !aloud && <p class="fine">{t.opensAlone}</p>}
+      {phase === "ready" && view.opensAt > 0 && <p class="fine">{t.opensAlone}</p>}
     </div>
   );
 }

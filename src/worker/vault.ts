@@ -2,6 +2,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { DurableObject } from "cloudflare:workers";
 import { HOUR, forget } from "./people";
 import { Results } from "./results";
+import { fill } from "./shelf";
 
 /**
  * What a Worker on Cloudflare's free plan has no room for. It keeps nothing.
@@ -25,6 +26,6 @@ export class Vault extends DurableObject<Env> {
   override async alarm() {
     await this.ctx.storage.setAlarm(Date.now() + HOUR); // first, so that one bad hour does not stop the clock
     const now = Date.now();
-    for (const cleaned of await Promise.allSettled([forget(this.env.DB, now), new Results(this.env.DB).sweep(now)])) if (cleaned.status === "rejected") console.error(cleaned.reason);
+    for (const job of [() => forget(this.env.DB, now), () => new Results(this.env.DB).sweep(now), () => fill(this.env.DB)]) await job().catch((error) => console.error(error));
   }
 }

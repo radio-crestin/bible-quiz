@@ -1,4 +1,4 @@
-import { FORMAT, LIMITS, USUAL_POINTS } from "./limits";
+import { FORMAT, LIMITS, USUAL_POINTS, whole } from "./limits";
 import type { Question, Quiz, Slide } from "./quiz";
 import { type Lang, type Text, filled } from "./text";
 
@@ -56,11 +56,13 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
   const me = nth(lang);
   const langs = spoken(quiz, lang);
   const named = (name: string, l: Lang) => (l === lang ? name : `${name} (${OTHER[l][me]})`);
+  // A table has one line for the source: the quiz's own, or else that of the questions that were taken from somewhere.
+  const source = quiz.source ?? quiz.slides.flatMap((s) => (s.type === "question" && s.source) || [])[0];
   const rows: (string | number)[][] = [
     ...langs.map((l) => [named(TITLE[me], l), quiz.title[l]]),
     ...langs.filter((l) => quiz.description[l]).map((l) => [named(DESCRIPTION[me], l), quiz.description[l]]),
     [AUTO[me], (quiz.autoAdvance ? YES : NO)[me]],
-    ...(quiz.source ? [[SOURCE[me], quiz.source.name, quiz.source.url]] : []),
+    ...(source ? [[SOURCE[me], source.name, source.url]] : []),
     [],
   ];
   const columns = COLUMNS.flatMap((c) => (c.field === "option" ? [1, 2, 3, 4] : [0]).flatMap((n) => (c.worded ? langs : [lang]).map((l) => ({ field: c.field, n, l, name: named(n ? `${c.name[me]} ${n}` : c.name[me], l) }))));
@@ -122,11 +124,6 @@ export function fromTables(tables: Row[][]): Found | null {
 export const wellCut = (table: Row[]) => Math.max(0, ...table.slice(0, 30).map(({ cells }) => cells.slice(0, 60).filter((cell, at) => placeOf(cell, at)).length));
 
 const yes = (said: string): boolean | null => (["da", "yes", "y", "true", "adevarat", "1", "x"].includes(said) ? true : ["nu", "no", "n", "false", "fals", "0"].includes(said) ? false : null);
-/** 1000, also written 1.000, 1,000 or 1 000. */
-const whole = (cell: string) => {
-  const digits = /^\d{1,3}([.,\s]\d{3})+$/.test(cell) ? cell.replace(/\D/g, "") : cell;
-  return /^\d{1,9}$/.test(digits) ? Number(digits) : null;
-};
 
 function read(above: Row[], below: Row[], places: Place[]): Found {
   const quiz: Quiz = { format: FORMAT, title: empty(), description: empty(), autoAdvance: true, slides: [] };

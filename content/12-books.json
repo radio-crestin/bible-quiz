@@ -8,6 +8,25 @@
     "ro": "Recunoaște cărțile Bibliei după autori, întâmplări și locul lor în cele două testamente.",
     "en": "Identify Bible books by their authors, stories and place in the two Testaments."
   },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Cărțile Bibliei",
+      "en": "Books of the Bible"
+    },
+    {
+      "ro": "Vechiul Testament",
+      "en": "Old Testament"
+    },
+    {
+      "ro": "Noul Testament",
+      "en": "New Testament"
+    },
+    {
+      "ro": "Autori",
+      "en": "Authors"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
@@ -15,6 +34,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "books-1",
       "text": {
         "ro": "Care este ultima carte din Noul Testament?",
         "en": "What is the last book of the New Testament?"
@@ -55,10 +75,13 @@
       "reference": {
         "ro": "Apocalipsa 22:21",
         "en": "Revelation 22:21"
-      }
+      },
+      "category": "books",
+      "tags": []
     },
     {
       "type": "question",
+      "id": "books-2",
       "text": {
         "ro": "Ce Evanghelie începe cu genealogia lui Isus Hristos, fiul lui David, fiul lui Avraam?",
         "en": "Which Gospel opens with the genealogy of Jesus Christ, son of David, son of Abraham?"
@@ -99,10 +122,22 @@
       "reference": {
         "ro": "Matei 1:1",
         "en": "Matthew 1:1"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-3",
       "text": {
         "ro": "În ce carte citim despre chipul uriaș din visul lui Nebucadnețar?",
         "en": "Which book tells of the huge statue in Nebuchadnezzar’s dream?"
@@ -143,10 +178,26 @@
       "reference": {
         "ro": "Daniel 2:31-36",
         "en": "Daniel 2:31-36"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Daniel",
+          "en": "Daniel"
+        },
+        {
+          "ro": "Nebucadnețar",
+          "en": "Nebuchadnezzar"
+        },
+        {
+          "ro": "Visele și vedeniile",
+          "en": "Dreams and visions"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-4",
       "text": {
         "ro": "Ce carte urmează imediat după Iov în Vechiul Testament?",
         "en": "Which Old Testament book comes right after Job?"
@@ -187,10 +238,13 @@
       "reference": {
         "ro": "Iov 42:17 – Psalmii 1:1",
         "en": "Job 42:17 – Psalms 1:1"
-      }
+      },
+      "category": "books",
+      "tags": []
     },
     {
       "type": "question",
+      "id": "books-5",
       "text": {
         "ro": "În ce carte apare Haman, fiul lui Hamedata?",
         "en": "In which book do we meet Haman son of Hammedatha?"
@@ -231,10 +285,22 @@
       "reference": {
         "ro": "Estera 3:1",
         "en": "Esther 3:1"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Estera",
+          "en": "Esther"
+        },
+        {
+          "ro": "Haman",
+          "en": "Haman"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-6",
       "text": {
         "ro": "În ce carte găsim întâmplarea cu Balaam și măgărița lui?",
         "en": "Which book tells the story of Balaam and his donkey?"
@@ -275,10 +341,22 @@
       "reference": {
         "ro": "Numeri 22:22-35",
         "en": "Numbers 22:22-35"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Balaam",
+          "en": "Balaam"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-7",
       "text": {
         "ro": "În ce carte profetică apare vedenia cu valea plină de oase uscate?",
         "en": "Which prophetic book contains the vision of the valley of dry bones?"
@@ -319,27 +397,36 @@
       "reference": {
         "ro": "Ezechiel 37:1-2",
         "en": "Ezekiel 37:1-2"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Ezechiel",
+          "en": "Ezekiel"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        },
+        {
+          "ro": "Visele și vedeniile",
+          "en": "Dreams and visions"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "acts-paul-7",
       "text": {
-        "ro": "Din cartea cărui proroc citea etiopianul când s-a apropiat Filip de el?",
-        "en": "Which prophet’s book was the Ethiopian reading when Philip approached him?"
+        "ro": "Din cartea cărui proroc citea famenul etiopian când s-a apropiat Filip de el?",
+        "en": "Which prophet was the Ethiopian eunuch reading when Philip approached him?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "Ieremia",
-            "en": "Jeremiah"
-          },
-          "correct": false
-        },
-        {
-          "text": {
-            "ro": "Amos",
-            "en": "Amos"
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
           },
           "correct": false
         },
@@ -352,8 +439,15 @@
         },
         {
           "text": {
-            "ro": "Mica",
-            "en": "Micah"
+            "ro": "Daniel",
+            "en": "Daniel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ieremia",
+            "en": "Jeremiah"
           },
           "correct": false
         }
@@ -363,10 +457,26 @@
       "reference": {
         "ro": "Faptele Apostolilor 8:30",
         "en": "Acts 8:30"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Isaia",
+          "en": "Isaiah"
+        },
+        {
+          "ro": "Profeții despre Mesia",
+          "en": "Prophecies about the Messiah"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-9",
       "text": {
         "ro": "Cine își adresează epistola celor douăsprezece seminții împrăștiate în lume?",
         "en": "Who addresses his letter to the twelve tribes scattered around the world?"
@@ -407,10 +517,18 @@
       "reference": {
         "ro": "Iacov 1:1",
         "en": "James 1:1"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Iacov, fratele lui Ioan",
+          "en": "James, brother of John"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-10",
       "text": {
         "ro": "Ce carte urmează imediat după Iona?",
         "en": "Which book comes right after Jonah?"
@@ -451,10 +569,13 @@
       "reference": {
         "ro": "Iona 4:11 – Mica 1:1",
         "en": "Jonah 4:11 – Micah 1:1"
-      }
+      },
+      "category": "books",
+      "tags": []
     },
     {
       "type": "question",
+      "id": "books-11",
       "text": {
         "ro": "În ce carte citim că muștele moarte strică untdelemnul negustorului de unsori?",
         "en": "Which book says that dead flies spoil a perfumer’s oil?"
@@ -495,10 +616,18 @@
       "reference": {
         "ro": "Eclesiastul 10:1",
         "en": "Ecclesiastes 10:1"
-      }
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Înțelepciunea",
+          "en": "Wisdom"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "books-12",
       "text": {
         "ro": "Ce carte se află imediat înainte de Filimon în Noul Testament?",
         "en": "Which New Testament book comes immediately before Philemon?"
@@ -539,7 +668,9 @@
       "reference": {
         "ro": "Tit 3:15 – Filimon 1:1",
         "en": "Titus 3:15 – Philemon 1:1"
-      }
+      },
+      "category": "books",
+      "tags": []
     }
   ]
 }

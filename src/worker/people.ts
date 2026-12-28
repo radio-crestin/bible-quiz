@@ -1,10 +1,10 @@
-import type { Lang } from "../shared/text";
 import type { Viewer } from "./auth";
-import { randomName } from "./names";
+import { isOurs } from "./names";
+import { Refused } from "./quizzes";
 
-/** Another random nickname for an account: like a player's, nobody types one. */
-export async function rename(db: D1Database, who: Viewer, lang: Lang): Promise<string> {
-  const name = randomName(lang, (n) => n === who.name);
+/** Another nickname for an account, one of those that names.ts offers: like a player's, nobody types one. */
+export async function rename(db: D1Database, who: Viewer, name: string): Promise<string> {
+  if (!isOurs(name)) throw new Refused("invalid", "not a name that the site gives");
   await db.prepare("UPDATE user SET name = ?, updatedAt = ? WHERE id = ?").bind(name, new Date().toISOString(), who.id).run();
   return name;
 }

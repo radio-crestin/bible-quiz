@@ -1,5 +1,5 @@
 /**
- * Writes the ready quizzes (content/*.json) as a new migration: bun run seed 0006_more_quizzes
+ * Writes the ready quizzes (content/*.json) as a new migration: bun run seed 0008_more_quizzes
  * New ones go in; those from an earlier migration are brought up to date, but one that the site's owner has changed or deleted stays as they left it.
  */
 import { Glob } from "bun";
@@ -7,7 +7,7 @@ import { quizProblems } from "../src/shared/check";
 import { quizSchema } from "../src/shared/quiz";
 
 const name = Bun.argv[2];
-if (!name || !/^\d{4}_\w+$/.test(name)) throw new Error("bun run seed 0006_more_quizzes: the migration's number, and what it brings");
+if (!name || !/^\d{4}_\w+$/.test(name)) throw new Error("bun run seed 0008_more_quizzes: the migration's number, and what it brings");
 const file = Bun.file(`migrations/${name}.sql`);
 if (await file.exists()) throw new Error(`${file.name} is there already: the site runs each migration once, so a change needs a new one`);
 

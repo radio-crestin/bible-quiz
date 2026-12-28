@@ -1,36 +1,56 @@
 import { expect, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
-import { Person, SITE } from "./support";
+import { OLD_SITE, Person, SITE } from "./support";
 
-const redirect = "http://127.0.0.1:9999/callback";
+const ASSISTANTS = [
+  { name: "Claude", redirect: "http://127.0.0.1:9999/callback", site: SITE, where: "here", saysWhere: true },
+  // ChatGPT doesn't say which address it asks access for, though the rules ask for it. Seen on the live site, 2026-12-28.
+  { name: "ChatGPT", redirect: "https://chatgpt.com/connector/oauth/lGku5VxsHryh", site: SITE, where: "here", saysWhere: false },
+  { name: "Claude", redirect: "http://127.0.0.1:9999/callback", site: OLD_SITE, where: "at the site's old address", saysWhere: true },
+  { name: "ChatGPT", redirect: "https://chatgpt.com/connector_platform_oauth_redirect", site: OLD_SITE, where: "at the site's old address", saysWhere: false },
+] as const;
 
-/** What Claude does to sign in: finds the server, registers, sends the person to agree, and trades the code. */
-async function connect(person: Person): Promise<string> {
+const form = (url: string, fields: Record<string, string>, headers: Record<string, string>) => fetch(url, { method: "POST", headers, body: new URLSearchParams(fields) }).then((r) => r.json() as any);
+
+/** What an assistant does to sign in: finds the server, registers, sends the person to agree, and trades the code. */
+async function connect(person: Person, { name, redirect, site, saysWhere }: (typeof ASSISTANTS)[number]): Promise<string> {
   const metadata = (await person.send("GET", "/.well-known/oauth-protected-resource/mcp")).body;
-  expect(metadata.resource).toBe(`${SITE}/mcp`);
+  expect(metadata.resource).toBe(`${site}/mcp`);
   const server = (await person.send("GET", "/.well-known/oauth-authorization-server/api/auth")).body;
-  const client = await fetch(server.registration_endpoint, {
+  expect(server.scopes_supported).toEqual(["offline_access"]); // nothing about who the person is
+  const from = { "cf-connecting-ip": person.address }; // of its own, as the site takes only so many a minute from one
+  const registered = await fetch(server.registration_endpoint, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "Claude", redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }),
-  }).then((r) => r.json() as any);
-  const verifier = randomBytes(32).toString("base64url");
-  const query = new URLSearchParams({
-    client_id: client.client_id, response_type: "code", redirect_uri: redirect, state: "s", resource: metadata.resource, scope: "openid offline_access",
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+    headers: { ...from, "content-type": "application/json" },
+    body: JSON.stringify({ client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }),
   });
-  const asked = new URL((await person.send("GET", `${new URL(server.authorization_endpoint).pathname}?${query}`)).location!, SITE);
+  expect(registered.ok).toBe(true);
+  const client = (await registered.json()) as any;
+  const verifier = randomBytes(32).toString("base64url");
+  const resource: Record<string, string> = saysWhere ? { resource: metadata.resource } : {};
+  const ask = async (scope: string) => new URL((await person.send("GET", `${new URL(server.authorization_endpoint).pathname}?${new URLSearchParams({
+    client_id: client.client_id, response_type: "code", redirect_uri: redirect, state: "s", ...resource, scope,
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+  })}`)).location!, site);
+  expect((await ask("openid email offline_access")).searchParams.get("error")).toBe("invalid_scope");
+  const asked = await ask("offline_access");
   expect(asked.pathname).toBe("/consent"); // never without the person's yes
-  const agreed = (await person.send("POST", "/api/auth/oauth2/consent", { accept: true, oauth_query: asked.search.slice(1) })).body;
-  const token = await fetch(server.token_endpoint, {
-    method: "POST",
-    body: new URLSearchParams({ grant_type: "authorization_code", code: new URL(agreed.url).searchParams.get("code")!, redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier, resource: metadata.resource }),
-  }).then((r) => r.json() as any);
-  return token.access_token;
+  for (const page of [asked.href, asked.href.replace("/consent", "/login")]) expect((await fetch(page, { redirect: "manual" })).status).toBe(200); // the pages that ask are where the request is
+  const agreed = new URL((await person.send("POST", "/api/auth/oauth2/consent", { accept: true, oauth_query: asked.search.slice(1) })).body.url);
+  expect(agreed.href).toStartWith(`${redirect}?`);
+  if (server.authorization_response_iss_parameter_supported) expect(agreed.searchParams.get("iss")).toBe(server.issuer);
+  const shared = { client_id: client.client_id, ...resource };
+  const first = await form(server.token_endpoint, { ...shared, grant_type: "authorization_code", code: agreed.searchParams.get("code")!, redirect_uri: redirect, code_verifier: verifier }, from);
+  const next = await form(server.token_endpoint, { ...shared, grant_type: "refresh_token", refresh_token: first.refresh_token }, from); // so that it stays connected
+  for (const { access_token } of [first, next]) {
+    expect((await rpc(site, access_token, "tools/list", {})).status).toBe(200); // the first key as well as each renewed one
+    expect((await fetch(`${site}/api/auth/oauth2/userinfo`, { headers: { authorization: `Bearer ${access_token}` } })).status).toBe(404);
+  }
+  return next.access_token;
 }
 
-async function rpc(token: string | null, method: string, params: unknown) {
-  const response = await fetch(`${SITE}/mcp`, {
+async function rpc(site: string, token: string | null, method: string, params: unknown) {
+  const response = await fetch(`${site}/mcp`, {
     method: "POST",
     headers: { accept: "application/json, text/event-stream", "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -39,28 +59,57 @@ async function rpc(token: string | null, method: string, params: unknown) {
   const data = text.match(/^data: (.*)$/m)?.[1] ?? text;
   return { status: response.status, challenge: response.headers.get("www-authenticate"), body: JSON.parse(data) };
 }
-const call = async (token: string, name: string, args: unknown) => {
-  const { result } = (await rpc(token, "tools/call", { name, arguments: args })).body;
+const callAt = (site: string) => async (token: string, name: string, args: unknown) => {
+  const { result } = (await rpc(site, token, "tools/call", { name, arguments: args })).body;
   return { error: Boolean(result.isError), value: result.isError ? result.content[0].text : JSON.parse(result.content[0].text) };
 };
 
-test("Claude signs in through the browser, then makes and reads that person's quizzes only", async () => {
-  const [ana, dan] = await Promise.all([Person.signedUp("mcp-ana"), Person.signedUp("mcp-dan")]);
-  const refused = await rpc(null, "tools/list", {});
+test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes and reads that person's quizzes only", async (assistant) => {
+  const { site } = assistant, call = callAt(site);
+  const [ana, dan] = await Promise.all(["ana", "dan"].map((who) => Person.signedUp(`mcp-${who}`, undefined, site))) as [Person, Person];
+  const refused = await rpc(site, null, "tools/list", {});
   expect(refused.status).toBe(401);
   expect(refused.challenge).toContain("/.well-known/oauth-protected-resource/mcp");
-  expect((await rpc("not-a-token", "tools/list", {})).status).toBe(401);
+  expect((await rpc(site, "not-a-token", "tools/list", {})).status).toBe(401);
 
-  const token = await connect(ana);
-  const { tools } = (await rpc(token, "tools/list", {})).body.result;
+  const token = await connect(ana, assistant);
+  const { tools } = (await rpc(site, token, "tools/list", {})).body.result;
   expect(tools.map((x: any) => x.name)).toContain("create_quiz");
+  // What the directories ask of each tool: a title, and in so many words whether it changes or destroys anything.
+  for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get|search)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
   const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
   const made = await call(token, "create_quiz", { quiz });
   expect(made).toMatchObject({ error: false, value: { version: 1, problems: [], public: false } });
+  expect(made.value.url).toBe(`${SITE}/panel/${made.value.id}`); // a link that someone keeps is always the new address
   expect((await ana.send("GET", `/api/quizzes/${made.value.id}`)).body.quiz.title.en).toBe("From Claude");
   expect((await dan.send("GET", `/api/quizzes/${made.value.id}`)).status).toBe(404);
 
   const theirs = (await dan.send("POST", "/api/quizzes", quiz)).body;
-  expect(await call(token, "get_quiz", { id: theirs.id })).toEqual({ error: true, value: "missing" });
+  expect(await call(token, "get_quiz", { id: theirs.id })).toEqual({ error: true, value: expect.stringContaining("list_quizzes gives the ids") });
   expect((await call(token, "delete_quiz", { id: theirs.id })).error).toBe(true);
+  const { id } = made.value;
+  expect((await call(token, "update_quiz", { id, version: 1, quiz })).value.version).toBe(2);
+  expect(await call(token, "update_quiz", { id, version: 1, quiz })).toEqual({ error: true, value: expect.stringContaining("Read it again with get_quiz") });
+  expect(await call(token, "add_slides", { id, version: 2, slides: [{ type: "question", text: "?", options: [], points: 9999 }] })).toEqual({ error: true, value: expect.stringContaining("points") });
+  // From questions that are there, and one of the assistant's own, to a game.
+  const found = await call(token, "search_questions", { tags: ["Goliath"], bible: "1 Samuel 17", count: 2 });
+  expect([found.value.next, found.value.questions.length, found.value.questions.every((q: any) => q.id && q.options.some((o: any) => o.correct))]).toEqual([2, 2, true]);
+  expect((await call(token, "list_question_tags", {})).value.people).toContainEqual({ ro: "Goliat", en: "Goliath" });
+  expect(await call(token, "search_questions", { bible: "Narnia" })).toEqual({ error: true, value: expect.stringContaining("not one book") });
+  const mixed = await call(token, "create_quiz", { quiz: { ...quiz, slides: [...found.value.questions.map((q: any) => ({ type: "public", id: q.id })), ...quiz.slides] } });
+  expect(mixed.value).toMatchObject({ slides: 3, problems: [] });
+  const saved = (await ana.send("GET", `/api/quizzes/${mixed.value.id}`)).body.quiz.slides;
+  expect(saved.map((s: any) => s.text)).toEqual([...found.value.questions, ...quiz.slides].map((q: any) => q.text));
+  expect(saved.map((s: any) => s.source?.name)).toEqual([...found.value.questions.map((q: any) => q.source), undefined]);
+  expect((await ana.send("POST", "/api/games", { quizId: mixed.value.id })).status).toBe(201);
+  // Nothing about the person comes with their quizzes.
+  const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), await call(token, "get_quiz", { id })]);
+  expect(all).toContain("From Claude");
+  expect(all).not.toMatch(/@example\.com|owner|email/i);
 }, 30_000);
+
+test("many people's assistants renew their keys from one address, as ChatGPT's do, and none is sent away for it", async () => {
+  const from = { "cf-connecting-ip": new Person().address };
+  const answers = await Promise.all(Array.from({ length: 40 }, () => form(`${SITE}/api/auth/oauth2/token`, { client_id: "nobody", grant_type: "refresh_token", refresh_token: "none" }, from)));
+  expect(new Set(answers.map((a) => a.error))).toEqual(new Set(["invalid_client"])); // each is looked at, not "too many requests"
+});

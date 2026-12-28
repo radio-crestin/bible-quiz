@@ -8,6 +8,33 @@
     "ro": "Însoțește-i pe israeliți din Egipt până în pustiu.",
     "en": "Follow the Israelites out of Egypt and into the wilderness."
   },
+  "theme": "events",
+  "keywords": [
+    {
+      "ro": "Moise",
+      "en": "Moses"
+    },
+    {
+      "ro": "Exodul",
+      "en": "Exodus"
+    },
+    {
+      "ro": "Cele zece urgii",
+      "en": "The ten plagues"
+    },
+    {
+      "ro": "Cele Zece Porunci",
+      "en": "The Ten Commandments"
+    },
+    {
+      "ro": "Pustiul",
+      "en": "The wilderness"
+    },
+    {
+      "ro": "Aaron",
+      "en": "Aaron"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
@@ -15,6 +42,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "exodus-1",
       "text": {
         "ro": "Din ce țară i-a scos Moise pe israeliți din robie?",
         "en": "In which country did Moses help the Israelites escape slavery?"
@@ -55,10 +83,26 @@
       "reference": {
         "ro": "Exodul 13:3",
         "en": "Exodus 13:3"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Ieșirea din Egipt",
+          "en": "The exodus"
+        },
+        {
+          "ro": "Popoare și țări",
+          "en": "Peoples and countries"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-2",
       "text": {
         "ro": "Cum se numea fratele lui Moise?",
         "en": "What was the name of Moses’ brother?"
@@ -99,10 +143,26 @@
       "reference": {
         "ro": "Exodul 7:1",
         "en": "Exodus 7:1"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Aaron",
+          "en": "Aaron"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-3",
       "text": {
         "ro": "De unde i s-a arătat îngerul Domnului lui Moise pe când acesta păștea turma?",
         "en": "Where did the angel of the Lord appear to Moses as he tended the flock?"
@@ -143,10 +203,22 @@
       "reference": {
         "ro": "Exodul 3:2",
         "en": "Exodus 3:2"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Îngerii",
+          "en": "Angels"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-4",
       "text": {
         "ro": "Câte urgii a trimis Dumnezeu asupra Egiptului?",
         "en": "How many plagues did God send on Egypt?"
@@ -187,10 +259,30 @@
       "reference": {
         "ro": "Exodul 7:14-12:30",
         "en": "Exodus 7:14-12:30"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Urgiile Egiptului",
+          "en": "The plagues of Egypt"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-5",
       "text": {
         "ro": "Ce formă avea idolul de aur făcut de israeliți?",
         "en": "What animal did the Israelites make out of gold to worship?"
@@ -231,10 +323,26 @@
       "reference": {
         "ro": "Exodul 32:4",
         "en": "Exodus 32:4"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Vițelul de aur",
+          "en": "The golden calf"
+        },
+        {
+          "ro": "Idolii",
+          "en": "Idols"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-6",
       "text": {
         "ro": "De pe ce munte a coborât Moise cu tablele celor Zece Porunci?",
         "en": "Which mountain did Moses come down from with the tablets of the Ten Commandments?"
@@ -275,10 +383,30 @@
       "reference": {
         "ro": "Exodul 34:28-32",
         "en": "Exodus 34:28-32"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Legea dată pe Sinai",
+          "en": "The law at Sinai"
+        },
+        {
+          "ro": "Munții Bibliei",
+          "en": "Mountains of the Bible"
+        },
+        {
+          "ro": "Poruncile",
+          "en": "The commandments"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-7",
       "text": {
         "ro": "Ce i-a spus Dumnezeu lui Moise să lovească la Horeb ca să dea apă poporului?",
         "en": "What did God tell Moses to strike at Horeb to give the people water?"
@@ -319,10 +447,30 @@
       "reference": {
         "ro": "Exodul 17:6",
         "en": "Exodus 17:6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-8",
       "text": {
         "ro": "Ce îi călăuzea pe israeliți ziua și le lumina drumul noaptea? Alege două.",
         "en": "What guided the Israelites by day and lit their way at night? Choose two."
@@ -363,10 +511,26 @@
       "reference": {
         "ro": "Exodul 13:21",
         "en": "Exodus 13:21"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Ieșirea din Egipt",
+          "en": "The exodus"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-9",
       "text": {
         "ro": "Ce animal i-a vorbit lui Balaam?",
         "en": "What animal spoke to Balaam?"
@@ -407,10 +571,30 @@
       "reference": {
         "ro": "Numeri 22:28",
         "en": "Numbers 22:28"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Balaam",
+          "en": "Balaam"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-10",
       "text": {
         "ro": "Ce păsări le-a trimis Dumnezeu israeliților ca să aibă carne în pustiu?",
         "en": "What birds did God send the Israelites for meat in the wilderness?"
@@ -451,10 +635,30 @@
       "reference": {
         "ro": "Exodul 16:13",
         "en": "Exodus 16:13"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-11",
       "text": {
         "ro": "Al cui toiag a înghițit toiegele vrăjitorilor lui Faraon?",
         "en": "Whose rod swallowed the rods of Pharaoh’s magicians?"
@@ -495,10 +699,30 @@
       "reference": {
         "ro": "Exodul 7:12",
         "en": "Exodus 7:12"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Aaron",
+          "en": "Aaron"
+        },
+        {
+          "ro": "Faraon",
+          "en": "Pharaoh"
+        },
+        {
+          "ro": "Urgiile Egiptului",
+          "en": "The plagues of Egypt"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "exodus-12",
       "text": {
         "ro": "După trecerea Mării Roșii, unde au găsit israeliții apă prea amară ca să o bea?",
         "en": "After crossing the Red Sea, where did the Israelites find water too bitter to drink?"
@@ -539,7 +763,22 @@
       "reference": {
         "ro": "Exodul 15:22-23",
         "en": "Exodus 15:22-23"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Drumul prin pustie",
+          "en": "The years in the wilderness"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        }
+      ]
     }
   ]
 }

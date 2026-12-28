@@ -8,6 +8,33 @@
     "ro": "Răspunde la întrebări despre primii împărați ai lui Israel, Psalmi și Proverbe.",
     "en": "Explore Israel’s first kings and test your knowledge of Psalms and Proverbs."
   },
+  "theme": "people",
+  "keywords": [
+    {
+      "ro": "David",
+      "en": "David"
+    },
+    {
+      "ro": "Solomon",
+      "en": "Solomon"
+    },
+    {
+      "ro": "Saul",
+      "en": "Saul"
+    },
+    {
+      "ro": "Goliat",
+      "en": "Goliath"
+    },
+    {
+      "ro": "Samuel",
+      "en": "Samuel"
+    },
+    {
+      "ro": "Împărați",
+      "en": "Kings"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
@@ -15,37 +42,38 @@
   "slides": [
     {
       "type": "question",
+      "id": "easy-start-5",
       "text": {
-        "ro": "Cu ce l-a lovit David pe Goliat în frunte?",
-        "en": "What did David use to strike Goliath in the forehead?"
+        "ro": "Cu ce l-a doborât David pe Goliat?",
+        "en": "What did David use to knock Goliath down?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "O suliță de fier",
-            "en": "An iron spear"
+            "ro": "O sabie și un scut",
+            "en": "A sword and a shield"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "O sabie de bronz",
-            "en": "A bronze sword"
+            "ro": "O suliță și un scut",
+            "en": "A spear and a shield"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "O piatră din praștie",
-            "en": "A stone from a sling"
+            "ro": "O praștie și o piatră",
+            "en": "A sling and a stone"
           },
           "correct": true
         },
         {
           "text": {
-            "ro": "O săgeată din arc",
-            "en": "An arrow from a bow"
+            "ro": "Un arc și o săgeată",
+            "en": "A bow and an arrow"
           },
           "correct": false
         }
@@ -55,10 +83,26 @@
       "reference": {
         "ro": "1 Samuel 17:49-50",
         "en": "1 Samuel 17:49-50"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Goliat",
+          "en": "Goliath"
+        },
+        {
+          "ro": "Războaiele",
+          "en": "Battles and wars"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-2",
       "text": {
         "ro": "Ce meserie avea David în Betleem înainte să ajungă împărat?",
         "en": "What was David’s occupation in Bethlehem before he became king?"
@@ -99,10 +143,22 @@
       "reference": {
         "ro": "1 Samuel 17:15",
         "en": "1 Samuel 17:15"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-3",
       "text": {
         "ro": "Cine a fost tatăl lui Solomon?",
         "en": "Who was Solomon’s father?"
@@ -143,10 +199,30 @@
       "reference": {
         "ro": "1 Împărați 2:12",
         "en": "1 Kings 2:12"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-4",
       "text": {
         "ro": "Care psalm începe cu „Domnul este Păstorul meu”?",
         "en": "Which psalm begins with “The Lord is my shepherd”?"
@@ -187,10 +263,13 @@
       "reference": {
         "ro": "Psalmii 23:1",
         "en": "Psalms 23:1"
-      }
+      },
+      "category": "books",
+      "tags": []
     },
     {
       "type": "question",
+      "id": "david-solomon-5",
       "text": {
         "ro": "Ce clădire vestită a terminat Solomon de construit în 1 Împărați 7:51?",
         "en": "Which famous building did Solomon finish in 1 Kings 7:51?"
@@ -231,10 +310,26 @@
       "reference": {
         "ro": "1 Împărați 7:51",
         "en": "1 Kings 7:51"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Zidirea Templului",
+          "en": "Building the temple"
+        },
+        {
+          "ro": "Templul",
+          "en": "The temple"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-6",
       "text": {
         "ro": "Pe cine a uns Samuel ca primul împărat al lui Israel?",
         "en": "Whom did Samuel anoint as Israel’s first king?"
@@ -275,10 +370,26 @@
       "reference": {
         "ro": "1 Samuel 10:1,19-24",
         "en": "1 Samuel 10:1,19-24"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Împăratul Saul",
+          "en": "King Saul"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-7",
       "text": {
         "ro": "Ce proroc l-a uns pe David ca împărat?",
         "en": "Which prophet anointed David as king?"
@@ -319,10 +430,30 @@
       "reference": {
         "ro": "1 Samuel 16:13",
         "en": "1 Samuel 16:13"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-8",
       "text": {
         "ro": "Cine a fost prietenul apropiat al lui David care l-a iubit ca pe sine însuși?",
         "en": "Which close friend of David loved him as much as he loved himself?"
@@ -363,10 +494,30 @@
       "reference": {
         "ro": "1 Samuel 18:1",
         "en": "1 Samuel 18:1"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Ionatan",
+          "en": "Jonathan"
+        },
+        {
+          "ro": "Prietenia",
+          "en": "Friendship"
+        },
+        {
+          "ro": "Dragostea",
+          "en": "Love"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-9",
       "text": {
         "ro": "În Proverbe, de la ce vietate este îndemnat leneșul să învețe?",
         "en": "In Proverbs, which creature is the lazy person told to learn from?"
@@ -405,12 +556,28 @@
       "seconds": 20,
       "points": 1000,
       "reference": {
-        "ro": "Proverbe 6:6",
+        "ro": "Proverbele 6:6",
         "en": "Proverbs 6:6"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Înțelepciunea",
+          "en": "Wisdom"
+        },
+        {
+          "ro": "Munca și lenea",
+          "en": "Work and laziness"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-10",
       "text": {
         "ro": "Câți ani a domnit David în total?",
         "en": "How many years did David reign in all?"
@@ -451,10 +618,26 @@
       "reference": {
         "ro": "2 Samuel 5:4",
         "en": "2 Samuel 5:4"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "David",
+          "en": "David"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-11",
       "text": {
         "ro": "Ce animale erau sculptate de o parte și de alta a tronului lui Solomon?",
         "en": "Which animals flanked Solomon’s throne?"
@@ -495,10 +678,26 @@
       "reference": {
         "ro": "1 Împărați 10:19",
         "en": "1 Kings 10:19"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "david-solomon-12",
       "text": {
         "ro": "Care dintre fiii lui Solomon a urcat pe tron după el?",
         "en": "Which son of Solomon succeeded him as king?"
@@ -539,7 +738,26 @@
       "reference": {
         "ro": "1 Împărați 11:43",
         "en": "1 Kings 11:43"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Solomon",
+          "en": "Solomon"
+        },
+        {
+          "ro": "Roboam",
+          "en": "Rehoboam"
+        },
+        {
+          "ro": "Împărații",
+          "en": "Kings"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     }
   ]
 }

@@ -18,7 +18,7 @@ async function tables() {
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
   db.run("INSERT INTO user VALUES ('ana')");
-  for (const file of ["0002_quizzes", "0005_results"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0005_results", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const bound = (sql: string, values: any[]) => {
     const args = Object.fromEntries(values.map((v, i) => [`?${i + 1}`, v]));
     const query = () => db.query(sql);
