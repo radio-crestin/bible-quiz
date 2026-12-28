@@ -90,8 +90,8 @@ export class GameRoom extends DurableObject<Env> {
     return true;
   }
 
-  async peek(): Promise<{ title: Text; over: boolean } | null> {
-    return this.game && { title: this.game.state.title, over: this.game.state.phase === "podium" };
+  async peek(): Promise<{ title: Text; over: boolean; way: Way } | null> {
+    return this.game && { title: this.game.state.title, over: this.game.state.phase === "podium", way: this.game.state.way };
   }
 
   override async fetch(request: Request): Promise<Response> {

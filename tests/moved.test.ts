@@ -45,3 +45,13 @@ test("the old address keeps its files and never sends an assistant's request els
   expect((await fetch(`${OLD_SITE}/mcp`, { method: "POST", redirect: "manual" })).status).toBe(401);
   for (const path of ["/.well-known/oauth-protected-resource/mcp", "/.well-known/mcp-registry-auth", "/api/tools"]) expect((await at(path)).status).toBe(200);
 });
+
+test("an online game is played at the new address alone, so a result is always where its player can see and remove it", async () => {
+  const before = new Person(OLD_SITE);
+  const { code } = (await before.send("POST", "/api/online", { quizId: "easy-start" })).body;
+  expect((await at(`/${code}`)).headers.get("location")).toBe(`${SITE}/${code}`);
+  expect((await before.send("GET", `/api/games/${code}`)).body.at).toBe(SITE); // a page that was open already goes there by itself
+  expect((await new Person().send("GET", `/api/games/${code}`)).body).toEqual({ title: expect.anything(), over: false }); // and no other does
+  expect((await before.send("POST", "/api/results/key", { quizId: "easy-start" })).status).toBe(404);
+  expect((await new Person().send("POST", "/api/results/key", { quizId: "easy-start" })).status).toBe(200);
+});

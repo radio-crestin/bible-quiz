@@ -142,7 +142,10 @@ app.post("/api/games", async (c) => {
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
-  return game ? c.json(game) : c.json({ error: "missing" }, 404);
+  if (!game) return c.json({ error: "missing" }, 404);
+  const { way, ...rest } = game;
+  // An online game is played at the new address alone, where its player finds their result again: a page still open at the old one goes there.
+  return c.json(way === "online" && isOldAddress(c) ? { ...rest, at: c.env.MOVED_TO } : rest);
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
@@ -158,7 +161,7 @@ app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
-  return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId), originOf(c)) });
+  return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId), homeOf(c)) });
 });
 
 app.get("/api/quizzes/:id/top", async (c) => {
@@ -173,6 +176,7 @@ app.get("/api/quizzes/:id/top", async (c) => {
 const OWN = "results";
 const keyFor = (secret: string, quizId: string) => secretHash(`${secret} ${quizId}`);
 app.post("/api/results/key", async (c) => {
+  if (isOldAddress(c)) throw new Refused("missing"); // its cookie would stay there, where no page can show the result or remove it
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   clock(c);
   const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
