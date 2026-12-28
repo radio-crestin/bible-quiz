@@ -121,9 +121,10 @@ dialog[open] { animation: pop .35s var(--spring); }
 .find-box:focus-within { outline: 4px solid var(--gold); outline-offset: 3px; }
 .find-box input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; outline: none; box-shadow: none; font-size: 1.1rem; } .find-box input::placeholder { color: var(--soft); opacity: 1; } .find-box input::-webkit-search-cancel-button { display: none; }
 .themes { display: flex; flex-wrap: wrap; gap: 10px; }
-.theme { min-height: 44px; padding: .3em 1.1em; border-radius: 99px; border: 2px solid #ffffff66; background: #0a1033c9; font-weight: 700; } .theme:hover { background: #2b3b9e; }
+.theme { min-height: 44px; padding: .3em 1.1em; border-radius: 99px; border: 2px solid #ffffff66; background: #0a1033c9; color: #fff; font-weight: 700; } .theme:hover { background: #2b3b9e; }
 .theme[aria-pressed="true"] { background: var(--gold); border-color: var(--ink); color: var(--ink); }
 .about { max-width: 420px; border-color: var(--ink); }
+.found-quizzes { transition: opacity .2s; } .found-quizzes[aria-busy="true"] { opacity: .45; transition-delay: .3s; }
 .nothing { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .more { display: flex; justify-content: center; margin-top: 30px; } .credit { margin-top: 30px; text-align: center; }
 .quiz-dialog > div { display: grid; gap: 12px; justify-items: center; text-align: center; }

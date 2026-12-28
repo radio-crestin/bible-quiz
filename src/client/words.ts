@@ -39,6 +39,7 @@ const WORDS = {
   peopleAll: ["Toți oamenii", "All the people"],
   eventsAll: ["Toate întâmplările", "All the events"],
   topicsAll: ["Toate temele", "All the topics"],
+  looking: ["Se caută…", "Looking…"],
   closest: ["Cele mai apropiate 100. Mai scrie un cuvânt ca să alegi mai ușor.", "The closest 100. Add a word to narrow them down."],
   noneFound: ["Nu am găsit nimic", "Nothing found"],
   noneFoundHint: ["Încearcă un singur cuvânt: o carte a Bibliei, un om sau o întâmplare, de exemplu Geneza, David sau Potopul.", "Try a single word: a book of the Bible, a person or an event, such as Genesis, David or the Flood."],

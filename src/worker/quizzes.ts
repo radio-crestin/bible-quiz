@@ -40,6 +40,15 @@ export function matching(typed: string, loose = false): string {
   return words.slice(0, 8).map((w) => `"${loose && w.length > 4 ? w.replace(/[aăâeiîou]$/iu, "") : w}"*`).join(" ");
 }
 
+/** A quiz's title or what someone typed, as a name and chapters: "Ioan 3:16", "1 Samuel 16–17 (2)". Without Romanian letters and capitals. */
+function asName(text: string): { name: string; stem: string; chapter?: number; to?: number } | null {
+  const plain = text.slice(0, 100).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s*\(\d+\)\s*$/, "").trim();
+  const [, name, from, to] = plain.match(/^((?:[1-3]\s*)?[\p{L}][\p{L}\s,]*?)(?:\s+(\d{1,3})(?:\s*[–-]\s*(\d{1,3}))?(?:\s*[:.,]\s*\d.*)?)?$/u) ?? [];
+  if (!name) return null;
+  const whole = name.replace(/^([1-3])\s*/, "$1 ").replace(/[\s,]+/g, " ");
+  return { name: whole, stem: whole.length > 6 ? whole.slice(0, -3) : whole.slice(0, Math.max(3, whole.length - 1)).trim(), ...(from && { chapter: Number(from), to: Number(to ?? from) }) };
+}
+
 /** The ready quizzes belong to nobody: the site's owner looks after them. */
 const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
   viewer !== null && (row.owner_id === viewer.id || (row.owner_id === null && viewer.owner));
@@ -93,18 +102,41 @@ export class Quizzes {
     return results.map((r) => ({ ...r, about: r.about ? JSON.parse(r.about) : null }));
   }
 
-  /** The public quizzes with these words in their title, keywords, description or questions, the closest first. Never by an option: that could give an answer away. */
+  /**
+   * The public quizzes with these words in their title, keywords, description or questions, the closest first.
+   * Before them, those named just so, in the order of the list: "David", or for "John 3" the quizzes on that chapter.
+   * Never by an option: that could give an answer away.
+   */
   async search(typed: string, theme?: string): Promise<QuizCard[]> {
-    const query = this.db.prepare(
+    const words = matching(typed);
+    if (!words) return [];
+    const [named, found] = await Promise.all([this.named(typed, theme), this.closest(words, theme)]);
+    const some = found.length || named.length ? found : await this.closest(matching(typed, true), theme);
+    const first = new Set(named.map((r) => r.id));
+    return [...named, ...some.filter((r) => !first.has(r.id))].slice(0, PAGE).map((r) => this.card(r));
+  }
+
+  private async closest(words: string, theme?: string): Promise<CardRow[]> {
+    const { results } = await this.db.prepare(
       `SELECT ${CARD} FROM (SELECT id, bm25(quiz_search, 0, 0, 12, 8, 3, 1) AS far FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2) ORDER BY far LIMIT ${PAGE}) AS found
        JOIN quiz ON quiz.id = found.id WHERE public = 1 ORDER BY far, position`,
-    );
-    for (const words of [matching(typed), matching(typed, true)]) {
-      if (!words) return [];
-      const { results } = await query.bind(words, theme || null).all<CardRow>();
-      if (results.length) return results.map((r) => this.card(r));
-    }
-    return [];
+    ).bind(words, theme || null).all<CardRow>();
+    return results;
+  }
+
+  private async named(typed: string, theme?: string): Promise<CardRow[]> {
+    const asked = asName(typed);
+    if (!asked) return [];
+    // The beginning of the name is enough here (Psalmul 23 is in Psalmii 23–24); which ones really are it is seen below.
+    const { results } = await this.db.prepare(
+      `SELECT ${CARD} FROM quiz_search JOIN quiz ON quiz.id = quiz_search.id WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR quiz_search.theme = ?2) AND public = 1 ORDER BY position, updated_at DESC, quiz.id LIMIT 400`,
+    ).bind(`title : (${asked.stem.split(" ").map((w) => `"${w}"*`).join(" ")})`, theme || null).all<CardRow>();
+    const names = results.map((r) => { const { title } = JSON.parse(r.card) as { title: Text }; return { r, of: [asName(title.ro), asName(title.en)] }; });
+    const { chapter } = asked;
+    const like = (same: (name: string) => boolean) => names.filter(({ of }) => of.some((x) => x && same(x.name) && (chapter === undefined ? true : x.chapter !== undefined && x.chapter <= chapter && chapter <= x.to!)));
+    const exact = like((name) => name === asked.name);
+    const some = exact.length || chapter === undefined ? exact : [like((name) => name.startsWith(asked.name)), like((name) => name.startsWith(asked.stem))].find((x) => x.length) ?? [];
+    return some.map(({ r }) => r);
   }
 
   private card(r: CardRow): QuizCard {

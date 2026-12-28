@@ -31,8 +31,14 @@ describe("the questions of Resurse Creștine", () => {
     const copy: Ready = { ...q, id: "rc-copy", ro: { ...q.ro, q: `Care ${q.ro.q.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()}` } };
     expect(lookAlikes([...translated, copy])).toContain([q.id, "rc-copy"].sort().join(" "));
     if (!right) return;
-    const other: Ready = { ...copy, ro: { ...copy.ro, o: copy.ro.o.map((o) => `${o} altul`) } };
+    const other: Ready = { ...copy, ro: { ...copy.ro, o: copy.ro.o.map((o) => `${o} altul`) }, en: { ...copy.en!, o: copy.en!.o.map((o) => `${o} other`) } };
     expect(lookAlikes([...translated, other]).join()).not.toContain("rc-copy");
+  });
+
+  test("a copy in quite other Romanian words, and its number in letters, is found by its English", () => {
+    const q = translated.find((x) => x.right.length === 1 && /^\d+$/.test(x.en!.o[x.right[0]!]!))!;
+    const copy: Ready = { ...q, id: "rc-copy", ro: { q: "Spuneți numărul despre care e vorba aici", o: q.ro.o.map((_, k) => `cifra ${"abc"[k]}`) } };
+    expect(lookAlikes([...translated, copy])).toContain([q.id, "rc-copy"].sort().join(" "));
   });
 
   test("their options and right ones are whole in both languages", () => {

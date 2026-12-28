@@ -1,9 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { RESURSE_CRESTINE } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
-import { Find } from "../find";
+import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropPass, passes } from "../live";
 import { go } from "../route";
@@ -27,7 +26,7 @@ export function Home() {
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
             <a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a>
           </div>
-          <Find>
+          <Find keep>
             {(some) => (
               <ul class="covers">
                 {some.map((q, i) => (
@@ -44,7 +43,6 @@ export function Home() {
               </ul>
             )}
           </Find>
-          <p class="fine credit">{t.credit} <Source of={RESURSE_CRESTINE} /></p>
         </section>
         <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
       </main>
@@ -52,12 +50,6 @@ export function Home() {
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
-}
-
-/** Where the questions come from, with a link, and the licence they are shared under. */
-function Source({ of: { name, url, license } }: { of: NonNullable<QuizCard["source"]> }) {
-  const linked = (words: string, to: string) => (to ? <a href={to} target="_blank" rel="noopener noreferrer">{words}</a> : words);
-  return <>{linked(name, url)}{license && <> ({linked(license.name, license.url)})</>}</>;
 }
 
 /** The way back into a game that this browser left while it was on. */

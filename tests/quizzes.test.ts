@@ -136,6 +136,22 @@ describe("the public list", () => {
   });
 });
 
+test("a search for a name or a chapter starts with the quizzes that are just that, in their order", async () => {
+  const { quizzes } = await table();
+  const of = (ro: string, en: string, keyword = "x") => ({ ...quiz(ro), title: { ro, en }, theme: "books", keywords: [t(keyword)] });
+  for (const q of [of("1 Ioan 3", "1 John 3", "Ioan 3"), of("Ioan 13", "John 13", "Ioan 3"), of("Ioan 1 (2)", "John 1 (2)", "Ioan 3"), of("Ioan 3–4", "John 3–4"), of("Ioan 2–3", "John 2–3"), of("1 Samuel 16–17", "1 Samuel 16–17"), of("1 Samuel 7", "1 Samuel 7", "17"), of("Psalmii 21–25", "Psalms 21–25"), of("Filipeni 1", "Philippians 1"), of("Filimon 1", "Philemon 1"), of("Ioan Botezătorul", "John the Baptist", "Ioan Ioan")])
+    await quizzes.publish((await quizzes.create(q)).id, true);
+  const all = (await quizzes.list()).map((q) => q.title.ro);
+  const first = async (typed: string, n: number) => (await quizzes.search(typed)).slice(0, n).map((q) => q.title.ro);
+  const inOrder = (...names: string[]) => all.filter((x) => names.includes(x));
+  for (const typed of ["Ioan 3", "ioan 3:16", "John 3", "JOHN  3, 16"]) expect([typed, await first(typed, 2)]).toEqual([typed, inOrder("Ioan 3–4", "Ioan 2–3")]);
+  for (const typed of ["1 Samuel 17", "1samuel 17"]) expect([typed, await first(typed, 1)]).toEqual([typed, ["1 Samuel 16–17"]]);
+  for (const typed of ["1 Ioan 3", "1 John 3"]) expect(await first(typed, 1)).toEqual(["1 Ioan 3"]);
+  for (const typed of ["Psalmul 23", "psalm 23", "Psalmii 23"]) expect([typed, await first(typed, 1)]).toEqual([typed, ["Psalmii 21–25"]]);
+  expect(await first("Filimon 1", 1)).toEqual(["Filimon 1"]);
+  expect(await first("Ioan", 4)).toEqual(inOrder("Ioan 13", "Ioan 1 (2)", "Ioan 3–4", "Ioan 2–3"));
+});
+
 describe("the ready quizzes", () => {
   test("one that the site's owner deleted does not come back with the next deploy", async () => {
     const { db, quizzes } = await table();

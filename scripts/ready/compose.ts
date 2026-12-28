@@ -5,7 +5,7 @@
 import { RESURSE_CRESTINE, THEMES } from "../../src/shared/limits";
 import type { Text } from "../../src/shared/text";
 import { type Quiz, quizSchema } from "../../src/shared/quiz";
-import { EVENTS, PEOPLE, TOPICS } from "./lists";
+import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./lists";
 
 type Words = { q: string; o: string[] };
 export interface Ready {
@@ -191,7 +191,7 @@ export function compose(all: Ready[]): Made[] {
         if (some.length < LEAST || !fresh(some)) continue;
         number++;
         const title = kept > 1 ? bilingual(`${name.ro} (${number})`, `${name.en} (${number})`) : name;
-        make(`${theme}-${key}${kept > 1 ? `-${number}` : ""}`, theme, title, name, some, [name], [`${letter}:${key}`]);
+        make(`${theme}-${key}${kept > 1 ? `-${number}` : ""}`, theme, title, name, some, theme === "events" && FEASTS[key] ? [name, FEASTS[key]] : [name], [`${letter}:${key}`]);
       }
     }
   };

@@ -225,3 +225,10 @@ virtues|Roada și trăirea creștină|Christian living
 sins|Păcate și urmările lor|Sins and their results
 jobs|Meseriile Bibliei|Jobs in the Bible
 `);
+/** The feast people look for when they want these events: another word for them in the search. */
+export const FEASTS: Record<string, { ro: string; en: string }> = {
+  nativity: { ro: "Crăciun", en: "Christmas" },
+  "triumphal-entry": { ro: "Florii", en: "Palm Sunday" },
+  crucifixion: { ro: "Vinerea Mare", en: "Good Friday" },
+  resurrection: { ro: "Paște", en: "Easter" },
+};
