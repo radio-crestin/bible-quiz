@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { View } from "../../shared/protocol";
+import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
@@ -8,7 +8,7 @@ import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
 import { back, useHold } from "../route";
 import { play } from "../sound";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
 import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
@@ -75,16 +75,17 @@ export function Play({ code }: { code: string }) {
 /** The site gives the name, so nobody is asked for their own. */
 function NameForm({ title, game }: { title: Text; game: Live }) {
   const live = game.link === "live";
-  const another = () => game.say({ t: "name", lang: lang.value });
+  const [who, setWho] = useState<keyof Names | null>(null);
+  const name = who && game.names?.[who];
+  const another = () => game.say({ t: "names", lang: lang.value });
   useEffect(() => void (live && another()), [live, lang.value, game.refused]);
   return (
     <main class="play-mid">
-      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), game.say({ t: "join" }))}>
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
         <p class="tag"><Words of={title} /></p>
         <h1>{t.yourName}</h1>
-        <p class="new-name" aria-live="polite"><strong key={game.name} class="pop">{game.name ?? "…"}</strong></p>
-        <button type="button" class="btn quiet" disabled={!live} onClick={another}><Icon name="dice" />{t.otherName}</button>
-        <button type="submit" class="btn emerald big" disabled={!live || !game.name}>{t.letsGo}</button>
+        <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
+        <button type="submit" class="btn emerald big" disabled={!live || !name}>{t.letsGo}</button>
         <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
         <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>

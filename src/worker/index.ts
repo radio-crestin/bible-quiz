@@ -7,6 +7,7 @@ import { quizProblems, playable } from "../shared/check";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
 import { LIMITS } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { twoNames } from "./names";
 import { everythingAbout, rename } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { newSecret, secretHash } from "./room";
@@ -64,9 +65,10 @@ app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => c.json(await meOf(c)));
+app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 app.post("/api/me/name", async (c) => {
-  const { lang } = z.object({ lang: z.enum(["ro", "en"]) }).parse(await body(c));
-  return c.json({ name: await rename(c.env.DB, need(await meOf(c)), lang) });
+  const { name } = z.object({ name: z.string() }).parse(await body(c));
+  return c.json({ name: await rename(c.env.DB, need(await meOf(c)), name) });
 });
 app.get("/api/me/data", async (c) => {
   const who = need(await meOf(c));

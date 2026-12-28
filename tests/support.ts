@@ -1,4 +1,4 @@
-import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
+import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
@@ -36,7 +36,7 @@ export class Seat {
   readonly heard: string[] = [];
   view: View | null = null;
   joined: { id: string; token: string } | null = null;
-  readonly given: string[] = []; // names, the last one is what "join" takes
+  readonly offered: Names[] = []; // "join" takes a name of the last two
   closed: number | null = null;
   private waiting: (() => void)[] = [];
 
@@ -46,7 +46,7 @@ export class Seat {
       const m = JSON.parse(String(data)) as ToClient;
       if (m.t === "view") this.view = m;
       if (m.t === "joined") this.joined = m;
-      if (m.t === "name") this.given.push(m.name);
+      if (m.t === "names") this.offered.push(m);
       this.wake();
     };
     ws.onclose = ({ code }) => {
@@ -63,12 +63,12 @@ export class Seat {
     return seat;
   }
 
-  /** Joins with the name the site gives; `name` is that one afterwards. */
-  static async player(code: string, lang: "ro" | "en" = "ro"): Promise<Seat> {
+  /** Joins with a name the site offers; `name` is that one afterwards. */
+  static async player(code: string, lang: "ro" | "en" = "ro", kind: keyof Names = "woman"): Promise<Seat> {
     const seat = await Seat.open(code, { role: "player" });
-    seat.say({ t: "name", lang });
-    await seat.until((s) => s.given.length > 0);
-    seat.say({ t: "join" });
+    seat.say({ t: "names", lang });
+    await seat.until((s) => s.offered.length > 0);
+    seat.say({ t: "join", name: seat.offered[0]![kind] });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
   }

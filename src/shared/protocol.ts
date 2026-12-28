@@ -49,8 +49,8 @@ export interface View {
 
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string }
-  | { t: "name"; lang: Lang } // another random name, for who has not joined yet
-  | { t: "join" } // with the last name given
+  | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
+  | { t: "join"; name: string } // one of the last two given
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
@@ -59,11 +59,14 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
+/** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
+export interface Names { man: string; woman: string }
+
 export type Refusal = "taken" | "full" | "host";
 
 export type ToClient =
   | View
-  | { t: "name"; name: string }
+  | ({ t: "names" } & Names)
   | { t: "joined"; id: string; token: string }
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }

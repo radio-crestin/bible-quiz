@@ -1,11 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { CLOSED, type Role, type ToClient, type ToServer } from "../shared/protocol";
+import { CLOSED, type Names, type Role, type ToClient, type ToServer } from "../shared/protocol";
 import { POINTS_ONCE } from "../shared/limits";
 import type { Slide } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { type Answer, Game, MAX_PLAYERS, type Player, type Played, type State } from "./game";
-import { randomName } from "./names";
+import { twoNames } from "./names";
 
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
@@ -16,7 +16,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; name?: string } // `name`: given, and not joined with yet
+interface Seat { role: Role | null; id: string | null; host: boolean; names?: Names } // `names`: offered, and not joined with yet
 
 export const secretHash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 export const newSecret = () => randomBytes(18).toString("base64url");
@@ -120,21 +120,21 @@ export class GameRoom extends DurableObject<Env> {
         return send(ws, { t: "clock", c: Number(m.c), s: now });
       case "hello":
         return this.hello(ws, m, now);
-      case "name": {
+      case "names": {
         if (seat.role !== "player" || seat.id) return;
-        const given = new Set([...this.seats.values()].map((s) => s.name));
-        const name = randomName(m.lang, (n) => given.has(n) || game.hasName(n));
-        this.sit(ws, { ...seat, name });
-        return send(ws, { t: "name", name });
+        const offered = new Set([...this.seats.values()].flatMap((s) => (s.names ? Object.values(s.names) : [])));
+        const names = twoNames(m.lang, (n) => offered.has(n) || game.hasName(n));
+        this.sit(ws, { ...seat, names });
+        return send(ws, { t: "names", ...names });
       }
       case "join": {
-        if (seat.role !== "player" || seat.id || !seat.name) return;
+        if (seat.role !== "player" || seat.id || !seat.names || !Object.values(seat.names).includes(m.name)) return;
         const token = newSecret();
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
-        const player = game.join(id, seat.name, secretHash(token), this.here(), now);
+        const player = game.join(id, m.name, secretHash(token), this.here(), now);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id, name: undefined });
+        this.sit(ws, { ...seat, id: player.id, names: undefined });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
