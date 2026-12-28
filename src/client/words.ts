@@ -98,6 +98,7 @@ const WORDS = {
   right: ["Corect!", "Correct!"],
   wrong: ["Nu de data asta", "Not this time"],
   late: ["Timpul a expirat", "Time's up"],
+  notRight: ["Greșit", "Wrong"],
   rightAnswer: ["Răspunsul corect", "The right answer"],
   rightAnswers: ["Răspunsurile corecte", "The right answers"],
   leading: ["Ești pe primul loc!", "You're in the lead!"],

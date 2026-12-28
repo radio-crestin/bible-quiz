@@ -5,8 +5,11 @@
   --good: #17722b; --good-d: #0f5a20; --bad: #8e1b3a; --bad-d: #6d102a; --danger: #b3132f;
   --out: cubic-bezier(.2, .8, .3, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
   --top: calc(68px + env(safe-area-inset-top)); --side: max(16px, env(safe-area-inset-right), env(safe-area-inset-left), calc((100vw - 1160px) / 2));
-  font: 600 18px/1.35 "Figtree Variable", system-ui, sans-serif;
+  --loud: "Rubik Variable", system-ui, sans-serif; /* titles, buttons, points: the game's own voice */ --calm: Numbers, "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; /* what is read: questions, answers, every other word */
+  font: 600 18px/1.35 var(--calm);
 }
+/* Every number is the game's: the font for reading draws a stroke through its zero. */
+@font-face { font-family: Numbers; font-weight: 300 900; font-display: swap; src: url("../../../node_modules/@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+30-39; }
 * { box-sizing: border-box; margin: 0; }
 ul, ol { list-style: none; padding: 0; }
 body { min-height: 100dvh; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-wrap: break-word; }
