@@ -34,9 +34,9 @@ Then make your account on the site, and say that it is yours: `bun run owner you
 Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
 
 ## What online games keep
-Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random key in their browser is all that says it is theirs, and the site has only its hash.
+Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
 
-A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when its quiz's questions or points change.
+A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when anything in its quiz's questions, answers or points changes.
 
 ## Where things are
 | | |
@@ -44,7 +44,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `src/shared` | The quiz format, what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
-| `content` | The ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online |
+| `content` | The ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online, with `DELETE FROM result WHERE quiz_id = '…';` for those whose questions changed |
 | `migrations` | The database |
 | `plugin` | The Claude plugin |
 

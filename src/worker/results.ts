@@ -35,6 +35,12 @@ export class Results {
     return results;
   }
 
+  /** The quizzes that have results. */
+  async quizzes(): Promise<string[]> {
+    const { results } = await this.db.prepare("SELECT DISTINCT quiz_id AS id FROM result").all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+
   /** The results of one browser, and their places. */
   async mine(mine: Mine[], now: number): Promise<OwnResult[]> {
     const { results } = await this.db

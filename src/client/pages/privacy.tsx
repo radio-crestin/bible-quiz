@@ -13,7 +13,7 @@ const KEPT: { what: Pair; why: Pair; long: Pair; at?: [href: string, name: Pair]
   },
   {
     what: ["Clasamentul online", "The online leaderboard"],
-    why: ["Doar dacă răspunzi „Da” înainte de joc: numele dat la întâmplare, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data. Nu scriem lângă ele contul, emailul sau adresa ta. Că sunt ale tale o arată doar o cheie din browserul tău, din care păstrăm o amprentă.", "Only if you say “Yes” before the game: the random name, your points and how many answers you got right, which anyone can see, and the date. We write no account, email or address next to them. Only a key in your browser shows that they are yours, and of it we keep a fingerprint."],
+    why: ["Doar dacă răspunzi „Da” înainte de joc: numele dat la întâmplare, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data. Nu scriem lângă ele contul, emailul sau adresa ta. Că sunt ale tale o arată doar un cookie din browserul tău, din care păstrăm o amprentă.", "Only if you say “Yes” before the game: the random name, your points and how many answers you got right, which anyone can see, and the date. We write no account, email or address next to them. Only a cookie in your browser shows that they are yours, and of it we keep a fingerprint."],
     long: ["Cel mult 30 de zile. Te poți răzgândi oricând: le vezi și le ștergi la", "30 days at most. You can change your mind at any time: see them and delete them under"],
     at: ["/results", ["Rezultatele mele", "My results"]],
   },
@@ -39,8 +39,8 @@ const KEPT: { what: Pair; why: Pair; long: Pair; at?: [href: string, name: Pair]
   },
   {
     what: ["În browserul tău", "In your browser"],
-    why: ["Limba, sunetul, locul tău din joc, cheile rezultatelor tale online și faptul că ți-am propus aplicația. Dacă ai cont, și un cookie care te ține conectat. Toate sunt necesare, de aceea nu te întrebăm despre cookie-uri.", "The language, the sound, your place in the game, the keys to your online results, and that we offered you the app. With an account, also a cookie that keeps you signed in. All are necessary, which is why we don't ask about cookies."],
-    long: ["Cookie-ul: 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser.", "The cookie: 7 days from your last visit. The rest: until you clear the site's data in your browser."],
+    why: ["Limba, sunetul, locul tău din joc și faptul că ți-am propus aplicația. Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care îți arată rezultatele. Toate sunt necesare, de aceea nu te întrebăm despre cookie-uri.", "The language, the sound, your place in the game, and that we offered you the app. With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows you your results. All are necessary, which is why we don't ask about cookies."],
+    long: ["Cookie-ul contului: 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul tău „Da”. Restul: până ștergi datele site-ului din browser.", "The account's cookie: 7 days from your last visit. The leaderboard's: 31 days from your last “Yes”. The rest: until you clear the site's data in your browser."],
   },
 ];
 const MORE: Pair[] = [

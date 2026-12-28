@@ -103,7 +103,7 @@ export class Quizzes {
     const quiz = parseQuiz(input);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
-    // Its results were won with other questions or points: they can't be compared with the next ones.
+    // Its results were won with other questions, answers or points: they can't be compared with the next ones.
     if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz))) await this.db.prepare("DELETE FROM result WHERE quiz_id = ?").bind(id).run();
     return saved;
   }

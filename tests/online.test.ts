@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { wrangler } from "../scripts/wrangler";
 import { CLOSED } from "../src/shared/protocol";
+import { KEPT_DAYS } from "../src/shared/results";
 import { Person, SITE, Seat } from "./support";
 
 /** Whole games with no big screen, over real sockets. Its quizzes go straight into this machine's own database: the online ones must be public. */
@@ -27,7 +28,8 @@ afterAll(async () => {
 
 const someone = () => new Person();
 const enter = async (quizId: string): Promise<string> => (await someone().send("POST", "/api/online", { quizId })).body.code;
-const newKey = () => Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url");
+/** What a phone does when its player says yes to the leaderboard. */
+const keyOf = async (who: Person, quizId: string): Promise<string> => (await who.send("POST", "/api/results/key", { quizId })).body.key;
 const waiting = async (quizId: string): Promise<number> => (await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === quizId)?.waiting ?? 0;
 const sees = async (what: () => Promise<boolean>) => {
   for (let i = 0; i < 40; i++) if (await what()) return true; else await Bun.sleep(100);
@@ -78,7 +80,10 @@ describe.skipIf(!local).concurrent("online", () => {
 
   test("a game goes by itself to the podium; only who agreed is seen and kept, and can remove it", async () => {
     const code = await enter(PLAY);
-    const keys = [newKey(), newKey()];
+    const [ana, dan, visitor] = [someone(), someone(), someone()];
+    const keys = [await keyOf(ana, PLAY), await keyOf(dan, PLAY)];
+    expect(await keyOf(ana, PLAY)).toBe(keys[0]!); // still the same person
+    expect(await keyOf(ana, HIDE)).not.toBe(keys[0]!); // but not to be told so by two boards
     const [fast, slow, hidden] = [await Seat.player(code, { key: keys[0] }), await Seat.player(code, { key: keys[1] }), await Seat.player(code)];
     const all = [fast, slow, hidden];
     const secret = hidden.view!.me!.name;
@@ -94,22 +99,34 @@ describe.skipIf(!local).concurrent("online", () => {
     for (const s of [fast, slow]) expect(s.heard.join("")).not.toContain(secret);
     expect(hidden.view!.me).toMatchObject({ rank: 2, shown: false, hits: 2 });
 
-    const visitor = someone();
     const board = async () => (await visitor.send("GET", `/api/quizzes/${PLAY}/top`)).body.top;
     const top = await board();
     expect(top.map((r: any) => [r.name, r.score])).toEqual([fast, slow].map((s) => [s.view!.me!.name, s.view!.me!.score])); // as in the game
     expect(JSON.stringify(top)).not.toContain(secret);
 
-    const mine = [[PLAY, keys[1]]];
-    expect((await visitor.send("POST", "/api/results", { mine })).body).toMatchObject([{ quizId: PLAY, name: names[1], place: 2, title: quiz.title }]);
-    expect((await visitor.send("DELETE", "/api/results", { mine: [[PLAY, newKey()]] })).status).toBe(204); // a guess removes nothing
+    // Each browser sees and removes its own, all together or for one quiz; anyone else sees none and removes nothing.
+    expect((await dan.send("GET", "/api/results")).body).toMatchObject([{ quizId: PLAY, name: names[1], place: 2, title: quiz.title }]);
+    expect((await dan.send("GET", `/api/results?quiz=${HIDE}`)).body).toEqual([]);
+    for (const other of [visitor, dan]) expect((await other.send("DELETE", `/api/results${other === dan ? `?quiz=${HIDE}` : ""}`)).status).toBe(204);
+    expect((await visitor.send("GET", "/api/results")).body).toEqual([]);
     expect(await board()).toHaveLength(2);
-    expect((await visitor.send("DELETE", "/api/results", { mine })).status).toBe(204);
+    expect((await dan.send("DELETE", `/api/results?quiz=${PLAY}`)).status).toBe(204);
     expect((await board()).map((r: any) => r.name)).toEqual([names[0]]);
     // What is in the database about the one left.
     const [row] = await sql(`SELECT * FROM result WHERE quiz_id = '${PLAY}'`);
     expect(Object.keys(row).sort()).toEqual(["at", "hits", "name", "player", "quiz_id", "score"]);
     expect(JSON.stringify(row)).not.toContain(keys[0]!);
+    await ana.send("DELETE", "/api/results");
+    expect(await board()).toEqual([]);
+  });
+
+  test("what says a result is a browser's own is a cookie that no page reads, and it outlives the result", async () => {
+    const response = await fetch(`${SITE}/api/results/key`, { method: "POST", headers: { origin: SITE, "content-type": "application/json" }, body: JSON.stringify({ quizId: PLAY }) });
+    const [cookie, ...more] = response.headers.getSetCookie();
+    expect(more).toEqual([]);
+    for (const part of [/^__Host-/, /; HttpOnly/, /; Secure/, /; SameSite=Strict/, /; Path=\//]) expect(cookie).toMatch(part);
+    expect(Number(/Max-Age=(\d+)/.exec(cookie!)![1])).toBeGreaterThan(KEPT_DAYS * 24 * 3600);
+    expect((await fetch(`${SITE}/api/results`)).headers.getSetCookie()).toEqual([]); // nothing is set before a yes
   });
 
   test("only public quizzes are played online, and a private one's board is nobody's to see", async () => {

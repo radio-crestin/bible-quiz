@@ -30,6 +30,7 @@ export function NextLobby({ quizId }: { quizId: string }) {
 /** Before an online lobby: the name the others would see, and whether they may. Nothing is chosen for anybody. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
+  const { act, busy, failed } = useAct();
   const another = () => game.say({ t: "name", lang: lang.value });
   useEffect(() => void (live && another()), [live, lang.value]);
   const facts = [t.topSees, t.topKeeps, t.topRemove];
@@ -42,9 +43,10 @@ export function Entry({ view, game }: { view: View; game: Live }) {
         <h1>{t.askTop}</h1>
         <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
         <div class="pair">
-          <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join", key: keyFor(view.quizId!) })}>{t.topYes}</button>
-          <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join" })}>{t.topNo}</button>
+          <button type="button" class="btn quiet big" disabled={!live || !game.name || busy} onClick={() => act(async () => game.say({ t: "join", key: await keyFor(view.quizId!) }))}>{t.topYes}</button>
+          <button type="button" class="btn quiet big" disabled={!live || !game.name || busy} onClick={() => game.say({ t: "join" })}>{t.topNo}</button>
         </div>
+        {failed && <p class="error" role="alert">{failed}</p>}
         <p class="fine">{t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
       </div>
     </main>

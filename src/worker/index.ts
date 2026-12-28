@@ -2,10 +2,11 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
-import { RESULT_KEY } from "../shared/results";
+import { KEPT_DAYS } from "../shared/results";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { newRoom } from "./online";
@@ -120,14 +121,29 @@ app.get("/api/quizzes/:id/top", async (c) => {
   const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });
-// A browser proves that results are its own by the keys it made for them: see src/client/mine.ts.
-const ownKeys = async (c: Context<App>): Promise<Mine[]> => {
+/**
+ * Whose a result is: a random secret in a cookie of the browser that said yes. A page cannot read it, and Safari does not delete it after a week, as it does what a page stores.
+ * It lasts a day longer than a result can. Each quiz gets another key made from it, so that nobody can tell that two results are the same person's.
+ */
+const OWN = "results";
+const keyFor = (secret: string, quizId: string) => secretHash(`${secret} ${quizId}`);
+app.post("/api/results/key", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const secret = getCookie(c, OWN, "host") || newSecret();
+  setCookie(c, OWN, secret, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: (KEPT_DAYS + 1) * 24 * 3600 });
+  return c.json({ key: keyFor(secret, quizId) });
+});
+/** This browser's place among the players of each quiz, or of the one that is asked for. */
+const ownResults = async (c: Context<App>): Promise<Mine[]> => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  const { mine } = z.object({ mine: z.array(z.tuple([z.string().max(64), z.string().regex(RESULT_KEY)])).max(500) }).parse(await body(c));
-  return mine.map(([quizId, key]) => [quizId, secretHash(key)]);
+  const secret = getCookie(c, OWN, "host");
+  if (!secret) return [];
+  const one = c.req.query("quiz");
+  return (one ? [one] : await new Results(c.env.DB).quizzes()).map((id) => [id, secretHash(keyFor(secret, id))]);
 };
-app.post("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownKeys(c), Date.now())));
-app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownKeys(c)), c.body(null, 204)));
+app.get("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownResults(c), Date.now()), 200, { "cache-control": "no-store" }));
+app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownResults(c)), c.body(null, 204)));
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

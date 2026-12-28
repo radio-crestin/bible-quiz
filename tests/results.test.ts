@@ -32,7 +32,7 @@ async function tables() {
   const prepare = (sql: string) => ({ bind: (...values: any[]) => bound(sql, values), ...bound(sql, []) });
   const d1 = { prepare, batch: (all: { run(): Promise<unknown> }[]) => Promise.all(all.map((s) => s.run())) } as unknown as D1Database;
   for (const id of ["one", "two"]) db.query("INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) VALUES (?, 'ana', 1, 1, ?, 0, 0)").run(id, JSON.stringify(quiz()));
-  return { db, results: new Results(d1), quizzes: new Quizzes(d1, { id: "ana", name: "Ana", owner: true }) };
+  return { db, results: new Results(d1), quizzes: new Quizzes(d1, { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true }) };
 }
 const won = (player: string, score: number, hits = 1): NewResult => ({ player, name: `Name of ${player}`, score, hits });
 
@@ -87,15 +87,27 @@ test("nothing is shown or kept for longer than promised", async () => {
   expect(db.query("SELECT * FROM result").all()).toEqual([]);
 });
 
-test("a board starts again when its quiz's questions or points change, not when a word does", async () => {
+test("a board starts again when anything in its quiz's questions, answers or points changes, and only then", async () => {
   const { results, quizzes } = await tables();
-  await results.save("one", slides(), [won("a", 900)], NOW);
-  await quizzes.update("one", 1, { ...quiz(), title: t("A better title") });
-  expect(await results.top("one", NOW)).toHaveLength(1);
-  await quizzes.update("one", 2, quiz(60));
-  expect(await results.top("one", NOW)).toEqual([]);
+  const [asked] = slides() as Extract<Slide, { type: "question" }>[];
+  const other = (change: Partial<typeof asked>) => ({ ...quiz(), slides: [{ ...asked!, ...change }] });
+  let version = 1;
+  /** Whether the results from before a change are still there. */
+  const stays = async (next: unknown) => {
+    await results.save("one", (JSON.parse(now) as { slides: Slide[] }).slides, [won("a", 900)], NOW);
+    expect(await results.top("one", NOW)).toHaveLength(1);
+    await quizzes.update("one", version++, next);
+    now = JSON.stringify(next);
+    return (await results.top("one", NOW)).length === 1;
+  };
+  let now = JSON.stringify(quiz());
+  expect(await stays({ ...quiz(), title: t("A better title") })).toBe(true);
+  expect(await stays(other({ reference: t("Genesis 6:14") }))).toBe(true);
+  expect(await stays(other({ text: { ro: "?", en: "Another one?" } }))).toBe(false);
+  expect(await stays(other({ options: [{ text: t("c"), correct: true }, asked!.options[1]!] }))).toBe(false);
+  expect(await stays(other({ options: asked!.options.map((o) => ({ ...o, correct: !o.correct })) }))).toBe(false);
+  expect(await stays(other({ points: "double" }))).toBe(false);
+  expect(await stays(quiz(60))).toBe(false);
   await results.save("one", slides(20), [won("b", 900)], NOW); // from a game that began before the change
   expect(await results.top("one", NOW)).toEqual([]);
-  await results.save("one", slides(60), [won("b", 900)], NOW);
-  expect(await results.top("one", NOW)).toHaveLength(1);
 });
