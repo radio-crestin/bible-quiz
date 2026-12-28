@@ -8,6 +8,37 @@
     "ro": "De la Iosua la micul Samuel, cine a răspuns chemării lui Dumnezeu?",
     "en": "From Joshua to young Samuel, who answered God’s call?"
   },
+  "theme": "books",
+  "keywords": [
+    {
+      "ro": "Iosua",
+      "en": "Joshua"
+    },
+    {
+      "ro": "Judecătorii",
+      "en": "Judges"
+    },
+    {
+      "ro": "Rut",
+      "en": "Ruth"
+    },
+    {
+      "ro": "Samson",
+      "en": "Samson"
+    },
+    {
+      "ro": "Ghedeon",
+      "en": "Gideon"
+    },
+    {
+      "ro": "Rahav",
+      "en": "Rahab"
+    },
+    {
+      "ro": "Ierihon",
+      "en": "Jericho"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
@@ -15,6 +46,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "judges-ruth-1",
       "text": {
         "ro": "Cine a preluat conducerea poporului Israel după Moise?",
         "en": "Who took over from Moses as leader of Israel?"
@@ -55,10 +87,30 @@
       "reference": {
         "ro": "Iosua 1:1-6",
         "en": "Joshua 1:1-6"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Moise",
+          "en": "Moses"
+        },
+        {
+          "ro": "Cucerirea și împărțirea Canaanului",
+          "en": "Taking and dividing Canaan"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-2",
       "text": {
         "ro": "Ce s-a întâmplat la Ierihon când preoții au sunat din trâmbițe și poporul a strigat?",
         "en": "What happened at Jericho when the priests blew the trumpets and the people shouted?"
@@ -99,10 +151,30 @@
       "reference": {
         "ro": "Iosua 6:20",
         "en": "Joshua 6:20"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        },
+        {
+          "ro": "Cetățile Bibliei",
+          "en": "Cities of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-3",
       "text": {
         "ro": "Ce animal a ucis Samson în drum spre Timna?",
         "en": "What animal did Samson kill on the way to Timnah?"
@@ -141,12 +213,28 @@
       "seconds": 20,
       "points": 1000,
       "reference": {
-        "ro": "Judecători 14:5-6",
+        "ro": "Judecătorii 14:5-6",
         "en": "Judges 14:5-6"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Samson",
+          "en": "Samson"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-4",
       "text": {
         "ro": "Cine i-a spus lui Naomi că va avea același Dumnezeu ca ea?",
         "en": "Who said to Naomi, “Your God will be my God”?"
@@ -187,10 +275,34 @@
       "reference": {
         "ro": "Rut 1:16",
         "en": "Ruth 1:16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Naomi",
+          "en": "Naomi"
+        },
+        {
+          "ro": "Cine a spus?",
+          "en": "Who said it?"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-5",
       "text": {
         "ro": "Când Domnul l-a chemat pe Samuel în copilărie, cine a crezut Samuel că îl strigă?",
         "en": "When the Lord called young Samuel, who did he think was calling him?"
@@ -231,10 +343,30 @@
       "reference": {
         "ro": "1 Samuel 3:2-6",
         "en": "1 Samuel 3:2-6"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Samuel",
+          "en": "Samuel"
+        },
+        {
+          "ro": "Eli",
+          "en": "Eli"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-6",
       "text": {
         "ro": "Cine a ascuns cele două iscoade la Ierihon?",
         "en": "Who hid the two spies in Jericho?"
@@ -275,10 +407,26 @@
       "reference": {
         "ro": "Iosua 2:3-4",
         "en": "Joshua 2:3-4"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rahav",
+          "en": "Rahab"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-7",
       "text": {
         "ro": "Cine a fost al doilea soț al lui Rut?",
         "en": "Who was Ruth’s second husband?"
@@ -319,10 +467,26 @@
       "reference": {
         "ro": "Rut 4:13",
         "en": "Ruth 4:13"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Boaz",
+          "en": "Boaz"
+        },
+        {
+          "ro": "Familia și căsătoria",
+          "en": "Family and marriage"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-8",
       "text": {
         "ro": "Ce a pus Ghedeon pe pământ când a cerut un semn de la Dumnezeu?",
         "en": "What did Gideon put on the ground when he asked God for a sign?"
@@ -361,12 +525,24 @@
       "seconds": 20,
       "points": 1000,
       "reference": {
-        "ro": "Judecători 6:37",
+        "ro": "Judecătorii 6:37",
         "en": "Judges 6:37"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Ghedeon",
+          "en": "Gideon"
+        },
+        {
+          "ro": "Alte minuni din Biblie",
+          "en": "Other Bible miracles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-9",
       "text": {
         "ro": "Cine s-a numit pe sine „o mamă în Israel” în cântarea ei?",
         "en": "Who described herself as “a mother in Israel” in her song?"
@@ -405,12 +581,28 @@
       "seconds": 30,
       "points": 1000,
       "reference": {
-        "ro": "Judecători 5:7",
+        "ro": "Judecătorii 5:7",
         "en": "Judges 5:7"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Debora și Barac",
+          "en": "Deborah and Barak"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Muzica și cântarea",
+          "en": "Music and song"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-10",
       "text": {
         "ro": "Cum se numea fiul lui Rut?",
         "en": "What was the name of Ruth’s son?"
@@ -451,10 +643,30 @@
       "reference": {
         "ro": "Rut 4:17",
         "en": "Ruth 4:17"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Rut",
+          "en": "Ruth"
+        },
+        {
+          "ro": "Boaz",
+          "en": "Boaz"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        },
+        {
+          "ro": "Copiii Bibliei",
+          "en": "Children in the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-11",
       "text": {
         "ro": "Cum le-a cerut Naomi oamenilor din Betleem să o numească?",
         "en": "What did Naomi ask the people of Bethlehem to call her?"
@@ -495,10 +707,22 @@
       "reference": {
         "ro": "Rut 1:20",
         "en": "Ruth 1:20"
-      }
+      },
+      "category": "words",
+      "tags": [
+        {
+          "ro": "Naomi",
+          "en": "Naomi"
+        },
+        {
+          "ro": "Ce înseamnă numele",
+          "en": "What names mean"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "judges-ruth-12",
       "text": {
         "ro": "Sub ce a ascuns Rahav iscoadele pe acoperiș?",
         "en": "What did Rahab hide the spies under on the roof?"
@@ -539,7 +763,30 @@
       "reference": {
         "ro": "Iosua 2:6",
         "en": "Joshua 2:6"
-      }
+      },
+      "category": "places",
+      "tags": [
+        {
+          "ro": "Rahav",
+          "en": "Rahab"
+        },
+        {
+          "ro": "Iosua",
+          "en": "Joshua"
+        },
+        {
+          "ro": "Cucerirea Ierihonului",
+          "en": "The fall of Jericho"
+        },
+        {
+          "ro": "Femeile Bibliei",
+          "en": "Women of the Bible"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     }
   ]
 }

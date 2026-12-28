@@ -66,8 +66,9 @@ describe.skipIf(!local).concurrent("online", () => {
 
     // Whoever comes now is told that it began, and gets another lobby.
     const late = await Seat.open(codes[0]!, { role: "player" });
-    late.say({ t: "name", lang: "en" });
-    late.say({ t: "join" });
+    late.say({ t: "names", lang: "en" });
+    await late.until((s) => s.offered.length > 0);
+    late.say({ t: "join", name: late.offered[0]!.man });
     await late.until((s) => s.heard.some((m) => m.includes('"started"')));
     expect(await enter(MEET)).not.toBe(codes[0]!);
     // Nobody can be the host here, nor look on as a projector does, nor move the game on.

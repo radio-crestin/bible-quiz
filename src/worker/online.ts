@@ -13,11 +13,11 @@ export class Online extends DurableObject<Env> {
   private turns = new Map<string, Promise<string>>();
 
   /** The code of the room to wait in. Asked for at the same moment by many, all get the same one. */
-  async enter(quizId: string, quiz: Played): Promise<string> {
+  async enter(quizId: string, quiz: Played, at: string): Promise<string> {
     const before = this.turns.get(quizId);
     const turn = (async () => {
       await before?.catch(() => {});
-      return this.find(quizId, quiz);
+      return this.find(quizId, quiz, at);
     })();
     this.turns.set(quizId, turn);
     try {
@@ -27,14 +27,14 @@ export class Online extends DurableObject<Env> {
     }
   }
 
-  private async find(quizId: string, quiz: Played): Promise<string> {
+  private async find(quizId: string, quiz: Played, at: string): Promise<string> {
     const open = this.ctx.storage.kv.get<Lobby>(KEY + quizId);
     if (open && (await roomOf(this.env, open.code).takes(quiz))) {
       const lobby = this.ctx.storage.kv.get<Lobby>(KEY + quizId); // it may have said something meanwhile
       if (lobby?.code === open.code) this.ctx.storage.kv.put<Lobby>(KEY + quizId, { ...lobby, title: quiz.title });
       return open.code;
     }
-    const code = await newRoom(this.env, quiz, secretHash(newSecret()), "online", quizId); // a host nobody can be
+    const code = await newRoom(this.env, quiz, secretHash(newSecret()), at, "online", quizId); // a host nobody can be
     this.ctx.storage.kv.put<Lobby>(KEY + quizId, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0 });
     return code;
   }
@@ -56,11 +56,11 @@ export class Online extends DurableObject<Env> {
   }
 }
 
-/** Opens a room under a code nobody uses. */
-export async function newRoom(env: Env, quiz: Played, hostHash: string, way: Way, quizId?: string): Promise<string> {
+/** Opens a room under a code nobody uses. `at`: the address of the site where it is made. */
+export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way, quizId?: string): Promise<string> {
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(env, code).create(code, quiz, hostHash, way, quizId)) return code;
+    if (await roomOf(env, code).create(code, quiz, hostHash, at, way, quizId)) return code;
   }
   throw new Error("no free code");
 }

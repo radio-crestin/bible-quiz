@@ -16,12 +16,15 @@ describe.concurrent("an account", () => {
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
     expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false });
-    const { name } = (await person.send("POST", "/api/me/name", { lang: "ro" })).body;
-    expect(name).toMatch(/^\S+ .+/);
-    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
-    expect((await person.send("POST", "/api/me/name", { lang: "en" })).body.name).not.toBe(name);
+    for (const [lang, kind] of [["ro", "man"], ["en", "woman"]] as const) {
+      const offered = (await person.send("GET", `/api/names?lang=${lang}`)).body;
+      expect((await person.send("POST", "/api/me/name", { name: offered[kind] })).status).toBe(200);
+      expect((await person.send("GET", "/api/me")).body.name).toBe(offered[kind]);
+    }
+    const { name } = (await person.send("GET", "/api/me")).body;
     expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
-    expect((await person.send("POST", "/api/me/name", { lang: "ro", name: "Ion Popescu" })).body.name).not.toContain("Popescu");
+    for (const typed of ["Ion Popescu", "Ion7", "Miriam 27", "Miriam", "Miriam0", "Miriam999", "constructor1", ""]) expect((await person.send("POST", "/api/me/name", { name: typed })).status).toBe(422);
+    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
     const all = JSON.stringify((await person.send("GET", "/api/me/data")).body);
     expect(all).not.toMatch(/Popescu|me\.jpg/);
   });
@@ -90,6 +93,24 @@ describe("the database", () => {
     for (const file of readdirSync("migrations").sort()) db.exec(await Bun.file(`migrations/${file}`).text());
   });
 
+  test("an assistant connected before it was told less about people can no longer ask who they are, and stays connected", async () => {
+    const before = new Database(":memory:");
+    const files = readdirSync("migrations").sort(), change = files.indexOf("0006_assistants.sql");
+    for (const file of files.slice(0, change)) before.exec(await Bun.file(`migrations/${file}`).text());
+    const old = '["openid","profile","email","offline_access"]';
+    before.exec(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('ana', '', 'ana@example.com', 0, 0, 0);
+      INSERT INTO oauthClient (id, clientId, scopes, redirectUris) VALUES ('1', 'app', '${old}', '[]');
+      INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt, updatedAt) VALUES ('1', 'app', 'ana', '${old}', 0, 0);
+      INSERT INTO oauthRefreshToken (id, token, clientId, userId, scopes, rotationReplayResponse, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', '{"id_token":"x"}', 0, 0);
+      INSERT INTO oauthAccessToken (id, token, clientId, userId, scopes, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', 0, 0);`);
+    before.exec(await Bun.file(`migrations/${files[change]}`).text());
+    const all = ["oauthClient", "oauthConsent", "oauthRefreshToken"].map((table) => before.query(`SELECT * FROM ${table}`).all());
+    expect(all.map((rows) => rows.length)).toEqual([1, 1, 1]);
+    expect(all.flat()).toEqual(all.flat().map(() => expect.objectContaining({ scopes: '["offline_access"]' })));
+    expect(JSON.stringify(all)).not.toMatch(/openid|email|profile|id_token/);
+    expect(before.query("SELECT count(*) AS n FROM oauthAccessToken").get()).toEqual({ n: 0 });
+  });
+
   test("keeps no trace of a deleted person, in any table", async () => {
     for (const who of ["gone", "stays"]) {
       add("user", { id: who, email: `${who}@example.com` });
@@ -142,10 +163,12 @@ describe("the database", () => {
     expect(alarms).toEqual([expect.any(Number)]);
     expect(Math.abs(alarms[0]! - Date.now() - 3_600_000)).toBeLessThan(5000);
     add("rateLimit", { key: "203.0.113.9|/sign-in/email", lastRequest: Date.now() - 3_700_000 });
-    await clock(d1()).alarm();
-    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
     const said = console.error;
     console.error = () => {};
+    // The same clock brings the ready quizzes in, after the clean-up: when that fails, here for want of its table, the clean-up is done.
+    const noShelf = { ...d1(), prepare: (sql: string) => { if (sql.includes("ready_part")) throw new Error("no shelf"); return (d1() as any).prepare(sql); } };
+    await clock(noShelf).alarm();
+    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
     await clock({ prepare: () => ({ bind: () => null }), batch: () => Promise.reject(new Error("no database")) }).alarm();
     console.error = said;
     expect(alarms).toHaveLength(3);

@@ -3,6 +3,7 @@ import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Viewer } from "./auth";
+import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
@@ -12,18 +13,45 @@ const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 4
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
   readonly status: (typeof STATUS)[Fault];
-  /** `detail` says what is wrong in English, for Claude; `at` says where, for the panel's own words. */
+  /** `detail` says what is wrong in English, for an assistant; `at` says where, for the panel's own words. */
   constructor(readonly fault: Fault, readonly detail?: string, readonly at?: { path: (string | number)[]; code: string }) {
     super(detail ? `${fault}: ${detail}` : fault);
     this.status = STATUS[fault];
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"] }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
+/** What the public quizzes are about, and how many there are of each. */
+export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
+export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
 interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
 const COLUMNS = "id, owner_id, public, version, data";
+/** The most quizzes in one answer. */
+const PAGE = 100;
+const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
+type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
+// Only a quiz that someone made or changed can have questions from elsewhere: looking through every quiz's questions counts as reading each.
+const CARD = `quiz.id, owner_id, public, quiz.questions, updated_at, json_object(
+  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source',
+  'sources', iif((owner_id IS NOT NULL OR version > 1) AND instr(data, '"source":'), (SELECT json_group_array(DISTINCT json(value -> '$.source')) FROM json_each(data, '$.slides') WHERE value -> '$.source' IS NOT NULL), '[]'), 'theme', data -> '$.theme', 'about', data -> '$.about', 'keywords', data -> '$.keywords') AS card`;
+
+/** What someone typed, for the index: every word must be there, whole or as the beginning of a longer one. */
+export function matching(typed: string, loose = false): string {
+  const words = typed.slice(0, 100).normalize("NFC").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
+  // Loose: without its last vowel, a word also finds its other endings (minune, minunile; parabola, parabole).
+  return words.slice(0, 8).map((w) => `"${loose && w.length > 4 ? w.replace(/[aăâeiîou]$/iu, "") : w}"*`).join(" ");
+}
+
+/** A quiz's title or what someone typed, as a name and chapters: "Ioan 3:16", "1 Samuel 16–17 (2)". Without Romanian letters and capitals. */
+function asName(text: string): { name: string; stem: string; chapter?: number; to?: number } | null {
+  const plain = text.slice(0, 100).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s*\(\d+\)\s*$/, "").trim();
+  const [, name, from, to] = plain.match(/^((?:[1-3]\s*)?[\p{L}][\p{L}\s,]*?)(?:\s+(\d{1,3})(?:\s*[–-]\s*(\d{1,3}))?(?:\s*[:.,]\s*\d.*)?)?$/u) ?? [];
+  if (!name) return null;
+  const whole = name.replace(/^([1-3])\s*/, "$1 ").replace(/[\s,]+/g, " ");
+  return { name: whole, stem: whole.length > 6 ? whole.slice(0, -3) : whole.slice(0, Math.max(3, whole.length - 1)).trim(), ...(from && { chapter: Number(from), to: Number(to ?? from) }) };
+}
 
 /** The ready quizzes belong to nobody: the site's owner looks after them. */
 const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
@@ -52,21 +80,89 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 export class Quizzes {
   constructor(private readonly db: D1Database, private readonly viewer: Viewer | null) {}
 
-  async list(which: "public" | "mine"): Promise<QuizCard[]> {
-    const mine = which === "mine" ? need(this.viewer) : null;
-    const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
-    const query = this.db.prepare(
-      `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description, data -> '$.source' AS source
-       FROM quiz WHERE ${where} ORDER BY ${mine ? "owner_id IS NULL, " : ""}position, updated_at DESC LIMIT 500`,
-    );
-    const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<
-      Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string; source: string | null }
-    >();
-    return results.map((r) => ({
-      id: r.id, title: JSON.parse(r.title), description: JSON.parse(r.description), questions: r.questions,
-      public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
-      source: r.source ? JSON.parse(r.source) : undefined,
-    }));
+  /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
+  async mine(): Promise<QuizCard[]> {
+    const viewer = need(this.viewer);
+    const { results } = await this.db
+      .prepare(`SELECT ${CARD} FROM quiz WHERE owner_id = ?1 OR (owner_id IS NULL AND public = 0 AND ?2) ORDER BY owner_id IS NULL, position, updated_at DESC LIMIT 500`)
+      .bind(viewer.id, viewer.owner ? 1 : 0).all<CardRow>();
+    return results.map((r) => this.card(r));
+  }
+
+  /** The public ones, a page at a time: all, those of a theme, or those about one book, person, event or topic (its Romanian name). */
+  async list({ theme, about, from = 0, count = PAGE }: Shelf = {}): Promise<QuizCard[]> {
+    const where = `public = 1${theme ? " AND theme = ?1" : ""}${about ? " AND about ->> '$.ro' = ?2" : ""}`;
+    const { results } = await this.db
+      // Which ones, from the index alone: reading a quiz to put it in order means reading all of its questions.
+      .prepare(`SELECT ${CARD} FROM (SELECT rowid AS n, position AS at FROM quiz INDEXED BY ${theme ? "quiz_theme" : "quiz_public"} WHERE ${where} ORDER BY position, rowid DESC LIMIT ?3 OFFSET ?4) AS shown CROSS JOIN quiz ON quiz.rowid = shown.n ORDER BY at, n DESC`)
+      .bind(theme ?? null, about ?? null, within(count, 1, PAGE), within(from, 0, 100_000)).all<CardRow>();
+    return results.map((r) => this.card(r));
+  }
+
+  /** In the order of the list: the books as they stand in the Bible. */
+  async subjects(): Promise<Subject[]> {
+    const { results } = await this.db
+      .prepare("SELECT theme, about, count(*) AS count FROM quiz WHERE public = 1 GROUP BY theme, about ORDER BY min(position)").bind()
+      .all<{ theme: Subject["theme"]; about: string | null; count: number }>();
+    return results.map((r) => ({ ...r, about: r.about ? JSON.parse(r.about) : null }));
+  }
+
+  /**
+   * The public quizzes with these words in their title, keywords, description or questions, the closest first.
+   * Before them, those named just so, in the order of the list: "David", or for "John 3" the quizzes on that chapter.
+   * Never by an option: that could give an answer away.
+   */
+  async search(typed: string, theme?: string): Promise<QuizCard[]> {
+    const words = matching(typed);
+    if (!words) return [];
+    const [named, found] = await Promise.all([this.named(typed, theme), this.closest(words, theme)]);
+    const some = found.length || named.length ? found : await this.closest(matching(typed, true), theme);
+    const first = new Set(named.map((r) => r.id));
+    return [...named, ...some.filter((r) => !first.has(r.id))].slice(0, PAGE).map((r) => this.card(r));
+  }
+
+  private async closest(words: string, theme?: string): Promise<CardRow[]> {
+    const { results } = await this.db.prepare(
+      `SELECT ${CARD} FROM (SELECT id, bm25(quiz_search, 0, 0, 12, 8, 3, 1, 0, 0) AS far FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2) ORDER BY far LIMIT ${PAGE}) AS found
+       CROSS JOIN quiz ON quiz.id = found.id WHERE +public = 1 ORDER BY far, position`,
+    ).bind(`{title keywords description questions} : (${words})`, theme || null).all<CardRow>();
+    return results;
+  }
+
+  private async named(typed: string, theme?: string): Promise<CardRow[]> {
+    const asked = asName(typed);
+    if (!asked) return [];
+    // The beginning of the name is enough here (Psalmul 23 is in Psalmii 23–24); which ones really are it is seen below.
+    const { results } = await this.db.prepare(
+      `SELECT ${CARD} FROM quiz_search CROSS JOIN quiz ON quiz.id = quiz_search.id WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR quiz_search.theme = ?2) AND +public = 1 ORDER BY position, quiz.rowid DESC LIMIT 400`,
+    ).bind(`title : (${asked.stem.split(" ").map((w) => `"${w}"*`).join(" ")})`, theme || null).all<CardRow>();
+    const names = results.map((r) => { const { title } = JSON.parse(r.card) as { title: Text }; return { r, of: [asName(title.ro), asName(title.en)] }; });
+    const { chapter } = asked;
+    const like = (same: (name: string) => boolean) => names.filter(({ of }) => of.some((x) => x && same(x.name) && (chapter === undefined ? true : x.chapter !== undefined && x.chapter <= chapter && chapter <= x.to!)));
+    const exact = like((name) => name === asked.name);
+    const some = exact.length || chapter === undefined ? exact : [like((name) => name.startsWith(asked.name)), like((name) => name.startsWith(asked.stem))].find((x) => x.length) ?? [];
+    return some.map(({ r }) => r);
+  }
+
+  private card(r: CardRow): QuizCard {
+    const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
+    const from = [...new Map([source, ...sources].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
+    return {
+      id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
+      ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
+    };
+  }
+
+  /** The questions of the public quizzes one by one. With their right answers, as `get`. */
+  async questions(asked: Asked) {
+    need(this.viewer);
+    return findQuestions(this.db, asked);
+  }
+
+  /** A quiz as an assistant writes it, with public questions by their id: whole, each with its source. */
+  async whole(quiz: Parameters<typeof withPublic>[1]): Promise<Quiz> {
+    need(this.viewer);
+    return parseQuiz(await withPublic(this.db, quiz));
   }
 
   /** With its right answers, so never to someone who only came to play. */
@@ -126,8 +222,11 @@ export class Quizzes {
   }
 
   async remove(id: string): Promise<void> {
-    await this.writable(id);
-    await this.db.prepare("DELETE FROM quiz WHERE id = ?").bind(id).run();
+    const { owner_id } = await this.writable(id);
+    const deleted = this.db.prepare("DELETE FROM quiz WHERE id = ?").bind(id);
+    // A ready quiz would come back with the next deploy (scripts/ready/load.ts), so it is written down that it went.
+    const noted = this.db.prepare("INSERT OR IGNORE INTO site (key, value) VALUES ('deleted:' || ?, '1')").bind(id);
+    await this.db.batch(owner_id === null ? [deleted, noted] : [deleted]);
   }
 
   private async readable(id: string): Promise<Row> {

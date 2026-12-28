@@ -1,8 +1,19 @@
+import { readFileSync, readdirSync } from "node:fs";
 import preact from "@preact/preset-vite";
-import { defineConfig } from "vite";
+import { type Plugin, defineConfig } from "vite";
+import { zip } from "./src/client/sheets";
+
+/** The plugin as ChatGPT takes it, at /chatgpt-plugin.zip. What only Claude reads stays out: a file with two plugins in it is refused. */
+const chatgpt: Plugin = {
+  name: "chatgpt-plugin",
+  generateBundle() {
+    const files = readdirSync("plugin", { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`).filter((path) => !path.startsWith("plugin/.")).sort();
+    this.emitFile({ type: "asset", fileName: "chatgpt-plugin.zip", source: zip(Object.fromEntries(files.map((path) => [path.slice("plugin/".length), readFileSync(path)]))) });
+  },
+};
 
 /** Builds the pages into dist/, which the Worker serves: see "assets" in wrangler.jsonc. */
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), chatgpt],
   build: { target: "es2023", assetsInlineLimit: 0 },
 });

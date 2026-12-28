@@ -68,7 +68,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
           {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
           <button type="submit" class="btn emerald big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
           <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>
-          <p class="fine">{isNew && t.from16} <a href="/privacy">{t.privacy}</a></p>
+          <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
         </form>
       </main>
     </>

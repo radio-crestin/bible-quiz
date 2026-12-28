@@ -1,17 +1,18 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Problem, quizProblems, slideProblems } from "../../shared/check";
-import { LIMITS, USUAL_POINTS } from "../../shared/limits";
+import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
 import { Shape, TILES } from "../art";
+import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
-import { Back, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
+import { Back, Dialog, Icon, LanguageButton, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
-import { counted, lang, num, t } from "../words";
+import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
 
 const words = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
@@ -40,6 +41,9 @@ export function Editor({ id }: { id: string }) {
   return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} replaced={setLoaded} />;
 }
 
+/** What another try may put right by itself. */
+const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "slow"].includes(e.fault);
+
 /** Everything typed is kept by itself, a moment later. */
 function useSaved(first: QuizFull) {
   const [quiz, setQuiz] = useState(first.quiz);
@@ -48,15 +52,16 @@ function useSaved(first: QuizFull) {
   const now = useRef({ quiz, version: first.version, kept: quiz, busy: null as Promise<void> | null }).current;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const save = async (): Promise<void> => {
+  /** `again`: by itself, after a try that failed; the message stays until it works. */
+  const save = async (again = false): Promise<void> => {
     clearTimeout(timer.current);
     if (now.busy) {
       await now.busy.catch(() => {});
-      return save();
+      return save(again);
     }
     const sent = now.quiz;
     if (sent === now.kept) return;
-    setState("saving");
+    if (!again) setState("saving");
     now.busy = quizzes.save(first.id, now.version, sent).then(
       ({ version }) => {
         Object.assign(now, { version, kept: sent });
@@ -65,6 +70,7 @@ function useSaved(first: QuizFull) {
       (e) => {
         setWhy(wordsOf(e));
         setState(e instanceof Failed && e.fault === "changed" ? "changed" : "failed");
+        if (passing(e)) timer.current = setTimeout(() => save(true).catch(() => {}), 4000);
         throw e;
       },
     );
@@ -97,7 +103,7 @@ function useSaved(first: QuizFull) {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
     const kept = () => removeEventListener("beforeunload", stay);
     // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
-    const keep = () => save().then(kept, (e) => (e instanceof Failed && ["offline", "server", "slow"].includes(e.fault) ? void setTimeout(keep, 3000) : kept()));
+    const keep = () => save().then(kept, (e) => (passing(e) ? void setTimeout(keep, 3000) : kept()));
     addEventListener("beforeunload", stay);
     return () => void keep();
   }, []);
@@ -159,7 +165,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   }, [at, open, small]);
 
   const show = (next: number | null, isNew = false) => (setAt(next), setFresh(isNew), setOpen(true));
-  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next));
+  const [turn, setTurn] = useState(0); // another slide may now stand at the same number: its form is a new one
+  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next), setTurn(turn + 1));
   const put = (part: Partial<Slide>) => at !== null && change({ ...quiz, slides: quiz.slides.map((s, i) => (i === at ? ({ ...s, ...part } as Slide) : s)) });
   const add = (s: Slide) => {
     const last = at === null || (small && !open);
@@ -248,7 +255,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         <Back onBack={small && open ? () => setOpen(false) : undefined} />
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
         {!small && fileButtons}
-        {small && open ? tabs : <><LanguageButton /><SoundButton /></>}
+        {small && open ? tabs : <LanguageButton />}
         <button type="button" class="btn emerald editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
 
@@ -303,8 +310,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
             )}
           </About>
         ) : slide.type === "info"
-          ? <InfoForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
-          : <QuestionForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
+          ? <InfoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
+          : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
         {small && slide && at !== null && (
           <div class="slide-acts">
             <button type="button" class="btn small quiet" disabled={full} onClick={() => add(structuredClone(slide))}><Icon name="copy" />{t.double2}</button>
@@ -438,24 +445,39 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
   const [own, setOwn] = useState(!POINTS.includes(value));
   const [bad, setBad] = useState(false);
   const before = useRef(value);
+  const field = useRef<HTMLInputElement>(null);
+  const asked = useRef(false); // just now: the field is empty, and ready to be written in
+  useLayoutEffect(() => {
+    if (!own || !asked.current) return;
+    field.current!.focus();
+    field.current!.scrollIntoView({ block: "center" });
+  }, [own]);
+  useEffect(() => void (bad && field.current?.parentElement!.scrollIntoView({ block: "nearest" })), [bad]); // with its message
   const write = (text: string) => {
-    const points = Number(text);
-    const right = /^\d+$/.test(text) && points <= LIMITS.points;
-    setBad(!right);
+    const points = whole(text.trim());
+    const right = points !== null && points <= LIMITS.points;
+    setBad(!right && text.trim() !== "");
     onChange(right ? points : before.current); // on the way to 5001 there was a 500 that nobody meant
   };
-  const leave = (field: HTMLInputElement) => {
-    if (bad) field.value = String(before.current);
+  const leave = (text: string) => {
+    if (text.trim()) return; // a number that was refused stays there, with its message
+    if (POINTS.includes(value)) setOwn(false);
+    else field.current!.value = String(value);
+  };
+  const choose = (picked: string) => {
+    asked.current = picked === "own";
+    setOwn(asked.current);
     setBad(false);
+    if (!asked.current) onChange(Number(picked));
   };
   return (
     <div class="points">
-      <label>{t.pointsFor}<select value={own ? "own" : value} onChange={({ currentTarget: { value: picked } }) => (setOwn(picked === "own"), setBad(false), picked !== "own" && onChange(Number(picked)))}>
+      <label>{t.pointsFor}<select value={own ? "own" : value} onChange={(e) => choose(e.currentTarget.value)}>
         {POINTS.map((p) => <option key={p} value={p}>{p ? `${num(p)}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
         <option value="own">{t.pointsOwn}</option>
       </select></label>
-      {own && <input type="number" inputMode="numeric" min={0} max={LIMITS.points} step={1} defaultValue={String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} autoFocus onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget)} />}
-      {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}</small>}
+      {own && <input ref={field} inputMode="numeric" autoComplete="off" maxLength={9} placeholder={num(2500)} defaultValue={asked.current ? "" : String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget.value)} />}
+      {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}{bad && `. ${pointsStay(before.current)}`}</small>}
     </div>
   );
 }
@@ -492,6 +514,7 @@ function QuestionForm({ slide, lg, put, fresh, children }: { slide: Question; lg
         <Points value={slide.points} onChange={(points) => put({ points })} />
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
       </div>
+      {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
     </>
   );
 }

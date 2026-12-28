@@ -1,13 +1,15 @@
-import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
+import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
+/** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
+export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
 /** Someone at a browser: their cookies, and the site's own origin on every request. */
 export class Person {
   private cookies = new Map<string, string>();
   /** An address of their own: sign-up is limited per address. (Cloudflare sets this header itself: a visitor cannot.) */
-  private readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
+  readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
 
   constructor(private readonly site = SITE) {}
 
@@ -36,7 +38,7 @@ export class Seat {
   readonly heard: string[] = [];
   view: View | null = null;
   joined: { id: string; token: string } | null = null;
-  readonly given: string[] = []; // names, the last one is what "join" takes
+  readonly offered: Names[] = []; // "join" takes a name of the last two
   closed: number | null = null;
   private waiting: (() => void)[] = [];
 
@@ -46,7 +48,7 @@ export class Seat {
       const m = JSON.parse(String(data)) as ToClient;
       if (m.t === "view") this.view = m;
       if (m.t === "joined") this.joined = m;
-      if (m.t === "name") this.given.push(m.name);
+      if (m.t === "names") this.offered.push(m);
       this.wake();
     };
     ws.onclose = ({ code }) => {
@@ -55,20 +57,20 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">): Promise<Seat> {
-    const ws = new WebSocket(`${SITE.replace("http", "ws")}/api/games/${code}/ws`);
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE): Promise<Seat> {
+    const ws = new WebSocket(`${site.replace("http", "ws")}/api/games/${code}/ws`);
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });
     return seat;
   }
 
-  /** Joins with the name the site gives; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
-  static async player(code: string, { lang = "ro", key, host }: { lang?: "ro" | "en"; key?: string; host?: string } = {}): Promise<Seat> {
+  /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
+  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
     const seat = await Seat.open(code, { role: "player", host });
-    seat.say({ t: "name", lang });
-    await seat.until((s) => s.given.length > 0);
-    seat.say({ t: "join", key });
+    seat.say({ t: "names", lang });
+    await seat.until((s) => s.offered.length > 0);
+    seat.say({ t: "join", name: seat.offered[0]![kind], key });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
   }
