@@ -431,7 +431,7 @@ function Podium({ view }: { view: View }) {
           const p = top[i];
           return p && (
             <div key={i} class={`stand s${p.rank} ${age >= PLACES_MS[i]! ? "up" : ""}`}>
-              <div class="winner"><Medal place={p.rank} />{p.team ? <TeamTag n={p.team.n} /> : <strong>{p.name}</strong>}<span>{num(p.score)}</span>{p.team && <p>{namesOf(p.team, 4)}</p>}</div>
+              <div class="winner"><Medal place={p.rank} />{p.team ? <TeamTag n={p.team.n} /> : <strong style={{ "--letters": p.name.length }}>{p.name}</strong>}<span>{num(p.score)}</span>{p.team && <p>{namesOf(p.team, 4)}</p>}</div>
             </div>
           );
         })}

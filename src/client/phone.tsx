@@ -61,10 +61,28 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       if (!whole()) text.style.overflowWrap = "anywhere"; // a word longer than its place is the only one that is cut
       return large;
     };
+    /** Long ones share the height: the same letters for all, the largest with which they fit together, and each row as high as its own lines ask for. */
+    const rows = (place: HTMLElement, tiles: HTMLElement[]) => {
+      const texts = tiles.map((tile) => tile.querySelector<HTMLElement>(".tile-text")!), usual = parseFloat(getComputedStyle(tiles[0]!).fontSize);
+      const across = tiles.filter((tile) => tile.offsetTop === tiles[0]!.offsetTop).length, down = Math.ceil(tiles.length / across);
+      const around = tiles[0]!.clientHeight - inside(tiles[0]!), room = place.clientHeight - (down - 1) * parseFloat(getComputedStyle(place).rowGap);
+      const heights = () => Array.from({ length: down }, (_, n) => around + Math.max(...texts.slice(n * across, (n + 1) * across).map((text) => text.offsetHeight)));
+      const spare = () => heights().reduce((left, height) => left - height, room), whole = () => texts.every((text) => text.scrollWidth <= text.clientWidth);
+      for (const text of texts) text.style.overflowWrap = "";
+      size((part) => texts.forEach((text) => (text.style.fontSize = `${usual * part}px`)), () => spare() >= 0 && whole());
+      if (!whole()) for (const text of texts) text.style.overflowWrap = "anywhere";
+      const more = spare() / down;
+      place.style.gridTemplateRows = heights().map((height) => `${height + more}px`).join(" ");
+    };
     const fit = () => {
-      const answers = [...box.querySelectorAll<HTMLElement>(".tile")].map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
-      const least = Math.min(...answers.map(({ large }) => large));
-      for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      const place = box.querySelector<HTMLElement>(".tiles"), tiles = [...box.querySelectorAll<HTMLElement>(".tile")];
+      if (place) place.style.gridTemplateRows = "";
+      if (tiles.length && place!.matches(".stacked")) rows(place!, tiles);
+      else {
+        const answers = tiles.map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
+        const least = Math.min(...answers.map(({ large }) => large));
+        for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      }
       const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
       if (line) words(line, note!);
       const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");

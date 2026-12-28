@@ -107,7 +107,7 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 }
 
 /* A light page: its name on violet, which begins behind the bar. */
-.band { margin-top: calc(-1 * var(--top)); padding: var(--top) var(--side) 0; }
+.band { margin-top: calc(-12px - var(--top)); padding: calc(12px + var(--top)) var(--side) 0; } /* it reaches over the top: the bar above it may be a little taller than usual */
 .band-in { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; padding: 10px 0 26px; } .band-in > div { min-width: 0; } .band h1 { font-size: 2.1rem; text-shadow: 0 .07em 0 #1d0a5c; } .band-in p { max-width: 38em; margin-top: 6px; color: var(--lilac); overflow-wrap: anywhere; }
 .page-in { width: min(720px, 100%); margin: 0 auto; padding: 22px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
