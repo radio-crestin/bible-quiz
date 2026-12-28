@@ -254,7 +254,7 @@ const WORDS = {
   showTextOff: ["Oprit: apar doar variantele, iar tu citești întrebarea cu voce tare.", "Off: only the options appear, and you read the question aloud."],
   seconds: ["Timp de răspuns", "Time to answer"],
   pointsFor: ["Puncte", "Points"],
-  pointsUsual: ["ca de obicei", "the usual"],
+  pointsUsual: ["normal", "usual"],
   pointsOwn: ["Alt număr…", "Another number…"],
   pointsOwnHint: ["Un număr întreg, de la 0 la 5.000", "A whole number from 0 to 5,000"],
   reference: ["Verset", "Bible verse"],
