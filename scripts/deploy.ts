@@ -2,6 +2,7 @@
  * Puts the site on Cloudflare: bun run deploy. Needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID with more than one account).
  * The first time it also makes the database and the sign-in secret, and wants the site's address: --domain quiz.example.org (a domain in the same account).
  * GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, when set, turn on Google sign-in: once is enough, the site keeps them.
+ * TELNYX_API_KEY, set once in the same way, turns on the emails for a forgotten password; they come from MAIL_FROM in wrangler.jsonc.
  * --built: dist/ is already here, made on another machine by `bun run build`.
  */
 import { randomBytes } from "node:crypto";
@@ -62,7 +63,7 @@ if (!config.includes(database.uuid))
 
 if (!online || !said.includes("BETTER_AUTH_SECRET")) await must("Making the sign-in secret", ["secret", "put", "BETTER_AUTH_SECRET"], { input: randomBytes(32).toString("hex") });
 
-for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (process.env[key]) await must(`Setting ${key}`, ["secret", "put", key], { input: process.env[key] });
+for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TELNYX_API_KEY"]) if (process.env[key]) await must(`Setting ${key}`, ["secret", "put", key], { input: process.env[key] });
 
 if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
 await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);
