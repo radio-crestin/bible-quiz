@@ -1,17 +1,30 @@
+import type { Question } from "./quiz";
+import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
+/**
+ * How a game is played. With others by its link, in one room or anywhere: whoever opened it plays too ("friends"), or just hosts it ("hall"), and may change that until the start. With whoever is online. Or by one person alone.
+ * The phones show everything in each. A big screen is an extra, for the first two.
+ */
+export type Way = "hall" | "friends" | "online" | "alone";
 
+/** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
+export const ROBOT = "robot-";
+export const isRobot = ({ id }: { id: string }) => id.startsWith(ROBOT);
+
+/** `gained` and `before`: the points since the leaderboard was last shown, and the place then. */
 export interface Ranked { id: string; name: string; score: number; rank: number; gained: number; before: number }
 
 /** The slide as a role may see it now: no field holds more than what is on show. */
 export interface SlideView {
   type: "question" | "info";
   text: Text | null; // null: the question is read aloud
+  id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
   options?: Text[]; // from the moment the question opens
-  correct?: number[]; // once it closed (the host's panel: always)
+  correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   seconds?: number;
@@ -26,6 +39,8 @@ export interface View {
   t: "view";
   role: Role;
   code: string;
+  way: Way;
+  quizId?: string; // online: for the next game, and its leaderboard
   title: Text;
   phase: Phase;
   index: number; // the slide's number from 0, -1 in the lobby
@@ -39,25 +54,72 @@ export interface View {
   answered: number;
   slide: SlideView | null;
   icons?: boolean; // each option carries its icon
+  leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number }[]; // host and projector
+  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; a phone, in the lobby: with many players, only some
+  moreNames?: number; // and how many there are besides
+  robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
+  expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
+  unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
-  screens?: number; // to the host: how many projector windows are open
+  boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
+  screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
-  top?: Ranked[];
-  me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
+  top?: Ranked[]; // only when the leaderboard is shown, and at the end
+  teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
+  moreTeams?: number; // how many there are that this phone is not told of, before the start
+  teamLimit?: number; // where players make their own teams: the most players in one
+  me?: {
+    id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
+    hits: number; // right answers so far
+    shown: boolean; // false: the others do not see this player, whose place is then the one they would have
+    ready: boolean; // online: said so in the lobby
+    invited?: boolean; // there too: sent somebody the link, who has a while to come
+    leads: boolean; // with friends: may start the game, and another one. Alone: always
+    team?: number; // which one of `teams`, by its `n`
+    asks?: number; // the team they ask to be let into
+    unmet?: Unmet;
+    own?: OwnTeam; // before the start, in a team that players made
+  };
 }
 
+/** A question a player may report: it is, or was, on their screen. */
+export interface Reportable {
+  id: string; // the question's own
+  number: number; // among the questions, from 1
+  text: Text | null; // null: it was read aloud
+  answer: Text[]; // the right ones; none while the question is still open
+  reference: Text;
+  sent: boolean; // this player has reported it
+}
+
+/** What players wrote about one question, for whoever looks after it. An empty answer counts further different ones. */
+export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
+
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string }
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
-  | { t: "join"; name: string } // one of the last two given
+  | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
+  | { t: "ready" } // online, in the lobby
+  | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
+  | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
+  | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
+  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "limit"; players: number } // before the start: players make their own teams, with at most so many in one
+  | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
+  // A player, about their own team, before the start:
+  | { t: "create" }
+  | { t: "ask"; team: number | null } // to be let in; null: not any more
+  | { t: "answerTo"; id: string; yes: boolean } // somebody who asked to be let into this player's team
+  | { t: "enter"; key: string } // by an invitation
+  | { t: "quit" } // the team, not the game
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
@@ -68,7 +130,7 @@ export interface Tune { choice: string; loud: number; off: boolean }
 /** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
 export interface Names { man: string; woman: string }
 
-export type Refusal = "taken" | "full" | "host";
+export type Refusal = "taken" | "full" | "host" | "started" | "team";
 
 export type ToClient =
   | View

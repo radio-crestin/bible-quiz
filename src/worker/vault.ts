@@ -1,6 +1,7 @@
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { DurableObject } from "cloudflare:workers";
 import { HOUR, forget } from "./people";
+import { Results } from "./results";
 import { fill } from "./shelf";
 
 /**
@@ -24,6 +25,7 @@ export class Vault extends DurableObject<Env> {
 
   override async alarm() {
     await this.ctx.storage.setAlarm(Date.now() + HOUR); // first, so that one bad hour does not stop the clock
-    for (const job of [() => forget(this.env.DB, Date.now()), () => fill(this.env.DB)]) await job().catch((error) => console.error(error));
+    const now = Date.now();
+    for (const job of [() => forget(this.env.DB, now), () => new Results(this.env.DB).sweep(now), () => fill(this.env.DB)]) await job().catch((error) => console.error(error));
   }
 }

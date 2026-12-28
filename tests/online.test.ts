@@ -1,0 +1,317 @@
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { CLOSED } from "../src/shared/protocol";
+import { KEPT_DAYS } from "../src/shared/results";
+import { Person, SITE, Seat, sql } from "./support";
+
+/** Whole games with no big screen, over real sockets. Its quizzes go straight into the database of the site on this machine: the online ones must be public. */
+setDefaultTimeout(60_000);
+const local = SITE.includes("127.0.0.1");
+const t = (ro: string, en = ro) => ({ ro, en });
+const quiz = {
+  format: "bible-quiz/1", title: t("Probă online", "Online trial"), description: t("Doar pentru teste", "For tests only"),
+  slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: 1000, reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
+};
+const run = crypto.randomUUID().slice(0, 8);
+const [MEET, EMPTY, PLAY, HIDE, EDIT] = ["meet", "empty", "play", "hide", "edit"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string];
+beforeAll(async () => {
+  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
+});
+afterAll(async () => {
+  if (local) await sql(`DELETE FROM quiz WHERE id LIKE 'test-%-${run}'`);
+});
+
+const someone = () => new Person();
+const enter = async (quizId: string): Promise<string> => {
+  const { status, body } = await someone().send("POST", "/api/online", { quizId });
+  if (!body.code) throw new Error(`no lobby for ${quizId}: ${status} ${JSON.stringify(body)}`);
+  return body.code;
+};
+/** What a phone does when its player says yes to the leaderboard. */
+const keyOf = async (who: Person, quizId: string): Promise<string> => (await who.send("POST", "/api/results/key", { quizId })).body.key;
+const waiting = async (quizId: string): Promise<number> => (await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === quizId)?.waiting ?? 0;
+const sees = async (what: () => Promise<boolean>) => {
+  for (let i = 0; i < 40; i++) if (await what()) return true; else await Bun.sleep(100);
+  return false;
+};
+/** Answers as soon as the question opens, or `late` ms after that. */
+const answers = async (seat: Seat, index: number, choice: number, late = 0) => {
+  await seat.until((s) => s.view?.phase === "open" && s.view.index === index, 20_000);
+  await Bun.sleep(Math.max(0, seat.view!.opensAt - Date.now()) + 60 + late);
+  seat.answer(choice);
+};
+
+describe.skipIf(!local).concurrent("online", () => {
+  test("people who come at the same moment meet in one lobby, which the site shows until it starts", async () => {
+    const codes = await Promise.all(Array.from({ length: 8 }, () => enter(MEET)));
+    expect(new Set(codes).size).toBe(1);
+    expect(await waiting(MEET)).toBe(0); // nobody has joined yet
+    const [ana, dan] = [await Seat.player(codes[0]!), await Seat.player(codes[0]!)];
+    await ana.until((s) => s.view!.movesAt! > 0);
+    expect(ana.view!.movesAt! - Date.now()).toBeWithin(25_000, 31_000);
+    expect(await sees(async () => (await waiting(MEET)) === 2)).toBe(true);
+    expect(await enter(MEET)).toBe(codes[0]!);
+
+    const eva = await Seat.player(codes[0]!);
+    await ana.until((s) => s.view!.unnamed === 3);
+    eva.say({ t: "leave" });
+    await ana.until((s) => s.view!.unnamed === 2);
+    dan.leave();
+    await ana.until((s) => s.view!.movesAt === 0);
+    expect(await sees(async () => (await waiting(MEET)) === 1)).toBe(true);
+    ana.say({ t: "ready" }); // alone, and does not want to wait
+    await ana.phase("ready", 0);
+    expect(await sees(async () => (await waiting(MEET)) === 0)).toBe(true);
+
+    // Whoever comes now is told that it began, and gets another lobby.
+    const late = await Seat.open(codes[0]!, { role: "player" });
+    late.say({ t: "names", lang: "en" });
+    await late.until((s) => s.offered.length > 0);
+    late.say({ t: "join", name: late.offered[0]!.man });
+    await late.until((s) => s.heard.some((m) => m.includes('"started"')));
+    expect(await enter(MEET)).not.toBe(codes[0]!);
+    // Nobody can be the host here, nor look on as a projector does, nor move the game on.
+    for (const role of ["host", "screen"] as const) {
+      const other = await Seat.open(codes[0]!, { role, token: "" });
+      await other.until((s) => s.closed === CLOSED.gone);
+      expect(other.heard).toEqual([]);
+    }
+    ana.next();
+    ana.say({ t: "end" });
+    await Bun.sleep(300);
+    expect([ana.view!.phase, ana.view!.index, ana.closed]).toEqual(["ready", 0, null]);
+  });
+
+  test("a game goes by itself to the podium; only who agreed is seen and kept, and can remove it", async () => {
+    const code = await enter(PLAY);
+    const [ana, dan, visitor] = [someone(), someone(), someone()];
+    const keys = [await keyOf(ana, PLAY), await keyOf(dan, PLAY)];
+    expect(await keyOf(ana, PLAY)).toBe(keys[0]!); // still the same person
+    expect(await keyOf(ana, HIDE)).not.toBe(keys[0]!); // but not to be told so by two boards
+    const [fast, slow, hidden] = [await Seat.player(code, { key: keys[0] }), await Seat.player(code, { key: keys[1] }), await Seat.player(code)];
+    const all = [fast, slow, hidden];
+    const secret = hidden.view!.me!.name;
+    for (const s of all) s.say({ t: "ready" });
+    for (const index of [0, 1]) {
+      await Promise.all([answers(fast, index, 0), answers(slow, index, 0, 1500), answers(hidden, index, 0, 700)]);
+      for (const s of all) expect(s.heard.filter((m) => m.includes(`"phase":"open","index":${index}`)).join("")).not.toMatch(/"correct"|"reference"/);
+      await Promise.all(all.map((s) => s.phase("reveal", index)));
+    }
+    await Promise.all(all.map((s) => s.until((x) => x.view?.phase === "podium", 15_000)));
+    const names = [fast, slow].map((s) => s.view!.me!.name);
+    for (const s of all) expect(s.view!.top!.map((p) => p.name)).toEqual(names);
+    for (const s of [fast, slow]) expect(s.heard.join("")).not.toContain(secret);
+    expect(hidden.view!.me).toMatchObject({ rank: 2, shown: false, hits: 2 });
+
+    const board = async () => (await visitor.send("GET", `/api/quizzes/${PLAY}/top`)).body.top;
+    const top = await board();
+    expect(top.map((r: any) => [r.name, r.score])).toEqual([fast, slow].map((s) => [s.view!.me!.name, s.view!.me!.score])); // as in the game
+    expect(JSON.stringify(top)).not.toContain(secret);
+
+    // Each browser sees and removes its own, all together or for one quiz; anyone else sees none and removes nothing.
+    expect((await dan.send("GET", "/api/results")).body).toMatchObject([{ quizId: PLAY, name: names[1], place: 2, title: quiz.title }]);
+    expect((await dan.send("GET", `/api/results?quiz=${HIDE}`)).body).toEqual([]);
+    for (const other of [visitor, dan]) expect((await other.send("DELETE", `/api/results${other === dan ? `?quiz=${HIDE}` : ""}`)).status).toBe(204);
+    expect((await visitor.send("GET", "/api/results")).body).toEqual([]);
+    expect(await board()).toHaveLength(2);
+    expect((await dan.send("DELETE", `/api/results?quiz=${PLAY}`)).status).toBe(204);
+    expect((await board()).map((r: any) => r.name)).toEqual([names[0]]);
+    // What is in the database about the one left.
+    const [row] = await sql(`SELECT * FROM result WHERE quiz_id = '${PLAY}'`);
+    expect(Object.keys(row).sort()).toEqual(["at", "hits", "name", "player", "quiz_id", "score"]);
+    expect(JSON.stringify(row)).not.toContain(keys[0]!);
+    await ana.send("DELETE", "/api/results");
+    expect(await board()).toEqual([]);
+  });
+
+  test("a quiz changed while its lobby is open is played, and kept, as it is now", async () => {
+    const code = await enter(EDIT);
+    const [early, who] = [await Seat.player(code), someone()];
+    await sql(`UPDATE quiz SET data = replace(replace(data, 'Unu', 'Trei'), 'Online trial', 'Changed') WHERE id = '${EDIT}'`);
+    expect(await enter(EDIT)).toBe(code);
+    const late = await Seat.player(code, { key: await keyOf(who, EDIT) });
+    expect((await someone().send("GET", "/api/online")).body.find((l: any) => l.quizId === EDIT).title.en).toBe("Changed");
+    for (const s of [early, late]) s.say({ t: "ready" });
+    for (const index of [0, 1]) await Promise.all([early, late].map((s) => answers(s, index, 0)));
+    for (const s of [early, late]) {
+      await s.until((x) => x.view?.phase === "podium", 15_000);
+      expect([s.view!.title.en, s.heard.some((m) => m.includes("Trei")), s.heard.some((m) => m.includes("Unu"))]).toEqual(["Changed", true, false]);
+    }
+    await sees(async () => (await who.send("GET", "/api/results")).body.length > 0);
+    expect((await who.send("GET", "/api/results")).body).toMatchObject([{ quizId: EDIT, score: late.view!.me!.score }]);
+  });
+
+  test("what says a result is a browser's own is a cookie that no page reads, and it outlives the result", async () => {
+    const response = await fetch(`${SITE}/api/results/key`, { method: "POST", headers: { origin: SITE, "content-type": "application/json" }, body: JSON.stringify({ quizId: PLAY }) });
+    const [cookie, ...more] = response.headers.getSetCookie();
+    expect(more).toEqual([]);
+    for (const part of [/^__Host-/, /; HttpOnly/, /; Secure/, /; SameSite=Strict/, /; Path=\//]) expect(cookie).toMatch(part);
+    expect(Number(/Max-Age=(\d+)/.exec(cookie!)![1])).toBeGreaterThan(KEPT_DAYS * 24 * 3600);
+    expect((await fetch(`${SITE}/api/results`)).headers.getSetCookie()).toEqual([]); // nothing is set before a yes
+  });
+
+  test("only public quizzes are played online, and a private one's board is nobody's to see", async () => {
+    const ana = await Person.signedUp("ana");
+    const { body } = await ana.send("POST", "/api/quizzes", quiz);
+    expect((await ana.send("POST", "/api/online", { quizId: body.id })).status).toBe(404);
+    expect((await ana.send("GET", `/api/quizzes/${body.id}/top`)).status).toBe(404);
+    expect((await ana.send("GET", `/api/quizzes/${EMPTY}/top`)).body).toEqual({ title: quiz.title, top: [] });
+  });
+});
+
+test("alone, the first question comes at once, the answer stays until its reader goes on, and nobody else gets in", async () => {
+  const ana = await Person.signedUp("ana");
+  const { body } = await ana.send("POST", "/api/quizzes", quiz); // her own, which is not public
+  const { body: { code, token } } = await ana.send("POST", "/api/games", { quizId: body.id, alone: true });
+  const other = await Seat.open(code, { role: "player" });
+  await other.until((s) => s.closed === CLOSED.gone);
+  expect(other.heard).toEqual([]);
+  const seat = await Seat.open(code, { role: "player", host: token });
+  for (const index of [0, 1]) {
+    await answers(seat, index, index);
+    await seat.phase("reveal", index);
+    await Bun.sleep(300);
+    expect(seat.view).toMatchObject({ phase: "reveal", index, movesAt: 0 });
+    seat.next();
+  }
+  await seat.phase("podium");
+  expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });
+  seat.say({ t: "again" });
+  await seat.phase("ready", 0);
+});
+
+describe.concurrent("with friends", () => {
+  const open = async () => {
+    const ana = await Person.signedUp("ana");
+    const { body } = await ana.send("POST", "/api/quizzes", quiz);
+    const game = (await ana.send("POST", "/api/games", { quizId: body.id, friends: "unless-aloud" })).body as { code: string; token: string; hosts: boolean };
+    expect(game.hosts).toBe(false); // every question is on the screens: they play too
+    return game;
+  };
+
+  test("whoever opened it plays, starts it, and starts it again; the rest goes by itself", async () => {
+    const { code, token } = await open();
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    await friend.until((s) => s.view!.names?.length === 2);
+    expect([starter.view!.me!.leads, friend.view!.me!.leads]).toEqual([true, false]);
+    friend.next();
+    await Bun.sleep(200);
+    expect(friend.view!.phase).toBe("lobby");
+    starter.next();
+    for (const index of [0, 1]) {
+      await Promise.all([answers(starter, index, 0), answers(friend, index, 1)]);
+      await Promise.all([starter, friend].map((s) => s.phase("reveal", index)));
+      expect(friend.view!.top?.map((p) => p.id)).toEqual(index ? undefined : [starter, friend].map((s) => s.joined!.id)); // once, in the middle
+    }
+    await friend.until((s) => s.view?.phase === "podium", 15_000);
+    friend.say({ t: "again" });
+    starter.say({ t: "again" });
+    await friend.phase("lobby");
+    expect(friend.view!.me).toMatchObject({ score: 0, hits: 0 });
+
+    // Whoever opened it is gone for good: a friend can start it.
+    starter.leave();
+    await friend.until((s) => s.view!.me!.leads);
+    friend.next();
+    await friend.phase("ready", 0);
+    expect(friend.closed).not.toBe(CLOSED.gone);
+  });
+
+  test("whoever leads it chooses in the lobby how often the leaderboard is shown, and nobody else", async () => {
+    const { code, token } = await open();
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    await starter.until((s) => s.view!.names?.length === 2);
+    friend.say({ t: "leaderboard", every: 1 });
+    for (const every of [-1, 1.5, 101, "2", undefined] as any[]) starter.say({ t: "leaderboard", every });
+    starter.say({ t: "leaderboard", every: 0 });
+    await friend.until((s) => s.view!.leaderboardEvery !== undefined);
+    expect(friend.heard.map((m) => JSON.parse(m).leaderboardEvery).filter((x) => x !== undefined)).toEqual([0]);
+    starter.next();
+    await Promise.all([answers(starter, 0, 0), answers(friend, 0, 1)]);
+    await friend.phase("reveal", 0);
+    expect(friend.view).not.toHaveProperty("top");
+    starter.say({ t: "leaderboard", every: 1 }); // too late: the game began
+    await friend.phase("ready", 1);
+    await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
+    await friend.phase("podium");
+    expect(friend.view!.top).toHaveLength(2);
+  });
+
+  test("a quiz whose questions are read aloud starts with its opener as the host, who alone sees the words", async () => {
+    const ana = await Person.signedUp("ana");
+    const { body: { id: quizId } } = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [quiz.slides[0], { ...quiz.slides[1], showText: false }] });
+    const { body: { code, token, hosts } } = await ana.send("POST", "/api/games", { quizId, friends: "unless-aloud" });
+    expect(hosts).toBe(true);
+    const [host, friend] = [await Seat.open(code, { role: "host", token }), await Seat.player(code)];
+    await friend.until((s) => s.view!.way === "hall");
+    host.next();
+    await answers(friend, 0, 0);
+    await friend.phase("reveal", 0);
+    expect(friend.heard.join("")).toContain('"Unu"');
+    host.next();
+    await host.until((s) => s.view!.index === 1 || s.view!.phase === "board");
+    if (host.view!.phase === "board") host.next();
+    await friend.phase("ready", 1);
+    await host.phase("ready", 1);
+    expect([friend.view!.slide!.text, host.view!.slide!.text]).toEqual([null, t("Doi")]);
+  });
+
+  test("a big screen opened in the middle joins in and leads nothing, and the game goes on when it is closed", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    starter.next();
+    await friend.phase("open", 0);
+    const screen = await Seat.open(code, { role: "screen" });
+    await screen.phase("open", 0);
+    screen.next();
+    screen.say({ t: "lead", plays: false });
+    await Promise.all([answers(starter, 0, 0), answers(friend, 0, 1)]);
+    await Promise.all([screen, friend].map((s) => s.phase("reveal", 0)));
+    expect(screen.heard.slice(0, -1).join("")).not.toMatch(/"correct"|"counts"|"reference"|Geneza/);
+    expect(screen.heard.join("")).not.toMatch(/"token"|"leads":true/);
+    // The leaderboard has a moment of its own now, on the big screen and on every phone.
+    await Promise.all([screen, starter, friend].map((s) => s.phase("board", 0)));
+    for (const s of [screen, starter, friend]) expect(s.view!.top!.map((p) => p.id)).toEqual([starter, friend].map((s) => s.joined!.id));
+    screen.leave();
+    await Promise.all([answers(starter, 1, 0), answers(friend, 1, 1)]);
+    await Promise.all([starter, friend].map((s) => s.phase("podium")));
+    expect(starter.view!.me!.leads).toBe(true);
+  });
+
+  test("whoever opened it can just host it, and play after all, until it starts; a friend decides neither", async () => {
+    const { code, token } = await open();
+    const [starter, friend] = [await Seat.player(code, { host: token }), await Seat.player(code)];
+    friend.say({ t: "lead", plays: false });
+    await friend.until((s) => s.view!.names?.length === 2);
+    expect(friend.view!.way).toBe("friends");
+    starter.say({ t: "lead", plays: false });
+    await starter.until((s) => s.view!.way === "hall");
+    starter.say({ t: "leave" }); // as the page does, on its way to the host's
+    await friend.until((s) => s.view!.way === "hall" && s.view!.names?.length === 1);
+    const host = await Seat.open(code, { role: "host", token });
+    await host.phase("lobby");
+    host.say({ t: "lead", plays: true });
+    await friend.until((s) => s.view!.way === "friends");
+    const again = await Seat.player(code, { host: token });
+    await friend.until((s) => s.view!.names?.length === 2);
+    again.next();
+    await friend.phase("ready", 0);
+    again.say({ t: "lead", plays: false }); // too late: the game began
+    await answers(friend, 0, 0);
+    expect([again, friend].map((s) => s.view!.way)).toEqual(["friends", "friends"]);
+  });
+
+  test("nobody waits for a player who left for good, in the lobby or in the middle of a question", async () => {
+    const { code, token } = await open();
+    const [starter, friend, third] = [await Seat.player(code, { host: token }), await Seat.player(code), await Seat.player(code)];
+    third.say({ t: "leave" });
+    await starter.until((s) => s.view!.names?.length === 2);
+    starter.next();
+    await answers(starter, 0, 0);
+    friend.say({ t: "leave" });
+    await starter.phase("reveal", 0);
+    expect(starter.view!.now).toBeLessThan(starter.view!.closesAt); // at once, and not when the time was up
+    expect(starter.view!.top!.map((p) => p.name)).toEqual([starter.name]);
+  });
+});

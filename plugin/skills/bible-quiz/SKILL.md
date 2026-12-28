@@ -51,6 +51,8 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 }
 ```
 - `autoAdvance: false`: the host presses for each step. Left out or `true`, the game goes from Start to the podium by itself, and the host can pause it.
+- `id`: the site gives each question its own, the same in every quiz that has it. When you change a quiz, send it back as it was; leave it out of a new question.
+- `leaderboardEvery`: after how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Leave it out unless they ask: it is then shown about every 10 questions, or once in the middle of a shorter quiz.
 - `icons: true`: each option also carries a small icon, for people who can't tell its colour. Leave it out unless they ask for it.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.

@@ -1,6 +1,7 @@
-import type { Quiz } from "../shared/quiz";
+import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
+import type { Report } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store } from "./store";
@@ -42,13 +43,14 @@ export interface Site { google: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 
 /** Who is signed in: undefined until the server says. */
-export const me = store<Viewer | null | undefined>(undefined);
-export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
+export type Me = Viewer & { reports: number }; // reports: the questions reported to them
+export const me = store<Me | null | undefined>(undefined);
+export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
 export function signedOut() {
-  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, "host"), dropPass(code, "player");
   me.set(null);
 }
 
@@ -66,16 +68,30 @@ export const quizzes = {
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
 };
 
+export const reports = {
+  list: () => call<Report[]>("GET", "/api/reports"),
+  dismiss: (ids: number[]) => call<null>("POST", "/api/reports/dismiss", ids),
+  correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
+};
+
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
-  const { token, by } = passOf(code, "host")!;
-  await call("PUT", `/api/games/${code}/quiz`, { quizId, token });
-  keepPass(code, "host", { token, quizId, by });
+  const pass = passOf(code, "host")!;
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token: pass.token });
+  keepPass(code, "host", { ...pass, quizId });
 }
 
-/** Opens a new room and takes this browser to its controls. */
-export async function startGame(quizId: string, { replace = false } = {}) {
-  const { code, token } = await call<{ code: string; token: string }>("POST", "/api/games", { quizId });
-  keepPass(code, "host", { token, quizId, by: me.value?.id });
-  go(`/host/${code}`, { replace });
+/** Whoever opened a game goes to their place in it, or to its controls. */
+export function takePlace(code: string, plays: boolean) {
+  const pass = passOf(code, "host");
+  if (pass) keepPass(code, "host", { ...pass, plays });
+  go(plays ? `/${code}` : `/host/${code}`, { replace: true });
+}
+
+/** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
+export async function startGame(quizId: string, { replace = false, hosts = false, alone = false } = {}) {
+  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone });
+  const plays = !game.hosts;
+  keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
+  go(plays ? `/${code}` : `/host/${code}`, { replace });
 }

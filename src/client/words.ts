@@ -1,10 +1,14 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { ONLINE } from "./words-online";
+import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
-  tagline: ["Jocul biblic în direct, pentru toată sala", "The live Bible game for the whole room"],
+  ...ONLINE,
+  ...TEAMS,
+  tagline: ["Răspunde la întrebări din Biblie, singur sau cu alții", "Play a Bible quiz, on your own or with others"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -40,12 +44,12 @@ const WORDS = {
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
-  joinHint: ["Scrie codul de pe ecranul mare", "Type the code on the big screen"],
+  joinHint: ["Scrie codul de pe ecranul mare sau de la prieteni", "Type the code from the big screen or from a friend"],
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
   pickTitle: ["Alege un concurs și pornește-l", "Pick a quiz and start it"],
-  pickHint: ["Nu ai nevoie de cont. Ceilalți intră de pe telefon.", "No account needed. Everyone else joins from their phone."],
+  pickHint: ["Nu ai nevoie de cont. Tu alegi cum joci.", "No account needed. You choose how to play."],
   makeOwn: ["Fă propriul concurs", "Make your own quiz"],
   search: ["Caută", "Search"],
   searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
@@ -86,8 +90,6 @@ const WORDS = {
   whoWhy: ["Doar ca să primești un nume potrivit. Nu păstrăm răspunsul.", "Only to give you a name that fits. We don't keep the answer."],
   letsGo: ["Gata, intru!", "I'm in!"],
   youAreIn: ["Ai intrat în joc!", "You're in!"],
-  seeYourName: ["Îți vezi numele pe ecranul mare? Jocul începe imediat.", "Can you see your name on the big screen? We start soon."],
-  nextQuestion: ["Așteaptă următoarea întrebare.", "Wait for the next question."],
   nextGame: ["Jocul acesta tocmai s-a terminat. Poți juca la următorul.", "This game has just ended. You can play the next one."],
   getReady: ["Pregătește-te…", "Get ready…"],
   listen: ["Ascultă întrebarea", "Listen to the question"],
@@ -102,19 +104,32 @@ const WORDS = {
   rightAnswer: ["Răspunsul corect", "The right answer"],
   rightAnswers: ["Răspunsurile corecte", "The right answers"],
   leading: ["Ești pe primul loc!", "You're in the lead!"],
-  lookUp: ["Uită-te la ecranul mare!", "Look at the big screen!"],
   finalPlace: ["Locul tău", "Your place"],
   wellPlayed: ["Bravo, ai jucat bine!", "Well played!"],
   lost: ["Reconectare…", "Reconnecting…"],
   goneTitle: ["Jocul s-a încheiat", "This game is over"],
   goneBody: ["Mulțumim că ai jucat!", "Thanks for playing!"],
+  report: ["Raportează o greșeală", "Report a mistake"],
+  reportAfter: ["Raportează o întrebare greșită", "Report a wrong question"],
+  reportTitle: ["Ce este greșit?", "What is wrong?"],
+  reportYours: ["Care crezi că este răspunsul corect?", "What do you think the right answer is?"],
+  reportHint: ["Ajunge la cel care se ocupă de întrebări, fără numele tău. Punctele rămân cum sunt.", "It goes to whoever looks after the questions, without your name. The points stay as they are."],
+  reportThanks: ["Mulțumim, am trimis!", "Thank you, it's sent!"],
+  reportNext: ["Cel care se ocupă de întrebări va verifica și va corecta, dacă e cazul.", "Whoever looks after the questions will check it, and correct it if needed."],
+  reportKept: ["Ce ai scris e păstrat. Răspunde, apoi termină raportul.", "What you wrote is kept. Answer, then finish your report."],
+  reportResume: ["Termină raportul", "Finish your report"],
+  reportWhich: ["Care întrebare este greșită?", "Which question is wrong?"],
+  reportNone: ["Nu e nicio întrebare de raportat.", "There is no question to report."],
+  reportedAlready: ["Ai raportat-o", "You reported it"],
+  reportUnsent: ["Ai început să scrii", "You started writing"],
+  reportEnough: ["Ai raportat deja 10 întrebări din acest joc. Mulțumim!", "You have reported 10 questions of this game already. Thank you!"],
+  reportGone: ["Întrebarea nu mai poate fi raportată.", "This question can't be reported any more."],
   removedTitle: ["Ai fost scos din joc", "You were removed from the game"],
   removedBody: ["Poți intra din nou oricând.", "You can join again at any time."],
   elsewhereTitle: ["Joci în altă fereastră", "You're playing in another window"],
   elsewhereBody: ["Jocul tău este deschis în altă filă sau fereastră.", "Your game is open in another tab or window."],
   playHere: ["Joacă aici", "Play here"],
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
-  leavePlayer: ["Jocul merge mai departe fără tine. Cât timp nu s-a încheiat, te poți întoarce de pe pagina principală, cu același nume și cu punctele tale.", "The game goes on without you. Until it ends you can come back from the home page, with the same name and your points."],
   leaveHostAuto: ["Jocul merge singur mai departe. Te întorci la el de pe pagina principală, din acest browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
   leaveHostHeld: ["Jocul te așteaptă. Doar o întrebare deja deschisă se încheie singură, la timpul ei. Te întorci de pe pagina principală, din acest browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
   leaveYes: ["Ies", "Leave"],
@@ -126,17 +141,16 @@ const WORDS = {
 
   // Host
   openScreen: ["Deschide ecranul mare", "Open the big screen"],
-  openScreenHint: ["Se deschide o fereastră nouă. Mut-o pe proiector și apasă „Ecran complet”.", "A new window opens. Move it to the projector and press “Full screen”."],
-  screenLinkHint: ["Proiectorul sau televizorul e la alt calculator? Copiază linkul și deschide-l acolo.", "Is the projector or TV on another computer? Copy the link and open it there."],
-  copyScreen: ["Copiază linkul ecranului", "Copy the screen's link"],
+  openScreenHint: ["Sau deschide ecranul de aici și mută fereastra nouă pe proiector.", "Or open it from here, and move the new window to the projector."],
+  copyScreen: ["Copiază linkul ecranului", "Copy big screen link"],
   copiedScreen: ["Copiat! Oricine îl deschide vede ecranul", "Copied! Anyone who opens it sees the screen"],
   copyByHand: ["Nu am putut copia linkul. Copiază-l tu de aici:", "We couldn't copy the link. Copy it yourself from here:"],
   screenGone: ["Jocul s-a încheiat, așa că acest link nu mai are ce arăta.", "The game is over, so this link has nothing more to show."],
-  screenOpen: ["Ecranul mare este deschis", "The big screen is open"],
+  screenOpen: ["Ecranul mare e deschis", "Big screen is open"],
   openAnother: ["Deschide încă unul", "Open another"],
   popupBlocked: ["Browserul a blocat fereastra. Mai apasă o dată.", "The browser blocked the window. Press once more."],
-  peopleJoin: ["Lumea intră de pe telefon", "People join from their phones"],
-  peopleJoinHint: ["Scanează codul QR de pe ecran sau intră pe", "They scan the QR code on the screen or go to"],
+  peopleJoin: ["Jucătorii intră de pe telefon", "Players join from their phones"],
+  peopleJoinHint: ["Scanează codul QR, deschid linkul sau intră pe", "They scan the QR code, open the link or go to"],
   startWhenReady: ["Pornește când sunt toți", "Start when everyone is here"],
   players: ["Jucători", "Players"],
   noPlayers: ["Încă n-a intrat nimeni.", "Nobody has joined yet."],
@@ -145,18 +159,18 @@ const WORDS = {
   nextStart: ["Pornește jocul", "Start the game"],
   nextOptions: ["Arată variantele", "Show the options"],
   nextClose: ["Încheie întrebarea", "End the question"],
-  nextBoard: ["Arată clasamentul", "Show the scores"],
+  nextBoard: ["Arată clasamentul", "Show the leaderboard"],
   nextSlide: ["Mai departe", "Next"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["De la întrebare la răspuns, la clasament și mai departe. Oprit: după fiecare răspuns apeși tu ca să mergeți mai departe.", "From question to answer, to the scores and on. Off: after each answer, you press to go on."],
+  autoHint: ["De la întrebare la răspuns și mai departe. Oprit: după fiecare răspuns apeși tu ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
   pause: ["Pauză", "Pause"],
   goOn: ["Merge singur", "Go by itself"],
   readThis: ["Citește întrebarea cu voce tare", "Read the question aloud"],
   readThisHint: ["Pe ecran nu apare textul. Când ai terminat, arată variantele.", "Its text is not on the screen. When you're done, show the options."],
   opensAlone: ["Variantele apar singure imediat.", "The options appear by themselves in a moment."],
   onTheScreen: ["Acum pe ecran", "On the screen now"],
-  boardNow: ["Clasamentul", "The scores"],
+  boardNow: ["Clasamentul", "The leaderboard"],
   podiumNow: ["Podiumul", "The podium"],
   end: ["Încheie jocul", "End the game"],
   endAsk: ["Închei jocul acum și arăți podiumul?", "End the game now and show the podium?"],
@@ -165,7 +179,7 @@ const WORDS = {
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
   copyLink: ["Copiază linkul", "Copy the link"],
   pickAnother: ["Alt concurs", "Another quiz"],
-  pickAnotherHint: ["Toți jucătorii rămân, iar ecranul mare și telefoanele trec singure la el.", "Every player stays; the big screen and the phones move to it by themselves."],
+  pickAnotherHint: ["Toți jucătorii rămân, iar jocul trece singur la el, pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
   notHostHint: ["Doar browserul care l-a pornit îl poate conduce.", "Only the browser that started it can run it."],
 
@@ -181,7 +195,7 @@ const WORDS = {
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
-  scores: ["Clasament", "Scores"],
+  scores: ["Clasament", "Leaderboard"],
   winners: ["Câștigătorii", "The winners"],
   thanks: ["Vă mulțumim!", "Thank you for playing!"],
 
@@ -262,6 +276,20 @@ const WORDS = {
   edit: ["Modifică", "Edit"],
   copy: ["Fă o copie", "Make a copy"],
   remove2: ["Șterge", "Delete"],
+  reports: ["Întrebări raportate", "Reported questions"],
+  reportsHint: ["Jucătorii cred că răspunsul e altul. Verifică, apoi corectează întrebarea sau respinge raportul.", "Players think the answer is another one. Check, then correct the question or dismiss the report."],
+  inQuizzes: ["În:", "In:"],
+  answerNow: ["Răspunsul de acum", "The answer now"],
+  playersWrote: ["Jucătorii au scris", "Players wrote"],
+  dismiss: ["Respinge", "Dismiss"],
+  dismissed: ["Raportul a fost respins. Întrebarea rămâne cum era.", "The report is dismissed. The question stays as it was."],
+  correct: ["Corectează", "Correct it"],
+  correctTitle: ["Corectează întrebarea", "Correct the question"],
+  correctHint: ["Se schimbă în toate concursurile tale care o au. Punctele deja date rămân.", "It changes in all your quizzes that have it. Points already given stay."],
+  correctHintOwner: ["Se schimbă în toate concursurile tale și în copiile altora, dacă nu au modificat întrebarea. Punctele deja date rămân.", "It changes in all your quizzes, and in other people's copies where they left the question as it was. Points already given stay."],
+  correctSave: ["Salvează corectura", "Save the correction"],
+  bothRight: ["Ambele sunt corecte", "Both are right"],
+  staleReport: ["Întrebarea s-a schimbat între timp. Închide și uită-te din nou.", "The question has changed meanwhile. Close this and look again."],
   removeAsk: ["Ștergi definitiv concursul", "Permanently delete"],
   noQuizzes: ["Aici vor sta concursurile tale", "Your quizzes will be here"],
   noQuizzesHint: ["Începe unul nou, importă un fișier sau copiază unul gata făcut.", "Start a new one, import a file, or copy a ready one."],
@@ -295,11 +323,15 @@ const WORDS = {
   markRight: ["Răspuns corect", "Right answer"],
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
+  leaderboard: ["Arată clasamentul", "Show the leaderboard"],
+  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10"],
+  leaderboardEach: ["După fiecare întrebare", "After every question"],
+  leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
   iconsHint: ["O flacără, un pește, o stea și o frunză, pentru cine nu deosebește bine culorile.", "A flame, a fish, a star and a leaf, for anyone who can't tell the colours apart."],
   showText: ["Arată întrebarea pe ecran", "Show the question on the screen"],
   showTextOn: ["Pornit: toți o văd pe ecran și pe telefon.", "On: everyone sees it on the screen and on their phone."],
-  showTextOff: ["Oprit: apar doar variantele, iar tu citești întrebarea cu voce tare.", "Off: only the options appear, and you read the question aloud."],
+  showTextOff: ["Oprit: apar doar variantele, iar tu, ca gazdă, citești întrebarea cu voce tare.", "Off: only the options appear, and you, as the host, read the question aloud."],
   seconds: ["Timp de răspuns", "Time to answer"],
   pointsFor: ["Puncte", "Points"],
   pointsUsual: ["normal", "usual"],
@@ -372,6 +404,11 @@ const COUNTED = {
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],
   point: [["punct", "puncte"], ["point", "points"]],
+  waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
+  here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
+  team: [["echipă", "echipe"], ["team", "teams"]],
+  unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
+  robot: [["robot", "roboți"], ["robot", "robots"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
   emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],
@@ -382,11 +419,31 @@ export function unit(n: number, what: keyof typeof COUNTED): string {
   return lang.value === "ro" && n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? `de ${many}` : many;
 }
 export const counted = (n: number, what: keyof typeof COUNTED) => `${num(n)} ${unit(n, what)}`;
+export const day = (at: number) => new Date(at).toLocaleDateString(lang.value === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long" });
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
+export const timesWritten = (n: number) => (lang.value === "ro" ? `scris de ${n} ori` : `written ${n} times`);
+export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată ${n === 1 ? "într-un concurs" : `în ${counted(n, "quiz")}`}.` : `The question is corrected in ${counted(n, "quiz")}.`);
+/** Beyond what is kept for a question: src/worker/reports.ts. */
+export const andMore = (n: number) => (lang.value === "ro" ? `și încă ${num(n)}, prea multe ca să fie păstrate` : `and ${num(n)} more, too many to keep`);
+const LANGUAGES = { ro: ["română", "Romanian"], en: ["engleză", "English"] } as const;
+export const languageName = (of: Lang) => LANGUAGES[of][lang.value === "ro" ? 0 : 1];
+export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `În ${languageName(of)} nu ai schimbat nimic: răspunsul corect este tot „${right}”.` : `You changed nothing in ${languageName(of)}: the right answer there is still “${right}”.`);
+export const noLonger = (answer: string) => (lang.value === "ro" ? `„${answer}” nu mai este răspuns corect.` : `“${answer}” is no longer a right answer.`);
+export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
+export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
+export const everyFew = (n: number) => `${lang.value === "ro" ? "La fiecare" : "Every"} ${counted(n, "question")}`;
+/** After which questions of this quiz the leaderboard comes, said so that a choice shows at once what it does. */
+export const leaderboardIn = (after: number[]) => {
+  const ro = lang.value === "ro", last = after.at(-1);
+  if (!last) return ro ? "În acest concurs: doar la sfârșit, cu podiumul." : "In this quiz: only at the end, with the podium.";
+  if (after.length === 1) return ro ? `În acest concurs: după întrebarea ${last}, apoi la sfârșit.` : `In this quiz: after question ${last}, then at the end.`;
+  const list = after.length > 5 ? `${after.slice(0, 3).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
+  return ro ? `În acest concurs: după întrebările ${list}, apoi la sfârșit.` : `In this quiz: after questions ${list}, then at the end.`;
+};
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */

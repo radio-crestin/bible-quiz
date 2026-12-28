@@ -12,15 +12,20 @@ export interface Facts { site: string; controller: string; contact: string }
 
 const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>How long:</b> ${en}`];
 
-/** What is kept, why, and for how long. It must stay true: src/worker (people.ts, room.ts, auth.ts) does what is written here. */
+/** What is kept, why, and for how long. It must stay true: src/worker (people.ts, room.ts, results.ts, auth.ts) does what is written here. */
 const privacy: Paper = {
   title: ["Ce date păstrăm", "What we keep about you"],
   lead: ["Cât mai puține. Iată toate, pe scurt.", "As little as we can. Here is all of it, in short."],
   cards: [
     {
       title: ["Când joci", "When you play"],
-      text: [["Numele dat la întâmplare, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament. Numele și punctele apar pe ecranul mare, pe care îl poate deschide oricine are codul jocului. Nu te întrebăm cum te cheamă și nu ai nevoie de cont. Te întrebăm dacă ești de gen masculin sau feminin doar ca să primești un nume potrivit: de pe telefon pleacă numai numele ales, nu și răspunsul.", "The random name you got, your answers, how fast you gave them and your points, for the scores. The name and the points show on the big screen, which anyone with the game's code can open. We don't ask who you are, and you don't need an account. We ask whether you are male or female only to give you a name that fits: your phone sends just the name you take, not the answer."]],
-      soft: long("Se șterg când cel care conduce închide jocul, sau singure: la o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat.", "Deleted when the host closes the game, or by themselves: one hour after the podium, or after 6 hours in which the game has not moved."),
+      text: [["Numele dat la întâmplare, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament. Numele și punctele le văd ceilalți jucători și oricine deschide ecranul mare cu codul jocului. Online le văd ceilalți numai dacă vrei. Când joci doar tu, nu primești un nume și nimeni altcineva nu vede nimic. Nu te întrebăm cum te cheamă și nu ai nevoie de cont. Te întrebăm dacă ești de gen masculin sau feminin doar ca să primești un nume potrivit: de pe telefon pleacă numai numele ales, nu și răspunsul.", "The random name you got, your answers, how fast you gave them and your points, for the scores. The other players see the name and the points, and so does anyone who opens the big screen with the game's code. Online the others see them only if you want. When you play alone, you get no name and nobody else sees anything. We don't ask who you are, and you don't need an account. We ask whether you are male or female only to give you a name that fits: your phone sends just the name you take, not the answer."]],
+      soft: long("Se șterg când cel care conduce închide jocul, sau singure: la cel mult o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat (o zi, când joci doar tu).", "Deleted when the host closes the game, or by themselves: at most one hour after the podium, or after 6 hours in which the game has not moved (a day, when you play alone)."),
+    },
+    {
+      title: ["Clasamentul online", "The online leaderboard"],
+      text: [["Doar dacă răspunzi „Da” înainte de joc: numele dat la întâmplare, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data. Nu scriem lângă ele contul, emailul sau adresa ta. Că sunt ale tale o arată doar un cookie din browserul tău, pe care îl păstrăm doar într-o formă protejată.", "Only if you say “Yes” before the game: the random name, your points and how many answers you got right, which anyone can see, and the date. We write no account, email or address next to them. Only a cookie in your browser shows that they are yours, which we keep only in a protected form."]],
+      soft: long("Cel mult 30 de zile. Te poți răzgândi oricând: le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. You can change your mind at any time: see them and delete them under <a href=\"/results\">My results</a>."),
     },
     {
       title: ["Dacă îți faci cont", "If you make an account"],
@@ -33,19 +38,24 @@ const privacy: Paper = {
       soft: long("Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."),
     },
     {
+      title: ["Când raportezi o greșeală", "When you report a mistake"],
+      text: [["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare. Nu păstrăm cine l-a scris, din ce joc sau când.", "The answer you wrote, for whoever looks after the question to see. We don't keep who wrote it, in which game or when."]],
+      soft: long("Până când întrebarea este corectată, raportul este respins sau concursul este șters.", "Until the question is corrected, the report is dismissed or the quiz is deleted."),
+    },
+    {
       title: ["Conectarea cu ChatGPT, Claude sau alt asistent", "The connection to ChatGPT, Claude or another assistant"],
       text: [["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră. Asistentul vede concursurile tale, dar nu și emailul, porecla sau parola.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with. The assistant sees your quizzes, but not your email, nickname or password."]],
       soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
     },
     {
       title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
-      text: [["Ca să oprim pe cine încearcă multe parole la rând sau pornește prea multe jocuri.", "To stop anyone who tries many passwords in a row, or starts too many games."]],
+      text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
       soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
     },
     {
       title: ["În browserul tău", "In your browser"],
-      text: [["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser. Dacă ai cont, și un cookie care te ține conectat. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the game you are in or running, and whether we offered you the app. The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser. With an account, also a cookie that keeps you signed in. Nothing follows you around, which is why we don't ask about cookies."]],
-      soft: long("Cookie-ul: cel mult 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The cookie: 7 days at most from your last visit. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
+      text: [["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser. Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the game you are in or running, and whether we offered you the app. The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser. With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours. Nothing follows you around, which is why we don't ask about cookies."]],
+      soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul tău „Da”. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last “Yes”. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
     },
     {
       title: ["Unde ajung datele", "Where the data goes"],

@@ -2,13 +2,14 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
 import type { Names, View } from "../shared/protocol";
+import { leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
-import type { Link as LinkState } from "./live";
+import { type Link as LinkState, useLeft } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
-import { lang, t } from "./words";
+import { everyFew, lang, leaderboardIn, t } from "./words";
 
 /** Drawn in lines on a 24×24 grid. */
 const ICONS = {
@@ -39,9 +40,12 @@ const ICONS = {
   phone: "M7 2.500h10v19H7zM11 18.500h2",
   share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
-  search: "M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20.500 20.500",
+  flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.300 3.300 3.300 14.700 0 18M12 3c-3.300 3.300-3.300 14.700 0 18",
   dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
   pause: "M8 5v14M16 5v14",
+  cup: "M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 6H4c0 3 1.200 4.800 4 5.200M16.500 6H20c0 3-1.200 4.800-4 5.200M12 14v5.500M8 20h8",
+  search: "M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20.500 20.500",
   note: "M9 18V5.500l10-2V16M9 18a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0zM19 16a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0z",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
@@ -70,6 +74,16 @@ export function NamePick({ names, who, onWho, onOther }: { names: Names | null; 
       <p class={who ? "new-name" : "new-name none"} aria-live="polite">{who ? <strong key={names?.[who]} class="pop">{names?.[who] ?? "…"}</strong> : t.whoWhy}</p>
       <button type="button" class="btn quiet" disabled={!who || !names} onClick={onOther}><Icon name="dice" />{t.otherName}</button>
     </>
+  );
+}
+
+/** Whoever opened a game, until it starts: one of its players too, or its host only. */
+export function PlayOrHost({ plays, disabled, onChange }: { plays: boolean; disabled?: boolean; onChange: () => void }) {
+  return (
+    <div class="team-choice two" role="group" aria-label={t.playAsk}>
+      <button type="button" aria-pressed={plays} disabled={disabled} onClick={() => plays || onChange()}>{t.playToo}</button>
+      <button type="button" aria-pressed={!plays} disabled={disabled} onClick={() => plays && onChange()}>{t.justHost}</button>
+    </div>
   );
 }
 
@@ -106,8 +120,8 @@ export function TopBar({ children, account = true, onBack }: { children?: Compon
       <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
-        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>
-          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>
+        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who?.reports ? `${t.panel}, ${t.reports}: ${who.reports}` : who ? t.panel : t.signIn}>
+          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>{Boolean(who?.reports) && <b class="count">{who!.reports}</b>}
         </a>
       )}
       <LanguageButton />
@@ -175,11 +189,48 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
   );
 }
 
+/** The time a player still has to answer the open question. */
+export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
+  const left = useLeft(view.closesAt, 100);
+  return (
+    <div class={`time ${left < 5000 ? "hurry" : ""}`}>
+      <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
+      <strong role="timer">{Math.ceil(left / 1000)}</strong>
+      {children}
+    </div>
+  );
+}
+
 export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
   return (
     <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
       <i /><span><strong>{title}</strong><small>{hint}</small></span>
     </button>
+  );
+}
+
+const EVERY = [1, 2, 3, 5, 10, 15, 20];
+
+/** After how many questions the leaderboard is shown, and what that means for a game with this many. */
+export function LeaderboardEvery({ every, questions, onChange }: { every?: number; questions: number; onChange: (every?: number) => void }) {
+  // Chosen by mouse or touch, the list lets go of the keys: the next press of a presentation's remote is for the game.
+  const pointed = useRef(false);
+  const choose = (list: HTMLSelectElement) => {
+    onChange(list.value ? Number(list.value) : undefined);
+    if (pointed.current) list.blur();
+  };
+  const choices = [...new Set([...EVERY, ...(every ? [every] : [])])].sort((a, b) => a - b);
+  return (
+    <div class="every">
+      <label>{t.leaderboard}
+        <select value={every ?? ""} aria-describedby="every-hint" onPointerDown={() => (pointed.current = true)} onKeyDown={() => (pointed.current = false)} onChange={(e) => choose(e.currentTarget)}>
+          <option value="">{t.leaderboardUsual}</option>
+          {choices.map((n) => <option key={n} value={n}>{n === 1 ? t.leaderboardEach : everyFew(n)}</option>)}
+          <option value="0">{t.leaderboardEnd}</option>
+        </select>
+      </label>
+      <small id="every-hint" aria-live="polite">{questions > 0 && leaderboardIn(leaderboardsAfter(questions, every))}</small>
+    </div>
   );
 }
 

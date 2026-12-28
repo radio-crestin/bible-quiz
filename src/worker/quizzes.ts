@@ -1,13 +1,14 @@
-import { quizProblems } from "../shared/check";
+import { playable, quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Viewer } from "./auth";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -64,6 +65,22 @@ export function parseQuiz(input: unknown): Quiz {
   }
   if (JSON.stringify(parsed.data).length > LIMITS.bytes) throw new Refused("invalid", "quiz: too large", { path: [], code: "too_big" });
   return parsed.data;
+}
+
+/** Gives an id to each question without one: that of the question it was before this change, or a new one. */
+function named(quiz: Quiz, before?: Quiz): Quiz {
+  const asks = (q: Quiz) => q.slides.filter((s) => s.type === "question");
+  const taken = new Set<string>();
+  const given = new Set(asks(quiz).flatMap((q) => q.id ?? []));
+  const slides = quiz.slides.map((s) => {
+    if (s.type !== "question") return s;
+    const free = (id?: string) => (id && !taken.has(id) ? id : undefined);
+    const old = s.id ? undefined : before && asks(before).find((q) => q.id && !given.has(q.id) && !taken.has(q.id) && q.text.ro === s.text.ro && q.text.en === s.text.en);
+    const id = free(s.id) ?? old?.id ?? crypto.randomUUID();
+    taken.add(id);
+    return { ...s, id };
+  });
+  return { ...quiz, slides };
 }
 
 const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
@@ -177,7 +194,7 @@ export class Quizzes {
 
   async create(input: unknown): Promise<QuizFull> {
     const viewer = need(this.viewer);
-    const quiz = parseQuiz(input);
+    const quiz = named(parseQuiz(input));
     const now = Date.now();
     const id = crypto.randomUUID();
     // Counted in the same statement, so that many at once cannot pass the limit.
@@ -195,9 +212,12 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = parseQuiz(input);
+    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
-    return this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
+    const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
+    // Its results were won with other questions, answers or points: they can't be compared with the next ones.
+    if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz))) await this.db.prepare("DELETE FROM result WHERE quiz_id = ?").bind(id).run();
+    return saved;
   }
 
   async publish(id: string, on: boolean): Promise<QuizFull> {

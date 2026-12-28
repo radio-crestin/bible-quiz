@@ -10,8 +10,11 @@ import { play, sound } from "../sound";
 import { MusicButton, muted } from "./music";
 import { useStore } from "../store";
 import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
-import { num, t, unit, worth } from "../words";
-import { isNext, nextWords } from "./host";
+import { counted, num, t, unit, worth } from "../words";
+import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
+import type { Team } from "../../shared/teams";
+import { isNext } from "../keys";
+import { nextWords } from "./host";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },
@@ -85,7 +88,7 @@ export function BigScreen({ code }: { code: string }) {
       <div class="big-in" key={`${view.phase === "ready" || view.phase === "open" || view.phase === "reveal" ? "ask" : view.phase}-${view.index}`}>
         {view.phase === "lobby" ? <Lobby view={view} />
           : view.phase === "podium" ? <Podium view={view} />
-          : view.phase === "board" ? <Board view={view} />
+          : view.phase === "board" ? view.teams ? <TeamBoard view={view} /> : <Board view={view} />
           : view.phase === "info" ? <Info view={view} />
           : <Question view={view} />}
       </div>
@@ -134,25 +137,81 @@ function useIdle() {
 
 const JoinPill = ({ code }: { code: string }) => <span class="pill join-pill">{location.host} · <b>{spaced(code)}</b></span>;
 
-function Lobby({ view }: { view: View }) {
-  // As large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above.
-  const names = view.names!.toReversed();
+/** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
+function NameList({ names, small }: { names: NonNullable<View["names"]>; small?: boolean }) {
+  const [unseen, setUnseen] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const ul = list.current!;
-    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight;
+    const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.scrollWidth <= li.clientWidth;
     const fit = () => {
-      for (const size of ["3", "2.6", "2.2", "1.9", "1.7"]) {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : [])]) {
         ul.style.setProperty("--size", size);
         if (all.every(fits)) break;
       }
-      for (const li of all) li.style.visibility = fits(li) ? "" : "hidden";
+      const seen = all.filter((li) => li.offsetTop + li.offsetHeight <= ul.clientHeight);
+      for (const li of all) li.style.visibility = seen.includes(li) ? "" : "hidden";
+      setUnseen(names.length - seen.length);
     };
     fit();
     const size = new ResizeObserver(fit);
     size.observe(ul);
     return () => size.disconnect();
-  }, [view]);
+  }, [names]);
+  return (
+    <>
+      <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>
+      {small && unseen > 0 && <b class="team-more">+{num(unseen)}</b>}
+    </>
+  );
+}
+
+/** As many names as there is room for, one after the other, and how many more there are. */
+function NameText({ names }: { names: string[] }) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const all = names.join(", ");
+  useLayoutEffect(() => {
+    const p = text.current!;
+    const fit = () => {
+      for (let n = names.length; n >= 0; n--) {
+        const more = names.length - n;
+        p.textContent = names.slice(0, n).join(", ") + (more ? ` +${num(more)}` : "");
+        if (p.scrollHeight <= p.clientHeight) break;
+      }
+    };
+    fit();
+    const size = new ResizeObserver(fit);
+    size.observe(p);
+    return () => size.disconnect();
+  }, [all]);
+  return <p ref={text} />;
+}
+
+const BOXES = 16;
+/** Who is in which team as they gather, and who has none yet. Where players make many teams, the newest that find room, and how many more there are. */
+function TeamBoxes({ view }: { view: View }) {
+  const names = view.names!, limit = view.teamLimit;
+  const alone = names.filter((p) => p.team === undefined);
+  const room = BOXES - (alone.length ? 1 : 0), all = view.teams!.toSorted((a, b) => a.n - b.n);
+  const shown = all.slice(-room), boxes = shown.length + (alone.length ? 1 : 0);
+  // In small boxes the names are only text: more of them can be read so.
+  const people = (some: typeof names) => (limit === undefined || boxes <= 6 ? <NameList names={some} small /> : <NameText names={some.toReversed().map((p) => p.name)} />);
+  const across = limit === undefined ? (boxes === 3 ? 3 : 2) : boxes <= 4 ? 2 : boxes <= 9 ? 3 : 4;
+  return (
+    <>
+      <div class={`lobby-teams ${across > 2 && limit !== undefined ? "crowded" : ""}`} style={{ "--across": across }}>
+        {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2>{people(alone)}</section>}
+        {shown.map(({ n, size }) => (
+          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} />{limit === undefined ? num(size) : `${size}/${limit}`}</h2>{people(names.filter((p) => p.team === n))}</section>
+        ))}
+      </div>
+      {all.length > shown.length && <p class="lobby-more">+{counted(all.length - shown.length, "team")}</p>}
+    </>
+  );
+}
+
+function Lobby({ view }: { view: View }) {
+  const names = view.names!;
   return (
     <div class="lobby">
       <div class="lobby-join card">
@@ -167,7 +226,9 @@ function Lobby({ view }: { view: View }) {
       <div class="lobby-title"><Logo /><h1><Words of={view.title} /></h1></div>
       <div class="lobby-people">
         <p class="lobby-count">{names.length ? <><b>{num(names.length)}</b> {unit(names.length, "player")}</> : t.waiting}</p>
-        <ul ref={list}>{names.slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}><Avatar id={p.id} />{p.name}</li>)}</ul>
+        {view.teams ? (
+          <TeamBoxes view={view} />
+        ) : <NameList names={names} />}
       </div>
     </div>
   );
@@ -277,10 +338,41 @@ function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
   );
 }
 
-const STEPS = [5200, 2600, 900]; // when the first, second and third places appear
+/** The teams instead of the players, with who is in them. */
+function TeamBoard({ view }: { view: View }) {
+  const teams = inGame(view);
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setMoved(true), 1300);
+    return () => clearTimeout(timer);
+  }, []);
+  const before = teams.toSorted((a, b) => a.before - b.before || a.n - b.n);
+  return (
+    <div class="scene board">
+      <h1>{t.teamsNow}</h1>
+      <ol class={`by-team of-${teams.length}`} style={{ "--rows": teams.length }}>
+        {teams.map((team, i) => <TeamRow key={team.n} team={team} place={moved ? placeOf(view, team) : ""} row={moved ? i : before.indexOf(team)} moved={moved} names={teams.length > 3 ? 4 : 8} />)}
+      </ol>
+    </div>
+  );
+}
+
+function TeamRow({ team, place, row, moved, names }: { team: Team; place: number | string; row: number; moved: boolean; names: number }) {
+  const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
+  return (
+    <li style={{ "--row": row }} class={`team-row ${teamLook(team.n)}`}>
+      <span class="place">{place}</span><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, names)}</p></div>
+      {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
+    </li>
+  );
+}
+
+const STEPS = [5200, 2600, 900, 300]; // when the first, second, third and, in teams, fourth places appear
 
 function Podium({ view }: { view: View }) {
-  const top = view.top!.filter((p) => p.score > 0); // without points there is no place
+  // Without points there is no place; a team without any still stands beside those that have some.
+  const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
+    : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -298,12 +390,12 @@ function Podium({ view }: { view: View }) {
   return (
     <div class="scene podium">
       <h1>{top.length ? t.winners : t.thanks}</h1>
-      <div class="stands">
-        {[1, 0, 2].map((i) => {
+      <div class={`stands of-${top.length}`}>
+        {[1, 0, 2, 3].map((i) => {
           const p = top[i];
           return (
-            <div key={i} class={`stand s${p?.rank ?? i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"}`}>
-              {p && <><div class="winner"><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></div><div class="block"><b>{p.rank}</b></div></>}
+            <div key={i} class={`stand s${p?.rank ?? i + 1} ${p && age >= STEPS[i]! ? "up" : ""} ${p ? "" : "none"} ${p?.team ? teamLook(p.team.n) : ""}`}>
+              {p && <><div class={`winner ${p.team ? "team-winner" : ""}`}>{p.team ? <><TeamTag n={p.team.n} /><p>{namesOf(p.team, 6)}</p></> : <><Avatar id={p.key} /><strong>{p.name}</strong></>}<span>{num(p.score)}</span></div><div class="block"><b>{p.rank}</b></div></>}
             </div>
           );
         })}

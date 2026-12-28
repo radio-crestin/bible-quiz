@@ -33,6 +33,20 @@ export class Person {
   }
 }
 
+/**
+ * One SQL statement for the database of the site under test, on this machine only: `wrangler dev` runs it inside the site.
+ * Never `wrangler d1 execute`, a second process on the same file: now and then the database is then locked, for the test or for the site, which answers 500.
+ */
+export const sql = async (statement: string): Promise<any[]> => {
+  const databases = `${SITE}/cdn-cgi/local/explorer/api/d1/database`;
+  const { result: [db] } = await (await fetch(databases)).json() as { result: [{ uuid: string }] };
+  const response = await fetch(`${databases}/${db.uuid}/raw`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql: statement }) });
+  const { success, errors, result } = await response.json() as { success: boolean; errors: unknown; result: [{ results: { columns: string[]; rows: unknown[][] } }] };
+  if (!success) throw new Error(`${response.status} ${JSON.stringify(errors)}: ${statement.slice(0, 200)}`);
+  const [{ results: { columns, rows } }] = result;
+  return rows.map((row) => Object.fromEntries(row.map((value, i) => [columns[i], value])));
+};
+
 /** One socket in a game. `heard` keeps every message exactly as it came. */
 export class Seat {
   readonly heard: string[] = [];
@@ -65,12 +79,12 @@ export class Seat {
     return seat;
   }
 
-  /** Joins with a name the site offers; `name` is that one afterwards. */
-  static async player(code: string, lang: "ro" | "en" = "ro", kind: keyof Names = "woman"): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player" });
+  /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
+  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host });
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
-    seat.say({ t: "join", name: seat.offered[0]![kind] });
+    seat.say({ t: "join", name: seat.offered[0]![kind], key });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
   }

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
-import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
+import { Failed, type QuizCard, call, me, quizzes, wordsOf } from "../api";
 import { Logo, Window } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropPass, passes } from "../live";
+import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
 import { Dialog, Icon, TopBar, Words, spaced } from "../ui";
@@ -21,10 +22,11 @@ export function Home() {
           <div class="hero-logo"><Logo /><p>{t.tagline}</p></div>
           <JoinForm />
         </section>
+        <WaitingNow title={t.waitingNow} />
         <section aria-labelledby="pick">
           <div class="home-head">
             <div><h2 id="pick">{t.pickTitle}</h2><p>{t.pickHint}</p></div>
-            <a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a>
+            <div class="row"><a href="/panel" class="btn quiet"><Icon name="plus" />{t.makeOwn}</a><a href="/results" class="btn quiet"><Icon name="cup" />{t.myResults}</a></div>
           </div>
           <Find keep>
             {(some) => (
@@ -54,12 +56,12 @@ export function Home() {
 
 /** The way back into a game that this browser left while it was on. */
 function MyGames() {
-  const [games, setGames] = useState<{ as: "host" | "player"; code: string; title: Text }[]>([]);
+  const [games, setGames] = useState<{ as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }[]>([]);
   useEffect(() => {
     void Promise.all(passes().map(async (pass) => {
       try {
         const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
-        return over && pass.as === "player" ? [] : [{ ...pass, title }];
+        return over && (pass.as === "player" || pass.alone) ? [] : [{ ...pass, title }];
       } catch (e) {
         if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
         return [];
@@ -69,9 +71,9 @@ function MyGames() {
   useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   return (
     <>
-      {games.map(({ as, code, title }) => (
-        <a key={as + code} class="card my-game pop" href={as === "host" ? `/host/${code}` : `/${code}`}>
-          <span><small>{as === "host" ? t.hostGame : t.yourGame} · {spaced(code)}</small><strong><Words of={title} /></strong></span>
+      {games.map(({ as, code, plays, alone, title }) => (
+        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`}>
+          <span><small>{as === "host" && !plays ? t.hostGame : t.yourGame}{!alone && ` · ${spaced(code)}`}</small><strong><Words of={title} /></strong></span>
           <span class="btn small gold">{t.backToGame}<Icon name="next" /></span>
         </a>
       ))}
@@ -130,18 +132,18 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
     go(`/panel/${id}`);
   };
   return (
-    <Dialog onClose={onClose} label={t.startThis}>
+    <Dialog onClose={onClose} label={t.howToPlay}>
       <div class="quiz-dialog">
         <Window seed={quiz.id} wide />
         <div>
           <h2><Words of={quiz.title} /></h2>
           <p class="tag">{counted(quiz.questions, "question")}</p>
           <p><Words of={quiz.description} /></p>
+          {failed && <p class="error" role="alert">{failed}</p>}
+          <Ways quiz={quiz} />
+          {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
           {quiz.keywords?.length ? <p class="fine">{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
           {quiz.sources && <p class="fine">{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
-          {failed && <p class="error" role="alert">{failed}</p>}
-          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => startGame(quiz.id))}><Icon name="play" />{t.startThis}</button>
-          {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
         </div>
       </div>
     </Dialog>

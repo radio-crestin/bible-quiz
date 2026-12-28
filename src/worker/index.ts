@@ -2,18 +2,25 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
-import { LIMITS } from "../shared/quiz";
+import { LIMITS, question } from "../shared/quiz";
+import { KEPT_DAYS } from "../shared/results";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { newSecret, secretHash } from "./hashes";
 import { twoNames } from "./names";
+import { newRoom } from "./online";
 import { everythingAbout, rename } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
-import { newSecret, secretHash } from "./room";
+import { Reports } from "./reports";
+import { type Mine, Results } from "./results";
+import { meeting, roomOf } from "./stubs";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
+export { Online } from "./online";
 export { GameRoom } from "./room";
 export { Vault } from "./vault";
 
@@ -26,7 +33,9 @@ const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVE
 /** Where the site's pages are, for a link that someone keeps. */
 const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf(c));
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
-const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
+const reportsFor = async (c: Context<App>) => new Reports(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+/** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
+const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -49,8 +58,10 @@ for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mc
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
 
 let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
+/** Before anything is kept that must go later, the hourly clean-up is going. */
+const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
-  if (!ticking) c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true)));
+  clock(c);
   return authFor(c.env, originOf(c)).handler(c.req.raw);
 });
 
@@ -67,7 +78,10 @@ app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ err
 app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
-app.get("/api/me", async (c) => c.json(await meOf(c)));
+app.get("/api/me", async (c) => {
+  const viewer = await meOf(c);
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+});
 app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 app.post("/api/me/name", async (c) => {
   const who = need(await meOf(c));
@@ -119,33 +133,108 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, id: string) => {
-  const { quiz } = await (await quizzesFor(c)).toPlay(id);
+const toPlay = async (quizzes: Quizzes, id: string) => {
+  const { quiz } = await quizzes.toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons };
+  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 app.post("/api/games", async (c) => {
-  const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
-  if (!success) return c.json({ error: "slow" }, 429);
-  const quiz = await toPlay(c, z.object({ quizId: z.string() }).parse(await body(c)).quizId);
+  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
+  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
+  const quiz = await toPlay(await quizzesFor(c), quizId);
+  // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
+  const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  for (let tries = 0; tries < 10; tries++) {
-    const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(c.env, code).create(code, quiz, secretHash(token), originOf(c))) return c.json({ code, token }, 201);
-  }
-  return c.json({ error: "server" }, 503);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends"), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
-  return game ? c.json(game) : c.json({ error: "missing" }, 404);
+  if (!game) return c.json({ error: "missing" }, 404);
+  const { way, ...rest } = game;
+  // An online game is played at the new address alone, where its player finds their result again: a page still open at the old one goes there.
+  return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
-  const quiz = await toPlay(c, quizId);
+  const quiz = await toPlay(await quizzesFor(c), quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
+
+// A player reports a question as wrong. What shows that they played is their place in the room, as for its socket.
+const seat = z.object({ id: z.string().max(100), token: z.string().max(100) });
+app.post(`${CODE}/shown`, async (c) => {
+  const { id, token } = seat.parse(await body(c));
+  const shown = await roomOf(c.env, c.req.param("code")).shown(id, token);
+  return shown ? c.json(shown) : c.json({ error: "missing" }, 404);
+});
+/** The address someone comes from; for IPv6 the network, as one home or server has a whole /64 of them. */
+const networkOf = (c: Context<App>) => {
+  const address = c.req.header("cf-connecting-ip") ?? "local";
+  if (!address.includes(":")) return address;
+  const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
+  return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
+};
+app.post(`${CODE}/reports`, async (c) => {
+  const network = networkOf(c);
+  if (!(await c.env.REPORTS.limit({ key: network })).success) return c.json({ error: "slow" }, 429);
+  const { id, token, question, answer } = seat.extend({ question: z.string().max(64), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
+  const words = answer.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim().slice(0, LIMITS.report);
+  if (!words) throw new Refused("invalid", "answer: empty");
+  const refused = await roomOf(c.env, c.req.param("code")).report(id, token, question, words, network);
+  return refused ? c.json({ error: refused }, { missing: 404, sent: 409, enough: 429 }[refused] as 404) : c.body(null, 204);
+});
+
+// What was reported, for whoever looks after the quiz.
+app.get("/api/reports", async (c) => c.json(await (await reportsFor(c)).list()));
+app.post("/api/reports/dismiss", async (c) => {
+  await (await reportsFor(c)).dismiss(z.array(z.number().int()).max(1000).parse(await body(c)));
+  return c.body(null, 204);
+});
+app.post("/api/reports/correct", async (c) => {
+  const { quizId, was, now } = z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }).parse(await body(c));
+  return c.json(await (await reportsFor(c)).correct(quizId, was, now));
+});
+// Playing with whoever is online: the public quizzes alone, whoever asks.
+const publicQuiz = (c: Context<App>, id: string) => toPlay(new Quizzes(c.env.DB, null), id);
+app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
+app.post("/api/online", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId), homeOf(c)) });
+});
+
+app.get("/api/quizzes/:id/top", async (c) => {
+  const id = c.req.param("id");
+  const { title } = await publicQuiz(c, id);
+  return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
+});
+/**
+ * Whose a result is: a random secret in a cookie of the browser that said yes. A page cannot read it, and Safari does not delete it after a week, as it does what a page stores.
+ * It lasts a day longer than a result can. Each quiz gets another key made from it, so that nobody can tell that two results are the same person's.
+ */
+const OWN = "results";
+const keyFor = (secret: string, quizId: string) => secretHash(`${secret} ${quizId}`);
+app.post("/api/results/key", async (c) => {
+  if (isOldAddress(c)) throw new Refused("missing"); // its cookie would stay there, where no page can show the result or remove it
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  clock(c);
+  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const secret = getCookie(c, OWN, "host") || newSecret();
+  setCookie(c, OWN, secret, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: (KEPT_DAYS + 1) * 24 * 3600 });
+  return c.json({ key: keyFor(secret, quizId) });
+});
+/** This browser's place among the players of each quiz, or of the one that is asked for. */
+const ownResults = async (c: Context<App>): Promise<Mine[]> => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const secret = getCookie(c, OWN, "host");
+  if (!secret) return [];
+  const one = c.req.query("quiz");
+  return (one ? [one] : await new Results(c.env.DB).quizzes()).map((id) => [id, secretHash(keyFor(secret, id))]);
+};
+app.get("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownResults(c), Date.now()), 200, { "cache-control": "no-store" }));
+app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownResults(c)), c.body(null, 204)));
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

@@ -1,11 +1,17 @@
 # Bible Quiz
 
-A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
+A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone for each player, and a big screen for the room if there is one.
 
-- **Play:** pick a quiz, press **Start this quiz**, and open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. Everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27. When all are in, press **Start the game**: it then moves on by itself. The host can pause it, or switch this off and lead each step. The big screen can play a hymn softly, or a song of the host's own, which stays in their browser ([HYMNS.md](HYMNS.md)); nothing else makes a sound. A phone that can trembles shortly at each new question and answer.
-- **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
+- **Play with friends, in one room or anywhere:** pick a quiz, choose **With friends**, and send the link; or let people scan the QR code, or type the site's address and the 6 digits. Whoever opened the game plays too, or just hosts it (**I'll just host**), and can change that until the start. Nobody sees the right answer before the question closes, not even the host. The phones show everything: the questions, the leaderboard and the podium. The game moves on by itself; a host can pause it, or switch this off and lead each step. The leaderboard is shown about every 10 questions, once in the middle of a shorter game; whoever makes a quiz, or starts it, can choose after how many. A phone that can trembles shortly at each new question and answer.
+- **The big screen** is an extra, for a projector or a TV: open it from the game's page, or on any other computer at its public address, `https://<your site>/screen/<code>`. It only shows the game; opened from the link it can't lead it. It can play a hymn softly, or a song of the host's own, which stays in their browser ([HYMNS.md](HYMNS.md)); nothing else makes a sound.
+- **Play in teams:** with friends, chosen before the start. Either whoever runs the game puts the players in 2, 3 or 4 teams: everyone gets one at random, and the host can mix them again or move anyone. Or the players make their own teams, as many as they like, with a limit on the players in each: they create one and invite others by a link or a QR code, or ask to be let into another. A team has its players' points together.
+- **Play online:** wait in a lobby with whoever is there. The game starts and goes on by itself, and each public quiz has a leaderboard. Whoever waits alone for 50 seconds gets two to four robots to play with: everyone sees that they are robots, and they are never on the leaderboard.
+- **Play alone:** pick a quiz and the first question comes at once. There is no name, no waiting and no leaderboard, and it goes on when you press Next.
+- **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or in any other way their phone has.
+- **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
-- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
+- **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
+- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine
 ```sh
@@ -13,7 +19,8 @@ bun install
 bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
 bun run check    # types
 bun run test     # with `bun run dev` running (another address: TEST_URL=…)
-bun run test:full # all of it, on a site it starts itself
+bun run test:full # all of it, on a site it starts itself, with its data in memory
+bun run test:full tests/live.test.ts # some of the tests, in the same way: a busy disk does not hold them up
 ```
 
 ## Put it online
@@ -35,13 +42,18 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 
 The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair and deploy.
 
+## What online games keep
+Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
+
+A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when anything in its quiz's questions, answers or points changes.
+
 ## Where things are
 | | |
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock |
+| `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
-| `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online |
+| `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
 | `scripts/ready` | Makes the themed quizzes from those questions. `bun run dev` puts them all in the database; `bun run deploy` leaves them there, and the site shows some more each hour, all of them after about 15 hours (`src/worker/shelf.ts`): Cloudflare's free plan lets an account write 100,000 rows a day |
 | `migrations` | The database |
