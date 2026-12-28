@@ -36,6 +36,7 @@ export interface State extends Played {
   held: boolean; // a game that moves by itself waits, until the host lets it go on
   movesAt: number; // when it moves on by itself, or 0
   teams?: number; // how many it is played in; none, or 0: everyone for themselves
+  free?: number[]; // the teams of those who went away, the last one at the end: whoever comes next takes that place, so that going out and in again changes no team
   left?: number[]; // by team: the points of players who are not in the game any more
 }
 
@@ -103,7 +104,7 @@ export class Game {
     }
     const rank = this.players.size + 1;
     const player: Player = { id, name, secret, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0, hidden: online && !key, key: online ? key : undefined, ready: false };
-    if (this.state.teams) player.team = smallest(this.players.values(), this.state.teams);
+    if (this.state.teams) player.team = this.state.free?.pop() ?? smallest(this.players.values(), this.state.teams);
     this.players.set(id, player);
     this.rank();
     return player;
@@ -113,7 +114,7 @@ export class Game {
   setTeams(teams: number): boolean {
     const { phase, way } = this.state;
     if (phase !== "lobby" || way === "online" || !isTeams(teams)) return false;
-    Object.assign(this.state, { teams, left: [] });
+    Object.assign(this.state, { teams, left: [], free: [] });
     deal(this.players.values(), teams);
     return true;
   }
@@ -124,6 +125,7 @@ export class Game {
     const player = this.players.get(id);
     if (!player || !Number.isInteger(team) || team < 0 || team >= teams || phase === "podium" || (this.apart && phase !== "lobby")) return false;
     player.team = team;
+    this.state.free = []; // the host has seen to it
     return true;
   }
 
@@ -211,7 +213,10 @@ export class Game {
   remove(id: string): boolean {
     this.answers.delete(id);
     const { team, score = 0 } = this.players.get(id) ?? {};
-    if (team !== undefined) (this.state.left ??= [])[team] = (this.state.left[team] ?? 0) + score; // won for the team, and stays with it
+    if (team !== undefined) {
+      (this.state.left ??= [])[team] = (this.state.left[team] ?? 0) + score; // won for the team, and stays with it
+      (this.state.free ??= []).push(team);
+    }
     const gone = this.players.delete(id);
     if (gone) this.standings();
     return gone;

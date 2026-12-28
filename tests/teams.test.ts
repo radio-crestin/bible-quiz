@@ -79,6 +79,18 @@ describe("teams", () => {
     for (const [id, team] of [["p0", 3], ["p0", -1], ["p0", 1.5], ["p0", "1"], ["nobody", 1]] as [string, number][]) expect(game.move(id, team)).toBe(false);
   });
 
+  test("going out and in again changes nobody's team, whatever the sizes, and leaves no team short", () => {
+    for (let players = 1; players <= 9; players++)
+      for (const teams of [2, 3, 4])
+        for (let who = 0; who < players; who++) {
+          const { game, join } = make(players, teams);
+          const { team } = game.players.get(`p${who}`)!;
+          game.remove(`p${who}`);
+          expect(game.players.get(join())!.team).toBe(team);
+          expect(Math.max(...sizes(game)) - Math.min(...sizes(game))).toBeLessThanOrEqual(1);
+        }
+  });
+
   test("points add up after every question, and the places before it are known", () => {
     const { game, here } = make(7, 3);
     for (const right of [["p0", "p3"], ["p1", "p2", "p5"], []]) {
