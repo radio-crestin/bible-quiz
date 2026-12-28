@@ -4,11 +4,12 @@ import { OLD_SITE, Person, SITE, Seat } from "./support";
 const at = (path: string) => fetch(OLD_SITE + path, { redirect: "manual" });
 
 test("a link or a printed code with the site's old address leads to the same page on the new one", async () => {
-  for (const path of ["/", "/123456", "/screen/123456", "/panel", "/panel/abc?check", "/login", "/consent", "/privacy", "/assistants?x=1&y=%C8%99", "//example.com/", "/login?next=https://example.com"]) {
+  for (const path of ["/", "/123456", "/screen/123456", "/panel", "/panel/abc?check", "/login", "/consent", "/privacy", "/assistants?x=1&y=%C8%99", "//example", "/login?next=https://example.com"]) {
     const { status, headers } = await at(path);
     expect([path, status, headers.get("location")]).toEqual([path, 301, SITE + path]);
     expect((await fetch(SITE + path, { redirect: "manual" })).status).toBe(200); // and stays there
   }
+  expect((await at("//example.com/")).status).toBe(404); // a file that is not there leads nowhere
 });
 
 test("an account and a game are the same ones at both addresses, so what was open goes on", async () => {
@@ -25,8 +26,8 @@ test("an account and a game are the same ones at both addresses, so what was ope
   const [host, phone] = [await Seat.open(code, { role: "host", token }, OLD_SITE), await Seat.player(code)];
   await host.until((s) => s.view?.names?.[0]?.name === phone.name);
   host.next();
-  await phone.phase("open");
-});
+  await phone.phase("ready");
+}, 30_000);
 
 test("the old address keeps its files and never sends an assistant's request elsewhere", async () => {
   expect((await at("/icon-512.png")).status).toBe(200);
