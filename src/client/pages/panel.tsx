@@ -21,7 +21,7 @@ export function Panel() {
   const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
-  const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
+  const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
     void load();

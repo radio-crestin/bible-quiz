@@ -1,5 +1,5 @@
 import type { Question, Quiz } from "../shared/quiz";
-import type { QuizCard, QuizFull } from "../worker/quizzes";
+import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
 import type { Report } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
@@ -7,7 +7,7 @@ import { go } from "./route";
 import { store } from "./store";
 import { notRight, t } from "./words";
 
-export type { QuizCard, QuizFull, Viewer };
+export type { QuizCard, QuizFull, Subject, Viewer };
 
 /** What the server refused, with words for the person. */
 export class Failed extends Error {
@@ -47,6 +47,7 @@ export type Me = Viewer & { reports: number }; // reports: the questions reporte
 export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
+const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
 export function signedOut() {
   for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, as);
@@ -54,7 +55,10 @@ export function signedOut() {
 }
 
 export const quizzes = {
-  list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
+  mine: () => call<QuizCard[]>("GET", "/api/quizzes?mine"),
+  list: (of: Shelf) => call<QuizCard[]>("GET", `/api/quizzes?${asked(of)}`),
+  search: (typed: string, theme?: string) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ search: typed, theme })}`),
+  subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
   /** The quiz as it would be saved, and what is still to be finished in it. */

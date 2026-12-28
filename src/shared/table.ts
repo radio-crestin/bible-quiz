@@ -56,11 +56,13 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
   const me = nth(lang);
   const langs = spoken(quiz, lang);
   const named = (name: string, l: Lang) => (l === lang ? name : `${name} (${OTHER[l][me]})`);
+  // A table has one line for the source: the quiz's own, or else that of the questions that were taken from somewhere.
+  const source = quiz.source ?? quiz.slides.flatMap((s) => (s.type === "question" && s.source) || [])[0];
   const rows: (string | number)[][] = [
     ...langs.map((l) => [named(TITLE[me], l), quiz.title[l]]),
     ...langs.filter((l) => quiz.description[l]).map((l) => [named(DESCRIPTION[me], l), quiz.description[l]]),
     [AUTO[me], (quiz.autoAdvance ? YES : NO)[me]],
-    ...(quiz.source ? [[SOURCE[me], quiz.source.name, quiz.source.url]] : []),
+    ...(source ? [[SOURCE[me], source.name, source.url]] : []),
     [],
   ];
   const columns = COLUMNS.flatMap((c) => (c.field === "option" ? [1, 2, 3, 4] : [0]).flatMap((n) => (c.worded ? langs : [lang]).map((l) => ({ field: c.field, n, l, name: named(n ? `${c.name[me]} ${n}` : c.name[me], l) }))));

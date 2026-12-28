@@ -76,7 +76,7 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   const { tools } = (await rpc(site, token, "tools/list", {})).body.result;
   expect(tools.map((x: any) => x.name)).toContain("create_quiz");
   // What the directories ask of each tool: a title, and in so many words whether it changes or destroys anything.
-  for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
+  for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get|search)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
   const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
   const made = await call(token, "create_quiz", { quiz });
   expect(made).toMatchObject({ error: false, value: { version: 1, problems: [], public: false } });
@@ -91,6 +91,17 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect((await call(token, "update_quiz", { id, version: 1, quiz })).value.version).toBe(2);
   expect(await call(token, "update_quiz", { id, version: 1, quiz })).toEqual({ error: true, value: expect.stringContaining("Read it again with get_quiz") });
   expect(await call(token, "add_slides", { id, version: 2, slides: [{ type: "question", text: "?", options: [], points: 9999 }] })).toEqual({ error: true, value: expect.stringContaining("points") });
+  // From questions that are there, and one of the assistant's own, to a game.
+  const found = await call(token, "search_questions", { tags: ["Goliath"], bible: "1 Samuel 17", count: 2 });
+  expect([found.value.next, found.value.questions.length, found.value.questions.every((q: any) => q.id && q.options.some((o: any) => o.correct))]).toEqual([2, 2, true]);
+  expect((await call(token, "list_question_tags", {})).value.people).toContainEqual({ ro: "Goliat", en: "Goliath" });
+  expect(await call(token, "search_questions", { bible: "Narnia" })).toEqual({ error: true, value: expect.stringContaining("not one book") });
+  const mixed = await call(token, "create_quiz", { quiz: { ...quiz, slides: [...found.value.questions.map((q: any) => ({ type: "public", id: q.id })), ...quiz.slides] } });
+  expect(mixed.value).toMatchObject({ slides: 3, problems: [] });
+  const saved = (await ana.send("GET", `/api/quizzes/${mixed.value.id}`)).body.quiz.slides;
+  expect(saved.map((s: any) => s.text)).toEqual([...found.value.questions, ...quiz.slides].map((q: any) => q.text));
+  expect(saved.map((s: any) => s.source?.name)).toEqual([...found.value.questions.map((q: any) => q.source), undefined]);
+  expect((await ana.send("POST", "/api/games", { quizId: mixed.value.id })).status).toBe(201);
   // Nothing about the person comes with their quizzes.
   const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), await call(token, "get_quiz", { id })]);
   expect(all).toContain("From Claude");

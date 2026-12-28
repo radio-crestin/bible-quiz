@@ -6,6 +6,7 @@ import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
 import { Shape, TILES } from "../art";
+import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
@@ -520,6 +521,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
       </div>
+      {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
     </>
   );
 }

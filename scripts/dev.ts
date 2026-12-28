@@ -8,6 +8,7 @@ const run = (...cmd: string[]) => Bun.spawn(["bunx", ...cmd], { env, stdio: ["ig
 
 if (!existsSync(".dev.vars")) await Bun.write(".dev.vars", `BETTER_AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
 if ((await run("vite", "build").exited) || (await run("wrangler", "d1", "migrations", "apply", "DB", "--local").exited)) process.exit(1);
+if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
 
 const watch = process.argv.includes("--once") ? null : run("vite", "build", "--watch");
 // "localhost" plays the address that the site had before it moved.

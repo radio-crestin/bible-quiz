@@ -1,6 +1,6 @@
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
-import { type Question, type Quiz, questionSchema } from "../shared/quiz";
+import { type Question, type Quiz, question } from "../shared/quiz";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { Refused, need } from "./quizzes";
@@ -141,7 +141,7 @@ export class Reports {
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
     const mine = this.mine;
-    const parsed = questionSchema.safeParse(input);
+    const parsed = question.safeParse(input);
     if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
     const now = parsed.data;
     if (slideProblems(now).length) throw new Refused("problems");

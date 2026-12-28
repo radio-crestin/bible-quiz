@@ -66,6 +66,8 @@ for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (process.env[
 
 if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
 await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);
+console.log("\n→ The ready quizzes");
+if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--remote"], { stdio: ["ignore", "inherit", "inherit"] }).exited) throw new Error("The ready quizzes: failed");
 if (before && after && claim.length) {
   await must("Taking the new address", ["deploy", ...claim, "--var", "MOVED_FROM:"]); // both addresses answer as they are, and nobody is sent on
   for (const patience = Date.now() + 45 * 60_000; !(await answers(after)); await Bun.sleep(15_000)) {

@@ -8,6 +8,29 @@
     "ro": "Descoperă ce au văzut și ce au învățat ucenicii de la Isus.",
     "en": "Discover what the disciples saw and learned from Jesus."
   },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Minuni",
+      "en": "Miracles"
+    },
+    {
+      "ro": "Pilde",
+      "en": "Parables"
+    },
+    {
+      "ro": "Vindecări",
+      "en": "Healings"
+    },
+    {
+      "ro": "Evanghelii",
+      "en": "Gospels"
+    },
+    {
+      "ro": "Lazăr",
+      "en": "Lazarus"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
@@ -15,6 +38,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "miracles-parables-1",
       "text": {
         "ro": "Câți apostoli a ales Isus dintre ucenicii Săi?",
         "en": "How many apostles did Jesus choose from among his disciples?"
@@ -55,41 +79,61 @@
       "reference": {
         "ro": "Luca 6:13",
         "en": "Luke 6:13"
-      }
+      },
+      "category": "numbers",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Chemarea ucenicilor",
+          "en": "The calling of the disciples"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        },
+        {
+          "ro": "Numere și ani",
+          "en": "Numbers and years"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "easy-start-8",
       "text": {
-        "ro": "Ce minune a făcut Isus la nunta din Cana?",
-        "en": "What miracle did Jesus perform at the wedding in Cana?"
+        "ro": "În ce a prefăcut Isus apa la nunta din Cana?",
+        "en": "What did Jesus turn water into at the wedding in Cana?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "A înviat un tânăr",
-            "en": "He raised a dead young man"
-          },
-          "correct": false
-        },
-        {
-          "text": {
-            "ro": "A prefăcut apa în vin",
-            "en": "He turned water into wine"
+            "ro": "Vin",
+            "en": "Wine"
           },
           "correct": true
         },
         {
           "text": {
-            "ro": "A vindecat un orb",
-            "en": "He healed a blind man"
+            "ro": "Lapte",
+            "en": "Milk"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "A înmulțit pâinile",
-            "en": "He multiplied loaves"
+            "ro": "Miere",
+            "en": "Honey"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ulei",
+            "en": "Oil"
           },
           "correct": false
         }
@@ -99,22 +143,38 @@
       "reference": {
         "ro": "Ioan 2:1-11",
         "en": "John 2:1-11"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "easy-start-10",
       "text": {
-        "ro": "Ce meserie aveau Petru și Andrei când i-a chemat Isus?",
-        "en": "What did Peter and Andrew do for a living when Jesus called them?"
+        "ro": "Ce meserie aveau Petru și Andrei?",
+        "en": "What did Peter and Andrew do for a living?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "Vameși",
-            "en": "Tax collectors"
+            "ro": "Pescari",
+            "en": "Fishermen"
           },
-          "correct": false
+          "correct": true
         },
         {
           "text": {
@@ -125,14 +185,14 @@
         },
         {
           "text": {
-            "ro": "Pescari",
-            "en": "Fishermen"
+            "ro": "Zidari",
+            "en": "Builders"
           },
-          "correct": true
+          "correct": false
         },
         {
           "text": {
-            "ro": "Dulgheri",
+            "ro": "Tâmplari",
             "en": "Carpenters"
           },
           "correct": false
@@ -141,25 +201,42 @@
       "seconds": 20,
       "points": 1000,
       "reference": {
-        "ro": "Matei 4:18-19",
-        "en": "Matthew 4:18-19"
-      }
+        "ro": "Matei 4:18",
+        "en": "Matthew 4:18"
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Andrei",
+          "en": "Andrew"
+        },
+        {
+          "ro": "Chemarea ucenicilor",
+          "en": "The calling of the disciples"
+        },
+        {
+          "ro": "Meseriile Bibliei",
+          "en": "Jobs in the Bible"
+        },
+        {
+          "ro": "Apostolii",
+          "en": "The apostles"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "easy-start-9",
       "text": {
-        "ro": "Care ucenic a coborât din corabie și a mers pe apă spre Isus?",
-        "en": "Which disciple stepped out of the boat and walked on water toward Jesus?"
+        "ro": "Care ucenic a mers pe apă spre Isus?",
+        "en": "Which disciple walked on water toward Jesus?"
       },
       "showText": true,
       "options": [
-        {
-          "text": {
-            "ro": "Petru",
-            "en": "Peter"
-          },
-          "correct": true
-        },
         {
           "text": {
             "ro": "Andrei",
@@ -176,6 +253,13 @@
         },
         {
           "text": {
+            "ro": "Petru",
+            "en": "Peter"
+          },
+          "correct": true
+        },
+        {
+          "text": {
             "ro": "Ioan",
             "en": "John"
           },
@@ -187,10 +271,34 @@
       "reference": {
         "ro": "Matei 14:29",
         "en": "Matthew 14:29"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Râuri, lacuri și mări",
+          "en": "Rivers, lakes and seas"
+        },
+        {
+          "ro": "Credința",
+          "en": "Faith"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-5",
       "text": {
         "ro": "Ce minune a făcut Isus pentru Lazăr din Betania?",
         "en": "What miracle did Jesus perform for Lazarus of Bethany?"
@@ -231,10 +339,26 @@
       "reference": {
         "ro": "Ioan 11:43-44",
         "en": "John 11:43-44"
-      }
+      },
+      "category": "events",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Lazăr",
+          "en": "Lazarus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-6",
       "text": {
         "ro": "În pilda oii rătăcite, ce face păstorul când vede că îi lipsește o oaie?",
         "en": "In the parable of the lost sheep, what does the shepherd do when one goes missing?"
@@ -275,10 +399,26 @@
       "reference": {
         "ro": "Matei 18:12",
         "en": "Matthew 18:12"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-7",
       "text": {
         "ro": "Cu ce condiment i-a asemănat Isus pe ucenici în Predica de pe Munte?",
         "en": "What seasoning did Jesus compare his disciples to in the Sermon on the Mount?"
@@ -319,10 +459,26 @@
       "reference": {
         "ro": "Matei 5:13",
         "en": "Matthew 5:13"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Predica de pe munte",
+          "en": "The Sermon on the Mount"
+        },
+        {
+          "ro": "Roada și trăirea creștină",
+          "en": "Christian living"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-8",
       "text": {
         "ro": "În pilda semănătorului din Luca, ce reprezintă sămânța?",
         "en": "In Luke’s account of the parable of the sower, what does the seed represent?"
@@ -363,10 +519,22 @@
       "reference": {
         "ro": "Luca 8:11",
         "en": "Luke 8:11"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Plante și mâncare",
+          "en": "Plants and food"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-9",
       "text": {
         "ro": "Ce vietate trebuia să prindă Petru ca să găsească banul pentru darea Templului?",
         "en": "In what creature’s mouth did Jesus say Peter would find a coin for the temple tax?"
@@ -407,10 +575,34 @@
       "reference": {
         "ro": "Matei 17:27",
         "en": "Matthew 17:27"
-      }
+      },
+      "category": "things",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Petru",
+          "en": "Peter"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        },
+        {
+          "ro": "Banii și bogăția",
+          "en": "Money and riches"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-10",
       "text": {
         "ro": "De ce suferea Bartimeu, cerșetorul de lângă Ierihon?",
         "en": "What condition did Bartimaeus, the beggar near Jericho, have?"
@@ -451,10 +643,26 @@
       "reference": {
         "ro": "Marcu 10:46",
         "en": "Mark 10:46"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        },
+        {
+          "ro": "Vindecările",
+          "en": "Healings"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-11",
       "text": {
         "ro": "În pilda bogatului căruia i-a rodit țarina, ce plănuia el să facă pentru a păstra recolta?",
         "en": "In Jesus’ parable, how did the rich man plan to store his abundant harvest?"
@@ -495,10 +703,26 @@
       "reference": {
         "ro": "Luca 12:18",
         "en": "Luke 12:18"
-      }
+      },
+      "category": "teaching",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Pildele lui Isus",
+          "en": "Parables of Jesus"
+        },
+        {
+          "ro": "Banii și bogăția",
+          "en": "Money and riches"
+        }
+      ]
     },
     {
       "type": "question",
+      "id": "miracles-parables-12",
       "text": {
         "ro": "Din ce popor era leprosul care s-a întors să-I mulțumească lui Isus după vindecare?",
         "en": "What was the background of the healed leper who came back to thank Jesus?"
@@ -539,7 +763,26 @@
       "reference": {
         "ro": "Luca 17:12-16",
         "en": "Luke 17:12-16"
-      }
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Popoare și țări",
+          "en": "Peoples and countries"
+        },
+        {
+          "ro": "Vindecările",
+          "en": "Healings"
+        },
+        {
+          "ro": "Minunile lui Isus",
+          "en": "Miracles of Jesus"
+        }
+      ]
     }
   ]
 }

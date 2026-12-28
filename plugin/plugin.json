@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bible-quiz",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Make, read and change live Bible quizzes in Romanian and English, then play them with a whole room.",
   "author": { "name": "Radio Creștin", "email": "contact@radiocrestin.ro", "url": "https://concurs.versete-biblice.ro" },
   "homepage": "https://concurs.versete-biblice.ro/assistants",
@@ -12,10 +12,10 @@
       "interface": {
         "displayName": "Bible Quiz",
         "shortDescription": "Live Bible quizzes for a room",
-        "longDescription": "Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone.\n\nSay the theme, who it is for and how many questions you want. The plugin writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.versete-biblice.ro. It gives you the link, and there you press Start.\n\nIt can also list the public quizzes, read your own, add questions, change a quiz and delete one that you no longer want. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or your password.\n\nCheck the questions and the verses before you play: an assistant can make mistakes.",
+        "longDescription": "Bible Quiz is a live game: the questions show on a big screen and everyone answers on their phone.\n\nSay the theme, who it is for and how many questions you want. The plugin writes the quiz in Romanian and in English, with the right answers and their Bible verses, and saves it in your account at concurs.versete-biblice.ro. It gives you the link, and there you press Start.\n\nIt looks first through the thousands of questions of the public quizzes, by words, person, event, topic or Bible chapter, and writes itself only what is missing or what you want to be new. Questions taken from elsewhere keep their source and licence.\n\nIt can also list the public quizzes, read your own, add questions, change a quiz and delete one that you no longer want. It works only on your own quizzes, after you sign in and allow it, and it never sees your email or your password.\n\nCheck the questions and the verses before you play: an assistant can make mistakes.",
         "developerName": "Radio Creștin",
         "category": "Education & Research",
-        "capabilities": ["Make a Bible quiz in Romanian and English", "Read and change your quizzes", "Find public Bible quizzes"],
+        "capabilities": ["Make a Bible quiz in Romanian and English", "Read and change your quizzes", "Find public Bible quizzes", "Search the public Bible questions by theme or verse"],
         "websiteURL": "https://concurs.versete-biblice.ro/",
         "supportURL": "https://concurs.versete-biblice.ro/assistants",
         "privacyPolicyURL": "https://concurs.versete-biblice.ro/privacy",
@@ -42,8 +42,8 @@
             {
               "description": "Makes a new quiz",
               "prompt": "Make a Bible quiz of 3 easy questions about Noah's ark, in Romanian and English, and save it.",
-              "tools_triggered": "create_quiz",
-              "expected_behavior": "Saves one private quiz with 3 questions. Each has a Romanian and an English text, 2 to 4 options with a right one, and a Bible verse. The answer gives the quiz's link at concurs.versete-biblice.ro/panel/."
+              "tools_triggered": "search_questions, create_quiz",
+              "expected_behavior": "Looks for public questions about Noah that fit, and may write some of its own. Saves one private quiz with 3 questions. Each has a Romanian and an English text, 2 to 4 options with a right one, and a Bible verse. The answer gives the quiz's link at concurs.versete-biblice.ro/panel/."
             },
             {
               "description": "Reads one of the person's quizzes (after the case before)",
@@ -86,7 +86,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "The first version: find, make, read, change and delete Bible quizzes in Romanian and English.",
+        "release_notes": "The first version: find, make, read, change and delete Bible quizzes in Romanian and English, and search the questions of the public ones.",
         "translations": {
           "ro-RO": {
             "subtitle": "Concursuri biblice în direct",
