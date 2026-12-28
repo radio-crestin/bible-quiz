@@ -24,7 +24,6 @@ function wake() {
     band.connect(out);
   }
   if (audio.state === "suspended") void audio.resume().then(tell);
-  tell();
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. */
@@ -55,11 +54,15 @@ export const sound = {
     return audio !== null;
   },
   wake,
-  /** The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. */
-  wakeOnTouch() {
+  /**
+   * The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. `then` runs in each, while it still counts as one.
+   * Nobody is told of a touch that changes nothing: the page would be drawn again in the middle of a click, and undo it.
+   */
+  wakeOnTouch(then: () => void) {
     const events = ["pointerdown", "click", "keydown"]; // Safari counts the click
-    for (const event of events) addEventListener(event, wake, { capture: true });
-    return () => events.forEach((event) => removeEventListener(event, wake, { capture: true }));
+    const touched = () => (wake(), then());
+    for (const event of events) addEventListener(event, touched, { capture: true });
+    return () => events.forEach((event) => removeEventListener(event, touched, { capture: true }));
   },
   /** A song's way out, through the music's volume. */
   carry(song: HTMLAudioElement) {

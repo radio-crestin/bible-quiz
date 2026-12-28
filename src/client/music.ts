@@ -161,7 +161,7 @@ export function wallMusic() {
     now();
   };
   windows?.addEventListener("message", hold);
-  const leave = [music.watch(now), sound.watch(() => (ready(), now())), sound.wakeOnTouch()];
+  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now()))];
   return {
     play: (next: Tune | null) => ((tune = next), now()),
     stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, null)),
