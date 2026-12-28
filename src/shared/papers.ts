@@ -44,8 +44,8 @@ const privacy: Paper = {
     },
     {
       title: ["În browserul tău", "In your browser"],
-      text: [["Limba, sunetul, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Dacă ai cont, și un cookie care te ține conectat. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the sound, the game you are in or running, and whether we offered you the app. With an account, also a cookie that keeps you signed in. Nothing follows you around, which is why we don't ask about cookies."]],
-      soft: long("Cookie-ul: cel mult 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser.", "The cookie: 7 days at most from your last visit. The rest: until you clear the site's data in your browser."),
+      text: [["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser. Dacă ai cont, și un cookie care te ține conectat. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the game you are in or running, and whether we offered you the app. The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser. With an account, also a cookie that keeps you signed in. Nothing follows you around, which is why we don't ask about cookies."]],
+      soft: long("Cookie-ul: cel mult 7 zile de la ultima vizită. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The cookie: 7 days at most from your last visit. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
     },
     {
       title: ["Unde ajung datele", "Where the data goes"],
