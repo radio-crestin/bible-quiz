@@ -348,6 +348,7 @@ const WORDS = {
   showTextOn: ["Pornit: toți o văd pe ecran și pe telefon.", "On: everyone sees it on the screen and on their phone."],
   showTextOff: ["Oprit: apar doar variantele, iar tu, ca gazdă, citești întrebarea cu voce tare.", "Off: only the options appear, and you, as the host, read the question aloud."],
   seconds: ["Timp de răspuns", "Time to answer"],
+  byWords: ["După cuvinte", "By its words"],
   pointsFor: ["Puncte", "Points"],
   pointsUsual: ["normal", "usual"],
   pointsOwn: ["Alt număr…", "Another number…"],

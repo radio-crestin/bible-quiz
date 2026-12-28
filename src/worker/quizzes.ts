@@ -88,8 +88,13 @@ export const need = (viewer: Viewer | null): Viewer => {
   if (!viewer) throw new Refused("signin");
   return viewer;
 };
+/** A quiz as it is stored. The ready ones came with times that no person chose: until somebody changes one, its questions go by the number of their words. */
+export const quizOf = (row: Pick<Row, "owner_id" | "version" | "data">): Quiz => {
+  const quiz = JSON.parse(row.data) as Quiz;
+  return row.owner_id === null && row.version === 1 ? { ...quiz, slides: quiz.slides.map((s) => (s.type === "question" ? { ...s, seconds: undefined } : s)) } : quiz;
+};
 const full = (row: Row, viewer: Viewer | null): QuizFull => {
-  const quiz = quizSchema.parse(JSON.parse(row.data)); // what the format has gained since it was saved gets its usual value
+  const quiz = quizSchema.parse(quizOf(row)); // what the format has gained since it was saved gets its usual value
   return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
 };
 

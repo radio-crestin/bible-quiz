@@ -227,6 +227,29 @@ test("a quiz from before explanations is taken as it is, and one that is too lon
   expect([quiz(t("x".repeat(400))).success, quiz(t("x".repeat(401))).success]).toEqual([true, false]);
 });
 
+describe("a question that says no time", () => {
+  const open = (langs?: ("ro" | "en")[]) => {
+    const game = start([ask({ seconds: undefined, text: { ro: "Cine a construit corabia mare de lemn, după porunca pe care i-a dat-o Dumnezeu?", en: "Who built the ark?" } })]);
+    game.langs = langs;
+    return [game, opened(game)] as const;
+  };
+  test("is open for as long as its words take, in the languages on the screens", () => {
+    for (const [langs, seconds] of [[["ro"], 17], [["en"], 13], [["en", "ro"], 17], [undefined, 17]] as const) {
+      const [game, at] = open(langs && [...langs]);
+      expect([langs, (game.state.closesAt - at) / 1000]).toEqual([langs, seconds]);
+      expect(game.due).toBe(at + seconds * 1000 + GRACE_MS);
+    }
+  });
+  test("gives its points for speed by that same time", () => {
+    for (const [lang, seconds] of [["ro", 17], ["en", 13]] as const) {
+      const [game, at] = open([lang]);
+      game.answer("Ana", 0, [0], at + (seconds * 1000) / 2);
+      game.close(at + seconds * 1000);
+      expect(game.players.get("Ana")!.score).toBe(750); // half of the time is gone: a quarter of the points
+    }
+  });
+});
+
 describe("the leaderboard", () => {
   test("not set: about every ten questions, evenly, at least once, and never after the last one", () => {
     expect([2, 3, 5, 8, 10, 12, 20, 25, 30].map((n) => leaderboardsAfter(n))).toEqual([[1], [2], [3], [4], [5], [6], [10], [8, 17], [10, 20]]);
@@ -366,10 +389,10 @@ describe("a game that moves by itself", () => {
   };
 
   test("goes from Start to the podium, each step once and long enough to see", () => {
-    const game = start([ask(), info("x".repeat(200)), ask({ showText: false, seconds: 5 })], undefined, true);
+    const game = start([ask(), info("word ".repeat(35).trim()), ask({ showText: false, seconds: 5 })], undefined, true);
     expect(run(game, 0, 600_000)).toEqual([]); // the host presses Start
     game.next("lobby", -1, 0);
-    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
+    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 6.2", "reveal 2 after 5.8", "podium 2 after 7.0"]);
   });
 
   test("tells everyone when it goes on; going on sooner takes that step alone", () => {
@@ -433,7 +456,7 @@ describe("a game that moves by itself", () => {
     game.next("reveal", 0, at + 900_000);
     expect(run(game, at + 900_000, at + 990_000)).toEqual([]);
     game.setAuto(true, at + 990_000);
-    expect(run(game, at + 990_000, at + 1_002_000)).toEqual(["info 1 after 6.0", "ready 2 after 4.5"]);
+    expect(run(game, at + 990_000, at + 1_002_000)).toEqual(["info 1 after 6.0", "ready 2 after 4.8"]);
   });
 
   test("a game saved before this setting keeps waiting for its host", () => {

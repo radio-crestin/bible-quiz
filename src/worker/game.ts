@@ -2,9 +2,9 @@ import type { Slide } from "../shared/quiz";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
-import { readingMs } from "../shared/reading";
+import { readingMs, secondsFor } from "../shared/reading";
 import { leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
-import type { Text } from "../shared/text";
+import type { Lang, Text } from "../shared/text";
 import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
@@ -15,6 +15,10 @@ const AWAY_MS = 10_000; // someone gone for longer than this before a question o
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 export const BOARD_AFTER_MS = 3600; // without a big screen the phones show the leaderboard with the answer, in its last moments: see Turn in client/phone.tsx
+const READ_MS = 4000; // before and after what there is to read
+const AT_MOST_MS = 60_000; // and no reading takes longer than this
+/** Alone, the answer stays for its own moment: the right one is marked, then the points come. After a mistake there is more to look at. */
+export const ALONE_RIGHT_MS = 4000, ALONE_WRONG_MS = 5000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
@@ -94,6 +98,9 @@ export class Game {
   /** How many big screens show this game, as the room says: an extra, which may come and go. */
   screens = 0;
 
+  /** The languages on the screens of this game, as the room says; not known, it counts with both. */
+  langs?: readonly Lang[];
+
   /** Whoever opened the game just hosts it, at their own pace if they like. Every other game moves by itself. */
   get led(): boolean {
     return this.state.way === "hall";
@@ -111,7 +118,7 @@ export class Game {
     return true;
   }
 
-  /** One person's own game: nothing hurries them but a question's clock, and it waits for them when they go away. */
+  /** One person's own game: it goes on by itself, as fast as they like, and waits for them when they go away. */
   get alone(): boolean {
     return this.state.way === "alone";
   }
@@ -208,7 +215,7 @@ export class Game {
     if (!here.size) this.pause();
   }
 
-  /** Alone, a question stops when its player goes away, and is asked anew when they are back. */
+  /** Alone, the game stops when its player goes away: a question is asked anew when they are back, and an answer has its whole moment again. */
   pause() {
     const { phase } = this.state;
     if (!this.alone) return;
@@ -338,12 +345,12 @@ export class Game {
   close(now: number) {
     const slide = this.slide;
     if (slide?.type !== "question") return;
-    const right = correct(slide);
+    const right = correct(slide), seconds = (this.state.closesAt - this.state.opensAt) / 1000; // as the clock on the screens had it
     for (const p of this.players.values()) {
-      if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide));
+      if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide, seconds));
       const a = this.answers.get(p.id);
       const hit = Boolean(a && sameChoice(a.choice, right));
-      const points = hit ? pointsFor(slide.points, a!.ms, slide.seconds) : 0;
+      const points = hit ? pointsFor(slide.points, a!.ms, seconds) : 0;
       p.score += points;
       p.streak = hit ? p.streak + 1 : 0;
       if (hit) p.hits++;
@@ -460,7 +467,7 @@ export class Game {
     const right = correct(slide);
     const view: SlideView = {
       type: "question", text: slide.showText || host || !this.led ? slide.text : null,
-      seconds: slide.seconds, points: slide.points, many: right.length > 1,
+      points: slide.points, many: right.length > 1,
     };
     if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen
@@ -494,7 +501,7 @@ export class Game {
     const slide = this.slide;
     if (slide?.type !== "question") return;
     this.state.opensAt = now + LEAD_MS;
-    this.state.closesAt = this.state.opensAt + slide.seconds * 1000;
+    this.state.closesAt = this.state.opensAt + secondsFor(slide, this.langs) * 1000;
     this.go("open", now);
   }
 
@@ -542,12 +549,17 @@ export class Game {
   private get stay(): number {
     const { phase, opensAt } = this.state;
     const slide = this.slide;
-    if (this.alone && (phase === "reveal" || phase === "info")) return 0; // they go on when they have read it
-    if (phase === "reveal") return REVEAL_MS + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation]) : 0);
+    if (phase === "reveal") return (this.alone ? this.aloneFor : REVEAL_MS) + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation], this.langs) : 0);
     if (phase === "board") return BOARD_MS;
-    if (phase === "info" && slide?.type === "info") return reading([slide.text, slide.body], 70);
-    if (phase === "ready" && !opensAt && slide) return reading([slide.text], 90); // the host reads it aloud
+    if (phase === "info" && slide?.type === "info") return Math.min(AT_MOST_MS, READ_MS + readingMs([slide.text, slide.body], this.langs));
+    if (phase === "ready" && !opensAt && slide) return Math.min(AT_MOST_MS, READ_MS + 1.4 * readingMs([slide.text], this.langs)); // the host reads it aloud, which takes longer
     return 0;
+  }
+
+  private get aloneFor(): number {
+    const slide = this.slide, [player] = this.players.values();
+    if (player?.result?.right || slide?.type !== "question") return ALONE_RIGHT_MS;
+    return ALONE_WRONG_MS + readingMs(slide.options.filter((o) => o.correct).map((o) => o.text), this.langs);
   }
 
   private order() {
@@ -566,10 +578,5 @@ export class Game {
   }
 }
 
-/** Time to read these words, in the longer of the two languages. */
-const reading = (texts: Text[], perLetter: number) => {
-  const letters = (lang: "ro" | "en") => texts.reduce((n, text) => n + text[lang].length, 0);
-  return Math.min(60_000, 4000 + perLetter * Math.max(letters("ro"), letters("en")));
-};
 const correct = (q: Extract<Slide, { type: "question" }>) => q.options.flatMap((o, i) => (o.correct ? [i] : []));
 const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.score - (p.from ?? 0), before: p.before });

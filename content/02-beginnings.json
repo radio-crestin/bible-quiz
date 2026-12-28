@@ -78,7 +78,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 2:8",
@@ -142,7 +141,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 3:1-6",
@@ -202,7 +200,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 2:1-3",
@@ -254,7 +251,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 7:16",
@@ -310,7 +306,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 4:9",
@@ -370,7 +365,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 2:7",
@@ -426,7 +420,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 7:12",
@@ -486,7 +479,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 11:4,9",
@@ -546,7 +538,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 8:20",
@@ -606,7 +597,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Geneza 8:11",
@@ -670,7 +660,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 2000,
       "reference": {
         "ro": "Geneza 3:7",
@@ -738,7 +727,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Geneza 8:4",

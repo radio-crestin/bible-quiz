@@ -28,7 +28,6 @@ export interface SlideView {
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   explanation?: Text; // why, where the quiz's maker wrote it
-  seconds?: number;
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud
@@ -100,7 +99,8 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby

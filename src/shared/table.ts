@@ -22,7 +22,7 @@ export const COLUMNS: Column[] = [
   { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de caractere.`, `The question, ${LIMITS.question} characters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
   { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei.", "Two, three or four answers to choose from, each in its own column."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
   { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul sau litera variantei corecte, de exemplu 2 sau B. Dacă sunt mai multe: 1, 3 sau A, C.", "The number or letter of the right option, for example 2 or B. When there are more: 1, 3 or A, C."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
-  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Dacă nu scrii nimic: 20.", "Time to answer, from 5 to 240. If you write nothing: 20."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
+  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Dacă nu scrii nimic, ține cât cer cuvintele întrebării.", "Time to answer, from 5 to 240. If you write nothing, it is as long as the question's words need."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
   { field: "points", name: ["Puncte", "Points"], about: [`Punctajul maxim pentru un răspuns corect, de la 0 la ${LIMITS.points}. Dacă nu scrii nimic: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. If you write nothing: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
   { field: "reference", worded: true, name: ["Verset", "Bible verse"], about: ["Se arată după răspuns. Poate rămâne gol.", "Shown after the answer. It may stay empty."], also: ["versetul|referinta|referinta biblica", "verse|reference|bible reference"] },
   { field: "explanation", worded: true, name: ["Explicație", "Explanation"], about: [`De ce este corect răspunsul, cel mult ${LIMITS.explanation} de caractere. Se citește după răspuns. Poate rămâne gol.`, `Why the answer is right, ${LIMITS.explanation} characters at most. Read after the answer. It may stay empty.`], also: ["explicatia|explicatii|explicatia raspunsului", "explanations|answer explanation"] },
@@ -83,7 +83,7 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
         if (words.some((w) => /^[1-9]( [1-9])*$/.test(w))) ways.reverse();
         return (ways.find((way) => ![...way, way.join(" ")].some((said) => words.includes(said.toLowerCase()))) ?? ways[0]!).join(", ");
       }
-      case "seconds": return s.seconds;
+      case "seconds": return s.seconds ?? "";
       case "points": return s.points;
       case "reference": return s.reference[l];
       case "explanation": return s.explanation?.[l] ?? "";
@@ -226,19 +226,21 @@ function slideOf(cells: string[], places: Place[], notes: Note[], note: Say): Sl
 
   while (options.length > 2 && !filled(options.at(-1)!.text)) options.pop();
   for (const i of rightOnes(correct, options, note)) options[i]!.correct = true;
-  const number = (field: "seconds" | "points", usual: number, from: number, to: number) => {
+  const number = <T extends number | undefined>(field: "seconds" | "points", usual: T, from: number, to: number): number | T => {
     const cell = get(field);
-    const value = cell ? whole(field === "seconds" ? cell.replace(/\s*s[a-z]*\.?$/i, "") : cell) : usual;
+    if (!cell) return usual;
+    const value = whole(field === "seconds" ? cell.replace(/\s*s[a-z]*\.?$/i, "") : cell);
     if (value !== null && value >= from && value <= to) return value;
     note(field, cell);
     return usual;
   };
   const explanation = words("explanation", LIMITS.explanation);
+  const time = number("seconds", undefined, 5, 240), seconds = time !== undefined && { seconds: time };
   const shown = plain(get("show"));
   if (shown && yes(shown) === null) note("show", get("show"));
   return {
     type: "question", text, options, reference: words("reference", LIMITS.title), ...(filled(explanation) && { explanation }), showText: yes(shown) ?? true,
-    seconds: number("seconds", 20, 5, 240), points: number("points", USUAL_POINTS, 0, LIMITS.points),
+    ...seconds, points: number("points", USUAL_POINTS, 0, LIMITS.points),
   };
 }
 

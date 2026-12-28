@@ -29,7 +29,7 @@ const id = z.string().min(1).max(64).describe("The quiz's id, from list_quizzes"
 const taken = z.strictObject({
   type: z.literal("public"),
   id: z.string().min(1).max(64).describe("The question's id, from search_questions"),
-  seconds: question.shape.seconds.unwrap().optional(),
+  seconds: question.shape.seconds,
   points: z.number().int().min(0).max(LIMITS.points).optional(),
 }).describe("A public question, taken as it is: the site puts it in whole, with its options, verse and source");
 const slides = z.array(z.discriminatedUnion("type", [question, info, taken])).max(LIMITS.slides);

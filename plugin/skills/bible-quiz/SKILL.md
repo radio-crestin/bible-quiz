@@ -43,7 +43,6 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
         { "text": { "ro": "Iosua", "en": "Joshua" }, "correct": false },
         { "text": { "ro": "Core", "en": "Korah" }, "correct": false }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": { "ro": "Exodul 7:1", "en": "Exodus 7:1" },
       "explanation": { "ro": "Dumnezeu l-a pus pe Aaron să vorbească în locul lui Moise înaintea lui Faraon.", "en": "God chose Aaron to speak for Moses before Pharaoh." }
@@ -58,7 +57,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `explanation`: why the right answer is right, in a sentence or two, 400 characters at most. Everyone reads it with the right answer, never before, and the game waits longer, by its number of words. It is optional: write it where the answer surprises or teaches something, or when the person asks for it.
-- `seconds`: 5 to 240. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
+- `seconds`: leave it out, and the time follows the number of words of the question and its options. Write it, from 5 to 240, only when the user asks for a time of their own. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
 
 ## Write it well
 - Short: a question under 95 characters, an option under 28. It is read from far away.

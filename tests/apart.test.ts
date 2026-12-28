@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { sameChoice } from "../src/shared/score";
-import { ALONE_MS, BOARD_AFTER_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
+import { ALONE_MS, ALONE_RIGHT_MS, ALONE_WRONG_MS, BOARD_AFTER_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
 import { robotAnswer, someRobots } from "../src/worker/robots";
 
 /** Games that move by themselves: with friends, online and alone. */
@@ -154,7 +154,7 @@ describe("robots", () => {
       const slide = { ...ask("?"), seconds, options: rights.map((r, i) => ({ text: t(`${i}`), correct: Boolean(r) })) } as Extract<Slide, { type: "question" }>;
       const right = rights.flatMap((r, i) => (r ? [i] : []));
       for (const skill of [0, 1]) for (let i = 0; i < 50; i++) {
-        const { choice, ms } = robotAnswer(skill, slide);
+        const { choice, ms } = robotAnswer(skill, slide, seconds);
         expect(sameChoice(choice, right)).toBe(skill === 1);
         expect(choice.length > 0 && choice.every((n) => n in rights)).toBe(true);
         expect(ms).toBeWithin(500, seconds * 1000);
@@ -396,23 +396,59 @@ describe("alone", () => {
   };
   const info: Slide = { type: "info", text: t("Read"), body: t("This") };
 
-  test("what there is to read waits for its reader, and only a question has a clock", () => {
-    const game = start([info, ask("One"), ask("Two")]);
-    const here = new Set(["me"]), much = 5 * 3_600_000;
-    expect([game.state.phase, game.due]).toEqual(["info", null]);
-    expect(game.deserted(new Set(), 1e12 + much)).toBe(false); // the room itself says for how long they may come back
-    expect(game.next("info", 0, 1e12 + much)).toBe(true);
+  const here = new Set(["me"]);
+
+  test("goes on by itself from the first slide to the end, with a moment for each answer and a longer one after a mistake", () => {
+    const game = start([info, ask("One"), ask("Two"), ask("Three")]);
+    const stays: number[] = [];
     until(game, "open", 1);
     answers(game, { me: [true, 2000] });
     expect(game.allAnswered(here)).toBe(true);
     game.close(game.state.opensAt + 2000);
-    expect([game.state.phase, game.due]).toEqual(["reveal", null]);
-    expect(game.next("reveal", 1, game.state.since + much)).toBe(true);
-    until(game, "reveal", 2); // not answered: its clock closed it
+    stays.push(game.due! - game.state.since);
+    until(game, "open", 2);
+    answers(game, { me: [false, 2000] });
+    game.close(game.state.opensAt + 2000);
+    stays.push(game.due! - game.state.since);
+    until(game, "reveal", 3); // not answered: its clock closed it
     expect(game.players.get("me")!.result).toMatchObject({ answered: false });
-    game.next("reveal", 2, 2e12);
+    stays.push(game.due! - game.state.since);
+    expect(stays).toEqual([ALONE_RIGHT_MS, ALONE_WRONG_MS + 400, ALONE_WRONG_MS + 400]); // "Noah", the right answer, is one word
+    until(game, "podium");
     expect(game.view("player", 2e12, here, "me")).toMatchObject({ phase: "podium", me: { hits: 1 }, players: 1 });
     expect(game.results()).toEqual([]);
+  });
+
+  test("a press goes on at once, and a second one in a hurry neither skips the next question nor answers it", () => {
+    const game = start([ask("One"), ask("Two")]);
+    until(game, "open", 0);
+    answers(game, { me: [true, 2000] });
+    const at = game.state.opensAt + 2000;
+    game.close(at);
+    expect(game.view("player", at, here, "me").movesAt).toBe(at + ALONE_RIGHT_MS); // its button shows how long it waits
+    expect(game.next("reveal", 0, at + 500)).toBe(true);
+    for (const ms of [501, 650, 900]) expect(game.next("reveal", 0, at + ms)).toBe(false);
+    expect([game.state.phase, game.state.index, game.answers.size]).toEqual(["ready", 1, 0]);
+    // The press that comes just after the game went on by itself is late, too.
+    until(game, "reveal", 1);
+    const due = game.due!;
+    game.tick(due);
+    expect(game.next("reveal", 1, due + 1)).toBe(false);
+    expect(game.state.phase).toBe("podium");
+  });
+
+  test("stands still while its player is away, and gives an answer its whole moment again", () => {
+    const much = 5 * 3_600_000;
+    for (const phase of ["info", "reveal"] as const) {
+      const game = start([info, ask("One"), ask("Two")]);
+      if (phase === "reveal") until(game, "reveal", 1);
+      const stays = game.due! - game.state.since, back = game.state.since + much;
+      game.pause();
+      expect([game.state.phase, game.due]).toEqual([phase, null]);
+      expect(game.deserted(new Set(), back)).toBe(false); // the room itself says for how long they may come back
+      game.resume(back);
+      expect(game.due).toBe(back + stays);
+    }
   });
 
   test("has one place, and starts again at once, with the same quiz or another", () => {
