@@ -18,4 +18,6 @@ Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tun
 | `roll`, `third`, `second`, `roll-long`, `win` | The podium |
 | `boom1` to `boom4` | One firework each |
 
+`lobby`, `think` and `last` have the volume of the music, all the others that of the effects.
+
 `lobby` and `think` have a quarter of a second more at both ends, so that the round can be cut inside the file.

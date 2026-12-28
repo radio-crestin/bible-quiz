@@ -26,12 +26,12 @@ function load(cue: Cue): Promise<AudioBuffer | null> {
 interface Voice { stop: (fade?: number) => void }
 const NEAR = 0.25; // the server's clock and this one agree to about this
 /** Plays one from second `from` of it, `at` seconds from now. One that must fit what is on the screen is entered late rather than played late; a short one that comes too late is left out. */
-function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, music = false }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; music?: boolean } = {}): Voice {
+function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects" }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects" } = {}): Voice {
   const { desk } = sound;
   if (!desk || !sound.awake) return { stop: () => {} };
   const { audio } = desk, due = audio.currentTime + at, round = ROUND[cue], out = audio.createGain();
   let source: AudioBufferSourceNode | null = null, over = false;
-  out.connect(music ? desk.music : desk.effects);
+  out.connect(desk[by]);
   void load(cue).then((file) => {
     if (!file || over) return;
     const late = Math.max(0, audio.currentTime - due);
@@ -69,14 +69,14 @@ export const cues = {
   join: () => void start("join"),
   question: () => (sound.duck(3.2, 0.1), one("question")),
   answers: (at = 0) => void start("answers", { at }), // seconds from now
-  /** A heartbeat while they think, then the last five seconds, whose stroke falls when the time is up. The music is silent meanwhile. */
+  /** A heartbeat while they think, then the last five seconds, whose stroke falls when the time is up. The band is silent meanwhile. */
   think(left: number) {
     quiet();
     if (left <= 0) return;
     const calm = left - LAST;
-    if (calm > 0) held.push(start("think", { long: calm + 0.04 }));
-    held.push(start("last", { at: Math.max(0, calm), from: Math.max(0, -calm), fits: true, long: Math.min(left, LAST) + RINGS, rings: RINGS }));
-    sound.duck(left + 1, 0);
+    if (calm > 0) held.push(start("think", { long: calm + 0.04, by: "tension" }));
+    held.push(start("last", { at: Math.max(0, calm), from: Math.max(0, -calm), fits: true, long: Math.min(left, LAST) + RINGS, rings: RINGS, by: "tension" }));
+    sound.duck(left + 1, 0, true);
   },
   /** The breath, then the answer lights up: `HOLD_MS` later. */
   answer() {
@@ -103,6 +103,6 @@ export const cues = {
   lobby(on: boolean) {
     if (on === Boolean(lobby)) return;
     if (!on) return void (lobby?.stop(0.6), (lobby = null));
-    if (sound.awake) lobby = start("lobby", { music: true });
+    if (sound.awake) lobby = start("lobby", { by: "music" });
   },
 };

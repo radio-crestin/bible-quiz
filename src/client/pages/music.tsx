@@ -26,17 +26,17 @@ export function MusicButton({ onWall = false }: { onWall?: boolean }) {
 
 /** How loud the music is, how loud the effects are, and one switch for all of it. A short effect says how loud they have become. */
 export function Volumes({ onMute }: { onMute?: () => void }) {
-  const { choice, loud, effects } = useStore(music), off = useStore(muted);
-  const slider = (icon: IconName, title: string, value: number, idle: boolean, set: (n: number) => void, done?: () => void) => (
+  const { loud, effects } = useStore(music), off = useStore(muted);
+  const slider = (icon: IconName, title: string, hint: string, value: number, set: (n: number) => void, done?: () => void) => (
     <label class="loud">
-      <Icon name={icon} /><span>{title}</span><output>{value}</output>
-      <input type="range" min="0" max="100" step="5" value={value} disabled={idle} style={{ "--part": `${value}%` }} onInput={(e) => set(Number(e.currentTarget.value))} onChange={done} />
+      <Icon name={icon} /><span>{title}<small>{hint}</small></span><output>{value}</output>
+      <input type="range" min="0" max="100" step="5" value={value} disabled={off} style={{ "--part": `${value}%` }} onInput={(e) => set(Number(e.currentTarget.value))} onChange={done} />
     </label>
   );
   return (
     <div class="volumes">
-      {slider("note", t.musicLoud, loud, off || choice === "none", (loud) => setMusic({ loud }))}
-      {slider("effects", t.effectsLoud, effects, off, (effects) => setMusic({ effects }), cues.sample)}
+      {slider("note", t.musicLoud, t.musicLoudHint, loud, (loud) => setMusic({ loud }))}
+      {slider("effects", t.effectsLoud, t.effectsLoudHint, effects, (effects) => setMusic({ effects }), cues.sample)}
       <Switch on={!off} title={t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), sound.mute(!on))} />
     </div>
   );

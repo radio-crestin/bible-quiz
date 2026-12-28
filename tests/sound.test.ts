@@ -232,3 +232,23 @@ test("the waiting tune goes round until the game starts, through the music's vol
   cues.lobby(false);
   expect(heard()[0]![2]).toBeLessThan(2);
 });
+
+test("the sound under a question goes on like music and has the music's volume, whatever tune was chosen; what strikes once has the effects'", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  const [, band, hits, tension] = gains, through = () => gains.at(-1)!.into;
+  setMusic({ choice: "amazing-grace", loud: 100, effects: 0 });
+  const usual = tension!.gain.last!;
+  expect(usual).toBeGreaterThan(0);
+  cues.think(20); await settle();
+  expect(sources.map((s) => s.buffer.name)).toEqual(["think", "last"]);
+  expect(gains.slice(-2).map((g) => g.into)).toEqual([tension, tension]);
+  expect(band!.gain.plan.some(([to, from]) => to === 0 && from === context.currentTime)).toBe(true); // the hymn is silent under it, also with no effects to be heard
+  setMusic({ loud: 25 });
+  expect(tension!.gain.last).toBeCloseTo(usual / 8);
+  setMusic({ loud: 0 });
+  expect([tension!.gain.last, band!.gain.last]).toEqual([0, 0]);
+  setMusic({ effects: 100 });
+  expect(tension!.gain.last).toBe(0);
+  for (const cue of [cues.question, cues.climb, cues.answer]) { cue(); await settle(); expect(through()).toBe(hits); }
+});

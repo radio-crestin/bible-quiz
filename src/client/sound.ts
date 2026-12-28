@@ -2,10 +2,11 @@
 
 let audio: AudioContext | null = null;
 let out: GainNode;
-/** The music and the effects each have a volume of their own, and the music steps back for the effects. */
-let band: GainNode, hits: GainNode;
+/** What goes on and on has the volume of the music, what strikes once that of the effects. The band, a tune, steps back for the rest; the tension under a question does not. */
+let band: GainNode, tension: GainNode, hits: GainNode;
+const TENSE = 1.65; // its files are quieter than the tunes
 let level = 1, hit = 1;
-let softUntil = 0, soft = 0.25; // the music is held back till then, to this part of its volume
+let softUntil = 0, soft = 0.25, replaced = false; // the band is held back till then, to this part of its volume; or something else of the music plays instead
 let muted = localStorage.getItem("bq:muted") === "1";
 const watchers = new Set<() => void>();
 
@@ -23,6 +24,9 @@ function wake(): Promise<void> {
     hits = audio.createGain();
     hits.gain.value = hit;
     hits.connect(out);
+    tension = audio.createGain();
+    tension.gain.value = level * TENSE;
+    tension.connect(out);
     audio.onstatechange = tell;
   }
   return audio.state === "suspended" ? audio.resume() : Promise.resolve();
@@ -33,7 +37,7 @@ function setBand() {
   if (!audio) return;
   const now = audio.currentTime;
   band.gain.cancelScheduledValues(now);
-  if (softUntil > now && hit) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
+  if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
   else band.gain.setTargetAtTime(level, now, 0.05);
 }
 function hush(on: boolean) {
@@ -68,6 +72,7 @@ export const sound = {
   },
   set music(loud: number) {
     level = loud;
+    if (audio) tension.gain.setTargetAtTime(loud * TENSE, audio.currentTime, 0.05);
     setBand();
   },
   set effects(loud: number) {
@@ -75,15 +80,15 @@ export const sound = {
     if (audio) hits.gain.setTargetAtTime(loud, audio.currentTime, 0.05);
     setBand();
   },
-  /** The music steps back while something else is to be heard: to a part of its volume, or to nothing. What is said last counts. */
-  duck(seconds: number, to = 0.25) {
+  /** The band steps back while something else is to be heard: to a part of its volume, or to nothing. `instead`: for the tension, which is music too. What is said last counts. */
+  duck(seconds: number, to = 0.25, instead = false) {
     if (audio) softUntil = audio.currentTime + seconds;
-    soft = to;
+    [soft, replaced] = [to, instead];
     setBand();
   },
   /** Where recorded sounds go, once the first touch woke it. */
   get desk() {
-    return audio && { audio, music: band, effects: hits };
+    return audio && { audio, music: band, tension, effects: hits };
   },
   mute(on: boolean) {
     localStorage.setItem("bq:muted", on ? "1" : "0");
