@@ -14,7 +14,7 @@ const ask = (id: string, text: { ro: string; en: string }, more: object = {}) =>
   ({ type: "question", id, text, options: [{ text: both("Corect", "Right"), correct: true }, { text: both("Greșit", "Wrong") }], ...more });
 const DAVID = ask("goliath", both("Cu ce l-a doborât David pe uriaș?", "What did David use to knock the giant down?"), { tags: [both("David"), both("Goliat", "Goliath")], category: "things", reference: both("1 Samuel 17:49-50") });
 const SAUL = ask("saul", both("Cine a cântat la harpă?", "Who played the harp?"), { tags: [both("Împăratul Saul", "King Saul"), both("David")], category: "people", reference: both("1 Samuel 16:23") });
-const LOVE = ask("love", both("De ce L-a trimis Dumnezeu pe Fiul?", "Why did God send his Son?"), { tags: [both("Dragostea", "Love")], category: "teaching", reference: both("Ioan 3:15-17", "John 3:15-17") });
+const LOVE = ask("love", both("De ce L-a trimis Dumnezeu pe Fiul?", "Why did God send his Son?"), { tags: [both("Dragostea", "Love")], category: "teaching", reference: both("Ev. Ioan 3:15-17", "John 3:15-17") });
 const LETTER = ask("letter", both("Ce este păcatul?", "What is sin?"), { tags: [], category: "teaching", reference: both("1 Ioan 3:4; Romani 3:23", "1 John 3:4; Romans 3:23") });
 const ONLY_RO = ask("only-ro", both("Câte zile a ținut țara post?", ""), { tags: [both("Postul", "Fasting")] });
 const quiz = (title: string, slides: unknown[], more: object = {}) => ({ title: both(title), slides, ...more });
@@ -43,7 +43,7 @@ describe("the public questions, one by one", () => {
     [{ words: "uriaș" }, ["goliath"]], [{ words: "URIAS" }, ["goliath"]], [{ words: "giant" }, ["goliath"]], [{ words: "harpa" }, ["saul"]], [{ words: "trimite" }, []],
     [{ tags: ["David"] }, ["goliath", "saul"]], [{ tags: ["goliat"] }, ["goliath"]], [{ tags: ["David", "Goliath"] }, ["goliath"]], [{ tags: ["imparatul saul"] }, ["saul"]], [{ tags: ["Saul"] }, []],
     [{ bible: "1 Samuel" }, ["goliath", "saul"]], [{ bible: "Samuel 17" }, ["goliath"]], [{ bible: "1 Samuel 16-17" }, ["goliath", "saul"]], [{ bible: "John 3" }, ["love"]], [{ bible: "Ioan" }, ["love"]],
-    [{ bible: "1 John" }, ["letter"]], [{ bible: "Romans 3:23" }, ["letter"]], [{ bible: "John 3:16" }, ["love"]], [{ bible: "John 3:14" }, []], [{ bible: "John 31" }, []],
+    [{ bible: "1 John" }, ["letter"]], [{ bible: "Romans 3:23" }, ["letter"]], [{ bible: "John 3:16" }, ["love"]], [{ bible: "John 3:14" }, []], [{ bible: "John 3:1-15" }, ["love"]], [{ bible: "Ioan 3:18-20" }, []], [{ bible: "1 Samuel 17:1-60" }, ["goliath"]], [{ bible: "John 31" }, []],
     [{ category: "teaching" }, ["letter", "love"]], [{ category: "places" }, []],
     [{ language: "ro" }, ["goliath", "letter", "love", "only-ro", "saul"]], [{ language: "en" }, ["goliath", "letter", "love", "saul"]], [{ language: "ro", words: "giant" }, []], [{ language: "en", words: "giant" }, ["goliath"]],
     [{ words: "David", tags: ["David"], bible: "1 Samuel 17", category: "things", language: "ro" }, ["goliath"]], [{ tags: ["David"], bible: "John" }, []],
@@ -163,7 +163,7 @@ describe("the ready quizzes on their way in", () => {
     expect((db.query("SELECT total_changes() AS n").get() as { n: number }).n - before.n).toBe(parts(made).length); // only the parts themselves go
   });
 
-  test("every one of the 11,709 questions, and the first quizzes' own, has a category and tags that say the same everywhere", async () => {
+  test("every one of the 11,708 questions, and the first quizzes' own, has a category and tags that say the same everywhere", async () => {
     const first = await Promise.all([...new Bun.Glob("content/*.json").scanSync()].map(async (f) => quizSchema.parse(await Bun.file(f).json())));
     const said = new Map<string, string>();
     for (const { slides } of [...first, ...compose(await collection()).map((m) => m.quiz)]) for (const s of slides) {
@@ -174,12 +174,12 @@ describe("the ready quizzes on their way in", () => {
       said.set(s.id!, about);
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
-    expect(said.size).toBe(11_804);
+    expect(said.size).toBe(11_803);
   });
 });
 
 test("a book is known by both its names, by its beginning, and with its number written in letters", () => {
-  for (const [ro, en] of BOOKS) for (const name of [ro, en]) expect([name, passage(`${name} 1:1`)]).toEqual([name, { books: [ro], chapters: [1, 1], verse: 1 }]);
+  for (const [ro, en] of BOOKS) for (const name of [ro, en]) expect([name, passage(`${name} 1:1`)]).toEqual([name, { books: [ro], chapters: [1, 1], verses: [1, 1] }]);
   for (const [typed, books] of [["psalmul 23", ["Psalmii"]], ["Psalm 23", ["Psalmii"]], ["I Samuel", ["1 Samuel"]], ["II Regi 3", ["2 Împărați"]], ["1Cor 13", ["1 Corinteni"]], ["Corinthians", ["1 Corinteni", "2 Corinteni"]], ["fapte", ["Faptele Apostolilor"]], ["Song of Solomon 2", ["Cântarea Cântărilor"]], ["iona", ["Iona"]], ["Gen. 3", ["Geneza"]]] as const)
     expect([typed, passage(typed)?.books]).toEqual([typed, [...books]]);
   for (const typed of ["", "Jo", "Narnia", "12", "John x y 3", "4 Samuel"]) expect([typed, passage(typed)]).toEqual([typed, null]);

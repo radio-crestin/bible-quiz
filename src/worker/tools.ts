@@ -71,7 +71,7 @@ export const TOOLS: Tool[] = [
     input: z.object({
       words: z.string().max(100).optional().describe("Words from the question, in Romanian or English, with or without ă â î ș ț: one or two are best. The options are not searched"),
       tags: z.array(z.string().min(1).max(LIMITS.keyword)).max(5).optional().describe("People, events or topics it is about, by their whole name in Romanian or English, from list_question_tags: David, Vindecările"),
-      bible: z.string().max(60).optional().describe("Where its verse is: a book, a chapter, several, or one verse: John, Ioan 3, 1 Samuel 16-18, John 3:16"),
+      bible: z.string().max(60).optional().describe("Where its verse is: a book, a chapter, several, or verses: John, Ioan 3, 1 Samuel 16-18, John 3:16-18. The surest way to see whether a question is there already"),
       category: z.enum(CATEGORIES).optional().describe("What it asks for"),
       language: z.enum(["ro", "en"]).optional().describe("Only questions written in this language, searched and given in it alone. Left out: both"),
       from: z.number().int().min(0).max(20_000).default(0).describe("How many to skip: next, from the answer before"),

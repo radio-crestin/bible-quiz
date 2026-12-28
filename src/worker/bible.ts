@@ -17,10 +17,13 @@ function books(typed: string): string[] {
   return [];
 }
 
-export interface Passage { books: string[]; chapters?: [number, number]; verse?: number }
-/** "John", "Ioan 3", "1 Samuel 16-18", "John 3:16". Nothing when there is no such book, or it could be several. */
+/** Both names of a book: a reference may spell one of them in its own way. */
+export const inBoth = (ro: string) => [...new Set(BOOKS.find((b) => b[0] === ro)!)];
+
+export interface Passage { books: string[]; chapters?: [number, number]; verses?: [number, number] }
+/** "John", "Ioan 3", "1 Samuel 16-18", "John 3:16", "John 3:16-18". Nothing when there is no such book, or it could be several. */
 export function passage(typed: string): Passage | null {
-  const [, nth, name, from, to, verse] = plain(typed).match(/^(?:([1-3]|i{1,3}) ?(?=[a-z]))?([a-z][a-z ]*?)\.?(?: (\d{1,3})(?: ?[-–] ?(\d{1,3}))?(?: ?[:.,] ?(\d{1,3})\b.*)?)?$/) ?? [];
+  const [, nth, name, from, to, verse, until] = plain(typed).match(/^(?:([1-3]|i{1,3}) ?(?=[a-z]))?([a-z][a-z ]*?)\.?(?: (\d{1,3})(?: ?[-–] ?(\d{1,3}))?(?: ?[:.,] ?(\d{1,3})(?: ?[-–] ?(\d{1,3}))?\b.*)?)?$/) ?? [];
   if (!name) return null;
   const number = nth && /i/.test(nth) ? String(nth.length) : nth;
   const found = books(number ? `${number} ${name}` : name);
@@ -28,15 +31,17 @@ export function passage(typed: string): Passage | null {
   const some = found.length || !nth || !/i/.test(nth) ? found : books(`${nth}${name}`);
   if (!some.length) return null;
   const chapter = Number(from);
-  return { books: some, ...(from && { chapters: [chapter, Math.max(chapter, Math.min(Number(to ?? from), chapter + 150))] }), ...(verse && !to && { verse: Number(verse) }) };
+  return { books: some, ...(from && { chapters: [chapter, Math.max(chapter, Math.min(Number(to ?? from), chapter + 150))] }), ...(verse && !to && { verses: [Number(verse), Math.max(Number(verse), Number(until ?? verse))] }) };
 }
 
-/** Whether one of these references, all of them in this chapter or not, has the verse in it: "John 3:14-17", "Daniel 6:10,16". */
-export function covers(refs: string, { books: [book], chapters, verse }: Passage): boolean {
-  const start = `${plain(book!)} ${chapters![0]}:`;
-  return plain(refs).split("xqx").map((r) => r.trim()).filter((r) => r.startsWith(start)).some((r) =>
-    r.slice(start.length).split(",").some((part) => {
+/** Whether one of these references has any of the verses in it: "John 3:14-17", "Daniel 6:10,16". Not all of them have to be in this chapter. */
+export function covers(refs: string, { books: some, chapters, verses }: Passage): boolean {
+  const starts = some.flatMap(inBoth).map((book) => `${plain(book)} ${chapters![0]}:`);
+  return plain(refs).split("xqx").map((r) => r.trim()).some((r) => {
+    const start = starts.find((s) => r.startsWith(s));
+    return start !== undefined && r.slice(start.length).split(",").some((part) => {
       const [a, b] = part.split(/[-–]/).map((n) => parseInt(n, 10));
-      return a! <= verse! && verse! <= (b || a!);
-    }));
+      return a! <= verses![1] && verses![0] <= (b || a!);
+    });
+  });
 }

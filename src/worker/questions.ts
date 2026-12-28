@@ -1,6 +1,6 @@
 import type { Question, Quiz } from "../shared/quiz";
 import { type Lang, type Text, filled } from "../shared/text";
-import { type Passage, covers, passage } from "./bible";
+import { type Passage, covers, inBoth, passage } from "./bible";
 import { Refused, matching } from "./quizzes";
 
 /**
@@ -29,10 +29,10 @@ function filters({ words: typed = "", tags = [], bible, category, language }: As
   let at: Passage | null = null;
   if (bible?.trim()) {
     at = passage(bible);
-    if (!at) throw new Refused("invalid", `bible: "${bible}" is not one book of the Bible. Write it like "John", "Ioan 3", "1 Samuel 16-18" or "John 3:16"`);
+    if (!at) throw new Refused("invalid", `bible: "${bible}" is not one book of the Bible. Write it like "John", "Ioan 3", "1 Samuel 16-18" or "John 3:16-18"`);
     const [first, last] = at.chapters ?? [];
     const chapters = first === undefined ? [""] : Array.from({ length: last! - first + 1 }, (_, i) => ` ${first + i}`);
-    parts.push({ name: `bible "${bible}"`, match: `refs : (${at.books.flatMap((book) => chapters.map((c) => `"xqx ${words(book).join(" ")}${c}"`)).join(" OR ")})` });
+    parts.push({ name: `bible "${bible}"`, match: `refs : (${at.books.flatMap(inBoth).flatMap((book) => chapters.map((c) => `"xqx ${words(book).join(" ")}${c}"`)).join(" OR ")})` });
   }
   if (category) parts.push({ name: `category "${category}"`, match: `tags : xq${category}` });
   if (language) parts.push({ name: `language "${language}"`, match: `tags : xq${language}` });
@@ -52,11 +52,11 @@ export async function findQuestions(db: D1Database, asked: Asked): Promise<Found
     const loose = whole(filters(asked, true).parts); // other endings of the same words
     if (loose !== match && (total = await many(loose))) match = loose;
   }
-  // One verse: the search knows where a reference begins, not how far it goes, so the chapter's own are read through.
+  // Verses: the search knows where a reference begins, not how far it goes, so the chapter's own are read through.
   let only: string | null = null;
-  if (at?.verse && total) {
+  if (at?.verses && total) {
     const { results } = await db.prepare(`SELECT rowid AS n, refs FROM question_search WHERE question_search MATCH ?1 LIMIT ${MANY}`).bind(match).all<{ n: number; refs: string }>();
-    const right = results.filter(({ refs }) => at.books.some((book) => covers(refs, { ...at, books: [book] }))).map(({ n }) => n);
+    const right = results.filter(({ refs }) => covers(refs, at!)).map(({ n }) => n);
     total = right.length;
     only = JSON.stringify(right);
   }
