@@ -40,7 +40,7 @@ main.desk { outline: none; overflow: auto; padding: 18px clamp(14px, 4vw, 44px) 
   .editor-top { position: sticky; top: 0; flex-wrap: nowrap; gap: 8px; padding-block: max(8px, env(safe-area-inset-top)) 8px; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
   .editor-says { position: sticky; top: calc(max(8px, env(safe-area-inset-top)) + 58px); z-index: 1; } .editor-says .banner { box-shadow: 0 6px 18px #0004; }
   .editor-top .tabs { flex: none; background: #e6eafc; } .editor-top .tabs button { min-width: 48px; min-height: 44px; padding: 0 10px; justify-content: center; }
-  :root:has(.editor:not(.open)) { scroll-padding: 80px 0 170px; }
+  :root:has(.editor:not(.open)) { scroll-padding: 80px 0 170px; } :root:has(.editor.open) { scroll-padding: 80px 0 100px; }
   .strip { flex: 1; overflow: visible; gap: 12px; padding: 12px max(12px, env(safe-area-inset-right)) calc(156px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .strip-item { height: 60px; padding: 4px 12px; } .strip-item > span:not(.mark) { font-size: 1.02rem; line-height: 1.15; } .strip-item[aria-current="true"]:not(:focus-visible) { border-color: transparent; }
   .strip-item, .grip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .strip li.dragged { opacity: 1; } .strip li.dragged .strip-item { background: var(--gold); color: #3a2500; } .strip li.dragged .grip { color: var(--gold); }
@@ -54,7 +54,7 @@ main.desk { outline: none; overflow: auto; padding: 18px clamp(14px, 4vw, 44px) 
   main.desk { overflow: visible; flex: 1; padding: 12px max(12px, env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); } main.desk > * + * { margin-top: 12px; }
   .paper { padding: 6px; border-radius: 18px; } .paper :is(input, textarea) { font-size: 1.3rem; }
   .options { gap: 13px 12px; } .options .tile { min-height: 58px; padding: 3px 6px 3px 12px; gap: 6px; border-radius: 16px; font-size: 1.15rem; }
-  .settings { grid-template-columns: 1fr; gap: 10px; } .settings > label, .points > label { grid-template-columns: 6.2rem minmax(0, 1fr); align-items: center; line-height: 1.15; } .points > :is(input, small) { margin-left: calc(6.2rem + 4px); width: auto; }
+  .settings { grid-template-columns: 1fr; gap: 10px; } .settings > label, .points > label { grid-template-columns: 6.2rem minmax(0, 1fr); align-items: center; line-height: 1.15; } .points > :is(input, small) { margin-left: calc(6.2rem + 4px); width: calc(100% - 6.2rem - 4px); }
   .slide-acts { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 10px; } .slide-acts .btn { flex: 1 1 130px; min-height: 46px; }
   .toast .link { padding: 10px 6px; } .toast { bottom: calc(150px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 24px); }
 }

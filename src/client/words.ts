@@ -340,6 +340,7 @@ export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO"
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
+export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */

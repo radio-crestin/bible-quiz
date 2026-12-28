@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Problem, quizProblems, slideProblems } from "../../shared/check";
-import { LIMITS, USUAL_POINTS } from "../../shared/limits";
+import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
@@ -11,7 +11,7 @@ import { go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, Loading, Notice, SoundButton, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
-import { counted, lang, num, t } from "../words";
+import { counted, lang, num, pointsStay, t } from "../words";
 import { Login } from "./account";
 
 const words = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
@@ -443,24 +443,39 @@ function Points({ value, onChange }: { value: number; onChange: (points: number)
   const [own, setOwn] = useState(!POINTS.includes(value));
   const [bad, setBad] = useState(false);
   const before = useRef(value);
+  const field = useRef<HTMLInputElement>(null);
+  const asked = useRef(false); // just now: the field is empty, and ready to be written in
+  useLayoutEffect(() => {
+    if (!own || !asked.current) return;
+    field.current!.focus();
+    field.current!.scrollIntoView({ block: "center" });
+  }, [own]);
+  useEffect(() => void (bad && field.current?.parentElement!.scrollIntoView({ block: "nearest" })), [bad]); // with its message
   const write = (text: string) => {
-    const points = Number(text);
-    const right = /^\d+$/.test(text) && points <= LIMITS.points;
-    setBad(!right);
+    const points = whole(text.trim());
+    const right = points !== null && points <= LIMITS.points;
+    setBad(!right && text.trim() !== "");
     onChange(right ? points : before.current); // on the way to 5001 there was a 500 that nobody meant
   };
-  const leave = (field: HTMLInputElement) => {
-    if (bad) field.value = String(before.current);
+  const leave = (text: string) => {
+    if (text.trim()) return; // a number that was refused stays there, with its message
+    if (POINTS.includes(value)) setOwn(false);
+    else field.current!.value = String(value);
+  };
+  const choose = (picked: string) => {
+    asked.current = picked === "own";
+    setOwn(asked.current);
     setBad(false);
+    if (!asked.current) onChange(Number(picked));
   };
   return (
     <div class="points">
-      <label>{t.pointsFor}<select value={own ? "own" : value} onChange={({ currentTarget: { value: picked } }) => (setOwn(picked === "own"), setBad(false), picked !== "own" && onChange(Number(picked)))}>
+      <label>{t.pointsFor}<select value={own ? "own" : value} onChange={(e) => choose(e.currentTarget.value)}>
         {POINTS.map((p) => <option key={p} value={p}>{p ? `${num(p)}${p === USUAL_POINTS ? ` (${t.pointsUsual})` : ""}` : t.noPoints}</option>)}
         <option value="own">{t.pointsOwn}</option>
       </select></label>
-      {own && <input type="number" inputMode="numeric" min={0} max={LIMITS.points} step={1} defaultValue={String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} autoFocus onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget)} />}
-      {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}</small>}
+      {own && <input ref={field} inputMode="numeric" autoComplete="off" maxLength={9} placeholder={num(2500)} defaultValue={asked.current ? "" : String(value)} aria-label={t.pointsOwnHint} aria-invalid={bad} onFocus={() => void (before.current = value)} onInput={(e) => write(e.currentTarget.value)} onBlur={(e) => leave(e.currentTarget.value)} />}
+      {own && <small class={bad ? "error" : ""} role={bad ? "alert" : undefined}>{t.pointsOwnHint}{bad && `. ${pointsStay(before.current)}`}</small>}
     </div>
   );
 }
