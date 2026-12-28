@@ -17,7 +17,7 @@ bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
 bun run check    # types
 bun run test     # with `bun run dev` running (another address: TEST_URL=…)
 bun run test:full # all of it, on a site it starts itself, with its data in memory
-# On a busy disk, keep the data of `bun run dev` in memory too: SITE_STATE=/dev/shm/bible-quiz for it and for the tests
+bun run test:full tests/live.test.ts # some of the tests, in the same way: a busy disk does not hold them up
 ```
 
 ## Put it online
