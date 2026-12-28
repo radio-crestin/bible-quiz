@@ -96,20 +96,26 @@ describe.concurrent("a live game", () => {
   }, 30_000);
 
   test("whenever a phone, the projector or the host lets go, it comes back to the same moment of the same game", async () => {
-    const { code, token } = await game(ana, { ...quiz, slides: [quiz.slides[0]] });
+    // Long enough to answer that a busy computer changes nothing: only the countdown before the options goes on while they are away.
+    const { code, token } = await game(ana, { ...quiz, slides: [{ ...quiz.slides[0], seconds: 240 }] });
     let host = await Seat.open(code, { role: "host", token });
     let screen = await Seat.open(code, { role: "screen" });
     const stayed = await Seat.player(code);
     let phone = await Seat.player(code);
     const pass = { id: phone.joined!.id, token: phone.joined!.token };
     const reload = async (phase: Parameters<Seat["phase"]>[0]) => {
-      await Promise.all([host, screen, stayed, phone].map((s) => s.phase(phase)));
+      const [left] = await Promise.all([stayed.phase(phase).then(() => stayed.view!), ...[host, screen, phone].map((s) => s.phase(phase))]);
       const { choice, score, name } = phone.view!.me!;
       for (const s of [host, screen, phone]) s.leave();
       [host, screen, phone] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" }), Seat.open(code, { role: "player", ...pass })]);
       await Promise.all([host, screen, phone].map((s) => s.until((s) => s.view !== null)));
-      const { index, opensAt, closesAt } = stayed.view!;
-      for (const s of [host, screen, phone]) expect(s.view).toMatchObject({ phase, index, opensAt, closesAt });
+      for (const view of [host, screen, phone].map((s) => s.view!)) {
+        // By the game's own clock, the countdown may have ended before this one was back: then it is where whoever stayed is now.
+        const wentOn = phase === "ready" && view.phase === "open" && view.now >= left.opensAt;
+        if (wentOn) await stayed.phase("open");
+        const { index, opensAt, closesAt, since } = wentOn ? stayed.view! : left;
+        expect(view).toMatchObject({ phase: wentOn ? "open" : phase, index, opensAt, closesAt, since });
+      }
       expect(phone.view!.me).toMatchObject({ id: pass.id, name, choice, score });
     };
     await reload("lobby");
@@ -128,7 +134,7 @@ describe.concurrent("a live game", () => {
     await reload("podium");
     expect(phone.view!.me!.score).toBeGreaterThan(900);
     expect(screen.view!.players).toBe(2);
-  }, 30_000);
+  }, 60_000);
 
   test("moves on by itself from Start to the podium, with the host's page closed and no step twice", async () => {
     const { autoAdvance: _, ...asSaved } = quiz; // a file from before this setting
