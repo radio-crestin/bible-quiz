@@ -17,7 +17,7 @@ async function database(whole = true) {
   const db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", ...(whole ? ["0004_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0003_ready_quizzes", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const prepare = (sql: string) => {
     const bound = (...values: any[]) => ({
       first: async () => db.query(sql).get(...values),
@@ -68,7 +68,7 @@ describe("the reports of a quiz", () => {
     const changed = [ask("Added"), three, { ...fixed(two, "Noe") }, { ...one, text: t("Reworded") }, { ...fixed(three, "x") }, ...slides.slice(3)];
     db.query("UPDATE quiz SET data = json_set(data, '$.slides', json(?)) WHERE id = 'christmas'").run(JSON.stringify(changed));
     db.query("INSERT INTO quiz VALUES ('mine', 'ana', 0, 99, 1, 2, ?, 0, 0)").run(JSON.stringify(quiz(two, ask("Mine"))));
-    db.run(await Bun.file("migrations/0004_reports.sql").text());
+    db.run(await Bun.file("migrations/0009_reports.sql").text());
     const ids = questions(read()).map((q) => q.id!);
     expect(ids.slice(1, 3)).toEqual(["christmas-3", "christmas-2"]);
     for (const n of [0, 3, 4]) expect(ids[n]).toMatch(/^[0-9a-f]{32}$/);
@@ -86,7 +86,7 @@ describe("the reports of a quiz", () => {
     add("copy", "ana", bare, ask("Dan's"), ask("Kept", { id: "kept" }), ask("New"), { type: "info", text: t("Info") });
     const now = () => db.query("SELECT id, data FROM quiz WHERE id <> 'copy' ORDER BY id").all();
     const before = now();
-    const again = (await Bun.file("migrations/0004_reports.sql").text()).split("-- What players wrote")[0]!;
+    const again = (await Bun.file("migrations/0009_reports.sql").text()).split("-- What players wrote")[0]!;
     db.run("CREATE TABLE written (id TEXT); CREATE TRIGGER wrote AFTER UPDATE ON quiz BEGIN INSERT INTO written VALUES (new.id); END");
     db.run(again);
     expect(db.query("SELECT id FROM written").all()).toEqual([{ id: "copy" }]);
@@ -96,6 +96,31 @@ describe("the reports of a quiz", () => {
     expect(ids[3]).toMatch(/^[0-9a-f]{32}$/);
     db.run(again);
     expect(db.query("SELECT count(*) AS n FROM written").get()).toEqual({ n: 1 });
+  });
+
+  test("a copy of a question that has the id of another ready one since gets that id, whatever its words; without ids there, its own", async () => {
+    const same = { "david-solomon-1": "easy-start-5", "christmas-1": "easy-start-2", "christmas-4": "easy-start-12", "miracles-parables-2": "easy-start-8", "miracles-parables-3": "easy-start-10", "miracles-parables-4": "easy-start-9", "easter-1": "easy-start-11", "books-8": "acts-paul-7" };
+    for (const merged of [true, false]) {
+      const { db } = await database(false);
+      const read = (id: string) => JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data) as Quiz;
+      const write = (id: string, q: Quiz) => db.query("UPDATE quiz SET data = ? WHERE id = ?").run(JSON.stringify(q), id);
+      const place = (id: string) => [id.replace(/-\d+$/, ""), Number(id.match(/\d+$/)![0]) - 1] as const;
+      const copies = Object.keys(same).map((was) => read(place(was)[0]).slides[place(was)[1]]!);
+      db.query("INSERT INTO quiz VALUES ('mine', 'ana', 0, 99, 1, 8, ?, 0, 0)").run(JSON.stringify(quiz(...copies)));
+      if (merged) {
+        for (const id of ["easy-start", "acts-paul", "david-solomon", "miracles-parables", "easter", "books"]) write(id, { ...read(id), slides: read(id).slides.map((s, n) => ({ ...s, id: `${id}-${n + 1}` })) as Quiz["slides"] });
+        for (const [was, now] of Object.entries(same)) {
+          const [[there, at], [from, n]] = [place(was), place(now)];
+          if (there === "christmas") continue; // the owner changed this one, so it still has no ids
+          const q = read(there);
+          q.slides[at] = read(from).slides[n]!;
+          write(there, q);
+        }
+      }
+      db.run(await Bun.file("migrations/0009_reports.sql").text());
+      expect(questions(read("mine")).map((q) => q.id!)).toEqual(merged ? Object.values(same) : Object.keys(same));
+      expect(questions(read("christmas"))[0]!.id).toBe(merged ? "easy-start-2" : "christmas-1");
+    }
   });
 
   test("the same words count together; past a hundred different ones the first and the last stay, and the others are counted", async () => {
