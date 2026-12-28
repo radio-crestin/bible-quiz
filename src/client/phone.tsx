@@ -113,13 +113,13 @@ export function Turn({ view, me, live, onAnswer, report, standing, after, goOn }
       <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
       <div class="turn-top">
         {told ? (
-          <div class="says" role="status">
+          <div key="says" class="says" role="status">
             <h1 class="pop">{result!.right ? t.right : result!.answered ? t.wrong : t.late}</h1>
             {result!.right && result!.points > 0 && <p class="gained pop">+{num(gained)}</p>}
             {goOn ? verse && <p class="standing pop">{verse}</p> : standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
         ) : (
-          <div class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
+          <div key="sheet" class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
         )}
       </div>
       <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
