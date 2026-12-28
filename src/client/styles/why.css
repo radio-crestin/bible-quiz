@@ -24,5 +24,8 @@
 /* On the big screen, beside the bars, down to the answers, as the clock is over. The bars make room for a long one. */
 .explained { --bars: 29; --bar: 6.4; } .explained:has(.why-wall.size-3, .why-wall.size-4) { --bars: 20; --bar: 4.4; }
 .why-wall { position: absolute; inset: calc(var(--u) * 10.4) calc(var(--u) * (var(--bars) + 2)) calc(var(--u) * -5.4) 0; display: grid; align-content: center; padding: 0 calc(var(--u) * 2.4); border-radius: calc(var(--u) * .8); background: #00000038; font: 700 calc(var(--u) * 3.1)/1.24 var(--calm); text-wrap: pretty; }
-.why-wall.size-1 { font-size: calc(var(--u) * 2.4); } .why-wall.size-2 { font-size: calc(var(--u) * 2.1); } .why-wall.size-3 { font-size: calc(var(--u) * 1.95); } .why-wall.size-4 { font-size: calc(var(--u) * 1.75); line-height: 1.2; }
+.why-wall.size-1 { font-size: calc(var(--u) * 2.4); } .why-wall.size-2 { font-size: calc(var(--u) * 2.05); } .why-wall.size-3 { font-size: calc(var(--u) * 1.95); } .why-wall.size-4 { font-size: calc(var(--u) * 1.75); line-height: 1.2; }
 .explained .bars { left: auto; width: calc(var(--u) * var(--bars)); gap: calc(var(--u) * .8); } .explained .bar { width: calc(var(--u) * var(--bar)); } .explained:has(.why-wall.size-3, .why-wall.size-4) .bar b { font-size: calc(var(--u) * 2.2); }
+@media (max-aspect-ratio: 1/1) { /* an upright screen: above the bars, as wide as the question */
+  .why-wall { inset-inline: 0; bottom: auto; height: calc(var(--u) * 23); } .explained .bars { inset: calc(var(--u) * 35) 0 calc(var(--u) * -4); width: auto; }
+}
