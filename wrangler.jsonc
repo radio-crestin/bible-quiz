@@ -20,6 +20,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "Vault"] }, { "tag": "v2", "new_sqlite_classes": ["Online"] }],
   "ratelimits": [
     { "name": "GAMES", "namespace_id": "6603161", "simple": { "limit": 20, "period": 60 } },
+    { "name": "REPORTS", "namespace_id": "6603163", "simple": { "limit": 60, "period": 60 } },
+    { "name": "NEW_ANSWERS", "namespace_id": "6603164", "simple": { "limit": 20, "period": 60 } },
     // A whole hall may go online from one address: what it asks for opens one room for each quiz at most.
     { "name": "PLAYERS", "namespace_id": "6603162", "simple": { "limit": 400, "period": 60 } }
   ],

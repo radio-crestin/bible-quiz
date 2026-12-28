@@ -15,7 +15,7 @@ describe.concurrent("an account", () => {
     const email = at("nume");
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
-    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false });
+    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false, reports: 0 });
     for (const [lang, kind] of [["ro", "man"], ["en", "woman"]] as const) {
       const offered = (await person.send("GET", `/api/names?lang=${lang}`)).body;
       expect((await person.send("POST", "/api/me/name", { name: offered[kind] })).status).toBe(200);

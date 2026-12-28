@@ -9,6 +9,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. One scre
 - **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
+- **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
 
 ## On your machine

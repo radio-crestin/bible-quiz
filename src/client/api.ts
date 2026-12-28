@@ -1,6 +1,7 @@
-import type { Quiz } from "../shared/quiz";
+import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
+import type { Report } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store } from "./store";
@@ -42,8 +43,9 @@ export interface Site { google: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 
 /** Who is signed in: undefined until the server says. */
-export const me = store<Viewer | null | undefined>(undefined);
-export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));
+export type Me = Viewer & { reports: number }; // reports: the questions reported to them
+export const me = store<Me | null | undefined>(undefined);
+export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads. */
@@ -64,6 +66,12 @@ export const quizzes = {
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
+};
+
+export const reports = {
+  list: () => call<Report[]>("GET", "/api/reports"),
+  dismiss: (ids: number[]) => call<null>("POST", "/api/reports/dismiss", ids),
+  correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
 };
 
 /** Another quiz in the same room: everyone in it stays. */
