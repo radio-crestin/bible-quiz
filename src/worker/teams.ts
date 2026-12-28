@@ -4,14 +4,15 @@ import type { Player } from "./game";
 /** The teams of a game, as they are kept. A player's own team is with the player. */
 export interface TeamsState {
   left: Record<number, number>; // by team: the points of players who are not in the game any more
+  free: number[]; // the teams of those who went away, the last one at the end
   dealt?: {
     count: number;
     byHand: boolean; // the host moved somebody since they were dealt
-    free: number[]; // the teams of those who went away, the last one at the end
   };
   own?: {
     limit: number; // the most players in one
     made: { n: number; key: string }[];
+    begun: boolean; // the game is on: the teams stay as they are, also one that everybody went away from
     next: number; // the number of the next one: none is used twice, so that an old invitation never leads to strangers
   };
 }
@@ -32,11 +33,11 @@ export class Teams {
 
   /** Everyone into one of a few teams by chance, as evenly as they go. */
   static dealt(count: unknown): TeamsState | null {
-    return Number.isInteger(count) && Number(count) >= 2 && Number(count) <= MAX_TEAMS ? { left: {}, dealt: { count: Number(count), byHand: false, free: [] } } : null;
+    return Number.isInteger(count) && Number(count) >= 2 && Number(count) <= MAX_TEAMS ? { left: {}, free: [], dealt: { count: Number(count), byHand: false } } : null;
   }
 
   static own(limit: unknown): TeamsState | null {
-    return isLimit(limit) ? { left: {}, own: { limit, made: [], next: OWN_FROM } } : null;
+    return isLimit(limit) ? { left: {}, free: [], own: { limit, made: [], begun: false, next: OWN_FROM } } : null;
   }
 
   deal() {
@@ -70,9 +71,10 @@ export class Teams {
     const least = Math.min(...sizes.map(([, size]) => size));
     const smallest = sizes.flatMap(([n, size]) => (size === least ? [n] : []));
     if (!smallest.length) return void this.make(p);
-    // Of those alike, the one that somebody left last, so that going out and in again changes no team. Where the host set them by hand, even or not, a place left there is filled first.
-    const left = dealt ? dealt.free.findLastIndex((n) => dealt.byHand || smallest.includes(n)) : -1;
-    p.team = left >= 0 ? dealt!.free.splice(left, 1)[0]! : pick(smallest);
+    // Of those alike, the one that somebody left last, so that going out and in again changes no team. Where people set them, even or not, a place left there is filled first.
+    const asSet = !dealt || dealt.byHand;
+    const left = this.state.free.findLastIndex((n) => (asSet ? this.hasRoom(n) : smallest.includes(n)));
+    p.team = left >= 0 ? this.state.free.splice(left, 1)[0]! : pick(smallest);
   }
 
   /** The host puts someone in another team, with the points they have. null: in a new one, where players make them. */
@@ -84,7 +86,8 @@ export class Teams {
       if (p.team !== to && !this.hasRoom(to)) return false;
       p.team = to;
     }
-    if (this.state.dealt) Object.assign(this.state.dealt, { free: [], byHand: true });
+    this.state.free = [];
+    if (this.state.dealt) this.state.dealt.byHand = true;
     this.tidy();
     return true;
   }
@@ -93,7 +96,7 @@ export class Teams {
   gone(p: Player) {
     if (p.team === undefined) return;
     this.state.left[p.team] = (this.state.left[p.team] ?? 0) + p.score;
-    this.state.dealt?.free.push(p.team);
+    this.state.free.push(p.team);
     this.tidy();
   }
 
@@ -157,6 +160,7 @@ export class Teams {
   settle() {
     const own = this.state.own;
     if (!own) return;
+    this.state.free = []; // who went away before now had all the time to choose again
     const alone = shuffled([...this.players.values()].filter((p) => p.team === undefined));
     if (alone.length === 1) this.place(alone[0]!);
     else {
@@ -164,11 +168,13 @@ export class Teams {
       alone.forEach((p, i) => (i < teams ? this.make(p) : (p.team = first + (i % teams))));
     }
     this.tidy();
+    own.begun = true;
   }
 
   /** A new game with the same people: nobody has points, and a team that nobody is in is gone. */
   again() {
-    this.state.left = {};
+    Object.assign(this.state, { left: {}, free: [] });
+    if (this.state.own) this.state.own.begun = false;
     this.tidy();
   }
 
@@ -183,7 +189,7 @@ export class Teams {
     const { own, left } = this.state;
     if (!own) return;
     const { sizes } = this;
-    own.made = own.made.filter(({ n }) => sizes.get(n) || left[n]);
+    if (!own.begun) own.made = own.made.filter(({ n }) => sizes.get(n) || left[n]);
     for (const p of this.players.values()) if (p.asks !== undefined && (p.team !== undefined || !this.hasRoom(p.asks))) p.asks = undefined;
   }
 

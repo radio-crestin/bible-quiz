@@ -340,6 +340,27 @@ describe("teams that players make", () => {
     expect([at("p1"), at("p3")]).toEqual([one, one]);
   });
 
+  test("once the game has begun nobody gets into another team by going out and in again, whatever the sizes", () => {
+    for (const set of [[3, 1], [4, 2], [1], [1, 1], [4, 4, 2], [3, 2], [2, 4, 1, 3]])
+      for (const way of ["hall", "friends"] as const)
+        for (const points of [false, true]) {
+          const { game, join, at, create, enters, key } = make(set.reduce((a, b) => a + b), 4, way);
+          let next = 0;
+          for (const size of set) {
+            const first = `p${next++}`;
+            create(first);
+            for (let i = 1; i < size; i++) enters(`p${next++}`, key(first));
+          }
+          round(game, points ? ["p0"] : []);
+          for (let who = 0; who < next; who++) {
+            const team = at(`p${who}`)!, size = game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size;
+            game.remove(`p${who}`);
+            expect(at(join())).toBe(team);
+            expect(game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size).toBe(size);
+          }
+        }
+  });
+
   test("the limit may be changed as long as every team fits in it, and an old invitation never leads to another team", () => {
     const { game, create, enters, quits, key } = make(5, 4);
     create("p0");
