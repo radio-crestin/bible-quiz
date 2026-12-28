@@ -171,8 +171,8 @@ describe("a question", () => {
   });
 });
 
-test("until a question closes, no view says which option is right, not even the host's", () => {
-  const game = start();
+test("until a question closes, no view says which option is right, nor why, not even the host's", () => {
+  const game = start([ask({ explanation: t("God told him to") }), ask()]);
   const check = () => {
     for (const role of ["player", "screen", "host"] as const) {
       const { slide } = game.view(role, 0, all, "Ana");
@@ -180,6 +180,7 @@ test("until a question closes, no view says which option is right, not even the 
       else expect(slide).not.toHaveProperty("correct");
       expect(slide).not.toHaveProperty("counts");
       expect(slide).not.toHaveProperty("reference");
+      expect(slide).not.toHaveProperty("explanation");
     }
     expect(game.view("host", 0, all).slide!.options).toHaveLength(3); // who may read them aloud
   };
@@ -197,6 +198,33 @@ test("until a question closes, no view says which option is right, not even the 
   expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
   expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
   expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
+  for (const role of ["player", "screen", "host"] as const) expect(game.view(role, at, all, "Ana").slide!.explanation).toEqual(t("God told him to"));
+});
+
+test("a game that moves by itself leaves time to read the explanation, by its number of words, in the longer language", () => {
+  const stays = (explanation?: Question["explanation"]) => {
+    const game = start([ask({ explanation }), ask()], undefined, true), at = opened(game);
+    game.close(at + 5000);
+    return game.due! - at - 5000;
+  };
+  const words = (n: number) => Array(n).fill("ark").join(" ");
+  const none = stays();
+  expect(stays({ ro: "", en: "" })).toBe(none);
+  let last = none;
+  for (const n of [1, 10, 40, 80]) {
+    const now = stays({ ro: "", en: words(n) });
+    expect(now).toBeGreaterThan(last);
+    expect(stays({ ro: words(n), en: words(1) })).toBe(now);
+    last = now;
+  }
+  expect((stays(t(words(40))) - none) / 40).toBeWithin(200, 501); // from 120 to 300 words a minute
+});
+
+test("a quiz from before explanations is taken as it is, and one that is too long is not", () => {
+  const quiz = (explanation?: unknown) => quizSchema.safeParse({ title: "Q", slides: [{ ...ask(), ...(explanation !== undefined && { explanation }) }] });
+  expect(quiz().data!.slides[0]).toEqual(ask());
+  expect(quiz("De ce").data!.slides[0]).toMatchObject({ explanation: { ro: "De ce", en: "" } });
+  expect([quiz(t("x".repeat(400))).success, quiz(t("x".repeat(401))).success]).toEqual([true, false]);
 });
 
 describe("the leaderboard", () => {

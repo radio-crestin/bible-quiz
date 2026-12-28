@@ -497,3 +497,31 @@ test("a room that stays awake knows at once when a big screen comes and when it 
     expect(screens()).toBe(1 - i);
   }
 });
+
+test("among friends whoever opened the game pauses it to read, nobody else; once they are gone, whoever is left can go on", async () => {
+  const room = one(rooms, "paused"), token = "the-one-who-opened-it";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends");
+  const comesIn = async (name: string, host = false) => {
+    const phone = line(room, { role: "player", id: null, host, names: { man: name, woman: "Lydia12" } });
+    await says(room, phone, { t: "join", name });
+    return phone;
+  };
+  const now = (phone: Phone) => phone.views.at(-1)!;
+  const [ana, dan] = [await comesIn("Ana", true), await comesIn("Dan")];
+  await says(room, ana, { t: "next", phase: "lobby", index: -1 });
+  await pass(room, READY_MS + 1000);
+  for (const p of [ana, dan]) await says(room, p, { t: "answer", index: 0, choice: [0] });
+  expect([ana, dan].map((p) => [now(p).phase, now(p).held, now(p).me!.leads])).toEqual([["reveal", false, true], ["reveal", false, false]]);
+  const due = now(dan).movesAt;
+  await says(room, dan, { t: "auto", on: false });
+  expect([now(dan).held, now(dan).movesAt]).toEqual([false, due]);
+  await says(room, ana, { t: "auto", on: false });
+  await pass(room, 600_000);
+  await says(room, dan, { t: "auto", on: true });
+  expect([ana, dan].map((p) => [now(p).phase, now(p).held, now(p).movesAt])).toEqual([["reveal", true, 0], ["reveal", true, 0]]);
+  await drops(room, ana);
+  expect(now(dan).me!.leads).toBe(true);
+  await says(room, dan, { t: "auto", on: true });
+  await pass(room, 5000);
+  expect(now(dan)).toMatchObject({ index: 1, held: false });
+});
