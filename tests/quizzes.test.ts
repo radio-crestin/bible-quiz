@@ -62,7 +62,8 @@ test("the ready quizzes online are those in content/, but for one the site's own
     const id = file.replace(/^\d+-|\.json$/g, "");
     if (id === "exodus" || id === "prophets") continue;
     const quiz = quizSchema.parse(await Bun.file(`content/${file}`).json());
-    expect(online[id]).toEqual(quiz);
+    // The same, with each question's lasting id: the one in the file, or its quiz and place (migrations/0009_reports.sql).
+    expect(online[id]).toEqual({ ...quiz, slides: quiz.slides.map((s, n) => (s.type === "question" ? { id: `${id}-${n + 1}`, ...s } : s)) });
     expect(quizProblems(quiz)).toEqual([]);
   }
 });
