@@ -215,7 +215,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .home { padding-top: 30px; } .home .find { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } .home .find > * { grid-column: 1 / -1; } .home .find > .find-box { grid-area: 1 / 2; } .home .find > .themes { grid-area: 1 / 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; /* not a very short one: that makes a transition of every change there is, and who measures at once sees what was before */ }
 }
 
 /* Saying that a question is wrong: a quiet button on the stage, then one small window. */

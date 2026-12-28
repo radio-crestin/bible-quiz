@@ -33,3 +33,9 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
   for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
+
+test("for less motion there are no transitions at all: with a very short one, letters that are made to fit are measured as they were before", async () => {
+  const [, calm] = /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{([^}]*)\}/.exec(await css("base")) ?? [];
+  expect(calm).toContain("transition: none !important");
+  expect(calm).not.toContain("transition-duration");
+});
