@@ -164,7 +164,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   }, [at, open, small]);
 
   const show = (next: number | null, isNew = false) => (setAt(next), setFresh(isNew), setOpen(true));
-  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next));
+  const [turn, setTurn] = useState(0); // another slide may now stand at the same number: its form is a new one
+  const setSlides = (slides: Slide[], next: number | null) => (change({ ...quiz, slides }), setAt(next), setTurn(turn + 1));
   const put = (part: Partial<Slide>) => at !== null && change({ ...quiz, slides: quiz.slides.map((s, i) => (i === at ? ({ ...s, ...part } as Slide) : s)) });
   const add = (s: Slide) => {
     const last = at === null || (small && !open);
@@ -308,8 +309,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
             )}
           </About>
         ) : slide.type === "info"
-          ? <InfoForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
-          : <QuestionForm key={`${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
+          ? <InfoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
+          : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
         {small && slide && at !== null && (
           <div class="slide-acts">
             <button type="button" class="btn small quiet" disabled={full} onClick={() => add(structuredClone(slide))}><Icon name="copy" />{t.double2}</button>

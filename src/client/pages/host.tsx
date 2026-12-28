@@ -5,7 +5,7 @@ import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
 import { played } from "../install";
-import { passOf, useAwake, useLeft, useLive } from "../live";
+import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { back, go, useHold } from "../route";
 import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
@@ -56,7 +56,7 @@ export function Host({ code }: { code: string }) {
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
-                <ol class="host-top">{view.top!.map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
+                <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
                 <div class="row">
                   <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -91,7 +91,7 @@ export function Host({ code }: { code: string }) {
             </ul>
           </div>
           {view.phase === "podium" || view.phase === "lobby"
-            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), go("/"))}>{t.leave}</button>
+            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
