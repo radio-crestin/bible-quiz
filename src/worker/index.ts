@@ -5,7 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
-import { authFor, viewerById, viewerOf } from "./auth";
+import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { Quizzes, Refused } from "./quizzes";
 import { newSecret, secretHash } from "./room";
 import { TOOLS } from "./tools";
@@ -48,6 +48,7 @@ app.use("/api/*", async (c, next) => {
 });
 app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
+app.get("/api/google", (c) => c.json(hasGoogle(c.env)));
 app.get("/api/me", async (c) => c.json(await viewerOf(c.env, c.req.raw, originOf(c))));
 
 app.get("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).list(c.req.query("mine") === undefined ? "public" : "mine")));

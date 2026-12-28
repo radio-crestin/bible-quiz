@@ -9,10 +9,12 @@ export class Person {
   /** An address of their own: sign-up is limited per address. (Cloudflare sets this header itself: a visitor cannot.) */
   private readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
 
-  async send(method: string, path: string, body?: unknown): Promise<{ status: number; body: any; location: string | null }> {
-    const headers: Record<string, string> = { origin: SITE, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") };
+  constructor(private readonly site = SITE) {}
+
+  async send(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: any; location: string | null }> {
+    const headers: Record<string, string> = { origin: this.site, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "), ...more };
     if (body !== undefined) headers["content-type"] = "application/json";
-    const response = await fetch(SITE + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
     for (const line of response.headers.getSetCookie()) {
       const [name, ...value] = line.split(";")[0]!.split("=");
       this.cookies.set(name!, value.join("="));
@@ -21,9 +23,9 @@ export class Person {
     return { status: response.status, location: response.headers.get("location"), body: text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
   }
 
-  static async signedUp(name: string): Promise<Person> {
-    const person = new Person();
-    const { status, body } = await person.send("POST", "/api/auth/sign-up/email", { name, email: `${name}-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" });
+  static async signedUp(name: string, email = `${name}-${crypto.randomUUID()}@example.com`, site = SITE): Promise<Person> {
+    const person = new Person(site);
+    const { status, body } = await person.send("POST", "/api/auth/sign-up/email", { name, email, password: "o-parola-buna" });
     if (status !== 200) throw new Error(`sign-up: ${status} ${JSON.stringify(body)}`);
     return person;
   }

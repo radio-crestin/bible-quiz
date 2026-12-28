@@ -77,6 +77,7 @@ label { font-weight: 700; }
 .notice { flex: 1; display: grid; place-items: center; padding: 24px 16px; }
 .notice > .card { width: min(460px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 30px 26px; }
 .account { justify-items: stretch !important; } .account label { display: grid; gap: 4px; text-align: left; } .account small { font-weight: 600; color: var(--soft); }
+.or { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: .95rem; } .or::before, .or::after { content: ""; flex: 1; border-top: 2px solid #1a205022; }
 .account .logo { justify-self: center; color: var(--text); text-shadow: none; } .account .row { justify-content: center; }
 dialog { border: 0; padding: 0; margin: auto; background: none; color: var(--text); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
 dialog::backdrop { background: #050a2acc; }

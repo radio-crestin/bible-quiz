@@ -1,0 +1,120 @@
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { Person } from "./support";
+
+setDefaultTimeout(20_000);
+
+let node: Bun.Subprocess<"pipe", "pipe", "inherit">;
+let site = "";
+beforeAll(async () => {
+  node = Bun.spawn(["node", "tests/google-site.ts"], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  let said = "";
+  for await (const chunk of node.stdout.pipeThrough(new TextDecoderStream())) if ((site = (said += chunk).match(/^READY (\S+)$/m)?.[1] ?? "")) break;
+  expect(site).not.toBe("");
+}, 60_000);
+afterAll(async () => {
+  node.stdin.end();
+  await node.exited;
+});
+
+const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
+const googler = (email: string, more = {}) => ({ sub: createHash("sha256").update(email).digest("hex"), email, email_verified: true, name: "Ana de la Google", ...more });
+
+/** Goes to Google as `who` and comes back; the answer is where the site then sends them. */
+async function throughGoogle(person: Person, who: object, path = "sign-in/social", more = {}): Promise<string> {
+  const { status, body } = await person.send("POST", `/api/auth/${path}`, { provider: "google", callbackURL: "/panel", errorCallbackURL: "/login", ...more });
+  expect(status).toBe(200);
+  const google = new URL(body.url);
+  expect(google.origin).toBe("https://accounts.google.com");
+  expect(google.searchParams.get("prompt")).toBe("select_account");
+  expect(google.searchParams.get("redirect_uri")).toBe(`${site}/api/auth/callback/google`);
+  const back = await person.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state: google.searchParams.get("state")!, code: JSON.stringify(who) })}`, undefined, { "sec-fetch-mode": "navigate" });
+  return back.location!;
+}
+const me = async (person: Person) => (await person.send("GET", "/api/me")).body;
+
+test("the button is there only where the keys are", async () => {
+  expect((await new Person(site).send("GET", "/api/google")).body).toBe(true);
+  expect((await new Person().send("GET", "/api/google")).body).toBe(false);
+  expect((await new Person().send("POST", "/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" })).status).toBe(404);
+});
+
+test("somebody new signs in with Google, and finds the same quizzes on another machine", async () => {
+  const who = googler(at("nou"));
+  const ana = new Person(site);
+  expect(await throughGoogle(ana, who)).toEndWith("/panel");
+  expect(await me(ana)).toMatchObject({ name: "Ana de la Google", owner: false });
+  const made = await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Al meu", en: "Mine" }, slides: [] });
+  expect(made.status).toBe(201);
+  // What Google gave to reach their account there was not kept.
+  const [{ id: accountId }] = (await ana.send("GET", "/api/auth/list-accounts")).body;
+  const kept = await ana.send("POST", "/api/auth/get-access-token", { accountId });
+  expect(kept.body).toMatchObject({ accessToken: "", scopes: ["openid", "email", "profile"] });
+
+  const elsewhere = new Person(site);
+  await throughGoogle(elsewhere, who);
+  expect((await elsewhere.send("GET", `/api/quizzes/${made.body.id}`)).status).toBe(200);
+});
+
+test("a Google account joins the account with its email only after that account's password", async () => {
+  const email = at("vechi");
+  const old = await Person.signedUp("vechi", email, site);
+  const made = await old.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Vechi", en: "Old" }, slides: [] });
+  const who = googler(email);
+
+  const person = new Person(site);
+  expect(await throughGoogle(person, who)).toContain("error=account_not_linked");
+  expect(await me(person)).toBeNull();
+
+  // Signed in with the password, they add Google: only the one with the same email.
+  expect((await person.send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(200);
+  expect(await throughGoogle(person, googler(at("altul")), "link-social")).toContain("error=");
+  expect(await throughGoogle(person, who, "link-social")).toEndWith("/panel");
+
+  const later = new Person(site);
+  expect(await throughGoogle(later, who)).toEndWith("/panel");
+  expect((await later.send("GET", `/api/quizzes/${made.body.id}`)).status).toBe(200);
+  expect(await me(later)).toMatchObject({ owner: false });
+});
+
+test("whoever took an email with a password first gets nothing of its real person", async () => {
+  const email = at("luat");
+  const thief = await Person.signedUp("hotul", email, site);
+  const real = new Person(site);
+  expect(await throughGoogle(real, googler(email))).toContain("error=account_not_linked");
+  expect(await me(real)).toBeNull(); // not let into an account that someone else made and still opens
+  expect(await throughGoogle(thief, googler(at("hotul")), "link-social")).toContain("error=");
+});
+
+test("an email that Google has not checked opens nothing", async () => {
+  const taken = at("luat");
+  await Person.signedUp("ion", taken, site);
+  for (const email of [taken, at("neverificat")]) {
+    const person = new Person(site);
+    expect(await throughGoogle(person, googler(email, { email_verified: false }))).toContain("error=");
+    expect(await me(person)).toBeNull();
+  }
+});
+
+test("someone else's way back from Google signs nobody in", async () => {
+  const thief = new Person(site);
+  const { body } = await thief.send("POST", "/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel", errorCallbackURL: "/login" });
+  const victim = new Person(site);
+  const back = await victim.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state: new URL(body.url).searchParams.get("state")!, code: JSON.stringify(googler(at("hot"))) })}`);
+  expect(back.location).toContain("error=");
+  expect(await me(victim)).toBeNull();
+});
+
+test("Claude's sign-in goes on after Google", async () => {
+  const person = new Person(site);
+  const redirect = "http://127.0.0.1:9999/callback";
+  const client = (await person.send("POST", "/api/auth/oauth2/register", { client_name: "Claude", redirect_uris: [redirect], token_endpoint_auth_method: "none", grant_types: ["authorization_code"], response_types: ["code"] })).body;
+  const query = new URLSearchParams({ client_id: client.client_id, response_type: "code", redirect_uri: redirect, state: "s", resource: `${site}/mcp`, scope: "openid", code_challenge: createHash("sha256").update("v".repeat(43)).digest("base64url"), code_challenge_method: "S256" });
+  const asked = new URL((await person.send("GET", `/api/auth/oauth2/authorize?${query}`)).location!, site);
+  expect(asked.pathname).toBe("/login");
+  const after = await throughGoogle(person, googler(at("claude")), "sign-in/social", { oauth_query: asked.search.slice(1) });
+  expect(new URL(after, site).pathname).toBe("/consent"); // still never without the person's yes
+  const agreed = await person.send("POST", "/api/auth/oauth2/consent", { accept: true, oauth_query: new URL(after, site).search.slice(1) });
+  expect(agreed.body.url).toStartWith(`${redirect}?`);
+  expect(new URL(agreed.body.url).searchParams.get("code")).toBeTruthy();
+});

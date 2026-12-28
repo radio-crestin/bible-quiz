@@ -1,7 +1,7 @@
 /**
  * Says whose the site is: bun run owner you@example.com (--local: on this machine). The owner alone fills the public list.
  * Only who can change the site's database can run it, so making an account first gives nobody anything.
- * An account made with a password proves no email: it needs --sure, once the person has said that they made it.
+ * Google proves an email; an account made with a password alone needs --sure, once the person has said that they made it.
  */
 import { wrangler } from "./wrangler";
 
@@ -14,10 +14,12 @@ async function ask<T>(sql: string): Promise<T | undefined> {
   return (JSON.parse(out) as { results: T[] }[])[0]!.results[0];
 }
 
-const account = await ask<{ id: string; name: string; createdAt: string; emailVerified: number }>(`SELECT id, name, createdAt, emailVerified FROM user WHERE email = '${email}'`);
+const account = await ask<{ id: string; name: string; createdAt: string; proven: number }>(
+  `SELECT id, name, createdAt, EXISTS (SELECT 1 FROM account WHERE userId = user.id AND providerId = 'google') AS proven FROM user WHERE email = '${email}'`,
+);
 if (!account) throw new Error(`No account has the email ${email}. Make it on the site first.`);
 const who = `${account.name} (${email}), with an account since ${account.createdAt}`;
-if (!account.emailVerified && !Bun.argv.includes("--sure")) {
+if (!account.proven && !Bun.argv.includes("--sure")) {
   console.log(`${who}, signed up with a password, so nothing proves that the email is theirs.\nDid they tell you that they made it? Then: bun run owner ${email} --sure`);
   process.exit(1);
 }

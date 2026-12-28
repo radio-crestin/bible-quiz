@@ -2,15 +2,33 @@ import { useEffect, useState } from "preact/hooks";
 import { Failed, call, loadMe, wordsOf } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
-import { TopBar } from "../ui";
+import { Loading, TopBar } from "../ui";
 import { t } from "../words";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
 export function Login({ stay = false }: { stay?: boolean }) {
-  const asked = !stay && new URLSearchParams(location.search).has("sig") ? location.search.slice(1) : undefined;
+  const [{ asked, error }] = useState(() => {
+    const query = new URLSearchParams(stay ? "" : location.search);
+    const error = query.get("error"); // why Google sent them back
+    for (const name of ["error", "error_description"]) query.delete(name);
+    return { asked: query.has("sig") ? query.toString() : undefined, error };
+  });
+  const joins = error === "account_not_linked";
+  const [google, setGoogle] = useState<boolean | null>(null);
   const [isNew, setNew] = useState(false);
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useState(joins ? (asked ? t.emailTaken : t.googleJoin) : error && error !== "access_denied" ? t.googleFailed : "");
   const [busy, setBusy] = useState(false);
+  useEffect(() => void call<boolean>("GET", "/api/google").then(setGoogle, () => setGoogle(false)), []);
+
+  /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
+  const toGoogle = async (path: "sign-in/social" | "link-social") => {
+    const back = stay ? location.pathname : "/panel";
+    const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
+      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `/login${asked ? `?${asked}` : ""}`, ...(asked && { oauth_query: asked }),
+    });
+    location.assign(url);
+    setBusy(false); // the browser's Back brings this page as it was left
+  };
   const send = async (form: HTMLFormElement) => {
     const { name, email, password } = Object.fromEntries(new FormData(form)) as Record<string, string>;
     setBusy(true);
@@ -19,6 +37,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
       const body = { email, password, ...(isNew && { name }), ...(asked && { oauth_query: asked }) };
       const answer = await call<{ url?: string }>("POST", isNew ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", body);
       if (asked && answer.url) return void location.assign(answer.url);
+      if (joins && google && !isNew) return await toGoogle("link-social");
       await loadMe();
       setBusy(false);
       if (!stay) go("/panel", { replace: true });
@@ -28,6 +47,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
       setBusy(false);
     }
   };
+  if (google === null) return <><TopBar account={false} /><Loading /></>;
   return (
     <>
       <TopBar account={false} />
@@ -35,6 +55,12 @@ export function Login({ stay = false }: { stay?: boolean }) {
         <form class="card account pop" key={String(isNew)} onSubmit={(e) => (e.preventDefault(), void send(e.currentTarget))}>
           <h1>{isNew ? t.signUp : t.signIn}</h1>
           <p class="fine">{t.accountWhy}</p>
+          {google && (
+            <>
+              <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>
+              <p class="or"><span>{t.orEmail}</span></p>
+            </>
+          )}
           {isNew && <label>{t.name}<input name="name" autoComplete="name" required maxLength={60} autoFocus /></label>}
           <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus={!isNew} /></label>
           <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
@@ -46,6 +72,15 @@ export function Login({ stay = false }: { stay?: boolean }) {
     </>
   );
 }
+
+const GoogleMark = () => (
+  <svg class="icon" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z" />
+    <path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z" />
+    <path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z" />
+    <path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z" />
+  </svg>
+);
 
 /** Claude, or another assistant, asks to work on this person's quizzes. */
 export function Consent() {
