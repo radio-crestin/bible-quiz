@@ -40,6 +40,9 @@ export function Editor({ id }: { id: string }) {
   return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} replaced={setLoaded} />;
 }
 
+/** What another try may put right by itself. */
+const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "slow"].includes(e.fault);
+
 /** Everything typed is kept by itself, a moment later. */
 function useSaved(first: QuizFull) {
   const [quiz, setQuiz] = useState(first.quiz);
@@ -48,15 +51,16 @@ function useSaved(first: QuizFull) {
   const now = useRef({ quiz, version: first.version, kept: quiz, busy: null as Promise<void> | null }).current;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const save = async (): Promise<void> => {
+  /** `again`: by itself, after a try that failed; the message stays until it works. */
+  const save = async (again = false): Promise<void> => {
     clearTimeout(timer.current);
     if (now.busy) {
       await now.busy.catch(() => {});
-      return save();
+      return save(again);
     }
     const sent = now.quiz;
     if (sent === now.kept) return;
-    setState("saving");
+    if (!again) setState("saving");
     now.busy = quizzes.save(first.id, now.version, sent).then(
       ({ version }) => {
         Object.assign(now, { version, kept: sent });
@@ -65,6 +69,7 @@ function useSaved(first: QuizFull) {
       (e) => {
         setWhy(wordsOf(e));
         setState(e instanceof Failed && e.fault === "changed" ? "changed" : "failed");
+        if (passing(e)) timer.current = setTimeout(() => save(true).catch(() => {}), 4000);
         throw e;
       },
     );
@@ -97,7 +102,7 @@ function useSaved(first: QuizFull) {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
     const kept = () => removeEventListener("beforeunload", stay);
     // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
-    const keep = () => save().then(kept, (e) => (e instanceof Failed && ["offline", "server", "slow"].includes(e.fault) ? void setTimeout(keep, 3000) : kept()));
+    const keep = () => save().then(kept, (e) => (passing(e) ? void setTimeout(keep, 3000) : kept()));
     addEventListener("beforeunload", stay);
     return () => void keep();
   }, []);

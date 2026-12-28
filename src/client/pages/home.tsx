@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { Text } from "../../shared/text";
 import { Failed, type QuizCard, call, me, quizzes, startGame, wordsOf } from "../api";
 import { Logo, Window } from "../art";
@@ -68,6 +68,7 @@ function MyGames() {
       }
     })).then((found) => setGames(found.flat()));
   }, []);
+  useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   return (
     <>
       {games.map(({ as, code, title }) => (

@@ -38,6 +38,7 @@ main.desk { outline: none; overflow: auto; padding: 18px clamp(14px, 4vw, 44px) 
   .editor { flex: auto; display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
   .editor.open > .strip, .editor.open .editor-start, .editor:not(.open) > main.desk { display: none; }
   .editor-top { position: sticky; top: 0; flex-wrap: nowrap; gap: 8px; padding-block: max(8px, env(safe-area-inset-top)) 8px; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+  .editor-says { position: sticky; top: calc(max(8px, env(safe-area-inset-top)) + 58px); z-index: 1; } .editor-says .banner { box-shadow: 0 6px 18px #0004; }
   .editor-top .tabs { flex: none; background: #e6eafc; } .editor-top .tabs button { min-width: 48px; min-height: 44px; padding: 0 10px; justify-content: center; }
   :root:has(.editor:not(.open)) { scroll-padding: 80px 0 170px; }
   .strip { flex: 1; overflow: visible; gap: 12px; padding: 12px max(12px, env(safe-area-inset-right)) calc(156px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
@@ -68,7 +69,7 @@ main.desk { outline: none; overflow: auto; padding: 18px clamp(14px, 4vw, 44px) 
 /* Files: import and download */
 dialog:has(.drop, .found) { width: min(620px, calc(100vw - 24px)); }
 .dialog-in:has(.drop, .formats, .found) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .dialog-in > .btn { padding-inline: .6em; } .dialog-in .tabs { justify-self: start; border: 2px solid #c3cbec; } @media (max-width: 350px) { .dialog-in .tabs button { padding-inline: 12px; } }
-.formats { display: grid; gap: 10px; } .formats button { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 3px solid #c3cbec; border-radius: 16px; background: #fff; text-align: left; } .formats button:hover { border-color: var(--sapphire); } .formats .icon { font-size: 1.5rem; flex: none; color: var(--sapphire); } .formats strong, .formats small { display: block; } .formats small { color: var(--soft); }
+.dialog-in > .error { scroll-margin-bottom: 22px; } .formats { display: grid; gap: 10px; } .formats button { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 3px solid #c3cbec; border-radius: 16px; background: #fff; text-align: left; } .formats button:hover { border-color: var(--sapphire); } .formats .icon { font-size: 1.5rem; flex: none; color: var(--sapphire); } .formats strong, .formats small { display: block; } .formats small { color: var(--soft); }
 .drop { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 22px 16px; border: 3px dashed #8f9bd6; border-radius: 18px; background: #eef1fd; color: var(--text); } .drop .icon { font-size: 2.2rem; color: var(--sapphire); } .drop strong { font-size: 1.25rem; font-weight: 800; } .drop small { color: var(--soft); } .drop:hover { background: #e3e9fd; } .drop.over { border: 3px solid var(--emerald); background: #dcf6e6; }
 @media (hover: none) { .drop small { display: none; } }
 .columns summary { font-weight: 700; cursor: pointer; padding: 8px 0; } .columns dl { display: grid; gap: 8px; margin: 0; padding: 4px 0 8px; } .columns dt { font-weight: 700; } .columns dd { margin: 0; color: var(--soft); line-height: 1.3; }
