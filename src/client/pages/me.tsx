@@ -29,7 +29,7 @@ function NicknameForm({ who, onDone }: { who: Me; onDone: () => void }) {
       <p>{t.nicknameWhy}</p>
       <NamePick names={names} who={kind} onWho={setKind} onOther={roll} />
       <p class="error" role="alert">{failed}</p>
-      <button type="submit" class="btn emerald big" disabled={!name}>{t.nicknameDone}</button>
+      <button type="submit" class="btn big" disabled={!name}>{t.nicknameDone}</button>
     </form>
   );
 }
@@ -40,8 +40,7 @@ export function MyAccount({ who }: { who: Me }) {
   const [renaming, setRenaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   return (
-    <details class="card claude">
-      <summary><Icon name="person" />{t.myAccount}</summary>
+    <section class="card my-account">
       <p>{t.email}: <b>{who.email}</b></p>
       <p class="my-name">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => setRenaming(true)}><Icon name="dice" />{t.otherName}</button></p>
       <div class="row">
@@ -51,7 +50,7 @@ export function MyAccount({ who }: { who: Me }) {
       </div>
       {renaming && <Dialog onClose={() => setRenaming(false)} label={t.nickname}><NicknameForm who={who} onDone={() => setRenaming(false)} /></Dialog>}
       {leaving && <DeleteAccount who={who} onClose={() => setLeaving(false)} />}
-    </details>
+    </section>
   );
 }
 

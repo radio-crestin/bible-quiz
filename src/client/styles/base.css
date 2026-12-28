@@ -4,7 +4,7 @@
   --red: #d9213d; --blue: #1668dc; --yellow: #ffc21a; --green: #1d8432; --gold: #ffc21a; /* in a game the first four mean only the answers */
   --good: #17722b; --good-d: #0f5a20; --bad: #8e1b3a; --bad-d: #6d102a; --danger: #b3132f;
   --out: cubic-bezier(.2, .8, .3, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
-  --text: var(--ink); --night: var(--v8); --sapphire: var(--v6); --sapphire-d: var(--v8); --emerald: var(--good); --emerald-d: var(--good-d); --ruby: var(--danger); --paper: #fff; /* names that panel.css and online.css still use */
+  --text: var(--ink); --night: var(--v8); --sapphire: var(--v6); --sapphire-d: var(--v8); --emerald: var(--good); --emerald-d: var(--good-d); --ruby: var(--danger); --paper: #fff; /* names that online.css still uses */
   --top: calc(68px + env(safe-area-inset-top)); --side: max(16px, env(safe-area-inset-right), env(safe-area-inset-left), calc((100vw - 1160px) / 2));
   font: 600 18px/1.35 "Figtree Variable", system-ui, sans-serif;
 }
@@ -45,7 +45,7 @@ body.page, body.desk { background: var(--page); }
 /* The stage: two giant flat shapes on violet. No glow, no blur. */
 body.stage { background: var(--v7); }
 body.stage::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-body.stage::before, .band, body.desk .top:not(:has(+ main > .band)) { background: radial-gradient(circle at 104% -4%, var(--s1, #4925ac) 0 var(--r), #0000 calc(var(--r) + 1px)), linear-gradient(118deg, var(--s2, #321583) 0 32%, #0000 calc(32% + 1px)), var(--s0, var(--v7)); --r: clamp(230px, 40vmax, 760px); }
+body.stage::before, .band, body.desk .top { background: radial-gradient(circle at 104% -4%, var(--s1, #4925ac) 0 var(--r), #0000 calc(var(--r) + 1px)), linear-gradient(118deg, var(--s2, #321583) 0 32%, #0000 calc(32% + 1px)), var(--s0, var(--v7)); --r: clamp(230px, 40vmax, 760px); }
 
 /* A solid button: its lower edge is its own shade, and gives way when pressed. */
 .btn {
@@ -68,7 +68,6 @@ body.stage::before, .band, body.desk .top:not(:has(+ main > .band)) { background
 .card { background: #fff; border-radius: 12px; padding: 20px; } :is(body.page, body.desk) .card:not(.band *, .dialog-in *) { border: 2px solid var(--line); border-bottom-width: 4px; }
 .pill { display: inline-flex; align-items: center; gap: .4em; background: #00000038; color: #fff; border-radius: 99px; padding: .25em .9em; font-weight: 700; }
 .tag { display: inline-block; justify-self: start; background: var(--mist); color: var(--v6); border-radius: 99px; padding: .15em .8em; font-size: .92rem; font-weight: 700; }
-.avatar { display: inline-grid; place-items: center; flex: none; width: 1.75em; height: 1.75em; border-radius: 50%; color: #fff; background: var(--c); } .avatar .symbol { width: 1.05em; height: 1.05em; }
 .logo { display: inline-flex; align-items: center; gap: .45em; font-weight: 900; font-size: 1.35rem; line-height: 1; letter-spacing: -.04em; white-space: nowrap; text-transform: lowercase; } .logo img { width: 1.75em; height: 1.75em; }
 
 /* A quiz's cover: two flat shapes, in one of six colours and four places. */
@@ -221,15 +220,12 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* Reporting a wrong question: a quiet button on the stage, then one small window. */
-.btn.ghost { --c: #0a103399; --d: #050a2a; color: #fff; }
-.round.flag { position: relative; width: 34px; height: 34px; margin: -5px 5px -5px 0; background: #0a103399; } .round.flag::after { content: ""; position: absolute; inset: -5px; } span.round.flag { color: #8ff0b5; }
-.reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; }
-.count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: #c4183a; color: #fff; font-size: .85em; font-weight: 800; text-shadow: none; }
-.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; }
-:is(.report, .report-done) .time { max-width: none; } :is(.report, .report-done) .time-bar { background: #0a103322; } :is(.report, .report-done) .time.hurry strong { color: #c4183a; }
-.report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: #0a10330f; } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; }
-.report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .report-done div.verdict { color: #138a4c; width: 72px; height: 72px; font-size: 2.2rem; }
-.report-list { display: grid; gap: 8px; margin-top: 14px; } .report-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: #0a10330f; color: var(--text); text-align: left; line-height: 1.2; } .report-list button:hover:not(:disabled) { background: #0a10331f; }
-.report-list button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .report-list small { display: block; font-weight: 700; color: #6b4a00; } .report-list button:disabled small { color: #0e6b3a; }
-.report-kept { position: fixed; z-index: 9; top: 74px; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--ink); color: #fff; border-radius: 18px; padding: 8px 18px; font-weight: 700; text-align: center; pointer-events: none; box-shadow: 0 6px 18px #0008; }
+/* Saying that a question is wrong: a quiet button on the stage, then one small window. */
+.reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; } .play-corner .btn { min-height: 40px; }
+.count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; } .menu .count { position: absolute; top: -6px; right: 2px; }
+.report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time i { background: var(--v6); color: #fff; }
+.report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--page); } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; } .report-now small { color: var(--soft); }
+.report-done { display: grid; gap: 12px; justify-items: center; text-align: center; } .sent-well { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--good); color: #fff; font-size: 2rem; }
+.report-list { display: grid; gap: 8px; margin-top: 14px; } .report-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 8px; background: var(--page); color: var(--ink); text-align: left; line-height: 1.2; } .report-list button:hover:not(:disabled) { background: var(--mist); }
+.report-list button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .report-list small { display: block; font-weight: 700; color: #7a5200; } .report-list button:disabled small { color: var(--good); }
+.report-kept { position: fixed; z-index: 9; top: calc(74px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); padding: 8px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; pointer-events: none; animation: rise .3s var(--out); }

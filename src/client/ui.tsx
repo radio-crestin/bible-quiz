@@ -4,6 +4,7 @@ import { encode } from "uqr";
 import type { Names, View } from "../shared/protocol";
 import { leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
+import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
@@ -63,7 +64,7 @@ const PLACES = [
 
 /** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
 export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
-  const at = useStore(path);
+  const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   return (
     <header class="top">
@@ -72,7 +73,7 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          {PLACES.map(({ to, icon, name, of }) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} /></span>{t[name]}</a>)}
+          {PLACES.map(({ to, icon, name, of }) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{to === "/panel" && Boolean(who?.reports) && <b class="count" title={`${t.reports}: ${who!.reports}`}>{who!.reports}</b>}</span>{t[name]}</a>)}
         </nav>
       )}
       <LanguageButton />
@@ -106,7 +107,7 @@ export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
 }
 
 /** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
-export const Medal = ({ place }: { place: number | string }) => <span class={`medal m${place}`}>{place || "–"}</span>;
+export const Medal = ({ place }: { place: number | string }) => <span class={`medal ${place === 1 || place === 2 || place === 3 ? `m${place}` : "plain"}`}>{place || "–"}</span>;
 
 export function QR({ text, label }: { text: string; label: string }) {
   const { d, size } = useMemo(() => {
@@ -153,18 +154,6 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
-  );
-}
-
-/** The time a player still has to answer the open question. */
-export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
-  const left = useLeft(view.closesAt, 100);
-  return (
-    <div class={`time ${left < 5000 ? "hurry" : ""}`}>
-      <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
-      <strong role="timer">{Math.ceil(left / 1000)}</strong>
-      {children}
-    </div>
   );
 }
 
@@ -236,4 +225,10 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
     return () => cancelAnimationFrame(frame);
   }, [to, from]);
   return now;
+}
+
+/** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
+export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
+  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
+  return <div class="time goes" role="timer" style={{ "--part": Math.max(0, left - 1) / all }}><i><b>{left}</b></i>{children}</div>;
 }

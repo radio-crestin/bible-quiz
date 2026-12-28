@@ -10,12 +10,14 @@ export const LOOK = {
   gameCode: ["Codul jocului", "Game code"],
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un concurs", "Pick a quiz"],
+  panelLead: ["Fă un concurs nou, importă unul dintr-un fișier sau copiază unul gata făcut.", "Make a new quiz, import one from a file, or copy a ready one."],
   effectsLoud: ["Volumul efectelor", "Effects volume"],
   goTo: ["Intră pe", "Go to"],
   soundPanel: ["Sunet și muzică", "Sound and music"],
   placeOf: ["{n} din {all}", "{n} of {all}"],
   answeredOf: ["Au răspuns {n} din {all}", "{n} of {all} answered"],
   youWon: ["Ai câștigat!", "You won!"],
+  inARow: ["{n} la rând", "{n} in a row"],
   hitsRight: ["corecte", "right"],
 } as const satisfies Record<string, readonly [string, string]>;
 

@@ -1,17 +1,17 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { type QuizCard, type Me, call, me, quizzes, signedOut, wordsOf } from "../api";
+import { type QuizCard, type Me, call, me, quizzes, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Ask, Dialog, Icon, Loading, TopBar } from "../ui";
+import { Ask, Dialog, Icon, Loading, Page, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
-import { MyAccount, Nickname } from "./me";
+import { Nickname } from "./me";
 import { ReportedQuestions } from "./reports";
 
 
@@ -35,10 +35,10 @@ export function Panel() {
     addEventListener("focus", look);
     return () => removeEventListener("focus", look);
   }, []);
-  if (who === undefined) return <><TopBar account={false} /><Loading /></>;
+  if (who === undefined) return <Page title={t.panel}><Loading /></Page>;
   if (!who) return <Login stay />;
   if (!who.name && !naming) setNaming(true);
-  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} /></>;
+  if (naming) return <><TopBar /><Nickname who={who} onDone={() => (setNaming(false), scrollTo(0, 0))} /></>;
 
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
@@ -56,29 +56,25 @@ export function Panel() {
     await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
     await load();
   };
-  const leave = () => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/")));
   return (
-    <div class="panel">
-      <TopBar account={false} />
-      <main>
-        <div class="home-head">
-          <div><h1>{t.panel}</h1><p class="who">{who.name}<button type="button" class="link" onClick={() => act(leave)}>{t.signOut}</button></p></div>
-          <div class="row">
-            <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
-            <button type="button" class="btn emerald" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
-          </div>
+    <>
+      <Page title={t.panel} lead={t.panelLead} look="panel" more={
+        <div class="row">
+          <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
+          <button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
         </div>
+      }>
         {failed && <p class="error" role="alert">{failed}</p>}
         <ReportedQuestions />
         {!list ? <Loading /> : !list.length ? (
-          <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn sapphire" href="/">{t.pickTitle}</a></div>
+          <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn" href="/">{t.pickOne}</a></div>
         ) : (
           <ul class="quiz-list">
             {list.map((q) => (
               <li key={q.id} class="card">
-                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} wide /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.public ? t.public : t.private}</small></span></a>
+                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.public ? t.public : t.private}</small></span></a>
                 <div class="row">
-                  <button type="button" class="btn small emerald" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
+                  <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
@@ -93,11 +89,10 @@ export function Panel() {
           <p>{t.assistantBody}</p>
           <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
-        <MyAccount who={who} />
-      </main>
+      </Page>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
       {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
-    </div>
+    </>
   );
 }

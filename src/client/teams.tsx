@@ -1,8 +1,7 @@
 import { useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
 import { MAX_TEAMS, type Team } from "../shared/teams";
-import { Avatar } from "./art";
-import { Dialog, Icon } from "./ui";
+import { Dialog, Icon, Medal } from "./ui";
 import { counted, num, place, t } from "./words";
 
 /** Teams have a colour and are called by it: never one of the four answers' colours. */
@@ -26,7 +25,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
     <ol class="team-list" aria-label={t.teamsNow}>
       {inGame(view).map((team) => (
         <li key={team.n} class={`team-${team.n} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
-          {!waiting && <span class="team-place">{placeOf(view, team)}</span>}
+          {!waiting && <Medal place={placeOf(view, team)} />}
           <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><p>{namesOf(team, 6, me)}</p></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
@@ -81,7 +80,7 @@ export function TeamPeople({ view, onMove, onKick }: { view: View; onMove: (id: 
           <ul>
             {view.names!.filter((p) => p.team === team.n).map((p) => (
               <li key={p.id} class={p.here ? "" : "away"}>
-                <Avatar id={p.id} /><span>{p.name}{!p.here && <small>{t.away}</small>}</span>
+                <span>{p.name}{!p.here && <small>{t.away}</small>}</span>
                 {view.phase !== "lobby" && <b>{num(p.score)}</b>}
                 {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
                 {onKick && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => onKick(p.id)}><Icon name="close" /></button>}

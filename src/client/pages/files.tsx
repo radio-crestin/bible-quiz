@@ -101,7 +101,7 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
           {replaces && <p><b>{t.importReplaces}</b></p>}
           <p class="error" role="alert">{failed}</p>
           <button type="button" class="btn quiet" disabled={busy} onClick={() => (setReady(null), setFailed(""))}>{t.otherFile}</button>
-          <button type="button" class={`btn ${replaces ? "ruby" : "emerald"}`} disabled={busy || !ready.quiz.slides.length} onClick={bring}><Icon name="upload" />{replaces ? t.replace : t.import}</button>
+          <button type="button" class={`btn ${replaces ? "ruby" : ""}`} disabled={busy || !ready.quiz.slides.length} onClick={bring}><Icon name="upload" />{replaces ? t.replace : t.import}</button>
         </div>
       </Dialog>
     );
@@ -113,7 +113,7 @@ export function Import({ replaces = false, onImport, onClose }: { replaces?: boo
         {(Object.keys(FORMATS) as Format[]).map((f) => <button key={f} type="button" aria-pressed={format === f} onClick={() => setFormat(f)}>{FORMATS[f]}</button>)}
       </div>
       <p>{about(format)}</p>
-      <button type="button" class="btn sapphire" onClick={() => save(fileOf(sample(lang.value), format, lang.value), `${t.sampleFile}.${format}`)}><Icon name="download" />{t.sample}</button>
+      <button type="button" class="btn" onClick={() => save(fileOf(sample(lang.value), format, lang.value), `${t.sampleFile}.${format}`)}><Icon name="download" />{t.sample}</button>
       {format !== "json" && (
         <details class="columns">
           <summary>{t.columns}</summary>

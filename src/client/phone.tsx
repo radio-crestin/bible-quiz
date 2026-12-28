@@ -24,7 +24,7 @@ export function Mine({ view, me, children }: { view: View; me: Me; children?: Co
 
 /**
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
- * `report`: how to say that the question is wrong. `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard.
+ * `report`: how to say that the question is wrong, once its answer is told. `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard.
  */
 export function Turn({ view, me, live, onAnswer, report, standing, after }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; report?: ComponentChildren; standing?: ComponentChildren; after?: ComponentChildren }) {
   const slide = view.slide!, { phase } = view, apart = view.way !== "hall";
@@ -62,9 +62,9 @@ export function Turn({ view, me, live, onAnswer, report, standing, after }: { vi
   const [seen, setSeen] = useState(false); // the answer: then what comes `after`
   useEffect(() => {
     if (!told || !after) return setSeen(false);
-    const timer = setTimeout(() => setSeen(true), 3400);
+    const timer = setTimeout(() => setSeen(true), phase === "board" ? 0 : 3400); // with the big screen's leaderboard at once
     return () => clearTimeout(timer);
-  }, [told, Boolean(after)]);
+  }, [told, phase, Boolean(after)]);
   const gained = useCount(told ? result!.points : 0, 0, 750, 250);
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
@@ -100,7 +100,7 @@ export function Turn({ view, me, live, onAnswer, report, standing, after }: { vi
       )}
       <div class="turn-note">
         {goes && slide.many && !mine ? <button type="button" class="btn" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : <p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p>}
-        {report}
+        {told && report}
       </div>
       <canvas ref={canvas} class="sky over" />
     </main>
