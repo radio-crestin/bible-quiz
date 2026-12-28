@@ -77,7 +77,7 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/token", "/update-user"],
+    disabledPaths: ["/token", "/update-user", "/oauth2/userinfo"], // the last one: a key given before the scopes below could still ask who the person is
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({

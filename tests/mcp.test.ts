@@ -34,7 +34,7 @@ async function connect(person: Person, { name, redirect }: (typeof ASSISTANTS)[n
   const shared = { client_id: client.client_id, resource: metadata.resource };
   const first = await form(server.token_endpoint, { ...shared, grant_type: "authorization_code", code: agreed.searchParams.get("code")!, redirect_uri: redirect, code_verifier: verifier });
   const next = await form(server.token_endpoint, { ...shared, grant_type: "refresh_token", refresh_token: first.refresh_token }); // so that it stays connected
-  for (const { access_token } of [first, next]) expect((await fetch(`${SITE}/api/auth/oauth2/userinfo`, { headers: { authorization: `Bearer ${access_token}` } })).ok).toBe(false);
+  for (const { access_token } of [first, next]) expect((await fetch(`${SITE}/api/auth/oauth2/userinfo`, { headers: { authorization: `Bearer ${access_token}` } })).status).toBe(404);
   return next.access_token;
 }
 
