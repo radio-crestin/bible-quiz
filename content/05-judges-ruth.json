@@ -8,6 +8,37 @@
     "ro": "De la Iosua la micul Samuel, cine a răspuns chemării lui Dumnezeu?",
     "en": "From Joshua to young Samuel, who answered God’s call?"
   },
+  "theme": "books",
+  "keywords": [
+    {
+      "ro": "Iosua",
+      "en": "Joshua"
+    },
+    {
+      "ro": "Judecătorii",
+      "en": "Judges"
+    },
+    {
+      "ro": "Rut",
+      "en": "Ruth"
+    },
+    {
+      "ro": "Samson",
+      "en": "Samson"
+    },
+    {
+      "ro": "Ghedeon",
+      "en": "Gideon"
+    },
+    {
+      "ro": "Rahav",
+      "en": "Rahab"
+    },
+    {
+      "ro": "Ierihon",
+      "en": "Jericho"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

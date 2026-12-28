@@ -8,6 +8,33 @@
     "ro": "Însoțește-i pe israeliți din Egipt până în pustiu.",
     "en": "Follow the Israelites out of Egypt and into the wilderness."
   },
+  "theme": "events",
+  "keywords": [
+    {
+      "ro": "Moise",
+      "en": "Moses"
+    },
+    {
+      "ro": "Exodul",
+      "en": "Exodus"
+    },
+    {
+      "ro": "Cele zece urgii",
+      "en": "The ten plagues"
+    },
+    {
+      "ro": "Cele Zece Porunci",
+      "en": "The Ten Commandments"
+    },
+    {
+      "ro": "Pustiul",
+      "en": "The wilderness"
+    },
+    {
+      "ro": "Aaron",
+      "en": "Aaron"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

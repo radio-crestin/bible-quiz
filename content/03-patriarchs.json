@@ -8,6 +8,33 @@
     "ro": "Urmărește povestea familiei lui Avraam până în Egipt.",
     "en": "Follow the story of Abraham’s family all the way to Egypt."
   },
+  "theme": "people",
+  "keywords": [
+    {
+      "ro": "Avraam",
+      "en": "Abraham"
+    },
+    {
+      "ro": "Isaac",
+      "en": "Isaac"
+    },
+    {
+      "ro": "Iacov",
+      "en": "Jacob"
+    },
+    {
+      "ro": "Iosif",
+      "en": "Joseph"
+    },
+    {
+      "ro": "Geneza",
+      "en": "Genesis"
+    },
+    {
+      "ro": "Egipt",
+      "en": "Egypt"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

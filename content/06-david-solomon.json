@@ -8,6 +8,33 @@
     "ro": "Răspunde la întrebări despre primii împărați ai lui Israel, Psalmi și Proverbe.",
     "en": "Explore Israel’s first kings and test your knowledge of Psalms and Proverbs."
   },
+  "theme": "people",
+  "keywords": [
+    {
+      "ro": "David",
+      "en": "David"
+    },
+    {
+      "ro": "Solomon",
+      "en": "Solomon"
+    },
+    {
+      "ro": "Saul",
+      "en": "Saul"
+    },
+    {
+      "ro": "Goliat",
+      "en": "Goliath"
+    },
+    {
+      "ro": "Samuel",
+      "en": "Samuel"
+    },
+    {
+      "ro": "Împărați",
+      "en": "Kings"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

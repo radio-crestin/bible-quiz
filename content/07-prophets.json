@@ -8,6 +8,37 @@
     "ro": "De la Ilie la Neemia, cât de bine cunoști întâmplările din viața lor?",
     "en": "From Elijah to Nehemiah, how well do you know their stories?"
   },
+  "theme": "people",
+  "keywords": [
+    {
+      "ro": "Prorocii",
+      "en": "Prophets"
+    },
+    {
+      "ro": "Iona",
+      "en": "Jonah"
+    },
+    {
+      "ro": "Daniel",
+      "en": "Daniel"
+    },
+    {
+      "ro": "Ilie",
+      "en": "Elijah"
+    },
+    {
+      "ro": "Elisei",
+      "en": "Elisha"
+    },
+    {
+      "ro": "Estera",
+      "en": "Esther"
+    },
+    {
+      "ro": "Exilul",
+      "en": "The exile"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

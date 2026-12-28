@@ -8,6 +8,33 @@
     "ro": "Urmărește viața lui Isus de la naștere până la botezul în Iordan.",
     "en": "Follow Jesus from his birth to his baptism in the Jordan."
   },
+  "theme": "events",
+  "keywords": [
+    {
+      "ro": "Crăciun",
+      "en": "Christmas"
+    },
+    {
+      "ro": "Nașterea lui Isus",
+      "en": "The birth of Jesus"
+    },
+    {
+      "ro": "Maria",
+      "en": "Mary"
+    },
+    {
+      "ro": "Betleem",
+      "en": "Bethlehem"
+    },
+    {
+      "ro": "Ioan Botezătorul",
+      "en": "John the Baptist"
+    },
+    {
+      "ro": "Irod",
+      "en": "Herod"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

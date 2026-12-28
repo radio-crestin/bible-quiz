@@ -35,6 +35,7 @@ const ICONS = {
   phone: "M7 2.500h10v19H7zM11 18.500h2",
   share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
   addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
+  search: "M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20.500 20.500",
   spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
 } as const;
 export type IconName = keyof typeof ICONS;

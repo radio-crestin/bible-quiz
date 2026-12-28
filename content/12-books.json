@@ -8,6 +8,25 @@
     "ro": "Recunoaște cărțile Bibliei după autori, întâmplări și locul lor în cele două testamente.",
     "en": "Identify Bible books by their authors, stories and place in the two Testaments."
   },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Cărțile Bibliei",
+      "en": "Books of the Bible"
+    },
+    {
+      "ro": "Vechiul Testament",
+      "en": "Old Testament"
+    },
+    {
+      "ro": "Noul Testament",
+      "en": "New Testament"
+    },
+    {
+      "ro": "Autori",
+      "en": "Authors"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

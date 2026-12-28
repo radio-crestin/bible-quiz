@@ -43,6 +43,7 @@ export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/
 
 export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
+  search: (typed: string) => call<QuizCard[]>("GET", `/api/quizzes?search=${encodeURIComponent(typed)}`),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),

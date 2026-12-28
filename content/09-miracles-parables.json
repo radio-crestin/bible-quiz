@@ -8,6 +8,29 @@
     "ro": "Descoperă ce au văzut și ce au învățat ucenicii de la Isus.",
     "en": "Discover what the disciples saw and learned from Jesus."
   },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Minuni",
+      "en": "Miracles"
+    },
+    {
+      "ro": "Pilde",
+      "en": "Parables"
+    },
+    {
+      "ro": "Vindecări",
+      "en": "Healings"
+    },
+    {
+      "ro": "Evanghelii",
+      "en": "Gospels"
+    },
+    {
+      "ro": "Lazăr",
+      "en": "Lazarus"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

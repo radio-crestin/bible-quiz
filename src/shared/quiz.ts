@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORMAT, LIMITS } from "./limits";
+import { FORMAT, LIMITS, THEMES } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
 
@@ -12,9 +12,11 @@ const text = (max: number) =>
     z.strictObject({ ro: line(max).default(""), en: line(max).default("") }),
   );
 const none = { ro: "", en: "" };
+const link = z.union([z.url({ protocol: /^https?$/ }), z.literal("")]);
 
 const question = z.strictObject({
   type: z.literal("question"),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The same question in every quiz that has it. Keep it as it is; leave it out of a new question"),
   text: text(LIMITS.question).describe("The question, in Romanian (ro) and English (en)"),
   showText: z
     .boolean()
@@ -40,8 +42,10 @@ export const quizSchema = z.strictObject({
   format: z.literal(FORMAT).default(FORMAT),
   title: text(LIMITS.title),
   description: text(LIMITS.question).default(none),
+  theme: z.enum(THEMES).optional().describe("What the quiz is about: a book of the Bible, a person, an event, or a topic"),
+  keywords: z.array(text(LIMITS.keyword)).max(LIMITS.keywords).optional().describe("A few words people would search for to find this quiz"),
   source: z
-    .strictObject({ name: line(120), url: z.union([z.url({ protocol: /^https?$/ }), z.literal("")]).default("") })
+    .strictObject({ name: line(120), url: link.default(""), license: z.strictObject({ name: line(60), url: link.default("") }).optional() })
     .optional()
     .describe("Where the questions come from"),
   slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),

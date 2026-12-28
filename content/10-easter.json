@@ -8,6 +8,33 @@
     "ro": "Urmărește ce s-a întâmplat de la intrarea lui Isus în Ierusalim până la înălțarea Sa.",
     "en": "Trace the events from Jesus’ entry into Jerusalem to his ascension."
   },
+  "theme": "events",
+  "keywords": [
+    {
+      "ro": "Paște",
+      "en": "Easter"
+    },
+    {
+      "ro": "Învierea",
+      "en": "The resurrection"
+    },
+    {
+      "ro": "Crucea",
+      "en": "The cross"
+    },
+    {
+      "ro": "Iuda",
+      "en": "Judas"
+    },
+    {
+      "ro": "Pilat",
+      "en": "Pilate"
+    },
+    {
+      "ro": "Ghetsimani",
+      "en": "Gethsemane"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

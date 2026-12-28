@@ -8,6 +8,33 @@
     "ro": "Descoperă primele povestiri din Geneza, de la creație până la Babel.",
     "en": "Explore the first stories in Genesis, from creation to Babel."
   },
+  "theme": "books",
+  "keywords": [
+    {
+      "ro": "Geneza",
+      "en": "Genesis"
+    },
+    {
+      "ro": "Creația",
+      "en": "Creation"
+    },
+    {
+      "ro": "Adam și Eva",
+      "en": "Adam and Eve"
+    },
+    {
+      "ro": "Potopul",
+      "en": "The Flood"
+    },
+    {
+      "ro": "Noe",
+      "en": "Noah"
+    },
+    {
+      "ro": "Babel",
+      "en": "Babel"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

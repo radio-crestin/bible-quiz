@@ -18,11 +18,21 @@ export class Refused extends Error {
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"] }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; source?: Quiz["source"]; theme?: Quiz["theme"]; keywords?: Quiz["keywords"] }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
 interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
 const COLUMNS = "id, owner_id, public, version, data";
+type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
+const CARD = `quiz.id, owner_id, public, quiz.questions, updated_at, json_object(
+  'title', data -> '$.title', 'description', data -> '$.description', 'source', data -> '$.source', 'theme', data -> '$.theme', 'keywords', data -> '$.keywords') AS card`;
+
+/** What someone typed, for the index: every word must be there, whole or as the beginning of a longer one. */
+export function matching(typed: string, loose = false): string {
+  const words = typed.slice(0, 100).normalize("NFC").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
+  // Loose: without its last vowel, a word also finds its other endings (minune, minunile; parabola, parabole).
+  return words.slice(0, 8).map((w) => `"${loose && w.length > 4 ? w.replace(/[aăâeiîou]$/iu, "") : w}"*`).join(" ");
+}
 
 /** The ready quizzes belong to nobody: the site's owner looks after them. */
 const owns = (viewer: Viewer | null, row: Pick<Row, "owner_id">) =>
@@ -55,17 +65,32 @@ export class Quizzes {
     const mine = which === "mine" ? need(this.viewer) : null;
     const where = mine ? "owner_id = ?1 OR (owner_id IS NULL AND ?2)" : "public = 1";
     const query = this.db.prepare(
-      `SELECT id, owner_id, public, questions, updated_at, json_extract(data, '$.title') AS title, json_extract(data, '$.description') AS description, data -> '$.source' AS source
-       FROM quiz WHERE ${where} ORDER BY ${mine ? "owner_id IS NULL, " : ""}position, updated_at DESC LIMIT 500`,
+      `SELECT ${CARD} FROM quiz WHERE ${where} ORDER BY ${mine ? "owner_id IS NULL, " : ""}position, updated_at DESC LIMIT 500`,
     );
-    const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<
-      Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; title: string; description: string; source: string | null }
-    >();
-    return results.map((r) => ({
-      id: r.id, title: JSON.parse(r.title), description: JSON.parse(r.description), questions: r.questions,
-      public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
-      source: r.source ? JSON.parse(r.source) : undefined,
-    }));
+    const { results } = await (mine ? query.bind(mine.id, mine.owner ? 1 : 0) : query).all<CardRow>();
+    return results.map((r) => this.card(r));
+  }
+
+  /** The public quizzes with these words in their title, keywords, description or questions, the closest first. Never by an option: that could give an answer away. */
+  async search(typed: string): Promise<QuizCard[]> {
+    const query = this.db.prepare(
+      `SELECT ${CARD} FROM quiz_search JOIN quiz ON quiz.id = quiz_search.id
+       WHERE quiz_search MATCH ?1 AND public = 1 ORDER BY bm25(quiz_search, 0, 12, 8, 3, 1), position LIMIT 100`,
+    );
+    for (const words of [matching(typed), matching(typed, true)]) {
+      if (!words) return [];
+      const { results } = await query.bind(words).all<CardRow>();
+      if (results.length) return results.map((r) => this.card(r));
+    }
+    return [];
+  }
+
+  private card(r: CardRow): QuizCard {
+    const { title, description, source, theme, keywords } = JSON.parse(r.card);
+    return {
+      id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
+      source: source ?? undefined, theme: theme ?? undefined, keywords: keywords ?? undefined,
+    };
   }
 
   /** With its right answers, so never to someone who only came to play. */

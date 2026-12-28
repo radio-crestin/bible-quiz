@@ -8,6 +8,29 @@
     "ro": "Începem cu întâmplări bine cunoscute, de la Noe până la Isus.",
     "en": "Start with familiar stories from Noah to Jesus."
   },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Începători",
+      "en": "Beginners"
+    },
+    {
+      "ro": "Noe",
+      "en": "Noah"
+    },
+    {
+      "ro": "Daniel",
+      "en": "Daniel"
+    },
+    {
+      "ro": "Zacheu",
+      "en": "Zacchaeus"
+    },
+    {
+      "ro": "Ucenicii",
+      "en": "The disciples"
+    }
+  ],
   "source": {
     "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
     "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"

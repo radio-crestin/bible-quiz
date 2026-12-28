@@ -24,6 +24,20 @@ const WORDS = {
   pickTitle: ["Alege un quiz și pornește-l", "Pick a quiz and start it"],
   pickHint: ["Nu ai nevoie de cont. Ceilalți intră de pe telefon.", "No account needed. Everyone else joins from their phone."],
   makeOwn: ["Fă propriul quiz", "Make your own quiz"],
+  search: ["Caută", "Search"],
+  searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
+  clear: ["Șterge ce ai scris", "Clear"],
+  themes: ["Despre ce", "About"],
+  allThemes: ["Toate", "All"],
+  books: ["Cărți ale Bibliei", "Books of the Bible"],
+  people: ["Oameni", "People"],
+  events: ["Întâmplări", "Events"],
+  topics: ["Teme", "Topics"],
+  noneFound: ["Nu am găsit nimic", "Nothing found"],
+  noneFoundHint: ["Încearcă un singur cuvânt: o carte a Bibliei, un om sau o întâmplare, de exemplu Geneza, David sau Potopul.", "Try a single word: a book of the Bible, a person or an event, such as Genesis, David or the Flood."],
+  showAll: ["Arată-le pe toate", "Show them all"],
+  more: ["Mai multe", "More"],
+  credit: ["O parte din întrebări sunt de la", "Some of the questions are from"],
   noPublic: ["Încă nu există quizuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   startThis: ["Pornește quizul", "Start this quiz"],
@@ -250,6 +264,7 @@ export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) =>
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
+  quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
   answer: [["răspuns", "răspunsuri"], ["answer", "answers"]],
   question: [["întrebare", "întrebări"], ["question", "questions"]],
