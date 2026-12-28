@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { CLOSED, type Names, type Role, type ToClient, type ToServer } from "../shared/protocol";
+import { CLOSED, type Names, type Role, type ToClient, type ToServer, type Tune } from "../shared/protocol";
 import { POINTS_ONCE } from "../shared/limits";
 import type { Slide } from "../shared/quiz";
 import type { Text } from "../shared/text";
@@ -30,6 +30,7 @@ const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points ===
 export class GameRoom extends DurableObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
+  private music: Tune | undefined;
   private seats = new Map<WebSocket, Seat>();
   private pace = new WeakMap<WebSocket, { from: number; count: number }>();
 
@@ -42,6 +43,7 @@ export class GameRoom extends DurableObject<Env> {
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
       this.game = new Game({ ...state, slides: (kv.get<Slide[]>("slides") ?? []).map(asNow) }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
+      this.music = kv.get<Tune>("music");
     }
     for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -154,6 +156,15 @@ export class GameRoom extends DurableObject<Env> {
       case "next":
         if (seat.host && game.next(m.phase, m.index, now)) this.changed(now);
         return;
+      case "music": {
+        const { choice, loud, off } = m;
+        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !(loud >= 0 && loud <= 100) || typeof off !== "boolean") return;
+        const { music } = this;
+        if (music && music.choice === choice && music.loud === loud && music.off === off) return;
+        this.ctx.storage.kv.put("music", (this.music = { choice, loud: Number(loud), off }));
+        for (const [other, s] of this.seats) if (s.role === "screen") this.show(other, now);
+        return;
+      }
       case "auto":
         if (!seat.host || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now);
@@ -225,6 +236,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!seat?.role) return;
     const view = this.game!.view(seat.role, now, this.here(), seat.id ?? undefined);
     if (!seat.host) view.next = null; // a screen opened from the link shows the game, and cannot lead it
+    if (seat.role === "screen") view.music = this.music;
     if (seat.role === "host") view.screens = [...this.seats.values()].filter((s) => s.role === "screen").length;
     send(ws, view);
   }

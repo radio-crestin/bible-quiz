@@ -43,6 +43,7 @@ export interface View {
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
+  music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[];
   me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
 }
@@ -53,11 +54,15 @@ export type ToServer =
   | { t: "join"; name: string } // one of the last two given
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
+  | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
   | { t: "kick"; id: string }
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
+
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud (0 to 100), and whether all its sound is off. */
+export interface Tune { choice: string; loud: number; off: boolean }
 
 /** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
 export interface Names { man: string; woman: string }

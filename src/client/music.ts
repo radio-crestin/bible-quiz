@@ -1,3 +1,4 @@
+import type { Tune as Chosen } from "../shared/protocol";
 import type { Text } from "../shared/text";
 import { type Tune, loop, sound } from "./sound";
 import { store } from "./store";
@@ -37,6 +38,13 @@ globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && mus
 export function setMusic(change: Partial<Music>) {
   music.set({ ...music.value, ...change });
   localStorage.setItem(KEY, JSON.stringify(music.value));
+}
+
+/** The host, at another computer, chose this. A song of theirs is not here: then nothing plays, unless this browser has one too. */
+export function follow({ choice, loud, off }: Chosen) {
+  const here = choice in HYMNS || choice === "game" || (choice === "own" && music.value.own);
+  setMusic({ choice: here ? (choice as Music["choice"]) : "none", loud });
+  sound.mute(off);
 }
 
 // The person's own song
@@ -82,36 +90,57 @@ export async function dropSong() {
 }
 
 // Playing
-let on: { what: string; stop: () => void } | null = null;
+/** One player for every song. Safari lets a page start a song by itself only in a player that was opened by a touch: `ready` is called in each. */
+let player: HTMLAudioElement | null = null;
+/** The browser would not start the song: the next touch does. */
+export const refused = store(false);
+function ready() {
+  if (!player) {
+    player = new Audio();
+    player.loop = true;
+    sound.carry(player);
+  }
+  if (!on) player.load();
+}
+let on: { what: string; at: string } | null = null;
+function start() {
+  const mine = on;
+  player!.play().then(() => mine === on && refused.set(false), (e: Error) => mine === on && e.name === "NotAllowedError" && refused.set(true));
+}
 /** Plays this, round and round, instead of what was playing. A song is loaded only now. */
 function put(choice: Music["choice"] | null, tune: Tune | null) {
   loop(choice === "game" ? tune : null);
   const what = choice === null || choice === "game" || choice === "none" ? "" : choice === "own" ? `own ${music.value.own?.at}` : choice;
-  if ((on?.what ?? "") === what) return;
-  on?.stop();
-  on = null;
+  if ((on?.what ?? "") === what) return void (refused.value && start());
+  if (on) {
+    player!.pause();
+    player!.removeAttribute("src");
+    URL.revokeObjectURL(on.at);
+    on = null;
+    refused.set(false);
+  }
   if (!what) return;
   loudness();
-  const song = new Audio();
-  let over = false, at = "";
-  on = { what, stop: () => { over = true; song.pause(); song.removeAttribute("src"); URL.revokeObjectURL(at); } };
-  song.loop = true;
-  sound.carry(song);
-  void (async () => {
-    if (choice === "own") {
-      const file = await songs<Blob | undefined>("readonly", (all) => all.get("own")).catch(() => undefined);
-      if (!file || over) return;
-      song.src = at = URL.createObjectURL(file);
-    } else song.src = FILES[`./hymns/${choice}.mp3`]!;
-    await song.play().catch(() => {});
-  })();
+  const mine = (on = { what, at: "" });
+  if (choice !== "own") {
+    player!.src = FILES[`./hymns/${choice}.mp3`]!;
+    return start();
+  }
+  void songs<Blob | undefined>("readonly", (all) => all.get("own")).catch(() => undefined).then((file) => {
+    if (!file || mine !== on) return;
+    player!.src = mine.at = URL.createObjectURL(file);
+    start();
+  });
 }
 
 /** The host listens before choosing: meanwhile the big screen, if it is open in this browser, holds its own. */
 const windows = "BroadcastChannel" in globalThis ? new BroadcastChannel("bq:music") : null;
 let listening = false;
 export function listen(choice: Music["choice"] | null) {
-  if (choice) sound.wake();
+  if (choice) {
+    sound.wake();
+    ready();
+  }
   if (Boolean(choice) !== listening) windows?.postMessage((listening = Boolean(choice)));
   put(choice, "lobby");
 }
@@ -120,14 +149,14 @@ addEventListener("pagehide", () => listening && listen(null));
 /** The big screen's music, from here until `stop`: `tune` says what the game's own would play now. */
 export function wallMusic() {
   let tune: Tune | null = null, held: ReturnType<typeof setTimeout> | undefined, open = true;
-  const now = () => open && sound.awake && put(held ? null : music.value.choice, held ? null : tune);
+  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, held ? null : tune));
   const hold = ({ data }: MessageEvent<boolean>) => {
     clearTimeout(held);
     held = data ? setTimeout(() => ((held = undefined), now()), 180_000) : undefined; // should that window vanish
     now();
   };
   windows?.addEventListener("message", hold);
-  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch()];
+  const leave = [music.watch(now), sound.watch(() => (ready(), now())), sound.wakeOnTouch()];
   return {
     play: (next: Tune | null) => ((tune = next), now()),
     stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, null)),

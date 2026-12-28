@@ -73,7 +73,6 @@ function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void
           <p class="fine">{t.ownSongHint}</p>
           <p class="error" role="alert">{failed}</p>
         </div>
-        {!onWall && <p class="fine">{t.musicElsewhere}</p>}
         <p class="fine">{t.hymnsFree}</p>
       </div>
     </Dialog>

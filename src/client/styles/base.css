@@ -95,7 +95,7 @@ dialog::backdrop { background: #050a2acc; }
 dialog[open] { animation: pop .35s var(--spring); }
 .dialog-in { position: relative; background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 22px; box-shadow: 0 8px 0 #c9b98a, 0 9px 0 3px var(--ink); max-height: calc(100dvh - 44px); overflow: auto; overscroll-behavior: contain; }
 .dialog-close { position: absolute; top: 12px; right: 12px; z-index: 1; }
-.dialog-in > h2, .dialog-in > form > h2, .music > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: 48px; }
+.dialog-in > h2, .dialog-in > form > h2, .music > h2 { padding-right: 52px; } .dialog-in > .join { grid-template-columns: minmax(0, 1fr); } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
 .ask { font-size: 1.25rem; font-weight: 700; padding: 4px 52px 22px 0; } .ask + p { margin: -10px 0 22px; }
 .lost { position: fixed; z-index: 9; top: 10px; left: 50%; translate: -50%; background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; box-shadow: 0 6px 18px #0008; }
 

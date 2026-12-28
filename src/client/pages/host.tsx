@@ -8,7 +8,9 @@ import { played } from "../install";
 import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { openProjector } from "../projector";
 import { back, go, useHold } from "../route";
-import { MusicButton } from "./music";
+import { useStore } from "../store";
+import { music } from "../music";
+import { MusicButton, muted } from "./music";
 import { Ask, Dialog, Icon, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
@@ -24,6 +26,12 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
+  const { choice, loud } = useStore(music), off = useStore(muted);
+  useEffect(() => {
+    if (link !== "live") return;
+    const settled = setTimeout(() => game.say({ t: "music", choice, loud, off }), 250); // not each step of the slider
+    return () => clearTimeout(settled);
+  }, [link, choice, loud, off]);
   const quizId = passOf(code, "host")?.quizId;
   const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
   const [leaving, setLeaving] = useState(false);

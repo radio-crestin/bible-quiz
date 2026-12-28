@@ -198,6 +198,28 @@ describe.concurrent("a live game", () => {
     await Promise.all([...screens, late].map((s) => s.until((s) => s.closed === CLOSED.gone)));
   });
 
+  test("the music that the host chooses reaches the big screens anywhere, and nobody else chooses it or hears of it", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen, phone] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "screen" }), await Seat.player(code)];
+    await screen.phase("lobby");
+    expect(screen.view!.music).toBeUndefined();
+    const chosen = { choice: "amazing-grace", loud: 40, off: false };
+    host.say({ t: "music", ...chosen });
+    await screen.until((s) => s.view?.music?.choice === "amazing-grace");
+    expect(screen.view!.music).toEqual(chosen);
+    for (const other of [screen, phone]) other.say({ t: "music", choice: "none", loud: 100, off: true });
+    for (const wrong of [{ choice: "<b>" }, { choice: 7 }, { choice: "x".repeat(41) }, { loud: 101 }, { loud: -1 }, { loud: "a" }, { off: "yes" }]) host.say({ t: "music", ...chosen, ...wrong } as never);
+    const heard = screen.heard.length;
+    host.say({ t: "music", ...chosen }); // the same again, as after a lost connection: the screen may have changed it meanwhile
+    host.say({ t: "music", ...chosen, off: true });
+    await screen.until((s) => s.view?.music?.off === true);
+    expect(screen.heard.slice(heard).filter((m) => m.includes('"music"')).length).toBe(1);
+    const late = await Seat.open(code, { role: "screen" });
+    await late.until((s) => s.view?.music?.off === true); // opened later, or again
+    expect(late.view!.music).toEqual({ ...chosen, off: true });
+    expect(phone.heard.join("")).not.toContain("music");
+  }, 30_000);
+
   test("the site gives every name: a typed one is ignored, and no two are alike", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });

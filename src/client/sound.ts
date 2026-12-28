@@ -6,6 +6,7 @@ let out: GainNode;
 let band: GainNode;
 let into: GainNode; // where a note goes: one of the two
 let level = 1;
+let softUntil = 0; // the music is held back till then
 let muted = localStorage.getItem("bq:muted") === "1";
 const watchers = new Set<() => void>();
 
@@ -26,6 +27,14 @@ function wake() {
   tell();
 }
 const tell = () => watchers.forEach((w) => w());
+/** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. */
+function setBand() {
+  if (!audio) return;
+  const now = audio.currentTime;
+  band.gain.cancelScheduledValues(now);
+  if (softUntil > now) band.gain.setTargetAtTime(level * 0.25, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
+  else band.gain.setTargetAtTime(level, now, 0.05);
+}
 function hush(on: boolean) {
   muted = on;
   if (audio) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.03);
@@ -44,7 +53,7 @@ export const sound = {
   wake,
   /** The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. */
   wakeOnTouch() {
-    const events = ["pointerdown", "keydown"];
+    const events = ["pointerdown", "click", "keydown"]; // Safari counts the click
     for (const event of events) addEventListener(event, wake, { capture: true });
     return () => events.forEach((event) => removeEventListener(event, wake, { capture: true }));
   },
@@ -54,14 +63,12 @@ export const sound = {
   },
   set music(loud: number) {
     level = loud;
-    if (audio) band.gain.setTargetAtTime(level, audio.currentTime, 0.05);
+    setBand();
   },
   /** The music steps back while something else is to be heard. */
   duck(seconds: number) {
-    if (!audio) return;
-    band.gain.cancelScheduledValues(audio.currentTime);
-    band.gain.setTargetAtTime(level * 0.25, audio.currentTime, 0.08);
-    band.gain.setTargetAtTime(level, audio.currentTime + seconds, 0.5);
+    if (audio) softUntil = Math.max(softUntil, audio.currentTime + seconds);
+    setBand();
   },
   mute(on: boolean) {
     localStorage.setItem("bq:muted", on ? "1" : "0");
