@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { Quizzes, Refused } from "../src/worker/quizzes";
 
-const viewer = { id: "ana", name: "Ana", owner: true };
+const viewer = { id: "ana", name: "Ana", email: "ana@example.com", password: true, owner: true };
 const t = (s: string) => ({ ro: s, en: s });
 const quiz = (title: string, slides: unknown[] = [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }]) => ({ title: t(title), slides });
 

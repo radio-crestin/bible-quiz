@@ -45,7 +45,7 @@ export function Home() {
               </ul>
             )}
         </section>
-        <footer class="home-foot"><InstallButton /></footer>
+        <footer class="home-foot"><InstallButton /><a class="link" href="/privacy">{t.privacy}</a></footer>
       </main>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}

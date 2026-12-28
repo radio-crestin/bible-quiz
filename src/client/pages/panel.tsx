@@ -11,6 +11,7 @@ import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { CopyLink } from "./host";
 import { Login } from "./account";
+import { MyAccount, Nickname } from "./me";
 
 const PLUGIN = ["/plugin marketplace add radio-crestin/bible-quiz", "/plugin install bible-quiz@bible-quiz"];
 
@@ -18,6 +19,7 @@ export function Panel() {
   const who = useStore(me);
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
+  const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
   const load = () => quizzes.list("mine").then(setList, (e) => setFailed(wordsOf(e)));
@@ -28,6 +30,8 @@ export function Panel() {
   }, [who?.id]);
   if (who === undefined) return <><TopBar account={false} /><Loading /></>;
   if (!who) return <Login stay />;
+  if (!who.name && !naming) setNaming(true);
+  if (naming) return <><TopBar account={false} /><Nickname who={who} onDone={() => setNaming(false)} /></>;
 
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
@@ -86,6 +90,7 @@ export function Panel() {
           <p>{t.claudeMcp}</p>
           <p class="command"><code>{`${location.origin}/mcp`}</code><CopyLink text={`${location.origin}/mcp`} label={t.copyText} /></p>
         </details>
+        <MyAccount who={who} />
       </main>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
       {removing && <Ask question={`${t.removeAsk} „${nameOf(removing)}”?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}

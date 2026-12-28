@@ -45,7 +45,7 @@ export function Entry({ view, game }: { view: View; game: Live }) {
           <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join", key: keyFor(view.quizId!) })}>{t.topYes}</button>
           <button type="button" class="btn quiet big" disabled={!live || !game.name} onClick={() => game.say({ t: "join" })}>{t.topNo}</button>
         </div>
-        <p class="fine">{t.topNoHint}</p>
+        <p class="fine">{t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
       </div>
     </main>
   );

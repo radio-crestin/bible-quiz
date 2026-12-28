@@ -2,7 +2,8 @@ import { playable } from "../shared/check";
 import type { Quiz, Slide } from "../shared/quiz";
 import { type OwnResult, type Place, KEPT_DAYS, rulesOf } from "../shared/results";
 
-const KEPT_MS = KEPT_DAYS * 24 * 3_600_000;
+const HOUR = 3_600_000;
+const KEPT_MS = KEPT_DAYS * 24 * HOUR;
 const SHOWN = 50;
 
 /** One finished online game of someone who agreed to be on the leaderboard. */
@@ -52,10 +53,8 @@ export class Results {
     await this.db.prepare("DELETE FROM result WHERE (quiz_id, player) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?1))").bind(JSON.stringify(mine)).run();
   }
 
-  /** Deletes what is too old, and says when the next one will be. */
-  async sweep(now: number): Promise<number | null> {
-    await this.db.prepare("DELETE FROM result WHERE at <= ?1").bind(now - KEPT_MS).run();
-    const oldest = await this.db.prepare("SELECT min(at) AS at FROM result").first<number | null>("at");
-    return oldest === null ? null : oldest + KEPT_MS;
+  /** Every hour: deletes what would be kept for too long before the next time. */
+  async sweep(now: number) {
+    await this.db.prepare("DELETE FROM result WHERE at <= ?1").bind(now - KEPT_MS + HOUR).run();
   }
 }

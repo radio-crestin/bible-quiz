@@ -2,11 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 import type { Way } from "../shared/protocol";
 import type { OpenLobby } from "../shared/results";
 import type { Played } from "./game";
-import { Results } from "./results";
 import { newSecret, secretHash } from "./hashes";
 import { roomOf } from "./stubs";
 
-const DAY = 24 * 3_600_000;
 const KEY = "lobby:";
 interface Lobby extends OpenLobby { code: string }
 
@@ -30,7 +28,6 @@ export class Online extends DurableObject<Env> {
   }
 
   private async find(quizId: string, quiz: Played): Promise<string> {
-    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + DAY);
     const open = this.ctx.storage.kv.get<Lobby>(KEY + quizId);
     if (open && (await roomOf(this.env, open.code).takes())) return open.code;
     const code = await newRoom(this.env, quiz, secretHash(newSecret()), "online", quizId); // a host nobody can be
@@ -52,13 +49,6 @@ export class Online extends DurableObject<Env> {
       .filter(([, l]) => l.waiting > 0)
       .map(([, { code: _, ...l }]) => l)
       .sort((a, b) => b.waiting - a.waiting);
-  }
-
-  /** Results are deleted when their time is up, whether or not anybody plays. */
-  override async alarm() {
-    const now = Date.now();
-    const next = await new Results(this.env.DB).sweep(now);
-    if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, now + 60_000));
   }
 }
 

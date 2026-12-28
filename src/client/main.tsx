@@ -11,6 +11,7 @@ import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
 import { Panel } from "./pages/panel";
+import { Privacy } from "./pages/privacy";
 import { Play } from "./pages/play";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
@@ -30,6 +31,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "desk"][] 
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "stage"],
   [/^\/results$/, () => <MyResults />, "stage"],
   [/^\/login$/, () => <Login />, "stage"],
+  [/^\/privacy$/, () => <Privacy />, "stage"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/panel$/, () => <Panel />, "desk"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],

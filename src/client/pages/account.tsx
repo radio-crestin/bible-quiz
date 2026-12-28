@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, call, loadMe, wordsOf } from "../api";
+import { Failed, call, loadMe, siteFacts, wordsOf } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
 import { Loading, TopBar } from "../ui";
@@ -18,7 +18,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
   const [isNew, setNew] = useState(false);
   const [failed, setFailed] = useState(joins ? (asked ? t.emailTaken : t.googleJoin) : error && error !== "access_denied" ? t.googleFailed : "");
   const [busy, setBusy] = useState(false);
-  useEffect(() => void call<boolean>("GET", "/api/google").then(setGoogle, () => setGoogle(false)), []);
+  useEffect(() => void siteFacts().then((site) => setGoogle(site.google), () => setGoogle(false)), []);
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
@@ -30,11 +30,11 @@ export function Login({ stay = false }: { stay?: boolean }) {
     setBusy(false); // the browser's Back brings this page as it was left
   };
   const send = async (form: HTMLFormElement) => {
-    const { name, email, password } = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const { email, password } = Object.fromEntries(new FormData(form)) as Record<string, string>;
     setBusy(true);
     setFailed("");
     try {
-      const body = { email, password, ...(isNew && { name }), ...(asked && { oauth_query: asked }) };
+      const body = { email, password, ...(isNew && { name: "" }), ...(asked && { oauth_query: asked }) };
       const answer = await call<{ url?: string }>("POST", isNew ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", body);
       if (asked && answer.url) return void location.assign(answer.url);
       if (joins && google && !isNew) return await toGoogle("link-social");
@@ -61,12 +61,12 @@ export function Login({ stay = false }: { stay?: boolean }) {
               <p class="or"><span>{t.orEmail}</span></p>
             </>
           )}
-          {isNew && <label>{t.name}<input name="name" autoComplete="name" required maxLength={60} autoFocus /></label>}
-          <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus={!isNew} /></label>
+          <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus /></label>
           <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
           <p class="error" role="alert">{failed}</p>
           <button type="submit" class="btn emerald big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
           <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>
+          <p class="fine">{isNew && t.from16} <a href="/privacy">{t.privacy}</a></p>
         </form>
       </main>
     </>

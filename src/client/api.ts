@@ -37,6 +37,10 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   return answer as T;
 }
 
+/** What the server says about the site itself. */
+export interface Site { google: boolean; controller: string; contact: string }
+export const siteFacts = () => call<Site>("GET", "/api/site");
+
 /** Who is signed in: undefined until the server says. */
 export const me = store<Viewer | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Viewer | null>("GET", "/api/me").catch(() => null));

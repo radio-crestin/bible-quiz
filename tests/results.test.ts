@@ -5,7 +5,8 @@ import { KEPT_DAYS } from "../src/shared/results";
 import { Quizzes } from "../src/worker/quizzes";
 import { type NewResult, Results } from "../src/worker/results";
 
-const DAY = 24 * 3_600_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const NOW = 1_800_000_000_000;
 const t = (s: string) => ({ ro: s, en: s });
 const slides = (seconds = 20): Slide[] => [{ type: "question", text: t("?"), showText: true, seconds, points: "normal", reference: t(""), options: [{ text: t("a"), correct: true }, { text: t("b"), correct: false }] }];
@@ -77,12 +78,12 @@ test("nothing is shown or kept for longer than promised", async () => {
   const end = NOW + KEPT_DAYS * DAY;
   await results.save("one", slides(), [won("a", 900)], NOW);
   expect((await results.mine([["one", "a"]], NOW))[0]!.until).toBe(end);
-  expect(await results.sweep(end - 1)).toBe(end); // and says when to come back
+  await results.sweep(end - 2 * HOUR);
   expect(await results.top("one", end - 1)).toHaveLength(1);
   expect(await results.top("one", end)).toEqual([]);
   await results.save("one", slides(), [won("a", 100)], end); // a best game too old to count gives way to a worse one
   expect((await results.top("one", end)).map((r) => r.score)).toEqual([100]);
-  expect(await results.sweep(end + KEPT_DAYS * DAY)).toBeNull();
+  await results.sweep(end + KEPT_DAYS * DAY - HOUR); // an hour later it would be too old
   expect(db.query("SELECT * FROM result").all()).toEqual([]);
 });
 
