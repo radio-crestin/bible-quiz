@@ -24,7 +24,7 @@
   "preview_urls": false,
   "vars": {
     // Whoever puts the site online: the privacy page names them, and where to write to them.
-    "CONTROLLER": "Nicolae Iosif",
+    "CONTROLLER": "Radio Creștin",
     "CONTACT": "contact@radiocrestin.ro"
   },
   "triggers": { "crons": ["23 * * * *"] },

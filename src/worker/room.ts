@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { CLOSED, type Role, type ToClient, type ToServer } from "../shared/protocol";
+import { POINTS_ONCE } from "../shared/limits";
 import type { Slide } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { type Answer, Game, MAX_PLAYERS, type Player, type Played, type State } from "./game";
@@ -22,6 +23,9 @@ export const newSecret = () => randomBytes(18).toString("base64url");
 const matches = (secret: unknown, hash: string) =>
   typeof secret === "string" && timingSafeEqual(Buffer.from(secretHash(secret)), Buffer.from(hash));
 
+/** A game that was going on when the site changed may still say its points in words. */
+const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
+
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
 export class GameRoom extends DurableObject<Env> {
   private game: Game | null = null;
@@ -36,7 +40,7 @@ export class GameRoom extends DurableObject<Env> {
     if (state) {
       const players = kv.get<Player[]>("players") ?? [];
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
-      this.game = new Game({ ...state, slides: kv.get<Slide[]>("slides") ?? [] }, new Map(players.map((p) => [p.id, p])), new Map(answers));
+      this.game = new Game({ ...state, slides: (kv.get<Slide[]>("slides") ?? []).map(asNow) }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
     }
     for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
@@ -66,8 +70,8 @@ export class GameRoom extends DurableObject<Env> {
     return null;
   }
 
-  async peek(): Promise<{ title: Text } | null> {
-    return this.game && { title: this.game.state.title };
+  async peek(): Promise<{ title: Text; over: boolean } | null> {
+    return this.game && { title: this.game.state.title, over: this.game.state.phase === "podium" };
   }
 
   override async fetch(request: Request): Promise<Response> {

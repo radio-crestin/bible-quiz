@@ -1,4 +1,3 @@
-import type { Question } from "./quiz";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -16,7 +15,7 @@ export interface SlideView {
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
   seconds?: number;
-  points?: Question["points"];
+  points?: number;
   many?: boolean; // more than one option is right
 }
 

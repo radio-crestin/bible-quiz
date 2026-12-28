@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { call } from "../api";
 import { Avatar, TILES, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import { type Live, useAwake, useLeft, useLive } from "../live";
+import { back, useHold } from "../route";
 import { play } from "../sound";
-import { Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
-import { behind, counted, lang, num, place, streak, t } from "../words";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, Notice, SoundButton, Tile, Words, sizeOf, useCount, useMoment } from "../ui";
+import { behind, counted, lang, num, place, streak, t, worth } from "../words";
 
 const PODIUM_MS = 6500; // the big screen says first who won
 
@@ -28,10 +30,15 @@ export function Play({ code }: { code: string }) {
     if (now.phase === "reveal") now.me.result?.right ? play.right() : play.wrong();
   });
 
+  const inside = Boolean(view?.me) && view!.phase !== "podium" && link !== "gone" && link !== "removed" && link !== "elsewhere";
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => setLeaving(true);
+  useHold(inside && !leaving, leave);
+
   if (link === "gone") return <Notice title={missing && !view ? t.errMissing : t.goneTitle}><p>{missing && !view ? t.noGame : t.goneBody}</p><a class="btn sapphire big" href="/">{t.home}</a></Notice>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn sapphire big" onClick={game.retry}>{t.playHere}</button></Notice>;
-  if (!view) return <main class="play"><Loading /></main>;
+  if (!view) return <main class="play"><header class="play-top"><Back /></header><Loading /></main>;
 
   const { me, slide } = view;
   const result = me?.result;
@@ -40,10 +47,12 @@ export function Play({ code }: { code: string }) {
   return (
     <div class={`play ${mood}`}>
       <header class="play-top">
-        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">Bible Quiz</strong>}
+        <Back onBack={inside ? leave : undefined} />
+        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
         <LanguageButton /><SoundButton />
       </header>
       <LinkLost link={link} />
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{t.leavePlayer}</p></Ask>}
       {!me ? <NameForm title={view.title} game={game} />
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
@@ -90,7 +99,7 @@ function Ready({ view }: { view: View }) {
     <main class="play-mid">
       {slide.text ? <div class={`card question pop ${sizeOf(slide.text, [40, 80, 130, 180])}`}><h1><Words of={slide.text} /></h1></div>
         : <><div class="big-icon"><Icon name="ear" /></div><h1>{t.listen}</h1></>}
-      <p class="soon">{slide.points === "double" ? t.double : t.getReady}</p>
+      <p class="soon">{slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!)}</p>
       {view.opensAt > 0 && <div class="fill" style={{ "--part": 1 - left / (view.opensAt - view.since) }} />}
     </main>
   );
@@ -161,7 +170,7 @@ function Outcome({ view, me, result }: { view: View; me: NonNullable<View["me"]>
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== "none" && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
+      {slide?.points !== 0 && (me.score > 0 || me.rank > 1) && <p class="pill rank">{me.rank === 1 ? t.leading : place(me.rank)}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>}
     </main>
   );
 }

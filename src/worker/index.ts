@@ -7,7 +7,7 @@ import { quizProblems, playable } from "../shared/check";
 import { LIMITS } from "../shared/quiz";
 import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { everythingAbout, forget, rename } from "./people";
-import { Quizzes, Refused, need } from "./quizzes";
+import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { newSecret, secretHash } from "./room";
 import { TOOLS } from "./tools";
 
@@ -60,11 +60,17 @@ app.post("/api/me/name", async (c) => {
 });
 app.get("/api/me/data", async (c) => {
   const all = await everythingAbout(c.env.DB, need(await meOf(c)));
-  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": 'attachment; filename="bible-quiz-my-data.json"', "cache-control": "no-store" });
+  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 
 app.get("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).list(c.req.query("mine") === undefined ? "public" : "mine")));
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
+// Before a file is imported: the same check as saving it, with nothing saved.
+app.post("/api/quizzes/check", async (c) => {
+  need(await viewerOf(c.env, c.req.raw, originOf(c)));
+  const quiz = parseQuiz(await body(c));
+  return c.json({ quiz, problems: quizProblems(quiz) });
+});
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
@@ -159,8 +165,11 @@ app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
-  if (file.status !== 404) return file;
-  return c.req.path.includes(".") ? c.notFound() : c.env.ASSETS.fetch(new URL("/", c.req.url));
+  if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
+  const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
+  if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
+  // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
+  return new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) }).transform(page);
 });
 export default {
   fetch: app.fetch,

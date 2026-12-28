@@ -39,7 +39,7 @@ export function MyAccount({ who }: { who: Viewer }) {
       <p class="mine">{t.nickname2}: <b>{who.name}</b> <button type="button" class="btn small quiet" onClick={() => (setFailed(""), another(who).catch((e) => setFailed(wordsOf(e))))}><Icon name="dice" />{t.otherName}</button></p>
       {failed && <p class="error" role="alert">{failed}</p>}
       <div class="row">
-        <a class="btn small quiet" href="/api/me/data" download><Icon name="download" />{t.myData}</a>
+        <a class="btn small quiet" href="/api/me/data" download={t.myDataFile}><Icon name="download" />{t.myData}</a>
         <button type="button" class="btn small quiet" onClick={() => setLeaving(true)}><Icon name="trash" />{t.deleteAccount}</button>
         <a class="link" href="/privacy">{t.privacy}</a>
       </div>

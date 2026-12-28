@@ -49,6 +49,8 @@ export const quizzes = {
   list: (which: "public" | "mine") => call<QuizCard[]>("GET", which === "mine" ? "/api/quizzes?mine" : "/api/quizzes"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
+  /** The quiz as it would be saved, and what is still to be finished in it. */
+  check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),

@@ -3,7 +3,8 @@
 A live quiz game like Kahoot, about the Bible, in Romanian and English. One screen for the room, a phone for each player.
 
 - **Play:** pick a quiz, press **Start**, open the big screen on the projector. People scan the QR code, or type the site's address and the 6 digits. Everyone gets a random funny Bible name. After Start the game moves on by itself; the host can pause it, or lead each step.
-- **Make quizzes:** in the panel, from a JSON file, or by asking Claude (the plugin, MCP, or web MCP in Chrome).
+- **The big screen** has a public address, `https://<your site>/screen/<code>`: copy it from the host's page to open it on another computer. It only shows the game; it can't lead it.
+- **Make quizzes:** in the panel, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking Claude (the plugin, MCP, or web MCP in Chrome).
 - **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms) and one D1 database (accounts and quizzes). Nothing else.
 
 ## On your machine
@@ -33,10 +34,10 @@ Any other assistant that speaks MCP: `https://<your site>/mcp`. In Chrome, the p
 ## Where things are
 | | |
 |---|---|
-| `src/shared` | The quiz format, what keeps a quiz from being played, scores, and the messages of a live game |
+| `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API, sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
-| `content` | The ready quizzes. After a change: `bun run seed`, then put the changed rows in a new migration if the site is already online |
+| `content` | The ready quizzes. After a change: `bun run seed 0006_more_quizzes` writes the migration that brings it online |
 | `migrations` | The database |
 | `plugin` | The Claude plugin |
 

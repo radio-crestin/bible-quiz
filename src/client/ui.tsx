@@ -6,6 +6,7 @@ import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, Shape, TILES } from "./art";
 import type { Link as LinkState } from "./live";
+import { back, hold, path } from "./route";
 import { sound } from "./sound";
 import { useStore } from "./store";
 import { lang, t } from "./words";
@@ -20,6 +21,8 @@ const ICONS = {
   check: "M5 12.500l4.500 4.500L19 7.500",
   back: "M14.500 5.500L8 12l6.500 6.500",
   next: "M9.500 5.500L16 12l-6.500 6.500",
+  list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
+  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   up: "M5.500 14.500L12 8l6.500 6.500",
   down: "M5.500 9.500L12 16l6.500-6.500",
   screen: "M3 4.500h18v12H3zM8.500 20.500h7M12 16.500v4",
@@ -79,11 +82,15 @@ export function LanguageButton() {
   );
 }
 
-export function TopBar({ children, account = true }: { children?: ComponentChildren; account?: boolean }) {
+/** In the same corner of every page but the first. */
+export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
+
+export function TopBar({ children, account = true, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const who = useStore(me);
   return (
     <header class="top">
-      <a href="/" class="top-logo" aria-label={`Bible Quiz: ${t.home}`}><Logo /></a>
+      {useStore(path) !== "/" && <Back onBack={onBack} />}
+      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`}><Logo /></a>
       <div class="top-middle">{children}</div>
       {account && (
         <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who ? t.panel : t.signIn}>
@@ -129,7 +136,10 @@ export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => box.current?.showModal(), []);
+  useEffect(() => {
+    box.current?.showModal();
+    return hold(() => box.current?.close());
+  }, []);
   return (
     <dialog ref={box} aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div class="dialog-in">
@@ -141,12 +151,13 @@ export function Dialog({ onClose, children, label }: { onClose: () => void; chil
 }
 
 /** Asks before something that cannot be taken back. */
-export function Ask({ question, yes, onYes, onClose }: { question: string; yes: string; onYes: () => void; onClose: () => void }) {
+export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: { question: string; yes: string; no?: string; onYes: () => void; onClose: () => void; children?: ComponentChildren }) {
   return (
     <Dialog onClose={onClose} label={question}>
       <p class="ask">{question}</p>
+      {children}
       <div class="row end">
-        <button type="button" class="btn quiet" onClick={onClose}>{t.cancel}</button>
+        <button type="button" class="btn quiet" onClick={onClose}>{no}</button>
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
@@ -163,7 +174,7 @@ export function Switch({ on, title, hint, onChange }: { on: boolean; title: stri
 
 /** A message in the middle of the page, for when there is nothing else to show. */
 export function Notice({ title, children }: { title: string; children?: ComponentChildren }) {
-  return <main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main>;
+  return <><header class="top"><Back /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;

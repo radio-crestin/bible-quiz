@@ -3,6 +3,7 @@ import { store } from "./store";
 
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
+  appName: ["Concurs Biblic", "Bible Quiz"],
   tagline: ["Jocul biblic în direct, pentru toată sala", "The live Bible game for the whole room"],
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
@@ -21,15 +22,15 @@ const WORDS = {
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
-  pickTitle: ["Alege un quiz și pornește-l", "Pick a quiz and start it"],
+  pickTitle: ["Alege un concurs și pornește-l", "Pick a quiz and start it"],
   pickHint: ["Nu ai nevoie de cont. Ceilalți intră de pe telefon.", "No account needed. Everyone else joins from their phone."],
-  makeOwn: ["Fă propriul quiz", "Make your own quiz"],
-  noPublic: ["Încă nu există quizuri publice.", "There are no public quizzes yet."],
+  makeOwn: ["Fă propriul concurs", "Make your own quiz"],
+  noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
-  startThis: ["Pornește quizul", "Start this quiz"],
+  startThis: ["Pornește concursul", "Start this quiz"],
   source: ["Sursa întrebărilor:", "Questions from:"],
-  copyToPanel: ["Copiază în quizurile mele", "Copy to my quizzes"],
-  panel: ["Quizurile mele", "My quizzes"],
+  copyToPanel: ["Copiază în concursurile mele", "Copy to my quizzes"],
+  panel: ["Concursurile mele", "My quizzes"],
 
   // Player
   yourName: ["În joc ești", "In this game you are"],
@@ -61,11 +62,25 @@ const WORDS = {
   elsewhereTitle: ["Joci în altă fereastră", "You're playing in another window"],
   elsewhereBody: ["Jocul tău este deschis în altă filă sau fereastră.", "Your game is open in another tab or window."],
   playHere: ["Joacă aici", "Play here"],
+  leaveAsk: ["Ieși din joc?", "Leave the game?"],
+  leavePlayer: ["Jocul merge mai departe fără tine. Te întorci oricând de pe pagina principală, cu același nume și cu punctele tale.", "The game goes on without you. Come back any time from the home page, with the same name and your points."],
+  leaveHostAuto: ["Jocul merge singur mai departe. Te întorci la el de pe pagina principală, din acest browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
+  leaveHostHeld: ["Jocul te așteaptă la pasul la care a rămas. Te întorci la el de pe pagina principală, din acest browser.", "The game waits for you at this step. Come back to it from the home page, in this browser."],
+  leaveYes: ["Ies", "Leave"],
+  leaveNo: ["Rămân", "Stay"],
+  yourGame: ["Ești într-un joc", "You are in a game"],
+  hostGame: ["Conduci un joc", "You are running a game"],
+  backToGame: ["Înapoi la joc", "Back to the game"],
   refusedFull: ["Jocul este plin.", "This game is full."],
 
   // Host
   openScreen: ["Deschide ecranul mare", "Open the big screen"],
   openScreenHint: ["Se deschide o fereastră nouă. Mut-o pe proiector și apasă „Ecran complet”.", "A new window opens. Move it to the projector and press “Full screen”."],
+  screenLinkHint: ["Proiectorul sau televizorul e la alt calculator? Copiază linkul și deschide-l acolo.", "Is the projector or TV on another computer? Copy the link and open it there."],
+  copyScreen: ["Copiază linkul ecranului", "Copy the screen's link"],
+  copiedScreen: ["Copiat! Oricine îl deschide vede ecranul", "Copied! Anyone who opens it sees the screen"],
+  copyByHand: ["Browserul nu ne lasă să copiem. Copiază-l tu:", "The browser won't let us copy. Copy it yourself:"],
+  screenGone: ["Jocul s-a încheiat, așa că acest link nu mai are ce arăta.", "The game is over, so this link has nothing more to show."],
   screenOpen: ["Ecranul mare este deschis", "The big screen is open"],
   openAnother: ["Deschide încă unul", "Open another"],
   popupBlocked: ["Browserul a blocat fereastra. Mai apasă o dată.", "The browser blocked the window. Press once more."],
@@ -98,7 +113,7 @@ const WORDS = {
   playAgain: ["Joacă din nou", "Play again"],
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
   copyLink: ["Copiază linkul", "Copy the link"],
-  pickAnother: ["Alt quiz", "Another quiz"],
+  pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți jucătorii rămân, iar ecranul mare și telefoanele trec singure la el.", "Every player stays; the big screen and the phones move to it by themselves."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
   notHostHint: ["Doar browserul care l-a pornit îl poate conduce.", "Only the browser that started it can run it."],
@@ -109,11 +124,11 @@ const WORDS = {
   leaveFull: ["Ieși din ecran complet (F)", "Leave full screen (F)"],
   fullScreenHint: ["Pornește și sunetul", "Turns the sound on too"],
   withoutFull: ["Continuă în fereastră", "Stay in the window"],
+  leaveScreen: ["Închide ecranul mare", "Close the big screen"],
   scan: ["Scanează cu telefonul", "Scan with your phone"],
   orGoTo: ["sau intră pe", "or go to"],
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
-  double: ["Puncte duble", "Double points"],
   noPoints: ["Fără puncte", "No points"],
   scores: ["Clasament", "Scores"],
   winners: ["Câștigătorii", "The winners"],
@@ -128,7 +143,7 @@ const WORDS = {
   passwordHint: ["Cel puțin 8 caractere", "At least 8 characters"],
   haveAccount: ["Am deja cont", "I have an account"],
   noAccount: ["Nu am cont", "I have no account"],
-  accountWhy: ["Cu un cont faci și păstrezi propriile quizuri. Ca să joci, nu ai nevoie de el.", "With an account you make and keep your own quizzes. You don't need one to play."],
+  accountWhy: ["Cu un cont faci și păstrezi propriile concursuri. Ca să joci, nu ai nevoie de el.", "With an account you make and keep your own quizzes. You don't need one to play."],
   from16: ["Conturile sunt pentru cei de cel puțin 16 ani.", "Accounts are for people of 16 or older."],
   nickname: ["Aici te numești", "Here you are"],
   nicknameWhy: ["Nu-ți cerem numele adevărat. Îl vrei pe acesta sau altul?", "We don't ask for your real name. Keep this one, or take another?"],
@@ -136,6 +151,7 @@ const WORDS = {
   myAccount: ["Contul meu", "My account"],
   nickname2: ["Poreclă", "Nickname"],
   myData: ["Descarcă datele mele", "Download my data"],
+  myDataFile: ["datele-mele.json", "my-data.json"],
   deleteAccount: ["Șterge contul", "Delete my account"],
   deleteAccountAsk: ["Îți ștergi contul?", "Delete your account?"],
   deleteAccountWhat: ["Se șterg emailul, porecla și toate concursurile tale, și cele din lista publică. Nu se mai poate reveni. Dacă vrei să le păstrezi, descarcă-ți întâi datele.", "Your email, your nickname and all your quizzes are deleted, those in the public list too. This cannot be undone. To keep them, download your data first."],
@@ -154,7 +170,7 @@ const WORDS = {
   emailTaken: ["Există deja un cont cu acest email.", "There is already an account with this email."],
   install: ["Instalează aplicația", "Install the app"],
   installTitle: ["Ia jocul cu tine", "Take the game with you"],
-  installWhy: ["Pune Bible Quiz printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.", "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
+  installWhy: ["Pune Concurs Biblic printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.", "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
   installShare: ["Atinge „Partajați”. Dacă nu vezi semnul, deschide întâi meniul paginii, de lângă adresă.", "Tap “Share”. If you don't see its sign, first open the page menu, next to the address."],
   installAdd: ["Alege „Adăugați la ecranul principal”.", "Choose “Add to Home Screen”."],
   installDone: ["Atinge „Adăugați”. Gata!", "Tap “Add”. That's it!"],
@@ -162,43 +178,62 @@ const WORDS = {
   google: ["Continuă cu Google", "Continue with Google"],
   orEmail: ["sau cu email", "or with email"],
   googleJoin: ["Ai deja un cont cu acest email. Intră acum cu parola lui, iar de data viitoare merge și cu Google.", "You already have an account with this email. Sign in with its password now, and next time Google works too."],
+  googleStuck: ["Nu știi parola sau nu ai făcut tu contul? Scrie-ne la", "Don't know the password, or didn't make that account? Write to us at"],
   googleFailed: ["Nu am reușit cu Google. Încearcă din nou sau folosește emailul.", "It didn't work with Google. Try again, or use your email."],
   consentTitle: ["Permiți accesul?", "Allow access?"],
-  consentBody: ["vrea să-ți vadă și să-ți schimbe quizurile de pe acest site.", "wants to see and change your quizzes on this site."],
+  consentBody: ["vrea să-ți vadă și să-ți schimbe concursurile de pe acest site.", "wants to see and change your quizzes on this site."],
   consentGoes: ["După răspuns ajungi la:", "Your answer takes you to:"],
   consentCare: ["Permite doar dacă tu ai pornit această conectare.", "Allow it only if you started this connection yourself."],
   allow: ["Permit", "Allow"],
   deny: ["Nu permit", "Don't allow"],
 
   // Panel
-  newQuiz: ["Quiz nou", "New quiz"],
-  import: ["Importă JSON", "Import JSON"],
-  importHere: ["Importă", "Import"],
-  importAsk: ["Fișierul înlocuiește tot ce este acum în acest quiz. Continui?", "The file replaces everything now in this quiz. Go on?"],
+  newQuiz: ["Concurs nou", "New quiz"],
+  import: ["Importă", "Import"],
+  importTitle: ["Importă un concurs", "Import a quiz"],
+  importReplaces: ["Fișierul va înlocui tot ce este acum în acest concurs.", "The file will replace everything now in this quiz."],
   replace: ["Înlocuiește", "Replace"],
-  imported: ["Quizul a fost importat.", "The quiz was imported."],
-  download: ["Descarcă JSON", "Download JSON"],
+  download: ["Descarcă", "Download"],
+  downloadTitle: ["Descarcă concursul", "Download the quiz"],
+  downloadHint: ["Orice fișier de aici poate fi schimbat și importat înapoi.", "Any of these files can be changed and imported back."],
+  fileKind: ["Felul fișierului", "Kind of file"],
+  aboutXlsx: ["Câte o întrebare pe fiecare rând. Merge în Excel, Google Sheets și LibreOffice.", "One question on each row. Works in Excel, Google Sheets and LibreOffice."],
+  aboutCsv: ["Un tabel simplu, tot cu câte o întrebare pe rând. Îl citește orice program de tabele.", "A plain table, also with one question on each row. Any spreadsheet program reads it."],
+  aboutJson: ["Pentru cine lucrează cu JSON: un fișier text cu toate setările.", "For those who work with JSON: a text file with every setting."],
+  sample: ["Descarcă un exemplu", "Download a sample"],
+  sampleFile: ["exemplu-concurs", "sample-quiz"],
+  columns: ["Ce scrii în fiecare coloană", "What goes in each column"],
+  chooseFile: ["Alege fișierul", "Choose the file"],
+  orDrop: ["sau trage-l aici", "or drop it here"],
+  dropNow: ["Dă-i drumul aici", "Let it go here"],
+  reading: ["Se citește fișierul…", "Reading the file…"],
+  oneFile: ["Câte un singur fișier, te rugăm.", "One file at a time, please."],
+  otherFile: ["Alege alt fișier", "Choose another file"],
+  foundIt: ["Am găsit", "We found"],
+  staysOut: ["Nu intră în concurs", "Not coming in"],
+  toLookAt: ["Intră, dar uită-te la ele", "Coming in, but have a look"],
+  lettersLost: ["Unele litere, ca ș și ț, s-au pierdut când a fost salvat fișierul și apar ca „?”. În Excel, salvează-l ca „CSV UTF-8” sau ca .xlsx.", "Some letters, such as ș and ț, were lost when the file was saved and show as “?”. In Excel, save it as “CSV UTF-8” or as .xlsx."],
   edit: ["Modifică", "Edit"],
   copy: ["Fă o copie", "Make a copy"],
   remove2: ["Șterge", "Delete"],
-  removeAsk: ["Ștergi definitiv quizul", "Delete this quiz for good:"],
-  noQuizzes: ["Aici vor sta quizurile tale", "Your quizzes will be here"],
-  noQuizzesHint: ["Începe unul nou, importă un fișier JSON sau copiază unul gata făcut.", "Start a new one, import a JSON file, or copy a ready one."],
-  untitled: ["Quiz fără titlu", "Untitled quiz"],
+  removeAsk: ["Ștergi definitiv concursul", "Delete this quiz for good:"],
+  noQuizzes: ["Aici vor sta concursurile tale", "Your quizzes will be here"],
+  noQuizzesHint: ["Începe unul nou, importă un fișier sau copiază unul gata făcut.", "Start a new one, import a file, or copy a ready one."],
+  untitled: ["Concurs fără titlu", "Untitled quiz"],
   public: ["Public", "Public"],
   private: ["Doar al meu", "Only mine"],
-  withClaude: ["Fă quizuri cu Claude", "Make quizzes with Claude"],
-  claudeBody: ["Îi spui lui Claude tema, iar quizul apare aici. În Claude Code, scrie pe rând:", "Tell Claude the theme and the quiz appears here. In Claude Code, type one by one:"],
+  withClaude: ["Fă concursuri cu Claude", "Make quizzes with Claude"],
+  claudeBody: ["Îi spui lui Claude tema, iar concursul apare aici. În Claude Code, scrie pe rând:", "Tell Claude the theme and the quiz appears here. In Claude Code, type one by one:"],
   claudeSite: ["Când îți cere adresa site-ului, scrie:", "When it asks for the site's address, write:"],
   claudeMcp: ["Sau conectează orice asistent care știe MCP la adresa:", "Or connect any assistant that speaks MCP to:"],
   copied: ["Copiat", "Copied"],
   copyText: ["Copiază", "Copy"],
 
   // Editor
-  about: ["Despre quiz", "About the quiz"],
+  about: ["Despre concurs", "About the quiz"],
   title: ["Titlu", "Title"],
   description: ["Descriere", "Description"],
-  descriptionHint: ["O propoziție, pentru lista de quizuri", "One sentence, for the list of quizzes"],
+  descriptionHint: ["O propoziție, pentru lista de concursuri", "One sentence, for the list of quizzes"],
   sourceName: ["De unde sunt întrebările", "Where the questions come from"],
   sourceUrl: ["Adresa sursei", "Address of the source"],
   badUrl: ["Adresa nu pare corectă și nu a fost salvată.", "This address doesn't look right, and wasn't saved."],
@@ -219,13 +254,17 @@ const WORDS = {
   showTextOff: ["Oprit: apar doar variantele, iar tu citești întrebarea cu voce tare.", "Off: only the options appear, and you read the question aloud."],
   seconds: ["Timp de răspuns", "Time to answer"],
   pointsFor: ["Puncte", "Points"],
-  pointsNormal: ["Normale", "Normal"],
-  pointsDouble: ["Duble", "Double"],
-  pointsNone: ["Fără", "None"],
+  pointsUsual: ["ca de obicei", "the usual"],
+  pointsOwn: ["Alt număr…", "Another number…"],
+  pointsOwnHint: ["Un număr întreg, de la 0 la 5.000", "A whole number from 0 to 5,000"],
   reference: ["Verset", "Bible verse"],
   referenceHint: ["ex. Geneza 6:14", "e.g. Genesis 6:14"],
   up: ["Mută mai sus", "Move up"],
   down: ["Mută mai jos", "Move down"],
+  grip: ["Mută: trage sau apasă săgețile sus și jos", "Move: drag, or press the up and down arrows"],
+  allSlides: ["Toate slide-urile", "All slides"],
+  slideBefore: ["Slide-ul dinainte", "The slide before"],
+  slideAfter: ["Slide-ul următor", "The next slide"],
   double2: ["Dublează", "Duplicate"],
   removeSlide: ["Șterge slide-ul", "Delete the slide"],
   undo: ["Anulează", "Undo"],
@@ -233,16 +272,16 @@ const WORDS = {
   saving: ["Se salvează…", "Saving…"],
   saved: ["Salvat", "Saved"],
   notSaved: ["Nesalvat", "Not saved"],
-  readOnlyTitle: ["Acest quiz nu e al tău", "This quiz isn't yours"],
+  readOnlyTitle: ["Acest concurs nu e al tău", "This quiz isn't yours"],
   slides: ["Slide-uri", "Slides"],
   otherLanguage: ["Lipsește traducerea", "No translation yet"],
   fixFirst: ["Mai e puțin de completat:", "A little left to fill in:"],
-  problemTitle: ["Quizul are nevoie de un titlu.", "The quiz needs a title."],
+  problemTitle: ["Concursul are nevoie de un titlu.", "The quiz needs a title."],
   problemEmpty: ["Adaugă cel puțin o întrebare.", "Add at least one question."],
   problemText: ["Lipsește textul.", "The text is missing."],
   problemOptions: ["Scrie cel puțin două variante.", "Write at least two options."],
   problemCorrect: ["Marchează răspunsul corect.", "Mark the right answer."],
-  changedTitle: ["Quizul a fost schimbat în altă parte", "The quiz was changed elsewhere"],
+  changedTitle: ["Concursul a fost schimbat în altă parte", "The quiz was changed elsewhere"],
   changedBody: ["Încarcă varianta nouă și refă ultima modificare.", "Load the new version, then make your last change again."],
   load: ["Încarcă", "Load it"],
 
@@ -250,10 +289,10 @@ const WORDS = {
   errSignin: ["Intră în cont ca să continui.", "Sign in to go on."],
   errOwner: ["Doar proprietarul site-ului poate face asta.", "Only the site's owner can do this."],
   errPlaying: ["Jocul este în desfășurare. Încheie-l mai întâi.", "A game is being played. End it first."],
-  errMissing: ["Nu am găsit pagina sau quizul.", "This page or quiz was not found."],
+  errMissing: ["Nu am găsit pagina sau concursul.", "This page or quiz was not found."],
   errInvalid: ["Fișierul nu poate fi folosit.", "This file can't be used."],
-  errProblems: ["Quizul are slide-uri neterminate.", "The quiz has unfinished slides."],
-  errFull: ["Ai ajuns la numărul maxim de quizuri.", "You reached the most quizzes one account can have."],
+  errProblems: ["Concursul are slide-uri neterminate.", "The quiz has unfinished slides."],
+  errFull: ["Ai ajuns la numărul maxim de concursuri.", "You reached the most quizzes one account can have."],
   errSlow: ["Prea multe încercări. Așteaptă un minut.", "Too many tries. Wait a minute."],
   errServer: ["Ceva nu a mers. Încearcă din nou.", "Something went wrong. Try again."],
   errOffline: ["Nu există conexiune la internet.", "There is no internet connection."],
@@ -263,13 +302,19 @@ type Word = keyof typeof WORDS;
 
 const stored = localStorage.getItem("bq:lang");
 export const lang = store<Lang>(stored === "ro" || stored === "en" ? stored : navigator.languages.some((l) => l.startsWith("ro")) ? "ro" : "en");
-lang.watch(() => {
-  localStorage.setItem("bq:lang", lang.value);
-  document.documentElement.lang = lang.value;
-});
-document.documentElement.lang = lang.value;
+lang.watch(() => localStorage.setItem("bq:lang", lang.value));
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
+
+/** The page itself speaks the language too: its title, and the name that the app is installed with. */
+const dress = () => {
+  document.documentElement.lang = lang.value;
+  document.title = t.appName;
+  document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
+  document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
+};
+lang.watch(dress);
+dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
@@ -278,6 +323,8 @@ const COUNTED = {
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],
   point: [["punct", "puncte"], ["point", "points"]],
+  textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
+  emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],
 } as const;
 export function unit(n: number, what: keyof typeof COUNTED): string {
   const [one, many] = COUNTED[what][lang.value === "ro" ? 0 : 1];
@@ -288,6 +335,7 @@ export const counted = (n: number, what: keyof typeof COUNTED) => `${num(n)} ${u
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
+export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const streak = (n: number) => (lang.value === "ro" ? `${n} corecte la rând` : `${n} right in a row`);
 
 /** What an imported file has wrong, and where: `at` is the place and the kind of the first mistake the server found. */
@@ -296,12 +344,12 @@ const MISTAKES: Record<string, readonly [string, string]> = {
   large: ["Este prea mare.", "It is too large."],
   options: ["trebuie să aibă 2, 3 sau 4 variante de răspuns.", "it needs 2, 3 or 4 answer options."],
   seconds: ["timpul (seconds) trebuie să fie un număr întreg, de la 5 la 240.", "its time (seconds) must be a whole number from 5 to 240."],
-  points: ["punctele (points) pot fi doar normal, double sau none.", "its points can only be normal, double or none."],
+  points: ["punctele (points) trebuie să fie un număr întreg, de la 0 la 5.000.", "its points must be a whole number from 0 to 5,000."],
   type: ["felul lui (type) poate fi doar question sau info.", "its type can only be question or info."],
   slides: ["Lista de slide-uri (slides) lipsește sau are peste 100.", "The list of slides is missing, or has over 100."],
   title: ["Lipsește titlul (title).", "The title is missing."],
   url: ["Adresa sursei (source, url) trebuie să înceapă cu https://", "The source's address (source, url) must start with https://"],
-  format: ["Nu este un quiz făcut aici (format).", "It isn't a quiz made here (format)."],
+  format: ["Nu este un concurs făcut aici (format).", "It isn't a quiz made here (format)."],
   long: ["un text este prea lung", "a text is too long"],
   extra: ["are un câmp pe care nu îl cunoaștem", "it has a field we don't know"],
   other: ["ceva lipsește sau nu e scris cum trebuie", "something is missing or not written as it should be"],
@@ -315,7 +363,7 @@ export function notRight(at?: { path: (string | number)[]; code: string }): stri
   const field = path.findLast((p) => typeof p === "string" && p !== "ro" && p !== "en" && (!inSlide || p !== "slides"));
   const place = inSlide ? `Slide ${Number(path[1]) + 1}: ` : "";
   const known = field !== undefined && Object.hasOwn(MISTAKES, field) && typeof path.at(-1) === "string";
-  if (code === "unrecognized_keys" || (code === "too_big" && field !== "options" && field !== "seconds" && field !== "slides") || !known) {
+  if (code === "unrecognized_keys" || (code === "too_big" && field !== "options" && field !== "seconds" && field !== "points" && field !== "slides") || !known) {
     const what = said(code === "unrecognized_keys" ? "extra" : code === "too_big" ? "long" : "other");
     const words = field === undefined ? what : `${what} (${field})`;
     return `${place || words[0]!.toUpperCase()}${place ? words : words.slice(1)}.`;

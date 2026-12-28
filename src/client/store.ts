@@ -25,3 +25,11 @@ export function useStore<T>(from: { readonly value: T; watch(tell: () => void): 
   useEffect(() => from.watch(() => draw((n) => n + 1)), [from]);
   return from.value;
 }
+
+/** Whether the screen is now as this media query says. */
+export function media(query: string) {
+  const list = matchMedia(query);
+  const is = store(list.matches);
+  list.addEventListener("change", () => is.set(list.matches));
+  return is;
+}

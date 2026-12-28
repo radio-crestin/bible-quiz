@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { USUAL_POINTS } from "../../shared/limits";
 import type { Ranked, View } from "../../shared/protocol";
 import { Avatar, Logo, TILES, Shape, Window } from "../art";
 import { confetti } from "../confetti";
 import { serverNow, useAwake, useLeft, useLive } from "../live";
+import { back } from "../route";
 import { music, play, sound } from "../sound";
 import { useStore } from "../store";
-import { Icon, LanguageButton, LinkLost, Loading, Notice, QR, SoundButton, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
-import { num, t, unit } from "../words";
+import { Back, Icon, LanguageButton, LinkLost, Loading, Notice, QR, SoundButton, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
+import { num, t, unit, worth } from "../words";
 import { isNext, nextWords } from "./host";
 
 const full = {
@@ -17,6 +19,8 @@ const full = {
   },
 };
 const toggleFull = () => (full.value ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+/** Its own window closes; a screen opened in a tab, from the link, goes to the site instead. */
+const leaveScreen = () => (window.close(), void setTimeout(back, 150));
 const awake = { get value() { return sound.awake; }, watch: sound.watch };
 
 /** The projector: what the whole room sees. */
@@ -58,8 +62,8 @@ export function BigScreen({ code }: { code: string }) {
     were.current = people;
   }, [people]);
 
-  if (link === "gone") return <Notice title={t.thanks}><Logo /></Notice>;
-  if (!view) return <Loading />;
+  if (link === "gone") return <Notice title={view ? t.thanks : t.goneTitle}><Logo /><p>{t.screenGone}</p><a class="btn quiet" href="/">{t.home}</a></Notice>;
+  if (!view) return <>{link === "lost" && <header class="top"><Back /></header>}<LinkLost link={link} /><Loading /></>;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""}`}>
@@ -73,6 +77,7 @@ export function BigScreen({ code }: { code: string }) {
       </div>
       <div class="big-controls">
         {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small quiet" onClick={next}>{nextWords(view.next)}<Icon name="next" /></button>}
+        <button type="button" class="round" aria-label={t.leaveScreen} title={t.leaveScreen} onClick={leaveScreen}><Icon name="close" /></button>
         <LanguageButton /><SoundButton />
         <button type="button" class="round" aria-label={isFull ? t.leaveFull : t.fullScreenKey} title={isFull ? t.leaveFull : t.fullScreenKey} onClick={toggleFull}><Icon name={isFull ? "small" : "full"} /></button>
       </div>
@@ -175,8 +180,7 @@ function Question({ view }: { view: View }) {
     <div class={`scene ask-scene ${open ? "opened" : ""}`}>
       <div class="scene-top">
         <span class="pill">{view.index + 1} / {view.total}</span>
-        {slide.points === "double" && <span class="pill gold-pill">{t.double}</span>}
-        {slide.points === "none" && <span class="pill">{t.noPoints}</span>}
+        {slide.points !== USUAL_POINTS && <span class={`pill ${slide.points! > USUAL_POINTS ? "gold-pill" : ""}`}>{worth(slide.points!)}</span>}
         <JoinPill code={view.code} />
       </div>
       {slide.text ? <div ref={card} class={`card question pop ${sizeOf(slide.text, [30, 60, 110, 170])}`}><h1><Words of={slide.text} /></h1></div>

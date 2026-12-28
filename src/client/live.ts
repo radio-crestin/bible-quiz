@@ -10,6 +10,8 @@ interface Pass { id?: string; token: string; quizId?: string }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
 export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
+/** The games this browser is in, by their codes. */
+export const passes = () => Object.keys(localStorage).flatMap((k) => { const [, as, code] = /^bq:(host|player):(\d{6})$/.exec(k) ?? []; return code ? [{ as: as as "host" | "player", code }] : []; });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
 
 /** The server's clock: every screen counts by it, whatever this device thinks the time is. */

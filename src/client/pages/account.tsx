@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Failed, call, loadMe, siteFacts, wordsOf } from "../api";
+import { Failed, call, loadMe, siteFacts, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
 import { Loading, TopBar } from "../ui";
@@ -14,11 +14,12 @@ export function Login({ stay = false }: { stay?: boolean }) {
     return { asked: query.has("sig") ? query.toString() : undefined, error };
   });
   const joins = error === "account_not_linked";
-  const [google, setGoogle] = useState<boolean | null>(null);
+  const [site, setSite] = useState<Partial<Site> | null>(null);
+  const google = site?.google;
   const [isNew, setNew] = useState(false);
   const [failed, setFailed] = useState(joins ? (asked ? t.emailTaken : t.googleJoin) : error && error !== "access_denied" ? t.googleFailed : "");
   const [busy, setBusy] = useState(false);
-  useEffect(() => void siteFacts().then((site) => setGoogle(site.google), () => setGoogle(false)), []);
+  useEffect(() => void siteFacts().then(setSite, () => setSite({})), []);
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
@@ -47,7 +48,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
       setBusy(false);
     }
   };
-  if (google === null) return <><TopBar account={false} /><Loading /></>;
+  if (!site) return <><TopBar account={false} /><Loading /></>;
   return (
     <>
       <TopBar account={false} />
@@ -64,6 +65,7 @@ export function Login({ stay = false }: { stay?: boolean }) {
           <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus /></label>
           <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
           <p class="error" role="alert">{failed}</p>
+          {joins && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
           <button type="submit" class="btn emerald big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
           <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.noAccount}</button>
           <p class="fine">{isNew && t.from16} <a href="/privacy">{t.privacy}</a></p>

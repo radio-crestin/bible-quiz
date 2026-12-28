@@ -51,7 +51,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Geneza 7:7",
         "en": "Genesis 7:7"
@@ -95,7 +95,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Matei 2:1",
         "en": "Matthew 2:1"
@@ -139,7 +139,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Iona 1:17",
         "en": "Jonah 1:17"
@@ -183,7 +183,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Daniel 6:10,16",
         "en": "Daniel 6:10,16"
@@ -227,7 +227,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "1 Samuel 17:49-50",
         "en": "1 Samuel 17:49-50"
@@ -271,7 +271,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Matei 14:19",
         "en": "Matthew 14:19"
@@ -315,7 +315,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Luca 19:4-5",
         "en": "Luke 19:4-5"
@@ -359,7 +359,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Ioan 2:1-11",
         "en": "John 2:1-11"
@@ -403,7 +403,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Matei 14:29",
         "en": "Matthew 14:29"
@@ -447,7 +447,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Matei 4:18",
         "en": "Matthew 4:18"
@@ -491,7 +491,7 @@
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": 1000,
       "reference": {
         "ro": "Marcu 14:10",
         "en": "Mark 14:10"
@@ -535,7 +535,7 @@
         }
       ],
       "seconds": 20,
-      "points": "double",
+      "points": 2000,
       "reference": {
         "ro": "Marcu 1:9",
         "en": "Mark 1:9"

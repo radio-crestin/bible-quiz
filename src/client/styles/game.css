@@ -13,7 +13,7 @@
 /* A player's phone */
 .play { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); transition: background .3s; }
 .play.good { background: radial-gradient(100% 80% at 50% 20%, #25b56b, #0b5c34); } .play.bad { background: radial-gradient(100% 80% at 50% 20%, #c93350, #5d0f27); }
-.play-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.play-top { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
 .play-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2.1rem; } .play-mid > p { font-size: 1.15rem; max-width: 26em; }
@@ -46,6 +46,7 @@
 .steps { display: grid; gap: 24px; counter-reset: step; }
 .steps li { position: relative; padding-left: 78px; display: grid; gap: 8px; justify-items: start; }
 .steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 18px; top: 18px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--sapphire); color: #fff; font-weight: 800; font-size: 1.3rem; }
+.by-hand { display: grid; gap: 4px; width: 100%; font-size: .95rem; }
 .steps li.done::before { content: "✓"; background: var(--emerald); }
 .address { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 1.15rem; } .address span { font-size: .95rem; color: var(--soft); } .address .code { font-size: 1.9rem; line-height: 1; letter-spacing: .04em; }
 .host-card { display: grid; gap: 14px; } .host-card h1 { font-size: 1.6rem; } .host-line { display: flex; flex-wrap: wrap; gap: 8px; }
