@@ -1,4 +1,5 @@
 import type { Question } from "./quiz";
+import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
@@ -48,19 +49,26 @@ export interface View {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean }[]; // host and projector; with no big screen, the players in the lobby
+  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; with no big screen, the players in the lobby
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
   music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
+  teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
+  moreTeams?: number; // how many there are that this phone is not told of, before the start
+  teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     leads: boolean; // with friends: may start the game, and another one
+    team?: number; // which one of `teams`, by its `n`
+    asks?: number; // the team they ask to be let into
+    unmet?: Unmet;
+    own?: OwnTeam; // before the start, in a team that players made
   };
 }
 
@@ -89,6 +97,15 @@ export type ToServer =
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
+  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "limit"; players: number } // before the start: players make their own teams, with at most so many in one
+  | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
+  // A player, about their own team, before the start:
+  | { t: "create" }
+  | { t: "ask"; team: number | null } // to be let in; null: not any more
+  | { t: "answerTo"; id: string; yes: boolean } // somebody who asked to be let into this player's team
+  | { t: "enter"; key: string } // by an invitation
+  | { t: "quit" } // the team, not the game
   | { t: "end" } // to the podium; from the podium, the room closes
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
@@ -99,7 +116,7 @@ export interface Tune { choice: string; loud: number; off: boolean }
 /** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
 export interface Names { man: string; woman: string }
 
-export type Refusal = "taken" | "full" | "host" | "started";
+export type Refusal = "taken" | "full" | "host" | "started" | "team";
 
 export type ToClient =
   | View

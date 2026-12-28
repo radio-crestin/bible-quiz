@@ -5,13 +5,14 @@ import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, wordsOf } from "../api";
 import { Avatar, Window } from "../art";
 import { played } from "../install";
-import { dropPass, passOf, useAwake, useLeft, useLive } from "../live";
+import { type Live, dropPass, passOf, useAwake, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
 import { useStore } from "../store";
 import { music } from "../music";
+import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, muted } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
@@ -63,11 +64,11 @@ export function Host({ code }: { code: string }) {
       <LinkLost link={link} />
       <main class="host-main">
         <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} />
+          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{t.podiumNow}</p>
-                <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>
+                {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}><Avatar id={p.id} /><strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
                 <div class="row">
                   <button type="button" class="btn emerald" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -91,7 +92,7 @@ export function Host({ code }: { code: string }) {
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
-            <ul>
+            {view.teams ? <TeamPeople view={view} say={game.say} kicks /> : <ul>
               {view.names!.map((p) => (
                 <li key={p.id} class={p.here ? "" : "away"}>
                   <Avatar id={p.id} /><span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
@@ -99,7 +100,7 @@ export function Host({ code }: { code: string }) {
                   <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => game.say({ t: "kick", id: p.id })}><Icon name="close" /></button>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </div>
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
@@ -153,7 +154,7 @@ function Countdown({ until }: { until: number }) {
   return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
 }
 
-function Steps({ view, code, onAuto, onEvery }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void }) {
+function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
   return (
     <ol class="steps">
       <li class={`card ${view.screens ? "done" : ""}`}>
@@ -167,6 +168,10 @@ function Steps({ view, code, onAuto, onEvery }: { view: View; code: string; onAu
         <p>{t.peopleJoinHint}</p>
         <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
         <CopyLink text={joinAddress(code)} />
+      </li>
+      <li class="card">
+        <h2>{t.inTeams}</h2>
+        <TeamChoice view={view} say={say} />
       </li>
       <li class="card">
         <h2>{t.startWhenReady}</h2>

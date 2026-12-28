@@ -355,6 +355,135 @@ describe.concurrent("a live game", () => {
     expect(screen.view!.slide!.text!.en).toBe("Who was Ruth?");
   }, 30_000);
 
+  test("in teams, every screen shows who is with whom and the same points, and only the host changes that", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" })]);
+    const phones = [await Seat.player(code), await Seat.player(code), await Seat.player(code)];
+    const [first, second, third] = phones.map((p) => p.joined!.id) as [string, string, string];
+    await host.until((s) => s.view!.names?.length === 3);
+    expect(phones.some((p) => /"teams?"/.test(p.heard.join("")))).toBe(false);
+    host.say({ t: "teams", teams: 2 });
+    await Promise.all([host, screen, ...phones].map((s) => s.until((s) => s.view!.teams?.length === 2)));
+    expect(host.view!.teams!.map((x) => x.size).toSorted()).toEqual([1, 2]);
+
+    // By hand: the first two against the third.
+    for (const [id, team] of [[first, 0], [second, 0], [third, 1]] as const) host.say({ t: "move", id, team });
+    const settled = (s: Seat) => [first, second].every((id) => s.view!.teams!.find((x) => x.n === 0)!.members?.some((m) => m.id === id)) && s.view!.teams!.find((x) => x.n === 1)!.members?.[0]?.id === third;
+    await Promise.all([host, screen, ...phones].map((s) => s.until(settled)));
+    for (const s of [screen, ...phones]) {
+      s.say({ t: "teams", teams: 0 });
+      s.say({ t: "teams", teams: 4 });
+      s.say({ t: "move", id: third, team: 0 });
+    }
+    host.say({ t: "teams", teams: 7 });
+    host.say({ t: "move", id: third, team: 2 });
+    // Whoever comes next sees everyone's teams as they are, and joins the smaller one.
+    const last = await Seat.player(code);
+    expect(last.view!.me!.team).toBe(1);
+    await Promise.all([screen, ...phones].map((s) => s.until((s) => settled(s) && s.view!.teams!.every((x) => x.size === 2)))); // told as they gather
+
+    host.next();
+    const all = [...phones, last];
+    await Promise.all(all.map((s) => s.phase("open", 0)));
+    await Bun.sleep(Math.max(0, last.view!.opensAt - Date.now()) + 50);
+    all.forEach((s, i) => s.answer(i === 1 ? 0 : 1)); // all but the second are right
+    await together("reveal", 0, host, screen, ...all);
+    const points = new Map(host.view!.names!.map((p) => [p.id, p.score]));
+    const sums = [points.get(first)! + points.get(second)!, points.get(third)! + points.get(last.joined!.id)!];
+    expect(sums[1]).toBeGreaterThan(sums[0]!);
+    host.next();
+    await together("board", 0, host, screen, ...all);
+    host.say({ t: "end" });
+    await Promise.all([host, screen, ...all].map((s) => s.phase("podium")));
+    for (const s of [host, screen, ...all]) expect(s.view!.teams!.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: sums[1]! }, { n: 0, rank: 2, score: sums[0]! }]);
+
+    // Again, with the same teams, from zero.
+    host.say({ t: "again" });
+    await Promise.all(all.map((s) => s.phase("lobby")));
+    expect(all.map((s) => s.view!.me!.team)).toEqual([0, 0, 1, 1]);
+    expect(last.view!.teams!.every((x) => x.score === 0)).toBe(true);
+  }, 30_000);
+
+  test("players make their own teams: by invitation, or asked for and let in, and never over the limit", async () => {
+    const { code, token } = await game(ana);
+    const [host, screen] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.open(code, { role: "screen" })]);
+    const [maker, invited, asker, other] = [await Seat.player(code), await Seat.player(code), await Seat.player(code), await Seat.player(code)];
+    asker.say({ t: "create" }); // nobody asked for teams yet
+    asker.say({ t: "limit", players: 5 }); // and this is the host's to say
+    host.say({ t: "limit", players: 3 });
+    await Promise.all([maker, invited, asker, other].map((s) => s.until((s) => s.view!.teamLimit === 3)));
+    expect(asker.view!.teams).toEqual([]);
+
+    maker.say({ t: "create" });
+    await maker.until((s) => s.view!.me!.own !== undefined);
+    const { team, own } = maker.view!.me!;
+    invited.say({ t: "enter", key: own!.key });
+    await invited.until((s) => s.view!.me!.team === team);
+    asker.say({ t: "ask", team: team! });
+    await maker.until((s) => s.view!.me!.own!.asking.length === 1);
+    asker.say({ t: "answerTo", id: asker.joined!.id, yes: true }); // not theirs to say
+    other.say({ t: "answerTo", id: asker.joined!.id, yes: true });
+    other.say({ t: "enter", key: "guess" });
+    await other.until((s) => s.heard.some((m) => m.includes('"why":"team"')));
+    expect(asker.view!.me!.team).toBeUndefined();
+    invited.say({ t: "answerTo", id: asker.joined!.id, yes: true });
+    await asker.until((s) => s.view!.me!.team === team);
+    other.say({ t: "enter", key: own!.key }); // full by now
+    await other.until((s) => s.heard.filter((m) => m.includes('"why":"team"')).length === 2);
+    for (const s of [host, screen, other]) expect(s.heard.join("")).not.toContain(own!.key);
+
+    // Their phone comes back to the same team; and all have one once the game starts.
+    maker.leave();
+    const back = await Seat.open(code, { role: "player", id: maker.joined!.id, token: maker.joined!.token });
+    await back.until((s) => s.view?.me?.own?.key === own!.key);
+    host.next();
+    await other.until((s) => s.view!.me!.team !== undefined);
+    expect(other.view!.me!.team).not.toBe(team);
+    await host.until((s) => s.view!.teams!.map((x) => x.size).toSorted().join() === "1,3");
+    asker.say({ t: "quit" });
+    asker.say({ t: "create" });
+    await together("open", 0, host, asker);
+    expect(asker.view!.me!.team).toBe(team);
+  }, 30_000);
+
+  test("with friends, whoever opened the game puts them in teams", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    const friend = await Seat.player(code);
+    const starter = await Seat.player(code, { host: token });
+    friend.say({ t: "teams", teams: 3 });
+    starter.say({ t: "teams", teams: 2 });
+    await Promise.all([friend, starter].map((s) => s.until((s) => s.view!.teams !== undefined)));
+    expect(friend.view!.teams).toHaveLength(2);
+    expect(friend.heard.join("")).not.toContain('"n":2');
+    const team = 1 - friend.view!.me!.team!;
+    friend.say({ t: "move", id: starter.joined!.id, team: friend.view!.me!.team! });
+    starter.say({ t: "move", id: friend.joined!.id, team });
+    await starter.until((s) => s.view!.teams!.some((x) => x.n === team && x.size === 2));
+    expect(starter.view!.me!.team).toBe(team);
+  }, 20_000);
+
+  test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    const starter = await Seat.player(code, { host: token });
+    const friend = await Seat.player(code);
+    starter.say({ t: "teams", teams: 2 });
+    await friend.until((s) => s.view!.teams?.length === 2);
+    const team = friend.view!.me!.team!;
+    const { id: me, token: secret } = starter.joined!;
+    starter.leave();
+    await friend.until((s) => s.view!.names!.length === 1);
+    friend.say({ t: "move", id: friend.joined!.id, team: 1 - team });
+    friend.say({ t: "teams", teams: 4 });
+    friend.say({ t: "clock", c: 7 }); // answered after those two were
+    await friend.until((s) => s.heard.some((m) => m.includes('"clock"')));
+    const back = await Seat.open(code, { role: "player", id: me, token: secret, host: token });
+    await back.until((s) => s.view?.names?.length === 2);
+    expect(back.view!.teams).toHaveLength(2);
+    expect(back.view!.names!.find((p) => p.id === friend.joined!.id)!.team).toBe(team);
+  }, 20_000);
+
   // By itself, so that its 650 connections don't slow the others down.
   test.serial("a crowd of silent connections keeps neither the host nor a player out, and one connection is one person", async () => {
     const { code, token } = await game(ana);

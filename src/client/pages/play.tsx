@@ -11,6 +11,7 @@ import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf, useCount } from "../ui";
+import { TeamDoor, TeamList, TeamStanding, TeamTag, teamEnd } from "../teams";
 import { End, Entry, Lobby, NextLobby, Reveal, Standing } from "./together";
 import { counted, lang, num, streak, t, worth } from "../words";
 
@@ -28,6 +29,16 @@ export function Play({ code }: { code: string }) {
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);
+
+  // Opened from an invitation to a team: straight into it, once there is a player to let in. The address then says no more of it, so that a reload is no second try.
+  const [invitation, setInvitation] = useState(() => new URLSearchParams(location.search).get("team"));
+  const here = Boolean(view?.me) && link === "live";
+  useEffect(() => {
+    if (!invitation || !here) return;
+    if (view!.phase === "lobby" && view!.teamLimit !== undefined) game.say({ t: "enter", key: invitation });
+    setInvitation(null);
+    history.replaceState(history.state, "", location.pathname);
+  }, [invitation, here]);
 
   // Waiting for others needs no question: going away is leaving (see useLive).
   const inside = Boolean(view?.me) && view!.phase !== "podium" && !(view!.way !== "hall" && view!.phase === "lobby") && link !== "gone" && link !== "removed" && link !== "elsewhere";
@@ -53,21 +64,23 @@ export function Play({ code }: { code: string }) {
     <div class={`play ${mood}`}>
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
-        {me ? <><Avatar id={me.id} /><strong class="play-name">{me.name}</strong><span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
+        {me ? <><Avatar id={me.id} />{me.team === undefined ? <strong class="play-name">{me.name}</strong> : <div class="play-who"><strong class="play-name">{me.name}</strong><TeamTag n={me.team} /></div>}<span class="pill">{num(me.score)}</span></> : <strong class="play-name">{t.appName}</strong>}
         {(!inside || view.phase === "lobby") && <LanguageButton />}
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{apart ? t.leaveApart : t.leavePlayer}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
-        : !me ? <NameForm title={view.title} game={game} />
-        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} />
+        : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} />
+        : apart && view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} />
         : apart && view.phase === "podium" ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
         : apart && closed ? (result ? <Reveal view={view} me={me} say={game.say} report={reports.button} /> : <main class="play-mid"><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p>{t.fromNext}</p></main>)
+        : view.phase === "lobby" && view.teamLimit !== undefined ? <main class="play-mid wait"><h1>{t.youAreIn}</h1><TeamDoor view={view} me={me} say={game.say} refused={game.refused === "team"} /></main>
         : view.phase === "lobby" || ((closed || view.phase === "podium") && !result) ? (
           <main class="play-mid">
             <div class="bob big-avatar"><Avatar id={me.id} /></div>
             <h1>{t.youAreIn}</h1>
             <p>{view.phase === "podium" ? t.nextGame : view.phase === "lobby" ? t.seeYourName : t.nextQuestion}</p>
+            {view.teams && <TeamStanding view={view} me={me} />}
           </main>
         )
         : view.phase === "podium" ? <Final view={view} me={me} report={reports.buttonAfter} />
@@ -83,7 +96,7 @@ export function Play({ code }: { code: string }) {
 }
 
 /** The site gives the name, so nobody is asked for their own. */
-function NameForm({ title, game }: { title: Text; game: Live }) {
+function NameForm({ title, game, invited }: { title: Text; game: Live; invited: boolean }) {
   const live = game.link === "live";
   const [who, setWho] = useState<keyof Names | null>(null);
   const name = who && game.names?.[who];
@@ -93,6 +106,7 @@ function NameForm({ title, game }: { title: Text; game: Live }) {
     <main class="play-mid">
       <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
         <p class="tag"><Words of={title} /></p>
+        {invited && <p class="invited">{t.invited}</p>}
         <h1>{t.yourName}</h1>
         <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
         <button type="submit" class="btn emerald big" disabled={!live || !name}>{t.letsGo}</button>
@@ -172,7 +186,7 @@ function Outcome({ view, me, result, report }: { report: ComponentChildren; view
         </div>
       )}
       {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {slide?.points !== 0 && <Standing me={me} result={result} />}
+      {view.teams ? <TeamStanding view={view} me={me} /> : slide?.points !== 0 && <Standing me={me} result={result} />}
       {report}
     </main>
   );
@@ -184,8 +198,9 @@ function Final({ view, me, report }: { report: ComponentChildren; view: View; me
   if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="screen" /></div><h1>{t.lookUp}</h1></main>;
   return (
     <main class="play-mid">
-      {me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
-      <h1>{t.wellPlayed}</h1>
+      {view.teams ? null : me.score > 0 ? <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div> : <div class="bob big-avatar"><Avatar id={me.id} /></div>}
+      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
+      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
       <p class="gained">{counted(me.score, "point")}</p>
       <a class="btn sapphire" href="/">{t.home}</a>
       {report}
