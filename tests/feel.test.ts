@@ -1,0 +1,84 @@
+import { beforeEach, expect, test } from "bun:test";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import type { View } from "../src/shared/protocol";
+
+const kept = new Map<string, string>();
+const phone = { felt: [] as number[], touched: true, trembles: true };
+Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+Object.defineProperties(navigator, {
+  vibrate: { configurable: true, get: () => (phone.trembles ? (ms: number) => phone.felt.push(ms) : undefined) },
+  userActivation: { configurable: true, get: () => ({ hasBeenActive: phone.touched }) },
+});
+const { feelAnswer, feelView } = await import("../src/client/feel");
+
+const CODE = "123456";
+const see = (phase: View["phase"], index: number, type: "question" | "info" = "question", me = true) =>
+  feelView(CODE, { phase, index, slide: index < 0 ? null : { type }, me: me ? {} : undefined } as unknown as View);
+beforeEach(() => (kept.clear(), Object.assign(phone, { felt: [], touched: true, trembles: true })));
+
+/** A game of `questions`, each view sent `again` times: a tally, a reload and a lost connection all show the same moment once more. */
+const game = (questions: number, again: number, answers = true) => {
+  const times = (what: () => void) => { for (let i = 0; i < again; i++) what(); };
+  times(() => see("lobby", -1));
+  for (let q = 0; q < questions; q++) {
+    times(() => see("ready", q));
+    times(() => see("open", q));
+    if (answers) times(() => feelAnswer(CODE, q)); // sent again after the line fell
+    for (const phase of ["open", "reveal", "board"] as const) times(() => see(phase, q));
+  }
+  times(() => see("podium", questions - 1));
+};
+
+test("a phone trembles once for each new question and once for each answer, however often a moment is seen again", () => {
+  for (const again of [1, 2, 5]) {
+    phone.felt = [];
+    game(7, again);
+    expect(phone.felt.length).toBe(14);
+    for (const ms of phone.felt) expect(ms).toBeWithin(10, 60); // short
+  }
+  phone.felt = [];
+  game(3, 2, false);
+  expect(phone.felt.length).toBe(3);
+});
+
+test("the next game with the same code is felt from its first question, also when that was the last one's number", () => {
+  game(1, 1);
+  game(1, 1);
+  expect(phone.felt.length).toBe(4);
+});
+
+test("nothing trembles for who only looks, on a slide without a question, or before a touch; and a phone that cannot raises no error", () => {
+  see("ready", 0, "question", false);
+  see("ready", 0, "info");
+  expect(phone.felt).toEqual([]);
+  phone.touched = false;
+  see("ready", 0);
+  phone.touched = true;
+  see("open", 0); // after a reload: too late, the question is not new
+  expect(phone.felt).toEqual([]);
+  phone.trembles = false;
+  game(2, 1);
+  expect(phone.felt).toEqual([]);
+});
+
+test("only the big screen and the window for its music can make a sound, and only a game's phone trembles", () => {
+  const files = (readdirSync("src/client", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
+  const that = (use: RegExp) => files.filter((f) => use.test(readFileSync(`src/client/${f}`, "utf8"))).sort();
+  expect(that(/from "\.\.?\/sound"/)).toEqual(["music.ts", "pages/music.tsx", "pages/screen.tsx"]);
+  expect(that(/new Audio|AudioContext\(|<audio|\.play\(\)/)).toEqual(["music.ts", "sound.ts"]);
+  expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["pages/host.tsx", "pages/music.tsx", "pages/screen.tsx"]);
+  expect(that(/vibrate/)).toEqual(["feel.ts"]);
+  expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
+});
+
+test("each hymn is there, short enough to come at once, with where it comes from", () => {
+  const listed = [...readFileSync("src/client/music.ts", "utf8").matchAll(/^  "([a-z-]+)": \{ ro: "/gm)].map((m) => m[1]!);
+  expect(listed.length).toBeWithin(5, 9);
+  expect(readdirSync("src/client/hymns").sort()).toEqual(listed.map((h) => `${h}.mp3`).sort());
+  const record = readFileSync("HYMNS.md", "utf8");
+  for (const hymn of listed) {
+    expect(record).toContain(`| \`${hymn}.mp3\` |`);
+    expect(Bun.file(`src/client/hymns/${hymn}.mp3`).size).toBeWithin(200_000, 1_500_000);
+  }
+  expect(existsSync("scripts/hymns.py")).toBe(true);
+});

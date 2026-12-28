@@ -1,0 +1,19 @@
+/** The whole site on this machine: bun run dev [--port 8787]. Pages are built again as they change. */
+import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+
+const port = process.env.PORT ?? "8787";
+const env = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" };
+const run = (...cmd: string[]) => Bun.spawn(["bunx", ...cmd], { env, stdio: ["ignore", "inherit", "inherit"] });
+
+if (!existsSync(".dev.vars")) await Bun.write(".dev.vars", `BETTER_AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
+if ((await run("vite", "build").exited) || (await run("wrangler", "d1", "migrations", "apply", "DB", "--local").exited)) process.exit(1);
+if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
+
+const watch = process.argv.includes("--once") ? null : run("vite", "build", "--watch");
+// "localhost" plays the address that the site had before it moved.
+const site = run("wrangler", "dev", "--var", `MOVED_FROM:localhost:${port}`, "--var", `MOVED_TO:http://127.0.0.1:${port}`, "--ip", "127.0.0.1", "--port", port, "--inspector-port", process.env.INSPECTOR_PORT ?? "0", "--show-interactive-dev-session=false");
+const stop = () => (watch?.kill(), site.kill());
+process.on("SIGINT", stop).on("SIGTERM", stop);
+await site.exited;
+watch?.kill();

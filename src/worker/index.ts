@@ -1,0 +1,253 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { quizProblems, playable } from "../shared/check";
+import { PAPERS, cardsOf, isPaper } from "../shared/papers";
+import { LIMITS } from "../shared/quiz";
+import { authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { twoNames } from "./names";
+import { everythingAbout, rename } from "./people";
+import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
+import { newSecret, secretHash } from "./room";
+import { GUIDE, TOOLS, whyNot } from "./tools";
+import { version } from "../../server.json";
+
+export { GameRoom } from "./room";
+export { Vault } from "./vault";
+
+type App = { Bindings: Env };
+const app = new Hono<App>();
+const CODE = "/api/games/:code{[0-9]{6}}";
+
+const originOf = (c: Context<App>) => new URL(c.req.url).origin;
+const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVED_FROM;
+/** Where the site's pages are, for a link that someone keeps. */
+const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf(c));
+const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+const roomOf = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
+
+app.onError((error, c) => {
+  if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
+  if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
+  console.error(error);
+  return c.json({ error: "server" }, 500);
+});
+
+// Nothing here goes over plain http, where a hall's Wi-Fi could read a password. This machine's own address has no https.
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  if (url.protocol !== "http:" || ["127.0.0.1", "localhost"].includes(url.hostname)) return next();
+  url.protocol = "https:";
+  url.port = "";
+  return c.redirect(url.href, 308);
+});
+
+// The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
+for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
+  app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
+
+let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
+app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
+  if (!ticking) c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true)));
+  return authFor(c.env, originOf(c)).handler(c.req.raw);
+});
+
+// Sign-in is a cookie: only this site's own pages may change anything with it.
+app.use("/api/*", async (c, next) => {
+  const from = c.req.header("origin");
+  if (from && from !== originOf(c)) return c.json({ error: "origin" }, 403);
+  if (c.req.method !== "GET" && !from) return c.json({ error: "origin" }, 403);
+  await next();
+});
+app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
+
+/** What the pages say about the site itself: whether Google sign-in works here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+
+const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
+app.get("/api/me", async (c) => c.json(await meOf(c)));
+app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
+app.post("/api/me/name", async (c) => {
+  const who = need(await meOf(c));
+  const { name } = z.object({ name: z.string() }).parse(await body(c));
+  return c.json({ name: await rename(c.env.DB, who, name) });
+});
+app.get("/api/me/data", async (c) => {
+  const who = need(await meOf(c));
+  if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed"); // another account has signed in since the page was drawn
+  const all = await everythingAbout(c.env.DB, who);
+  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
+});
+
+app.get("/api/quizzes", async (c) => {
+  const quizzes = await quizzesFor(c);
+  const { mine, search, theme, about, from, count } = c.req.query();
+  if (mine !== undefined) return c.json(await quizzes.mine());
+  return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
+});
+// Everyone who opens the site asks for this, and it is counted from every public quiz. So it is counted once in ten minutes: the free plan
+// lets all the sites of the account read five million rows a day.
+app.get("/api/subjects", async (c) => {
+  const [cache, key] = [await caches.open("subjects"), new URL("/api/subjects", c.req.url).href];
+  const kept = await cache.match(key);
+  if (kept) return new Response(kept.body, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const subjects = await new Quizzes(c.env.DB, null).subjects();
+  c.executionCtx.waitUntil(cache.put(key, c.json(subjects, 200, { "cache-control": "max-age=600" })));
+  return c.json(subjects, 200, { "cache-control": "no-store" });
+});
+app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
+// Before a file is imported: the same check as saving it, with nothing saved.
+app.post("/api/quizzes/check", async (c) => {
+  need(await viewerOf(c.env, c.req.raw, originOf(c)));
+  const quiz = parseQuiz(await body(c));
+  return c.json({ quiz, problems: quizProblems(quiz) });
+});
+app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
+app.put("/api/quizzes/:id", async (c) => {
+  const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
+  return c.json(await (await quizzesFor(c)).update(c.req.param("id"), version, quiz));
+});
+app.put("/api/quizzes/:id/public", async (c) => {
+  const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
+  await (await caches.open("subjects")).delete(new URL("/api/subjects", c.req.url).href);
+  return c.json(quiz);
+});
+app.delete("/api/quizzes/:id", async (c) => {
+  await (await quizzesFor(c)).remove(c.req.param("id"));
+  return c.body(null, 204);
+});
+
+const toPlay = async (c: Context<App>, id: string) => {
+  const { quiz } = await (await quizzesFor(c)).toPlay(id);
+  if (quizProblems(quiz).length) throw new Refused("problems");
+  return { title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons };
+};
+app.post("/api/games", async (c) => {
+  const { success } = await c.env.GAMES.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
+  if (!success) return c.json({ error: "slow" }, 429);
+  const quiz = await toPlay(c, z.object({ quizId: z.string() }).parse(await body(c)).quizId);
+  const token = newSecret();
+  for (let tries = 0; tries < 10; tries++) {
+    const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
+    if (await roomOf(c.env, code).create(code, quiz, secretHash(token), originOf(c))) return c.json({ code, token }, 201);
+  }
+  return c.json({ error: "server" }, 503);
+});
+app.get(CODE, async (c) => {
+  const game = await roomOf(c.env, c.req.param("code")).peek();
+  return game ? c.json(game) : c.json({ error: "missing" }, 404);
+});
+app.put(`${CODE}/quiz`, async (c) => {
+  const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
+  const quiz = await toPlay(c, quizId);
+  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
+  return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
+});
+app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));
+
+// Web MCP: the page offers these same tools to the browser's assistant.
+app.get("/api/tools", (c) =>
+  c.json(TOOLS.map(({ name, title, description, input, readOnly, destructive }) => ({ name, title, description, readOnly, destructive, inputSchema: z.toJSONSchema(input, { io: "input" }) }))),
+);
+app.post("/api/tools/:name", async (c) => {
+  const tool = TOOLS.find((t) => t.name === c.req.param("name"));
+  if (!tool) return c.json({ error: "missing" }, 404);
+  const input = tool.input.safeParse(await body(c));
+  if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
+  return c.json(await tool.run(await quizzesFor(c), input.data, homeOf(c)));
+});
+
+app.all("/mcp", (c) => {
+  const origin = originOf(c);
+  const { env } = c;
+  return requireMcpAuth(
+    authFor(env, origin),
+    async (request, claims) => {
+      const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
+      return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
+    },
+    { resource: `${origin}/mcp` },
+  )(c.req.raw);
+});
+
+function mcpServer(quizzes: Quizzes, home: string) {
+  const server = new McpServer(
+    { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${home}/assistants`, icons: [{ src: `${home}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
+    { instructions: GUIDE },
+  );
+  for (const tool of TOOLS)
+    server.registerTool(
+      tool.name,
+      // Nothing here reaches past this site, so never "open world".
+      { title: tool.title, description: tool.description, inputSchema: tool.input, annotations: { readOnlyHint: Boolean(tool.readOnly), destructiveHint: Boolean(tool.destructive), openWorldHint: false } },
+      async (input) => {
+        try {
+          return { content: [{ type: "text", text: JSON.stringify(await tool.run(quizzes, input, home)) }] };
+        } catch (error) {
+          return { isError: true, content: [{ type: "text", text: whyNot(error) }] };
+        }
+      },
+    );
+  return server;
+}
+
+async function body(c: Context<App>): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new Refused("invalid", "not JSON");
+  }
+}
+
+/** Safari plays a film or a song only from a site that gives it in the parts it asks for, which the store of files does not. */
+async function inParts(file: Response, range = "") {
+  const headers = new Headers(file.headers);
+  headers.set("accept-ranges", "bytes");
+  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
+  if (!first && !last) return new Response(file.body, { headers });
+  const film = await file.arrayBuffer(), size = film.byteLength;
+  const from = first ? Number(first) : Math.max(0, size - Number(last)); // "-500": the last 500
+  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  headers.delete("content-length");
+  return new Response(film.slice(from, to + 1), { status: 206, headers });
+}
+
+app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+// Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
+app.get("*", async (c) => {
+  const file = await c.env.ASSETS.fetch(c.req.raw);
+  if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
+  if (file.ok && /\.mp[34]$/.test(c.req.path)) return inParts(file, c.req.header("range"));
+  const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
+  if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
+  // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.
+  // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
+  // A game begun there too, to its end: who hosts it and who plays is known only to their browsers, under that address.
+  const { pathname, search, searchParams } = new URL(c.req.url);
+  const asks = /^\/(login|consent)$/.test(pathname) && searchParams.has("client_id");
+  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(pathname)?.[1];
+  if (isOldAddress(c) && !asks && [null, c.env.MOVED_TO].includes(code ? await roomOf(c.env, code).madeAt() : null)) {
+    c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
+    return c.redirect(c.env.MOVED_TO + pathname + search, 301);
+  }
+  // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
+  const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
+  if (!isPaper(c.req.path)) return drawn.transform(page);
+  // A page that is only text can be read without running the script: see shared/papers.ts.
+  const paper = PAPERS[c.req.path];
+  const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]);
+  const cards = cardsOf(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const answer = drawn
+    .on("html", { element: (e) => void e.setAttribute("lang", lang) })
+    .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}<div class="cards">${cards}</div></main>`, { html: true }) })
+    .transform(page);
+  answer.headers.append("vary", "accept-language");
+  return answer;
+});
+export default app;

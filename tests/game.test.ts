@@ -1,0 +1,401 @@
+import { describe, expect, test } from "bun:test";
+import { quizProblems, playable } from "../src/shared/check";
+import type { Question, Slide } from "../src/shared/quiz";
+import { quizSchema } from "../src/shared/quiz";
+import { pointsFor } from "../src/shared/score";
+import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
+import { PEOPLE, isOurs, twoNames } from "../src/worker/names";
+
+const t = (s: string) => ({ ro: s, en: s });
+const ask = (over: Partial<Question> = {}): Question => ({
+  type: "question", text: t("Who built the ark?"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"),
+  options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }, { text: t("Shem"), correct: false }], ...over,
+});
+const start = (slides: Slide[] = [ask(), ask()], names = ["Ana", "Dan", "Eva"], auto = false) => {
+  const game = Game.create("123456", { title: t("Quiz"), slides, auto }, 0);
+  for (const n of names) game.join(n, n, "hash", new Set(), 0);
+  return game;
+};
+const all = new Set(["Ana", "Dan", "Eva"]);
+/** Brings a game to its first open question and returns when it opened. */
+const opened = (game: Game) => {
+  game.next("lobby", -1, 1000);
+  game.tick(1000 + READY_MS);
+  expect(game.state.phase).toBe("open");
+  return game.state.opensAt;
+};
+
+describe("points", () => {
+  test("never grow with time, and stay between half and all", () => {
+    let last = Infinity;
+    for (let ms = 0; ms <= 20_000; ms += 50) {
+      const p = pointsFor(1000, ms, 20);
+      expect(p).toBeLessThanOrEqual(last);
+      expect(p).toBeWithin(500, 1001);
+      expect(pointsFor(3000, ms, 20)).toBeWithin(1500, 3001);
+      expect(pointsFor(0, ms, 20)).toBe(0);
+      last = p;
+    }
+  });
+
+  test("a hard question earns more, one without points nothing, and the best places follow", () => {
+    const game = start([ask({ points: 500 }), ask({ points: 3000 }), ask({ points: 0 })]);
+    const play = (index: number, answers: Record<string, [choice: number, ms: number]>) => {
+      if (index) game.next("board", index - 1, 0);
+      const now = 1_000_000 * (index + 1);
+      if (!index) game.next("lobby", -1, now);
+      expect(game.view("player", now, all).slide!.points).toBe([500, 3000, 0][index]!); // seen before it opens
+      game.next("ready", index, now);
+      for (const [name, [choice, ms]] of Object.entries(answers)) game.answer(name, index, [choice], game.state.opensAt + ms);
+      game.close(game.state.opensAt + 20_000);
+      const gained = Object.fromEntries([...game.players.values()].map((p) => [p.name, p.result!.points]));
+      game.next("reveal", index, now);
+      return gained;
+    };
+    expect(play(0, { Ana: [0, 0], Dan: [0, 10_000], Eva: [1, 100] })).toEqual({ Ana: 500, Dan: 375, Eva: 0 });
+    expect(play(1, { Ana: [1, 100], Dan: [0, 20_000], Eva: [0, 0] })).toEqual({ Ana: 0, Dan: 1500, Eva: 3000 });
+    expect(game.view("screen", 0, all).top!.map((p) => [p.name, p.score])).toEqual([["Eva", 3000], ["Dan", 1875], ["Ana", 500]]);
+    expect(play(2, { Ana: [0, 0], Dan: [0, 0], Eva: [0, 0] })).toEqual({ Ana: 0, Dan: 0, Eva: 0 });
+    expect(game.view("screen", 0, all).top!.map((p) => p.name)).toEqual(["Eva", "Dan", "Ana"]);
+  });
+
+  test("the same points give the same place, and whoever comes next counts everyone ahead", () => {
+    const game = start([ask(), ask()], ["Ana", "Dan", "Eva", "Ion", "Ruth"]);
+    const at = opened(game);
+    for (const [name, ms] of [["Ruth", 1000], ["Dan", 3000], ["Eva", 3000]] as const) game.answer(name, 0, [0], at + ms);
+    game.next("open", 0, at + 9000);
+    const places = () => Object.fromEntries(["Ana", "Dan", "Eva", "Ion", "Ruth"].map((n) => [n, game.view("player", at, all, n).me!.rank]));
+    expect(places()).toEqual({ Ruth: 1, Dan: 2, Eva: 2, Ana: 4, Ion: 4 });
+    game.next("reveal", 0, at + 9100);
+    const top = game.view("screen", at + 9200, all).top!;
+    expect(top.map((p) => p.rank)).toEqual([1, 2, 2, 4, 4]);
+    for (const a of top) for (const b of top) expect(Math.sign(a.rank - b.rank)).toBe(Math.sign(b.score - a.score)); // whoever has more is ahead, always
+  });
+
+  test("the words of older files mean what they did, and nothing past the limit gets in", () => {
+    const read = (points?: unknown) => (quizSchema.parse({ title: "x", slides: [{ ...ask(), points }] }).slides[0] as Question).points;
+    expect([undefined, "normal", "double", "none", 0, 750, 5000].map(read)).toEqual([1000, 1000, 2000, 0, 0, 750, 5000]);
+    for (const points of [-1, 5001, 99.5, "2000", "triple", null, Infinity]) expect(quizSchema.safeParse({ title: "x", slides: [{ ...ask(), points }] }).success).toBe(false);
+  });
+});
+
+describe("a question", () => {
+  test("opens for all at one moment, takes one answer from each, and closes by itself", () => {
+    const game = start();
+    const at = opened(game);
+    expect(at).toBe(1000 + READY_MS + LEAD_MS);
+    expect(game.state.closesAt).toBe(at + 20_000);
+    expect(game.answer("Ana", 0, [0], at - 200)).toBe(false); // before it opens
+    expect(game.answer("Ana", 0, [0], at + 1000)).toBe(true);
+    expect(game.answer("Ana", 0, [1], at + 1100)).toBe(false); // a second thought
+    expect(game.answer("Dan", 1, [0], at + 1000)).toBe(false); // for another question
+    expect(game.answer("Dan", 0, [7], at + 1000)).toBe(false); // no such option
+    expect(game.answer("Dan", 0, [0, 0], at + 1000)).toBe(false);
+    expect(game.answer("Dan", 0, [1], at + 2000)).toBe(true);
+    expect(game.answer("nobody", 0, [0], at + 2000)).toBe(false);
+    expect(game.tick(at + 19_000)).toBe(false);
+    expect(game.answer("Eva", 0, [0], at + 20_000 + GRACE_MS + 1)).toBe(false); // too late
+    expect(game.tick(at + 20_000 + GRACE_MS)).toBe(true);
+    expect(game.state.phase).toBe("reveal");
+    const [ana, dan, eva] = ["Ana", "Dan", "Eva"].map((n) => game.view("player", at, all, n).me!);
+    expect(ana!.result).toMatchObject({ right: true, answered: true, points: 975, streak: 1 });
+    expect(dan!.result).toMatchObject({ right: false, answered: true, points: 0, behind: { name: "Ana", gap: 975 } });
+    expect(eva!.result).toMatchObject({ right: false, answered: false, points: 0 });
+    expect([ana!.rank, dan!.rank, eva!.rank]).toEqual([1, 2, 2]);
+  });
+
+  test("when someone is removed, the others move up, and nobody is behind them any more", () => {
+    const game = start();
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at + 1000);
+    game.answer("Dan", 0, [0], at + 9000);
+    game.next("open", 0, at + 9100);
+    expect(game.players.get("Dan")!.result!.behind).toMatchObject({ name: "Ana" });
+    game.remove("Ana");
+    expect(game.players.get("Dan")).toMatchObject({ rank: 1, result: { behind: null } });
+    expect(game.players.get("Eva")).toMatchObject({ rank: 2, result: { behind: { name: "Dan" } } });
+  });
+
+  test("whoever comes in after the last question is not among the winners", () => {
+    const game = start([ask()], ["Ana", "Dan"]);
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at + 1000);
+    game.next("open", 0, at + 1100);
+    game.next("reveal", 0, at + 1200);
+    game.join("Târziu", "Târziu", "hash", new Set(), at + 1300);
+    expect(game.state.phase).toBe("podium");
+    expect(game.view("screen", at + 1300, new Set()).top!.map((p) => p.name)).toEqual(["Ana", "Dan"]);
+    game.again(at + 1400);
+    expect(game.view("host", at + 1400, new Set()).names!.map((p) => p.name)).toEqual(["Ana", "Dan", "Târziu"]);
+  });
+
+  test("waits for a phone that let go for a moment, not for someone who left before it", () => {
+    const game = start();
+    const at = opened(game);
+    const eva = game.players.get("Eva")!;
+    const here = new Set(["Ana", "Dan"]);
+    game.answer("Ana", 0, [0], at + 1000);
+    expect(game.allAnswered(all)).toBe(false);
+    game.answer("Dan", 0, [1], at + 1000);
+    expect(game.allAnswered(all)).toBe(false);
+    eva.left = at + 500;
+    expect(game.allAnswered(here)).toBe(false);
+    game.answer("Eva", 0, [0], at + 3000);
+    expect(game.allAnswered(here)).toBe(true);
+    game.answers.delete("Eva");
+    eva.left = at - 60_000;
+    expect(game.allAnswered(here)).toBe(true);
+  });
+
+  test("with two right options needs both", () => {
+    const options = [true, true, false, false].map((correct, i) => ({ text: t(`o${i}`), correct }));
+    const game = start([ask({ options })]);
+    const at = opened(game);
+    game.answer("Ana", 0, [1, 0], at + 100);
+    game.answer("Dan", 0, [0], at + 100);
+    game.answer("Eva", 0, [0, 1, 2], at + 100);
+    expect(game.allAnswered(all)).toBe(true);
+    game.close(at + 200);
+    expect(["Ana", "Dan", "Eva"].map((n) => game.players.get(n)!.score)).toEqual([1000, 0, 0]);
+  });
+
+  test("read aloud waits for the host, and its text is sent to nobody else", () => {
+    const game = start([ask({ showText: false })]);
+    game.next("lobby", -1, 0);
+    expect(game.due).toBeNull();
+    for (const role of ["player", "screen"] as const) expect(JSON.stringify(game.view(role, 0, all))).not.toContain("Who built");
+    expect(game.view("host", 0, all).slide!.text).toEqual(t("Who built the ark?"));
+    expect(game.next("ready", 0, 9000)).toBe(true);
+    expect(game.state.phase).toBe("open");
+    expect(JSON.stringify(game.view("player", 0, all, "Ana"))).not.toContain("Who built");
+  });
+});
+
+test("until a question closes, no view but the host's says which option is right", () => {
+  const game = start();
+  const check = () => {
+    for (const role of ["player", "screen"] as const) {
+      const { slide } = game.view(role, 0, all, "Ana");
+      expect(slide).not.toHaveProperty("correct");
+      expect(slide).not.toHaveProperty("counts");
+      expect(slide).not.toHaveProperty("reference");
+    }
+  };
+  game.next("lobby", -1, 0);
+  check();
+  expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("options");
+  game.tick(READY_MS);
+  const at = game.state.opensAt;
+  check();
+  game.answer("Ana", 0, [0], at + 10);
+  check();
+  expect(game.view("player", at, all, "Ana").me!.result).toBeNull();
+  game.close(at + 50);
+  expect(game.view("player", at, all, "Ana").slide!.correct).toEqual([0]);
+  expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
+  expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
+});
+
+test("a second press in a hurry changes nothing, and the last question goes to the podium", () => {
+  const game = start([ask(), ask()]);
+  const at = opened(game);
+  expect(game.next("open", 0, at)).toBe(true);
+  expect(game.next("open", 0, at)).toBe(false);
+  expect(game.next("reveal", 0, at)).toBe(true);
+  expect(game.state.phase).toBe("board");
+  expect(game.next("board", 0, at)).toBe(true);
+  expect(game.state).toMatchObject({ phase: "ready", index: 1 });
+  game.tick(at + READY_MS);
+  game.next("open", 1, at);
+  expect(game.view("host", at, all).next).toBe("podium");
+  game.next("reveal", 1, at);
+  expect(game.state.phase).toBe("podium");
+  expect(game.next("podium", 1, at)).toBe(false);
+  game.again(at);
+  expect(game.state).toMatchObject({ phase: "lobby", index: -1 });
+  expect([...game.players.values()].every((p) => p.score === 0)).toBe(true);
+});
+
+describe("names", () => {
+  test("every one is a single word from the Bible, in the list where it belongs", () => {
+    const all = Object.values(PEOPLE).flat();
+    for (const one of all.flat()) expect(one).toMatch(/^\p{Lu}\p{Ll}{1,9}$/u); // so no space, with a number or without
+    for (const [, en] of all) expect(en).not.toMatch(/[ăâîșț]/i);
+    for (const i of [0, 1]) expect(new Set(all.map((pair) => pair[i])).size).toBe(all.length); // nobody is in both, or twice
+    // Romanian women's names end so; the men whose names do too are known by heart.
+    const like = (people: [string, string][]) => people.map(([ro]) => ro).filter((ro) => /a$/.test(ro));
+    expect(like(PEOPLE.man).sort()).toEqual(["Barnaba", "Ezechia", "Ezra", "Iona", "Iosia", "Iosua", "Luca", "Metusala", "Neemia", "Sila", "Toma"]);
+    expect(PEOPLE.woman.map(([ro]) => ro).filter((ro) => !/a$/.test(ro)).sort()).toEqual(["Abigail", "Eunice", "Lois", "Miriam", "Naomi", "Rut"]);
+  });
+
+  test("a man's and a woman's are offered, with a number and no space, in the language asked for, and never one that is taken", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 1500; i++) {
+      const lang = i % 2 ? "ro" : "en", names = twoNames(lang, (n) => seen.has(n));
+      for (const kind of ["man", "woman"] as const) {
+        const [, who, number] = /^(\p{L}+)(\d+)$/u.exec(names[kind])!;
+        expect(PEOPLE[kind].map((pair) => pair[lang === "ro" ? 0 : 1])).toContain(who!);
+        expect(Number(number)).toBeWithin(1, 100);
+        expect(seen.has(names[kind])).toBe(false);
+      }
+      seen.add(names[i % 3 ? "man" : "woman"]);
+    }
+    for (let i = 0; i < 500; i++) for (const name of Object.values(twoNames(i % 2 ? "ro" : "en"))) expect(isOurs(name)).toBe(true);
+  });
+
+  test("do not run out, whatever a phone asks for", () => {
+    const seen = new Set<string>();
+    const few = (n: string) => seen.has(n) || !/^(Rut|Noe)\d/.test(n);
+    for (let i = 0; i < 70; i++) seen.add(twoNames("ro", few).woman); // there are 60 numbers to begin with
+    expect(seen.size).toBe(70);
+    expect(twoNames("de" as never).man).toBeString();
+  });
+
+  test("one of each in a game", () => {
+    const game = start([ask()], ["Noe27"]);
+    expect(game.join("2", "Noe27", "h", new Set(), 0)).toBe("taken");
+    expect(game.players.size).toBe(1);
+  });
+});
+
+describe("a game that moves by itself", () => {
+  const info = (body: string): Slide => ({ type: "info", text: t("Pause"), body: t(body) });
+  /** Lets time pass in steps, as the room's alarm does, and writes down every phase. */
+  const run = (game: Game, from: number, to: number) => {
+    const steps: string[] = [];
+    let since = from;
+    for (let now = from; now <= to; now += 20)
+      if (game.tick(now)) {
+        steps.push(`${game.state.phase} ${game.state.index} after ${((now - since) / 1000).toFixed(1)}`);
+        since = now;
+      }
+    return steps;
+  };
+
+  test("goes from Start to the podium, each step once and long enough to see", () => {
+    const game = start([ask(), info("x".repeat(200)), ask({ showText: false, seconds: 5 })], undefined, true);
+    expect(run(game, 0, 600_000)).toEqual([]); // the host presses Start
+    game.next("lobby", -1, 0);
+    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
+  });
+
+  test("tells the host when it goes on; going on sooner takes that step alone", () => {
+    const game = start(undefined, undefined, true);
+    const at = opened(game);
+    game.close(at + 1000);
+    const view = game.view("host", at + 1000, all);
+    expect(view).toMatchObject({ auto: true, movesAt: at + 8000 });
+    expect(game.view("player", at + 1000, all, "Ana")).not.toHaveProperty("movesAt");
+    expect(game.next("reveal", 0, at + 7990)).toBe(true); // the host's press and the clock, at almost the same time
+    expect(game.next("reveal", 0, at + 7995)).toBe(false);
+    expect(game.tick(at + 8001)).toBe(false);
+    expect(game.state.phase).toBe("board");
+  });
+
+  test("a pause holds it where it is, and going on gives that step its whole time again", () => {
+    const game = start(undefined, undefined, true);
+    const at = opened(game);
+    game.close(at + 1000);
+    game.setAuto(false, at + 7000);
+    expect(game.view("host", at + 7000, all)).toMatchObject({ auto: false, movesAt: 0 });
+    expect(run(game, at + 7000, at + 900_000)).toEqual([]);
+    game.setAuto(true, at + 900_000);
+    expect(run(game, at + 900_000, at + 907_000)).toEqual(["board 0 after 7.0"]);
+    // Paused at the podium's door, the next game with these people moves again.
+    game.setAuto(false, at + 908_000);
+    game.finish(at + 909_000);
+    game.again(at + 910_000);
+    expect(game.view("host", at + 910_000, all).auto).toBe(true);
+  });
+
+  test("a pause also holds a question that is on the screen before its options, and then it has its whole moment again", () => {
+    for (const showText of [true, false]) {
+      const game = start([ask({ showText })], undefined, true);
+      game.next("lobby", -1, 0);
+      expect(game.view("host", 0, all).slide).toMatchObject({ aloud: !showText });
+      expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("aloud");
+      game.setAuto(false, 1000);
+      game.setAuto(false, 1100); // a second press in a hurry
+      expect(run(game, 1000, 600_000)).toEqual([]);
+      game.setAuto(true, 600_000);
+      const due = game.due!;
+      expect(due - 600_000).toBeGreaterThanOrEqual(READY_MS);
+      game.setAuto(true, 601_000);
+      if (showText) expect(game.due).toBe(due); // it is not put off again
+      expect(run(game, 601_000, 620_000)[0]).toStartWith("open 0");
+      // Held, the host may also show the options at once.
+      const other = start([ask({ showText })], undefined, true);
+      other.next("lobby", -1, 0);
+      other.setAuto(false, 1000);
+      expect(other.next("ready", 0, 2000)).toBe(true);
+      expect(other.state.phase).toBe("open");
+    }
+  });
+
+  test("off, only a question's own clock moves it; switched on in the middle, it goes on from there", () => {
+    const game = start([ask(), info("Hi")]);
+    const at = opened(game);
+    game.close(at + 1000);
+    expect(run(game, at + 1000, at + 900_000)).toEqual([]);
+    game.next("reveal", 0, at + 900_000);
+    expect(run(game, at + 900_000, at + 990_000)).toEqual([]);
+    game.setAuto(true, at + 990_000);
+    expect(run(game, at + 990_000, at + 1_090_000)).toEqual(["info 1 after 6.0", "podium 1 after 4.5"]);
+  });
+
+  test("a game saved before this setting keeps waiting for its host", () => {
+    const { auto: _, held: __, movesAt: ___, ...old } = start().state;
+    const game = new Game(old as typeof old & Game["state"]);
+    game.next("lobby", -1, 0);
+    game.tick(READY_MS);
+    game.close(READY_MS + 1000);
+    expect(game.due).toBeNull();
+    expect(game.view("host", 0, all)).toMatchObject({ auto: false, movesAt: 0 });
+  });
+});
+
+test("a full room: only someone gone for a while without a point gives their place away", () => {
+  const now = 1_000_000;
+  const names = Array.from({ length: MAX_PLAYERS }, (_, i) => `n${i}`);
+  const game = start([ask()], names);
+  const here = new Set(names);
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
+  here.delete("n7");
+  game.players.get("n7")!.score = 500;
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
+  here.delete("n9");
+  game.players.get("n9")!.left = now - 5000; // a phone that lost its connection for a moment
+  expect(game.join("new", "Ana", "h", here, now)).toBe("full");
+  game.players.get("n9")!.left = now - 61_000;
+  expect(game.join("new", "Ana", "h", here, now)).toMatchObject({ name: "Ana" });
+  expect(game.players.size).toBe(MAX_PLAYERS);
+  expect(game.players.has("n9")).toBe(false);
+});
+
+describe("the quiz format", () => {
+  test("a downloaded quiz comes back the same", () => {
+    const quiz = quizSchema.parse({ title: "Test", slides: [ask(), { type: "info", text: "Bine ați venit" }] });
+    expect(quizSchema.parse(JSON.parse(JSON.stringify(quiz)))).toEqual(quiz);
+    expect(quiz.title).toEqual({ ro: "Test", en: "" });
+    expect(quiz.autoAdvance).toBe(true); // a file from before this setting
+    expect(quizSchema.parse({ ...quiz, autoAdvance: false }).autoAdvance).toBe(false);
+    expect(quiz.icons).toBeUndefined(); // the options have no icons, unless a quiz asks for them
+    expect(quizSchema.parse({ ...quiz, icons: true }).icons).toBe(true);
+  });
+
+  test("says what is missing, and leaves empty options out of the game", () => {
+    const empty = { text: t(""), correct: false };
+    const good = ask({ options: [...ask().options.slice(0, 2), empty, empty] });
+    const quiz = quizSchema.parse({ title: "", slides: [good, ask({ text: t("") }), ask({ options: [{ text: t("a"), correct: false }, { text: t("b"), correct: false }] })] });
+    expect(quizProblems(quiz)).toEqual([
+      { slide: null, problem: "title" }, { slide: 1, problem: "text" }, { slide: 2, problem: "correct" },
+    ]);
+    expect((playable(quiz)[0] as Question).options).toHaveLength(2);
+  });
+
+  test("refuses what it does not know", () => {
+    expect(quizSchema.safeParse({ title: "x", slides: [{ ...ask(), colour: "red" }] }).success).toBe(false);
+    expect(quizSchema.safeParse({ title: "x", slides: [], source: { name: "x", url: "javascript:alert(1)" } }).success).toBe(false);
+    expect(quizSchema.safeParse({ title: "x", slides: [ask({ options: [] })] }).success).toBe(false);
+  });
+});

@@ -1,0 +1,82 @@
+import type { Lang, Text } from "./text";
+
+export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
+export type Role = "host" | "screen" | "player";
+
+export interface Ranked { id: string; name: string; score: number; rank: number; gained: number; before: number }
+
+/** The slide as a role may see it now: no field holds more than what is on show. */
+export interface SlideView {
+  type: "question" | "info";
+  text: Text | null; // null: the question is read aloud
+  body?: Text;
+  options?: Text[]; // from the moment the question opens
+  correct?: number[]; // once it closed (the host's panel: always)
+  counts?: number[]; // once it closed, never on phones
+  reference?: Text;
+  seconds?: number;
+  points?: number;
+  many?: boolean; // more than one option is right
+  aloud?: boolean; // the host's panel alone: they read it aloud
+}
+
+export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
+
+export interface View {
+  t: "view";
+  role: Role;
+  code: string;
+  title: Text;
+  phase: Phase;
+  index: number; // the slide's number from 0, -1 in the lobby
+  total: number; // slides
+  questions: number; // and how many of them are questions
+  opensAt: number; // server time, ms
+  closesAt: number;
+  since: number; // when this phase began
+  now: number;
+  players: number;
+  answered: number;
+  slide: SlideView | null;
+  icons?: boolean; // each option carries its icon
+  next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
+  names?: { id: string; name: string; here: boolean; score: number }[]; // host and projector
+  auto?: boolean; // to the host: the game moves on by itself
+  movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
+  screens?: number; // to the host: how many projector windows are open
+  music?: Tune; // to a projector: what the host chose for it
+  top?: Ranked[];
+  me?: { id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null };
+}
+
+export type ToServer =
+  | { t: "hello"; role: Role; token?: string; id?: string }
+  | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
+  | { t: "join"; name: string } // one of the last two given
+  | { t: "answer"; index: number; choice: number[] }
+  | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
+  | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
+  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "kick"; id: string }
+  | { t: "end" } // to the podium; from the podium, the room closes
+  | { t: "again" } // from the podium: the same players, a new game
+  | { t: "clock"; c: number };
+
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud (0 to 100), and whether all its sound is off. */
+export interface Tune { choice: string; loud: number; off: boolean }
+
+/** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
+export interface Names { man: string; woman: string }
+
+export type Refusal = "taken" | "full" | "host";
+
+export type ToClient =
+  | View
+  | ({ t: "names" } & Names)
+  | { t: "joined"; id: string; token: string }
+  | { t: "tally"; players: number; answered: number }
+  | { t: "refused"; why: Refusal }
+  | { t: "clock"; c: number; s: number };
+
+/** Why the server closes a socket for good: the client does not connect again. */
+export const CLOSED = { gone: 4004, removed: 4003, elsewhere: 4001 } as const;

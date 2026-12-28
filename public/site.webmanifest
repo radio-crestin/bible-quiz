@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "lang": "ro",
+  "name": "Concurs Biblic",
+  "short_name": "Concurs Biblic",
+  "description": "Concurs biblic în direct, pentru toată sala: întrebările pe ecranul mare, răspunsurile de pe telefon.",
+  "categories": ["games", "education"],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1440",
+  "theme_color": "#0b1440",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

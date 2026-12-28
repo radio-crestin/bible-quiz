@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1440" />
+    <title>Concurs Biblic</title>
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; font: 600 18px/1.35 "Baloo 2 Variable", "Baloo 2", ui-rounded, system-ui, sans-serif; color: #1a2050; background: radial-gradient(90% 80% at 50% 0, #3553d6 0, #1c2a86 42%, #0b1440 100%) fixed #0b1440; }
+      main { width: min(460px, 100%); box-sizing: border-box; display: grid; gap: 14px; justify-items: center; text-align: center; padding: 30px 26px; background: #fffdf5; border: 3px solid #0a1033; border-radius: 24px; box-shadow: 0 8px 0 #c9b98a, 0 9px 0 3px #0a1033, 0 22px 34px #0006; }
+      h1 { margin: 0; font-size: 1.9rem; line-height: 1.12; font-weight: 800; }
+      p { margin: 0; }
+      button { font: inherit; font-size: 1.35rem; font-weight: 800; color: #fff; min-height: 60px; padding: .5em 1.15em; margin-bottom: 7px; border: 3px solid #0a1033; border-radius: 18px; background: linear-gradient(#fff4, #fff0 46%), #138a4c; box-shadow: 0 7px 0 #08512b, 0 8px 0 3px #0a1033; cursor: pointer; }
+      button:active { transform: translateY(5px); box-shadow: 0 2px 0 #08512b, 0 3px 0 3px #0a1033; }
+      button:focus-visible { outline: 4px solid #ffd34d; outline-offset: 5px; }
+      html:lang(ro) [lang="en"], html:lang(en) main [lang="ro"] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg width="104" height="135" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="84 40 346 448"><path fill="#fff6dc" stroke="#fff6dc" stroke-width="44" stroke-linejoin="round" d="M152 64h224a28 28 0 0 1 28 28v336h-28v36l-21-20-21 20v-36H152a44 44 0 0 1-44-44V108a44 44 0 0 1 44-44z"/><g transform="translate(0 -12)"><path fill="#a5143a" stroke="#0a1033" stroke-width="16" stroke-linejoin="round" d="M152 76h224a28 28 0 0 1 28 28v336H152a44 44 0 0 1-44-44V120a44 44 0 0 1 44-44z"/><path fill="#fff6dc" stroke="#0a1033" stroke-width="16" stroke-linejoin="round" d="M152 368h252v72H152a36 36 0 0 1 0-72z"/><path fill="none" stroke="#dcc791" stroke-width="7" d="M156 394h240M156 414h240"/><path fill="#dd284f" stroke="#0a1033" stroke-width="16" stroke-linejoin="round" d="M160 76h216a28 28 0 0 1 28 28v264H160z"/><path fill="#ff8093" d="M172 88h202a18 18 0 0 1 18 18v8H172z"/><path fill="#2a7bff" stroke="#0a1033" stroke-width="16" stroke-linejoin="round" d="M334 370h42v106l-21-20-21 20z"/><path fill="#ffd23f" stroke="#0a1033" stroke-width="16" stroke-linejoin="round" d="M256 114h52a12 12 0 0 1 12 12v44h44a12 12 0 0 1 12 12v52a12 12 0 0 1-12 12h-44v44a12 12 0 0 1-12 12h-52a12 12 0 0 1-12-12v-44h-44a12 12 0 0 1-12-12v-52a12 12 0 0 1 12-12h44v-44a12 12 0 0 1 12-12z"/><path fill="#a86a00" d="M282 132l15 21h-30zM282 284l15-21h-30zM206 208l21-15v30zM358 208l-21-15v30z"/><circle cx="282" cy="208" r="16" fill="#fff0b8"/><g stroke="#0a1033" stroke-width="11"><circle cx="226" cy="334" r="19" fill="#2fd07a"/><circle cx="282" cy="334" r="19" fill="#35b6ff"/><circle cx="338" cy="334" r="19" fill="#ff9d1c"/></g></g></svg>
+      <h1><span lang="ro">Nu ai internet</span><span lang="en">You are offline</span></h1>
+      <p><span lang="ro">Jocul e în direct, deci are nevoie de internet. Se deschide singur când îți revine conexiunea.</span><span lang="en">The game is live, so it needs the internet. It opens by itself when your connection is back.</span></p>
+      <button type="button" onclick="location.reload()"><span lang="ro">Încearcă din nou</span><span lang="en">Try again</span></button>
+    </main>
+    <script>
+      const kept = localStorage.getItem("bq:lang");
+      document.documentElement.lang = kept === "ro" || kept === "en" ? kept : navigator.languages.some((l) => l.startsWith("ro")) ? "ro" : "en";
+      if (document.documentElement.lang === "en") document.title = "Bible Quiz";
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+version: 1
+name: Bible Quiz
+description: A live Bible quiz game like Kahoot, in Romanian and English, on Cloudflare Workers.
+tags: [typescript, preact, cloudflare-workers]
+machines:
+  - { os: linux, default: true, purpose: "the site, its tests", needs: [ffmpeg], min: { cpus: 2, memoryGb: 4 } }
+install: bun install
+tests:
+  full: bun run test:full # the types, the build and every test, on a site it starts itself

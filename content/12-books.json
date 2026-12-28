@@ -1,0 +1,676 @@
+{
+  "format": "bible-quiz/1",
+  "title": {
+    "ro": "Cărțile Bibliei",
+    "en": "Books of the Bible"
+  },
+  "description": {
+    "ro": "Recunoaște cărțile Bibliei după autori, întâmplări și locul lor în cele două testamente.",
+    "en": "Identify Bible books by their authors, stories and place in the two Testaments."
+  },
+  "theme": "topics",
+  "keywords": [
+    {
+      "ro": "Cărțile Bibliei",
+      "en": "Books of the Bible"
+    },
+    {
+      "ro": "Vechiul Testament",
+      "en": "Old Testament"
+    },
+    {
+      "ro": "Noul Testament",
+      "en": "New Testament"
+    },
+    {
+      "ro": "Autori",
+      "en": "Authors"
+    }
+  ],
+  "source": {
+    "name": "Bible trivia, liaaron1 (Hugging Face, Apache-2.0)",
+    "url": "https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca"
+  },
+  "slides": [
+    {
+      "type": "question",
+      "id": "books-1",
+      "text": {
+        "ro": "Care este ultima carte din Noul Testament?",
+        "en": "What is the last book of the New Testament?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Evrei",
+            "en": "Hebrews"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Faptele Apostolilor",
+            "en": "Acts"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Apocalipsa",
+            "en": "Revelation"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iuda",
+            "en": "Jude"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Apocalipsa 22:21",
+        "en": "Revelation 22:21"
+      },
+      "category": "books",
+      "tags": []
+    },
+    {
+      "type": "question",
+      "id": "books-2",
+      "text": {
+        "ro": "Ce Evanghelie începe cu genealogia lui Isus Hristos, fiul lui David, fiul lui Avraam?",
+        "en": "Which Gospel opens with the genealogy of Jesus Christ, son of David, son of Abraham?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Marcu",
+            "en": "Mark"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Matei",
+            "en": "Matthew"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Luca",
+            "en": "Luke"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ioan",
+            "en": "John"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Matei 1:1",
+        "en": "Matthew 1:1"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Isus",
+          "en": "Jesus"
+        },
+        {
+          "ro": "Neamuri și urmași",
+          "en": "Family trees"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-3",
+      "text": {
+        "ro": "În ce carte citim despre chipul uriaș din visul lui Nebucadnețar?",
+        "en": "Which book tells of the huge statue in Nebuchadnezzar’s dream?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ieremia",
+            "en": "Jeremiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Isaia",
+            "en": "Isaiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Daniel",
+            "en": "Daniel"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Daniel 2:31-36",
+        "en": "Daniel 2:31-36"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Daniel",
+          "en": "Daniel"
+        },
+        {
+          "ro": "Nebucadnețar",
+          "en": "Nebuchadnezzar"
+        },
+        {
+          "ro": "Visele și vedeniile",
+          "en": "Dreams and visions"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-4",
+      "text": {
+        "ro": "Ce carte urmează imediat după Iov în Vechiul Testament?",
+        "en": "Which Old Testament book comes right after Job?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Psalmii",
+            "en": "Psalms"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Estera",
+            "en": "Esther"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Proverbe",
+            "en": "Proverbs"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eclesiastul",
+            "en": "Ecclesiastes"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Iov 42:17 – Psalmii 1:1",
+        "en": "Job 42:17 – Psalms 1:1"
+      },
+      "category": "books",
+      "tags": []
+    },
+    {
+      "type": "question",
+      "id": "books-5",
+      "text": {
+        "ro": "În ce carte apare Haman, fiul lui Hamedata?",
+        "en": "In which book do we meet Haman son of Hammedatha?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ezra",
+            "en": "Ezra"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Estera",
+            "en": "Esther"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Neemia",
+            "en": "Nehemiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Rut",
+            "en": "Ruth"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Estera 3:1",
+        "en": "Esther 3:1"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Estera",
+          "en": "Esther"
+        },
+        {
+          "ro": "Haman",
+          "en": "Haman"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-6",
+      "text": {
+        "ro": "În ce carte găsim întâmplarea cu Balaam și măgărița lui?",
+        "en": "Which book tells the story of Balaam and his donkey?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Iosua",
+            "en": "Joshua"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Numeri",
+            "en": "Numbers"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Geneza",
+            "en": "Genesis"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Exodul",
+            "en": "Exodus"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Numeri 22:22-35",
+        "en": "Numbers 22:22-35"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Balaam",
+          "en": "Balaam"
+        },
+        {
+          "ro": "Animalele Bibliei",
+          "en": "Animals of the Bible"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-7",
+      "text": {
+        "ro": "În ce carte profetică apare vedenia cu valea plină de oase uscate?",
+        "en": "Which prophetic book contains the vision of the valley of dry bones?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Isaia",
+            "en": "Isaiah"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Daniel",
+            "en": "Daniel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Zaharia",
+            "en": "Zechariah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 20,
+      "points": 1000,
+      "reference": {
+        "ro": "Ezechiel 37:1-2",
+        "en": "Ezekiel 37:1-2"
+      },
+      "category": "people",
+      "tags": [
+        {
+          "ro": "Ezechiel",
+          "en": "Ezekiel"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        },
+        {
+          "ro": "Visele și vedeniile",
+          "en": "Dreams and visions"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "acts-paul-7",
+      "text": {
+        "ro": "Din cartea cărui proroc citea famenul etiopian când s-a apropiat Filip de el?",
+        "en": "Which prophet was the Ethiopian eunuch reading when Philip approached him?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Isaia",
+            "en": "Isaiah"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Daniel",
+            "en": "Daniel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ieremia",
+            "en": "Jeremiah"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Faptele Apostolilor 8:30",
+        "en": "Acts 8:30"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Isaia",
+          "en": "Isaiah"
+        },
+        {
+          "ro": "Profeții despre Mesia",
+          "en": "Prophecies about the Messiah"
+        },
+        {
+          "ro": "Profeții",
+          "en": "Prophets"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-9",
+      "text": {
+        "ro": "Cine își adresează epistola celor douăsprezece seminții împrăștiate în lume?",
+        "en": "Who addresses his letter to the twelve tribes scattered around the world?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Petru",
+            "en": "Peter"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Pavel",
+            "en": "Paul"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iacov",
+            "en": "James"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Ioan",
+            "en": "John"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 1000,
+      "reference": {
+        "ro": "Iacov 1:1",
+        "en": "James 1:1"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Iacov, fratele lui Ioan",
+          "en": "James, brother of John"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-10",
+      "text": {
+        "ro": "Ce carte urmează imediat după Iona?",
+        "en": "Which book comes right after Jonah?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Amos",
+            "en": "Amos"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Naum",
+            "en": "Nahum"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ioel",
+            "en": "Joel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Mica",
+            "en": "Micah"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 2000,
+      "reference": {
+        "ro": "Iona 4:11 – Mica 1:1",
+        "en": "Jonah 4:11 – Micah 1:1"
+      },
+      "category": "books",
+      "tags": []
+    },
+    {
+      "type": "question",
+      "id": "books-11",
+      "text": {
+        "ro": "În ce carte citim că muștele moarte strică untdelemnul negustorului de unsori?",
+        "en": "Which book says that dead flies spoil a perfumer’s oil?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Proverbe",
+            "en": "Proverbs"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Psalmii",
+            "en": "Psalms"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Iov",
+            "en": "Job"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eclesiastul",
+            "en": "Ecclesiastes"
+          },
+          "correct": true
+        }
+      ],
+      "seconds": 30,
+      "points": 3000,
+      "reference": {
+        "ro": "Eclesiastul 10:1",
+        "en": "Ecclesiastes 10:1"
+      },
+      "category": "books",
+      "tags": [
+        {
+          "ro": "Înțelepciunea",
+          "en": "Wisdom"
+        }
+      ]
+    },
+    {
+      "type": "question",
+      "id": "books-12",
+      "text": {
+        "ro": "Ce carte se află imediat înainte de Filimon în Noul Testament?",
+        "en": "Which New Testament book comes immediately before Philemon?"
+      },
+      "showText": true,
+      "options": [
+        {
+          "text": {
+            "ro": "Tit",
+            "en": "Titus"
+          },
+          "correct": true
+        },
+        {
+          "text": {
+            "ro": "Iacov",
+            "en": "James"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "2 Timotei",
+            "en": "2 Timothy"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Evrei",
+            "en": "Hebrews"
+          },
+          "correct": false
+        }
+      ],
+      "seconds": 30,
+      "points": 3000,
+      "reference": {
+        "ro": "Tit 3:15 – Filimon 1:1",
+        "en": "Titus 3:15 – Philemon 1:1"
+      },
+      "category": "books",
+      "tags": []
+    }
+  ]
+}
