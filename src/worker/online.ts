@@ -34,7 +34,7 @@ export class Online extends DurableObject<Env> {
       if (lobby?.code === open.code) this.ctx.storage.kv.put<Lobby>(KEY + quizId, { ...lobby, title: quiz.title });
       return open.code;
     }
-    const code = await newRoom(this.env, quiz, secretHash(newSecret()), at, "online"); // a host nobody can be
+    const code = await newRoom(this.env, { ...quiz, quizId }, secretHash(newSecret()), at, "online"); // a host nobody can be
     this.ctx.storage.kv.put<Lobby>(KEY + quizId, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0 });
     return code;
   }

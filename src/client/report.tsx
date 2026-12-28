@@ -84,7 +84,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
     ),
     window: (
       <>
-        {kept && <p class="kept" role="status">{t.reportKept}</p>}
+        {kept && <p class="report-kept" role="status">{t.reportKept}</p>}
         {about && !late ? (
           <Dialog key="form" onClose={close} label={t.report}>
             <ReportForm code={code} pass={pass.current} about={now?.id === about.id ? now : about} clock={busy && <TimeLeft view={view!} />} sent={done(about)} words={wordsAbout(about)}
