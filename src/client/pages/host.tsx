@@ -15,7 +15,7 @@ import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, muted } from "./music";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, unit, worth } from "../words";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
@@ -97,6 +97,7 @@ export function Host({ code }: { code: string }) {
         </section>
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
+          {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -109,7 +110,6 @@ export function Host({ code }: { code: string }) {
                 </li>
               ))}
             </ul>}
-            {view.phase === "lobby" && <button type="button" class="btn small quiet" disabled={link !== "live"} onClick={() => game.say({ t: "lead", plays: true })}><Icon name="person" />{t.playToo}</button>}
           </div>
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
@@ -256,7 +256,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   );
 }
 
-/** What everyone sees now, with the right answer marked for the host alone. */
+/** What everyone sees now. The right answer comes to the host when it comes to everyone. */
 function Now({ view }: { view: View }) {
   const { slide, phase } = view;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
@@ -270,6 +270,7 @@ function Now({ view }: { view: View }) {
         {(phase === "open" || phase === "reveal") && <span class="tag">{view.answered} / {view.players} {unit(view.players, "answer")}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
         {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}
+        {slide.many && !slide.correct && <span class="tag">{t.pickAll}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
       <h1><Words of={slide.text!} /></h1>
@@ -277,9 +278,9 @@ function Now({ view }: { view: View }) {
       {slide.options && (
         <div class="tiles small-tiles">
           {slide.options.map((o, n) => (
-            <Tile key={n} n={n} text={o} state={slide.correct!.includes(n) ? "right" : "dim"}>
+            <Tile key={n} n={n} text={o} state={slide.correct && (slide.correct.includes(n) ? "right" : "dim")}>
               {slide.counts && <b class="tile-count">{slide.counts[n]}</b>}
-              {slide.correct!.includes(n) && <span class="tick"><Icon name="check" /></span>}
+              {slide.correct?.includes(n) && <span class="tick"><Icon name="check" /></span>}
             </Tile>
           ))}
         </div>

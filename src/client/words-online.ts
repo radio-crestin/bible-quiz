@@ -21,6 +21,7 @@ export const ONLINE = {
   cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
 
   // Whoever opened the game
+  playAsk: ["Joci și tu?", "Are you playing too?"],
   justHost: ["Sunt doar gazdă", "I'll just host"],
   playToo: ["Joc și eu", "I'll play too"],
   wall: ["Ecran mare", "Big screen"],

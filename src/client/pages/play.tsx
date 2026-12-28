@@ -9,7 +9,7 @@ import { type Live, passOf, useAwake, useLeft, useLive } from "../live";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { feelAnswer, feelView } from "../feel";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, Tile, TimeLeft, Words, sizeOf } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NamePick, Notice, PlayOrHost, Tile, TimeLeft, Words, sizeOf } from "../ui";
 import { TeamStanding, TeamTag } from "../teams";
 import { End, Entry, GoOn, Lobby, NextLobby, Reveal } from "./together";
 import { lang, num, t, worth } from "../words";
@@ -107,10 +107,10 @@ function NameForm({ title, game, invited, onHost }: { title: Text; game: Live; i
       <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
         <p class="tag"><Words of={title} /></p>
         {invited && <p class="invited">{t.invited}</p>}
+        {onHost && <div class="play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays disabled={!live} onChange={onHost} /></div>}
         <h1>{t.yourName}</h1>
         <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
         <button type="submit" class="btn emerald big" disabled={!live || !name}>{t.letsGo}</button>
-        {onHost && <button type="button" class="btn quiet" disabled={!live} onClick={onHost}>{t.justHost}</button>}
         <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
         <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>
