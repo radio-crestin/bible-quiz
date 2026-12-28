@@ -461,9 +461,9 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Every game counts for its quiz, whoever plays it. The game goes on even if that fails. */
-  private count() {
+  private count(now: number) {
     const { quizId } = this.game!.state;
-    const news = this.game!.counts();
+    const news = this.game!.counts(now);
     if (quizId && news) this.ctx.waitUntil(countPlay(this.env.DB, quizId, news).catch(console.error));
   }
 
@@ -479,7 +479,7 @@ export class GameRoom extends DurableObject<Env> {
 
   /** A new phase: kept, timed, and shown to everyone at once. */
   private changed(now: number) {
-    this.count();
+    this.count(now);
     this.save();
     this.announce();
     this.showAll(now);

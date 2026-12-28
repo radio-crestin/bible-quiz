@@ -20,9 +20,9 @@ function play(slides: Slide[], answers: Record<string, number>[], { names = Obje
   for (const round of answers) {
     until("open");
     for (const [name, choice] of Object.entries(round)) expect(game.answer(name, game.state.index, [choice], game.state.opensAt + 10)).toBe(true);
-    counted.push(game.counts());
+    counted.push(game.counts(now));
     until("reveal");
-    counted.push(game.counts(), game.counts());
+    counted.push(game.counts(now), game.counts(now));
     then(game);
   }
   return { game, counted: counted.filter(Boolean) };
@@ -38,7 +38,7 @@ describe("what a game counts for", () => {
     expect(play([ask(), ask()], [{}, {}], { names: ["Ana"] }).counted).toEqual([]);
     const { game, counted } = play([ask(), ask()], [{ Ana: 1 }]);
     game.finish(9000);
-    expect([counted, game.counts()]).toEqual([[{ games: 1, score: null }], null]);
+    expect([counted, game.counts(9000)]).toEqual([[{ games: 1, score: null }], null]);
   });
 
   test("robots are not players: alone they count for nothing, and beside a person change nothing", () => {
@@ -51,14 +51,24 @@ describe("what a game counts for", () => {
     expect(play([ask(), ask()], [{ Ana: 0 }, {}], { then: (game) => void (game.players.get("Ana")!.left = 1) }).counted.at(-1)).toEqual({ games: 0, score: 1000 });
   });
 
-  test("the same people playing again are another game", () => {
-    const { game } = play([ask()], [{ Ana: 0 }]);
-    game.again(20_000);
-    for (let i = 0; game.state.phase !== "open" && i < 5; i++) game.next(game.state.phase, game.state.index, 21_000);
-    expect(game.counts()).toBeNull();
-    game.answer("Ana", 0, [1], game.state.opensAt + 10);
-    game.close(30_000);
-    expect(game.counts()).toEqual({ games: 1, score: 0 });
+  test("a game skipped through counts as played, but says nothing of how hard its quiz is", () => {
+    const skipped: Record<string, number>[] = [{}, {}, {}, { Ana: 1 }];
+    expect(play(skipped.map(ask), skipped, { names: ["Ana"] }).counted).toEqual([{ games: 1, score: null }]);
+    expect(play(skipped.map(ask), [{ Ana: 0 }, {}, { Ana: 1 }, {}]).counted).toEqual([{ games: 1, score: null }, { games: 0, score: 250 }]);
+  });
+
+  test("the same people playing again are another game, but not one after the other faster than anybody plays", () => {
+    const { game } = play([ask()], [{ Ana: 0 }]); // counted in its first seconds
+    const once = (now: number) => {
+      game.finish(now);
+      game.again(now);
+      for (let i = 0; game.state.phase !== "open" && i < 5; i++) game.next(game.state.phase, game.state.index, now);
+      expect(game.counts(now)).toBeNull();
+      game.answer("Ana", 0, [1], game.state.opensAt + 10);
+      game.close(now);
+      return game.counts(now);
+    };
+    expect([once(20_000), once(100_000), once(130_000), once(170_000)]).toEqual([null, { games: 1, score: 0 }, null, { games: 1, score: 0 }]);
   });
 });
 

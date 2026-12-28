@@ -187,7 +187,9 @@ test("alone, the first question comes at once, the answer stays until its reader
   if (!local) return;
   await counted(body.id, 1, 1, 500);
   await answers(seat, 0, 1);
-  await counted(body.id, 2, 1, 500); // the second one is played as well, but not to its end
+  await seat.phase("reveal", 0);
+  await Bun.sleep(300);
+  await counted(body.id, 1, 1, 500); // begun again within a minute, it is not one more
 });
 
 describe.concurrent("with friends", () => {

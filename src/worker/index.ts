@@ -167,8 +167,7 @@ app.put("/api/quizzes/:id/public", async (c) => {
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
-  await (await quizzesFor(c)).remove(c.req.param("id"));
-  await readAgain(c);
+  if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c);
   return c.body(null, 204);
 });
 

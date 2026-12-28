@@ -292,12 +292,14 @@ export class Quizzes {
     return full(row, this.viewer);
   }
 
-  async remove(id: string): Promise<void> {
-    const { owner_id } = await this.writable(id);
+  /** True when it was a public one. */
+  async remove(id: string): Promise<boolean> {
+    const { owner_id, public: listed } = await this.writable(id);
     const deleted = this.db.prepare("DELETE FROM quiz WHERE id = ?").bind(id);
     // A ready quiz would come back with the next deploy (scripts/ready/load.ts), so it is written down that it went.
     const noted = this.db.prepare("INSERT OR IGNORE INTO site (key, value) VALUES ('deleted:' || ?, '1')").bind(id);
     await this.db.batch(owner_id === null ? [deleted, noted] : [deleted]);
+    return Boolean(listed);
   }
 
   private async readable(id: string): Promise<Row> {
