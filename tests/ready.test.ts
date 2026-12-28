@@ -1,0 +1,101 @@
+import { Database } from "bun:sqlite";
+import { describe, expect, test } from "bun:test";
+import { quizProblems } from "../src/shared/check";
+import { type Ready, collection, compose } from "../scripts/ready/compose";
+import { sql } from "../scripts/ready/load";
+import { lookAlikes } from "../scripts/ready/same";
+
+const all = await collection();
+const made = compose(all);
+const translated = all.filter((q) => q.en);
+
+describe("the questions of Resurse Creștine", () => {
+  test("each is there once: what looks like a copy was read, and is another question", async () => {
+    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
+    const asked = all.flatMap((q) => q.from);
+    expect(new Set(asked).size).toBe(asked.length);
+    const read = new Set((await Bun.file("content/resurse-crestine/different.txt").text()).trim().split("\n"));
+    expect(lookAlikes(translated).filter((pair) => !read.has(pair))).toEqual([]);
+  });
+
+  test("a copy with other small words, letters or order is found", () => {
+    const q = translated.find((x) => x.right.length === 1 && x.ro.q.split(" ").length > 6)!;
+    const copy: Ready = { ...q, id: "rc-copy", ro: { ...q.ro, q: `Care ${q.ro.q.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()}` } };
+    expect(lookAlikes([...translated, copy])).toContain([q.id, "rc-copy"].sort().join(" "));
+    const other: Ready = { ...copy, ro: { ...copy.ro, o: copy.ro.o.map((o) => `${o} altul`) } };
+    expect(lookAlikes([...translated, other]).join()).not.toContain("rc-copy");
+  });
+
+  test("their options and right ones are whole in both languages", () => {
+    for (const q of translated) {
+      expect(q.en!.o.length).toBe(q.ro.o.length);
+      expect([...q.ro.o, ...q.en!.o, q.ro.q, q.en!.q].every((s) => s.trim())).toBe(true);
+      expect(q.right.every((k) => k < q.ro.o.length)).toBe(true);
+    }
+  });
+});
+
+describe("the quizzes made from them", () => {
+  test("every question in both languages is in one, never twice in the same, and none in one language only", () => {
+    const used = new Set(made.flatMap((m) => m.questions));
+    expect(translated.filter((q) => !used.has(q.id)).map((q) => q.id)).toEqual([]);
+    expect(used.size).toBe(translated.length);
+    for (const m of made) expect(new Set(m.questions).size).toBe(m.questions.length);
+  });
+
+  test("each can be played, is of a good length, and names its source and licence", () => {
+    expect(new Set(made.map((m) => m.id)).size).toBe(made.length);
+    expect(new Set(made.map((m) => m.quiz.title.ro)).size).toBe(made.length);
+    for (const { id, quiz } of made) {
+      expect([id, quizProblems(quiz)]).toEqual([id, []]);
+      expect([id, quiz.slides.length >= 5 && quiz.slides.length <= 24]).toEqual([id, true]);
+      expect(quiz.source).toMatchObject({ url: expect.stringContaining("resursecrestine.ro"), license: { name: "CC BY-NC-SA 3.0" } });
+      expect(quiz.keywords!.length).toBeGreaterThan(0);
+      for (const words of [quiz.title, quiz.description, ...quiz.keywords!]) expect([id, Boolean(words.ro && words.en)]).toEqual([id, true]);
+    }
+  });
+
+  test("no two have more than half of their questions in common", () => {
+    const close: string[] = [];
+    const sets = made.map((m) => new Set(m.questions));
+    const where = new Map<string, number[]>();
+    made.forEach((m, i) => { for (const q of m.questions) (where.get(q) ?? where.set(q, []).get(q)!).push(i); });
+    made.forEach((m, i) => {
+      const shared = new Map<number, number>();
+      for (const q of m.questions) for (const j of where.get(q)!) if (j < i) shared.set(j, (shared.get(j) ?? 0) + 1);
+      for (const [j, n] of shared) if (n > Math.min(sets[i]!.size, sets[j]!.size) / 2) close.push(`${m.id} ~ ${made[j]!.id}: ${n}`);
+    });
+    expect(close).toEqual([]);
+  });
+
+  test("a question is the same one in every quiz that has it, and its right answer is theirs", () => {
+    const seen = new Map<string, string>();
+    const theirs = new Map(all.map((q) => [q.id, q]));
+    for (const { quiz } of made) for (const s of quiz.slides) {
+      if (s.type !== "question") throw new Error("only questions");
+      const whole = JSON.stringify(s);
+      expect(seen.get(s.id!) ?? whole).toBe(whole);
+      seen.set(s.id!, whole);
+      const q = theirs.get(s.id!)!;
+      const right = s.options.filter((o) => o.correct).map((o) => o.text.ro);
+      if (q.right.length && q.right.length < q.ro.o.length) expect(right).toEqual(q.right.map((k) => q.ro.o[k]!));
+      else expect(right).toEqual([q.right.length ? "Toate trei" : "Niciunul dintre acestea"]);
+    }
+  });
+});
+
+test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
+  const db = new Database(":memory:");
+  db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
+  for (const file of ["0002_quizzes", "0004_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  const [first, second, third] = made;
+  const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
+  db.run(sql([first!, second!], 1));
+  db.run(sql([first!, second!], 2));
+  expect(rows()).toEqual([{ id: first!.id, version: 1, updated_at: 1 }, { id: second!.id, version: 1, updated_at: 1 }]);
+  db.query("UPDATE quiz SET data = json_set(data, '$.title.ro', 'Al meu'), version = 2 WHERE id = ?").run(first!.id);
+  db.run(sql([{ ...first!, quiz: { ...first!.quiz, title: { ro: "Altul", en: "Other" } } }, third!], 3));
+  expect(rows()).toEqual([{ id: first!.id, version: 2, updated_at: 1 }, { id: third!.id, version: 1, updated_at: 3 }]);
+  expect(db.query("SELECT data ->> '$.title.ro' AS title FROM quiz WHERE id = ?").get(first!.id)).toEqual({ title: "Al meu" });
+  expect(db.query("SELECT count(*) AS n FROM quiz_search").get()).toEqual({ n: 2 });
+});

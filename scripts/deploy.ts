@@ -52,5 +52,7 @@ for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (process.env[
 
 if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
 await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);
+console.log("\n→ The ready quizzes");
+if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--remote"], { stdio: ["ignore", "inherit", "inherit"] }).exited) throw new Error("The ready quizzes: failed");
 await must("Going online", ["deploy", ...claim]);
 if (!online) console.log(`\nIt is at https://${domain}. Make your account there, then: bun run owner you@example.com`);

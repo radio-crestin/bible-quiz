@@ -42,16 +42,17 @@
   "slides": [
     {
       "type": "question",
+      "id": "easy-start-11",
       "text": {
-        "ro": "Care dintre cei doisprezece ucenici L-a vândut pe Isus?",
-        "en": "Which of the twelve disciples betrayed Jesus?"
+        "ro": "Care dintre ucenici L-a trădat pe Isus?",
+        "en": "Which disciple betrayed Jesus?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "Simon Zelotul",
-            "en": "Simon the Zealot"
+            "ro": "Iacov, fiul lui Zebedei",
+            "en": "James son of Zebedee"
           },
           "correct": false
         },
@@ -64,15 +65,15 @@
         },
         {
           "text": {
-            "ro": "Iacov, fiul lui Alfeu",
-            "en": "James son of Alphaeus"
+            "ro": "Simon Zelotul",
+            "en": "Simon the Zealot"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "Matei vameșul",
-            "en": "Matthew the tax collector"
+            "ro": "Ioan, fiul lui Zebedei",
+            "en": "John son of Zebedee"
           },
           "correct": false
         }
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "easter-2",
       "text": {
         "ro": "Ce I-au pus soldații pe cap lui Isus când și-au bătut joc de El?",
         "en": "What did the soldiers put on Jesus’ head when they mocked him?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "easter-3",
       "text": {
         "ro": "Prin ce gest L-a trădat Iuda pe Isus?",
         "en": "What gesture did Judas use to betray Jesus?"
@@ -174,6 +177,7 @@
     },
     {
       "type": "question",
+      "id": "easter-4",
       "text": {
         "ro": "Cine s-a lepădat de Isus de trei ori?",
         "en": "Who denied knowing Jesus three times?"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "easter-5",
       "text": {
         "ro": "Potrivit lui Matei, cine a prăvălit piatra de la intrarea în mormântul lui Isus?",
         "en": "According to Matthew, who rolled the stone away from Jesus’ tomb?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "easter-6",
       "text": {
         "ro": "Câți arginți i-au oferit preoții cei mai de seamă lui Iuda ca să-L vândă pe Isus?",
         "en": "How many pieces of silver did the chief priests offer Judas to betray Jesus?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "easter-7",
       "text": {
         "ro": "Ce s-a întâmplat cu Isus la 40 de zile după înviere?",
         "en": "What happened to Jesus forty days after his resurrection?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "easter-8",
       "text": {
         "ro": "Cum se numea locul unde S-a rugat Isus înainte de a fi prins?",
         "en": "What was the name of the place where Jesus prayed before his arrest?"
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "easter-9",
       "text": {
         "ro": "Pe cine a cerut mulțimea să elibereze Pilat?",
         "en": "Whom did the crowd ask Pilate to release?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "easter-10",
       "text": {
         "ro": "Potrivit lui Matei, ce animale a cerut Isus înainte de intrarea în Ierusalim?",
         "en": "According to Matthew, which animals did Jesus send for before entering Jerusalem?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "easter-11",
       "text": {
         "ro": "Pe cine au silit soldații să ducă crucea lui Isus?",
         "en": "Whom did the soldiers force to carry Jesus’ cross?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "easter-12",
       "text": {
         "ro": "Cine a crezut Maria Magdalena că este Isus când L-a văzut lângă mormânt?",
         "en": "Who did Mary Magdalene think Jesus was when she saw him near the tomb?"

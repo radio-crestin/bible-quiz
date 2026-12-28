@@ -34,6 +34,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "books-1",
       "text": {
         "ro": "Care este ultima carte din Noul Testament?",
         "en": "What is the last book of the New Testament?"
@@ -78,6 +79,7 @@
     },
     {
       "type": "question",
+      "id": "books-2",
       "text": {
         "ro": "Ce Evanghelie începe cu genealogia lui Isus Hristos, fiul lui David, fiul lui Avraam?",
         "en": "Which Gospel opens with the genealogy of Jesus Christ, son of David, son of Abraham?"
@@ -122,6 +124,7 @@
     },
     {
       "type": "question",
+      "id": "books-3",
       "text": {
         "ro": "În ce carte citim despre chipul uriaș din visul lui Nebucadnețar?",
         "en": "Which book tells of the huge statue in Nebuchadnezzar’s dream?"
@@ -166,6 +169,7 @@
     },
     {
       "type": "question",
+      "id": "books-4",
       "text": {
         "ro": "Ce carte urmează imediat după Iov în Vechiul Testament?",
         "en": "Which Old Testament book comes right after Job?"
@@ -210,6 +214,7 @@
     },
     {
       "type": "question",
+      "id": "books-5",
       "text": {
         "ro": "În ce carte apare Haman, fiul lui Hamedata?",
         "en": "In which book do we meet Haman son of Hammedatha?"
@@ -254,6 +259,7 @@
     },
     {
       "type": "question",
+      "id": "books-6",
       "text": {
         "ro": "În ce carte găsim întâmplarea cu Balaam și măgărița lui?",
         "en": "Which book tells the story of Balaam and his donkey?"
@@ -298,6 +304,7 @@
     },
     {
       "type": "question",
+      "id": "books-7",
       "text": {
         "ro": "În ce carte profetică apare vedenia cu valea plină de oase uscate?",
         "en": "Which prophetic book contains the vision of the valley of dry bones?"
@@ -342,23 +349,17 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-7",
       "text": {
-        "ro": "Din cartea cărui proroc citea etiopianul când s-a apropiat Filip de el?",
-        "en": "Which prophet’s book was the Ethiopian reading when Philip approached him?"
+        "ro": "Din cartea cărui proroc citea famenul etiopian când s-a apropiat Filip de el?",
+        "en": "Which prophet was the Ethiopian eunuch reading when Philip approached him?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "Ieremia",
-            "en": "Jeremiah"
-          },
-          "correct": false
-        },
-        {
-          "text": {
-            "ro": "Amos",
-            "en": "Amos"
+            "ro": "Ezechiel",
+            "en": "Ezekiel"
           },
           "correct": false
         },
@@ -371,8 +372,15 @@
         },
         {
           "text": {
-            "ro": "Mica",
-            "en": "Micah"
+            "ro": "Daniel",
+            "en": "Daniel"
+          },
+          "correct": false
+        },
+        {
+          "text": {
+            "ro": "Ieremia",
+            "en": "Jeremiah"
           },
           "correct": false
         }
@@ -386,6 +394,7 @@
     },
     {
       "type": "question",
+      "id": "books-9",
       "text": {
         "ro": "Cine își adresează epistola celor douăsprezece seminții împrăștiate în lume?",
         "en": "Who addresses his letter to the twelve tribes scattered around the world?"
@@ -430,6 +439,7 @@
     },
     {
       "type": "question",
+      "id": "books-10",
       "text": {
         "ro": "Ce carte urmează imediat după Iona?",
         "en": "Which book comes right after Jonah?"
@@ -474,6 +484,7 @@
     },
     {
       "type": "question",
+      "id": "books-11",
       "text": {
         "ro": "În ce carte citim că muștele moarte strică untdelemnul negustorului de unsori?",
         "en": "Which book says that dead flies spoil a perfumer’s oil?"
@@ -518,6 +529,7 @@
     },
     {
       "type": "question",
+      "id": "books-12",
       "text": {
         "ro": "Ce carte se află imediat înainte de Filimon în Noul Testament?",
         "en": "Which New Testament book comes immediately before Philemon?"

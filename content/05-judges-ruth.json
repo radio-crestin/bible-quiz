@@ -46,6 +46,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "judges-ruth-1",
       "text": {
         "ro": "Cine a preluat conducerea poporului Israel după Moise?",
         "en": "Who took over from Moses as leader of Israel?"
@@ -90,6 +91,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-2",
       "text": {
         "ro": "Ce s-a întâmplat la Ierihon când preoții au sunat din trâmbițe și poporul a strigat?",
         "en": "What happened at Jericho when the priests blew the trumpets and the people shouted?"
@@ -134,6 +136,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-3",
       "text": {
         "ro": "Ce animal a ucis Samson în drum spre Timna?",
         "en": "What animal did Samson kill on the way to Timnah?"
@@ -178,6 +181,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-4",
       "text": {
         "ro": "Cine i-a spus lui Naomi că va avea același Dumnezeu ca ea?",
         "en": "Who said to Naomi, “Your God will be my God”?"
@@ -222,6 +226,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-5",
       "text": {
         "ro": "Când Domnul l-a chemat pe Samuel în copilărie, cine a crezut Samuel că îl strigă?",
         "en": "When the Lord called young Samuel, who did he think was calling him?"
@@ -266,6 +271,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-6",
       "text": {
         "ro": "Cine a ascuns cele două iscoade la Ierihon?",
         "en": "Who hid the two spies in Jericho?"
@@ -310,6 +316,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-7",
       "text": {
         "ro": "Cine a fost al doilea soț al lui Rut?",
         "en": "Who was Ruth’s second husband?"
@@ -354,6 +361,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-8",
       "text": {
         "ro": "Ce a pus Ghedeon pe pământ când a cerut un semn de la Dumnezeu?",
         "en": "What did Gideon put on the ground when he asked God for a sign?"
@@ -398,6 +406,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-9",
       "text": {
         "ro": "Cine s-a numit pe sine „o mamă în Israel” în cântarea ei?",
         "en": "Who described herself as “a mother in Israel” in her song?"
@@ -442,6 +451,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-10",
       "text": {
         "ro": "Cum se numea fiul lui Rut?",
         "en": "What was the name of Ruth’s son?"
@@ -486,6 +496,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-11",
       "text": {
         "ro": "Cum le-a cerut Naomi oamenilor din Betleem să o numească?",
         "en": "What did Naomi ask the people of Bethlehem to call her?"
@@ -530,6 +541,7 @@
     },
     {
       "type": "question",
+      "id": "judges-ruth-12",
       "text": {
         "ro": "Sub ce a ascuns Rahav iscoadele pe acoperiș?",
         "en": "What did Rahab hide the spies under on the roof?"

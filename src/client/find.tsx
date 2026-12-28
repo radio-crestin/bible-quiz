@@ -72,7 +72,9 @@ export function Find({ children }: { children: (some: QuizCard[]) => ComponentCh
       {visible.length ? children(visible) : (
         <div class="card nothing">
           <h3>{t.noneFound}</h3><p>{t.noneFoundHint}</p>
-          <button type="button" class="btn quiet" onClick={() => (setTyped(""), choose(null))}>{t.showAll}</button>
+          {looking && theme
+            ? <button type="button" class="btn quiet" onClick={() => choose(null)}>{t.searchAll}</button>
+            : <button type="button" class="btn quiet" onClick={() => (setTyped(""), choose(null))}>{t.showAll}</button>}
         </div>
       )}
       {total > visible.length && <p class="more"><button type="button" class="btn quiet" onClick={() => void more()}><Icon name="down" />{t.more} ({num(total - visible.length)})</button></p>}

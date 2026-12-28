@@ -41,6 +41,7 @@ const WORDS = {
   closest: ["Cele mai apropiate 100. Mai scrie un cuvânt ca să alegi mai ușor.", "The closest 100. Add a word to narrow them down."],
   noneFound: ["Nu am găsit nimic", "Nothing found"],
   noneFoundHint: ["Încearcă un singur cuvânt: o carte a Bibliei, un om sau o întâmplare, de exemplu Geneza, David sau Potopul.", "Try a single word: a book of the Bible, a person or an event, such as Genesis, David or the Flood."],
+  searchAll: ["Caută în toate temele", "Search all the themes"],
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Mai multe", "More"],
   credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],

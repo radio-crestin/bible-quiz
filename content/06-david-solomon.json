@@ -42,37 +42,38 @@
   "slides": [
     {
       "type": "question",
+      "id": "easy-start-5",
       "text": {
-        "ro": "Cu ce l-a lovit David pe Goliat în frunte?",
-        "en": "What did David use to strike Goliath in the forehead?"
+        "ro": "Cu ce l-a doborât David pe Goliat?",
+        "en": "What did David use to knock Goliath down?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "O suliță de fier",
-            "en": "An iron spear"
+            "ro": "O sabie și un scut",
+            "en": "A sword and a shield"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "O sabie de bronz",
-            "en": "A bronze sword"
+            "ro": "O suliță și un scut",
+            "en": "A spear and a shield"
           },
           "correct": false
         },
         {
           "text": {
-            "ro": "O piatră din praștie",
-            "en": "A stone from a sling"
+            "ro": "O praștie și o piatră",
+            "en": "A sling and a stone"
           },
           "correct": true
         },
         {
           "text": {
-            "ro": "O săgeată din arc",
-            "en": "An arrow from a bow"
+            "ro": "Un arc și o săgeată",
+            "en": "A bow and an arrow"
           },
           "correct": false
         }
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-2",
       "text": {
         "ro": "Ce meserie avea David în Betleem înainte să ajungă împărat?",
         "en": "What was David’s occupation in Bethlehem before he became king?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-3",
       "text": {
         "ro": "Cine a fost tatăl lui Solomon?",
         "en": "Who was Solomon’s father?"
@@ -174,6 +177,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-4",
       "text": {
         "ro": "Care psalm începe cu „Domnul este Păstorul meu”?",
         "en": "Which psalm begins with “The Lord is my shepherd”?"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-5",
       "text": {
         "ro": "Ce clădire vestită a terminat Solomon de construit în 1 Împărați 7:51?",
         "en": "Which famous building did Solomon finish in 1 Kings 7:51?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-6",
       "text": {
         "ro": "Pe cine a uns Samuel ca primul împărat al lui Israel?",
         "en": "Whom did Samuel anoint as Israel’s first king?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-7",
       "text": {
         "ro": "Ce proroc l-a uns pe David ca împărat?",
         "en": "Which prophet anointed David as king?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-8",
       "text": {
         "ro": "Cine a fost prietenul apropiat al lui David care l-a iubit ca pe sine însuși?",
         "en": "Which close friend of David loved him as much as he loved himself?"
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-9",
       "text": {
         "ro": "În Proverbe, de la ce vietate este îndemnat leneșul să învețe?",
         "en": "In Proverbs, which creature is the lazy person told to learn from?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-10",
       "text": {
         "ro": "Câți ani a domnit David în total?",
         "en": "How many years did David reign in all?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-11",
       "text": {
         "ro": "Ce animale erau sculptate de o parte și de alta a tronului lui Solomon?",
         "en": "Which animals flanked Solomon’s throne?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "david-solomon-12",
       "text": {
         "ro": "Care dintre fiii lui Solomon a urcat pe tron după el?",
         "en": "Which son of Solomon succeeded him as king?"

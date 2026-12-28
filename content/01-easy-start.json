@@ -38,6 +38,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "easy-start-1",
       "text": {
         "ro": "De ce primejdie l-a scăpat corabia pe Noe?",
         "en": "What disaster did the ark save Noah from?"
@@ -82,6 +83,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-2",
       "text": {
         "ro": "În ce oraș S-a născut Isus?",
         "en": "In which town was Jesus born?"
@@ -126,6 +128,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-3",
       "text": {
         "ro": "Câte zile a stat Iona în burta peștelui?",
         "en": "How many days did Jonah spend inside the great fish?"
@@ -170,6 +173,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-4",
       "text": {
         "ro": "Unde a fost aruncat Daniel după ce s-a rugat la fereastra deschisă?",
         "en": "Where was Daniel thrown after he prayed by his open window?"
@@ -214,6 +218,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-5",
       "text": {
         "ro": "Cu ce l-a doborât David pe Goliat?",
         "en": "What did David use to knock Goliath down?"
@@ -258,6 +263,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-6",
       "text": {
         "ro": "Cu ce i-a hrănit Isus pe cei cinci mii de oameni?",
         "en": "What did Jesus feed the five thousand?"
@@ -302,6 +308,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-7",
       "text": {
         "ro": "Unde se afla Zacheu când l-a văzut Isus?",
         "en": "Where was Zacchaeus when Jesus saw him?"
@@ -346,6 +353,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-8",
       "text": {
         "ro": "În ce a prefăcut Isus apa la nunta din Cana?",
         "en": "What did Jesus turn water into at the wedding in Cana?"
@@ -390,6 +398,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-9",
       "text": {
         "ro": "Care ucenic a mers pe apă spre Isus?",
         "en": "Which disciple walked on water toward Jesus?"
@@ -434,6 +443,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-10",
       "text": {
         "ro": "Ce meserie aveau Petru și Andrei?",
         "en": "What did Peter and Andrew do for a living?"
@@ -478,6 +488,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-11",
       "text": {
         "ro": "Care dintre ucenici L-a trădat pe Isus?",
         "en": "Which disciple betrayed Jesus?"
@@ -522,6 +533,7 @@
     },
     {
       "type": "question",
+      "id": "easy-start-12",
       "text": {
         "ro": "În ce râu a fost botezat Isus?",
         "en": "In which river was Jesus baptized?"

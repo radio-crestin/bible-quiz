@@ -42,6 +42,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "beginnings-1",
       "text": {
         "ro": "Cum se numea grădina în care au trăit Adam și Eva?",
         "en": "What was the name of the garden where Adam and Eve lived?"
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-2",
       "text": {
         "ro": "Ce animal a amăgit-o pe Eva să mănânce din fructul oprit?",
         "en": "Which animal tricked Eve into eating the forbidden fruit?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-3",
       "text": {
         "ro": "Ce a făcut Dumnezeu în ziua a șaptea după ce a terminat creația?",
         "en": "What did God do on the seventh day after finishing creation?"
@@ -174,6 +177,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-4",
       "text": {
         "ro": "Cine a închis corabia după ce au intrat Noe și animalele?",
         "en": "Who shut the ark after Noah and the animals went in?"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-5",
       "text": {
         "ro": "Cine I-a spus lui Dumnezeu că nu știe unde este fratele său Abel?",
         "en": "Who told God he didn’t know where his brother Abel was?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-6",
       "text": {
         "ro": "Din ce l-a făcut Dumnezeu pe primul om?",
         "en": "What did God form the first man from?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-7",
       "text": {
         "ro": "Câte zile și câte nopți a plouat la potop?",
         "en": "How many days and nights did it rain during the flood?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-8",
       "text": {
         "ro": "În ce cetate construiau oamenii un turn când Dumnezeu le-a încurcat limbile?",
         "en": "In what city were people building a tower when God confused their language?"
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-9",
       "text": {
         "ro": "Ce a construit Noe după ce a ieșit din corabie?",
         "en": "What did Noah build after leaving the ark?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-10",
       "text": {
         "ro": "Ce a adus porumbelul în cioc când s-a întors la Noe?",
         "en": "What did the dove bring back to Noah in its beak?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-11",
       "text": {
         "ro": "Din ce pom erau frunzele pe care le-au cusut Adam și Eva ca să se acopere?",
         "en": "Which tree’s leaves did Adam and Eve sew together to cover themselves?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "beginnings-12",
       "text": {
         "ro": "Pe ce munți s-a oprit corabia lui Noe?",
         "en": "On which mountains did Noah’s ark come to rest?"

@@ -42,23 +42,17 @@
   "slides": [
     {
       "type": "question",
+      "id": "easy-start-2",
       "text": {
-        "ro": "În ce cetate S-a născut Isus?",
+        "ro": "În ce oraș S-a născut Isus?",
         "en": "In which town was Jesus born?"
       },
       "showText": true,
       "options": [
         {
           "text": {
-            "ro": "Betleem",
-            "en": "Bethlehem"
-          },
-          "correct": true
-        },
-        {
-          "text": {
-            "ro": "Nazaret",
-            "en": "Nazareth"
+            "ro": "Cana",
+            "en": "Cana"
           },
           "correct": false
         },
@@ -71,10 +65,17 @@
         },
         {
           "text": {
-            "ro": "Capernaum",
-            "en": "Capernaum"
+            "ro": "Nazaret",
+            "en": "Nazareth"
           },
           "correct": false
+        },
+        {
+          "text": {
+            "ro": "Betleem",
+            "en": "Bethlehem"
+          },
+          "correct": true
         }
       ],
       "seconds": 20,
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-2",
       "text": {
         "ro": "Unde L-a culcat Maria pe Isus după ce L-a născut?",
         "en": "Where did Mary lay Jesus after he was born?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-3",
       "text": {
         "ro": "Cine a venit în grabă să vadă Pruncul din iesle?",
         "en": "Who hurried to see the baby in the manger?"
@@ -174,9 +177,10 @@
     },
     {
       "type": "question",
+      "id": "easy-start-12",
       "text": {
-        "ro": "În ce râu L-a botezat Ioan pe Isus?",
-        "en": "In which river did John baptize Jesus?"
+        "ro": "În ce râu a fost botezat Isus?",
+        "en": "In which river was Jesus baptized?"
       },
       "showText": true,
       "options": [
@@ -184,13 +188,6 @@
           "text": {
             "ro": "Tigru",
             "en": "Tigris"
-          },
-          "correct": false
-        },
-        {
-          "text": {
-            "ro": "Eufrat",
-            "en": "Euphrates"
           },
           "correct": false
         },
@@ -207,10 +204,17 @@
             "en": "Nile"
           },
           "correct": false
+        },
+        {
+          "text": {
+            "ro": "Eufrat",
+            "en": "Euphrates"
+          },
+          "correct": false
         }
       ],
       "seconds": 20,
-      "points": "normal",
+      "points": "double",
       "reference": {
         "ro": "Marcu 1:9",
         "en": "Mark 1:9"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-5",
       "text": {
         "ro": "În ce țară au fugit Iosif și Maria cu Isus ca să-L ocrotească?",
         "en": "To which country did Joseph and Mary flee with Jesus to protect him?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-6",
       "text": {
         "ro": "Ce înfățișare a luat Duhul Sfânt la botezul lui Isus?",
         "en": "What form did the Holy Spirit take at the baptism of Jesus?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-7",
       "text": {
         "ro": "Unde L-au găsit părinții pe Isus când a rămas în Ierusalim la 12 ani?",
         "en": "Where did his parents find Jesus when he stayed behind in Jerusalem at age 12?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-8",
       "text": {
         "ro": "Ce nume i-a spus îngerul lui Zaharia să-i dea fiului său?",
         "en": "What did the angel tell Zechariah to name his son?"
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-9",
       "text": {
         "ro": "Cine era împărat în Iudeea când S-a născut Isus?",
         "en": "Who was king of Judea when Jesus was born?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-10",
       "text": {
         "ro": "Ce a pățit Zaharia pentru că nu a crezut cuvintele îngerului?",
         "en": "What happened to Zechariah because he did not believe the angel?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-11",
       "text": {
         "ro": "În ce lună de sarcină era Elisabeta când a venit îngerul la Maria?",
         "en": "How far along was Elizabeth in her pregnancy when the angel came to Mary?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "christmas-12",
       "text": {
         "ro": "Îngerul i-a spus Mariei că Isus va împărăți în veci peste casa cui?",
         "en": "The angel told Mary that Jesus would reign forever over whose house?"

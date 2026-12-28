@@ -46,6 +46,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "prophets-1",
       "text": {
         "ro": "În ce cetate l-a trimis Dumnezeu pe Iona să vestească mesajul Său?",
         "en": "To which city did God send Jonah with his message?"
@@ -90,6 +91,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-2",
       "text": {
         "ro": "Cum l-a ocrotit Dumnezeu pe Daniel în groapa cu lei?",
         "en": "How did God protect Daniel in the lions’ den?"
@@ -134,6 +136,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-3",
       "text": {
         "ro": "Ce păsări i-au adus pâine și carne lui Ilie în timpul secetei?",
         "en": "Which birds brought Elijah bread and meat during the drought?"
@@ -178,6 +181,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-4",
       "text": {
         "ro": "Pe cine a ales împăratul Ahașveroș ca împărăteasă în locul lui Vasti?",
         "en": "Whom did King Ahasuerus choose as queen in place of Vashti?"
@@ -222,6 +226,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-5",
       "text": {
         "ro": "În ce râu i-a spus Elisei lui Naaman să se scalde pentru a se vindeca de lepră?",
         "en": "In which river did Elisha tell Naaman to wash to be healed of leprosy?"
@@ -266,6 +271,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-6",
       "text": {
         "ro": "Spre ce loc a încercat Iona să fugă cu corabia în loc să meargă la Ninive?",
         "en": "Where did Jonah try to sail instead of going to Nineveh?"
@@ -310,6 +316,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-7",
       "text": {
         "ro": "Ce obiect a făcut Elisei să plutească pe apă?",
         "en": "What object did Elisha make float on the water?"
@@ -354,6 +361,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-8",
       "text": {
         "ro": "Ce slujbă avea Neemia la curtea împăratului Artaxerxe?",
         "en": "What position did Nehemiah hold at the court of King Artaxerxes?"
@@ -398,6 +406,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-9",
       "text": {
         "ro": "Ce sărbătoare amintește de salvarea evreilor în vremea împărătesei Estera?",
         "en": "Which festival celebrates the rescue of the Jews in Queen Esther’s time?"
@@ -442,6 +451,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-10",
       "text": {
         "ro": "Ce proroc a umblat gol și desculț timp de trei ani la porunca Domnului?",
         "en": "Which prophet walked naked and barefoot for three years at the Lord’s command?"
@@ -486,6 +496,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-11",
       "text": {
         "ro": "Ce nume a primit Daniel în timpul robiei din Babilon?",
         "en": "What name was Daniel given in exile in Babylon?"
@@ -530,6 +541,7 @@
     },
     {
       "type": "question",
+      "id": "prophets-12",
       "text": {
         "ro": "Câți sicli de argint i-a plătit Ieremia lui Hanameel pentru ogorul din Anatot?",
         "en": "How many shekels of silver did Jeremiah pay Hanamel for the field in Anathoth?"

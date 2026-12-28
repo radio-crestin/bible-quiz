@@ -38,6 +38,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "acts-paul-1",
       "text": {
         "ro": "De ce cetate se apropia Saul când l-a învăluit o lumină din cer?",
         "en": "Which city was Saul approaching when a light from heaven flashed around him?"
@@ -82,6 +83,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-2",
       "text": {
         "ro": "De ce sărbătoare au fost umpluți ucenicii cu Duhul Sfânt în Ierusalim?",
         "en": "On which feast day were the disciples filled with the Holy Spirit in Jerusalem?"
@@ -126,6 +128,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-3",
       "text": {
         "ro": "Ce a făcut să se deschidă ușile temniței în care se aflau Pavel și Sila?",
         "en": "What caused the doors of the prison holding Paul and Silas to open?"
@@ -170,6 +173,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-4",
       "text": {
         "ro": "La picioarele cui și-au pus martorii hainele când Ștefan a fost ucis cu pietre?",
         "en": "At whose feet did the witnesses lay their coats when Stephen was stoned?"
@@ -214,6 +218,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-5",
       "text": {
         "ro": "Cine a fost ales prin tragere la sorți să ia locul lui Iuda între apostoli?",
         "en": "Who was chosen by lot to take Judas’ place among the apostles?"
@@ -258,6 +263,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-6",
       "text": {
         "ro": "Cu ce meserie își câștiga Pavel traiul în Corint?",
         "en": "What trade did Paul practice in Corinth?"
@@ -302,6 +308,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-7",
       "text": {
         "ro": "Din cartea cărui proroc citea famenul etiopian când s-a apropiat Filip de el?",
         "en": "Which prophet was the Ethiopian eunuch reading when Philip approached him?"
@@ -346,6 +353,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-8",
       "text": {
         "ro": "Pe ce insulă se afla Ioan când a primit vedenia din Apocalipsa?",
         "en": "On which island was John when he received the vision recorded in Revelation?"
@@ -390,6 +398,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-9",
       "text": {
         "ro": "Din ce cetate era apostolul Pavel?",
         "en": "Which city was Paul from?"
@@ -434,6 +443,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-10",
       "text": {
         "ro": "Cum se numea poarta Templului unde Petru și Ioan l-au întâlnit pe ologul din naștere?",
         "en": "At which temple gate did Peter and John meet the man who had been lame from birth?"
@@ -478,6 +488,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-11",
       "text": {
         "ro": "În Epistola către romani, din ce seminție spune Pavel că face parte?",
         "en": "In his letter to the Romans, which tribe does Paul say he belongs to?"
@@ -522,6 +533,7 @@
     },
     {
       "type": "question",
+      "id": "acts-paul-12",
       "text": {
         "ro": "Unde erau scrise numele celor 12 seminții ale lui Israel în Noul Ierusalim?",
         "en": "Where were the names of Israel’s twelve tribes written in the New Jerusalem?"

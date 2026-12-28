@@ -14,8 +14,15 @@ for (const file of files) {
   const problems = quizProblems(quiz);
   if (problems.length) throw new Error(`${file}: ${JSON.stringify(problems)}`);
   const id = file.replace(/^\d+-|\.json$/g, "");
-  // Only what is new is added: the questions there may have been edited, and have ids of their own.
-  rows.push(`UPDATE quiz SET data = json_set(data, '$.theme', ${quote(quiz.theme!)}, '$.keywords', json(${quote(JSON.stringify(quiz.keywords))})) WHERE id = ${quote(id)} AND owner_id IS NULL;`);
+  // Added to what is there: an id only where there is none, and the questions there may have been edited.
+  const ids = quiz.slides.map((slide, i) => (slide.type === "question" ? `, '$.slides[${i}].id', ${quote(slide.id!)}` : "")).join("");
+  const whole = quote(id);
+  rows.push(`UPDATE quiz SET data = json_set(json_insert(data${ids}), '$.theme', ${quote(quiz.theme!)}, '$.keywords', json(${quote(JSON.stringify(quiz.keywords))})) WHERE id = ${whole} AND owner_id IS NULL;`);
+  // Asked in another of these quizzes too, in other words: now it is one question, the other quiz's.
+  quiz.slides.forEach((slide, i) => {
+    if (slide.type === "question" && slide.id !== `${id}-${i + 1}`)
+      rows.push(`UPDATE quiz SET data = json_set(data, '$.slides[${i}]', json(${quote(JSON.stringify(slide))})) WHERE id = ${whole} AND owner_id IS NULL AND version = 1;`);
+  });
 }
 await Bun.write("migrations/0005_ready_quizzes.sql", `-- Made by scripts/seed.ts from content/\n${rows.join("\n")}\n`);
-console.log(`${rows.length} quizzes`);
+console.log(`${files.length} quizzes`);

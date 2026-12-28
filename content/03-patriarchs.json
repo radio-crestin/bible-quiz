@@ -42,6 +42,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "patriarchs-1",
       "text": {
         "ro": "Cum se numea fiul lui Avraam și al Sarei?",
         "en": "What was the name of Abraham and Sarah’s son?"
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-2",
       "text": {
         "ro": "Pe care dintre fiii săi îl iubea Iacov cel mai mult?",
         "en": "Which of his sons did Jacob love most?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-3",
       "text": {
         "ro": "Câți fii a avut Iacov?",
         "en": "How many sons did Jacob have?"
@@ -174,6 +177,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-4",
       "text": {
         "ro": "Ce animale ieșeau din râu în visul lui Faraon, șapte grase și șapte slabe?",
         "en": "What animals came out of the river in Pharaoh’s dream, seven fat and seven thin?"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-5",
       "text": {
         "ro": "La ce se pricepea Esau când a crescut?",
         "en": "What did Esau become skilled at as he grew up?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-6",
       "text": {
         "ro": "Ce trebuiau să cumpere frații lui Iosif la prima lor călătorie în Egipt?",
         "en": "What did Jacob first send Joseph’s brothers to buy in Egypt?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-7",
       "text": {
         "ro": "Cum se numea mama lui Iacov?",
         "en": "Who was Jacob’s mother?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-8",
       "text": {
         "ro": "Câți ani avea Avraam când s-a născut Isaac?",
         "en": "How old was Abraham when Isaac was born?"
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-9",
       "text": {
         "ro": "Pe care fiu l-a ținut Iacov acasă când i-a trimis pe ceilalți după grâu în Egipt?",
         "en": "Which son did Jacob keep at home when he sent the others to Egypt for grain?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-10",
       "text": {
         "ro": "Cum îl chema pe fiul lui Agar?",
         "en": "What was the name of Hagar’s son?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-11",
       "text": {
         "ro": "Ce i-a dat Avraam lui Isaac să ducă pentru arderea de tot?",
         "en": "What did Abraham give Isaac to carry for the burnt offering?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "patriarchs-12",
       "text": {
         "ro": "Ce a spus Iosif că sunt frații lui când au venit prima dată în Egipt?",
         "en": "What did Joseph accuse his brothers of being on their first visit to Egypt?"

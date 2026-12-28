@@ -42,6 +42,7 @@
   "slides": [
     {
       "type": "question",
+      "id": "exodus-1",
       "text": {
         "ro": "Din ce țară i-a scos Moise pe israeliți din robie?",
         "en": "In which country did Moses help the Israelites escape slavery?"
@@ -86,6 +87,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-2",
       "text": {
         "ro": "Cum se numea fratele lui Moise?",
         "en": "What was the name of Moses’ brother?"
@@ -130,6 +132,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-3",
       "text": {
         "ro": "De unde i s-a arătat îngerul Domnului lui Moise pe când acesta păștea turma?",
         "en": "Where did the angel of the Lord appear to Moses as he tended the flock?"
@@ -174,6 +177,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-4",
       "text": {
         "ro": "Câte urgii a trimis Dumnezeu asupra Egiptului?",
         "en": "How many plagues did God send on Egypt?"
@@ -218,6 +222,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-5",
       "text": {
         "ro": "Ce formă avea idolul de aur făcut de israeliți?",
         "en": "What animal did the Israelites make out of gold to worship?"
@@ -262,6 +267,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-6",
       "text": {
         "ro": "De pe ce munte a coborât Moise cu tablele celor Zece Porunci?",
         "en": "Which mountain did Moses come down from with the tablets of the Ten Commandments?"
@@ -306,6 +312,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-7",
       "text": {
         "ro": "Ce i-a spus Dumnezeu lui Moise să lovească la Horeb ca să dea apă poporului?",
         "en": "What did God tell Moses to strike at Horeb to give the people water?"
@@ -350,6 +357,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-8",
       "text": {
         "ro": "Ce îi călăuzea pe israeliți ziua și le lumina drumul noaptea? Alege două.",
         "en": "What guided the Israelites by day and lit their way at night? Choose two."
@@ -394,6 +402,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-9",
       "text": {
         "ro": "Ce animal i-a vorbit lui Balaam?",
         "en": "What animal spoke to Balaam?"
@@ -438,6 +447,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-10",
       "text": {
         "ro": "Ce păsări le-a trimis Dumnezeu israeliților ca să aibă carne în pustiu?",
         "en": "What birds did God send the Israelites for meat in the wilderness?"
@@ -482,6 +492,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-11",
       "text": {
         "ro": "Al cui toiag a înghițit toiegele vrăjitorilor lui Faraon?",
         "en": "Whose rod swallowed the rods of Pharaoh’s magicians?"
@@ -526,6 +537,7 @@
     },
     {
       "type": "question",
+      "id": "exodus-12",
       "text": {
         "ro": "După trecerea Mării Roșii, unde au găsit israeliții apă prea amară ca să o bea?",
         "en": "After crossing the Red Sea, where did the Israelites find water too bitter to drink?"
