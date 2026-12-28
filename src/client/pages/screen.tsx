@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { Ranked, View } from "../../shared/protocol";
+import type { Ranked, Tune, View } from "../../shared/protocol";
 import { Avatar, Logo, TILES, Shape, Window } from "../art";
 import { confetti } from "../confetti";
 import { passOf, serverNow, useAwake, useLeft, useLive } from "../live";
@@ -65,10 +65,9 @@ export function BigScreen({ code }: { code: string }) {
   // What the host chooses at another computer comes with the game. In the host's own browser it is here already, and sooner.
   useEffect(() => {
     if (!view?.music || passOf(code, "host")) return;
-    const said = `${code} ${JSON.stringify(view.music)}`;
-    if (sessionStorage.getItem("bq:said") === said) return; // done, and perhaps changed here since
-    sessionStorage.setItem("bq:said", said);
-    follow(view.music);
+    const last = JSON.parse(sessionStorage.getItem("bq:said") ?? "{}") as { code?: string; music?: Tune }; // also from before a reload
+    sessionStorage.setItem("bq:said", JSON.stringify({ code, music: view.music }));
+    follow(view.music, last.code === code ? last.music : undefined);
   }, [view]);
   const people = view?.players ?? 0;
   const were = useRef(people);

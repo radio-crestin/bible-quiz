@@ -40,11 +40,15 @@ export function setMusic(change: Partial<Music>) {
   localStorage.setItem(KEY, JSON.stringify(music.value));
 }
 
-/** The host, at another computer, chose this. A song of theirs is not here: then nothing plays, unless this browser has one too. */
-export function follow({ choice, loud, off }: Chosen) {
+/**
+ * The host, at another computer, chose this. Only what is new since `before` counts: what was picked at the big screen itself stays when the host moves the volume.
+ * A song of theirs is not here: then nothing plays, unless this browser has one too.
+ */
+export function follow({ choice, loud, off }: Chosen, before?: Chosen) {
   const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
-  setMusic({ choice: here ? (choice as Music["choice"]) : "none", loud });
-  sound.mute(off);
+  if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none" });
+  if (loud !== before?.loud) setMusic({ loud });
+  if (off !== before?.off) sound.mute(off);
 }
 
 // The person's own song
