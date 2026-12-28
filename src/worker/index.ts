@@ -17,6 +17,7 @@ import { everythingAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import { type Mine, Results } from "./results";
+import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
@@ -77,6 +78,8 @@ app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ err
 
 /** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
 app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+// Apart from the facts above, so that no page waits for GitHub.
+app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, await caches.open("source")) }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {

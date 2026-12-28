@@ -31,6 +31,8 @@
     // Whoever puts the site online: the privacy page names them, and where to write to them.
     "CONTROLLER": "Radio Creștin",
     "CONTACT": "contact@radiocrestin.ro",
+    // Where the site's code is. The home page links to it only while everyone can open it: see src/worker/source.ts. Empty: never.
+    "SOURCE": "https://github.com/radio-crestin/bible-quiz",
     // Where the emails come from (a domain that Telnyx has checked), and who sends them. They go out once the site has TELNYX_API_KEY.
     "MAIL_FROM": "concurs@mail.radiocrestin.ro",
     "TELNYX_URL": "https://api.telnyx.com/v2",
