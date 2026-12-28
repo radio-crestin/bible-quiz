@@ -183,7 +183,8 @@ type Piece = { open: string; attrs: (name: string) => string | undefined; alone:
 
 /** XML, piece by piece and without its prefixes. Nothing it declares is followed: only the five entities every XML has. */
 function* pieces(xml: string): Generator<Piece> {
-  for (const [, close, name, attrs, alone, text] of xml.matchAll(/<(\/?)(?:[\w.-]+:)?([\w.-]+)((?:[^<>"'/]|"[^"]*"|'[^']*'|\/(?!>))*)(\/?)>|([^<]+)/g)) {
+  // The name ends where its letters do: else one that never ends would be tried at every length, for minutes.
+  for (const [, close, name, attrs, alone, text] of xml.matchAll(/<(\/?)(?:[\w.-]+:)?([\w.-]+)(?![\w.-])((?:[^<>"'/]|"[^"]*"|'[^']*'|\/(?!>))*)(\/?)>|([^<]+)/g)) {
     if (text !== undefined) yield { text: unescaped(text) };
     else if (close) yield { close: name! };
     else yield { open: name!, alone: Boolean(alone), attrs: (wanted) => { const m = new RegExp(`(?:^|[\\s:])${wanted}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(attrs!); return m ? unescaped(m[1] ?? m[2]!) : undefined; } };
