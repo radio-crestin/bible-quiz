@@ -5,7 +5,7 @@ import type { Question } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, loadMe, me, reports, wordsOf } from "../api";
 import { Dialog, Icon, Words } from "../ui";
-import { correctToo, corrected, lang, saveOnly, stillThere, t, timesWritten, andMore } from "../words";
+import { correctToo, corrected, lang, noLonger, saveOnly, stillThere, t, timesWritten, andMore } from "../words";
 import { LanguageTabs, QuestionForm, problemWords } from "./editor";
 
 const rightOf = (q: Question) => q.options.filter((o) => o.correct).map((o) => o.text);
@@ -72,8 +72,20 @@ export function ReportedQuestions() {
 function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose: () => void; onDone: (quizzes: number) => void; onStale: () => void }) {
   const [now, setNow] = useState(report.question);
   const [lg, setLg] = useState(lang.value);
+  const [was, setWas] = useState<number | null>(null); // the option that was right until another one was ticked
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
+  // A question with one right answer gets another one in its place, not a second one beside the wrong one.
+  const put = (part: Partial<Question>) => {
+    const ticked = (q: Question) => q.options.flatMap((o, n) => (o.correct ? [n] : []));
+    const next = { ...now, ...part };
+    const [before, after] = [ticked(now), ticked(next)];
+    const moved = before.length === 1 && after.length === 2 && after.includes(before[0]!);
+    if (moved) next.options = next.options.map((o, n) => (n === before[0] ? { ...o, correct: false } : o));
+    if (moved) setWas(before[0]!);
+    else if (after.join() !== before.join()) setWas(null);
+    setNow(next);
+  };
   const problems = slideProblems(now);
   // Corrected in one language alone, the other may still give the wrong answer.
   const [edited, ...both] = (["ro", "en"] as const).filter((l) => wordsIn(now, l) !== wordsIn(report.question, l));
@@ -97,10 +109,16 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
         <h2>{t.correctTitle}</h2>
         <p class="wrotes"><small>{t.playersWrote}</small> {report.answers.filter((a) => a.answer).map((a) => <strong key={a.answer} class="wrote">{a.answer}</strong>)}</p>
         <LanguageTabs lg={lg} of={now} onPick={setLg} />
-        <QuestionForm key={lg} slide={now} lg={lg} put={(part) => setNow({ ...now, ...part })} wordsOnly />
+        <QuestionForm key={lg} slide={now} lg={lg} put={put} wordsOnly />
         {problems.map((p) => <p key={p} class="hint">{problemWords(p)}</p>)}
+        {was !== null && filled(now.options[was]!.text) && (
+          <div class="notice-box" role="status">
+            <p>{noLonger(pick(now.options[was]!.text, lg))}</p>
+            <button type="button" class="btn small quiet" onClick={() => (setWas(null), setNow({ ...now, options: now.options.map((o, n) => (n === was ? { ...o, correct: true } : o)) }))}>{t.bothRight}</button>
+          </div>
+        )}
         {still && (
-          <div class="one-language" role="status">
+          <div class="notice-box" role="status">
             <p>{stillThere(other, still)}</p>
             {lg !== other && <button type="button" class="btn small quiet" onClick={() => setLg(other)}>{correctToo(other)}</button>}
           </div>

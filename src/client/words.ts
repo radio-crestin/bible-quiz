@@ -208,6 +208,7 @@ const WORDS = {
   correctHint: ["Se schimbă în toate quizurile tale care o au. Punctele deja date rămân.", "It changes in all your quizzes that have it. Points already given stay."],
   correctHintOwner: ["Se schimbă în toate quizurile tale și în copiile altora, dacă nu au modificat întrebarea. Punctele deja date rămân.", "It changes in all your quizzes, and in other people's copies where they left the question as it was. Points already given stay."],
   correctSave: ["Salvează corectura", "Save the correction"],
+  bothRight: ["Ambele sunt corecte", "Both are right"],
   staleReport: ["Întrebarea s-a schimbat între timp. Închide și uită-te din nou.", "The question has changed meanwhile. Close this and look again."],
   removeAsk: ["Ștergi definitiv quizul", "Delete this quiz for good:"],
   noQuizzes: ["Aici vor sta quizurile tale", "Your quizzes will be here"],
@@ -324,6 +325,7 @@ export const andMore = (n: number) => (lang.value === "ro" ? `și încă ${num(n
 const LANGUAGES = { ro: ["română", "Romanian"], en: ["engleză", "English"] } as const;
 export const languageName = (of: Lang) => LANGUAGES[of][lang.value === "ro" ? 0 : 1];
 export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `În ${languageName(of)} nu ai schimbat nimic: răspunsul corect este tot „${right}”.` : `You changed nothing in ${languageName(of)}: the right answer there is still “${right}”.`);
+export const noLonger = (answer: string) => (lang.value === "ro" ? `„${answer}” nu mai este răspuns corect.` : `“${answer}” is no longer a right answer.`);
 export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
 export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
 export const streak = (n: number) => (lang.value === "ro" ? `${n} corecte la rând` : `${n} right in a row`);
