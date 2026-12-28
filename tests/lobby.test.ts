@@ -350,7 +350,7 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
 
   // Its page closes for hours, or is opened again by a browser that only knows that it opened the game.
   await drops(room, first);
-  await pass(room, 5 * 3_600_000);
+  await pass(room, 23 * 3_600_000);
   const back = await returns(room, first);
   expect(now(back)).toMatchObject({ phase: "reveal", index: 0, me: { score } });
   const again = await opens({ host: token });
@@ -376,6 +376,6 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   expect(now(last)).toMatchObject({ phase: "podium", me: { score, hits: 1 } });
   await says(room, last, { t: "again" });
   expect(now(last)).toMatchObject({ phase: "ready", index: 0, me: { score: 0 } });
-  await pass(room, 8 * 3_600_000);
+  await pass(room, 25 * 3_600_000);
   expect(room.kv.size).toBe(0);
 });

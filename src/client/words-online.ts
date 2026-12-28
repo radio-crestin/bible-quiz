@@ -59,7 +59,7 @@ export const ONLINE = {
   playNext: ["Joacă din nou", "Play again"],
   leaveApart: ["Jocul continuă fără tine. Până se termină, poți reveni de pe pagina principală. Îți păstrezi numele și punctele.", "The game continues without you. You can return from the home page before it ends. You keep your name and points."],
 
-  leaveAlone: ["Jocul te așteaptă. Revii de pe pagina principală.", "Your game will wait for you. Return from the home page."],
+  leaveAlone: ["Jocul te așteaptă o zi. Revii de pe pagina principală.", "Your game waits for a day. Return from the home page."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],

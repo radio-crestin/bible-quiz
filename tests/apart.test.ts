@@ -330,7 +330,7 @@ describe("alone", () => {
     const game = start([info, ask("One"), ask("Two")]);
     const here = new Set(["me"]), much = 5 * 3_600_000;
     expect([game.state.phase, game.due]).toEqual(["info", null]);
-    expect(game.deserted(new Set(), 1e12 + much)).toBe(false); // they may come back tomorrow morning
+    expect(game.deserted(new Set(), 1e12 + much)).toBe(false); // the room itself says for how long they may come back
     expect(game.next("info", 0, 1e12 + much)).toBe(true);
     until(game, "open", 1);
     answers(game, { me: [true, 2000] });

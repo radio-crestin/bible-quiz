@@ -13,6 +13,7 @@ import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
+const WAITS_MS = 24 * HOUR; // but whoever plays alone may go on tomorrow
 const OVER_MS = HOUR; // and one whose game is over, sooner
 const MOST_REPORTS = 10; // by one player in one game
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
@@ -495,7 +496,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private get expires() {
     const { phase, since, way } = this.game!.state;
-    return since + (phase !== "podium" ? IDLE_MS : way === "online" ? ONLINE_OVER_MS : OVER_MS);
+    return since + (phase !== "podium" ? (way === "alone" ? WAITS_MS : IDLE_MS) : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
   /** An online lobby with somebody in it always wakes in the end, for its start, for robots, or once whoever left it is not expected any more. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
