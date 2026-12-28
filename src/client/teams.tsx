@@ -3,7 +3,7 @@ import type { View } from "../shared/protocol";
 import { MAX_TEAMS, type Team } from "../shared/teams";
 import { Avatar } from "./art";
 import { Dialog, Icon } from "./ui";
-import { counted, num, t } from "./words";
+import { counted, num, place, t } from "./words";
 
 /** Teams have a colour and are called by it: never one of the four answers' colours. */
 export const teamName = (n: number) => t[`team${n}` as "team0"];
@@ -33,6 +33,13 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
       ))}
     </ol>
   );
+}
+
+/** On a phone: every team when they are told, as with the leaderboard; between those, the place and points of one's own. */
+export function TeamStanding({ view, me }: { view: View; me: Me }) {
+  if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
+  const own = view.teams!.find((team) => team.n === me.team);
+  return own && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
 }
 
 /** A team that nobody came to is not shown once the game is on. */

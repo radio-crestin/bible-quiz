@@ -9,7 +9,7 @@ export const FORMULA = "\u0000=";
 /** `n` is the row's number as a spreadsheet shows it. */
 export interface Row { n: number; cells: string[] }
 /** `out`: the row was left out. Else it came in, and there is something to look at. */
-export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which" | "cut" | "auto" | "icons" | "link"; what: string; out: boolean }
+export interface Note { row: number; why: "formula" | "options" | "long" | "seconds" | "points" | "show" | "correct" | "which" | "cut" | "auto" | "leaderboard" | "icons" | "link"; what: string; out: boolean }
 /** `rows`: the row that each slide came from. `more`: slides past the most a quiz can have. */
 export interface Found { quiz: Quiz; rows: number[]; notes: Note[]; empty: number; more: number }
 
@@ -32,6 +32,7 @@ export const COLUMNS: Column[] = [
 const TITLE: Two = ["Titlu", "Title"];
 const DESCRIPTION: Two = ["Descriere", "Description"];
 const AUTO: Two = ["Jocul merge singur", "The game moves on by itself"];
+const EVERY: Two = ["Clasament la câte întrebări", "Leaderboard after how many questions"]; // 0: only at the end
 const ICONS: Two = ["Iconițe pe variante", "Icons on the options"];
 const AUTO_ONCE: Two = ["jocul merge singur", "the game moves by itself"]; // in files made before
 const SOURCE: Two = ["Sursa", "Source"];
@@ -63,6 +64,7 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     ...langs.map((l) => [named(TITLE[me], l), quiz.title[l]]),
     ...langs.filter((l) => quiz.description[l]).map((l) => [named(DESCRIPTION[me], l), quiz.description[l]]),
     [AUTO[me], (quiz.autoAdvance ? YES : NO)[me]],
+    ...(quiz.leaderboardEvery === undefined ? [] : [[EVERY[me], quiz.leaderboardEvery]]),
     ...(quiz.icons ? [[ICONS[me], YES[me]]] : []),
     ...(source ? [[SOURCE[me], source.name, source.url]] : []),
     [],
@@ -149,6 +151,10 @@ function read(above: Row[], below: Row[], places: Place[]): Found {
       const on = yes(plain(value));
       if (value && on === null) note("auto", value);
       quiz.autoAdvance = on ?? true;
+    } else if (about(EVERY)) {
+      const every = whole(value);
+      if (every !== null && every <= LIMITS.slides) quiz.leaderboardEvery = every;
+      else if (value) note("leaderboard", value);
     } else if (about(ICONS)) {
       const on = yes(plain(value));
       if (value && on === null) note("icons", value);

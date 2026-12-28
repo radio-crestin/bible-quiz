@@ -6,6 +6,7 @@ export type Role = "host" | "screen" | "player";
 /** How a game is played: in one hall with a big screen and a host; or with none, each on their own phone, with friends or with whoever is online. */
 export type Way = "hall" | "friends" | "online";
 
+/** `gained` and `before`: the points since the leaderboard was last shown, and the place then. */
 export interface Ranked { id: string; name: string; score: number; rank: number; gained: number; before: number }
 
 /** The slide as a role may see it now: no field holds more than what is on show. */
@@ -44,6 +45,7 @@ export interface View {
   answered: number;
   slide: SlideView | null;
   icons?: boolean; // each option carries its icon
+  leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; with no big screen, the players in the lobby
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
@@ -51,7 +53,7 @@ export interface View {
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   screens?: number; // to the host: how many projector windows are open
   music?: Tune; // to a projector: what the host chose for it
-  top?: Ranked[];
+  top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams: all of them, the best first
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
@@ -73,6 +75,7 @@ export type ToServer =
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
   | { t: "move"; id: string; team: number }

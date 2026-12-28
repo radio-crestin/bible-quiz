@@ -8,7 +8,7 @@ export interface Team {
   size: number;
   score: number;
   rank: number; // teams with the same points share a place
-  gained: number; // with the last question
-  before: number; // the place before it
-  members?: { id: string; name: string; score: number }[]; // not while a question is on
+  gained: number; // since the leaderboard was last shown
+  before: number; // the place then
+  members?: { id: string; name: string; score: number }[]; // before the start, with the leaderboard, and at the end
 }

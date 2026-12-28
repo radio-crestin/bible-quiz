@@ -120,8 +120,9 @@ describe("teams", () => {
     }
   });
 
-  test("points add up after every question, and the places before it are known", () => {
+  test("points add up after every question, and what changed since the last leaderboard is known", () => {
     const { game, here } = make(7, 3);
+    game.setLeaderboard(1);
     for (const right of [["p0", "p3"], ["p1", "p2", "p5"], []]) {
       const was = new Map(game.view("screen", 0, here).teams!.map((team) => [team.n, team]));
       round(game, right);
@@ -176,9 +177,27 @@ describe("teams", () => {
     for (const team of game.view("screen", 0, new Set()).teams!) expect(team).toMatchObject({ score: 0, gained: 0, rank: 1 });
   });
 
+  test("between two leaderboards a phone has every team's points without the names, and the next one counts from the last", () => {
+    for (const way of ["hall", "friends"] as const) {
+      const { game, here } = make(5, 2, way); // three questions: the leaderboard comes after the second
+      round(game, ["p0"]);
+      const first = game.view("player", 0, here, "p0").teams!;
+      expect(first.some((team) => team.score > 0)).toBe(true);
+      expect(first.every((team) => team.members === undefined)).toBe(true);
+      round(game, ["p0", "p1"]);
+      if (way === "hall") expect(game.next("reveal", 1, 0)).toBe(true);
+      for (const team of game.view("player", 0, here, "p0").teams!) {
+        expect(team.members).toHaveLength(team.size);
+        expect(team.gained).toBe(team.score); // both questions
+      }
+    }
+  });
+
   test("a phone is told who is in each team, the best first, but not every name of a crowd", () => {
     const { game, here } = make(60, 2);
+    game.setLeaderboard(1);
     round(game, ["p7", "p9"]);
+    game.next("reveal", 0, 0);
     const mine = game.view("player", 0, here, "p7");
     expect(mine.me!.team).toBe(game.players.get("p7")!.team);
     for (const team of mine.teams!) {
