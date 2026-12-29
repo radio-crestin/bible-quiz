@@ -5,7 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
-import { SORTS } from "../shared/protocol";
+import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
@@ -38,8 +38,15 @@ const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVE
 const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf(c));
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const reportsFor = async (c: Context<App>) => new Reports(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+/** The address someone comes from; for IPv6 the network, as one home or server has a whole /64 of them. */
+const networkOf = (c: Context<App>) => {
+  const address = c.req.header("cf-connecting-ip") ?? "local";
+  if (!address.includes(":")) return address;
+  const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
+  return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
+};
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
+const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: networkOf(c) })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -60,6 +67,10 @@ app.use("*", async (c, next) => {
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
+
+// Everything a page asks for counts here, before all else: Cloudflare's own limit for this domain leaves out what comes by OWN_WAY.
+// It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
+app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next() : c.json({ error: "slow" }, 429)));
 
 let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
@@ -207,13 +218,6 @@ app.post(`${CODE}/shown`, async (c) => {
   const shown = await roomOf(c.env, c.req.param("code")).shown(id, token);
   return shown ? c.json(shown) : c.json({ error: "missing" }, 404);
 });
-/** The address someone comes from; for IPv6 the network, as one home or server has a whole /64 of them. */
-const networkOf = (c: Context<App>) => {
-  const address = c.req.header("cf-connecting-ip") ?? "local";
-  if (!address.includes(":")) return address;
-  const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
-  return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
-};
 app.post(`${CODE}/reports`, async (c) => {
   const network = networkOf(c);
   if (!(await c.env.REPORTS.limit({ key: network })).success) return c.json({ error: "slow" }, 429);
@@ -379,4 +383,11 @@ app.get("*", async (c) => {
   answer.headers.append("vary", "accept-language");
   return answer;
 });
-export default app;
+/** What a page asks for by the site's own way is the same as at /api/, under the same rules. */
+function byItsName(request: Request): Request {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(OWN_WAY)) return request;
+  url.pathname = `/api/${url.pathname.slice(OWN_WAY.length)}`;
+  return new Request(url, request);
+}
+export default { fetch: (request: Request, env: Env, ctx: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };

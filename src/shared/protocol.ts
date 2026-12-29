@@ -149,3 +149,10 @@ export type ToClient =
 
 /** Why the server closes a socket for good: the client does not connect again. */
 export const CLOSED = { gone: 4004, removed: 4003, elsewhere: 4001 } as const;
+
+/**
+ * The way the site's own pages ask for what is at /api/…. Cloudflare blocks an address that asks its zone for /api/ more than 30 times
+ * in 10 seconds, and a whole hall has one address: there, the seventh phone could not join. The site has limits of its own.
+ */
+export const OWN_WAY = "/-/";
+export const ownWay = (path: string) => path.replace(/^\/api\//, OWN_WAY);
