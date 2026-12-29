@@ -197,10 +197,11 @@ describe("live objects", () => {
     const { live, counters, at } = await run((await freshDatabase()).url);
     await counters.getByName("game").add(7);
     await listen(`ws://${at}/watched`);
+    const before = Date.now(); // a busy machine may take seconds to ask for them all
     await Promise.all(Array.from({ length: 500 }, (_, n) => counters.getByName(`none ${n}`).kept()));
     expect(live.stats().live_objects).toBe(502);
     await live.save();
-    live.sweep(Date.now() + 9000);
+    live.sweep(before + 9000);
     expect(live.stats().live_objects).toBe(502);
     live.sweep(Date.now() + 11_000);
     expect(live.stats().live_objects).toBe(2);
