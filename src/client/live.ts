@@ -3,7 +3,7 @@ import { icons } from "./art";
 import { heldUntil } from "./pace";
 import { useStore } from "./store";
 import { lang } from "./words";
-import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
+import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
@@ -57,7 +57,7 @@ export function useLive(code: string, role: Role): Live {
 
     const open = () => {
       clearTimeout(again);
-      const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/games/${code}/ws`);
+      const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}${ownWay(`/api/games/${code}/ws`)}`);
       socket.current = ws;
       const tell = (m: ToServer) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
       ws.onopen = () => {
