@@ -19,7 +19,7 @@ export function someRobots(): (Pick<Player, "id" | "name" | "secret"> & { robot:
 }
 
 /** What a robot answers: after a tenth of the question's time at the earliest, and well before its end. */
-export function robotAnswer(robot: number, { options, seconds }: Extract<Slide, { type: "question" }>): Answer {
+export function robotAnswer(robot: number, { options }: Extract<Slide, { type: "question" }>, seconds: number): Answer {
   const those = (correct: boolean) => options.flatMap((o, i) => (Boolean(o.correct) === correct ? [i] : []));
   const [right, wrong] = [those(true), those(false)];
   // Where every option is right, a mistake is to pick only one of them.

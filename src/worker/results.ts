@@ -1,6 +1,7 @@
 import type { Database } from "../host/db";
 import { playable } from "../shared/check";
 import { type Slide, quizSchema } from "../shared/quiz";
+import { quizOf } from "./quizzes";
 import { type OwnResult, type Place, KEPT_DAYS, rulesOf } from "../shared/results";
 
 const HOUR = 3_600_000;
@@ -19,8 +20,8 @@ export class Results {
   /** Each player has one row for a quiz: their best game. `results`: in the game's order, which a tie keeps. Nothing is kept if the quiz changed since the game began with `slides`. */
   async save(quizId: string, slides: Slide[], results: NewResult[], now: number) {
     if (!results.length) return;
-    const quiz = await this.db.prepare("SELECT version, data FROM quiz WHERE id = ?").bind(quizId).first<{ version: number; data: string }>();
-    if (!quiz || rulesOf(playable(quizSchema.parse(JSON.parse(quiz.data)))) !== rulesOf(slides)) return;
+    const quiz = await this.db.prepare("SELECT owner_id, version, data FROM quiz WHERE id = ?").bind(quizId).first<{ owner_id: string | null; version: number; data: string }>();
+    if (!quiz || rulesOf(playable(quizSchema.parse(quizOf(quiz)))) !== rulesOf(slides)) return;
     const put = this.db.prepare(
       `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4::int, ?5::int, ?6::bigint FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
        ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > result.score OR result.at <= ?8`,

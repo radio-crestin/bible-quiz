@@ -121,7 +121,7 @@ export async function withPublic<S extends { type: string }>(db: Database, quiz:
     if (!isTaken(s)) return from?.source && !("source" in s && s.source) && !same(from.source, quiz.source) ? { ...s, source: from.source } : s;
     if (!from) throw new Refused("invalid", `slides.${i}: there is no public question with the id "${id}". search_questions gives the ids`);
     if (quiz.slides.some((other, j) => j !== i && idOf(other) === id)) throw new Refused("invalid", `slides.${i}: the question "${id}" is in the quiz twice`);
-    const { source, ...question } = from;
+    const { source, seconds: _, ...question } = from; // its time there is how that quiz asks it
     return { ...question, ...(source && !same(source, quiz.source) && { source }), ...(s.points !== undefined && { points: s.points }), ...(s.seconds !== undefined && { seconds: s.seconds }) };
   });
   return { ...quiz, slides };

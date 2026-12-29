@@ -85,8 +85,13 @@ export const need = (viewer: Viewer | null): Viewer => {
   if (!viewer) throw new Refused("signin");
   return viewer;
 };
+/** A quiz as it is stored. The ready ones came with times that no person chose: until somebody changes one, its questions go by the number of their words. */
+export const quizOf = (row: Pick<Row, "owner_id" | "version" | "data">): Quiz => {
+  const quiz = JSON.parse(row.data) as Quiz;
+  return row.owner_id === null && row.version === 1 ? { ...quiz, slides: quiz.slides.map((s) => (s.type === "question" ? { ...s, seconds: undefined } : s)) } : quiz;
+};
 const full = (row: Row, viewer: Viewer | null): QuizFull => {
-  const quiz = quizSchema.parse(JSON.parse(row.data)); // what the format has gained since it was saved gets its usual value
+  const quiz = quizSchema.parse(quizOf(row)); // what the format has gained since it was saved gets its usual value
   return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
 };
 
@@ -281,7 +286,7 @@ export class Quizzes {
     const row = await this.writable(id);
     if (!this.viewer!.owner) throw new Refused("owner");
     if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
-    return this.changed("public = ?3", id, row.version, on ? 1 : 0);
+    return this.changed("public = ?3, data = ?4", id, row.version, on ? 1 : 0, written(quizOf(row))); // from its second version on, a ready quiz is taken at its word
   }
 
   /** Writes only over the version it was made on, and gives back exactly what it wrote, even if another change follows at once. */

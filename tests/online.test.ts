@@ -165,7 +165,7 @@ describe.skipIf(!local).concurrent("online", () => {
   });
 });
 
-test("alone, the first question comes at once, the answer stays until its reader goes on, and nobody else gets in", async () => {
+test("alone, the first question comes at once, the game goes on by itself or as soon as they press, and nobody else gets in", async () => {
   const ana = await Person.signedUp("ana");
   const { body } = await ana.send("POST", "/api/quizzes", quiz); // her own, which is not public
   const { body: { code, token } } = await ana.send("POST", "/api/games", { quizId: body.id, alone: true });
@@ -176,9 +176,8 @@ test("alone, the first question comes at once, the answer stays until its reader
   for (const index of [0, 1]) {
     await answers(seat, index, index);
     await seat.phase("reveal", index);
-    await Bun.sleep(300);
-    expect(seat.view).toMatchObject({ phase: "reveal", index, movesAt: 0 });
-    seat.next();
+    expect(seat.view!.movesAt! - seat.view!.since).toBeWithin(4000, 7000);
+    if (index === 0) seat.next(), seat.next(); // twice, in a hurry
   }
   await seat.phase("podium");
   expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });

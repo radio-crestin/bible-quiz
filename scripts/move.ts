@@ -44,12 +44,18 @@ const here = new Set((await db.prepare("SELECT tablename AS name FROM pg_tables 
 const lost = (await ask("SELECT name FROM sqlite_master WHERE type = 'table'")).map((t) => String(t.name)).filter((name) => !here.has(name) && !STAYS.test(name));
 if (lost.length) throw new Error(`D1 has tables that have no place here: ${lost.join(", ")}`);
 
+/** Every change the old site made to its own database, some to the data itself: a copy without one of them would miss it for good, and one that is not known here may matter to this site too. */
+const CHANGES = "0001_accounts 0002_quizzes 0003_ready_quizzes 0004_no_names 0005_points 0005_results 0006_assistants 0006_plain_names 0007_names_without_spaces 0007_search 0008_ready_quizzes 0009_reports 0010_mail 0011_time_by_words 0013_plays".split(" ").map((name) => `${name}.sql`);
+const made = (await ask("SELECT name FROM d1_migrations")).map((row) => String(row.name));
+const odd = [...CHANGES.filter((name) => !made.includes(name)).map((name) => `without ${name}`), ...made.filter((name) => !CHANGES.includes(name)).map((name) => `with ${name}`)];
+if (odd.length) throw new Error(`D1 is not the version that this site knows: ${odd.join(", ")}`);
+
 if (what === "in") {
   // After the move this would delete what people made since. The ready quizzes, which belong to nobody, may be here before anything else.
   const PEOPLES = ["user", "quiz", "result", "report", "oauthConsent"];
-  const made = (await compare(db, ask, CHOICE)).filter((t) => PEOPLES.includes(t.table))
+  const theirs = (await compare(db, ask, CHOICE)).filter((t) => PEOPLES.includes(t.table))
     .map((t) => [t.table, t.onlyHere.filter((row) => !(t.table === "quiz" && row.owner_id === null && (row.version === 1 || row.updated_at === 0))).length] as const).filter(([, n]) => n);
-  if (made.length && !Bun.argv.includes("--replace")) throw new Error(`Nothing was changed: PostgreSQL has rows that D1 does not have, or not the same (${made.map(([table, n]) => `${table}: ${n}`).join(", ")}). They would be lost. If that is right: --replace`);
+  if (theirs.length && !Bun.argv.includes("--replace")) throw new Error(`Nothing was changed: PostgreSQL has rows that D1 does not have, or not the same (${theirs.map(([table, n]) => `${table}: ${n}`).join(", ")}). They would be lost. If that is right: --replace`);
   for (const { table, rows, new: isNew } of await copyIn(db, ask, CHOICE)) console.log(`${table.padEnd(24)} ${isNew ? "not there yet" : `${rows} rows, all the same`}`);
 } else if (what === "compare") {
   for (const { table, there, here, onlyThere, onlyHere } of await compare(db, ask, CHOICE)) {

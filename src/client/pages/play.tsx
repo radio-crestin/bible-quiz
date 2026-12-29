@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
@@ -6,7 +5,7 @@ import { call, takePlace } from "../api";
 import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, useAwake, useHeld, useLive } from "../live";
-import { Mine, Turn, useTold } from "../phone";
+import { GoOn, Mine, Turn, useTold } from "../phone";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
@@ -14,7 +13,7 @@ import { Ask, Back, LanguageButton, LinkLost, Loading, NamePick, Notice, PlayOrH
 import { Walls } from "../walls";
 import { lang, streak, t } from "../words";
 import { fill } from "../words-look";
-import { Board, End, Entry, GoOn, Lobby, NextLobby } from "./together";
+import { Board, End, Entry, Lobby, NextLobby } from "./together";
 
 /** The phone: what one player sees. */
 export function Play({ code }: { code: string }) {
@@ -56,6 +55,13 @@ export function Play({ code }: { code: string }) {
   const held = useHeld(view ?? { phase: "lobby", since: 0 });
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined } } : view, link === "gone");
+  // Alone nobody else waits, so the game waits for whoever writes a report, or is asked whether to leave, with the answer in front of them.
+  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving), holds = useRef(false);
+  useEffect(() => {
+    if (busy ? view.held : !holds.current) return; // paused already, and not by a window
+    holds.current = busy;
+    game.say({ t: "auto", on: !busy });
+  }, [busy]);
   const never = missing && !view && !reports.some;
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
@@ -73,7 +79,7 @@ export function Play({ code }: { code: string }) {
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
         {slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{asked && <Corner view={view} me={asked} flag={reports.flag} />}{waiting && <LanguageButton />}</span>
+        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{waiting && <LanguageButton />}</span>
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
@@ -81,8 +87,8 @@ export function Play({ code }: { code: string }) {
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : view.phase === "podium" && (me.result || me.leads || view.way === "online") ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
-        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} report={alone ? reports.flag : reports.button} {...scores(view, me)} goOn={alone && <GoOn view={view} say={game.say} />} />
-        : slide?.type === "info" ? <Info slide={slide}>{alone && <GoOn view={view} say={game.say} />}</Info>
+        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && scores(view, me))} goOn={alone && <GoOn view={view} say={game.say} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
+        : slide?.type === "info" ? <Info slide={slide} />
         : (
           <main class="play-mid">
             <p>{t.youAreIn}</p>
@@ -92,7 +98,8 @@ export function Play({ code }: { code: string }) {
             {view.teams && <TeamStanding view={view} me={me} />}
           </main>
         )}
-      {me && slide && <Mine view={view} me={me}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={alone && slide.type === "info" ? <GoOn view={view} say={game.say} /> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && <div class="play-low">{asked && reports.button}</div>}
       {reports.window}
     </div>
   );
@@ -104,9 +111,9 @@ function scores(view: View, me: NonNullable<View["me"]>) {
   return { standing: view.teams && <TeamStanding view={view} me={me} />, after: view.top && <Board view={view} me={me} always={view.phase === "board"} /> };
 }
 
-/** In the corner above the question: the way to say that it is wrong, and then how many right answers there are in a row. */
-function Corner({ view, me, flag }: { view: View; me: NonNullable<View["me"]>; flag: ComponentChildren }) {
-  if (!useTold(view)) return <>{flag}</>;
+/** In the corner above an answer: how many right ones there are in a row. */
+function InARow({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
+  if (!useTold(view)) return null;
   return me.result!.streak > 1 ? <span class="pill in-a-row pop" title={streak(me.result!.streak)}>{fill(t.inARow, { n: me.result!.streak })}</span> : null;
 }
 
@@ -133,6 +140,6 @@ function NameForm({ title, game, invited, onHost }: { title: Text; game: Live; i
   );
 }
 
-const Info = ({ slide, children }: { slide: NonNullable<View["slide"]>; children?: ComponentChildren }) => (
-  <main class="play-mid"><div class={`card info-card pop ${sizeOf(slide.body ?? { ro: "", en: "" }, [120, 300])}`}><h1><Words of={slide.text!} /></h1>{slide.body && <p><Words of={slide.body} /></p>}</div>{children}</main>
+const Info = ({ slide }: { slide: NonNullable<View["slide"]> }) => (
+  <main class="play-mid"><div class={`card info-card pop ${sizeOf(slide.body ?? { ro: "", en: "" }, [120, 300])}`}><h1><Words of={slide.text!} /></h1>{slide.body && <p><Words of={slide.body} /></p>}</div></main>
 );

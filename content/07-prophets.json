@@ -82,7 +82,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Iona 1:2",
@@ -142,7 +141,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Daniel 6:22",
@@ -206,7 +204,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "1 Împărați 17:4-6",
@@ -266,7 +263,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Estera 2:17",
@@ -326,7 +322,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "2 Împărați 5:10",
@@ -390,7 +385,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Iona 1:3",
@@ -446,7 +440,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "2 Împărați 6:5-6",
@@ -506,7 +499,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Neemia 1:11",
@@ -562,7 +554,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Estera 9:24-26",
@@ -618,7 +609,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Isaia 20:2-3",
@@ -678,7 +668,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Daniel 1:7",
@@ -738,7 +727,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Ieremia 32:9",

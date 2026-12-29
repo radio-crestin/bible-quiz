@@ -5,7 +5,7 @@ import { type Question, type Quiz, question } from "../shared/quiz";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { line } from "./line";
-import { Refused, need, written } from "./quizzes";
+import { Refused, need, quizOf, written } from "./quizzes";
 
 const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
 const FIRST = 50; // of which the oldest, that never make room: no flood drives out what was written before it
@@ -160,11 +160,11 @@ export class Reports {
     for (let tries = 0; tries < TRIES; tries++) {
       const { results } = await this.db
         .prepare(
-          `SELECT id, version, data, (owner_id = ?1 OR (owner_id IS NULL AND ?2 = 1)) AS mine FROM quiz
+          `SELECT id, owner_id, version, data, (owner_id = ?1 OR (owner_id IS NULL AND ?2 = 1)) AS mine FROM quiz
            WHERE (owner_id = ?1 OR ?2 = 1) AND strpos(data, ?3) > 0`,
         )
         .bind(...mine, JSON.stringify(was.id))
-        .all<{ id: string; version: number; data: string; mine: boolean | null }>();
+        .all<{ id: string; owner_id: string | null; version: number; data: string; mine: boolean | null }>();
       if (!seen) {
         const shown = results.find((r) => r.id === quizId && r.mine);
         if (!shown) throw new Refused("missing");
@@ -174,7 +174,7 @@ export class Reports {
       const writes: { id: string; write: Statement }[] = [];
       for (const row of results) {
         await new Promise((ok) => setImmediate(ok)); // the games go on between two quizzes
-        const quiz = JSON.parse(row.data) as Quiz;
+        const quiz = quizOf(row);
         let changed = false;
         const slides = quiz.slides.map((s) => {
           if (!isAsked(was.id!)(s) || !(row.mine ? sameText(s.text, was.text) : sameQuestion(s, was))) return s;

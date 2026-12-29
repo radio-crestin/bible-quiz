@@ -89,6 +89,7 @@ export function slide(q: Done) {
     id: q.id,
     text: asked(q),
     options: [...q.ro.o.map((ro, i) => ({ text: bilingual(ro, q.en.o[i]!), correct: !every && q.right.includes(i) })), ...(more ? [more] : [])],
+    // The site does not go by this time any more (quizOf in src/worker/quizzes.ts). It stays only because without it all the quizzes would be written anew, which takes the live database a day.
     seconds: Math.min(45, Math.max(20, 5 * Math.round((10 + long / 14) / 5))),
     reference: refs(q),
     category: q.kind as (typeof CATEGORIES)[number],

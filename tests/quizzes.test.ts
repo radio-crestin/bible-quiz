@@ -26,6 +26,23 @@ test("a quiz made public is a new version, so an unfinished one saved meanwhile 
   expect(await quizzes.get(id)).toMatchObject({ version: 2, public: true, problems: [] });
 });
 
+test("a ready quiz goes by the number of its words, also after its owner took it off the public list and put it on again; a time set by hand stays", async () => {
+  const { quizzes, db } = await table();
+  const { id } = await quizzes.create(quiz("Ready", [{ type: "question", text: t("?"), seconds: 25, options: [{ text: t("a"), correct: true }, { text: t("b") }] }]));
+  const seconds = async () => (await quizzes.get(id)).quiz.slides.map((s) => (s as { seconds?: number }).seconds);
+  expect(await seconds()).toEqual([25]);
+  await db.query("UPDATE quiz SET owner_id = NULL WHERE id = ?1").run(id);
+  expect(await seconds()).toEqual([undefined]);
+  await quizzes.publish(id, true);
+  await quizzes.publish(id, false);
+  expect(await seconds()).toEqual([undefined]);
+
+  const ready = await quizzes.get(id);
+  await quizzes.update(id, ready.version, { ...ready.quiz, slides: ready.quiz.slides.map((s) => ({ ...s, seconds: 40 })) });
+  await quizzes.publish(id, true);
+  expect(await seconds()).toEqual([40]);
+});
+
 describe("search", () => {
   const about = (ro: string, en: string, question: string, option: string, keyword: string) => ({
     title: { ro, en }, keywords: [t(keyword)],

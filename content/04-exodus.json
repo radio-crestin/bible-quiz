@@ -78,7 +78,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 13:3",
@@ -138,7 +137,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 7:1",
@@ -198,7 +196,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 3:2",
@@ -254,7 +251,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 7:14-12:30",
@@ -318,7 +314,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 32:4",
@@ -378,7 +373,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 34:28-32",
@@ -442,7 +436,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 17:6",
@@ -506,7 +499,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Exodul 13:21",
@@ -566,7 +558,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Numeri 22:28",
@@ -630,7 +621,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Exodul 16:13",
@@ -694,7 +684,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Exodul 7:12",
@@ -758,7 +747,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Exodul 15:22-23",
