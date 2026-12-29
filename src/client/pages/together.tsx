@@ -142,9 +142,6 @@ const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
 const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</span></>;
 
 /** Alone, what there is to read stays until its reader goes on. */
-export const GoOn = ({ view, say }: Pick<Props, "view" | "say">) => (
-  <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="next" />{view.index + 1 < view.total ? t.readOn : t.seeResult}</button></div>
-);
 
 /** The scores, and that whoever is not shown is not counted: a first place may not be the most points. `always`: in the leaderboard's own moment, also with nobody to compare with. */
 export function Board({ view, me, always }: { view: View; me: Me; always?: boolean }) {

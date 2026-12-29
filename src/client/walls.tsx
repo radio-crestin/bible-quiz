@@ -11,5 +11,5 @@ export function Walls({ view }: { view: View }) {
   const left = Math.ceil(useLeft(phase === "open" ? view.closesAt : phase === "podium" && view.screens ? view.since + PLACES_MS[0] : 0, 200) / 1000);
   const held = useHeld(view);
   const [k, dark] = held ? [5.4, 0.42] : phase === "open" && left > 0 && left <= 5 ? [6 - left, (6 - left) * 0.075] : phase === "ready" ? [1.4, 0.12] : phase === "podium" && left > 0 && (view.teams ?? view.top)?.some((one) => one.score) ? [2, 0.3] : [0, 0];
-  return <div class={`walls ${k ? "" : "open"}`} style={{ "--k": k, "--dark": dark }} aria-hidden="true"><i class="disc" /><i class="wedge" /><i class="dark" /></div>;
+  return <div class={`walls ${k ? "" : "open"}`} style={{ "--k": k, "--dark": dark }} aria-hidden="true"><i class="rays" /><i class="disc" /><i class="wedge" /><i class="dark" /></div>;
 }

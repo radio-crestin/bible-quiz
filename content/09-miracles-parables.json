@@ -74,7 +74,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Luca 6:13",
@@ -138,7 +137,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Ioan 2:1-11",
@@ -198,7 +196,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Matei 4:18",
@@ -266,7 +263,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Matei 14:29",
@@ -334,7 +330,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Ioan 11:43-44",
@@ -394,7 +389,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Matei 18:12",
@@ -454,7 +448,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Matei 5:13",
@@ -514,7 +507,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Luca 8:11",
@@ -570,7 +562,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Matei 17:27",
@@ -638,7 +629,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Marcu 10:46",
@@ -698,7 +688,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Luca 12:18",
@@ -758,7 +747,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Luca 17:12-16",

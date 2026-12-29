@@ -6,7 +6,7 @@ import type { Slide } from "../src/shared/quiz";
 mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
 Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
-const { GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
+const { ALONE_READY_MS, ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
 const { secretHash } = await import("../src/worker/hashes");
 
@@ -327,7 +327,7 @@ test("a question opens and closes at its own moments, also when the site stops i
   }
 });
 
-test("whoever opened a game to play alone is the only one in it, finds it again as they left it, and is not hurried", async () => {
+test("whoever opened a game to play alone is the only one in it, finds it again as they left it, and it waits for them", async () => {
   const room = one(rooms, "alone"), token = "the-one-who-opened-it";
   await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "alone");
   const opens = async (hello: object) => {
@@ -345,7 +345,7 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   await says(room, first, { t: "next", phase: "open", index: 0 }); // no way to see the answer early and go on
   expect(now(first).phase).toBe("open");
   await says(room, first, { t: "answer", index: 0, choice: [0] });
-  expect(now(first)).toMatchObject({ phase: "reveal", movesAt: 0, me: { result: { right: true } } });
+  expect(now(first)).toMatchObject({ phase: "reveal", movesAt: Date.now() + ALONE_RIGHT_MS, me: { result: { right: true } } });
   const { score } = now(first).me!;
 
   // Its page closes for hours, or is opened again by a browser that only knows that it opened the game.
@@ -364,14 +364,16 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   await drops(room, again);
   await pass(room, 3_600_000);
   const third = await returns(room, again);
-  expect(now(third)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + READY_MS });
+  expect(now(third)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS });
   await pass(room, 10_000);
   room.sockets = [];
   await pass(room, 3_600_000);
   const last = await returns(room, again);
-  expect(now(last)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + READY_MS, me: { score } });
-  await pass(room, 60_000);
+  expect(now(last)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS, me: { score } });
+  await pass(room, 26_000);
   expect(now(last)).toMatchObject({ phase: "reveal", me: { result: { answered: false } } });
+  await pass(room, 10_000);
+  expect(now(last)).toMatchObject({ phase: "podium", me: { score } }); // by itself, also after the last question
   await says(room, last, { t: "next", phase: "reveal", index: 1 });
   expect(now(last)).toMatchObject({ phase: "podium", me: { score, hits: 1 } });
   await says(room, last, { t: "again" });

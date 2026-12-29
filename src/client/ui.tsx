@@ -91,7 +91,7 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
   );
 }
 
-/** A light page: its name, and what goes with it, on violet; the rest below. */
+/** A light page: its name, and what goes with it, on the stage; the rest below. */
 export function Page({ title, lead, more, look = "", children }: { title: ComponentChildren; lead?: ComponentChildren; more?: ComponentChildren; look?: string; children: ComponentChildren }) {
   return (
     <>
@@ -129,7 +129,7 @@ export function QR({ text, label }: { text: string; label: string }) {
   return (
     <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shape-rendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
-      <path d={d} fill="#1c1433" />
+      <path d={d} fill="#121735" />
     </svg>
   );
 }
@@ -140,6 +140,9 @@ export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    // The page behind keeps the place of its scrollbar, where it has one.
+    const root = document.documentElement;
+    root.style.setProperty("--gutter", innerWidth > root.clientWidth ? "stable" : "auto");
     box.current?.showModal();
     return hold(() => box.current?.close());
   }, []);

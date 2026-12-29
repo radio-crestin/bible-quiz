@@ -70,7 +70,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Apocalipsa 22:21",
@@ -117,7 +116,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Matei 1:1",
@@ -173,7 +171,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Daniel 2:31-36",
@@ -233,7 +230,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Iov 42:17 – Psalmii 1:1",
@@ -280,7 +276,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Estera 3:1",
@@ -336,7 +331,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Numeri 22:22-35",
@@ -392,7 +386,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Ezechiel 37:1-2",
@@ -452,7 +445,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 8:30",
@@ -512,7 +504,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Iacov 1:1",
@@ -564,7 +555,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Iona 4:11 – Mica 1:1",
@@ -611,7 +601,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Eclesiastul 10:1",
@@ -663,7 +652,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Tit 3:15 – Filimon 1:1",
