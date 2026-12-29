@@ -8,6 +8,7 @@ import type { Database } from "./db";
 
 export const SAVE_MS = 250;
 const IDLE_MS = 10 * 60_000; // an object nobody used for this long leaves the memory, not the database
+const EMPTY_MS = 10_000; // and one that keeps nothing goes sooner: anybody can ask for names that nothing has, and very many of them
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
 const TURN_MS = 10; // then the process looks at its timers and requests again
@@ -372,7 +373,7 @@ export class LiveHost {
     this.gap = stop ? Math.max(0, this.started - stop.at) : 0;
     const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
     for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
-    this.sweeper = setInterval(() => this.sweep(), 60_000);
+    this.sweeper = setInterval(() => this.sweep(), 5000);
     this.forgiver = setInterval(() => { for (const cell of this.cells.values()) cell.spent /= 2; }, 1000);
   }
 
@@ -569,8 +570,8 @@ export class LiveHost {
     }
   }
 
-  private sweep(now = Date.now()) {
-    for (const [key, cell] of this.cells) if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > IDLE_MS) this.cells.delete(key);
+  sweep(now = Date.now()) {
+    for (const [key, cell] of this.cells) if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > (cell.values.size ? IDLE_MS : EMPTY_MS)) this.cells.delete(key);
   }
 
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */
