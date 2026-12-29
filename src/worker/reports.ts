@@ -1,9 +1,10 @@
-import type { Database } from "../host/db";
+import type { Database, Statement } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
+import { line } from "./line";
 import { Refused, need, written } from "./quizzes";
 
 const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
@@ -11,6 +12,8 @@ const FIRST = 50; // of which the oldest, that never make room: no flood drives 
 const QUESTIONS = 300; // that the panel reads at a time, the most reported first
 const ROWS = 5000; // and the answers to them
 const TRIES = 5;
+/** A correction holds all of a person's quizzes that have the question, up to 50 MB of them: ten at once would fill the memory. */
+const oneByOne = line(1, 20);
 
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
 const options = (q: Question) => q.options.filter((o) => filled(o.text)).map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct]));
@@ -147,6 +150,10 @@ export class Reports {
     const now = parsed.data;
     if (slideProblems(now).length) throw new Refused("problems");
 
+    return oneByOne(() => this.correctAll(mine, quizId, was, now));
+  }
+
+  private async correctAll(mine: readonly unknown[], quizId: string, was: Question, now: Question): Promise<{ quizzes: number }> {
     let corrected = 0;
     const settled = new Set<string>(); // the quizzes that now have the right question
     let seen = false;
@@ -164,7 +171,9 @@ export class Reports {
         if (!(JSON.parse(shown.data) as Quiz).slides.some((s) => isAsked(was.id!)(s) && sameQuestion(s, was))) throw new Refused("changed");
         seen = true;
       }
-      const writes = results.flatMap((row) => {
+      const writes: { id: string; write: Statement }[] = [];
+      for (const row of results) {
+        await new Promise((ok) => setImmediate(ok)); // the games go on between two quizzes
         const quiz = JSON.parse(row.data) as Quiz;
         let changed = false;
         const slides = quiz.slides.map((s) => {
@@ -176,12 +185,12 @@ export class Reports {
           changed = true;
           return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference };
         });
-        if (!changed) return [];
+        if (!changed) continue;
         const write = this.db
           .prepare("UPDATE quiz SET data = ?3, updated_at = ?4, version = version + 1 WHERE id = ?1 AND version = ?2")
           .bind(row.id, row.version, written({ ...quiz, slides }), Date.now());
-        return { id: row.id, write };
-      });
+        writes.push({ id: row.id, write });
+      }
       if (!writes.length) break;
       const wrote = await this.db.batch(writes.map((w) => w.write));
       const done = writes.filter((_, i) => wrote[i]!.meta.changes);

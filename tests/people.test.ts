@@ -34,10 +34,10 @@ describe.concurrent("an account", () => {
   test("gives its person all their data, and nobody else's", async () => {
     const [email, other] = [at("ana"), at("dan")];
     const [ana, dan] = [await Person.signedUp("ana", email), await Person.signedUp("dan", other)];
-    await ana.send("POST", "/api/quizzes", quiz("Al Anei"));
+    for (const title of ["Al Anei", "Al doilea", "Al treilea"]) await ana.send("POST", "/api/quizzes", quiz(title));
     await dan.send("POST", "/api/quizzes", quiz("Al lui Dan"));
     const { body } = await ana.send("GET", "/api/me/data");
-    expect(body).toMatchObject({ account: { email, signInWith: [{ way: "password" }] }, quizzes: [{ public: false, quiz: { title: { ro: "Al Anei" } } }] });
+    expect(body).toMatchObject({ account: { email, signInWith: [{ way: "password" }] }, quizzes: ["Al treilea", "Al doilea", "Al Anei"].map((ro) => ({ id: expect.any(String), public: false, updatedAt: expect.stringContaining("T"), quiz: { title: { ro } } })) });
     expect(body.signedIn).toHaveLength(1);
     expect(JSON.stringify(body)).not.toMatch(new RegExp(`${other}|lui Dan|token|hash|"password":`));
     // Ana's page, still open after Dan signed in from another window: nothing of Dan's is given, renamed or deleted by it.

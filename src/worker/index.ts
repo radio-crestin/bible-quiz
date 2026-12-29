@@ -14,7 +14,7 @@ import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
-import { everythingAbout, rename, stillAllowed } from "./people";
+import { fileAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";
@@ -127,8 +127,18 @@ app.post("/api/me/name", async (c) => {
 });
 app.get("/api/me/data", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
-  const all = await everythingAbout(c.env.DB, who);
-  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
+  const pieces = fileAbout(c.env.DB, who);
+  let next = await pieces.next(); // what goes wrong here is still an error, and not half a file
+  const text = new TextEncoder();
+  const file = new ReadableStream<Uint8Array>({
+    async pull(to) {
+      if (next.done) return to.close();
+      to.enqueue(text.encode(next.value));
+      next = await pieces.next();
+    },
+    cancel: () => void pieces.return(undefined),
+  });
+  return c.body(file, 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 
 /** A search looks through every quiz there is, so one address may ask only so often. */

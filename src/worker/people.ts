@@ -11,15 +11,14 @@ export async function rename(db: Database, who: Viewer, name: string): Promise<s
   return name;
 }
 
-/** All the site holds about a person, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
+/** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const of = <T>(sql: string) => db.prepare(sql).bind(who.id);
-  const [user, accounts, sessions, assistants, quizzes] = await db.batch<Record<string, any>>([
+  const [user, accounts, sessions, assistants] = await db.batch<Record<string, any>>([
     of('SELECT email, name, "createdAt" FROM "user" WHERE id = ?'),
     of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
     of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
     of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
-    of("SELECT id, public, created_at, updated_at, data FROM quiz WHERE owner_id = ? ORDER BY updated_at DESC"),
   ]);
   const { email, name, createdAt } = user!.results[0]!;
   return {
@@ -29,8 +28,21 @@ export async function everythingAbout(db: Database, who: Viewer) {
     },
     signedIn: sessions!.results.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants!.results.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
-    quizzes: quizzes!.results.map((q) => ({ id: q.id, public: Boolean(q.public), createdAt: new Date(q.created_at).toISOString(), updatedAt: new Date(q.updated_at).toISOString(), quiz: JSON.parse(q.data) })),
   };
+}
+
+/** The same with their quizzes, as a file in pieces. One quiz at a time: somebody may have 50 MB of them, and every game waits while a piece is made. */
+export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<string> {
+  yield `${JSON.stringify(await everythingAbout(db, who), null, 2).slice(0, -2)},\n  "quizzes": [`;
+  const { results } = await db.prepare("SELECT id FROM quiz WHERE owner_id = ? ORDER BY updated_at DESC").bind(who.id).all<{ id: string }>();
+  let before = "\n";
+  for (const { id } of results) {
+    const q = await db.prepare("SELECT public, created_at, updated_at, data FROM quiz WHERE id = ? AND owner_id = ?").bind(id, who.id).first<{ public: number; created_at: number; updated_at: number; data: string }>();
+    if (!q) continue; // deleted meanwhile
+    yield before + JSON.stringify({ id, public: Boolean(q.public), createdAt: new Date(q.created_at).toISOString(), updatedAt: new Date(q.updated_at).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
+    before = ",\n";
+  }
+  yield "\n  ]\n}\n";
 }
 
 /** After a new password: whatever was opened with the old one closes. The sessions went already (auth.ts); here the assistants, and the links of older emails. */
