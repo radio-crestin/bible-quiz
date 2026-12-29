@@ -14,6 +14,8 @@ export interface Choice {
   read?: Record<string, Record<string, (text: string) => string>>;
   /** A column whose value has another name in D1, such as { quiz: { n: "rowid" } }. It is not written back. */
   from?: Record<string, Record<string, string>>;
+  /** Columns that are written back only along with something else of their row: { quiz: ["created_at"] }, when each side put the same ones in at a time of its own. */
+  along?: Record<string, string[]>;
   /** At most how many rows are asked for at a time. Tables with long rows are asked for fewer by themselves. */
   page?: Record<string, number>;
 }
@@ -114,7 +116,11 @@ async function fromPostgres(client: PoolClient, table: Table, columns: Column[])
   }));
 }
 
-const differ = (a: Map<string, Row>, b: Map<string, Row>) => [...a].filter(([key, row]) => JSON.stringify(row) !== JSON.stringify(b.get(key))).map(([, row]) => row);
+function differ(a: Map<string, Row>, b: Map<string, Row>, along: string[] = []): Row[] {
+  const rest = Object.fromEntries(along.map((name) => [name, null]));
+  const told = (row?: Row) => row && JSON.stringify({ ...row, ...rest });
+  return [...a].filter(([key, row]) => told(row) !== told(b.get(key))).map(([, row]) => row);
+}
 
 export interface Copied { table: string; rows: number; /** A table that D1 does not have yet. */ new?: true }
 
@@ -211,7 +217,7 @@ export async function wayBack(db: Database, ask: Ask, choice: Choice = {}): Prom
       const where = (row: Row) => table.key.map((k) => `${quoted(k)} = ${literal(row[k])}`).join(" AND ");
       gone.unshift(...[...there].filter(([key]) => !here.has(key)).map(([, row]) => `DELETE FROM ${quoted(table.name)} WHERE ${where(row)};`));
       const rest = columns.filter((c) => !table.key.includes(c.name));
-      for (const row of differ(here, there)) {
+      for (const row of differ(here, there, choice.along?.[table.name])) {
         const old = there.has(keyOf(table, row));
         const statement = old
           ? `UPDATE ${quoted(table.name)} SET ${rest.map((c) => `${quoted(c.name)} = ${literal(row[c.name])}`).join(", ")} WHERE ${where(row)};`

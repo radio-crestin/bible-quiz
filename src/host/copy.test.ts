@@ -172,3 +172,20 @@ test("the way back makes the old side the same again, and writes only what chang
   await db.pool.query("INSERT INTO later VALUES ('x')");
   await expect(wayBack(db, ask, choice)).rejects.toThrow("no table later");
 });
+
+test("a row whose time alone differs is not written back, and the time goes along with any other change", async () => {
+  const { old, db, ask, choice } = await both();
+  fill(old);
+  await copyIn(db, ask, choice);
+  await db.pool.query("UPDATE doc SET at = at + 1000");
+  expect((await wayBack(db, ask, choice)).filter((s) => s.startsWith("UPDATE"))).toHaveLength(39);
+  const along = { ...choice, along: { doc: ["at"] } };
+  expect(await wayBack(db, ask, along)).toEqual([]);
+  await db.pool.query("UPDATE doc SET data = 'new' WHERE id = 'd1'; UPDATE doc SET at = 7 WHERE id = 'd2'");
+  const was = old.query("SELECT at FROM doc WHERE id = 'd2'").get();
+  old.transaction((all: string[]) => { for (const statement of all) old.run(statement); })(await wayBack(db, ask, along));
+  const at = (await db.prepare("SELECT at FROM doc WHERE id = 'd1'").first<{ at: number }>())!.at;
+  expect(old.query("SELECT data, at FROM doc WHERE id = 'd1'").get()).toEqual({ data: "new", at });
+  expect(old.query("SELECT at FROM doc WHERE id = 'd2'").get()).toEqual(was);
+  expect(await wayBack(db, ask, along)).toEqual([]);
+});
