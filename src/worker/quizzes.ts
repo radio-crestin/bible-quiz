@@ -229,7 +229,7 @@ export class Quizzes {
     const row = await this.writable(id);
     if (!this.viewer!.owner) throw new Refused("owner");
     if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
-    return this.changed("public = ?3", id, row.version, on ? 1 : 0);
+    return this.changed("public = ?3, data = ?4", id, row.version, on ? 1 : 0, JSON.stringify(quizOf(row))); // from its second version on, a ready quiz is taken at its word
   }
 
   /** Writes only over the version it was made on, and gives back exactly what it wrote, even if another change follows at once. */
