@@ -7,7 +7,7 @@
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
 import { type Handler, files, limiter, serve } from "./host/serve";
-import { SETTINGS } from "./settings";
+import { settings } from "./settings";
 import { LIMITS } from "./shared/limits";
 import { closed } from "./worker/closed";
 import app from "./worker/index";
@@ -28,7 +28,6 @@ const db = new Database(DATABASE_URL, { max: 12, statement_timeout: 15_000 });
 const saving = new Database(DATABASE_URL, { max: 4, query_timeout: 20_000 }); // a database that went away without a word does not hold them up for ever
 const live = new LiveHost(saving);
 const pages = process.env.PAGES ?? "dist";
-const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;
 const env: Env = {
   ...settings,
   DB: db,
