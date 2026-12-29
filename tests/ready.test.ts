@@ -114,7 +114,7 @@ test("a question about a chapter says of which book, unless it does already or a
 test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
   const db = new Database(":memory:");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0005_results", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0005_results", "0007_search", "0013_plays"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const [first, second, third] = made;
   const load = (some: typeof made) => db.exec(sql(some, true));
   const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
@@ -145,7 +145,7 @@ test("the database gets them once, keeps what the owner changed, and drops those
 test("a ready quiz that comes back with other questions starts its leaderboard again, one with another title does not", async () => {
   const db = new Database(":memory:");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0005_results", "0007_search"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0005_results", "0007_search", "0013_plays"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const [first, second, third] = made;
   db.exec(sql([first!, second!, third!], true));
   db.query("UPDATE quiz SET version = 2 WHERE id = ?").run(third!.id); // the owner's own now: it stays, and so do its results

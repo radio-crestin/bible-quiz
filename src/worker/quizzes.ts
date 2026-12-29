@@ -2,7 +2,9 @@ import { playable, quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
+import type { Order, Sort } from "../shared/protocol";
 import type { Viewer } from "./auth";
+import { type OnShelf, inOrder } from "./plays";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
@@ -115,12 +117,49 @@ export class Quizzes {
     return results.map((r) => this.card(r));
   }
 
-  /** In the order of the list: the books as they stand in the Bible. */
-  async subjects(): Promise<Subject[]> {
+  /** All the public ones, as little of each as puts them in order. It reads every one of them, so the site keeps it for a while: src/worker/index.ts. */
+  async shelf(): Promise<OnShelf[]> {
+    const { results } = await this.db.prepare(
+      `SELECT id, theme, about, coalesce(games, 0) AS games, coalesce(ended, 0) AS ended, coalesce(score, 0) AS score
+       FROM quiz INDEXED BY quiz_theme LEFT JOIN play ON play.quiz_id = quiz.id WHERE public = 1 ORDER BY position, quiz.rowid DESC`,
+    ).bind().all<OnShelf>();
+    return results;
+  }
+
+  /** What they are about, in the order of the list: the books as they stand in the Bible. */
+  async subjects(shelf?: OnShelf[]): Promise<Subject[]> {
+    const all = new Map<string, Subject>();
+    for (const { theme, about } of shelf ?? (await this.shelf())) {
+      const key = `${theme} ${about}`, subject = all.get(key);
+      if (subject) subject.count++;
+      else all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+    }
+    return [...all.values()];
+  }
+
+  /**
+   * The order of a whole list, as ids, and its first quizzes. The page asks for the next ones by their ids, so however long someone looks,
+   * and whatever is played or added meanwhile, none of them comes twice or is left out.
+   */
+  async order(shelf: OnShelf[], { sort, search, theme, about, count = PAGE }: { sort: Sort; search?: string; theme?: string; about?: string; count?: number }): Promise<Order> {
+    const of = shelf.filter((q) => (!theme || q.theme === theme) && (!about || (q.about && (JSON.parse(q.about) as Text).ro === about)));
+    let order: Omit<Order, "some">;
+    if (search === undefined) order = inOrder(of, sort);
+    else if (sort === "mixed") order = { ids: (await this.search(search, theme)).map((q) => q.id), told: {} };
+    else {
+      const found = await this.found(search, theme);
+      order = inOrder(of.filter((q) => found.has(q.id)), sort);
+    }
+    return { ...order, some: await this.some(order.ids.slice(0, within(count, 1, PAGE))) };
+  }
+
+  /** These public quizzes, in this order. One that is not public any more is left out. */
+  async some(ids: string[]): Promise<QuizCard[]> {
+    if (!ids.length) return [];
     const { results } = await this.db
-      .prepare("SELECT theme, about, count(*) AS count FROM quiz WHERE public = 1 GROUP BY theme, about ORDER BY min(position)").bind()
-      .all<{ theme: Subject["theme"]; about: string | null; count: number }>();
-    return results.map((r) => ({ ...r, about: r.about ? JSON.parse(r.about) : null }));
+      .prepare(`SELECT ${CARD} FROM json_each(?1) AS asked CROSS JOIN quiz ON quiz.id = asked.value WHERE +public = 1 ORDER BY asked.key`)
+      .bind(JSON.stringify(ids.slice(0, PAGE))).all<CardRow>();
+    return results.map((r) => this.card(r));
   }
 
   /**
@@ -135,6 +174,18 @@ export class Quizzes {
     const some = found.length || named.length ? found : await this.closest(matching(typed, true), theme);
     const first = new Set(named.map((r) => r.id));
     return [...named, ...some.filter((r) => !first.has(r.id))].slice(0, PAGE).map((r) => this.card(r));
+  }
+
+  /**
+   * All that a search finds, to be sorted by something else than how close they are: those that say it in their title or keywords.
+   * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
+   */
+  private async found(typed: string, theme?: string): Promise<Set<string>> {
+    const like = async (words: string, where: string) => words ? (await this.db.prepare("SELECT id FROM quiz_search WHERE quiz_search MATCH ?1 AND (?2 IS NULL OR theme = ?2)").bind(`{${where}} : (${words})`, theme || null).all<{ id: string }>()).results : [];
+    const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed), "title keywords")]);
+    let some: { id: string }[] = [...named, ...about];
+    for (const [loose, where] of [[true, "title keywords"], [false, "description questions"], [true, "description questions"]] as const) some = some.length ? some : await like(matching(typed, loose), where);
+    return new Set(some.map((r) => r.id));
   }
 
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
@@ -215,8 +266,12 @@ export class Quizzes {
     const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, JSON.stringify(quiz), count(quiz), Date.now());
-    // Its results were won with other questions, answers or points: they can't be compared with the next ones.
-    if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz))) await this.db.prepare("DELETE FROM result WHERE quiz_id = ?").bind(id).run();
+    // Its results were won with other questions, answers or points: they can't be compared with the next ones, and say nothing of how hard it is now.
+    if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz)))
+      await this.db.batch([
+        this.db.prepare("DELETE FROM result WHERE quiz_id = ?").bind(id),
+        this.db.prepare("UPDATE play SET ended = 0, score = 0 WHERE quiz_id = ?").bind(id),
+      ]);
     return saved;
   }
 
@@ -237,12 +292,14 @@ export class Quizzes {
     return full(row, this.viewer);
   }
 
-  async remove(id: string): Promise<void> {
-    const { owner_id } = await this.writable(id);
+  /** True when it was a public one. */
+  async remove(id: string): Promise<boolean> {
+    const { owner_id, public: listed } = await this.writable(id);
     const deleted = this.db.prepare("DELETE FROM quiz WHERE id = ?").bind(id);
     // A ready quiz would come back with the next deploy (scripts/ready/load.ts), so it is written down that it went.
     const noted = this.db.prepare("INSERT OR IGNORE INTO site (key, value) VALUES ('deleted:' || ?, '1')").bind(id);
     await this.db.batch(owner_id === null ? [deleted, noted] : [deleted]);
+    return Boolean(listed);
   }
 
   private async readable(id: string): Promise<Row> {
