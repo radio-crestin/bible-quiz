@@ -82,7 +82,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 @keyframes drop { from { transform: translateY(-20px); opacity: 0; } } @keyframes no { 20% { transform: translateX(-9px) rotate(-1deg); } 45% { transform: translateX(8px) rotate(1deg); } 70% { transform: translateX(-5px); } 88% { transform: translateX(3px); } } @keyframes stamp { from { transform: scale(2.1) rotate(-6deg); opacity: 0; } 70% { transform: scale(.94); } }
 
 /* The host's page: what to do now on the left, who is here on the right */
-.host { flex: 1; display: flex; flex-direction: column; } .host-title { min-width: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 620px) { .host .top-logo { display: none; } .host .top-middle { justify-content: start; } }
+.host { flex: 1; display: flex; flex-direction: column; } .host-title { min-width: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 620px) { .host .top-logo { display: none; } .host .back { position: relative; } .host .top-middle { justify-content: start; } }
 .host-main { flex: 1; width: min(1160px, 100%); margin: 0 auto; padding: 6px 16px 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
 .host-now, .host-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; } .host-side > .row .btn { flex: 1; }
 .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; counter-reset: step; }
