@@ -70,7 +70,7 @@ export function resetMail(to: string, lang: Lang, link: string): Mail {
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${subject}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f1f4fc;color:#121735;font:16px/1.5 Arial,Helvetica,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:12px">
-${p(name, "font-size:20px;font-weight:bold;color:#252497")}
+${p(name, "font-size:20px;font-weight:bold;color:#132998")}
 ${p(why)}
 ${p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2432bd;color:#ffffff;font-weight:bold;text-decoration:none">${button}</a>`, "padding:4px 0")}
 ${p(`<b>${ends}</b>`)}

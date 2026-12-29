@@ -1,5 +1,5 @@
 :root {
-  --blue8: #181372; --blue7: #1e28a7; --blue6: #2432bd; --blue5: #2758ec; --pale: #dfe7ff; --mist: #dfeaff;
+  --blue8: #091872; --blue7: #142aa7; --blue6: #2432bd; --blue5: #2758ec; --pale: #dfe7ff; --mist: #dfeaff;
   --ink: #121735; --soft: #505d79; --line: #d2daea; --page: #f1f4fc; --field: #7e8ba6;
   --pink: #d9138a; --orange: #ff9f1c; --mint: #14d6b0; --purple: #962fef; /* the answers, and in a game nothing else: four colours as strong as each other, spread around the colour circle; no red and no deep green, which say wrong and right */ --gold: #ffc21a; --hurry: #d9213d;
   --good: #17722b; --good-d: #0f5a20; --bad: #8e1b3a; --bad-d: #6d102a; --danger: #b3132f;
@@ -50,7 +50,7 @@ body.page, body.desk { background: var(--page); }
 body.stage { background: var(--blue7); }
 /* Where small words lie low on it, the light is softer. */
 body.stage:has(.wait), body.stage:has(.host), body.stage:has(.entry), .band:not(.home-band) { --s1: #1f44eb; }
-body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #23129c) 100%); }
+body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #1020a1) 100%); }
 body.stage::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
 body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; left: 50%; top: 104%; width: 260vmax; height: 260vmax; margin: -130vmax; pointer-events: none; background: repeating-conic-gradient(#ffffff17 0 9deg, #0000 9deg 18deg); border-radius: 50%; mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
 .band { position: relative; isolation: isolate; overflow: hidden; } .band::after { position: absolute; width: 1900px; height: 1900px; margin: -950px; }
@@ -110,7 +110,7 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 
 /* A light page: its name on the stage, which begins behind the bar. */
 .band { margin-top: calc(-12px - var(--top)); padding: calc(12px + var(--top)) var(--side) 0; } /* it reaches over the top: the bar above it may be a little taller than usual */
-.band-in { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; padding: 10px 0 26px; } .band-in > div { min-width: 0; } .band h1 { font-size: 2.1rem; text-shadow: 0 .07em 0 #120f5e; } .band-in p { max-width: 38em; margin-top: 6px; color: var(--pale); overflow-wrap: anywhere; }
+.band-in { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; padding: 10px 0 26px; } .band-in > div { min-width: 0; } .band h1 { font-size: 2.1rem; text-shadow: 0 .07em 0 #06135e; } .band-in p { max-width: 38em; margin-top: 6px; color: var(--pale); overflow-wrap: anywhere; }
 .page-in { width: min(720px, 100%); margin: 0 auto; padding: 22px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 input, select, textarea { width: 100%; min-height: 54px; padding: .4em .8em; background: #fff; color: var(--ink); border: 2px solid var(--field); border-radius: 14px; font-weight: 600; transition: border-color .12s, box-shadow .12s; }
@@ -229,7 +229,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
   .hero { grid-template-columns: 1fr 380px; gap: 40px; align-items: center; justify-items: stretch; padding: 26px 0 24px; } .hero .join { padding: 20px; }
-  .hero-says { display: block; } .hero-says p { font-size: 1.35rem; color: var(--pale); } .hero-says p:first-child { margin-bottom: 18px; font: 900 clamp(3.2rem, 5.9vw, 5rem)/1 var(--loud); color: #fff; text-shadow: 0 .07em 0 #120f5e; text-wrap: balance; }
+  .hero-says { display: block; } .hero-says p { font-size: 1.35rem; color: var(--pale); } .hero-says p:first-child { margin-bottom: 18px; font: 900 clamp(3.2rem, 5.9vw, 5rem)/1 var(--loud); color: #fff; text-shadow: 0 .07em 0 #06135e; text-wrap: balance; }
   .home { padding-top: 30px; } .home .find { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } .home .find > * { grid-column: 1 / -1; } .home .find > .find-box { grid-area: 1 / 2; } .home .find > .themes { grid-area: 1 / 1; }
 }
 @media (prefers-reduced-motion: reduce) {
