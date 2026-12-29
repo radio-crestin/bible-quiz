@@ -294,6 +294,8 @@ app.all("/mcp", (c) => {
     authFor(env, origin),
     async (request, claims) => {
       if (!(await stillAllowed(env.DB, claims))) return door(new Request(request.url)); // as with no key at all: the assistant then asks to be let in again
+      // Everyone's assistant comes from a few addresses, so here it is the person who may ask only so often.
+      if (!(await env.SEARCHES.limit({ key: `of ${claims.sub}` })).success) return Response.json({ error: "slow" }, { status: 429, headers: { "retry-after": "60" } });
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
       return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
     },
