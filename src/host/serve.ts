@@ -14,8 +14,10 @@ export interface Serving<E> {
   hostname?: string;
   /** Where Prometheus asks, on a port of its own that the Ingress never names. */
   metricsPort?: number;
-  /** True only where nothing but the proxy can reach this port: its word is taken on https, and with it CF-Connecting-IP. */
+  /** True only where nothing but the proxy can reach this port: its word is taken on https and on CF-Connecting-IP. Without it, that header is the address of whoever is connected. */
   behindProxy?: boolean;
+  /** The site's own addresses. A request for any other is refused: links in emails are made from the address that was asked for. */
+  hosts?: string[];
   /** Whether the site can answer now, for /readyz. */
   ready?: () => Promise<unknown>;
   /** More numbers for /metrics. */
@@ -26,7 +28,7 @@ export interface Serving<E> {
 const LAG_MS = 500;
 const STOP_MS = 20_000; // Kubernetes gives 30 seconds
 
-export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, ready, numbers, maxMessage = 1024 * 1024 }: Serving<E>) {
+export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024 }: Serving<E>) {
   const waiting = new Set<Promise<unknown>>();
   const answers = new Map<string, number>();
   let stopping = false, slowest = 0, lag = 0;
@@ -45,14 +47,15 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     idleTimeout: 60,
     maxRequestBodySize: 10 * 1024 * 1024,
     async fetch(request, bun) {
-      const { pathname } = new URL(request.url);
+      const { pathname, host } = new URL(request.url);
       if (pathname === "/healthz") return new Response("ok");
       if (pathname === "/readyz") {
         const well = !stopping && (await (async () => ready?.())().then(() => true, (error) => (console.error("not ready:", error.message), false)));
         return new Response(well ? "ok" : "not ready", { status: well ? 200 : 503 });
       }
+      if (hosts && !hosts.includes(host)) return new Response("Not here", { status: 421 });
       const began = performance.now();
-      const answer = await answerTo(request);
+      const answer = await answerTo(request, bun.requestIP(request)?.address);
       slowest = Math.max(slowest, performance.now() - began);
       count(answer.status);
       const socket = socketOf(answer);
@@ -73,8 +76,9 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     },
   });
 
-  async function answerTo(request: Request): Promise<Response> {
+  async function answerTo(request: Request, address = ""): Promise<Response> {
     try {
+      if (!behindProxy) request.headers.set("cf-connecting-ip", address);
       const secure = behindProxy && request.headers.get("x-forwarded-proto") === "https" && request.url.startsWith("http:");
       return await handler(secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request, env, ctx);
     } catch (error) {

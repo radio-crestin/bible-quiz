@@ -30,6 +30,12 @@ export function placed(sql: string): { text: string; order: number[] } {
   return { text, order };
 }
 
+/** PostgreSQL says in an error's details what was in the row, such as somebody's email, and errors go to the log. */
+function withoutData(error: unknown) {
+  if (error instanceof Error) for (const field of ["detail", "where", "internalQuery"]) delete (error as unknown as Record<string, unknown>)[field];
+  return error;
+}
+
 export class Statement {
   constructor(private readonly db: Database, readonly sql: string, readonly values: readonly unknown[] = []) {}
 
@@ -56,6 +62,16 @@ export class Database {
 
   constructor(url: string, options: PoolConfig = {}) {
     this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, types: numbers, ...options });
+    // Here, so that it holds for every query on this pool, also those of a library that is given it.
+    this.pool.on("connect", (client) => {
+      const query = client.query.bind(client) as (...given: unknown[]) => unknown;
+      client.query = ((...given: unknown[]) => {
+        const last = given.at(-1);
+        if (typeof last === "function") given[given.length - 1] = (error: unknown, ...more: unknown[]) => last(withoutData(error), ...more);
+        const answer = query(...given);
+        return answer instanceof Promise ? answer.catch((error) => { throw withoutData(error); }) : answer;
+      }) as typeof client.query;
+    });
     // A connection that breaks while nobody uses it, as when the database moves to its other copy: the next query opens a new one.
     this.pool.on("error", (error) => console.error("database:", error.message));
   }
@@ -102,7 +118,7 @@ export class Database {
   private async ask<T>(where: Pool | PoolClient, { sql, values }: Statement): Promise<Result<T>> {
     let query = this.known.get(sql);
     if (!query) this.known.set(sql, (query = placed(sql)));
-    const given = query.order.map((i) => values[i]);
+    const given = query.order.map((i) => (typeof values[i] === "string" ? values[i].replaceAll("\0", "") : values[i])); // the one letter that PostgreSQL has no place for
     if (given.includes(undefined)) throw new TypeError(`A value is missing or undefined: ${sql.slice(0, 200)}`);
     const { rows, rowCount, command } = await where.query({ text: query.text, values: given });
     return { results: rows as T[], meta: { changes: command === "SELECT" ? 0 : (rowCount ?? 0) } };

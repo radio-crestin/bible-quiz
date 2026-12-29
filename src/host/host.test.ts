@@ -43,6 +43,18 @@ describe("the database", () => {
     expect((await db.prepare("SELECT * FROM t").all()).results).toEqual([]);
   });
 
+  test("an error says nothing of what is in the database, also to a library that uses the pool itself", async () => {
+    const { db } = await freshDatabase();
+    await db.pool.query("CREATE TABLE person (email TEXT UNIQUE); INSERT INTO person VALUES ('ana@example.com')");
+    const again = "INSERT INTO person VALUES ('ana@example.com')";
+    for (const ask of [() => db.prepare(again).run(), () => db.pool.query(again), async () => { const c = await db.pool.connect(); try { await c.query(again); } finally { c.release(); } }]) {
+      const error = await ask().then(() => null, (e: Error) => e);
+      expect(error?.message).toContain("duplicate");
+      expect(Bun.inspect(error)).not.toMatch(/Key|\(ana@/);
+    }
+    expect(await db.prepare("SELECT ? AS said").bind("a\0b").first<object>()).toEqual({ said: "ab" });
+  });
+
   test("writes come one after another, so many at once cannot pass a limit that each of them counts first", async () => {
     const { db } = await freshDatabase();
     await db.pool.query("CREATE TABLE t (n INT)");
@@ -315,6 +327,17 @@ describe("the server", () => {
     expect((await fetch(`http://${at}/readyz`)).status).toBe(503);
     db.prepare = real;
     quiet.mockRestore();
+  });
+
+  test("answers only for its own addresses, and without a proxy takes nobody's word on where they are", async () => {
+    const site = (more: object) => serve({ handler: (r) => new Response(r.headers.get("cf-connecting-ip")), env: null, port: 0, hostname: "127.0.0.1", ...more });
+    const ask = (port: number | undefined, headers: Record<string, string>, path = "/") => fetch(`http://127.0.0.1:${port}${path}`, { headers });
+    const direct = site({}), proxied = site({ behindProxy: true, hosts: ["quiz.example.org"] });
+    stops.push(direct.stop, proxied.stop);
+    expect(await (await ask(direct.server.port, { "cf-connecting-ip": "6.6.6.6" })).text()).toBe("127.0.0.1");
+    expect(await (await ask(proxied.server.port, { "cf-connecting-ip": "6.6.6.6", host: "quiz.example.org" })).text()).toBe("6.6.6.6");
+    expect((await ask(proxied.server.port, { host: "evil.example.org" })).status).toBe(421);
+    expect((await ask(proxied.server.port, { host: "10.0.0.1:8080" }, "/healthz")).status).toBe(200); // Kubernetes asks by address
   });
 
   test("files come with the headers of _headers, and once known only their tag is checked", async () => {
