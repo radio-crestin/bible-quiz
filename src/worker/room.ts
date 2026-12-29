@@ -1,4 +1,4 @@
-import { LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
+import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
 import { CLOSED, type Names, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
@@ -71,6 +71,7 @@ export class GameRoom extends LiveObject<Env> {
   /** False when this code has a game already. `at`: the address of the site where it is made. */
   async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall"): Promise<boolean> {
     if (this.game || this.after) return false;
+    this.fits(quiz);
     this.game = Game.create(code, quiz, Date.now(), way);
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
@@ -85,11 +86,17 @@ export class GameRoom extends LiveObject<Env> {
     return this.game && (this.ctx.storage.kv.get<string>("at") ?? "");
   }
 
+  /** A quiz may be large, and all the games share one memory. */
+  private fits(quiz: Played) {
+    if (this.ctx.crowded(JSON.stringify(quiz.slides).length)) throw new Crowded();
+  }
+
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (!this.game) return "missing";
     if (!matches(token, this.hostHash)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
+    this.fits(quiz);
     const now = Date.now();
     this.playAgain(now, quiz);
     this.ctx.storage.kv.put("slides", quiz.slides);

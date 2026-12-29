@@ -216,18 +216,24 @@ describe("live objects", () => {
     const { live, counters, at } = await run(url, 0, 1000);
     const names = Array.from({ length: 8 }, (_, n) => `game-${n}`);
     for (const name of names) await counters.getByName(name).keep("x".repeat(298)), await live.save();
-    expect(live.letters).toBeLessThanOrEqual(1300); // never more than one above
+    expect(live.letters).toBeLessThanOrEqual(1300); // one that is made here is weighed by the site: src/worker/room.ts
     for (const name of names) expect(await counters.getByName(name).kept()).toHaveLength(298); // each is read back
     expect(live.letters).toBeLessThanOrEqual(1300);
     const players = await Promise.all(names.slice(0, 3).map((name) => listen(`ws://${at}/${name}`)));
-    expect(await counters.getByName("game-4").kept()).toHaveLength(298);
-    const fourth = await listen(`ws://${at}/game-4`);
-    await expect(counters.getByName("game-5").kept()).rejects.toThrow(Crowded);
+    await expect(counters.getByName("game-4").kept()).rejects.toThrow(Crowded);
     players[0]!.ws.send("5");
     await until(() => players[0]!.heard.includes("5"));
     await counters.getByName("game-0").clear();
     expect(await counters.getByName("game-5").kept()).toHaveLength(298);
-    for (const { ws } of [...players, fourth]) ws.close();
+    for (const { ws } of players) ws.close();
+    // All at the same moment, when there is still room for each: only as many as fit are read.
+    await until(() => live.stats().live_sockets === 0);
+    await live.save();
+    live.sweep(Date.now() + 100_000);
+    expect(live.letters).toBe(0);
+    const answers = await Promise.allSettled(names.slice(1).map((name) => counters.getByName(name).later(300, 0)));
+    expect(answers.filter((a) => a.status === "fulfilled").length).toBe(3);
+    expect(answers.flatMap((a) => (a.status === "rejected" ? [a.reason.constructor] : []))).toEqual(Array(4).fill(Crowded));
   });
 
   test("what would come back as something else is refused", async () => {

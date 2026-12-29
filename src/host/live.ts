@@ -195,7 +195,7 @@ export class LiveStorage {
 
 // ---------------------------------------------------------------- objects
 
-export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse" | "away"> {}
+export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse" | "away" | "crowded"> {}
 
 /** What a room extends, in place of Cloudflare's DurableObject. */
 export class LiveObject<E = unknown> {
@@ -264,7 +264,10 @@ class Cell {
   private async load(anyway: boolean) {
     try {
       if (!anyway && this.host.crowded()) throw new Crowded();
-      for (const { key, value } of await this.host.stored(this.kind, this.id.name)) this.values.set(key, value), this.weigh(value.length);
+      const rows = await this.host.stored(this.kind, this.id.name);
+      // Very many may have asked at the same moment, when there was still room for each of them.
+      if (!anyway && this.host.crowded(rows.reduce((n, { value }) => n + value.length, 0))) throw new Crowded();
+      for (const { key, value } of rows) this.values.set(key, value), this.weigh(value.length);
       this.object = this.host.make(this.kind, this);
     } catch (error) {
       this.host.forget(this); // the next one to ask tries again
@@ -277,6 +280,11 @@ class Cell {
   /** For an object that is read back just after a restart: how many milliseconds nobody was there, so that it can give them back. Else 0. */
   get away() {
     return this.host.away;
+  }
+
+  /** Whether the memory has no place for so many letters more: to ask before the object keeps much that a visitor gives it. */
+  crowded(more: number) {
+    return this.host.crowded(more);
   }
 
   waitUntil(work: Promise<unknown>) {
@@ -647,14 +655,14 @@ export class LiveHost {
     cell.here = false;
   }
 
-  /** Whether the memory is full even once those that nobody uses have left it, the oldest first. */
-  crowded() {
-    if (this.letters <= this.most) return false;
+  /** Whether the memory is full, or would be with so many letters more, even once those that nobody uses have left it, the oldest first. */
+  crowded(more = 0) {
+    if (this.letters + more <= this.most) return false;
     for (const cell of this.cells.values()) {
       if (this.idle(cell)) this.letGo(cell);
-      if (this.letters <= this.most * 0.9) return false; // some room at once, or each new one would look through all of them
+      if (this.letters + more <= this.most * 0.9) return false; // some room at once, or each new one would look through all of them
     }
-    return this.letters > this.most;
+    return this.letters + more > this.most;
   }
 
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */

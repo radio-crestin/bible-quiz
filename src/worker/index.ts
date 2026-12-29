@@ -201,11 +201,16 @@ const toPlay = async (quizzes: Quizzes, id: string) => {
   if (quizProblems(quiz).length) throw new Refused("problems");
   return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
-app.post("/api/games", async (c) => {
-  if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) return c.json({ error: "slow" }, 429);
-  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
+/** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
+async function opener(c: Context<App>) {
+  if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) throw new Refused("slow");
   const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
-  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) return c.json({ error: "slow" }, 429); // the largest quizzes are people's own
+  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) throw new Refused("slow");
+  return viewer;
+}
+app.post("/api/games", async (c) => {
+  const viewer = await opener(c);
+  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
@@ -220,9 +225,9 @@ app.get(CODE, async (c) => {
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
-  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
+  const viewer = await opener(c);
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
-  const quiz = await toPlay(await quizzesFor(c), quizId);
+  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });

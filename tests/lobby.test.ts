@@ -29,7 +29,7 @@ class Kept {
       },
       setAlarm: async (at: number) => void (this.alarm = at), deleteAlarm: async () => void (this.alarm = null), deleteAll: async () => this.kv.clear(),
     },
-    getWebSockets: () => this.sockets, setWebSocketAutoResponse: () => {}, waitUntil: (p: Promise<unknown>) => void this.told.push(p),
+    getWebSockets: () => this.sockets, setWebSocketAutoResponse: () => {}, waitUntil: (p: Promise<unknown>) => void this.told.push(p), crowded: () => false,
   };
 }
 let rooms: Map<string, Kept>, meeting: Kept, running: Map<Kept, any>;
