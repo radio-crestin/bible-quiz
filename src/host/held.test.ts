@@ -168,7 +168,7 @@ test.each([["song", (n: (name: string) => number) => n("held_files")], ["list", 
     await places(0);
     for (let round = 0; round < 6; round++) { // what was read to its end gives its place back at once
       expect(await Promise.all([1, 2, 3].map(() => read("198.51.100.7")))).toEqual(Array(3).fill(whole));
-      await Bun.sleep(30);
+      await Bun.sleep(80);
     }
     await places(0);
   } finally {

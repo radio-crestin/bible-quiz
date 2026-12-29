@@ -32,7 +32,7 @@ export const LIMITS: Limits = {
 };
 const SMALL = 4096; // bytes that nobody counts
 const PART = 64 * 1024; // of an answer that go out at a time
-const LOOK_MS = 10; // between two looks at what has ended, however many ask
+const LOOK_MS = 50; // between two looks at what has ended, however many ask: one at 2,000 files takes 3 ms
 const AGAIN_MS = 5000; // a connection that is told to end has its full time again once it reads a little, so it is told again
 
 /** An IPv6 address changes by itself within its network, so the network counts as one. */
