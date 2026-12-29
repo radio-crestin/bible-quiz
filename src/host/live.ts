@@ -10,6 +10,7 @@ import type { Database } from "./db";
 export const SAVE_MS = 250;
 const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
 const EMPTY_MS = 10_000; // and one that keeps nothing goes sooner: anybody can ask for names that nothing has, and very many of them
+const SHARE = 1 / 8; // of the memory for objects: what one network may keep once there is no place for the others
 const PORTION = 4_000_000; // letters that are saved at a time: very many games at once would make a statement that never ends
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
@@ -38,6 +39,8 @@ export class LiveSocket {
   static readonly CLOSED = 3;
   readyState: number = LiveSocket.OPEN;
   tags: string[] = [];
+  /** The network of the browser, "" when nobody said. */
+  from = "";
   /** How many of its messages still wait in line. */
   unheard = 0;
   /** Who hears what the browser says: set when an object accepts the socket. */
@@ -662,7 +665,31 @@ export class LiveHost {
       if (this.idle(cell)) this.letGo(cell);
       if (this.letters + more <= this.most * 0.9) return false; // some room at once, or each new one would look through all of them
     }
+    this.makeRoom(more);
     return this.letters + more > this.most;
+  }
+
+  /** The network that keeps the most objects open loses those with the fewest sockets, until it has only its share, or one: a single visitor could keep out all others. They are saved, so whoever comes back to one finds it as it was. */
+  private makeRoom(more: number) {
+    const networks = new Map<string, { letters: number; cells: Cell[] }>();
+    let staying = more; // what has no socket is on its way out
+    for (const cell of this.cells.values()) for (const ws of cell.sockets) {
+      if (ws.readyState !== LiveSocket.OPEN) continue;
+      const network = networks.get(ws.from) ?? { letters: 0, cells: [] };
+      networks.set(ws.from, network);
+      network.letters += cell.letters;
+      network.cells.push(cell);
+      staying += cell.letters;
+      break; // the first one is of whoever opened it
+    }
+    networks.delete("");
+    const [most] = [...networks.values()].sort((a, b) => b.letters - a.letters);
+    if (!most || staying <= this.most) return;
+    for (const cell of most.cells.sort((a, b) => a.sockets.size - b.sockets.size).slice(0, -1)) {
+      if (most.letters <= this.most * SHARE) return;
+      most.letters -= cell.letters;
+      for (const ws of cell.sockets) ws.close(1013, "too many at once");
+    }
   }
 
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */

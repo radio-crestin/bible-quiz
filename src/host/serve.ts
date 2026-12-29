@@ -1,7 +1,7 @@
 /** Runs a Worker's handler, (request, env, ctx) => Response, on Bun behind a proxy: sockets, files, health, numbers for Prometheus, and a stop that loses nothing. */
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { Behind, Going, LIMITS, type Limits, held, isFile, netOf } from "./held";
+import { Behind, LIMITS, type Limits, held, netOf } from "./held";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
 
 export interface Context { waitUntil(work: Promise<unknown>): void; passThroughOnException(): void }
@@ -32,10 +32,11 @@ const LAG_MS = 500;
 const STOP_MS = 15_000; // for what is under way; Kubernetes gives 30 seconds in all
 
 export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
-  const kept = held(handler, limits);
-  const { sockets: unread, files: atOnce, refuse } = { ...LIMITS, ...limits } as Limits<E>;
-  const behind = new Behind<Bun.ServerWebSocket<LiveSocket>>(unread);
-  const going = new Going(atOnce, (request) => !server.requestIP(request));
+  const kept = held<E>((request, env, ctx) => handler(asSeen(request), env, ctx), limits, {
+    ended: (request) => !server.requestIP(request),
+    hurry: (request) => server.timeout(request, 1),
+  });
+  const behind = new Behind<Bun.ServerWebSocket<LiveSocket>>(limits.sockets ?? LIMITS.sockets);
   const waiting = new Set<Promise<unknown>>(); // answers under way, and what goes on after an answer
   const answers = new Map<string, number>();
   let stopping = false, slowest = 0, lag = 0;
@@ -64,15 +65,12 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
       }
       if (hosts && !hosts.includes(host)) return new Response("Not here", { status: 421 });
       const began = performance.now();
-      let answer = await underWay(answerTo(request, bun.requestIP(request)?.address));
-      if (answer.status === 200 && isFile(answer) && !going.take(request, netOf(request.headers.get("cf-connecting-ip") ?? "local"))) {
-        void answer.body?.cancel().catch(() => {});
-        answer = refuse(503, request, env);
-      }
+      const answer = await underWay(answerTo(request, bun.requestIP(request)?.address));
       slowest = Math.max(slowest, performance.now() - began);
       count(answer.status);
       const socket = socketOf(answer);
       if (!socket) return answer;
+      socket.from = netOf(request.headers.get("cf-connecting-ip") ?? "local");
       if (bun.upgrade(request, { data: socket, headers: answer.headers })) return undefined as unknown as Response;
       socket.closed(1006);
       return new Response("A WebSocket was expected", { status: 426 });
@@ -90,11 +88,15 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     },
   });
 
+  /** With the address that the browser asked for: the proxy takes its https away. */
+  function asSeen(request: Request) {
+    const secure = behindProxy && request.headers.get("x-forwarded-proto") === "https" && request.url.startsWith("http:");
+    return secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request;
+  }
   async function answerTo(request: Request, address = ""): Promise<Response> {
     try {
       if (!behindProxy) request.headers.set("cf-connecting-ip", address);
-      const secure = behindProxy && request.headers.get("x-forwarded-proto") === "https" && request.url.startsWith("http:");
-      return await kept.handler(secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request, env, ctx);
+      return await kept.handler(request, env, ctx);
     } catch (error) {
       console.error(error);
       return new Response("Something went wrong", { status: 500 });
@@ -106,7 +108,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     const now = performance.now();
     lag = Math.max(lag, now - expected);
     expected = now + LAG_MS;
-    going.look();
+    kept.look();
   }, LAG_MS);
   const metrics = metricsPort === undefined ? null : Bun.serve({
     port: metricsPort,
@@ -114,7 +116,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     routes: {
       "/metrics": () => {
         const { rss, heapUsed } = process.memoryUsage();
-        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, ...live?.stats(), ...kept.stats(), held_sockets_bytes: behind.total, held_files: going.total, ...numbers?.() };
+        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, ...live?.stats(), ...kept.stats(), held_sockets_bytes: behind.total, ...numbers?.() };
         lag = slowest = 0; // the worst since the last time it was asked
         const lines = Object.entries(all).map(([name, value]) => `# TYPE ${name} gauge\n${name} ${value}`);
         lines.push("# TYPE http_requests_total counter", ...[...answers].map(([code, n]) => `http_requests_total{code="${code}"} ${n}`));

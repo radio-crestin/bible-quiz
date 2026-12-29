@@ -152,9 +152,9 @@ async function run(url: string, port = 0, most?: number) {
   stops.push(stop);
   return { db, live, env, counters: env.COUNTERS, site, stop, at: `127.0.0.1:${site.server.port}`, metrics: () => fetch(`http://127.0.0.1:${site.metrics!.port}/metrics`).then((r) => r.text()) };
 }
-async function listen(url: string) {
+async function listen(url: string, ip = "local") {
   const heard: string[] = [];
-  const ws = new WebSocket(url);
+  const ws = new WebSocket(url, { headers: { "cf-connecting-ip": ip } } as never);
   let closed: number | null = null;
   ws.onmessage = ({ data }) => heard.push(data);
   ws.onclose = ({ code }) => (closed = code);
@@ -219,7 +219,7 @@ describe("live objects", () => {
     expect(live.letters).toBeLessThanOrEqual(1300); // one that is made here is weighed by the site: src/worker/room.ts
     for (const name of names) expect(await counters.getByName(name).kept()).toHaveLength(298); // each is read back
     expect(live.letters).toBeLessThanOrEqual(1300);
-    const players = await Promise.all(names.slice(0, 3).map((name) => listen(`ws://${at}/${name}`)));
+    const players = await Promise.all(names.slice(0, 3).map((name, i) => listen(`ws://${at}/${name}`, `198.51.100.${i}`)));
     await expect(counters.getByName("game-4").kept()).rejects.toThrow(Crowded);
     players[0]!.ws.send("5");
     await until(() => players[0]!.heard.includes("5"));
@@ -234,6 +234,21 @@ describe("live objects", () => {
     const answers = await Promise.allSettled(names.slice(1).map((name) => counters.getByName(name).later(300, 0)));
     expect(answers.filter((a) => a.status === "fulfilled").length).toBe(3);
     expect(answers.flatMap((a) => (a.status === "rejected" ? [a.reason.constructor] : []))).toEqual(Array(4).fill(Crowded));
+  });
+
+  test("when somebody keeps so many open that others find no place, theirs with the fewest players close, and nothing in them is lost", async () => {
+    const { url } = await freshDatabase();
+    const { live, counters, at } = await run(url, 0, 1000);
+    for (let n = 0; n < 5; n++) await counters.getByName(`game-${n}`).keep(`${n}`.repeat(298)), await live.save();
+    const [other, hall, guest, greedy] = [await listen(`ws://${at}/game-0`, "198.51.100.1"), await listen(`ws://${at}/game-1`, "2001:db8:1:1::1"), await listen(`ws://${at}/game-1`, "198.51.100.2"), await listen(`ws://${at}/game-2`, "2001:db8:1:2::1")];
+    const come = () => counters.getByName("game-3").kept().catch((error) => error);
+    expect(await come()).toBeInstanceOf(Crowded);
+    await until(async () => (await come()) === "3".repeat(298));
+    expect([other, hall, guest, greedy].map((one) => one.closed)).toEqual([null, null, null, 1013]);
+    hall.ws.send("4");
+    await until(() => guest.heard.includes("4"));
+    other.ws.close();
+    await until(async () => (await counters.getByName("game-2").kept().catch(() => null)) === "2".repeat(298));
   });
 
   test("what would come back as something else is refused", async () => {

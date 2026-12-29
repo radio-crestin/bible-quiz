@@ -1,6 +1,7 @@
 /**
  * What waits in the server's memory for a slow visitor: a request that has not come whole yet, an answer or a socket's words that they have not read.
  * Anybody can send without end, or ask for much and read none of it. So each of these has a limit, for one network and for all together.
+ * What is on its way out gives way when there is no place left: the network that holds the most loses its oldest, so that slow readers never keep out the others.
  */
 import { socketOf } from "./live";
 import type { Handler } from "./serve";
@@ -18,11 +19,13 @@ export interface Limits<E = unknown> {
   files: number;
   /** How long a request may take to come whole. */
   inTime: number;
+  /** How old an answer or a file must be to give way to the next one of its own network. */
+  slow: number;
   /** What the site says to whoever is over a limit: 400, 408, 413 (too large), or 503 (too much at once). */
   refuse: (status: number, request: Request, env: E) => Response;
 }
 export const LIMITS: Limits = {
-  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, files: 2000, inTime: 30_000,
+  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, files: 2000, inTime: 30_000, slow: 10_000,
   refuse: (status) => new Response(status === 413 ? "Too large" : "Try again later", { status, headers: { "retry-after": "60" } }),
 };
 const SMALL = 4096; // bytes that nobody counts
@@ -55,11 +58,71 @@ export class Budget {
     if (now > 0) this.of.set(who, now);
     else this.of.delete(who);
   }
+
+  /** Who stands in the way of so many bytes for them: they themselves, or whoever holds the most. */
+  holder(who: string, bytes: number): string {
+    if ((this.of.get(who) ?? 0) + bytes > this.each) return who;
+    return [...this.of].reduce((most, one) => (one[1] > most[1] ? one : most), [who, 0])[0];
+  }
 }
 
-export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}) {
-  const { body, bodies, answers, inTime, refuse } = { ...LIMITS, ...limits } as Limits<E>;
-  const [coming, unread] = [new Budget(bodies / 3, bodies), new Budget(answers / 2, answers)];
+/** Something on its way out. `drop` ends it before its time. */
+export interface Out { who: string; bytes: number; drop(): void }
+
+export class Leaving extends Budget {
+  private readonly waiting = new Map<string, Map<Out, number>>(); // since when, the oldest first
+  constructor(each: number, all: number, private readonly slow: number) {
+    super(each, all);
+  }
+
+  add(one: Out): boolean {
+    while (!this.take(one.who, one.bytes)) {
+      const from = this.holder(one.who, one.bytes);
+      const [oldest] = this.waiting.get(from) ?? [];
+      if (!oldest || (from === one.who && performance.now() - oldest[1] < this.slow)) return false;
+      this.done(oldest[0]);
+      oldest[0].drop();
+    }
+    if (!this.waiting.has(one.who)) this.waiting.set(one.who, new Map());
+    this.waiting.get(one.who)!.set(one, performance.now());
+    return true;
+  }
+
+  /** It is read, given up or dropped. */
+  done(one: Out) {
+    const all = this.waiting.get(one.who);
+    if (!all?.delete(one)) return;
+    if (!all.size) this.waiting.delete(one.who);
+    this.give(one.who, one.bytes);
+  }
+}
+
+/** What the server knows of a request's connection. */
+export interface Lines {
+  /** Whether its answer has gone out whole, or nobody is there any more. */
+  ended(request: Request): boolean;
+  /** Ends it soon unless it is being read. */
+  hurry(request: Request): void;
+}
+
+export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?: Lines) {
+  const { body, bodies, answers, files, inTime, slow, refuse } = { ...LIMITS, ...limits } as Limits<E>;
+  const coming = new Budget(bodies / 3, bodies);
+  const [unread, going] = [new Leaving(answers / 2, answers, slow), new Leaving(files / 2, files, slow)];
+  const sent = new Map<Request, Out>(); // the files in `going`
+  let looked = 0;
+
+  /** Bun sends a file by itself and never says that it has ended, so that is asked here. */
+  function look() {
+    looked = performance.now();
+    for (const [request, file] of sent) if (lines!.ended(request)) sent.delete(request), going.done(file);
+  }
+
+  function sends(request: Request, who: string): boolean {
+    if (sent.size >= files / 2 && performance.now() - looked > LOOK_MS) look();
+    const file = { who, bytes: 1, drop: () => (sent.delete(request), lines!.hurry(request)) };
+    return going.add(file) && !!sent.set(request, file);
+  }
 
   /** The request with all of its body here, or why not. What it says of its length counts for nothing. */
   async function whole(request: Request, env: E, who: string, took: (bytes: number) => void): Promise<Request | Response> {
@@ -103,58 +166,31 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}) {
 
     // A file goes out from the disk, and what is made piece by piece (Content-Disposition) as it is read. Its kind is looked at before its body: Bun forgets it otherwise.
     const { status, headers } = answer;
-    if (isFile(answer) || socketOf(answer)) return answer;
-    const bytes = new Uint8Array(await answer.arrayBuffer());
+    if (socketOf(answer)) return answer;
+    if (!/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition")) {
+      if (!lines || status !== 200 || sends(request, who)) return answer;
+      void answer.body?.cancel().catch(() => {});
+      return refuse(503, request, env);
+    }
+    let bytes: Uint8Array<ArrayBuffer> | null = new Uint8Array(await answer.arrayBuffer());
     if (bytes.length <= SMALL) return new Response(bytes.length ? bytes : null, { status, headers });
-    if (!unread.take(who, bytes.length)) return refuse(503, request, env);
-    let at = 0, waiting = true;
-    const gone = () => { if (waiting) unread.give(who, bytes.length); waiting = false; };
+    let at = 0, stream: ReadableStreamDefaultController<Uint8Array>;
+    const out: Out = { who, bytes: bytes.length, drop: () => ((bytes = null), stream.error(new Error("read too slowly")), lines?.hurry(request)) };
+    if (!unread.add(out)) return refuse(503, request, env);
     headers.set("content-length", String(bytes.length));
     return new Response(new ReadableStream<Uint8Array>({
+      start: (to) => void (stream = to),
       pull(to) {
+        if (!bytes) return;
         to.enqueue(bytes.subarray(at, (at += PART)));
         if (at < bytes.length) return;
         to.close();
-        gone();
+        unread.done(out);
       },
-      cancel: gone,
+      cancel: () => unread.done(out),
     }, { highWaterMark: 0 }), { status, headers });
   };
-  return { handler, stats: () => ({ held_requests_bytes: coming.total, held_answers_bytes: unread.total }) };
-}
-
-export const isFile = ({ headers }: Response) => !/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition");
-
-/** Files on their way out. Bun sends them by itself and never says that one has ended, but from then on it has no address for its request: `ended` asks for that. */
-export class Going {
-  private readonly all = new Map<Request, string>();
-  private readonly places: Budget;
-  private looked = 0;
-  constructor(most: number, private readonly ended: (request: Request) => boolean) {
-    this.places = new Budget(most / 2, most);
-  }
-
-  get total() {
-    return this.places.total;
-  }
-
-  take(request: Request, who: string): boolean {
-    if (!this.places.take(who, 1)) {
-      if (performance.now() - this.looked < LOOK_MS) return false;
-      this.look();
-      if (!this.places.take(who, 1)) return false;
-    }
-    this.all.set(request, who);
-    return true;
-  }
-
-  look() {
-    this.looked = performance.now();
-    for (const [request, who] of this.all) if (this.ended(request)) {
-      this.all.delete(request);
-      this.places.give(who, 1);
-    }
-  }
+  return { handler, look, stats: () => ({ held_requests_bytes: coming.total, held_answers_bytes: unread.total, held_files: going.total }) };
 }
 
 interface Wire { getBufferedAmount(): number; terminate(): void }

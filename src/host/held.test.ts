@@ -3,7 +3,7 @@ import { unlink } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Going, held } from "./held";
+import { held } from "./held";
 import { LiveHost, LiveObject, LiveSocket, WebSocketPair, upgrade } from "./live";
 import { type Serving, serve } from "./serve";
 import { freshDatabase } from "./testing";
@@ -14,20 +14,24 @@ const from = (ip: string, more: RequestInit = {}) => new Request("https://site.t
 const big = { words: "ț".repeat(500_000) }; // 1 MB
 const until = async (done: () => unknown, ms = 10_000) => { for (const end = Date.now() + ms; !(await done()); await Bun.sleep(20)) if (Date.now() > end) throw new Error(`waited ${ms} ms for ${done}`); };
 
-test("answers that nobody reads are counted, for each network and for all; past that one is told to come later, until some are read or given up", async () => {
-  const { handler, stats } = held(async (request) => (request.headers.has("x-small") ? Response.json({ ok: true }) : Response.json(big, { status: 201, headers: { "x-own": "stays" } })), { answers: 6_500_000 });
+test("answers that nobody reads are counted; when there is no place left, the network with the most loses its oldest, and one's own next answer waits until they are slow", async () => {
+  const { handler, stats } = held(async (request) => (request.headers.has("x-small") ? Response.json({ ok: true }) : Response.json(big, { status: 201, headers: { "x-own": "stays" } })), { answers: 6_500_000, slow: 300 });
   const ask = async (ip: string) => handler(from(ip), {}, ctx);
   const [first, second, third, fourth] = [await ask("2001:db8:1:1::1"), await ask("2001:db8:1:2::1"), await ask("2001:db8:1:3::1"), await ask("2001:db8:1:4::1")]; // one line at home, four of its networks
   expect([first, second, third, fourth].map((a) => a.status)).toEqual([201, 201, 201, 503]);
   const others = [];
-  for (let i = 7; i < 11; i++) others.push((await ask(`198.51.100.${i}`)).status);
-  expect(others).toEqual([201, 201, 201, 503]);
+  for (let i = 7; i < 11; i++) others.push(await ask(`198.51.100.${i}`));
+  expect(others.map((a) => a.status)).toEqual([201, 201, 201, 201]);
+  await expect(first.json()).rejects.toThrow("read too slowly");
+  expect(second.headers.get("x-own")).toBe("stays");
+  for (const one of [second, ...others]) expect(await one.json()).toEqual(big);
   expect((await handler(new Request("https://site.test/x", { headers: { "x-small": "1" } }), {}, ctx)).status).toBe(200); // small ones always go
-  expect(first.headers.get("x-own")).toBe("stays");
-  expect(await first.json()).toEqual(big);
-  await second.body!.cancel();
-  expect([(await ask("2001:db8:1:5::1")).status, (await ask("2001:db8:1:6::1")).status, (await ask("2001:db8:1:7::1")).status]).toEqual([201, 201, 503]);
-  expect(stats().held_answers_bytes).toBeWithin(6_000_000, 6_500_000);
+  await Bun.sleep(350);
+  const [fifth, sixth] = [await ask("2001:db8:1:5::1"), await ask("2001:db8:1:6::1")];
+  expect([fifth.status, sixth.status, (await ask("2001:db8:1:7::1")).status]).toEqual([201, 201, 201]);
+  await expect(third.json()).rejects.toThrow("read too slowly");
+  await fifth.body!.cancel();
+  expect(stats().held_answers_bytes).toBeWithin(2_000_000, 2_100_000);
 });
 
 test("requests that never come whole are counted by what came of them, not by what they say, and only until their time is over", async () => {
@@ -104,44 +108,36 @@ test("a hundred uploads that never end take no more than all uploads may, and th
   }
 });
 
-test("a place for a file is free again as soon as one has ended, but full places are not looked through for each request", async () => {
-  const ended = new Set<Request>(), asked = Array.from({ length: 5 }, () => from("198.51.100.7"));
-  let looks = 0;
-  const going = new Going(4, (request) => (looks++, ended.has(request)));
-  const take = (i: number, who: string) => going.take(asked[i]!, who);
-  expect([take(0, "a"), take(1, "a"), take(2, "a"), take(3, "b"), take(4, "b"), going.total, looks]).toEqual([true, true, false, true, true, 4, 2]);
-  await Bun.sleep(15);
-  expect([take(2, "a"), take(2, "c"), looks]).toEqual([false, false, 6]);
-  ended.add(asked[1]!);
-  await Bun.sleep(15);
-  expect([take(2, "a"), going.total]).toEqual([true, 4]);
-});
-
-test("files that nobody reads are limited, for each network and for all, so that their send buffers can't fill the memory; all else goes on, and files too once those are gone", async () => {
+test.each([["song", (n: (name: string) => number) => n("held_files")], ["list", (n: (name: string) => number) => Math.round(n("held_answers_bytes") / 8e6)]] as const)("a %s that nobody reads has its place only until others need it, and its connection ends then; who reads gets it whole", async (what, counted) => {
   const path = join(tmpdir(), `song-${crypto.randomUUID()}.mp3`);
-  await Bun.write(path, new Uint8Array(20_000_000).map((_, i) => i % 251));
-  const it = site({ behindProxy: true, handler: async (request) => (request.url.endsWith("/song") ? new Response(Bun.file(path)) : Response.json({ ok: true })), limits: { files: 20 } });
+  await Bun.write(path, new Uint8Array(20_000_000));
+  const list = { words: "x".repeat(8_000_000) };
+  const answers: Record<string, () => Response> = { song: () => new Response(Bun.file(path)), list: () => Response.json(list), other: () => Response.json({ ok: true }) };
+  const it = site({ behindProxy: true, handler: async (request) => answers[new URL(request.url).pathname.slice(1)]!(), limits: { files: 6, answers: 50_000_000 } });
   const at = `http://127.0.0.1:${it.server.port}/`;
-  const song = async (ip: string) => { const a = await fetch(`${at}song`, { headers: { "cf-connecting-ip": ip } }); const all = await a.bytes(); return [a.status, all.length, all[19_999_999]]; };
-  const going = async () => (await numbers(it))("held_files");
-  const crowd = (ip: string) => deaf(it.server.port!, 30, `GET /song HTTP/1.1\r\nhost: x\r\ncf-connecting-ip: ${ip}\r\n\r\n`);
-  const whole = [200, 20_000_000, 19_999_999 % 251];
+  const read = async (ip: string) => { const a = await fetch(`${at}${what}`, { headers: { "cf-connecting-ip": ip } }); return [a.status, (await a.arrayBuffer()).byteLength]; };
+  const places = async (n: number) => { await until(async () => counted(await numbers(it)) === n); };
+  const crowd = (ip: string) => deaf(it.server.port!, 8, `GET /${what} HTTP/1.1\r\nhost: x\r\ncf-connecting-ip: ${ip}\r\n\r\n`);
+  const whole = [200, what === "song" ? 20_000_000 : JSON.stringify(list).length];
   const ends = [crowd("198.51.100.7")];
   try {
-    await until(async () => (await going()) === 10);
-    expect((await song("198.51.100.7"))[0]).toBe(503);
-    expect(await song("198.51.100.8")).toEqual(whole);
-    await until(async () => (await going()) === 10);
+    await places(3); // half of all
+    expect((await read("198.51.100.7"))[0]).toBe(503);
+    expect(await read("198.51.100.8")).toEqual(whole);
+    await places(3);
     ends.push(crowd("198.51.100.9"));
-    await until(async () => (await going()) === 20);
-    expect((await song("198.51.100.8"))[0]).toBe(503);
-    expect(await fetch(at).then((r) => r.json())).toEqual({ ok: true });
+    await places(6);
+    await until(() => it.server.pendingRequests === 6);
+    expect(await read("198.51.100.8")).toEqual(whole);
+    await until(() => it.server.pendingRequests === 5);
+    expect(await fetch(`${at}other`).then((r) => r.json())).toEqual({ ok: true });
     ends.forEach((end) => end());
-    await until(async () => (await going()) === 0);
-    for (let round = 0; round < 3; round++) {
-      expect(await Promise.all(Array.from({ length: 8 }, () => song("198.51.100.7")))).toEqual(Array(8).fill(whole));
-      await until(async () => (await going()) === 0); // one that was read to its end is counted no more
+    await places(0);
+    for (let round = 0; round < 6; round++) { // what was read to its end gives its place back at once
+      expect(await Promise.all([1, 2, 3].map(() => read("198.51.100.7")))).toEqual(Array(3).fill(whole));
+      await Bun.sleep(30);
     }
+    await places(0);
   } finally {
     ends.forEach((end) => end());
     await it.stop();
