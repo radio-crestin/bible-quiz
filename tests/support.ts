@@ -6,7 +6,7 @@ export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
 /** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
-/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
+/** What `bun run dev` starts in the place of the emails' proxy, next to the site: scripts/mailbox.ts. */
 export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
 /** Until so many emails came: they go out after the answer. */

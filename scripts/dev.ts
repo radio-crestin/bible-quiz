@@ -15,7 +15,7 @@ if ((await run(...build).exited) || (await run("wrangler", "d1", "migrations", "
 if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
 
 const watch = process.argv.includes("--once") ? null : run(...build, "--watch");
-// Without a Telnyx key, emails go nowhere: they are shown at the next port, or at MAILBOX_PORT.
+// Without a key, emails go nowhere: they are shown at the next port, or at MAILBOX_PORT.
 const box = /^TELNYX_API_KEY=./m.test(await Bun.file(".dev.vars").text()) ? null : mailbox(Number(process.env.MAILBOX_PORT ?? Number(port) + 1));
 if (box) console.log(`Emails: ${box.url}`);
 const mail = box ? ["--var", `TELNYX_URL:${box.url.origin}`, "--var", "TELNYX_API_KEY:local"] : [];

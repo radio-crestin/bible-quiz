@@ -2,7 +2,7 @@
  * Puts the site on Cloudflare: bun run deploy. Needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID with more than one account).
  * The first time it also makes the database and the sign-in secret, and wants the site's address: --domain quiz.example.org (a domain in the same account).
  * GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, when set, turn on Google sign-in: once is enough, the site keeps them.
- * TELNYX_API_KEY, set once in the same way, turns on the emails for a forgotten password; they come from MAIL_FROM in wrangler.jsonc.
+ * TELNYX_API_KEY, set once in the same way, turns on the emails for a forgotten password: the key for TELNYX_URL in wrangler.jsonc. They come from MAIL_FROM there.
  * --built: dist/ is already here, made on another machine by `bun run build`.
  */
 import { randomBytes } from "node:crypto";
