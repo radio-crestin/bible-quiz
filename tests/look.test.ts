@@ -133,6 +133,7 @@ test("the way back takes the place of the logo's picture, and pushes nothing in 
 test("the scrollbars are the site's own with a mouse, and are seen on whatever they lie on", async () => {
   const base = await css("base"), own = /^@media \(hover: hover\) and \(pointer: fine\) and \(forced-colors: none\) \{\n([\s\S]*?)\n\}/m.exec(base)?.[1] ?? "";
   for (const part of ["::-webkit-scrollbar {", "::-webkit-scrollbar-thumb {", "scrollbar-color:"]) expect(own).toContain(part); // Chrome, Edge, Safari; and Firefox
+  expect(own).toContain("::-webkit-scrollbar-thumb:hover,"); // Chrome does not know :is() there: it would leave the handle as it is under the mouse
   expect(base.replace(own, "")).not.toMatch(/::-webkit-scrollbar|scrollbar-color/); // a phone keeps its own
   expect(base).toMatch(/^html \{ --thumb: var\(--blue6\)/m);
   for (const on of ["#fff", "page"]) expect(contrast(of("blue6"), of(on))).toBeGreaterThan(3);
