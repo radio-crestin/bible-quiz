@@ -7,6 +7,7 @@ import { useStore } from "../store";
 import { Dialog, Icon, type IconName, Switch } from "../ui";
 import { lang, t } from "../words";
 
+const iPhone = /iPhone/.test(navigator.userAgent); // the switch on its side silences a page
 export const muted = { get value() { return sound.muted; }, watch: sound.watch };
 
 type Choice = Music["choice"];
@@ -25,7 +26,7 @@ export function MusicButton({ onWall = false }: { onWall?: boolean }) {
 }
 
 /** How loud the music is, how loud the effects are, and one switch for all of it. A short effect says how loud they have become. */
-export function Volumes({ onMute }: { onMute?: () => void }) {
+function Volumes({ alone = false, onMute }: { alone?: boolean; onMute?: () => void }) {
   const { loud, effects } = useStore(music), off = useStore(muted);
   const slider = (icon: IconName, title: string, hint: string, value: number, set: (n: number) => void, done?: () => void) => (
     <label class="loud">
@@ -35,9 +36,31 @@ export function Volumes({ onMute }: { onMute?: () => void }) {
   );
   return (
     <div class="volumes">
-      {slider("note", t.musicLoud, t.musicLoudHint, loud, (loud) => setMusic({ loud }))}
-      {slider("effects", t.effectsLoud, t.effectsLoudHint, effects, (effects) => setMusic({ effects }), cues.sample)}
-      <Switch on={!off} title={t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), sound.mute(!on))} />
+      {slider("note", t.musicLoud, alone ? t.aloneMusicHint : t.musicLoudHint, loud, (loud) => setMusic({ loud }), alone ? cues.taste : undefined)}
+      {slider("effects", t.effectsLoud, alone ? t.aloneEffectsHint : t.effectsLoudHint, effects, (effects) => setMusic({ effects }), cues.sample)}
+      <Switch on={!off} title={alone ? t.sound : t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), sound.mute(!on))} />
+    </div>
+  );
+}
+
+/** How loud everything is, in a panel beside the game: it goes on underneath, so that a change is heard at once. `alone`: on the page of somebody who plays alone, where a press beside the panel only closes it, and answers nothing. */
+export function SoundButton({ alone = false }: { alone?: boolean }) {
+  const off = useStore(muted);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => !document.querySelector("dialog[open]") && !box.current!.contains(e.target as Node) && setOpen(false);
+    const press = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && setOpen(false);
+    addEventListener("pointerdown", away);
+    addEventListener("keydown", press);
+    return () => (removeEventListener("pointerdown", away), removeEventListener("keydown", press));
+  }, [open]);
+  return (
+    <div class="sound" ref={box}>
+      <button type="button" class="round" aria-expanded={open} aria-label={t.soundPanel} title={t.soundPanel} onClick={() => setOpen(!open)}><Icon name={off ? "mute" : "sound"} /></button>
+      {open && alone && <div class="beside" onClick={() => setOpen(false)} />}
+      {open && <div class="card sound-panel"><Volumes alone={alone} />{alone ? iPhone && <p class="fine">{t.iPhoneSilent}</p> : <MusicButton onWall />}</div>}
     </div>
   );
 }

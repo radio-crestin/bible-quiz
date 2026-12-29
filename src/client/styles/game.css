@@ -120,6 +120,8 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 
 .big-controls { position: absolute; z-index: 4; bottom: max(6px, calc(var(--u) * 2.1 - 29px)); left: 50%; translate: -50%; display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 99px; background: #121735e6; --round: #ffffff24; transition: opacity .25s; } .big-controls > .btn { border-radius: 99px; } .wall.idle .big-controls:not(:has(.sound-panel, :focus-visible)) { opacity: 0; pointer-events: none; }
 .sound { position: relative; } .sound > .round[aria-expanded="true"] { background: #fff; color: var(--blue7); } .sound-panel { position: absolute; bottom: calc(100% + 16px); left: 50%; translate: -50%; width: min(370px, calc(100vw - 28px)); display: grid; gap: 16px; font-size: 1rem; box-shadow: 0 0 0 5px #12173533; text-align: left; animation: open .2s var(--out); }
+/* The same, under its button at the top of the page of somebody who plays alone */
+.play-top:has(.sound-panel) { position: relative; z-index: 5; } .play .sound-panel { top: calc(100% + 10px); bottom: auto; left: auto; right: 0; translate: none; padding: 18px; max-height: calc(100dvh - 76px); overflow-y: auto; } .beside { position: fixed; inset: 0; }
 .big-start { position: fixed; z-index: 6; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: #121735d9; text-align: center; font-size: 1.15rem; } .big-start p { max-width: 26em; color: var(--pale); }
 
 /* People join */

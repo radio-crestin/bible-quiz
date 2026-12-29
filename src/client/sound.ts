@@ -1,4 +1,4 @@
-/** The way out of every sound, and how loud it is. Only the big screen, and the window where its music is chosen, make one: what they play is in cues.ts and music.ts. */
+/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of somebody who plays alone make one: what they play is in cues.ts and music.ts. */
 
 let audio: AudioContext | null = null;
 let out: GainNode;
@@ -29,7 +29,7 @@ function wake(): Promise<void> {
     tension.connect(out);
     audio.onstatechange = tell;
   }
-  return audio.state === "suspended" ? audio.resume() : Promise.resolve();
+  return audio.state === "running" ? Promise.resolve() : audio.resume().catch(() => {}); // an iPhone also calls it "interrupted", after a call or a lock: the next touch tries again
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
@@ -57,7 +57,7 @@ export const sound = {
   },
   wake,
   /**
-   * The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. `then` runs in each, while it still counts as one.
+   * The first touch or key anywhere in this window wakes the sound, for as long as the page that makes it is open. `then` runs in each, while it still counts as one.
    * Nobody is told of a touch that changes nothing: the page would be drawn again in the middle of a click, and undo it.
    */
   wakeOnTouch(then: () => void) {
