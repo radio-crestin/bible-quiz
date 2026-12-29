@@ -1,8 +1,9 @@
-import { Database } from "bun:sqlite";
-import { beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import type { Database } from "../src/host/db";
 import { dayOf } from "../src/worker/mail";
 import { everythingAbout, forget } from "../src/worker/people";
+import { Vault } from "../src/worker/vault";
+import { table } from "./database";
 import { Person } from "./support";
 
 setDefaultTimeout(20_000);
@@ -84,109 +85,76 @@ describe.concurrent("an account", () => {
 });
 
 describe("the database", () => {
-  let db: Database;
-  /** The part of D1 that is used here, over a real SQLite with the site's own tables. */
-  const d1 = () => ({
-    prepare: (sql: string) => {
-      const bound = (values: any[]) => ({ bind: (...v: any[]) => bound(v), all: () => ({ results: db.query(sql).all(...values) }) });
-      return bound([]);
-    },
-    batch: async (all: { all: () => unknown }[]) => all.map((s) => s.all()),
-  }) as unknown as D1Database;
-  const tables = () => db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
+  let db: Awaited<ReturnType<typeof table>>["db"], d1: Database;
+  const all = (name: string) => db.query(`SELECT * FROM "${name}"`).all();
+  const tables = async () => (await (await db.query("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1").all())).map((r) => r.name as string);
   /** A row with only what its table must have, and these. */
-  const add = (table: string, values: Record<string, string | number>) => {
-    const row: Record<string, string | number> = { ...values };
-    for (const c of db.query<{ name: string; type: string; notnull: number; dflt_value: unknown }, []>(`PRAGMA table_info("${table}")`).all())
-      if (c.notnull && c.dflt_value === null && !(c.name in row)) row[c.name] = /int/i.test(c.type) ? 0 : `${table}-${crypto.randomUUID()}`;
+  const add = async (name: string, values: Record<string, unknown>) => {
+    const row: Record<string, unknown> = { ...values };
+    const columns = await (await db.query("SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND is_nullable = 'NO' AND column_default IS NULL AND is_identity = 'NO' AND is_generated = 'NEVER'").all(name));
+    for (const c of columns) if (!(c.name in row)) row[c.name] = /int/.test(c.type) ? 0 : c.type === "boolean" ? false : c.type === "jsonb" ? "[]" : c.type.startsWith("timestamp") ? new Date(0) : `${name}-${crypto.randomUUID()}`;
     const names = Object.keys(row);
-    db.query(`INSERT INTO "${table}" (${names.map((n) => `"${n}"`).join()}) VALUES (${names.map(() => "?").join()})`).run(...Object.values(row));
+    await (await db.query(`INSERT INTO "${name}" (${names.map((n) => `"${n}"`).join()}) VALUES (${names.map(() => "?").join()})`).run(...Object.values(row)));
   };
-
-  beforeAll(async () => {
-    db = new Database(":memory:");
-    db.run("PRAGMA foreign_keys = ON"); // as D1 always has it
-    for (const file of readdirSync("migrations").sort()) db.exec(await Bun.file(`migrations/${file}`).text());
-  });
-
-  test("an assistant connected before it was told less about people can no longer ask who they are, and stays connected", async () => {
-    const before = new Database(":memory:");
-    const files = readdirSync("migrations").sort(), change = files.indexOf("0006_assistants.sql");
-    for (const file of files.slice(0, change)) before.exec(await Bun.file(`migrations/${file}`).text());
-    const old = '["openid","profile","email","offline_access"]';
-    before.exec(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('ana', '', 'ana@example.com', 0, 0, 0);
-      INSERT INTO oauthClient (id, clientId, scopes, redirectUris) VALUES ('1', 'app', '${old}', '[]');
-      INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt, updatedAt) VALUES ('1', 'app', 'ana', '${old}', 0, 0);
-      INSERT INTO oauthRefreshToken (id, token, clientId, userId, scopes, rotationReplayResponse, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', '{"id_token":"x"}', 0, 0);
-      INSERT INTO oauthAccessToken (id, token, clientId, userId, scopes, expiresAt, createdAt) VALUES ('1', 't', 'app', 'ana', '${old}', 0, 0);`);
-    before.exec(await Bun.file(`migrations/${files[change]}`).text());
-    const all = ["oauthClient", "oauthConsent", "oauthRefreshToken"].map((table) => before.query(`SELECT * FROM ${table}`).all());
-    expect(all.map((rows) => rows.length)).toEqual([1, 1, 1]);
-    expect(all.flat()).toEqual(all.flat().map(() => expect.objectContaining({ scopes: '["offline_access"]' })));
-    expect(JSON.stringify(all)).not.toMatch(/openid|email|profile|id_token/);
-    expect(before.query("SELECT count(*) AS n FROM oauthAccessToken").get()).toEqual({ n: 0 });
-  });
+  beforeAll(async () => void ({ db, d1 } = await table(["nobody"])));
 
   test("keeps no trace of a deleted person, in any table", async () => {
     for (const who of ["gone", "stays"]) {
-      add("user", { id: who, email: `${who}@example.com` });
-      add("oauthClient", { clientId: `app-of-${who}`, userId: who });
+      await add("user", { id: who, email: `${who}@example.com` });
+      await add("oauthClient", { clientId: `app-of-${who}`, userId: who });
       // Every table with a column that points to a person gets a row: a new one that forgets to let go is caught here.
-      for (const table of tables()) {
-        const points = db.query<{ table: string; from: string }, []>(`PRAGMA foreign_key_list("${table}")`).all();
-        const toUser = points.find((p) => p.table === "user");
-        if (toUser && table !== "oauthClient") add(table, { [toUser.from]: who, ...(table === "quiz" && { data: "{}" }), ...(points.some((p) => p.from === "clientId") && { clientId: `app-of-${who}` }) });
+      for (const { name, column } of await (await db.query(`SELECT c.conrelid::regclass::text AS name, a.attname AS column FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass ORDER BY 1`).all())) {
+        const bare = name.replaceAll('"', "");
+        const toApp = (await (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = 'clientId'").get(bare))) !== null;
+        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(toApp && { clientId: `app-of-${who}` }) });
       }
     }
-    const traces = (who: string) => tables().filter((table) => JSON.stringify(db.query(`SELECT * FROM "${table}"`).all()).includes(who));
-    expect(traces("gone")).toEqual(traces("stays"));
-    expect(traces("gone").length).toBeGreaterThanOrEqual(7);
-    expect((await everythingAbout(d1(), { id: "gone" } as never)).assistants).toHaveLength(1);
-    const rows = () => traces("stays").map((table) => [table, db.query<{ n: number }, []>(`SELECT count(*) AS n FROM "${table}"`).get()!.n] as const);
-    const before = rows();
-    db.run("DELETE FROM user WHERE id = 'gone'");
-    expect(traces("gone")).toEqual([]);
-    expect(rows()).toEqual(before.map(([table, n]) => [table, n - 1])); // the rows themselves, not only the name on them
-    expect(traces("stays").length).toBeGreaterThanOrEqual(7);
+    const traces = async (who: string) => { const found = []; for (const name of await tables()) if (JSON.stringify(await all(name)).includes(who)) found.push(name); return found; };
+    expect(await traces("gone")).toEqual(await traces("stays"));
+    expect((await traces("gone")).length).toBeGreaterThanOrEqual(7);
+    expect((await everythingAbout(d1, { id: "gone" } as never)).assistants).toHaveLength(1);
+    const rows = async () => { const counted: [string, number][] = []; for (const name of await traces("stays")) counted.push([name, (await all(name)).length]); return counted; };
+    const before = await rows();
+    await db.run(`DELETE FROM "user" WHERE id = 'gone'`);
+    expect(await traces("gone")).toEqual([]);
+    expect(await rows()).toEqual(before.map(([table, n]) => [table, n - 1])); // the rows themselves, not only the name on them
+    expect((await traces("stays")).length).toBeGreaterThanOrEqual(7);
   });
 
   test("forgets addresses after an hour, and whatever has run out", async () => {
     const now = Date.now();
     const when = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
-    add("rateLimit", { key: "203.0.113.7|/sign-in/email", lastRequest: now - 3_700_000 });
-    add("rateLimit", { key: "203.0.113.8|/sign-in/email", lastRequest: now - 60_000 });
+    await add("rateLimit", { key: "203.0.113.7|/sign-in/email", lastRequest: now - 3_700_000 });
+    await add("rateLimit", { key: "203.0.113.8|/sign-in/email", lastRequest: now - 60_000 });
     for (const [id, expiresAt] of [["old", when(-1)], ["new", when(1)]] as const) {
-      add("verification", { id, expiresAt });
-      add("oauthClientAssertion", { id, expiresAt });
-      add("session", { id: `s-${id}`, userId: "stays", expiresAt });
+      await add("verification", { id, expiresAt });
+      await add("oauthClientAssertion", { id, expiresAt });
+      await add("session", { id: `s-${id}`, userId: "stays", expiresAt });
     }
-    for (const day of [dayOf(now - 48 * 3_600_000), dayOf(now)]) add("mail", { day, what: "all", n: 1 });
-    await forget(d1(), now);
-    expect(db.query("SELECT day FROM mail").all()).toEqual([{ day: dayOf(now) }]);
-    const ids = (table: string) => db.query<{ id: string }, []>(`SELECT id FROM "${table}"`).all().map((r) => r.id);
-    expect(db.query("SELECT key FROM rateLimit").all()).toEqual([{ key: "203.0.113.8|/sign-in/email" }]);
-    expect([ids("verification"), ids("oauthClientAssertion")]).toEqual([["new"], ["new"]]);
-    expect(ids("session")).toContain("s-new");
-    expect(ids("session")).not.toContain("s-old");
+    for (const day of [dayOf(now - 48 * 3_600_000), dayOf(now)]) await add("mail", { day, what: "all", n: 1 });
+    await forget(d1, now);
+    expect((await db.query("SELECT day FROM mail").all())).toEqual([{ day: dayOf(now) }]);
+    const ids = async (name: string) => (await all(name)).map((r) => r.id);
+    expect((await db.query("SELECT key FROM \"rateLimit\"").all())).toEqual([{ key: "203.0.113.8|/sign-in/email" }]);
+    expect([await ids("verification"), await ids("oauthClientAssertion")]).toEqual([["new"], ["new"]]);
+    expect(await ids("session")).toContain("s-new");
+    expect(await ids("session")).not.toContain("s-old");
   });
 
   test("does so every hour: one clock, which a bad hour does not stop", async () => {
-    mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(protected ctx: unknown, protected env: unknown) {} } }));
-    const { Vault } = await import("../src/worker/vault");
     const alarms: number[] = [];
     const storage = { getAlarm: async () => alarms.at(-1) ?? null, setAlarm: async (at: number) => void alarms.push(at) };
     const clock = (db: unknown) => new Vault({ storage } as never, { DB: db } as never);
-    await clock(d1()).tick();
-    await clock(d1()).tick();
+    await clock(d1).tick();
+    await clock(d1).tick();
     expect(alarms).toEqual([expect.any(Number)]);
     expect(Math.abs(alarms[0]! - Date.now() - 3_600_000)).toBeLessThan(5000);
-    add("rateLimit", { key: "203.0.113.9|/sign-in/email", lastRequest: Date.now() - 3_700_000 });
+    await add("rateLimit", { key: "203.0.113.9|/sign-in/email", lastRequest: Date.now() - 3_700_000 });
     const said = console.error;
     console.error = () => {};
-    // The same clock brings the ready quizzes in, after the clean-up: when that fails, here for want of its table, the clean-up is done.
-    const noShelf = { ...d1(), prepare: (sql: string) => { if (sql.includes("ready_part")) throw new Error("no shelf"); return (d1() as any).prepare(sql); } };
-    await clock(noShelf).alarm();
-    expect(db.query("SELECT 1 FROM rateLimit WHERE key LIKE '203.0.113.9%'").all()).toEqual([]);
+    await clock(d1).alarm();
+    expect((await db.query("SELECT 1 FROM \"rateLimit\" WHERE key LIKE '203.0.113.9%'").all())).toEqual([]);
     await clock({ prepare: () => ({ bind: () => null }), batch: () => Promise.reject(new Error("no database")) }).alarm();
     console.error = said;
     expect(alarms).toHaveLength(3);

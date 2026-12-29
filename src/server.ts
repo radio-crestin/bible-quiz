@@ -1,0 +1,59 @@
+/**
+ * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
+ * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
+ * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas; BEHIND_PROXY=1 where only the proxy can reach it;
+ * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
+ */
+import { Database } from "./host/db";
+import { LiveHost } from "./host/live";
+import { type Handler, files, limiter, serve } from "./host/serve";
+import { SETTINGS } from "./settings";
+import { closed } from "./worker/closed";
+import app from "./worker/index";
+import { Online } from "./worker/online";
+import { GameRoom } from "./worker/room";
+import { Vault } from "./worker/vault";
+
+const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED } = process.env;
+if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
+
+const db = new Database(DATABASE_URL);
+const live = new LiveHost(db);
+const pages = process.env.PAGES ?? "dist";
+const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;
+const env: Env = {
+  ...settings,
+  DB: db,
+  // On the machine of whoever works on the pages, they change while the site runs.
+  ASSETS: process.env.PAGES_FRESH ? { fetch: async (asked) => (await files(pages)).fetch(asked) } : await files(pages),
+  ROOMS: live.namespace("room", GameRoom, () => env),
+  VAULT: live.namespace("vault", Vault, () => env),
+  ONLINE: live.namespace("online", Online, () => env),
+  // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
+  GAMES: limiter({ limit: 20, period: 60 }),
+  REPORTS: limiter({ limit: 60, period: 60 }),
+  NEW_ANSWERS: limiter({ limit: 20, period: 60 }),
+  PLAYERS: limiter({ limit: 400, period: 60 }),
+  BETTER_AUTH_SECRET,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  TELNYX_API_KEY: process.env.TELNYX_API_KEY,
+};
+const shut = CLOSED === "1";
+if (!shut) await live.start();
+
+const site = serve({
+  handler: shut ? closed : (app.fetch as Handler<Env>),
+  env,
+  live: shut ? undefined : live,
+  port: Number(PORT),
+  hostname: process.env.HOST ?? "0.0.0.0",
+  metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
+  behindProxy: BEHIND_PROXY === "1",
+  hosts: HOSTS?.split(","),
+  ready: shut ? undefined : () => db.prepare("SELECT 1").first(),
+});
+console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
+
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.on(signal, () => void site.stop().then(() => db.close()).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

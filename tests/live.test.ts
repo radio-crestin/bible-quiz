@@ -584,8 +584,7 @@ describe.concurrent("quizzes", () => {
       const online = SITE.startsWith("https");
       const { status, headers } = await fetch(online ? SITE.replace("https", "http") + path : SITE + path, { method, redirect: "manual", headers: { cookie: "a=1", ...(!online && { host: "quiz.example.org" }) } });
       expect([301, 308]).toContain(status);
-      // On this machine Wrangler writes its own address over ours, http included: there only the rest of it is seen.
-      expect(headers.get("location")).toBe(online ? SITE + path : `http://quiz.example.org${path}`);
+      expect(headers.get("location")).toBe(online ? SITE + path : `https://quiz.example.org${path}`);
     }
   });
 

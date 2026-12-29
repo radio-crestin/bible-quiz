@@ -5,13 +5,11 @@
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "vite build",
-    "check": "bun run types && tsc --noEmit",
-    "test": "bun test tests",
+    "check": "tsc --noEmit",
+    "test": "bun test src/host tests",
     "test:full": "bun scripts/test-full.ts",
-    "types": "WRANGLER_HIDE_BANNER=true wrangler types src/worker/env.d.ts --include-runtime --strict-vars=false > /dev/null",
-    "seed": "bun scripts/seed.ts",
-    "deploy": "bun scripts/deploy.ts",
-    "owner": "bun scripts/owner.ts"
+    "start": "bun src/server.ts",
+    "prepare-site": "bun src/prepare.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "1.7.32",
@@ -30,7 +28,6 @@
     "@types/pg": "8.23.1",
     "embedded-postgres": "18.7.0-beta.19",
     "typescript": "^7.1.2",
-    "vite": "8.4.6",
-    "wrangler": "4.177.0"
+    "vite": "8.4.6"
   }
 }

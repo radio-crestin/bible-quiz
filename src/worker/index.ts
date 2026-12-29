@@ -19,14 +19,11 @@ import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
-
-export { Online } from "./online";
-export { GameRoom } from "./room";
-export { Vault } from "./vault";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -39,7 +36,7 @@ const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf
 const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const reportsFor = async (c: Context<App>) => new Reports(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
+const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -61,7 +58,7 @@ app.use("*", async (c, next) => {
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
 
-let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
+let ticking = false; // once is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
@@ -81,7 +78,8 @@ app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ err
 /** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
 app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
-app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, await caches.open("source")) }));
+const source = remembered();
+app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
@@ -96,7 +94,7 @@ app.post("/api/forgot", async (c) => {
   const known = await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now());
   const mailIt = () => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request: new Request(c.req.url, { headers: { "accept-language": lang } }) });
   // A second later, and the same wait without an account: work that begins at once, or a request that is kept open, changes the time of the answer by a little that can be measured.
-  c.executionCtx.waitUntil(scheduler.wait(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
+  c.executionCtx.waitUntil(Bun.sleep(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
   return c.body(null, 204);
 });
 /** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
@@ -129,20 +127,18 @@ app.get("/api/quizzes", async (c) => {
   if (ids !== undefined) return c.json(await quizzes.some(ids.split(",")));
   return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
 });
-const shelfKey = (c: Context<App>) => new URL("/api/order", c.req.url).href;
-/**
- * What puts the public quizzes in order. Everyone who opens the site needs it, and it is read from every one of them, two rows for each.
- * So it is read once in half an hour: the free plan lets all the sites of the account read five million rows a day. A game counts in the lists by then.
- */
-const shelfOf = async (c: Context<App>): Promise<OnShelf[]> => {
-  const cache = await caches.open("shelf");
-  const kept = await cache.match(shelfKey(c));
-  if (kept) return kept.json();
-  const shelf = await new Quizzes(c.env.DB, null).shelf();
-  c.executionCtx.waitUntil(cache.put(shelfKey(c), c.json(shelf, 200, { "cache-control": "max-age=1800" })));
-  return shelf;
+/** What puts the public quizzes in order. Everyone who opens the site needs it, so all who come within a minute share one reading. */
+const SHELF_MS = 60_000;
+let shelf: { read: Promise<OnShelf[]>; until: number } | null = null;
+const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
+  if (!shelf || shelf.until < Date.now()) {
+    const next = { read: new Quizzes(c.env.DB, null).shelf(), until: Date.now() + SHELF_MS };
+    next.read.catch(() => void (shelf === next && (shelf = null))); // the next one to ask tries again
+    shelf = next;
+  }
+  return shelf.read;
 };
-const readAgain = async (c: Context<App>) => void (await (await caches.open("shelf")).delete(shelfKey(c)));
+const readAgain = () => void (shelf = null);
 app.get("/api/subjects", async (c) => c.json(await new Quizzes(c.env.DB, null).subjects(await shelfOf(c)), 200, { "cache-control": "no-store" }));
 app.get("/api/order", async (c) => {
   const { sort, search, theme, about, count } = z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }).parse(c.req.query());
@@ -163,11 +159,11 @@ app.put("/api/quizzes/:id", async (c) => {
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
-  await readAgain(c);
+  readAgain();
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
-  if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c);
+  if (await (await quizzesFor(c)).remove(c.req.param("id"))) readAgain();
   return c.body(null, 204);
 });
 

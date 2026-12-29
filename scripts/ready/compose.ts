@@ -31,7 +31,7 @@ export interface Ready {
 type Done = Ready & Required<Pick<Ready, "en" | "people" | "events" | "topics">>;
 export interface Made { id: string; questions: string[]; quiz: Quiz }
 
-const FILE = "content/resurse-crestine/questions.jsonl";
+const FILE = `${import.meta.dir}/../../content/resurse-crestine/questions.jsonl`;
 export const collection = async (): Promise<Ready[]> => (await Bun.file(FILE).text()).trim().split("\n").map((l) => JSON.parse(l));
 
 const LENGTH = 15; // about ten minutes of play

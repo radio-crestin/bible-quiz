@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
 import { CLOSED, type Names, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
@@ -35,19 +35,19 @@ interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolea
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
 
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
-export class GameRoom extends DurableObject<Env> {
+export class GameRoom extends LiveObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
   private after: After | null = null;
   private music: Tune | undefined;
-  private seats = new Map<WebSocket, Seat>();
+  private seats = new Map<LiveSocket, Seat>();
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
-  private pace = new WeakMap<WebSocket, { from: number; count: number }>();
+  private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
 
-  constructor(ctx: DurableObjectState, env: Env) {
+  constructor(ctx: LiveState, env: Env) {
     super(ctx, env);
     const kv = ctx.storage.kv;
     const state = kv.get<Omit<State, "slides">>("state");
@@ -191,10 +191,10 @@ export class GameRoom extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     if (this.game) this.sit(server, { role: null, id: null, host: false });
     else server.close(CLOSED.gone, "no such game");
-    return new Response(null, { status: 101, webSocket: client });
+    return upgrade(client);
   }
 
-  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+  override async webSocketMessage(ws: LiveSocket, raw: string | ArrayBuffer) {
     const now = Date.now();
     if (typeof raw !== "string" || raw.length > MAX_MESSAGE || this.tooFast(ws, now)) return ws.close(1008, "too much");
     let message: ToServer;
@@ -208,11 +208,11 @@ export class GameRoom extends DurableObject<Env> {
     this.handle(ws, seat, message, now);
   }
 
-  override async webSocketClose(ws: WebSocket) {
+  override async webSocketClose(ws: LiveSocket) {
     this.leave(ws);
   }
 
-  override async webSocketError(ws: WebSocket) {
+  override async webSocketError(ws: LiveSocket) {
     this.leave(ws);
   }
 
@@ -229,7 +229,7 @@ export class GameRoom extends DurableObject<Env> {
     this.changed(now);
   }
 
-  private handle(ws: WebSocket, seat: Seat, m: ToServer, now: number) {
+  private handle(ws: LiveSocket, seat: Seat, m: ToServer, now: number) {
     const game = this.game!;
     switch (m?.t) {
       case "clock":
@@ -331,7 +331,7 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  private hello(ws: WebSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
+  private hello(ws: LiveSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
     if (this.seats.get(ws)?.role) return; // said once: a socket is one person
     if (m.role === "host" || m.role === "screen") {
       const { way } = this.game!.state;
@@ -361,7 +361,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Whoever opened a game to play it alone has its only place, with no name, and it begins when they come. Also when their browser never heard which place that is. */
-  private alone(ws: WebSocket, now: number) {
+  private alone(ws: LiveSocket, now: number) {
     const game = this.game!;
     const token = newSecret();
     const [before] = game.players.values();
@@ -398,7 +398,7 @@ export class GameRoom extends DurableObject<Env> {
     return true;
   }
 
-  private leave(ws: WebSocket) {
+  private leave(ws: LiveSocket) {
     const seat = this.seats.get(ws);
     this.seats.delete(ws);
     this.countScreens();
@@ -485,7 +485,7 @@ export class GameRoom extends DurableObject<Env> {
     this.showAll(now);
   }
 
-  private show(ws: WebSocket, now: number, here = this.here()) {
+  private show(ws: LiveSocket, now: number, here = this.here()) {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
     const game = this.game!;
@@ -530,7 +530,7 @@ export class GameRoom extends DurableObject<Env> {
     return ids;
   }
 
-  private sit(ws: WebSocket, seat: Seat) {
+  private sit(ws: LiveSocket, seat: Seat) {
     this.seats.set(ws, seat);
     ws.serializeAttachment(seat);
     this.countScreens();
@@ -548,13 +548,13 @@ export class GameRoom extends DurableObject<Env> {
     return false;
   }
 
-  private drop(ws: WebSocket, code: number, why: string) {
+  private drop(ws: LiveSocket, code: number, why: string) {
     this.seats.delete(ws);
     this.countScreens();
     ws.close(code, why);
   }
 
-  private tooFast(ws: WebSocket, now: number): boolean {
+  private tooFast(ws: LiveSocket, now: number): boolean {
     const p = this.pace.get(ws);
     if (!p || now - p.from > BURST_MS) this.pace.set(ws, { from: now, count: 1 });
     else p.count++;
@@ -613,7 +613,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 }
 
-function send(ws: WebSocket, message: ToClient) {
+function send(ws: LiveSocket, message: ToClient) {
   try {
     ws.send(JSON.stringify(message));
   } catch {

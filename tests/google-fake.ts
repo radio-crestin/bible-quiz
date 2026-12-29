@@ -1,10 +1,7 @@
 /**
- * The site with Google sign-in turned on, and nobody at Google: this plays its part, for tests/google.test.ts.
+ * Nobody at Google: this plays its part, for tests/google.test.ts, in a site started with it (bun --preload).
  * The "code" that comes back from Google is here the person themselves, as Google would describe them.
- * Run by Node: Wrangler's harness cannot reach its Worker from Bun. Prints the site's address, and stops with its input.
  */
-import { createTestHarness } from "wrangler";
-
 const real = globalThis.fetch;
 const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const google = async (input: ConstructorParameters<typeof Request>[0], init?: RequestInit) => {
@@ -17,12 +14,5 @@ const google = async (input: ConstructorParameters<typeof Request>[0], init?: Re
   const id_token = [part({ alg: "none" }), part({ iss: "https://accounts.google.com", aud: "test-id", ...person }), ""].join(".");
   return Response.json({ access_token: "from-google", refresh_token: "from-google", id_token, token_type: "Bearer", expires_in: 3600, scope: "openid email" });
 };
-globalThis.fetch = google as typeof fetch;
-
-const site = createTestHarness({
-  workers: [{ configPath: "wrangler.jsonc", secrets: { BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" } }],
-});
-const { url } = await site.listen();
-await site.getWorker().applyD1Migrations("DB");
-console.log(`READY ${url.origin}`);
-process.stdin.resume().on("end", () => void site.close().finally(() => process.exit(0)));
+globalThis.fetch = Object.assign(google, real);
+export {};

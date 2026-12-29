@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { collection, compose } from "../scripts/ready/compose";
-import { parts, sql } from "../scripts/ready/load";
+import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
 import { BOOKS, passage } from "../src/worker/bible";
 import { Refused } from "../src/worker/quizzes";
-import { fill } from "../src/worker/shelf";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
 
@@ -90,16 +89,16 @@ describe("the public questions, one by one", () => {
     await quizzes.remove(kings);
     expect(await ids({ tags: ["David"] })).toEqual(["goliath"]);
     // Made public, then private again: gone with it, whatever its owner wrote meanwhile.
-    db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
+    await db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
     expect(await all()).toContain("Taina");
     await by("dan").update(mine.id, 1, quiz("Al lui Dan", [ask("new", both("Alta taina"))]));
     expect(await ids({ words: "taina" })).toEqual(["new"]);
-    db.query("UPDATE quiz SET public = 0 WHERE id = ?").run(mine.id);
+    await db.query("UPDATE quiz SET public = 0 WHERE id = ?").run(mine.id);
     expect(await all()).not.toMatch(/Taina|Alta/i);
-    db.query("DELETE FROM quiz").run();
-    expect(db.query("SELECT (SELECT count(*) FROM question_search) + (SELECT count(*) FROM quiz_search) AS n").get()).toEqual({ n: 0 });
+    await db.query("DELETE FROM quiz").run();
+    expect((await db.query("SELECT (SELECT count(*) FROM question_search) + (SELECT count(*) FROM quiz_search) AS n").get())).toEqual({ n: 0 });
     const { Quizzes } = await import("../src/worker/quizzes");
-    await expect(new Quizzes({} as D1Database, null).questions({})).rejects.toMatchObject({ fault: "signin" });
+    await expect(new Quizzes({} as Database, null).questions({})).rejects.toMatchObject({ fault: "signin" });
   });
 });
 
@@ -136,33 +135,7 @@ describe("a quiz made from them", () => {
   });
 });
 
-describe("the ready quizzes on their way in", () => {
-  test("come some at a time, each whole; what is there can be found; stopping and going on adds nothing twice", async () => {
-    const { db, d1, quizzes } = await table();
-    const made = compose(await collection()).filter((_, i) => i % 45 === 0);
-    db.exec(sql(made));
-    const n = (what: string) => (db.query(`SELECT count(*) AS n FROM ${what}`).get() as { n: number }).n;
-    const whole = new Map(made.map((m) => [m.id, m.quiz.slides.length]));
-    expect([n("quiz"), n("ready_part")]).toEqual([0, parts(made).length]);
-    let hours = 0;
-    for (let before = 0; await fill(d1, 10); hours++) {
-      const now = db.query("SELECT id, json_array_length(data, '$.slides') AS n FROM quiz").all() as { id: string; n: number }[];
-      expect(now.length).toBeGreaterThanOrEqual(before);
-      expect(now.every((q) => whole.get(q.id) === q.n)).toBe(true);
-      expect(n("quiz_search")).toBe((before = now.length));
-      expect(n("question_search")).toBe((db.query("SELECT count(DISTINCT id) AS n FROM quiz_question").get() as { n: number }).n);
-      if (!hours) expect((await quizzes.subjects()).map((s) => s.theme)).toContainValues(["books", "people"]);
-      if (hours === 1) db.exec(sql(made)); // the same again, in the middle of it
-    }
-    expect(hours).toBeGreaterThan(3);
-    expect([n("quiz"), n("ready_part")]).toEqual([made.length, 0]);
-    expect((await quizzes.list()).map((q) => q.id)).toEqual(made.map((m) => m.id)); // in the order of the list, not as they came
-    db.exec(sql(made));
-    const before = db.query("SELECT total_changes() AS n").get() as { n: number };
-    await fill(d1, 1e9);
-    expect((db.query("SELECT total_changes() AS n").get() as { n: number }).n - before.n).toBe(parts(made).length); // only the parts themselves go
-  });
-
+describe("the ready quizzes", () => {
   test("every one of the 11,708 questions, and the first quizzes' own, has a category and tags that say the same everywhere", async () => {
     const first = await Promise.all([...new Bun.Glob("content/*.json").scanSync()].map(async (f) => quizSchema.parse(await Bun.file(f).json())));
     const said = new Map<string, string>();

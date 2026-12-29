@@ -1,3 +1,4 @@
+import type { Database } from "../host/db";
 import { playable } from "../shared/check";
 import { type Slide, quizSchema } from "../shared/quiz";
 import { type OwnResult, type Place, KEPT_DAYS, rulesOf } from "../shared/results";
@@ -13,7 +14,7 @@ export type Mine = [quizId: string, player: string];
 
 /** What the leaderboards keep: see migrations/0005_results.sql. Nothing older than KEPT_DAYS is ever read, and `sweep` deletes it. */
 export class Results {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   /** Each player has one row for a quiz: their best game. `results`: in the game's order, which a tie keeps. Nothing is kept if the quiz changed since the game began with `slides`. */
   async save(quizId: string, slides: Slide[], results: NewResult[], now: number) {
@@ -21,8 +22,8 @@ export class Results {
     const quiz = await this.db.prepare("SELECT version, data FROM quiz WHERE id = ?").bind(quizId).first<{ version: number; data: string }>();
     if (!quiz || rulesOf(playable(quizSchema.parse(JSON.parse(quiz.data)))) !== rulesOf(slides)) return;
     const put = this.db.prepare(
-      `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4, ?5, ?6 FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
-       ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > score OR at <= ?8`,
+      `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4::int, ?5::int, ?6::bigint FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
+       ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > result.score OR result.at <= ?8`,
     );
     await this.db.batch(results.map((r, i) => put.bind(quizId, r.player, r.name, r.score, r.hits, now + i, quiz.version, now - KEPT_MS)));
   }
@@ -45,9 +46,9 @@ export class Results {
   async mine(mine: Mine[], now: number): Promise<OwnResult[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT r.quiz_id AS quizId, r.name, r.score, r.hits, r.at, json_extract(q.data, '$.title') AS title,
+        `SELECT r.quiz_id AS "quizId", r.name, r.score, r.hits, r.at, (q.data::json -> 'title')::text AS title,
            (SELECT count(*) + 1 FROM result o WHERE o.quiz_id = r.quiz_id AND o.at > ?2 AND (o.score > r.score OR (o.score = r.score AND o.at < r.at))) AS place
-         FROM json_each(?1) k JOIN result r ON r.quiz_id = k.value ->> 0 AND r.player = k.value ->> 1 JOIN quiz q ON q.id = r.quiz_id
+         FROM json_array_elements(?1::json) k JOIN result r ON r.quiz_id = k ->> 0 AND r.player = k ->> 1 JOIN quiz q ON q.id = r.quiz_id
          WHERE r.at > ?2 ORDER BY r.at DESC`,
       )
       .bind(JSON.stringify(mine), now - KEPT_MS)
@@ -56,7 +57,7 @@ export class Results {
   }
 
   async remove(mine: Mine[]) {
-    await this.db.prepare("DELETE FROM result WHERE (quiz_id, player) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?1))").bind(JSON.stringify(mine)).run();
+    await this.db.prepare("DELETE FROM result WHERE (quiz_id, player) IN (SELECT k ->> 0, k ->> 1 FROM json_array_elements(?1::json) k)").bind(JSON.stringify(mine)).run();
   }
 
   /** Every hour: deletes what would be kept for too long before the next time. */

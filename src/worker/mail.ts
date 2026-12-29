@@ -27,14 +27,14 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email
   const day = dayOf(now);
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
   const count = (what: string, max: number) =>
-    env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(day, what, max).first();
+    env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(day, what, max).first();
   // Counted for any address that is typed, with an account or without.
   if (!(await count(`from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await count(`to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const taken = await env.DB.prepare(
-    `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM user WHERE email = ?2))
-     ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n, asked = asked + 1 WHERE n < ?3
-     RETURNING (SELECT count(*) FROM user WHERE email = ?2) AS known`,
+    `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
+     ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
+     RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
   ).bind(day, email, A_DAY.all).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;

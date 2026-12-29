@@ -1,0 +1,27 @@
+import type { Database } from "../host/db";
+import type { Namespace } from "../host/live";
+import type { SETTINGS } from "../settings";
+import type { Online } from "./online";
+import type { GameRoom } from "./room";
+import type { Vault } from "./vault";
+
+declare global {
+  interface Limit { limit(asked: { key: string }): Promise<{ success: boolean }> }
+  /** All that the site has around it: src/server.ts puts it together. */
+  interface Env extends Record<keyof typeof SETTINGS, string> {
+    DB: Database;
+    ASSETS: { fetch(asked: Request | URL | string): Promise<Response> };
+    ROOMS: Namespace<GameRoom>;
+    VAULT: Namespace<Vault>;
+    ONLINE: Namespace<Online>;
+    GAMES: Limit;
+    REPORTS: Limit;
+    NEW_ANSWERS: Limit;
+    PLAYERS: Limit;
+    // Secrets. Without Google's two there is no Google sign-in, and without Telnyx's no "Forgot your password?".
+    BETTER_AUTH_SECRET: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    TELNYX_API_KEY?: string;
+  }
+}

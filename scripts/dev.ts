@@ -1,27 +1,39 @@
-/** The whole site on this machine: bun run dev [--port 8787]. Pages are built again as they change. */
+/** The whole site on this machine, with a PostgreSQL of its own: bun run dev [--once]. Pages and server are built again as they change. */
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { startPostgres } from "../src/host/testing";
 import { mailbox } from "./mailbox";
-import { localState } from "./wrangler";
 
 const port = process.env.PORT ?? "8787";
-// Traces off: Wrangler would write one to the disk for every request, and a busy disk then holds up the whole site, its clock too. The site online keeps its own.
-const env = { ...process.env, X_LOCAL_OBSERVABILITY: "false", WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" };
-const run = (...cmd: string[]) => Bun.spawn(["bunx", ...cmd], { env, stdio: ["ignore", "inherit", "inherit"] });
+const once = process.argv.includes("--once");
+// Its data stays in .local, or is in memory and goes with it: SITE_STATE=none.
+const state = process.env.SITE_STATE ?? ".local";
+const postgres = await startPostgres({ folder: state === "none" ? undefined : `${state}/postgres`, port: process.env.POSTGRES_PORT ? Number(process.env.POSTGRES_PORT) : undefined });
 
-if (!existsSync(".dev.vars")) await Bun.write(".dev.vars", `BETTER_AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
-if ((await run("vite", "build").exited) || (await run("wrangler", "d1", "migrations", "apply", "DB", "--local", ...localState).exited)) process.exit(1);
-if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
-
-const watch = process.argv.includes("--once") ? null : run("vite", "build", "--watch");
+const secrets = ".local/secrets"; // NAME=value, a line each: also GOOGLE_CLIENT_ID, TELNYX_API_KEY…
+if (!existsSync(secrets)) await Bun.write(secrets, `BETTER_AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
+const kept = Object.fromEntries((await Bun.file(secrets).text()).split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 // Without a Telnyx key, emails go nowhere: they are shown at the next port, or at MAILBOX_PORT.
-const box = /^TELNYX_API_KEY=./m.test(await Bun.file(".dev.vars").text()) ? null : mailbox(Number(process.env.MAILBOX_PORT ?? Number(port) + 1));
+const box = kept.TELNYX_API_KEY ? null : mailbox(Number(process.env.MAILBOX_PORT ?? Number(port) + 1));
 if (box) console.log(`Emails: ${box.url}`);
-const mail = box ? ["--var", `TELNYX_URL:${box.url.origin}`, "--var", "TELNYX_API_KEY:local"] : [];
-// "localhost" plays the address that the site had before it moved.
-const site = run("wrangler", "dev", "--var", `MOVED_FROM:localhost:${port}`, "--var", `MOVED_TO:http://127.0.0.1:${port}`, ...mail, "--ip", "127.0.0.1", "--port", port, "--inspector-port", process.env.INSPECTOR_PORT ?? "0", "--show-interactive-dev-session=false", ...localState);
-const stop = () => (watch?.kill(), site.kill());
-process.on("SIGINT", stop).on("SIGTERM", stop);
-await site.exited;
-watch?.kill();
+
+const env = {
+  ...process.env, ...kept, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
+  BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
+  MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
+  ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
+};
+const run = (...cmd: string[]) => Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] });
+const [built, prepared] = await Promise.all([run("bunx", "vite", "build").exited, run("bun", "src/prepare.ts").exited]);
+let code = built || prepared;
+if (!code) {
+  const watch = once ? null : run("bunx", "vite", "build", "--watch");
+  const site = run("bun", ...(once ? [] : ["--watch"]), "src/server.ts");
+  const stop = () => (watch?.kill(), site.kill());
+  process.on("SIGINT", stop).on("SIGTERM", stop);
+  code = await site.exited;
+  watch?.kill();
+}
 await box?.stop(true);
+await postgres.stop();
+process.exit(code);
