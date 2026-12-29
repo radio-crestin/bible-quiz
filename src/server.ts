@@ -1,7 +1,7 @@
 /**
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
- * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas; BEHIND_PROXY=1 where only the proxy can reach it;
+ * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); BEHIND_PROXY=1 where only the proxy can reach it;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";
@@ -16,6 +16,11 @@ import { Vault } from "./worker/vault";
 
 const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED } = process.env;
 if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
+
+const { HOST = "0.0.0.0" } = process.env;
+const hosts = HOSTS?.split(",").map((h) => h.trim()).filter(Boolean);
+// The links in emails are made from the address that was asked for: never from one that is not ours.
+if (!hosts?.length && !["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("HOSTS must name the site's addresses, unless only this machine can reach it");
 
 const db = new Database(DATABASE_URL);
 const live = new LiveHost(db);
@@ -47,10 +52,10 @@ const site = serve({
   env,
   live: shut ? undefined : live,
   port: Number(PORT),
-  hostname: process.env.HOST ?? "0.0.0.0",
+  hostname: HOST,
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
-  hosts: HOSTS?.split(","),
+  hosts,
   ready: shut ? undefined : () => db.prepare("SELECT 1").first(),
 });
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);

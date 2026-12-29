@@ -1,0 +1,15 @@
+*
+!package.json
+!bun.lock
+!tsconfig.json
+!vite.config.ts
+!server.json
+!index.html
+!src
+!public
+!plugin
+!content
+!migrations
+!scripts/ready
+**/*.test.ts
+.claude-plugin/*

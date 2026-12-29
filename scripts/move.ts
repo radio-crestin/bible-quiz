@@ -1,0 +1,60 @@
+/**
+ * Moves the site's data between Cloudflare's D1, where it was, and PostgreSQL (DATABASE_URL). Needs `bunx wrangler login`.
+ *   bun scripts/move.ts in        empties PostgreSQL's tables and fills them from D1; kept only if every row is the same
+ *   bun scripts/move.ts compare   says what differs, and changes nothing
+ *   bun scripts/move.ts back      makes D1 the same as PostgreSQL again; without --yes it only says how many statements that takes
+ * --local <folder>: a D1 on this machine, in Wrangler's --persist-to folder, for a rehearsal.
+ */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type Ask, type Choice, compare, copyIn, wayBack } from "../src/host/copy";
+import { Database } from "../src/host/db";
+
+const [what] = Bun.argv.slice(2);
+const local = Bun.argv.includes("--local") ? Bun.argv[Bun.argv.indexOf("--local") + 1] : undefined;
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
+
+const wrangler = async (...args: string[]) => {
+  const where = local ? ["--local", "--persist-to", local] : ["--remote"];
+  const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/old-site/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  if (await p.exited) throw new Error(`D1: ${(out + err).slice(0, 2000)}`);
+  return JSON.parse(out) as { results: Record<string, unknown>[] }[];
+};
+const ask: Ask = async (sql) => (await wrangler("--command", sql))[0]!.results;
+
+/** The key that signs assistants' passes is locked with the site's secret, which each side has its own of: a new one is made by itself. */
+const CHOICE: Choice = { skip: ["jwks", "migration", "live", "live_alarm"], derived: ["quiz_search", "question_search"], from: { quiz: { n: "rowid" } }, page: { quiz: 100 } };
+/** What only D1 has: its own tables, its searches, and the ready quizzes that waited there for their hour. */
+const STAYS = /^(_cf_|sqlite_|d1_|quiz_search|question_search)|^(jwks|ready_part)$/;
+
+const db = new Database(process.env.DATABASE_URL);
+const here = new Set((await db.prepare("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public'").all<{ name: string }>()).results.map((t) => t.name));
+const lost = (await ask("SELECT name FROM sqlite_master WHERE type = 'table'")).map((t) => String(t.name)).filter((name) => !here.has(name) && !STAYS.test(name));
+if (lost.length) throw new Error(`D1 has tables that have no place here: ${lost.join(", ")}`);
+
+if (what === "in") {
+  for (const { table, rows, new: isNew } of await copyIn(db, ask, CHOICE)) console.log(`${table.padEnd(24)} ${isNew ? "not there yet" : `${rows} rows, all the same`}`);
+} else if (what === "compare") {
+  for (const { table, there, here, onlyThere, onlyHere } of await compare(db, ask, CHOICE)) {
+    console.log(`${table.padEnd(24)} D1 ${there}, PostgreSQL ${here}${onlyThere.length || onlyHere.length ? `: ${onlyThere.length} only or different in D1, ${onlyHere.length} here` : ": the same"}`);
+    if (Bun.argv.includes("--rows")) for (const [side, rows] of [["D1", onlyThere], ["PostgreSQL", onlyHere]] as const) for (const row of rows) console.log(`  ${side}: ${JSON.stringify(row).slice(0, 400)}`);
+  }
+} else if (what === "back") {
+  const statements = await wayBack(db, ask, CHOICE);
+  console.log(`${Math.max(0, statements.length - 1)} rows to write in D1`);
+  if (statements.length && Bun.argv.includes("--yes")) {
+    const folder = await mkdtemp(join(tmpdir(), "way-back-"));
+    try {
+      await Bun.write(join(folder, "back.sql"), statements.join("\n"));
+      await wrangler("--file", join(folder, "back.sql"));
+    } finally {
+      await rm(folder, { recursive: true });
+    }
+    const left = (await wayBack(db, ask, CHOICE)).length;
+    if (left) throw new Error(`${left - 1} rows are still not the same`);
+    console.log("D1 is the same as PostgreSQL now");
+  }
+} else throw new Error("in, compare or back");
+await db.close();

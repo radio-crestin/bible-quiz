@@ -1,0 +1,182 @@
+/** Moves a site's data from D1 to PostgreSQL, and back, for tables of the same names on both sides. Nothing is taken on trust: every row is read again and compared. */
+import type { PoolClient } from "pg";
+import type { Database } from "./db";
+
+type Row = Record<string, unknown>;
+/** Runs one statement on D1 and gives its rows: `wrangler d1 execute … --json`, or whatever reaches it. */
+export type Ask = (sql: string) => Promise<Row[]>;
+export interface Choice {
+  /** Tables that stay behind. */
+  skip?: string[];
+  /** Tables that the database fills by itself from the others, such as a search's: only emptied. */
+  derived?: string[];
+  /** A column whose value has another name in D1, such as { quiz: { n: "rowid" } }. It is not written back. */
+  from?: Record<string, Record<string, string>>;
+  /** How many rows are asked for at a time, for tables whose rows are long. */
+  page?: Record<string, number>;
+}
+interface Column { name: string; type: string }
+interface Table { name: string; key: string[]; columns: Column[]; identity: string[] }
+
+const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+const PAGE = 1000;
+
+/** The tables of the database, each after those that it points to. */
+async function tablesOf(client: PoolClient, { skip = [], derived = [] }: Choice): Promise<Table[]> {
+  const { rows } = await client.query<{ name: string; key: string[] | null; to: string[]; columns: Column[]; identity: string[] }>(`
+    SELECT c.relname AS name,
+      (SELECT array_agg(a.attname::text ORDER BY k.place) FROM pg_index i, unnest(i.indkey) WITH ORDINALITY AS k (attnum, place) JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum WHERE i.indrelid = c.oid AND i.indisprimary) AS key,
+      ARRAY(SELECT DISTINCT t.relname::text FROM pg_constraint f JOIN pg_class t ON t.oid = f.confrelid WHERE f.conrelid = c.oid AND f.contype = 'f' AND f.confrelid <> c.oid) AS to,
+      (SELECT json_agg(json_build_object('name', a.attname, 'type', format_type(a.atttypid, NULL)) ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = '') AS columns,
+      ARRAY(SELECT a.attname::text FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attidentity <> '') AS identity
+    FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace ORDER BY c.relname`);
+  const left = new Map(rows.filter((t) => ![...skip, ...derived].includes(t.name)).map((t) => [t.name, t]));
+  const sorted: Table[] = [];
+  while (left.size) {
+    const next = [...left.values()].find((t) => !t.to.some((name) => left.has(name)));
+    if (!next) throw new Error(`These tables point at each other: ${[...left.keys()].join(", ")}`);
+    if (!next.key) throw new Error(`${next.name} has no primary key`);
+    left.delete(next.name);
+    sorted.push({ name: next.name, key: next.key, columns: next.columns, identity: next.identity });
+  }
+  return sorted;
+}
+
+/** One value, the same whichever side it comes from. */
+function same(value: unknown, type: string): unknown {
+  if (value === null || value === undefined) return null;
+  if (type === "boolean") return typeof value === "string" ? value === "true" || value === "1" : Boolean(value);
+  if (type.startsWith("timestamp")) {
+    const time = value instanceof Date ? value : new Date(typeof value === "string" && /^\d+$/.test(value) ? Number(value) : (value as string | number));
+    if (Number.isNaN(time.getTime())) throw new Error(`Not a time: ${JSON.stringify(value)}`);
+    return time.toISOString();
+  }
+  if (type === "jsonb" || type === "json") return sorted(typeof value === "string" ? JSON.parse(value) : value);
+  if (/int|numeric|double|real/.test(type)) return Number(value);
+  return String(value);
+}
+/** JSONB puts an object's fields in an order of its own. */
+function sorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)]));
+}
+const keyOf = ({ key }: Table, row: Row) => JSON.stringify(key.map((k) => row[k]));
+
+/** What D1 has of a table: only the columns that both sides have. Null: it has no such table. */
+async function fromD1(ask: Ask, table: Table, { from = {}, page = {} }: Choice): Promise<{ columns: Column[]; rows: Map<string, Row> } | null> {
+  const there = new Set((await ask(`PRAGMA table_info(${quoted(table.name)})`)).map((c) => String(c.name)));
+  if (!there.size) return null;
+  const other = from[table.name] ?? {};
+  const columns = table.columns.filter((c) => c.name in other || there.has(c.name));
+  const lost = [...there].filter((name) => !columns.some((c) => c.name === name));
+  if (lost.length) throw new Error(`${table.name}: D1 has ${lost.join(", ")}, and there is no place for it here`);
+  const names = columns.map((c) => (c.name in other ? `${other[c.name]} AS ${quoted(c.name)}` : quoted(c.name))).join(", ");
+  const size = page[table.name] ?? PAGE;
+  const rows = new Map<string, Row>();
+  for (let at = 0; ; at += size) {
+    const some = await ask(`SELECT ${names} FROM ${quoted(table.name)} ORDER BY ${table.key.map(quoted).join(", ")} LIMIT ${size} OFFSET ${at}`);
+    for (const one of some) {
+      const row = Object.fromEntries(columns.map((c) => [c.name, same(one[c.name], c.type)]));
+      rows.set(keyOf(table, row), row);
+    }
+    if (some.length < size) return { columns, rows };
+  }
+}
+
+async function fromPostgres(client: PoolClient, table: Table, columns: Column[]): Promise<Map<string, Row>> {
+  // JSON as text, or the driver would read it.
+  const { rows } = await client.query<Row>(`SELECT ${columns.map((c) => (c.type.startsWith("json") ? `${quoted(c.name)}::text AS ${quoted(c.name)}` : quoted(c.name))).join(", ")} FROM ${quoted(table.name)}`);
+  return new Map(rows.map((one) => {
+    const row = Object.fromEntries(columns.map((c) => [c.name, same(one[c.name], c.type)]));
+    return [keyOf(table, row), row];
+  }));
+}
+
+const differ = (a: Map<string, Row>, b: Map<string, Row>) => [...a].filter(([key, row]) => JSON.stringify(row) !== JSON.stringify(b.get(key))).map(([, row]) => row);
+
+export interface Copied { table: string; rows: number; /** A table that D1 does not have yet. */ new?: true }
+
+/** Empties the database's tables and fills them with what D1 has, whole or not at all: it is kept only if every row reads the same afterwards. */
+export function copyIn(db: Database, ask: Ask, choice: Choice = {}): Promise<Copied[]> {
+  return db.transaction(async (client) => {
+    const tables = await tablesOf(client, choice);
+    await client.query(`TRUNCATE ${[...tables.map((t) => t.name), ...(choice.derived ?? [])].map(quoted).join(", ")}`);
+    const report: Copied[] = [];
+    for (const table of tables) {
+      const had = await fromD1(ask, table, choice);
+      if (!had) { report.push({ table: table.name, rows: 0, new: true }); continue; }
+      const { columns, rows } = had;
+      const all = [...rows.values()];
+      for (let at = 0; at < all.length; at += 200) {
+        const names = columns.map((c) => quoted(c.name)).join(", ");
+        // As text, each turned into its column's own type by the database.
+        const casts = columns.map((c) => `(r ->> '${c.name.replaceAll("'", "''")}')::${c.type}`).join(", ");
+        await client.query(`INSERT INTO ${quoted(table.name)} (${names}) SELECT ${casts} FROM json_array_elements($1::json) r`, [JSON.stringify(all.slice(at, at + 200).map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v !== null && typeof v === "object" ? JSON.stringify(v) : v]))))]);
+      }
+      const now = await fromPostgres(client, table, columns);
+      const wrong = differ(rows, now);
+      if (now.size !== rows.size || wrong.length) throw new Error(`${table.name}: ${rows.size} rows there, ${now.size} here, ${wrong.length} not the same. Nothing was kept`);
+      for (const column of table.identity) await client.query(`SELECT setval(pg_get_serial_sequence($1, $2), coalesce((SELECT max(${quoted(column)}) FROM ${quoted(table.name)}), 0) + 1, false)`, [quoted(table.name), column]);
+      report.push({ table: table.name, rows: rows.size });
+    }
+    return report;
+  });
+}
+
+/** What each side has that the other does not, or not the same: nothing is changed. */
+export function compare(db: Database, ask: Ask, choice: Choice = {}): Promise<{ table: string; there: number; here: number; onlyThere: Row[]; onlyHere: Row[] }[]> {
+  return db.transaction(async (client) => {
+    const report = [];
+    for (const table of await tablesOf(client, choice)) {
+      const had = await fromD1(ask, table, choice);
+      const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
+      const only = (rows: Map<string, Row>) => new Map([...rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
+      const [there, here] = [only(had?.rows ?? new Map()), only(await fromPostgres(client, table, columns))];
+      report.push({ table: table.name, there: there.size, here: here.size, onlyThere: differ(there, here), onlyHere: differ(here, there) });
+    }
+    return report;
+  });
+}
+
+const LONGEST = 95_000; // D1 takes statements of up to 100 KB
+
+/**
+ * The statements that make D1 the same as the database again, for the way back: only what changed since is written. They go in together.
+ * First what changed: a row that points to something else by now must not go with what it pointed to. Then what is gone, which
+ * makes room for what is new, such as another account with the same email.
+ */
+export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<string[]> {
+  return db.transaction(async (client) => {
+    const [changed, gone, added]: [string[], string[], string[]] = [[], [], []];
+    for (const table of await tablesOf(client, choice)) {
+      const had = await fromD1(ask, table, choice);
+      const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
+      const here = await fromPostgres(client, table, columns);
+      if (!had) {
+        if (here.size) throw new Error(`D1 has no table ${table.name}, and there are ${here.size} rows for it`);
+        continue;
+      }
+      const there = new Map([...had.rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
+      const literal = (value: unknown) => {
+        if (value === null) return "NULL";
+        if (typeof value === "boolean") return value ? "1" : "0";
+        if (typeof value === "number") return String(value);
+        return `'${(typeof value === "object" ? JSON.stringify(value) : String(value)).replaceAll("'", "''")}'`;
+      };
+      const where = (row: Row) => table.key.map((k) => `${quoted(k)} = ${literal(row[k])}`).join(" AND ");
+      gone.unshift(...[...there].filter(([key]) => !here.has(key)).map(([, row]) => `DELETE FROM ${quoted(table.name)} WHERE ${where(row)};`));
+      const rest = columns.filter((c) => !table.key.includes(c.name));
+      for (const row of differ(here, there)) {
+        const old = there.has(keyOf(table, row));
+        const statement = old
+          ? `UPDATE ${quoted(table.name)} SET ${rest.map((c) => `${quoted(c.name)} = ${literal(row[c.name])}`).join(", ")} WHERE ${where(row)};`
+          : `INSERT INTO ${quoted(table.name)} (${columns.map((c) => quoted(c.name)).join(", ")}) VALUES (${columns.map((c) => literal(row[c.name])).join(", ")});`;
+        if (Buffer.byteLength(statement) > LONGEST) throw new Error(`${table.name} ${keyOf(table, row)} is too long for one statement of D1: bring it back by hand`);
+        (old ? changed : added).push(statement);
+      }
+    }
+    const all = [...changed, ...gone, ...added];
+    return all.length ? ["PRAGMA defer_foreign_keys = ON;", ...all] : [];
+  });
+}
