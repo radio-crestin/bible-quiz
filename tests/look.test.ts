@@ -98,3 +98,18 @@ test("what changes once the answer is told is styled on the part of the page tha
   expect(styled).toContain("ask-top"); // the big screen's question makes room for the bars and the explanation
   for (const name of styled) expect(pages).toMatch(new RegExp(`class=\\{\`${name} \\$\\{told \\? "told"`));
 });
+
+test("the name beside the way back leaves the language button its whole place, at every width of a phone", async () => {
+  const base = await css("base"), REM = 18, BACK = 44, LANGUAGE = 76.1, NAME = 10.2; // as a browser measured them in Romanian: the name in its own letters' size, the rest in px
+  const narrow = Number(/@media \(max-width: (\d+)px\) \{ \.top \{/.exec(base)?.[1]);
+  const bar = (rule: RegExp) => { const found = rule.exec(base); return found ? found.slice(1).map(Number) : []; };
+  const [gap, side] = [...bar(/^\.top \{[^}]*\bgap: (\d+)px/m), ...bar(/--side: max\((\d+)px/)] as [number, number];
+  const [closer, nearer] = bar(/\) \{ \.top \{ gap: (\d+)px; padding-inline: (\d+)px; \}/) as [number, number];
+  const [full] = bar(/^\.logo \{[^}]*font-size: ([\d.]+)rem/m) as [number];
+  const sizes = [...base.matchAll(/^(@media \(max-width: \d+px\) .*)?\.back \+ \.top-logo \.logo \{ font-size: min\(1\.3rem, calc\(\(100vw - (\d+)px - ([\d.]+)rem\) \/ ([\d.]+)\)\)/gm)].map(([, media, px, rem, by]) => ({ narrow: Boolean(media), of: (w: number) => Math.min(full * REM, (w - Number(px) - Number(rem) * REM) / Number(by)) }));
+  for (let w = 320; w <= 440; w++) {
+    const small = w <= narrow, size = (sizes.find((s) => s.narrow === small)?.of ?? (() => full * REM))(w);
+    const free = w - 2 * (small ? nearer : side) - 2 * (small ? closer : gap) - BACK - LANGUAGE - NAME * size;
+    expect({ w, size: size > 14, free: free >= 0 }).toEqual({ w, size: true, free: true });
+  }
+});
