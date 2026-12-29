@@ -26,8 +26,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@lightpanda/browser": "2.0.6",
     "@preact/preset-vite": "^2.10.6",
     "@types/bun": "^1.5.0",
+    "playwright-core": "1.65.1",
     "typescript": "^7.1.2",
     "vite": "8.4.6",
     "wrangler": "4.177.0"
