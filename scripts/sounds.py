@@ -1,5 +1,5 @@
 """
-Makes the sounds of the big screen in src/client/sounds: see SOUNDS.md.
+Makes the sounds of the game in src/client/sounds: see SOUNDS.md.
 Real drums, strings, harp and brass, all in D, so that they go with the hymns.
 
   uv venv v && uv pip install --python v/bin/python numpy scipy && uv pip install --python v/bin/python --no-deps tinysoundfont
@@ -141,8 +141,10 @@ f += [(0, "timpani", 38, 112, .5), (.54, "timpani", 38, 104, .5), (1.08, "timpan
 f += [(1.56 + i * .07, "bells", k, 60, 1.6) for i, k in enumerate((74, 78, 81, 86))] + [(1.56 + i * .05, "glock", k, 60, 1) for i, k in enumerate((86, 90, 93, 98))] + [(1.56, "choir", k, 74, 2.8) for k in (62, 66, 69, 74)] + [(1.56 + i * .0625, "timpani", 45, 60 - i * .8, .1) for i in range(1, 36)]
 cues["win"] = hall(ramp(play(f, 5.2), [(0, 1), (4.2, 1), (5.2, 0)]), 2.6, .3, 1.6)
 for i, (far, cr) in enumerate([(1, .7), (1.35, .9), (1.15, .3), (1.7, 1)]): cues[f"boom{i + 1}"] = boom(far, cr)
+# alone, a wrong answer: two soft steps down, no scolding
+cues["wrong"] = hall(play([(a, ins, k + o, v, l) for a, k, l in ((0, 69, .3), (.2, 65, .9)) for ins, o, v in (("pizz", 0, 80), ("harp", 0, 66), ("harp", -12, 50))] + [(.2, "slow", k, 46, .8) for k in (50, 57)], 1.2), 1.5, .24, .9)
 
-LOUD = {"lobby": .075, "join": .07, "think": .12, "last": .17, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08}
+LOUD = {"wrong": .1, "lobby": .075, "join": .07, "think": .12, "last": .17, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08}
 def power(x):  # the loudest 400 ms
     m = min(int(.4 * R), len(x) - 1); c = np.cumsum(np.concatenate([[0], (x ** 2).mean(1)])); return np.sqrt(((c[m:] - c[:-m]) / m).max())
 for name, x in cues.items():

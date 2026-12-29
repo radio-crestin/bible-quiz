@@ -11,7 +11,7 @@ import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { sound } from "../sound";
 import { Walls } from "../walls";
-import { MusicButton, Volumes, muted } from "./music";
+import { SoundButton } from "./music";
 import { useStore } from "../store";
 import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
 import { pick } from "../../shared/text";
@@ -117,27 +117,6 @@ export function BigScreen({ code }: { code: string }) {
           <button type="button" class="link" onClick={() => setInWindow(true)}>{t.withoutFull}</button>
         </div>
       )}
-    </div>
-  );
-}
-
-/** How loud everything is, in a panel beside the game: it goes on underneath, so that a change is heard at once. */
-function SoundButton() {
-  const off = useStore(muted);
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => !document.querySelector("dialog[open]") && !box.current!.contains(e.target as Node) && setOpen(false);
-    const press = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && setOpen(false);
-    addEventListener("pointerdown", away);
-    addEventListener("keydown", press);
-    return () => (removeEventListener("pointerdown", away), removeEventListener("keydown", press));
-  }, [open]);
-  return (
-    <div class="sound" ref={box}>
-      <button type="button" class="round" aria-expanded={open} aria-label={t.soundPanel} title={t.soundPanel} onClick={() => setOpen(!open)}><Icon name={off ? "mute" : "sound"} /></button>
-      {open && <div class="card sound-panel"><Volumes /><MusicButton onWall /></div>}
     </div>
   );
 }

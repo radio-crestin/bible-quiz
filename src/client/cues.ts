@@ -1,10 +1,11 @@
-/** The recorded sounds of a game (SOUNDS.md), and when each is heard. Only the big screen plays them; a file is loaded only once it wakes. */
+/** The recorded sounds of a game (SOUNDS.md), and when each is heard. Only the big screen plays them, and the page of somebody who plays alone (alone.ts); a file is loaded only once it wakes. */
 import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
 
 const FILES = import.meta.glob<string>("./sounds/*.mp3", { eager: true, query: "?url", import: "default" });
 const CUES = ["lobby", "join", "question", "answers", "think", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
-export type Cue = (typeof CUES)[number];
+const ALONE = ["question", "answers", "think", "last", "right", "wrong", "board", "win", "lobby"] as const;
+export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
 /** Two go round. Their files hold a little more at both ends, so that no browser's cut of an mp3 is heard. */
 const MORE = 0.25;
 const ROUND: Partial<Record<Cue, number>> = { lobby: 19.2, think: 8 };
@@ -23,7 +24,8 @@ function load(cue: Cue): Promise<AudioBuffer | null> {
   return file;
 }
 
-interface Voice { stop: (fade?: number) => void }
+interface Voice { by?: "music" | "tension" | "effects"; /** `all`: also a stroke that would ring out. */ stop: (fade?: number, all?: boolean) => void }
+const voices = new Set<Voice>(); // all that is heard, or about to be
 const NEAR = 0.25; // the server's clock and this one agree to about this
 /** Plays one from second `from` of it, `at` seconds from now. One that must fit what is on the screen is entered late rather than played late; a short one that comes too late is left out. */
 function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects" }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects" } = {}): Voice {
@@ -33,24 +35,28 @@ function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by =
   let source: AudioBufferSourceNode | null = null, over = false;
   out.connect(desk[by]);
   void load(cue).then((file) => {
-    if (!file || over) return;
+    if (!file || over) return void voices.delete(voice);
     const late = Math.max(0, audio.currentTime - due);
-    if (late > (fits || round ? (long ?? Infinity) : 0.3)) return;
+    if (late > (fits || round ? (long ?? Infinity) : 0.3)) return void voices.delete(voice);
     source = audio.createBufferSource();
     source.buffer = file;
+    source.onended = () => voices.delete(voice);
     if (round) [source.loop, source.loopStart, source.loopEnd] = [true, MORE, MORE + round];
     source.connect(out);
     source.start(due + late, (round ? MORE : 0) + from + (fits || round ? late : 0));
     if (long !== undefined) source.stop(due + long);
   });
-  return {
-    stop(fade = 0.09) {
-      if (rings && audio.currentTime > due + long! - rings - NEAR) return; // its stroke has fallen, or is about to: it rings out
+  const voice: Voice = {
+    by,
+    stop(fade = 0.09, all = false) {
+      if (!all && rings && audio.currentTime > due + long! - rings - NEAR) return; // its stroke has fallen, or is about to: it rings out
       over = true;
       out.gain.setTargetAtTime(0, audio.currentTime, fade / 3);
       source?.stop(audio.currentTime + fade * 2);
     },
   };
+  voices.add(voice);
+  return voice;
 }
 
 /** What gives way to whatever comes next: the tension, the breath before the answer, a drum roll. */
@@ -61,10 +67,12 @@ function quiet(fade?: number) {
   held = [];
 }
 const one = (cue: Cue, at = 0) => (quiet(), void start(cue, { at }));
+/** Alone, who presses on is not followed by the sound of what they left. */
+const brief = (cue: Cue, at = 0) => (quiet(), void held.push(start(cue, { at })));
 
 export const cues = {
-  /** All of them at once, when the big screen wakes. */
-  prepare: () => void (sound.desk && CUES.forEach(load)),
+  /** All of them at once, when the big screen wakes; or those of a game `alone`. */
+  prepare: (alone = false) => void (sound.desk && (alone ? ALONE : CUES).forEach(load)),
   quiet,
   join: () => void start("join"),
   question: () => (sound.duck(3.2, 0.1), one("question")),
@@ -99,6 +107,14 @@ export const cues = {
   boom: (n: number) => void start((["boom1", "boom2", "boom3", "boom4"] as const)[n % 4]!),
   /** What the effects sound like now, for whoever moves their volume. */
   sample: () => void sound.wake().then(() => start("question")),
+  /** And the music, unless it is heard already. */
+  taste: () => void (!lobby && !held.some(({ by }) => by === "tension") && held.push(start("think", { long: 2, by: "tension" }))),
+  // Alone nobody waits for the others, so there is no breath before the answer, which also says whether theirs was right.
+  asks: () => brief("question"),
+  told: ({ right, answered }: { right: boolean; answered: boolean }) => brief(right ? "right" : "wrong", answered ? 0 : 0.6), // after the last stroke, when the time ran out
+  over: (points: boolean) => (sound.duck(points ? 6 : 1.6, 0), brief(points ? "win" : "board")),
+  /** They went away, or want none of it: not even what still rings. */
+  silence: () => ((held = []), (lobby = null), voices.forEach((voice) => voice.stop(undefined, true))),
   /** The waiting tune, as music: round and round until told otherwise. */
   lobby(on: boolean) {
     if (on === Boolean(lobby)) return;

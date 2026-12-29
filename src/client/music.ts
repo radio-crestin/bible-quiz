@@ -35,7 +35,32 @@ function read(): Music {
 /** What the host chose. It is kept in this browser, so the big screen opened from here has it at once. */
 export const music = store<Music>(read());
 const heard = (n: number) => (n / 100) ** 1.5; // half way sounds like half as loud
-const loudness = () => void ((sound.music = heard(music.value.loud)), (sound.effects = heard(music.value.effects)));
+/** How loud the game is for somebody who plays alone, and whether it is off: kept apart, so that a phone silenced in the evening silences no big screen on Sunday. */
+export interface Lone { loud: number; effects: number; off: boolean }
+const LONE = "bq:alone";
+function readLone(): Lone {
+  try {
+    const { loud, effects, off } = JSON.parse(localStorage.getItem(LONE) ?? "{}") as Partial<Lone>;
+    return { loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), off: off === true };
+  } catch {
+    return { loud: USUAL.loud, effects: USUAL.effects, off: false };
+  }
+}
+export const lone = store<Lone>(readLone());
+export function setLone(change: Partial<Lone>) {
+  lone.set({ ...lone.value, ...change });
+  localStorage.setItem(LONE, JSON.stringify(lone.value));
+}
+let alone = false;
+const loudness = () => { const { loud, effects } = alone ? lone.value : music.value; [sound.music, sound.effects] = [heard(loud), heard(effects)]; };
+/** From here until told otherwise somebody plays alone in this window, and hears it as they chose. */
+export function playsAlone(on: boolean) {
+  alone = on;
+  loudness();
+  sound.alone(on ? lone.value.off : null);
+}
+lone.watch(() => alone && playsAlone(true));
+globalThis.addEventListener("storage", (e: StorageEvent) => e.key === LONE && lone.set(readLone()));
 music.watch(loudness);
 loudness(); // what was kept counts from the first sound on
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));

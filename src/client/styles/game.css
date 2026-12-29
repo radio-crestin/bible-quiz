@@ -22,6 +22,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 .play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) var(--side) 8px; } .play-top:has(.language) { min-height: var(--top); padding-block: max(10px, env(safe-area-inset-top)) 10px; } /* before the game, all in it lies where the other pages have it */
 .play-corner { margin-left: auto; display: flex; align-items: center; gap: 8px; } .play-top .pill { white-space: nowrap; } .in-a-row { background: var(--gold); color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px 0 #d68f00; }
 @media (max-width: 389px) { .play-top { gap: 6px; padding-inline: 10px; } }
+@media (max-width: 374px) { .play-corner { gap: 6px; } .play-top:has(.sound):has(.in-a-row) .pill { padding-inline: 8px; font-size: .84rem; letter-spacing: -.01em; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: min(560px, 100%); margin: 0 auto; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2.3rem; } .play-mid > p { max-width: 26em; font-size: 1.1rem; } .play-mid .card { width: min(460px, 100%); } .play-mid .card h1 { font-size: 1.6rem; } .play-mid > p:not([class]) { color: var(--pale); font-weight: 700; }
 .play-mid .who-am-i { font-size: clamp(2.5rem, 12.5vw, 4rem); text-shadow: 0 .08em 0 #06135e; font-weight: 900; line-height: 1; }
@@ -120,6 +121,10 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 
 .big-controls { position: absolute; z-index: 4; bottom: max(6px, calc(var(--u) * 2.1 - 29px)); left: 50%; translate: -50%; display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 99px; background: #121735e6; --round: #ffffff24; transition: opacity .25s; } .big-controls > .btn { border-radius: 99px; } .wall.idle .big-controls:not(:has(.sound-panel, :focus-visible)) { opacity: 0; pointer-events: none; }
 .sound { position: relative; } .sound > .round[aria-expanded="true"] { background: #fff; color: var(--blue7); } .sound-panel { position: absolute; bottom: calc(100% + 16px); left: 50%; translate: -50%; width: min(370px, calc(100vw - 28px)); display: grid; gap: 16px; font-size: 1rem; box-shadow: 0 0 0 5px #12173533; text-align: left; animation: open .2s var(--out); }
+/* The same, under its button at the top of the page of somebody who plays alone */
+.play-top:has(.sound-panel) { position: relative; z-index: 5; } .play .sound { position: static; } .play .sound-panel { top: calc(100% + 2px); bottom: auto; left: auto; right: var(--side); translate: none; padding: 18px; max-height: calc(100dvh - 76px); overflow-y: auto; scrollbar-gutter: stable; } .beside { position: fixed; inset: 0; background: #06103a66; } .play .sound > .round { z-index: 1; }
+/* First the switch: a phone held sideways has room for little more. */
+.play .volumes .switch { order: -1; padding: 0 0 12px; border-top: 0; border-bottom: 2px solid var(--line); }
 .big-start { position: fixed; z-index: 6; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: #121735d9; text-align: center; font-size: 1.15rem; } .big-start p { max-width: 26em; color: var(--pale); }
 
 /* People join */
