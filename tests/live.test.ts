@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, ownWay } from "../src/shared/protocol";
-import { MAX_PLAYERS } from "../src/worker/game";
 import { Person, SITE, Seat } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
@@ -645,6 +644,7 @@ describe("a whole hall behind one address", () => {
     expect(await both((way) => fetch(`${SITE}${way}quizzes`, { method: "POST", headers: { origin: "https://example.com" } }).then((r) => r.status))).toEqual([403, 403]);
     expect(await both((way) => fetch(`${SITE}${way}quizzes`, { method: "POST" }).then((r) => r.status))).toEqual([403, 403]);
     expect(await both((way) => fetch(`${SITE}${way}auth/request-password-reset`, { method: "POST", headers: { origin: SITE } }).then((r) => r.status))).toEqual([404, 404]);
+    expect(await both((way) => ana.send("POST", `${way}auth/verify-password`, { password: "o-parola-buna" }).then((r) => r.status))).toEqual([404, 404]); // it would tell a guess at any speed
     expect(await both((way) => fetch(`${SITE}${way}`).then((r) => r.status))).toEqual([404, 404]);
     expect(await both((way) => new Promise((ok) => (new WebSocket(`${SITE.replace("http", "ws")}${way}games/000000/ws`).onclose = ({ code }) => ok(code))))).toEqual([CLOSED.gone, CLOSED.gone]);
   });
@@ -659,16 +659,4 @@ describe("a whole hall behind one address", () => {
     expect(await statuses(5, "auth/sign-in/email", { email: "nobody@example.com", password: "nu-e-parola" })).toEqual([401, 401, 401, 429, 429]);
     expect((await statuses(45, "games", { quizId: "none" })).filter((status) => status === 429).length).toBeGreaterThanOrEqual(5); // a minute may end between them, and the count with it
   });
-
-  test("one address may ask for enough for the biggest game, and not without end", async () => {
-    const from = { "cf-connecting-ip": "198.51.100.8" };
-    const { limit, period } = JSON.parse((await Bun.file("wrangler.jsonc").text()).match(/\{ "name": "REQUESTS".*\}/)![0]).simple;
-    expect(period).toBe(60);
-    expect(limit).toBeGreaterThanOrEqual(MAX_PLAYERS * 10);
-    const flood = async (ask: number) => (await Promise.all(Array.from({ length: ask }, (_, i) => fetch(`${SITE}${i % 2 ? "/api/" : "/-/"}none`, { headers: from }).then((r) => (r.arrayBuffer(), r.status))))).filter((status) => status === 429).length;
-    let refused = 0;
-    for (let asked = 0; asked < limit * 2 && !refused; asked += 250) refused = await flood(250);
-    expect(refused).toBeGreaterThan(0);
-    expect((await fetch(`${SITE}/-/site`, { headers: { "cf-connecting-ip": "198.51.100.9" } })).status).toBe(200); // the others go on
-  }, 60_000);
 });

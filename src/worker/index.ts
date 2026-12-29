@@ -46,7 +46,7 @@ const networkOf = (c: Context<App>) => {
   return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
 };
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: c.req.header("cf-connecting-ip") ?? "local" })).success;
+const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: networkOf(c) })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -70,7 +70,7 @@ for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mc
 
 // Everything a page asks for counts here, before all else: Cloudflare's own limit for this domain leaves out what comes by OWN_WAY.
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
-app.use("/api/*", async (c, next) => ((await c.env.REQUESTS.limit({ key: networkOf(c) })).success ? next() : c.json({ error: "slow" }, 429)));
+app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next() : c.json({ error: "slow" }, 429)));
 
 let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */

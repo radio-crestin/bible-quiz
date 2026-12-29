@@ -19,7 +19,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "Vault"] }, { "tag": "v2", "new_sqlite_classes": ["Online"] }],
   "ratelimits": [
-    // All that one address asks for. The biggest game has 500 players, and a phone asks about five times to join, ten with the home page.
+    // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
     { "name": "REQUESTS", "namespace_id": "6603165", "simple": { "limit": 6000, "period": 60 } },
     { "name": "GAMES", "namespace_id": "6603161", "simple": { "limit": 20, "period": 60 } },
     { "name": "REPORTS", "namespace_id": "6603163", "simple": { "limit": 60, "period": 60 } },
