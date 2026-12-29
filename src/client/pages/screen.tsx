@@ -294,11 +294,12 @@ function Question({ view }: { view: View }) {
   return (
     <div class="scene ask-scene">
       <div class="scene-in">
-        <div class={`ask-top ${told ? "told" : ""}`}>
+        <div class={`ask-top ${told ? "told" : ""} ${told && slide.explanation ? "explained" : ""}`}>
           <div class={`sheet land ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
             {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
             <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
+          {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
           {told && (
             <div class="bars">
               {slide.counts!.map((n, i) => <div key={i} class={`bar ${TILES[i]!.name} ${right(i) ? "" : "dim"}`} style={{ "--part": n / most }}><b>{num(n)}</b><i /><OptionIcon n={i} /></div>)}

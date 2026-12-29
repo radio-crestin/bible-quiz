@@ -91,3 +91,10 @@ test("for less motion there are no transitions at all: with a very short one, le
   expect(calm).toContain("transition: none !important");
   expect(calm).not.toContain("transition-duration");
 });
+
+test("what changes once the answer is told is styled on the part of the page that says so", async () => {
+  const styled = [...new Set([...(await css("game")).matchAll(/\.([\w-]+)\.told\b/g)].map(([, name]) => name!))];
+  const pages = (await Promise.all(["phone", "pages/screen"].map((f) => Bun.file(`src/client/${f}.tsx`).text()))).join("\n");
+  expect(styled).toContain("ask-top"); // the big screen's question makes room for the bars and the explanation
+  for (const name of styled) expect(pages).toMatch(new RegExp(`class=\\{\`${name} \\$\\{told \\? "told"`));
+});
