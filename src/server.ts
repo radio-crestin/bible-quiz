@@ -58,6 +58,7 @@ const site = serve({
   hostname: HOST,
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
+  maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
   hosts,
   ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
 });

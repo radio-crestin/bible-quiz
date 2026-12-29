@@ -6,6 +6,7 @@ import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
 import type { Viewer } from "./auth";
 import { matching } from "./find";
+import { line } from "./line";
 import { type OnShelf, inOrder } from "./plays";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
@@ -89,6 +90,9 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
   return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
 };
 
+/** All searches together, the assistants' too, are only so many at a time: signing in and starting a game never wait for them. */
+const searching = line(4, 40);
+
 export class Quizzes {
   constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
 
@@ -140,7 +144,7 @@ export class Quizzes {
     if (search === undefined) order = inOrder(of, sort);
     else if (sort === "mixed") order = { ids: (await this.search(search, theme)).map((q) => q.id), told: {} };
     else {
-      const found = await this.found(search, theme);
+      const found = await searching(() => this.found(search, theme));
       order = inOrder(of.filter((q) => found.has(q.id)), sort);
     }
     return { ...order, some: await this.some(order.ids.slice(0, within(count, 1, PAGE))) };
@@ -163,6 +167,10 @@ export class Quizzes {
   async search(typed: string, theme?: string): Promise<QuizCard[]> {
     const words = matching(typed, "ABCD");
     if (!words) return [];
+    return searching(() => this.closestFirst(typed, words, theme));
+  }
+
+  private async closestFirst(typed: string, words: string, theme?: string): Promise<QuizCard[]> {
     const [named, found] = await Promise.all([this.named(typed, theme), this.closest(words, theme)]);
     const some = found.length || named.length ? found : await this.closest(matching(typed, "ABCD", true), theme);
     const first = new Set(named.map((r) => r.id));
@@ -217,7 +225,7 @@ export class Quizzes {
   /** The questions of the public quizzes one by one. With their right answers, as `get`. */
   async questions(asked: Asked) {
     need(this.viewer);
-    return findQuestions(this.db, asked);
+    return searching(() => findQuestions(this.db, asked));
   }
 
   /** A quiz as an assistant writes it, with public questions by their id: whole, each with its source. */

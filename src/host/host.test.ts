@@ -314,7 +314,7 @@ describe("the server", () => {
     const at = `ws://127.0.0.1:${site.server.port}`;
     const crowd = await Promise.all(Array.from({ length: 10 }, () => listen(`${at}/flooded`)));
     const one = await listen(`${at}/calm`);
-    for (const { ws } of crowd) for (let i = 0; i < 100; i++) ws.send("heavy");
+    for (const { ws } of crowd) for (let i = 0; i < 60; i++) ws.send("heavy");
     const waits: number[] = [];
     for (let i = 1; i <= 10; i++) {
       const from = performance.now();
@@ -323,8 +323,11 @@ describe("the server", () => {
       waits.push(performance.now() - from);
     }
     expect(Math.max(...waits)).toBeLessThan(400);
-    expect(crowd.every((s) => s.heard.length < 100)).toBe(true); // they are still waiting for theirs
-    await until(() => crowd.every((s) => s.heard.length === 100));
+    expect(crowd.some((s) => s.heard.length < 60)).toBe(true); // they are still waiting for theirs
+    await until(() => crowd.every((s) => s.heard.length === 60));
+    for (let i = 0; i < 200; i++) crowd[0]!.ws.send("heavy"); // more at once than anyone may
+    await until(() => crowd[0]!.closed !== null);
+    expect([crowd[0]!.closed, crowd[1]!.closed]).toEqual([1013, null]);
   });
 
   test("when it stops, browsers are told to come again, and the next process goes on where it was", async () => {

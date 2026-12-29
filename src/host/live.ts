@@ -12,6 +12,7 @@ const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
 const TURN_MS = 10; // then the process looks at its timers and requests again
 const LONGEST_LINE = 5000; // of what browsers said to one object and it has not heard yet
+const LONGEST_OWN = 60; // of it by one browser: whoever only makes noise is the one to go, before the line is full for the others
 const ONLY_ONE = 7_015_003;
 const TABLES = `
   CREATE TABLE IF NOT EXISTS live (kind TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, name, key));
@@ -31,6 +32,8 @@ export class LiveSocket {
   static readonly CLOSED = 3;
   readyState: number = LiveSocket.OPEN;
   tags: string[] = [];
+  /** How many of its messages still wait in line. */
+  unheard = 0;
   /** Who hears what the browser says: set when an object accepts the socket. */
   owner: { heard(ws: LiveSocket, data: string | ArrayBuffer): void; closed(ws: LiveSocket, code: number, reason: string, clean: boolean): void } | null = null;
   private pipe: Pipe | null = null;
@@ -274,8 +277,9 @@ class Cell {
       heard: (_, data) => {
         if (this.host.stopped) return;
         if (this.reply && data === this.reply.request) return ws.send(this.reply.response);
-        if (this.line.length >= LONGEST_LINE) return ws.close(1013, "too much at once");
-        this.host.inTurn(this, (object) => object.webSocketMessage?.(ws, data));
+        if (ws.unheard >= LONGEST_OWN || this.line.length >= LONGEST_LINE) return ws.close(1013, "too much at once");
+        ws.unheard++;
+        this.host.inTurn(this, (object) => (ws.unheard--, ws.readyState === LiveSocket.OPEN ? object.webSocketMessage?.(ws, data) : undefined));
       },
       closed: (_, code, reason, clean) => {
         this.sockets.delete(ws);
