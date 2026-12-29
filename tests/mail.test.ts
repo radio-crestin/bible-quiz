@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { dayOf, netOf, resetMail } from "../src/worker/mail";
+import { dayOf, netOf, resetMail, send } from "../src/worker/mail";
 import { OLD_SITE, Person, SITE, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
@@ -132,6 +132,32 @@ describe("a hundred emails a day", () => {
     expect(["2026-12-28T21:59:59Z", "2026-12-28T22:00:00Z", "2027-06-30T20:59:59Z", "2027-06-30T21:00:00Z"].map((when) => dayOf(Date.parse(when)))).toEqual(["2026-12-28", "2026-12-29", "2027-06-30", "2027-07-01"]);
     expect(["203.0.113.7", "2A02:2f0E:1:2:3:4:5:6", "2a02:2f0e:1:ffff::1", "2a02:2f0e::1", "2a02::1"].map(netOf)).toEqual(["203.0.113.7", "2a02:2f0e:1", "2a02:2f0e:1", "2a02:2f0e:0", "2a02:0:0"]);
   });
+});
+
+test("the email goes to the address in the settings, with the key and the sender there, and the key to no other address", async () => {
+  const took: { at: string; path: string; key: string | null; from?: string }[] = [];
+  const service = (at: string, answer: () => Response) => Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (request) => {
+    const { from } = (await request.json().catch(() => ({}))) as { from?: string };
+    took.push({ at, path: new URL(request.url).pathname, key: request.headers.get("authorization"), from });
+    return answer();
+  } });
+  const other = service("other", () => Response.json({}, { status: 202 }));
+  let answer = () => Response.json({}, { status: 202 });
+  const own = service("own", () => answer());
+  try {
+    const go = () => send({ TELNYX_URL: `${own.url.origin}/v2`, TELNYX_API_KEY: "a-key", MAIL_FROM: "from@example.com" } as Env, resetMail("a@example.com", "ro", "https://example.com/new-password#x"));
+    const right = { at: "own", path: "/v2/email_messages", key: "Bearer a-key", from: "from@example.com" };
+    await go();
+    expect(took).toEqual([right]);
+    for (const status of [301, 302, 303, 307, 308]) {
+      took.length = 0;
+      answer = () => Response.redirect(`${other.url.origin}/v2/email_messages`, status);
+      await expect(go()).rejects.toThrow(String(status)); // it was not sent, and the log says so
+      expect(took).toEqual([right]);
+    }
+  } finally {
+    await Promise.all([own.stop(true), other.stop(true)]);
+  }
 });
 
 test("no word of one language in the other's email", () => {

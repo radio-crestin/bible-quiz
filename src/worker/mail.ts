@@ -80,7 +80,7 @@ ${p(`${copy}<br><a href="${link}" style="color:#4925ac;word-break:break-all">${l
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
-/** Through Telnyx: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. */
+/** Through Telnyx, or whoever takes the same calls at TELNYX_URL: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. */
 export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<void> {
   const init = {
     method: "POST",
@@ -89,13 +89,15 @@ export async function send(env: Env, { to, name, subject, text, html }: Mail): P
     body: JSON.stringify({ from: env.MAIL_FROM, from_name: name, to: [to], ...(env.CONTACT && { reply_to: env.CONTACT }), subject, text_body: text, html_body: html, tracking_settings: { open_tracking: false, click_tracking: false } }),
   };
   for (let last = false; ; last = true) {
-    const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
+    // The key and the link go to that address only, never on to where it points.
+    const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
     if (answer instanceof Response && answer.ok) return void (await answer.body?.cancel());
     if (last || (answer instanceof Response && answer.status < 500)) throw new Error(`Telnyx did not take an email: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
   }
 }
 /** Why, without the rest of what Telnyx says: that can hold the person's email, and this goes to the log. */
 const codesOf = async (answer: Response) => {
-  const { errors } = (await answer.json().catch(() => ({}))) as { errors?: { code?: unknown }[] };
+  const said = (await answer.json().catch(() => null)) as { errors?: { code?: unknown }[] } | null;
+  const errors = said?.errors;
   return Array.isArray(errors) ? errors.map((e) => String(e?.code)).join(" ") : "";
 };
