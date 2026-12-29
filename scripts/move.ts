@@ -39,9 +39,9 @@ const ask: Ask = async (sql) => (await wrangler("--command", sql))[0]!.results;
 const tidied = (data: string) => (/\\u0000|\\ud[89a-f]/i.test(data) ? written(JSON.parse(data)) : data);
 /**
  * The key that signs assistants' passes is locked with the site's secret, which each side has its own of: a new one is made by itself.
- * Each side puts the ready quizzes in by itself too, at a time of its own: they are not written back for that alone. Whoever changes a quiz changes its version.
+ * Each side puts the ready quizzes in by itself too, at a time and in places of its own: they are not written back for that alone. Whoever changes a quiz changes its version.
  */
-const CHOICE: Choice = { skip: ["jwks", "migration", "live", "live_alarm"], derived: ["quiz_search", "question_search"], from: { quiz: { n: "rowid" } }, read: { quiz: { data: tidied } }, along: { quiz: ["created_at", "updated_at"] }, page: { quiz: 100 } };
+const CHOICE: Choice = { skip: ["jwks", "migration", "live", "live_alarm"], derived: ["quiz_search", "question_search"], from: { quiz: { n: "rowid" } }, read: { quiz: { data: tidied } }, along: { quiz: ["created_at", "updated_at", "position"] }, page: { quiz: 100 } };
 /** What only D1 has: its own tables, its searches, and the ready quizzes that waited there for their hour. */
 const STAYS = /^(_cf_|sqlite_|d1_|quiz_search|question_search)|^(jwks|ready_part)$/;
 
