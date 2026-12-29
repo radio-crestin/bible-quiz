@@ -54,7 +54,7 @@ Object.assign(globalThis, {
 delete (globalThis as any).BroadcastChannel;
 plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
-const { follow, music, refused, setMusic, wallMusic } = await import("../src/client/music");
+const { follow, lone, music, refused, setLone, setMusic, wallMusic } = await import("../src/client/music");
 const { cues } = await import("../src/client/cues");
 const { aloneSound, wakeAlone } = await import("../src/client/alone");
 
@@ -298,7 +298,7 @@ test("alone, nothing is heard with the sound off, behind another tab, or once th
   touch(); await settle();
   await show(aloneAt("open", 0, { closesAt: 20_000 }));
   for (const [away, back] of [
-    [() => sound.mute(true), () => sound.mute(false)],
+    [() => setLone({ off: true }), () => setLone({ off: false })],
     [() => { page.visibilityState = "hidden"; page.listeners.forEach((l) => l()); }, () => { page.visibilityState = "visible"; page.listeners.forEach((l) => l()); }],
   ] as const) {
     expect(going()).toEqual(["think", "last"]);
@@ -316,7 +316,7 @@ test("alone, nothing is heard with the sound off, behind another tab, or once th
   await show(null);
   expect(going()).toEqual([]);
   sources.length = 0;
-  sound.mute(true); sound.mute(false); await settle();
+  setLone({ off: true }); setLone({ off: false }); await settle();
   expect([sources.length, page.listeners.size]).toEqual([0, 0]);
 }));
 
@@ -324,4 +324,24 @@ test("a player's page makes no sound in any other game, also when it was heard b
   touch(); await settle();
   for (const way of ["hall", "friends", "online"]) for (const phase of ["ready", "open", "reveal", "board", "podium"] as const) await show(aloneAt(phase, 0, { way, closesAt: 20_000, me: { score: 900, result: { right: true, answered: true } } }));
   expect(sources).toEqual([]);
+}));
+
+test("how loud a game alone is, and whether it is off, never reaches the big screen, nor the other way round", () => playsAlone(async (show) => {
+  touch(); await settle();
+  const [out, band, hits] = gains.map((g) => g.gain);
+  const wallKept = () => [kept.get("bq:music"), kept.get("bq:muted")], before = wallKept();
+  await show(aloneAt("ready", 0));
+  setLone({ loud: 25, effects: 0, off: true });
+  expect([out!.last, band!.last, hits!.last]).toEqual([0, 0.125, 0]);
+  expect([wallKept(), sound.muted, music.value.loud, music.value.effects]).toEqual([before, false, 50, 100]);
+  await show(null); // the same window goes on as a host's: it sounds as the big screen's
+  expect([out!.last! > 0, band!.last, hits!.last]).toEqual([true, 0.5 ** 1.5, 1]);
+  sound.mute(true);
+  setMusic({ loud: 0 });
+  expect(out!.last).toBe(0);
+  setLone({ loud: 100, effects: 100, off: false });
+  await show(aloneAt("open", 0, { closesAt: 20_000 }));
+  expect([out!.last! > 0, going()]).toEqual([true, ["answers", "think", "last"]]);
+  setMusic({ effects: 5 }); // at a host's page beside it
+  expect([hits!.last, lone.value]).toEqual([1, { loud: 100, effects: 100, off: false }]);
 }));

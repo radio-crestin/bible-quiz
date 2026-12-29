@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pick } from "../../shared/text";
-import { HYMNS, type Music, NoSong, dropSong, listen, music, setMusic, takeSong } from "../music";
+import { HYMNS, type Music, NoSong, dropSong, listen, lone, music, setLone, setMusic, takeSong } from "../music";
 import { cues } from "../cues";
 import { sound } from "../sound";
 import { useStore } from "../store";
@@ -25,9 +25,10 @@ export function MusicButton({ onWall = false }: { onWall?: boolean }) {
   );
 }
 
-/** How loud the music is, how loud the effects are, and one switch for all of it. A short effect says how loud they have become. */
+/** How loud the music is, how loud the effects are, and one switch for all of it: of the big screen, or of the game somebody plays `alone`. A short effect says how loud they have become. */
 function Volumes({ alone = false, onMute }: { alone?: boolean; onMute?: () => void }) {
-  const { loud, effects } = useStore(music), off = useStore(muted);
+  const wall = useStore(music), own = useStore(lone), quiet = useStore(muted);
+  const { loud, effects } = alone ? own : wall, off = alone ? own.off : quiet, set = alone ? setLone : setMusic;
   const slider = (icon: IconName, title: string, hint: string, value: number, set: (n: number) => void, done?: () => void) => (
     <label class="loud">
       <Icon name={icon} /><span>{title}<small>{hint}</small></span><output>{value}</output>
@@ -36,16 +37,16 @@ function Volumes({ alone = false, onMute }: { alone?: boolean; onMute?: () => vo
   );
   return (
     <div class="volumes">
-      {slider("note", t.musicLoud, alone ? t.aloneMusicHint : t.musicLoudHint, loud, (loud) => setMusic({ loud }), alone ? cues.taste : undefined)}
-      {slider("effects", t.effectsLoud, alone ? t.aloneEffectsHint : t.effectsLoudHint, effects, (effects) => setMusic({ effects }), cues.sample)}
-      <Switch on={!off} title={alone ? t.sound : t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), sound.mute(!on))} />
+      {slider("note", t.musicLoud, alone ? t.aloneMusicHint : t.musicLoudHint, loud, (loud) => set({ loud }), alone ? cues.taste : undefined)}
+      {slider("effects", t.effectsLoud, alone ? t.aloneEffectsHint : t.effectsLoudHint, effects, (effects) => set({ effects }), cues.sample)}
+      <Switch on={!off} title={alone ? t.sound : t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), alone ? setLone({ off: !on }) : sound.mute(!on))} />
     </div>
   );
 }
 
 /** How loud everything is, in a panel beside the game: it goes on underneath, so that a change is heard at once. `alone`: on the page of somebody who plays alone, where a press beside the panel only closes it, and answers nothing. */
 export function SoundButton({ alone = false }: { alone?: boolean }) {
-  const off = useStore(muted);
+  const quiet = useStore(muted), own = useStore(lone), off = alone ? own.off : quiet;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
