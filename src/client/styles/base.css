@@ -224,7 +224,9 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; }
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
-@media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } .back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 156px) / 11.3)); } } /* the name beside the way back and the language */
+/* The name beside the way back and the language: as large as the room that those two (44px, 4.3rem), the gaps and the sides leave it. In Romanian it is 10.2em wide. */
+.back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 96px - 4.3rem) / 10.4)); }
+@media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } .back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 76px - 4.3rem) / 11.3)); } }
 @media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
