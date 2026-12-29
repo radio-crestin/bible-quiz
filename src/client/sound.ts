@@ -1,4 +1,4 @@
-/** The way out of every sound, and how loud it is. Only the big screen, and the window where its music is chosen, make one: what they play is in cues.ts and music.ts. */
+/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of somebody who plays alone make one: what they play is in cues.ts and music.ts. */
 
 let audio: AudioContext | null = null;
 let out: GainNode;
@@ -8,6 +8,8 @@ const TENSE = 1.65; // its files are quieter than the tunes
 let level = 1, hit = 1;
 let softUntil = 0, soft = 0.25, replaced = false; // the band is held back till then, to this part of its volume; or something else of the music plays instead
 let muted = localStorage.getItem("bq:muted") === "1";
+let own: boolean | null = null; // whether somebody who plays alone here wants no sound: theirs then counts, not the big screen's
+const silent = () => own ?? muted;
 const watchers = new Set<() => void>();
 
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
@@ -16,7 +18,7 @@ function wake(): Promise<void> {
   if (!audio) {
     audio = new AudioContext();
     out = audio.createGain();
-    out.gain.value = muted ? 0 : LOUD;
+    out.gain.value = silent() ? 0 : LOUD;
     out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
     band = audio.createGain();
     band.gain.value = level;
@@ -29,7 +31,7 @@ function wake(): Promise<void> {
     tension.connect(out);
     audio.onstatechange = tell;
   }
-  return audio.state === "suspended" ? audio.resume() : Promise.resolve();
+  return audio.state === "running" ? Promise.resolve() : audio.resume().catch(() => {}); // an iPhone also calls it "interrupted", after a call or a lock: the next touch tries again
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
@@ -40,9 +42,9 @@ function setBand() {
   if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
   else band.gain.setTargetAtTime(level, now, 0.05);
 }
-function hush(on: boolean) {
-  muted = on;
-  if (audio) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.03);
+function hush(on: boolean, alone = own) {
+  [muted, own] = [on, alone];
+  if (audio) out.gain.setTargetAtTime(silent() ? 0 : LOUD, audio.currentTime, 0.03);
   tell();
 }
 // The host's page and the big screen are two windows of one browser: the switch in either turns off both.
@@ -57,7 +59,7 @@ export const sound = {
   },
   wake,
   /**
-   * The first touch or key anywhere in this window wakes the sound, for as long as the big screen is open. `then` runs in each, while it still counts as one.
+   * The first touch or key anywhere in this window wakes the sound, for as long as the page that makes it is open. `then` runs in each, while it still counts as one.
    * Nobody is told of a touch that changes nothing: the page would be drawn again in the middle of a click, and undo it.
    */
   wakeOnTouch(then: () => void) {
@@ -94,6 +96,8 @@ export const sound = {
     localStorage.setItem("bq:muted", on ? "1" : "0");
     hush(on);
   },
+  /** While somebody plays alone in this window, their own choice; then null. */
+  alone: (off: boolean | null) => hush(muted, off),
   watch(watcher: () => void) {
     watchers.add(watcher);
     return () => void watchers.delete(watcher);
