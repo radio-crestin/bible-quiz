@@ -138,7 +138,7 @@ test("the scrollbars are the site's own with a mouse, and are seen on whatever t
   expect(base).toMatch(/^html \{ --thumb: var\(--blue6\)/m);
   for (const on of ["#fff", "page"]) expect(contrast(of("blue6"), of(on))).toBeGreaterThan(3);
   // White at 65% on what a game's screen is filled with.
-  expect(base).toMatch(/html:has\(\.stage\), \.ed-stage \{ --thumb: #ffffffa6;/);
+  expect(base).toMatch(/html:has\(\.stage\) \{ --thumb: #ffffffa6;/);
   for (const on of ["blue7", "good", "bad"]) {
     const mixed = `#${rgb(of(on)).map((c) => Math.round((c * .35 + .65) * 255).toString(16).padStart(2, "0")).join("")}`;
     expect({ on, seen: contrast(mixed, of(on)) > 3 }).toEqual({ on, seen: true });

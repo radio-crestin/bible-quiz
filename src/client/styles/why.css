@@ -4,7 +4,7 @@
 .turn-top.explained:has(.says) { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
 .explained .says { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; } .explained .says h1 { font-size: 1.6rem; } .explained .says .gained { font-size: 1.8rem; } .explained .standing { flex-basis: 100%; grid-auto-flow: column; justify-content: center; gap: 10px; margin-top: 0; }
 .why-sheet {
-  min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; display: grid; align-content: safe center; gap: .45em; padding: 10px 16px 12px; border-radius: 16px; color: var(--ink); font: 500 clamp(1.1rem, 2.7dvh, 1.5rem)/1.34 var(--calm); text-align: left; text-wrap: pretty; animation: arrive .3s;
+  --thumb: var(--blue6); --thumb-over: var(--blue5); min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; display: grid; align-content: safe center; gap: .45em; padding: 10px 16px 12px; border-radius: 16px; color: var(--ink); font: 500 clamp(1.1rem, 2.7dvh, 1.5rem)/1.34 var(--calm); text-align: left; text-wrap: pretty; animation: arrive .3s;
   /* a shadow at the edge past which there is more */
   background: linear-gradient(#fff 30%, #fff0) 0 0 / 100% 36px local, linear-gradient(#fff0, #fff 70%) 0 100% / 100% 36px local, linear-gradient(#12173533, #12173500) 0 0 / 100% 10px scroll, linear-gradient(#12173500, #12173533) 0 100% / 100% 10px scroll, #fff; background-repeat: no-repeat;
 }

@@ -17,8 +17,8 @@ html { scrollbar-gutter: stable; } html:has(.wall) { scrollbar-gutter: auto; }
 /* That place shows the page's one colour, so it takes the colour of what fills the screen: the stage, a right or a wrong answer, the podium's night. */
 html:has(.stage) { --under: var(--blue7); } html:has(.night) { --under: #0f2192; } html:has(.wash.good) { --under: var(--good); } html:has(.wash.bad) { --under: var(--bad); }
 /* With a mouse, the scrollbars are the site's own: a round handle, no arrows, and behind it what is there anyway. A finger has the phone's; who asks for strong contrast has the system's. */
-html { --thumb: var(--blue6); --thumb-over: var(--blue5); } html:has(.stage), .ed-stage { --thumb: #ffffffa6; --thumb-over: #fff; }
-.card, .dialog-in, .why-sheet { --thumb: var(--blue6); --thumb-over: var(--blue5); } .options textarea { --thumb: currentColor; --thumb-over: currentColor; }
+html { --thumb: var(--blue6); --thumb-over: var(--blue5); } html:has(.stage) { --thumb: #ffffffa6; --thumb-over: #fff; }
+.card, .dialog-in { --thumb: var(--blue6); --thumb-over: var(--blue5); } .options textarea { --thumb: currentColor; --thumb-over: currentColor; }
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   ::-webkit-scrollbar { width: 14px; height: 14px; } ::-webkit-scrollbar-button { display: none; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; } html::-webkit-scrollbar-track { background: var(--under, var(--page)); }
   ::-webkit-scrollbar-thumb { min-height: 44px; border: 3px solid #0000; border-radius: 99px; background: var(--thumb) padding-box; } ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--thumb-over); }
