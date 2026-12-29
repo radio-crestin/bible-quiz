@@ -1,9 +1,10 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { type Context, type ExecutionContext, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import { netOf } from "../host/held";
+import { Crowded } from "../host/live";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
@@ -11,7 +12,7 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
-import { hasMail, netOf, takeOne } from "./mail";
+import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
 import { fileAbout, rename, stillAllowed } from "./people";
@@ -48,6 +49,7 @@ const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netw
 const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netOf(c.req.header("cf-connecting-ip") ?? "local") })).success;
 
 app.onError((error, c) => {
+  if (error instanceof Crowded) return c.json({ error: "slow" }, 429);
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
   if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
   console.error(error);
@@ -86,7 +88,6 @@ app.use("/api/*", async (c, next) => {
   if (c.req.method !== "GET" && !from) return c.json({ error: "origin" }, 403);
   await next();
 });
-app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
 /** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
 app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
@@ -219,6 +220,7 @@ app.get(CODE, async (c) => {
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
+  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
   const quiz = await toPlay(await quizzesFor(c), quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
@@ -352,27 +354,11 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-/** Safari plays a film or a song only from a site that gives it in the parts it asks for, which the store of files does not. */
-async function inParts(file: Response, range = "") {
-  const headers = new Headers(file.headers);
-  headers.set("accept-ranges", "bytes");
-  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
-  if (!first && !last) return new Response(file.body, { headers });
-  const film = await file.arrayBuffer(), size = film.byteLength;
-  const from = first ? Number(first) : Math.max(0, size - Number(last)); // "-500": the last 500
-  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
-  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
-  headers.set("content-range", `bytes ${from}-${to}/${size}`);
-  headers.delete("content-length");
-  return new Response(film.slice(from, to + 1), { status: 206, headers });
-}
-
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
   if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
-  if (file.ok && /\.mp[34]$/.test(c.req.path)) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.

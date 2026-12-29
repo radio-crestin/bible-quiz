@@ -1,6 +1,7 @@
 /** Runs a Worker's handler, (request, env, ctx) => Response, on Bun behind a proxy: sockets, files, health, numbers for Prometheus, and a stop that loses nothing. */
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { Behind, LIMITS, type Limits, held } from "./held";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
 
 export interface Context { waitUntil(work: Promise<unknown>): void; passThroughOnException(): void }
@@ -23,12 +24,16 @@ export interface Serving<E> {
   /** More numbers for /metrics. */
   numbers?: () => Record<string, number>;
   maxMessage?: number;
+  /** What may wait in memory for slow visitors: see held.ts. */
+  limits?: Partial<Limits<E>>;
 }
 
 const LAG_MS = 500;
 const STOP_MS = 15_000; // for what is under way; Kubernetes gives 30 seconds in all
 
-export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024 }: Serving<E>) {
+export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
+  const kept = held(handler, limits);
+  const behind = new Behind<Bun.ServerWebSocket<LiveSocket>>(limits.sockets ?? LIMITS.sockets);
   const waiting = new Set<Promise<unknown>>(); // answers under way, and what goes on after an answer
   const answers = new Map<string, number>();
   let stopping = false, slowest = 0, lag = 0;
@@ -47,7 +52,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     port,
     hostname,
     idleTimeout: 60,
-    maxRequestBodySize: 10 * 1024 * 1024,
+    maxRequestBodySize: typeof limits.body === "number" ? limits.body : 100 * 1024 * 1024, // Bun's own; held.ts has the rest
     async fetch(request, bun) {
       const { pathname, host } = new URL(request.url);
       if (pathname === "/healthz") return new Response("ok");
@@ -72,9 +77,10 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
       backpressureLimit: 2 * 1024 * 1024,
       closeOnBackpressureLimit: true,
       idleTimeout: 120,
-      open: (ws) => ws.data.opened(ws),
+      open: (ws) => ws.data.opened({ send: (data) => (ws.send(data), behind.look(ws)), close: (code, reason) => ws.close(code, reason) }),
+      drain: (ws) => behind.look(ws),
       message: (ws, data) => ws.data.heard(typeof data === "string" ? data : new Uint8Array(data).buffer),
-      close: (ws, code, reason) => ws.data.closed(code, reason),
+      close: (ws, code, reason) => (behind.gone(ws), ws.data.closed(code, reason)),
     },
   });
 
@@ -82,7 +88,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     try {
       if (!behindProxy) request.headers.set("cf-connecting-ip", address);
       const secure = behindProxy && request.headers.get("x-forwarded-proto") === "https" && request.url.startsWith("http:");
-      return await handler(secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request, env, ctx);
+      return await kept.handler(secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request, env, ctx);
     } catch (error) {
       console.error(error);
       return new Response("Something went wrong", { status: 500 });
@@ -101,7 +107,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     routes: {
       "/metrics": () => {
         const { rss, heapUsed } = process.memoryUsage();
-        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, ...live?.stats(), ...numbers?.() };
+        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, ...live?.stats(), ...kept.stats(), held_sockets_bytes: behind.total, ...numbers?.() };
         lag = slowest = 0; // the worst since the last time it was asked
         const lines = Object.entries(all).map(([name, value]) => `# TYPE ${name} gauge\n${name} ${value}`);
         lines.push("# TYPE http_requests_total counter", ...[...answers].map(([code, n]) => `http_requests_total{code="${code}"} ${n}`));
@@ -137,7 +143,7 @@ export async function files(folder: string) {
     const at = `/${relative(folder, path).split(sep).join("/")}`;
     if (!entry.isFile() || at === "/_headers") continue;
     const tag = `"${Bun.hash(await Bun.file(path).arrayBuffer()).toString(36)}"`;
-    const file = { path, tag, headers: { "cache-control": "public, max-age=0, must-revalidate", ...Object.assign({}, ...rules.filter((r) => r.like.test(at)).map((r) => r.headers)) } };
+    const file = { path, tag, headers: { "accept-ranges": "bytes", "cache-control": "public, max-age=0, must-revalidate", ...Object.assign({}, ...rules.filter((r) => r.like.test(at)).map((r) => r.headers)) } };
     known.set(at, file);
     if (at.endsWith("/index.html")) known.set(at.slice(0, -"index.html".length), file);
     else if (at.endsWith(".html")) known.set(at.slice(0, -".html".length), file);
@@ -148,7 +154,7 @@ export async function files(folder: string) {
       const file = known.get(decoded(new URL(request.url).pathname));
       if (!file) return new Response(null, { status: 404 });
       if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
-      const body = Bun.file(file.path);
+      const body = Bun.file(file.path); // Bun sends it from the disk, also the part that a browser asks for: Safari plays a film or a song only so
       const headers = { etag: file.tag, "content-type": body.type, ...file.headers };
       if (request.headers.get("if-none-match")?.split(/\s*,\s*/).some((tag) => tag.replace(/^W\//, "") === file.tag)) return new Response(null, { status: 304, headers });
       return new Response(request.method === "HEAD" ? null : body, { headers });

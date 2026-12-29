@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { netOf } from "../host/held";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
@@ -11,12 +12,6 @@ export const A_DAY = { all: 100, to: 3, from: 10 };
 /** The day where most people here live: it ends for them at midnight. */
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
-
-/** An IPv6 address changes by itself within its network, so the network counts as one. */
-export function netOf(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  return [...ip.toLowerCase().split("::")[0]!.split(":"), "0", "0"].slice(0, 3).join(":");
-}
 
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.

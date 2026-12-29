@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database, placed } from "./db";
-import { LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
+import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate } from "./migrate";
 import { files, limiter, serve } from "./serve";
 import { freshDatabase } from "./testing";
@@ -129,9 +129,9 @@ const stops: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
 
 /** One process: its own objects over the same database. */
-async function run(url: string, port = 0) {
+async function run(url: string, port = 0, most?: number) {
   const db = new Database(url);
-  const live = new LiveHost(db);
+  const live = new LiveHost(db, most);
   const env: { made: string[]; COUNTERS: Namespace<Counter> } = { made: [], COUNTERS: null as never };
   env.COUNTERS = live.namespace("counter", Counter, () => env);
   await live.start();
@@ -209,6 +209,25 @@ describe("live objects", () => {
     expect(live.stats()).toMatchObject({ live_objects: 1, live_letters: 0 }); // it is in the database
     expect(await counters.getByName("game").add(0)).toBe(7);
     expect(await counters.getByName("none 1").kept()).toBeUndefined();
+  });
+
+  test("when the memory is full, those that nobody uses leave it; once all are in use no other comes, and the ones there go on", async () => {
+    const { url } = await freshDatabase();
+    const { live, counters, at } = await run(url, 0, 1000);
+    const names = Array.from({ length: 8 }, (_, n) => `game-${n}`);
+    for (const name of names) await counters.getByName(name).keep("x".repeat(298)), await live.save();
+    expect(live.letters).toBeLessThanOrEqual(1300); // never more than one above
+    for (const name of names) expect(await counters.getByName(name).kept()).toHaveLength(298); // each is read back
+    expect(live.letters).toBeLessThanOrEqual(1300);
+    const players = await Promise.all(names.slice(0, 3).map((name) => listen(`ws://${at}/${name}`)));
+    expect(await counters.getByName("game-4").kept()).toHaveLength(298);
+    const fourth = await listen(`ws://${at}/game-4`);
+    await expect(counters.getByName("game-5").kept()).rejects.toThrow(Crowded);
+    players[0]!.ws.send("5");
+    await until(() => players[0]!.heard.includes("5"));
+    await counters.getByName("game-0").clear();
+    expect(await counters.getByName("game-5").kept()).toHaveLength(298);
+    for (const { ws } of [...players, fourth]) ws.close();
   });
 
   test("what would come back as something else is refused", async () => {
@@ -311,6 +330,33 @@ describe("live objects", () => {
     await expect(live.save()).rejects.toThrow("away");
     db.transaction = real;
     await until(async () => (await db.prepare("SELECT value FROM live WHERE key = 'n'").first())?.value === "2");
+    quiet.mockRestore();
+  });
+
+  test("very many large ones are saved in portions; when one portion fails it is tried again, and nobody else waits for it", async () => {
+    const { url } = await freshDatabase();
+    const { counters, live, db } = await run(url);
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    await counters.getByName("other").add(7);
+    await live.save();
+    live.sweep(Date.now() + 100_000);
+    const real = db.transaction.bind(db);
+    let calls = 0;
+    db.transaction = async (...given) => { if (++calls === 2) throw (await Bun.sleep(300), new Error("away")); return real(...given); };
+    const names = Array.from({ length: 10 }, (_, n) => `large ${n}`);
+    for (const name of names) await counters.getByName(name).keep("x".repeat(1_000_000)), await counters.getByName(name).ringIn(3_600_000);
+    const saved = live.save();
+    await until(() => calls === 2);
+    const from = performance.now();
+    expect(await counters.getByName("other").add(0)).toBe(7); // read from the database meanwhile
+    expect(performance.now() - from).toBeLessThan(250);
+    expect(live.stats().live_unsaved_objects).toBeGreaterThan(4);
+    await expect(saved).rejects.toThrow("away");
+    await live.save();
+    expect(calls).toBeWithin(4, 6);
+    expect(await db.prepare("SELECT count(*) AS n, min(length(value)) AS least FROM live WHERE key = 'value'").first<object>()).toEqual({ n: 10, least: 1_000_002 });
+    expect(await db.prepare("SELECT count(*) AS n FROM live_alarm").first<object>()).toEqual({ n: 10 });
+    expect(live.stats().live_unsaved_objects).toBe(0);
     quiet.mockRestore();
   });
 

@@ -8,8 +8,8 @@ import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
 import { type Handler, files, limiter, serve } from "./host/serve";
 import { SETTINGS } from "./settings";
+import { LIMITS } from "./shared/limits";
 import { closed } from "./worker/closed";
-import { held } from "./worker/held";
 import app from "./worker/index";
 import { Online } from "./worker/online";
 import { GameRoom } from "./worker/room";
@@ -43,8 +43,6 @@ const env: Env = {
   GAMES_WIDE: limiter({ limit: 120, period: 60 }),
   SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),
   FILES: limiter({ limit: 5, period: 60 }),
-  // About 300 MB of the pod's 1 GB: past that no new game begins, so that those being played go on.
-  FULL: () => live.letters > 100_000_000,
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
   GAMES: limiter({ limit: 20, period: 60 }),
   REPORTS: limiter({ limit: 60, period: 60 }),
@@ -60,7 +58,7 @@ const shut = CLOSED === "1";
 if (!shut) await live.start();
 
 const site = serve({
-  handler: shut ? closed : held(app.fetch as Handler<Env>),
+  handler: shut ? closed : (app.fetch as Handler<Env>),
   env,
   live: shut ? undefined : live,
   port: Number(PORT),
@@ -68,6 +66,11 @@ const site = serve({
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
   maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
+  // The pages know these words. In all it is at most 240 MB of the pod's 1 GB, beside the games (src/host/live.ts).
+  limits: {
+    body: LIMITS.bytes * 2,
+    refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
+  },
   hosts,
   ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
 });

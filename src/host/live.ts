@@ -10,6 +10,7 @@ import type { Database } from "./db";
 export const SAVE_MS = 250;
 const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
 const EMPTY_MS = 10_000; // and one that keeps nothing goes sooner: anybody can ask for names that nothing has, and very many of them
+const PORTION = 4_000_000; // letters that are saved at a time: very many games at once would make a statement that never ends
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
 const TURN_MS = 10; // then the process looks at its timers and requests again
@@ -125,13 +126,18 @@ export class LiveStorage {
       return json === undefined ? undefined : (JSON.parse(json) as T);
     },
     put: <T = unknown>(key: string, value: T): void => {
-      this.cell.values.set(key, toJson(value));
+      const json = toJson(value);
+      this.cell.weigh(json.length - (this.cell.values.get(key)?.length ?? 0));
+      this.cell.values.set(key, json);
       this.cell.changed(key);
     },
     delete: (key: string): boolean => {
-      const was = this.cell.values.delete(key);
-      if (was) this.cell.changed(key);
-      return was;
+      const was = this.cell.values.get(key);
+      if (was === undefined) return false;
+      this.cell.weigh(-was.length);
+      this.cell.values.delete(key);
+      this.cell.changed(key);
+      return true;
     },
     list: <T = unknown>({ prefix = "", start, startAfter, end, reverse, limit }: ListOptions = {}): [string, T][] => {
       const keys = [...this.cell.values.keys()].filter((k) => k.startsWith(prefix) && (start === undefined || k >= start) && (startAfter === undefined || k > startAfter) && (end === undefined || k < end)).sort();
@@ -207,6 +213,11 @@ export type Stub<T> = { [K in keyof T as T[K] extends ((...given: any[]) => unkn
 export interface LiveId { readonly name: string; toString(): string }
 export interface Namespace<T> { idFromName(name: string): LiveId; get(id: LiveId): Stub<T>; getByName(name: string): Stub<T> }
 
+/** The objects that are in use take all the memory they may: no other one is made or read back until some are gone. */
+export class Crowded extends Error {
+  constructor() { super("too many live objects"); }
+}
+
 /** One object and all that is its own. */
 class Cell {
   readonly values = new Map<string, string>();
@@ -216,6 +227,10 @@ class Cell {
   alarm: number | null = null;
   busy = 0;
   used = Date.now();
+  /** Of all that it keeps, in memory too. */
+  letters = 0;
+  /** False once the memory has let go of it. */
+  here = true;
   /** What browsers said, in order, until the object's turn comes; and how much of the process's time it took lately. */
   readonly line: ((object: Made) => unknown)[] = [];
   spent = 0;
@@ -227,11 +242,16 @@ class Cell {
 
   constructor(readonly host: LiveHost, readonly kind: string, readonly id: LiveId) {}
 
-  /** An event for the object. It acts at once if it can, so that what a browser says is heard in order. */
-  async enter<R>(act: (object: Made) => R | Promise<R>): Promise<R> {
+  weigh(by: number) {
+    this.letters += by;
+    if (this.here) this.host.letters += by;
+  }
+
+  /** An event for the object. It acts at once if it can, so that what a browser says is heard in order. `anyway`: also when the memory is full. */
+  async enter<R>(act: (object: Made) => R | Promise<R>, anyway = false): Promise<R> {
     this.busy++;
     try {
-      if (!this.object) await (this.loading ??= this.load());
+      if (!this.object) await (this.loading ??= this.load(anyway));
       while (this.gate) await this.gate;
       if (this.broken) throw this.broken;
       return await act(this.object!);
@@ -241,9 +261,10 @@ class Cell {
     }
   }
 
-  private async load() {
+  private async load(anyway: boolean) {
     try {
-      for (const { key, value } of await this.host.stored(this.kind, this.id.name)) this.values.set(key, value);
+      if (!anyway && this.host.crowded()) throw new Crowded();
+      for (const { key, value } of await this.host.stored(this.kind, this.id.name)) this.values.set(key, value), this.weigh(value.length);
       this.object = this.host.make(this.kind, this);
     } catch (error) {
       this.host.forget(this); // the next one to ask tries again
@@ -328,7 +349,7 @@ const keyOf = (kind: string, name: string) => `${kind}\n${name}`;
 
 export class LiveHost {
   stopped = false;
-  /** Of all that the objects in memory keep, counted every few seconds. Each takes about three bytes there. */
+  /** Of all that the objects in memory keep. Each takes about ten bytes there, with what the objects make of it. */
   letters = 0;
   private readonly makers = new Map<string, (cell: Cell) => Made>();
   private readonly cells = new Map<string, Cell>();
@@ -336,6 +357,8 @@ export class LiveHost {
   private readonly waiting = new Set<Promise<unknown>>();
   private dirty = new Set<Cell>();
   private dirtyAlarms = new Map<string, { kind: string; name: string }>();
+  /** Those that are on their way to the database now. */
+  private writing = new Set<Cell>();
   private saving: Promise<void> | null = null;
   private saver: ReturnType<typeof setTimeout> | null = null;
   private sweeper: ReturnType<typeof setInterval> | null = null;
@@ -347,7 +370,8 @@ export class LiveHost {
   private left = 0;
   private gap = 0;
 
-  constructor(private readonly db: Database) {}
+  /** `most`: letters that all objects in memory may keep, 50 million being about 500 MB. */
+  constructor(private readonly db: Database, private readonly most = 50_000_000) {}
 
   /** Objects of one kind. `env` is asked for when an object is made, so that it can hold the namespaces themselves. */
   namespace<T extends Made>(kind: string, Class: new (ctx: LiveState, env: any) => T, env: () => unknown): Namespace<T> {
@@ -414,13 +438,13 @@ export class LiveHost {
     for (const [key, value] of Object.entries(values)) cell.storage.kv.put(key, value);
     if (alarm !== null) cell.setAlarm(alarm);
     await this.save();
-    this.cells.delete(keyOf(kind, name));
+    this.letGo(cell);
   }
 
   stats() {
     let open = 0;
     for (const cell of this.cells.values()) open += cell.sockets.size;
-    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_letters: this.letters, live_unsaved_objects: this.dirty.size };
+    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_letters: this.letters, live_unsaved_objects: this.dirty.size + this.writing.size };
   }
 
   // ---------------------------------------------------------------- for the objects
@@ -459,7 +483,7 @@ export class LiveHost {
   }
 
   forget(cell: Cell) {
-    if (this.cells.get(keyOf(cell.kind, cell.id.name)) === cell) this.cells.delete(keyOf(cell.kind, cell.id.name));
+    if (this.cells.get(keyOf(cell.kind, cell.id.name)) === cell) this.letGo(cell);
   }
 
   waitFor(work: Promise<unknown>) {
@@ -469,8 +493,7 @@ export class LiveHost {
 
   async stored(kind: string, name: string) {
     // An object that has just left the memory may still be on its way to the database.
-    if ([...this.dirty].some((cell) => cell.kind === kind && cell.id.name === name)) await this.save();
-    await this.saving;
+    if ([...this.dirty, ...this.writing].some((cell) => cell.kind === kind && cell.id.name === name)) await this.save();
     return (await this.db.pool.query<{ key: string; value: string }>("SELECT key, value FROM live WHERE kind = $1 AND name = $2", [kind, name])).rows;
   }
 
@@ -491,9 +514,9 @@ export class LiveHost {
 
   /** All that is not in the database yet. If the database does not answer, it stays to be saved and is tried again. */
   async save(): Promise<void> {
-    while (this.saving) await this.saving;
+    while (this.saving) await this.saving.catch(() => {}); // whoever asked for that one hears of it
     if (!this.dirty.size && !this.dirtyAlarms.size) return;
-    this.saving = this.write().finally(() => (this.saving = null));
+    this.saving = this.writeAll().finally(() => (this.saving = null));
     return this.saving;
   }
 
@@ -521,12 +544,36 @@ export class LiveHost {
     return this.guard;
   }
 
-  private async write() {
+  /** A portion after the other, each whole or not at all. An object is always in one alone, with its alarm. What fails stays for the next time. */
+  private async writeAll() {
+    this.held();
+    const alarms = this.dirtyAlarms;
+    [this.writing, this.dirty, this.dirtyAlarms] = [this.dirty, new Set(), new Map()];
+    try {
+      while (this.writing.size || alarms.size) {
+        const cells: Cell[] = [];
+        let letters = 0;
+        for (const cell of this.writing) {
+          cells.push(cell);
+          for (const key of cell.unsaved) letters += cell.values.get(key)?.length ?? 0;
+          if (letters > PORTION) break;
+        }
+        const theirs = new Set(cells.map((cell) => keyOf(cell.kind, cell.id.name)));
+        const times = new Map([...alarms].filter(([key]) => theirs.has(key) || cells.length === this.writing.size));
+        await this.write(cells, times);
+        for (const cell of cells) this.writing.delete(cell);
+        for (const key of times.keys()) alarms.delete(key);
+      }
+    } finally {
+      for (const cell of this.writing) this.dirty.add(cell);
+      for (const [key, alarm] of alarms) this.dirtyAlarms.set(key, alarm);
+      this.writing = new Set();
+    }
+  }
+
+  private async write(cells: Cell[], alarms: Map<string, { kind: string; name: string }>) {
     const guard = this.held();
-    const cells = this.dirty, alarms = this.dirtyAlarms;
-    this.dirty = new Set();
-    this.dirtyAlarms = new Map();
-    const taken = [...cells].map((cell) => ({ cell, keys: [...cell.unsaved] }));
+    const taken = cells.map((cell) => ({ cell, keys: [...cell.unsaved] }));
     const [put, gone]: [string[][], string[][]] = [[[], [], [], []], [[], [], []]];
     for (const { cell, keys } of taken) {
       cell.unsaved.clear();
@@ -546,11 +593,7 @@ export class LiveHost {
         if (set.length) await client.query("INSERT INTO live_alarm (kind, name, at) SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[]) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)]);
       }, guard);
     } catch (error) {
-      for (const { cell, keys } of taken) {
-        for (const key of keys) cell.unsaved.add(key);
-        this.dirty.add(cell);
-      }
-      for (const [key, alarm] of alarms) this.dirtyAlarms.set(key, alarm);
+      for (const { cell, keys } of taken) for (const key of keys) cell.unsaved.add(key);
       throw error;
     }
   }
@@ -574,7 +617,7 @@ export class LiveHost {
     this.alarms.delete(key);
     const cell = this.cell(kind, { name });
     cell.alarm = null;
-    const work = cell.enter((object) => object.alarm?.());
+    const work = cell.enter((object) => object.alarm?.(), true);
     this.waitFor(work.catch(() => {}));
     try {
       await work;
@@ -590,11 +633,28 @@ export class LiveHost {
   }
 
   sweep(now = Date.now()) {
-    this.letters = 0;
-    for (const [key, cell] of this.cells) {
-      if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > (cell.values.size ? IDLE_MS : EMPTY_MS)) this.cells.delete(key);
-      else for (const value of cell.values.values()) this.letters += value.length;
+    for (const cell of this.cells.values()) if (this.idle(cell) && now - cell.used > (cell.values.size ? IDLE_MS : EMPTY_MS)) this.letGo(cell);
+  }
+
+  /** Nobody uses it now, and all of it is in the database. */
+  private idle(cell: Cell) {
+    return !cell.busy && !cell.sockets.size && !cell.unsaved.size && !this.dirty.has(cell) && !this.writing.has(cell);
+  }
+
+  private letGo(cell: Cell) {
+    this.cells.delete(keyOf(cell.kind, cell.id.name));
+    if (cell.here) this.letters -= cell.letters;
+    cell.here = false;
+  }
+
+  /** Whether the memory is full even once those that nobody uses have left it, the oldest first. */
+  crowded() {
+    if (this.letters <= this.most) return false;
+    for (const cell of this.cells.values()) {
+      if (this.idle(cell)) this.letGo(cell);
+      if (this.letters <= this.most * 0.9) return false; // some room at once, or each new one would look through all of them
     }
+    return this.letters > this.most;
   }
 
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */

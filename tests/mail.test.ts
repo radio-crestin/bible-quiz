@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { dayOf, netOf, resetMail } from "../src/worker/mail";
+import { netOf } from "../src/host/held";
+import { dayOf, resetMail } from "../src/worker/mail";
 import { OLD_SITE, Person, SITE, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
