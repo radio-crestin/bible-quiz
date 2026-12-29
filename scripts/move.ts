@@ -23,12 +23,15 @@ const folder = await mkdtemp(join(tmpdir(), "move-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
 
+let read = 0; // On Cloudflare's free plan 5 million rows a day are read for all databases of the account together; past that, the sites have none.
 const wrangler = async (...args: string[]) => {
   const where = local ? ["--local", "--persist-to", local] : ["--remote"];
   const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/old-site/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_LOG_PATH: join(folder, "logs"), WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   if (await p.exited) throw new Error(`D1: ${(out + err).slice(0, 2000)}`);
-  return JSON.parse(out) as { results: Record<string, unknown>[] }[];
+  const answers = JSON.parse(out) as { results: Record<string, unknown>[]; meta?: { rows_read?: number } }[];
+  for (const { meta } of answers) read += meta?.rows_read ?? 0;
+  return answers;
 };
 const ask: Ask = async (sql) => (await wrangler("--command", sql))[0]!.results;
 
@@ -73,4 +76,5 @@ if (what === "in") {
     console.log("D1 is the same as PostgreSQL now");
   }
 } else throw new Error("in, compare or back");
+console.log(`D1 read ${read} rows for this`);
 await db.close();

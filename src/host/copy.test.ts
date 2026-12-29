@@ -45,6 +45,38 @@ test("everything comes over, each value as its own kind, and in the order it was
   for (const { onlyThere, onlyHere } of await compare(db, ask, choice)) expect([onlyThere, onlyHere]).toEqual([[], []]);
 });
 
+test("each row is read once, however many pages a table takes, also between the oddest keys", async () => {
+  const { old, db, ask, choice } = await both();
+  fill(old);
+  const odd = ["", " ", "'", '"', "it's", "ț", "Ț", "😀", "a\nb", "A", "a", "COMMIT;", "--", "%", "0", "10", "9", "é".repeat(300)];
+  for (const id of odd) for (const who of ["", "'", "z"]) old.query("INSERT INTO doc VALUES (?, NULL, 'x', 1) ON CONFLICT DO NOTHING").run(id), old.query("INSERT INTO score VALUES (?, ?, 1)").run(id, who);
+  for (let i = 100; i < 130; i++) old.query("INSERT INTO note VALUES (?, 'x')").run(i);
+  const count = (table: string) => (old.query(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+  for (const size of [1, 2, 7]) {
+    const read: Record<string, number> = {};
+    const watched: Ask = async (sql) => {
+      const rows = await ask(sql), page = / FROM "(\w+)".* LIMIT /.exec(sql);
+      if (!page) return rows;
+      read[page[1]!] = (read[page[1]!] ?? 0) + rows.length;
+      const plan = (old.query(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((step) => step.detail).join();
+      expect(sql.includes("WHERE") ? plan : "SEARCH").toMatch(/^SEARCH(?!.*TEMP)/); // found by the key, with nothing read before it
+      expect(sql).not.toContain("OFFSET");
+      return rows;
+    };
+    const report = await copyIn(db, watched, { ...choice, page: { doc: size, score: size, note: size, person: size } });
+    expect(Object.fromEntries(report.filter((r) => !r.new).map((r) => [r.table, r.rows]))).toEqual({ person: 2, doc: count("doc"), score: count("score"), note: count("note") });
+    expect(read).toEqual({ person: 2, doc: count("doc"), score: count("score"), note: count("note") });
+  }
+});
+
+test("a D1 that gives fewer rows than it counted, or the same page for ever, is not taken at its word", async () => {
+  const { old, db, ask, choice } = await both();
+  fill(old);
+  const first = new Map<string, Record<string, unknown>[]>();
+  await expect(copyIn(db, async (sql) => (sql.includes("WHERE") ? [] : ask(sql)), choice)).rejects.toThrow("counted 39 rows and gave 7");
+  await expect(copyIn(db, async (sql) => { const page = / FROM "doc".* LIMIT /.test(sql); if (page && !first.has("doc")) first.set("doc", await ask(sql)); return page ? first.get("doc")! : ask(sql); }, choice)).rejects.toThrow("counted 39 rows and gave 7");
+});
+
 test("a text that PostgreSQL has no letters for comes over without them, and is not written back for that alone", async () => {
   const { old, db, ask, choice } = await both();
   await db.pool.query("ALTER TABLE doc ADD COLUMN title TEXT GENERATED ALWAYS AS (data::json ->> 'title') STORED");
@@ -94,7 +126,7 @@ test("nothing that a visitor writes, however long or odd, keeps the way back fro
   old.transaction(() => { for (const statement of back) old.run(statement); })();
   const asked: string[] = [];
   expect(await wayBack(db, (sql) => (asked.push(sql), ask(sql)), choice)).toEqual([]);
-  expect(asked.find((sql) => /FROM "wide" ORDER/.test(sql))).toContain(`LIMIT ${Math.floor(10_000_000 / (30 * 80_000 + 4))} `); // very long rows come a few at a time
+  expect(asked.find((sql) => /FROM "wide" ORDER/.test(sql))).toEndWith(`LIMIT ${Math.floor(10_000_000 / (30 * 80_000 + 4))}`); // very long rows come a few at a time
   await db.pool.query("DELETE FROM wide");
   old.transaction((all: string[]) => { for (const statement of all) old.run(statement); })(await wayBack(db, ask, choice));
   expect(old.query("SELECT count(*) AS n FROM wide").get()).toEqual({ n: 0 });

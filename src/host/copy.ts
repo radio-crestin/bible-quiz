@@ -80,14 +80,21 @@ async function fromD1(ask: Ask, table: Table, { from = {}, page = {}, read = {} 
   if (!n) return { columns, rows };
   const size = Math.max(1, Math.min(page[table.name] ?? PAGE, Math.floor(ANSWER / Math.max(1, Number(most)))));
   const readers = Object.entries(read[table.name] ?? {});
-  for (let at = 0; ; at += size) {
-    const some = await ask(`SELECT ${names} FROM ${quoted(table.name)} ORDER BY ${table.key.map(quoted).join(", ")} LIMIT ${size} OFFSET ${at}`);
+  const key = table.key.map(quoted).join(", ");
+  // Each page begins after the last key of the one before. By its place (OFFSET), D1 would read all earlier rows again for each page, and it reads only so many a day.
+  const edge = (value: unknown) => (typeof value === "number" ? String(value) : asBytes(Buffer.from(String(value))));
+  for (let after = ""; ; ) {
+    const some = await ask(`SELECT ${names} FROM ${quoted(table.name)}${after} ORDER BY ${key} LIMIT ${size}`);
+    const before = rows.size;
     for (const one of some) {
       const row = Object.fromEntries(columns.map((c) => [c.name, same(one[c.name], c.type)]));
       for (const [name, tidy] of readers) if (typeof row[name] === "string") row[name] = tidy(row[name]);
       rows.set(keyOf(table, row), row);
     }
-    if (some.length < size) return { columns, rows };
+    const full = some.length === size;
+    if (full ? rows.size === before : rows.size < Number(n)) throw new Error(`${table.name}: D1 counted ${n} rows and gave ${rows.size}. Try again`);
+    if (!full) return { columns, rows };
+    after = ` WHERE (${key}) > (${table.key.map((k) => edge(some.at(-1)![k])).join(", ")})`;
   }
 }
 
