@@ -92,8 +92,8 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 .top { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: var(--top); padding: max(10px, env(safe-area-inset-top)) var(--side) 10px; color: #fff; --round: #00000038; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
 .back { flex: none; }
 /* Beside the site's name, the way back lies where the logo's picture is on other pages, which is as large: so the name, the menu and all else in the bar stay in place. */
-.back:has(+ .top-logo) { position: absolute; } .back + .top-logo img { visibility: hidden; } .back + .top-logo:focus-visible { outline: none; } .back + .top-logo:focus-visible .logo > span { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 4px; }
-.top-logo { text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
+.back:has(+ :is(.top-logo, .logo)) { position: absolute; } .back + :is(.top-logo, .logo) img { visibility: hidden; } .back + .top-logo:focus-visible { outline: none; } .back + .top-logo:focus-visible .logo > span { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 4px; }
+.top-logo { display: flex; text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .top > .language { margin-left: auto; }
 .language { width: auto; font-family: var(--loud); min-width: 44px; display: flex; justify-content: center; gap: .35em; padding: 0 .8em 0 .65em; border-radius: 99px; }
 .menu a { text-decoration: none; font-weight: 700; white-space: nowrap; } .menu .count { position: absolute; top: -6px; right: 2px; }
@@ -105,7 +105,7 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
   .menu .count { top: -11px; right: -7px; } /* beside its icon, not over it */
 }
 @media (min-width: 760px) and (max-width: 939px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
-  .top { gap: 8px; } .top .logo { font-size: 1.15rem; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 8px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
+  .top { gap: 8px; } :is(.top, .play-top) .logo { font-size: 1.15rem; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 8px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
 }
 @media (max-width: 759px) {
   .menu { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #fff; box-shadow: 0 -2px 0 var(--line); --focus: var(--blue5); }

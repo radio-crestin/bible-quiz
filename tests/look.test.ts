@@ -126,6 +126,6 @@ test("nothing steps aside when a scrollbar comes: the page, and every part that 
 
 test("the way back takes the place of the logo's picture, and pushes nothing in the bar aside", async () => {
   const base = await css("base");
-  expect(base).toMatch(/\.back:has\(\+ \.top-logo\) \{ position: absolute; \}/);
-  expect(base).toMatch(/\.back \+ \.top-logo img \{ visibility: hidden; \}/); // hidden, but its place is kept
+  expect(base).toMatch(/\.back:has\(\+ :is\(\.top-logo, \.logo\)\) \{ position: absolute; \}/);
+  expect(base).toMatch(/\.back \+ :is\(\.top-logo, \.logo\) img \{ visibility: hidden; \}/); // hidden, but its place is kept
 });

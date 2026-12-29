@@ -19,9 +19,9 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 
 /* A player's phone: joining, waiting, and what is told between questions */
 .play { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; }
-.play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
+.play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) var(--side) 8px; } .play-top:has(.language) { min-height: var(--top); padding-block: max(10px, env(safe-area-inset-top)) 10px; } /* before the game, all in it lies where the other pages have it */
 .play-corner { margin-left: auto; display: flex; align-items: center; gap: 8px; } .play-top .pill { white-space: nowrap; } .in-a-row { background: var(--gold); color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px 0 #d68f00; }
-@media (max-width: 374px) { .play-top { gap: 6px; padding-inline: 10px; } }
+@media (max-width: 389px) { .play-top { gap: 6px; padding-inline: 10px; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: min(560px, 100%); margin: 0 auto; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2.3rem; } .play-mid > p { max-width: 26em; font-size: 1.1rem; } .play-mid .card { width: min(460px, 100%); } .play-mid .card h1 { font-size: 1.6rem; } .play-mid > p:not([class]) { color: var(--pale); font-weight: 700; }
 .play-mid .who-am-i { font-size: clamp(2.5rem, 12.5vw, 4rem); text-shadow: 0 .08em 0 #06135e; font-weight: 900; line-height: 1; }
