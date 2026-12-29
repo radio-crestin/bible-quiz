@@ -33,12 +33,14 @@ const seen = (hex: string, m = ALL) => {
   const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), n = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
   return [.2104542553 * l + .793617785 * n - .0040720468 * s, 1.9779984951 * l - 2.428592205 * n + .4505937099 * s, .0259040371 * l + .7827717662 * n - .808675766 * s];
 };
+/** How strong a colour is, and its place on the colour circle, in degrees. */
+const strength = (color: string) => { const [, a, b] = seen(color); return 100 * Math.hypot(a!, b!); };
+const place = (color: string) => { const [, a, b] = seen(color); return (Math.atan2(b!, a!) * 180 / Math.PI + 360) % 360; };
+const turn = (a: string, b: string) => Math.abs(((place(a) - place(b) + 540) % 360) - 180);
 const far = (a: string, b: string, m = ALL) => { const x = seen(a, m), y = seen(b, m); return 100 * Math.hypot(...x.map((v, i) => v - y[i]!)); };
 
 test("one deep, strong colour for the stage, four answers as strong as each other all around the colour circle, and gold across from the stage", async () => {
   const [stage] = /background: radial-gradient\([^#]*var\(--s1, (#[0-9a-f]{6})\)/.exec(await css("base"))!.slice(1);
-  const strength = (color: string) => { const [, a, b] = seen(color); return 100 * Math.hypot(a!, b!); };
-  const place = (color: string) => { const [, a, b] = seen(color); return (Math.atan2(b!, a!) * 180 / Math.PI + 360) % 360; };
   expect(strength(stage!)).toBeGreaterThan(22); // a pale or greyish one is calm, and a game isn't
   const answers = ["pink", "orange", "mint", "purple"].map(of), strengths = answers.map(strength);
   expect(Math.min(...strengths)).toBeGreaterThan(14);
@@ -46,7 +48,7 @@ test("one deep, strong colour for the stage, four answers as strong as each othe
   const around = answers.map(place).sort((a, b) => a - b), steps = around.map((at, i) => ((around[i + 1] ?? around[0]! + 360) - at));
   expect(Math.min(...steps)).toBeGreaterThan(45);
   expect(Math.max(...steps)).toBeLessThan(135);
-  expect(Math.abs(Math.abs(place(of("gold")) - place(stage!)) - 180)).toBeLessThan(25);
+  expect(turn(of("gold"), stage!)).toBeGreaterThan(155);
 });
 
 test("the four answers are far apart, also for people who don't tell every colour from the others", () => {
@@ -62,11 +64,14 @@ test("the four answers are far apart, also for people who don't tell every colou
   }
 });
 
-test("no team wears the colour of an answer, and no two teams the same", async () => {
+test("no team wears the colour of an answer, nor a lighter shade of it, and no two teams the same", async () => {
   const teams = [...(await css("teams")).matchAll(/\.(team-\d) \{ --c: (#[0-9a-f]+); \}/g)].map(([, name, color]) => [name!, color!] as const);
   expect(teams).toHaveLength(8);
   for (const [name, color] of teams) {
-    for (const answer of ["pink", "orange", "mint", "purple"]) expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+    for (const answer of ["pink", "orange", "mint", "purple"]) {
+      expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+      if (strength(color) > 4) expect({ name, answer, another: turn(color, of(answer)) > 30 }).toEqual({ name, answer, another: true }); // a light pink team beside a pink answer is still pink; white and grey are no one's shade
+    }
     for (const [other, its] of teams) if (other > name) expect({ name, other, enough: far(color, its) > 10 }).toEqual({ name, other, enough: true });
     expect({ name, read: contrast(of("ink"), color) >= 4.5 }).toEqual({ name, read: true });
   }
