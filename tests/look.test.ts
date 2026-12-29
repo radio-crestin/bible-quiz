@@ -130,6 +130,13 @@ test("the way back takes the place of the logo's picture, and pushes nothing in 
   expect(base).toMatch(/\.back \+ :is\(\.top-logo, \.logo\) img \{ visibility: hidden; \}/); // hidden, but its place is kept
 });
 
+test("beside the open sound panel, the scrollbar's place is as dark as the page", async () => {
+  const [, dark, share] = /\.beside \{[^}]*background: (#[0-9a-f]{6})([0-9a-f]{2});/.exec(await css("game"))!, base = await css("base");
+  expect(base).toContain(`html:has(.beside) { --strip: color-mix(in srgb, ${dark} ${Math.round((parseInt(share!, 16) / 255) * 100)}%, var(--under)); }`);
+  expect(base).toContain("body.stage { background: var(--strip); }"); // the place itself, and behind the scrollbar once there is one:
+  expect(base).toContain("html::-webkit-scrollbar-track { background: var(--strip); }");
+});
+
 test("the scrollbars are the site's own with a mouse, and are seen on whatever they lie on", async () => {
   const base = await css("base"), own = /^@media \(hover: hover\) and \(pointer: fine\) and \(forced-colors: none\) \{\n([\s\S]*?)\n\}/m.exec(base)?.[1] ?? "";
   for (const part of ["::-webkit-scrollbar {", "::-webkit-scrollbar-thumb {", "scrollbar-color:"]) expect(own).toContain(part); // Chrome, Edge, Safari; and Firefox
