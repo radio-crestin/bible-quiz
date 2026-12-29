@@ -65,6 +65,12 @@ const WORDS = {
   eventsAll: ["Toate întâmplările", "All the events"],
   topicsAll: ["Toate temele", "All the topics"],
   looking: ["Se caută…", "Looking…"],
+  order: ["Ordinea", "Order"],
+  mixed: ["Amestecate", "Shuffled"],
+  closestFirst: ["Cele mai apropiate", "Closest first"],
+  mostPlayed: ["Cele mai jucate", "Most played"],
+  hardest: ["Cele mai grele", "Hardest"],
+  tooEarly: ["Încă nu știm", "Too early to tell"],
   closest: ["Cele mai apropiate 100. Mai scrie un cuvânt ca să alegi mai ușor.", "The closest 100. Add a word to narrow them down."],
   noneFound: ["Nu am găsit nimic", "Nothing found"],
   noneFoundHint: ["Încearcă un singur cuvânt: o carte a Bibliei, un om sau o întâmplare, de exemplu Geneza, David sau Potopul.", "Try a single word: a book of the Bible, a person or an event, such as Genesis, David or the Flood."],
@@ -425,6 +431,7 @@ const COUNTED = {
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
   team: [["echipă", "echipe"], ["team", "teams"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
+  game: [["joc", "jocuri"], ["game", "games"]],
   robot: [["robot", "roboți"], ["robot", "robots"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
@@ -440,6 +447,8 @@ export const day = (at: number) => new Date(at).toLocaleDateString(lang.value ==
 export const num = (n: number) => n.toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB");
 export const place = (n: number) => (lang.value === "ro" ? `Locul ${n}` : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]} place`);
 export const behind = (name: string, gap: number) => (lang.value === "ro" ? `La ${counted(gap, "point")} de ${name}` : `${counted(gap, "point")} behind ${name}`);
+export const rightOf = (percent: number) => (lang.value === "ro" ? `${percent}% răspunsuri corecte` : `${percent}% right answers`);
+export const tooEarlyHint = (n: number) => (lang.value === "ro" ? `Un concurs apare aici după ce a fost jucat până la capăt de ${n} ori.` : `A quiz shows up here once it has been played to the end ${n} times.`);
 export const timesWritten = (n: number) => (lang.value === "ro" ? `scris de ${n} ori` : `written ${n} times`);
 export const corrected = (n: number) => (lang.value === "ro" ? `Întrebarea este corectată ${n === 1 ? "într-un concurs" : `în ${counted(n, "quiz")}`}.` : `The question is corrected in ${counted(n, "quiz")}.`);
 /** Beyond what is kept for a question: src/worker/reports.ts. */

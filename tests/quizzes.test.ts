@@ -86,7 +86,8 @@ describe("search", () => {
     await quizzes.publish(flood, false);
     expect(await ids("corabia")).toEqual([]);
     await quizzes.publish(flood, true);
-    await quizzes.remove(flood);
+    expect(await quizzes.remove(flood)).toBe(true);
+    expect(await quizzes.remove((await quizzes.create(about("Alta", "Other", "?", "a", "x"))).id)).toBe(false); // not in the list, which then need not be read again
     expect(await ids("corabia")).toEqual([]);
   });
 });

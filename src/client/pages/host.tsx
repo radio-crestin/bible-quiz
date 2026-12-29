@@ -141,10 +141,10 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
     setFailed("");
     await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
   };
-  const rows = (some: QuizCard[]) => (
+  const rows = (some: QuizCard[], told?: (id: string) => string | null) => (
     <ul class="pick-list">
       {some.map((q) => (
-        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}</small></span></button></li>
+        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}{told?.(q.id) && ` · ${told(q.id)}`}</small></span></button></li>
       ))}
     </ul>
   );

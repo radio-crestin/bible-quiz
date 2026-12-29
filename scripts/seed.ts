@@ -25,7 +25,8 @@ for (const [position, from] of files.entries()) {
   if (before.includes(`VALUES (${quote(id)}, NULL,`)) {
     rows.push(`UPDATE quiz SET position = ${position + 1}, questions = ${questions}, data = ${data}, version = version + 1 WHERE id = ${quote(id)} AND updated_at = 0;`);
     // Results of other questions are not to be compared with new ones.
-    if (!before.includes(data)) rows.push(`DELETE FROM result WHERE quiz_id = (SELECT id FROM quiz WHERE id = ${quote(id)} AND updated_at = 0);`);
+    const same = `quiz_id = (SELECT id FROM quiz WHERE id = ${quote(id)} AND updated_at = 0)`;
+    if (!before.includes(data)) rows.push(`DELETE FROM result WHERE ${same};`, `UPDATE play SET ended = 0, score = 0 WHERE ${same};`);
   } else rows.push(
     `INSERT INTO quiz (id, owner_id, public, position, version, questions, data, created_at, updated_at)\nVALUES (${quote(id)}, NULL, 1, ${position + 1}, 1, ${questions}, ${data}, 0, 0);`,
   );
