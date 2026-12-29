@@ -530,7 +530,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
       {children}
       {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
       <div class="settings">
-        {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {counted(secondsFor({ ...slide, seconds: undefined }), "second")}</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
+        {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {secondsFor({ ...slide, seconds: undefined })}{"\u00a0"}s</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
         <label class="why">{t.explanation}<Field of={slide.explanation ?? { ro: "", en: "" }} lg={lg} max={LIMITS.explanation} hint={t.explanationHint} label={t.explanation} lines="one" onChange={(text) => put({ explanation: filled(text) ? text : undefined })} /><small>{t.explanationWhen}</small><Room used={slide.explanation?.[lg].length ?? 0} max={LIMITS.explanation} /></label>

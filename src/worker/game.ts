@@ -1,5 +1,6 @@
 import type { Slide } from "../shared/quiz";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
+import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { readingMs, secondsFor } from "../shared/reading";
@@ -9,6 +10,7 @@ import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export const READY_MS = 4000; // the question alone, before its options
+export const ALONE_READY_MS = 2000; // and when one person plays alone: nobody looks up from another screen
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
@@ -18,6 +20,9 @@ const READ_MS = 4000; // before and after what there is to read
 const AT_MOST_MS = 60_000; // and no reading takes longer than this
 /** Alone, the answer stays for its own moment: the right one is marked, then the points come. After a mistake there is more to look at. */
 export const ALONE_RIGHT_MS = 4000, ALONE_WRONG_MS = 5000;
+// One room counts so many games as fast as they are played, and then one for each of these: each writes to the database, and a game begun and ended in a loop never stops.
+const PLAYS_AT_ONCE = 20;
+const PLAY_MS = 60_000;
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
@@ -56,6 +61,9 @@ export interface State extends Played {
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
+  counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
+  countedTo?: number; // until when the games counted in this room would last, one for each PLAY_MS
+  answered?: number; // how many of its questions a person answered
 }
 
 export interface Player {
@@ -72,6 +80,8 @@ export interface Player {
   from?: number; // and their points then
   result: Result | null;
   hits: number; // right answers
+  asked?: number; // out of so many questions, while their phone was here
+  plays?: boolean; // and has answered one: a phone that only lies there is not counted
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
@@ -272,6 +282,28 @@ export class Game {
     return this.order().flatMap((p) => (p.key && p.score ? [{ player: p.key, name: p.name, score: p.score, hits: p.hits }] : []));
   }
 
+  /**
+   * What the site is to count of this game now, or null: once that it is played, when a person has answered, and once how it went, after its last question.
+   * Robots are not counted, nor how a game went that stopped early, whose first questions may be the easy ones, or that was skipped through:
+   * people must have answered half of its questions.
+   */
+  counts(now: number): Counted | null {
+    const { slides, shown, counted, countedTo = 0, answered = 0 } = this.state;
+    const people = [...this.players.values()].filter((p) => p.robot === undefined && p.plays);
+    const asked = people.reduce((n, p) => n + (p.asked ?? 0), 0);
+    if (!asked || counted === "ended") return null;
+    const over = !slides.slice(shown + 1).some((s) => s.type === "question");
+    if (counted && !over) return null;
+    if (!counted) {
+      if (countedTo - now > (PLAYS_AT_ONCE - 1) * PLAY_MS) return null; // a longer game may still count, at one of its next questions
+      this.state.countedTo = Math.max(countedTo, now) + PLAY_MS;
+    }
+    this.state.counted = over ? "ended" : "played";
+    const whole = over && 2 * answered >= slides.filter((s) => s.type === "question").length;
+    if (counted && !whole) return null;
+    return { games: counted ? 0 : 1, score: whole ? Math.round((1000 * people.reduce((n, p) => n + p.hits, 0)) / asked) : null };
+  }
+
   /** The host's button. `phase` and `index` are what they saw: a second press in a hurry changes nothing. */
   next(phase: Phase, index: number, now: number): boolean {
     return phase === this.state.phase && index === this.state.index && this.step(now);
@@ -324,9 +356,9 @@ export class Game {
   again(now: number, other?: Played) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, ready: false });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1 });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0 });
     this.teams?.again();
     this.go("lobby", now);
     if (this.alone) this.step(now); // nobody to wait for
@@ -346,6 +378,7 @@ export class Game {
     const slide = this.slide;
     if (slide?.type !== "question") return;
     const right = correct(slide), seconds = (this.state.closesAt - this.state.opensAt) / 1000; // as the clock on the screens had it
+    if ([...this.answers.keys()].some((id) => this.players.get(id)?.robot === undefined)) this.state.answered = (this.state.answered ?? 0) + 1;
     for (const p of this.players.values()) {
       if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide, seconds));
       const a = this.answers.get(p.id);
@@ -354,6 +387,8 @@ export class Game {
       p.score += points;
       p.streak = hit ? p.streak + 1 : 0;
       if (hit) p.hits++;
+      if (a) p.plays = true;
+      if (a || !p.left) p.asked = (p.asked ?? 0) + 1;
       p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
@@ -494,7 +529,7 @@ export class Game {
     this.state.index = index;
     this.state.closesAt = 0;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + READY_MS : 0;
+    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + (this.alone ? ALONE_READY_MS : READY_MS) : 0;
     this.go(slide.type === "info" ? "info" : "ready", now);
   }
 

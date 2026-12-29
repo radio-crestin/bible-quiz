@@ -1,30 +1,33 @@
 import type { Quiz } from "../shared/quiz";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { RESURSE_CRESTINE, THEMES } from "../shared/limits";
+import { RESURSE_CRESTINE, TELLING, THEMES } from "../shared/limits";
+import { type Order, SORTS, type Sort } from "../shared/protocol";
 import { pick } from "../shared/text";
 import { type QuizCard, type Subject, quizzes, wordsOf } from "./api";
 import { Icon, Loading } from "./ui";
-import { counted, lang, num, t } from "./words";
+import { counted, lang, num, rightOf, t, tooEarlyHint } from "./words";
 
 type Theme = (typeof THEMES)[number];
 const PAGE = 24;
 /** The most a search answers with (PAGE in src/worker/quizzes.ts). */
 const FOUND = 100;
 
+/** A list in its order, which is settled when it is asked for: what is new in it comes with the next one. `asked`: for how many of its quizzes the page has asked. `by`: what it was sorted by, which stays true while the next one is on its way. */
+interface List extends Order { asked: number; by: Sort }
 /** What someone was looking at in the list when they left the page: coming back, they find it as it was. */
-interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; some: QuizCard[]; shown: number }
+interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; sort: Sort; list: List }
 let left: Left | null = null;
 
-/** The public quizzes: a search over them, the themes to choose from, and the rest as people ask for more. */
-export function Find({ keep = false, children }: { keep?: boolean; children: (some: QuizCard[]) => ComponentChildren }) {
+/** The public quizzes: a search over them, the themes and the order to choose from, and the rest as people ask for more. `told`: what the order goes by, for a quiz that has it. */
+export function Find({ keep = false, children }: { keep?: boolean; children: (some: QuizCard[], told: (id: string) => string | null) => ComponentChildren }) {
   const [back] = useState(keep ? left : null);
   const [subjects, setSubjects] = useState<Subject[] | null>(back?.subjects ?? null);
   const [typed, setTyped] = useState(back?.typed ?? "");
   const [theme, setTheme] = useState<Theme | null>(back?.theme ?? null);
   const [about, setAbout] = useState(back?.about ?? "");
-  const [some, setSome] = useState<QuizCard[] | null>(back?.some ?? null);
-  const [shown, setShown] = useState(back?.shown ?? PAGE);
+  const [sort, setSort] = useState<Sort>(back?.sort ?? "mixed");
+  const [list, setList] = useState<List | null>(back?.list ?? null);
   const [failed, setFailed] = useState<{ say: string; again: () => void } | null>(null);
   const [busy, setBusy] = useState(!back);
   const settled = useRef(Boolean(back));
@@ -39,26 +42,23 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
     let last = true;
     setBusy(true);
     setFailed(null);
-    const ask = () => (looking ? quizzes.search(typed, theme ?? undefined) : quizzes.list({ theme: theme ?? undefined, about: about || undefined, count: PAGE }))
-      .then((found) => last && (setSome(found), setShown(PAGE), setBusy(false)), (e) => last && (setSome([]), setBusy(false), setFailed({ say: wordsOf(e), again: retry })));
+    const ask = () => quizzes.order({ sort, search: looking ? typed : undefined, theme: theme ?? undefined, about: about || undefined, count: PAGE })
+      .then((found) => last && (setList({ ...found, asked: PAGE, by: sort }), setBusy(false)), (e) => last && (setList({ ids: [], some: [], told: {}, asked: 0, by: sort }), setBusy(false), setFailed({ say: wordsOf(e), again: retry })));
     const wait = setTimeout(ask, looking ? 180 : 0);
     return () => ((last = false), clearTimeout(wait));
-  }, [typed, theme, about, tries]);
+  }, [typed, theme, about, sort, tries]);
 
   useEffect(() => {
-    if (keep && subjects && some && !busy && !failed) left = { subjects, typed, theme, about, some, shown };
-  }, [subjects, typed, theme, about, some, shown, busy, failed]);
+    if (keep && subjects && list && !busy && !failed) left = { subjects, typed, theme, about, sort, list };
+  }, [subjects, typed, theme, about, sort, list, busy, failed]);
 
   const of = (subjects ?? []).filter((s) => (!theme || s.theme === theme) && (!about || s.about?.ro === about));
-  const total = looking ? (some?.length ?? 0) : of.reduce((n, s) => n + s.count, 0);
-  const visible = some?.slice(0, looking ? shown : undefined) ?? [];
   const more = async () => {
-    if (looking) return setShown(shown + PAGE);
-    const asked = some;
+    const before = list!, asked = before.asked + PAGE;
     setFailed(null);
-    await quizzes.list({ theme: theme ?? undefined, about: about || undefined, from: visible.length, count: PAGE }).then(
-      (next) => setSome((now) => (now === asked ? [...(now ?? []), ...next] : now)),
-      (e) => setSome((now) => (now === asked && setFailed({ say: wordsOf(e), again: () => void more() }), now)),
+    await quizzes.some(before.ids.slice(before.asked, asked)).then(
+      (next) => setList((now) => (now === before ? { ...before, some: [...before.some, ...next], asked } : now)),
+      (e) => setList((now) => (now === before && setFailed({ say: wordsOf(e), again: () => void more() }), now)),
     );
   };
   const choose = (x: Theme | null) => (setTheme(x), setAbout(""));
@@ -66,8 +66,11 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
 
   const trouble = failed && <p class="error" role="alert">{failed.say} <button type="button" class="link" onClick={failed.again}>{t.again}</button></p>;
   if (failed && !subjects) return trouble;
-  if (!some || !subjects) return <Loading />;
+  if (!list || !subjects) return <Loading />;
   if (!subjects.length) return <p>{t.noPublic}</p>;
+  const { ids, some, told } = list, total = ids.length, rest = total - list.asked;
+  const says = (id: string) => told[id] === undefined ? null : list.by === "hardest" ? rightOf(told[id]) : counted(told[id], "game");
+  const orders: Record<Sort, string> = { mixed: looking ? t.closestFirst : t.mixed, played: t.mostPlayed, hardest: t.hardest };
   return (
     <>
       <search class="find">
@@ -87,9 +90,19 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
             {choices.map((s) => <option key={s.about!.ro} value={s.about!.ro}>{pick(s.about!, lang.value)} ({num(s.count)})</option>)}
           </select>
         )}
-        <p class="fine" role="status">{busy ? t.looking : failed && !visible.length ? "" : looking && total === FOUND ? t.closest : counted(total, "quiz")}</p>
+        <div class="find-order">
+          <p class="fine" role="status">{busy ? t.looking : failed && !some.length ? "" : looking && sort === "mixed" && total === FOUND ? t.closest : counted(total, "quiz")}</p>
+          <select aria-label={t.order} value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>
+            {SORTS.map((x) => <option key={x} value={x}>{orders[x]}</option>)}
+          </select>
+        </div>
       </search>
-      {visible.length ? <div class="found-quizzes" aria-busy={busy}>{children(visible)}</div> : busy || failed ? null : (
+      {some.length ? <div class="found-quizzes" aria-busy={busy}>{children(some, says)}</div> : busy || failed ? null : list.early ? (
+        <div class="card nothing">
+          <h3>{t.tooEarly}</h3><p>{tooEarlyHint(TELLING)}</p>
+          <button type="button" class="btn quiet" onClick={() => setSort("mixed")}>{t.showAll}</button>
+        </div>
+      ) : (
         <div class="card nothing">
           <h3>{t.noneFound}</h3><p>{t.noneFoundHint}</p>
           {looking && theme
@@ -98,7 +111,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
         </div>
       )}
       {trouble}
-      {!failed && !busy && total > visible.length && <p class="more"><button type="button" class="btn quiet" onClick={() => void more()}><Icon name="down" />{t.more} ({num(total - visible.length)})</button></p>}
+      {!failed && !busy && rest > 0 && <p class="more"><button type="button" class="btn quiet" onClick={() => void more()}><Icon name="down" />{t.more} ({num(rest)})</button></p>}
       <p class="fine credit">{t.credit} <Source of={RESURSE_CRESTINE} /></p>
     </>
   );

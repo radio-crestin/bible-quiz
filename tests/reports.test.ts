@@ -17,7 +17,7 @@ async function database(whole = true) {
   const db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", "0013_plays", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const prepare = (sql: string) => {
     const bound = (...values: any[]) => ({
       first: async () => db.query(sql).get(...values),

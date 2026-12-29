@@ -11,6 +11,9 @@ export const PUT = [
   // Results of other questions are not to be compared with new ones. (CROSS JOIN: from the few quizzes of this part, not from all there are.)
   `DELETE FROM result WHERE quiz_id IN (SELECT quiz.id FROM ready_part p, json_each(p.data, '$.quizzes') e CROSS JOIN quiz ON quiz.id = e.value ->> '$.id'
    WHERE p.n = ${NEXT} AND quiz.version = 1 AND quiz.owner_id IS NULL AND quiz.data -> '$.slides' <> e.value -> '$.quiz.slides')`,
+  // Nor is how hard they were; how often the quiz was played stays.
+  `UPDATE play SET ended = 0, score = 0 WHERE quiz_id IN (SELECT quiz.id FROM ready_part p, json_each(p.data, '$.quizzes') e CROSS JOIN quiz ON quiz.id = e.value ->> '$.id'
+   WHERE p.n = ${NEXT} AND quiz.version = 1 AND quiz.owner_id IS NULL AND quiz.data -> '$.slides' <> e.value -> '$.quiz.slides')`,
   // One that the site's owner has changed or deleted since stays as they left it.
   `INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at)
    SELECT v ->> '$.id', 1, v ->> '$.position', json_array_length(v, '$.quiz.slides'), v -> '$.quiz', unixepoch() * 1000, unixepoch() * 1000

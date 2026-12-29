@@ -18,6 +18,7 @@ type Me = NonNullable<View["me"]>;
 /** Whether this question's answer may be told on this phone now: with a big screen only after it took its breath. */
 export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal" || view.phase === "board") && Boolean(view.me?.result);
 
+const HURRY_MS = 700; // two presses closer than this are one
 const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
 
 /** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. */
@@ -28,12 +29,14 @@ export function Mine({ view, me, children, action }: { view: View; me: Me; child
   return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
 }
 
-/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. */
+/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
 export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
   const [pressed, setPressed] = useState(0); // the moment it was pressed for
+  const came = useRef([0, 0]); // for which moment it is there, and since when
   const { movesAt = 0, since } = view, left = useLeft(movesAt, 100);
+  if (came.current[0] !== since) came.current = [since, Date.now()];
   const on = () => {
-    if (pressed === since) return;
+    if (pressed === since || Date.now() - came.current[1]! < HURRY_MS) return;
     setPressed(since);
     say({ t: "next", phase: view.phase, index: view.index });
   };
@@ -68,10 +71,28 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       if (!whole()) text.style.overflowWrap = "anywhere"; // a word longer than its place is the only one that is cut
       return large;
     };
+    /** Long ones share the height: the same letters for all, the largest with which they fit together, and each row as high as its own lines ask for. */
+    const rows = (place: HTMLElement, tiles: HTMLElement[]) => {
+      const texts = tiles.map((tile) => tile.querySelector<HTMLElement>(".tile-text")!), usual = parseFloat(getComputedStyle(tiles[0]!).fontSize);
+      const across = tiles.filter((tile) => tile.offsetTop === tiles[0]!.offsetTop).length, down = Math.ceil(tiles.length / across);
+      const around = tiles[0]!.clientHeight - inside(tiles[0]!), room = place.clientHeight - (down - 1) * parseFloat(getComputedStyle(place).rowGap);
+      const heights = () => Array.from({ length: down }, (_, n) => around + Math.max(...texts.slice(n * across, (n + 1) * across).map((text) => text.offsetHeight)));
+      const spare = () => heights().reduce((left, height) => left - height, room), whole = () => texts.every((text) => text.scrollWidth <= text.clientWidth);
+      for (const text of texts) text.style.overflowWrap = "";
+      size((part) => texts.forEach((text) => (text.style.fontSize = `${usual * part}px`)), () => spare() >= 0 && whole());
+      if (!whole()) for (const text of texts) text.style.overflowWrap = "anywhere";
+      const more = spare() / down;
+      place.style.gridTemplateRows = heights().map((height) => `${height + more}px`).join(" ");
+    };
     const fit = () => {
-      const answers = [...box.querySelectorAll<HTMLElement>(".tile")].map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
-      const least = Math.min(...answers.map(({ large }) => large));
-      for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      const place = box.querySelector<HTMLElement>(".tiles"), tiles = [...box.querySelectorAll<HTMLElement>(".tile")];
+      if (place) place.style.gridTemplateRows = "";
+      if (tiles.length && place!.matches(".stacked")) rows(place!, tiles);
+      else {
+        const answers = tiles.map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
+        const least = Math.min(...answers.map(({ large }) => large));
+        for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      }
       const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
       if (line) words(line, note!);
       const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
@@ -96,7 +117,7 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
  * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
- * `standing`: what is said under the points instead of the own place, such as the team's. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name.
+ * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name.
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
@@ -170,7 +191,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
           {why}
         </>) : (
@@ -187,7 +208,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={state(n)} idle={!goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => pick(n)}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
-              {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop">{t.notRight}</span>}
+              {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop"><Icon name="close" /><span class="spoken">{t.notRight}</span></span>}
             </Tile>
           ))}
         </div>

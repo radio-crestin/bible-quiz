@@ -6,7 +6,7 @@ import type { Slide } from "../src/shared/quiz";
 mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
 Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
-const { ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
+const { ALONE_READY_MS, ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
 const { secretHash } = await import("../src/worker/hashes");
 
@@ -364,12 +364,12 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   await drops(room, again);
   await pass(room, 3_600_000);
   const third = await returns(room, again);
-  expect(now(third)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + READY_MS });
+  expect(now(third)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS });
   await pass(room, 10_000);
   room.sockets = [];
   await pass(room, 3_600_000);
   const last = await returns(room, again);
-  expect(now(last)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + READY_MS, me: { score } });
+  expect(now(last)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS, me: { score } });
   await pass(room, 26_000);
   expect(now(last)).toMatchObject({ phase: "reveal", me: { result: { answered: false } } });
   await pass(room, 10_000);

@@ -1,8 +1,8 @@
 import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
-import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
+import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import type { Report } from "../shared/protocol";
+import type { Order, Report, Sort } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store, useStore } from "./store";
@@ -69,8 +69,9 @@ export function signedOut() {
 
 export const quizzes = {
   mine: () => call<QuizCard[]>("GET", "/api/quizzes?mine"),
-  list: (of: Shelf) => call<QuizCard[]>("GET", `/api/quizzes?${asked(of)}`),
-  search: (typed: string, theme?: string) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ search: typed, theme })}`),
+  /** A whole list in its order, and the first of it; then the next ones, by their ids. */
+  order: (of: { sort: Sort; search?: string; theme?: string; about?: string; count: number }) => call<Order>("GET", `/api/order?${asked(of)}`),
+  some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
