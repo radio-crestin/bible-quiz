@@ -3,7 +3,7 @@ import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { sound } from "./sound";
 
-/** In the press that starts the game: browsers allow sound only after one, and the first question comes right behind it. */
+/** In the press that starts the game, or goes back to it: browsers allow sound only after one, and the first question comes right behind it. */
 export function wakeAlone() {
   void sound.wake();
   if (!sound.muted) cues.prepare(true);
