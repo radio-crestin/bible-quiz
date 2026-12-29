@@ -1,0 +1,547 @@
+/**
+ * Cloudflare's Durable Objects in one process, over PostgreSQL: one object for each name, with its own storage, alarm and sockets.
+ * What an object stores is in memory, and in the database at most SAVE_MS later. After a restart it is read back, and alarms go on.
+ * So there may be only one such process for a database: a second one waits until the first has stopped.
+ */
+import type { Client, PoolClient } from "pg";
+import type { Database } from "./db";
+
+export const SAVE_MS = 250;
+const IDLE_MS = 10 * 60_000; // an object nobody used for this long leaves the memory, not the database
+const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
+const LONGEST_TIMER = 2 ** 31 - 1;
+const ONLY_ONE = 7_015_003;
+const TABLES = `
+  CREATE TABLE IF NOT EXISTS live (kind TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, name, key));
+  CREATE TABLE IF NOT EXISTS live_alarm (kind TEXT NOT NULL, name TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (kind, name));`;
+
+// ---------------------------------------------------------------- sockets
+
+/** The end of a socket that is on the network: what the server gives once the browser is connected. */
+export interface Pipe { send(data: string | Uint8Array): unknown; close(code?: number, reason?: string): void }
+export class WebSocketRequestResponsePair { constructor(readonly request: string, readonly response: string) {} }
+
+/** An object's end of a socket. What is sent before the browser is connected waits for it. */
+export class LiveSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+  readyState: number = LiveSocket.OPEN;
+  tags: string[] = [];
+  /** Who hears what the browser says: set when an object accepts the socket. */
+  owner: { heard(ws: LiveSocket, data: string | ArrayBuffer): void; closed(ws: LiveSocket, code: number, reason: string, clean: boolean): void } | null = null;
+  private pipe: Pipe | null = null;
+  private waiting: ((pipe: Pipe) => void)[] = [];
+  private attachment = "null";
+
+  send(data: string | ArrayBuffer | Uint8Array) {
+    if (this.readyState !== LiveSocket.OPEN) throw new TypeError("send() after close()");
+    this.through((pipe) => pipe.send(data instanceof ArrayBuffer ? new Uint8Array(data) : data));
+  }
+
+  close(code?: number, reason?: string) {
+    if (this.readyState >= LiveSocket.CLOSING) return;
+    this.readyState = LiveSocket.CLOSING;
+    this.through((pipe) => pipe.close(code, reason));
+  }
+
+  serializeAttachment(value: unknown) {
+    this.attachment = toJson(value);
+  }
+
+  deserializeAttachment(): any {
+    return JSON.parse(this.attachment);
+  }
+
+  /** The browser is connected. */
+  opened(pipe: Pipe) {
+    this.pipe = pipe;
+    for (const act of this.waiting.splice(0)) act(pipe);
+  }
+
+  heard(data: string | ArrayBuffer) {
+    if (this.readyState === LiveSocket.OPEN) this.owner?.heard(this, data);
+  }
+
+  closed(code: number, reason = "") {
+    if (this.readyState === LiveSocket.CLOSED) return;
+    this.readyState = LiveSocket.CLOSED;
+    this.waiting = [];
+    this.owner?.closed(this, code, reason, code !== 1006);
+  }
+
+  private through(act: (pipe: Pipe) => void) {
+    if (this.pipe) act(this.pipe);
+    else this.waiting.push(act);
+  }
+}
+
+/** `0` goes back to the browser in the answer, `1` stays with the object. Here both are the same one. */
+export class WebSocketPair { readonly 0: LiveSocket; readonly 1: LiveSocket; constructor() { this[0] = this[1] = new LiveSocket(); } }
+
+const sockets = new WeakMap<Response, LiveSocket>();
+/** The answer that turns a request into a socket. */
+export function upgrade(client: LiveSocket, headers?: HeadersInit): Response {
+  const answer = new Response(null, { status: 101, headers });
+  sockets.set(answer, client);
+  return answer;
+}
+export const socketOf = (answer: Response) => sockets.get(answer);
+
+// ---------------------------------------------------------------- storage
+
+/** Only what JSON gives back as it was: anything else would change without a word at the next restart. An object's undefined fields are left out. */
+export function toJson(value: unknown): string {
+  const json = JSON.stringify(value, function (this: any, key, short) {
+    const real = this[key];
+    const odd = real instanceof Date || real instanceof Map || real instanceof Set || ArrayBuffer.isView(real) || real instanceof ArrayBuffer || typeof real === "bigint" || typeof real === "function"
+      || (typeof real === "number" && !Number.isFinite(real)) || (real === undefined && (Array.isArray(this) || key === ""));
+    if (odd) throw new TypeError(`Not kept: "${key}" is ${real === undefined ? "undefined" : (real?.constructor?.name ?? typeof real)} ${typeof real === "number" ? real : ""}, and only JSON is`);
+    return short;
+  });
+  return json;
+}
+
+export interface ListOptions { prefix?: string; start?: string; startAfter?: string; end?: string; reverse?: boolean; limit?: number }
+
+/** `kv` answers at once; the other calls are the same with promises. */
+export class LiveStorage {
+  constructor(private readonly cell: Cell) {}
+
+  readonly kv = {
+    get: <T = unknown>(key: string): T | undefined => {
+      const json = this.cell.values.get(key);
+      return json === undefined ? undefined : (JSON.parse(json) as T);
+    },
+    put: <T = unknown>(key: string, value: T): void => {
+      this.cell.values.set(key, toJson(value));
+      this.cell.changed(key);
+    },
+    delete: (key: string): boolean => {
+      const was = this.cell.values.delete(key);
+      if (was) this.cell.changed(key);
+      return was;
+    },
+    list: <T = unknown>({ prefix = "", start, startAfter, end, reverse, limit }: ListOptions = {}): [string, T][] => {
+      const keys = [...this.cell.values.keys()].filter((k) => k.startsWith(prefix) && (start === undefined || k >= start) && (startAfter === undefined || k > startAfter) && (end === undefined || k < end)).sort();
+      return (reverse ? keys.reverse() : keys).slice(0, limit).map((k) => [k, JSON.parse(this.cell.values.get(k)!) as T]);
+    },
+  };
+
+  async get<T = unknown>(key: string): Promise<T | undefined>;
+  async get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
+  async get(key: string | string[]) {
+    if (typeof key === "string") return this.kv.get(key);
+    return new Map(key.filter((k) => this.cell.values.has(k)).map((k) => [k, this.kv.get(k)]));
+  }
+
+  async put<T>(key: string, value: T): Promise<void>;
+  async put(entries: Record<string, unknown>): Promise<void>;
+  async put(key: string | Record<string, unknown>, value?: unknown) {
+    for (const [k, v] of typeof key === "string" ? [[key, value] as const] : Object.entries(key)) this.kv.put(k, v);
+  }
+
+  async delete(key: string): Promise<boolean>;
+  async delete(keys: string[]): Promise<number>;
+  async delete(key: string | string[]) {
+    return typeof key === "string" ? this.kv.delete(key) : key.filter((k) => this.kv.delete(k)).length;
+  }
+
+  async list<T = unknown>(options?: ListOptions): Promise<Map<string, T>> {
+    return new Map(this.kv.list<T>(options));
+  }
+
+  /** The alarm too. */
+  async deleteAll() {
+    for (const key of [...this.cell.values.keys()]) this.kv.delete(key);
+    this.cell.setAlarm(null);
+  }
+
+  async getAlarm() {
+    return this.cell.alarm;
+  }
+
+  async setAlarm(at: number | Date) {
+    if (!Number.isFinite(Number(at))) throw new TypeError(`Not a time: ${at}`);
+    this.cell.setAlarm(Math.round(Number(at)));
+  }
+
+  async deleteAlarm() {
+    this.cell.setAlarm(null);
+  }
+
+  /** Waits until all of it is in the database. */
+  sync() {
+    return this.cell.host.save();
+  }
+}
+
+// ---------------------------------------------------------------- objects
+
+export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse"> {}
+
+/** What a room extends, in place of Cloudflare's DurableObject. */
+export class LiveObject<E = unknown> {
+  constructor(protected readonly ctx: LiveState, protected readonly env: E) {}
+  fetch?(request: Request): Response | Promise<Response>;
+  alarm?(): void | Promise<void>;
+  webSocketMessage?(ws: LiveSocket, message: string | ArrayBuffer): void | Promise<void>;
+  webSocketClose?(ws: LiveSocket, code: number, reason: string, wasClean: boolean): void | Promise<void>;
+  webSocketError?(ws: LiveSocket, error: unknown): void | Promise<void>;
+}
+type Made = LiveObject<any>;
+type Call<F> = F extends (...given: infer A) => infer R ? (...given: A) => Promise<Awaited<R>> : never;
+/** An object as others see it: each of its methods, which answer once the object is there. */
+export type Stub<T> = { [K in keyof T as T[K] extends ((...given: any[]) => unknown) | undefined ? K : never]-?: Call<NonNullable<T[K]>> };
+export interface LiveId { readonly name: string; toString(): string }
+export interface Namespace<T> { idFromName(name: string): LiveId; get(id: LiveId): Stub<T>; getByName(name: string): Stub<T> }
+
+/** One object and all that is its own. */
+class Cell {
+  readonly values = new Map<string, string>();
+  readonly unsaved = new Set<string>();
+  readonly storage = new LiveStorage(this);
+  readonly sockets = new Set<LiveSocket>();
+  alarm: number | null = null;
+  busy = 0;
+  used = Date.now();
+  private object: Made | null = null;
+  private loading: Promise<void> | null = null;
+  private gate: Promise<unknown> | null = null;
+  private broken: unknown = null;
+  private reply: WebSocketRequestResponsePair | null = null;
+
+  constructor(readonly host: LiveHost, readonly kind: string, readonly id: LiveId) {}
+
+  /** An event for the object. It acts at once if it can, so that what a browser says is heard in order. */
+  async enter<R>(act: (object: Made) => R | Promise<R>): Promise<R> {
+    this.busy++;
+    try {
+      if (!this.object) await (this.loading ??= this.load());
+      while (this.gate) await this.gate;
+      if (this.broken) throw this.broken;
+      return await act(this.object!);
+    } finally {
+      this.busy--;
+      this.used = Date.now();
+    }
+  }
+
+  private async load() {
+    try {
+      for (const { key, value } of await this.host.stored(this.kind, this.id.name)) this.values.set(key, value);
+      this.object = this.host.make(this.kind, this);
+    } catch (error) {
+      this.host.forget(this); // the next one to ask tries again
+      throw error;
+    }
+  }
+
+  // ---- what the object itself uses, as `ctx`
+
+  waitUntil(work: Promise<unknown>) {
+    this.busy++;
+    this.host.waitFor(work.catch((error) => console.error(error)).finally(() => this.busy--));
+  }
+
+  /** Nothing else reaches the object until this is done. If it fails, the object is made anew at the next event. */
+  blockConcurrencyWhile<T>(work: () => Promise<T>): Promise<T> {
+    const before = this.gate;
+    const done = (async () => (await before, work()))();
+    const gate: Promise<unknown> = done.catch((error) => {
+      this.broken = error;
+      for (const ws of this.sockets) ws.close(1011, "error");
+      this.host.forget(this);
+    }).then(() => void (this.gate === gate && (this.gate = null)));
+    this.gate = gate;
+    return done;
+  }
+
+  acceptWebSocket(ws: LiveSocket, tags: string[] = []) {
+    ws.tags = tags;
+    ws.owner = {
+      heard: (_, data) => {
+        if (this.host.stopped) return;
+        if (this.reply && data === this.reply.request) return ws.send(this.reply.response);
+        this.tell((object) => object.webSocketMessage?.(ws, data));
+      },
+      closed: (_, code, reason, clean) => {
+        this.sockets.delete(ws);
+        if (!this.host.stopped) this.tell((object) => object.webSocketClose?.(ws, code, reason, clean));
+      },
+    };
+    this.sockets.add(ws);
+  }
+
+  getWebSockets(tag?: string) {
+    return [...this.sockets].filter((ws) => tag === undefined || ws.tags.includes(tag));
+  }
+
+  getTags(ws: LiveSocket) {
+    return ws.tags;
+  }
+
+  /** Answered here, so it costs the object nothing. */
+  setWebSocketAutoResponse(pair?: WebSocketRequestResponsePair) {
+    this.reply = pair ?? null;
+  }
+
+  // ---- what its storage uses
+
+  changed(key: string) {
+    this.unsaved.add(key);
+    this.host.unsaved(this);
+  }
+
+  setAlarm(at: number | null) {
+    this.alarm = at;
+    this.host.setAlarm(this, at);
+  }
+
+  private tell(act: (object: Made) => unknown) {
+    this.enter(act).catch((error) => console.error(`${this.kind} ${this.id.name}:`, error));
+  }
+}
+
+const keyOf = (kind: string, name: string) => `${kind}\n${name}`;
+
+export class LiveHost {
+  stopped = false;
+  private readonly makers = new Map<string, (cell: Cell) => Made>();
+  private readonly cells = new Map<string, Cell>();
+  private readonly alarms = new Map<string, { kind: string; name: string; at: number; tries: number; timer?: ReturnType<typeof setTimeout> }>();
+  private readonly waiting = new Set<Promise<unknown>>();
+  private dirty = new Set<Cell>();
+  private dirtyAlarms = new Map<string, { kind: string; name: string }>();
+  private saving: Promise<void> | null = null;
+  private saver: ReturnType<typeof setTimeout> | null = null;
+  private sweeper: ReturnType<typeof setInterval> | null = null;
+  private guard: PoolClient | null = null;
+
+  constructor(private readonly db: Database) {}
+
+  /** Objects of one kind. `env` is asked for when an object is made, so that it can hold the namespaces themselves. */
+  namespace<T extends Made>(kind: string, Class: new (ctx: LiveState, env: any) => T, env: () => unknown): Namespace<T> {
+    this.makers.set(kind, (cell) => new Class(cell, env()));
+    const idFromName = (name: string): LiveId => ({ name, toString: () => name });
+    const get = (id: LiveId): Stub<T> => new Proxy({} as Stub<T>, {
+      get: (_, method) => {
+        if (typeof method !== "string" || method === "then") return undefined; // or `await stub` would call it
+        // What is handed over is a copy, as between two programs: neither side can change the other's.
+        const own = method === "fetch" ? <V>(value: V) => value : <V>(value: V) => (typeof value === "object" && value !== null ? structuredClone(value) : value);
+        return (...given: unknown[]) => {
+          const copies = given.map(own);
+          return this.cell(kind, id).enter(async (object) => {
+            const call = (object as unknown as Record<string, unknown>)[method];
+            if (typeof call !== "function") throw new TypeError(`${kind} has no ${method}()`);
+            return own(await call.apply(object, copies));
+          });
+        };
+      },
+    });
+    return { idFromName, get, getByName: (name) => get(idFromName(name)) };
+  }
+
+  /** Waits until no other process has these objects, then goes on with their alarms. */
+  async start() {
+    await this.db.pool.query(TABLES);
+    await this.guardIt();
+    const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
+    for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
+    this.sweeper = setInterval(() => this.sweep(), 60_000);
+  }
+
+  /** Closes every socket, so that the browsers connect again to the next process, and saves all. */
+  async stop() {
+    this.stopped = true;
+    if (this.sweeper) clearInterval(this.sweeper);
+    for (const { timer } of this.alarms.values()) clearTimeout(timer);
+    for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
+    await Promise.allSettled([...this.waiting]);
+    try {
+      await this.save();
+    } finally {
+      this.guard?.release(true);
+      this.guard = null;
+    }
+  }
+
+  /** Puts in the database what an object is to begin with. Refused once it is in use here. */
+  async seed(kind: string, name: string, values: Record<string, unknown>, alarm: number | null = null) {
+    if (this.cells.has(keyOf(kind, name))) throw new Error(`${kind} ${name} is in use`);
+    const cell = this.cell(kind, { name });
+    for (const [key, value] of Object.entries(values)) cell.storage.kv.put(key, value);
+    if (alarm !== null) cell.setAlarm(alarm);
+    await this.save();
+    this.cells.delete(keyOf(kind, name));
+  }
+
+  stats() {
+    let open = 0;
+    for (const cell of this.cells.values()) open += cell.sockets.size;
+    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_unsaved_objects: this.dirty.size };
+  }
+
+  // ---------------------------------------------------------------- for the objects
+
+  make(kind: string, cell: Cell) {
+    return this.makers.get(kind)!(cell);
+  }
+
+  forget(cell: Cell) {
+    if (this.cells.get(keyOf(cell.kind, cell.id.name)) === cell) this.cells.delete(keyOf(cell.kind, cell.id.name));
+  }
+
+  waitFor(work: Promise<unknown>) {
+    this.waiting.add(work);
+    void work.finally(() => this.waiting.delete(work));
+  }
+
+  async stored(kind: string, name: string) {
+    // An object that has just left the memory may still be on its way to the database.
+    if ([...this.dirty].some((cell) => cell.kind === kind && cell.id.name === name)) await this.save();
+    await this.saving;
+    return (await this.db.pool.query<{ key: string; value: string }>("SELECT key, value FROM live WHERE kind = $1 AND name = $2", [kind, name])).rows;
+  }
+
+  unsaved(cell: Cell) {
+    this.dirty.add(cell);
+    this.saveSoon();
+  }
+
+  setAlarm({ kind, id: { name } }: Cell, at: number | null) {
+    const key = keyOf(kind, name);
+    if (at === null) {
+      clearTimeout(this.alarms.get(key)?.timer);
+      this.alarms.delete(key);
+    } else this.plan(kind, name, at, 0);
+    this.dirtyAlarms.set(key, { kind, name });
+    this.saveSoon();
+  }
+
+  /** All that is not in the database yet. If the database does not answer, it stays to be saved and is tried again. */
+  async save(): Promise<void> {
+    while (this.saving) await this.saving;
+    if (!this.dirty.size && !this.dirtyAlarms.size) return;
+    this.saving = this.write().finally(() => (this.saving = null));
+    return this.saving;
+  }
+
+  // ---------------------------------------------------------------- inside
+
+  private cell(kind: string, id: LiveId): Cell {
+    const key = keyOf(kind, id.name);
+    let cell = this.cells.get(key);
+    if (!cell) {
+      this.cells.set(key, (cell = new Cell(this, kind, id)));
+      cell.alarm = this.alarms.get(key)?.at ?? null;
+    }
+    return cell;
+  }
+
+  private saveSoon() {
+    this.saver ??= setTimeout(() => {
+      this.saver = null;
+      this.save().catch((error) => (console.error("Live objects are not saved yet:", error.message), this.stopped || this.saveSoon()));
+    }, SAVE_MS);
+  }
+
+  private async write() {
+    const cells = this.dirty, alarms = this.dirtyAlarms;
+    this.dirty = new Set();
+    this.dirtyAlarms = new Map();
+    const taken = [...cells].map((cell) => ({ cell, keys: [...cell.unsaved] }));
+    const [put, gone]: [string[][], string[][]] = [[[], [], [], []], [[], [], []]];
+    for (const { cell, keys } of taken) {
+      cell.unsaved.clear();
+      for (const key of keys) {
+        const value = cell.values.get(key);
+        const row = [cell.kind, cell.id.name, key, ...(value === undefined ? [] : [value])];
+        row.forEach((column, i) => (value === undefined ? gone : put)[i]!.push(column));
+      }
+    }
+    const times = [...alarms].map(([key, { kind, name }]) => ({ kind, name, at: this.alarms.get(key)?.at ?? null }));
+    const [set, unset] = [times.filter((a) => a.at !== null), times.filter((a) => a.at === null)];
+    try {
+      await this.db.transaction(async (client) => {
+        if (gone[0]!.length) await client.query("DELETE FROM live USING unnest($1::text[], $2::text[], $3::text[]) AS gone (kind, name, key) WHERE live.kind = gone.kind AND live.name = gone.name AND live.key = gone.key", gone);
+        if (put[0]!.length) await client.query("INSERT INTO live (kind, name, key, value) SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value", put);
+        if (unset.length) await client.query("DELETE FROM live_alarm USING unnest($1::text[], $2::text[]) AS gone (kind, name) WHERE live_alarm.kind = gone.kind AND live_alarm.name = gone.name", [unset.map((a) => a.kind), unset.map((a) => a.name)]);
+        if (set.length) await client.query("INSERT INTO live_alarm (kind, name, at) SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[]) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)]);
+      });
+    } catch (error) {
+      for (const { cell, keys } of taken) {
+        for (const key of keys) cell.unsaved.add(key);
+        this.dirty.add(cell);
+      }
+      for (const [key, alarm] of alarms) this.dirtyAlarms.set(key, alarm);
+      throw error;
+    }
+  }
+
+  private plan(kind: string, name: string, at: number, tries: number) {
+    const key = keyOf(kind, name);
+    clearTimeout(this.alarms.get(key)?.timer);
+    const alarm = { kind, name, at, tries, timer: undefined as ReturnType<typeof setTimeout> | undefined };
+    this.alarms.set(key, alarm);
+    const wait = () => {
+      const left = at - Date.now();
+      alarm.timer = setTimeout(left > LONGEST_TIMER ? wait : () => void this.ring(key, alarm), Math.min(Math.max(left, 0), LONGEST_TIMER));
+    };
+    wait();
+  }
+
+  /** The database forgets an alarm only once its work is done, so that a crash in the middle does not lose it. */
+  private async ring(key: string, alarm: { kind: string; name: string; tries: number }) {
+    if (this.stopped) return;
+    const { kind, name, tries } = alarm;
+    this.alarms.delete(key);
+    const cell = this.cell(kind, { name });
+    cell.alarm = null;
+    const work = cell.enter((object) => object.alarm?.());
+    this.waitFor(work.catch(() => {}));
+    try {
+      await work;
+    } catch (error) {
+      console.error(`${kind} ${name}, alarm:`, error);
+      if (this.stopped) return; // still in the database: it rings again in the next process
+      if (!this.alarms.has(key) && tries < RETRIES) return this.plan(kind, name, (cell.alarm = Date.now() + 2 ** (tries + 1) * 1000), tries + 1);
+    }
+    if (!this.alarms.has(key)) {
+      this.dirtyAlarms.set(key, { kind, name });
+      if (!this.stopped) this.saveSoon();
+    }
+  }
+
+  private sweep(now = Date.now()) {
+    for (const [key, cell] of this.cells) if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > IDLE_MS) this.cells.delete(key);
+  }
+
+  /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */
+  private async guardIt() {
+    const client = await this.db.pool.connect();
+    for (let told = false; !(await client.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [ONLY_ONE])).rows[0]!.got; await new Promise((ok) => setTimeout(ok, 500))) {
+      if (!told) console.log("Another process has the live objects: waiting until it stops");
+      told = true;
+    }
+    this.guard = client;
+    client.on("error", () => {}); // "end" follows
+    (client as unknown as Client).once("end", () => {
+      if (this.guard !== client) return;
+      this.guard = null;
+      client.release(true);
+      void this.guardAgain();
+    });
+  }
+
+  /** The database went away, as when it moves to its other copy: the lock is taken again there. */
+  private async guardAgain() {
+    while (!this.stopped) {
+      const failed = await this.guardIt().then(() => null, (error: Error) => error);
+      if (!failed) return;
+      console.error("The live objects' lock:", failed.message);
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+  }
+}
