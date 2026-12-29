@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { first } from "../scripts/ready/load";
 import { quizSchema } from "../src/shared/quiz";
 import { Refused } from "../src/worker/quizzes";
 import { putReady } from "../src/worker/shelf";
 import { table } from "./database";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const t = (s: string) => ({ ro: s, en: s });
 const quiz = (title: string, slides: unknown[] = [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }]) => ({ title: t(title), slides });

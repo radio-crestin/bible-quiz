@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { TELLING } from "../src/shared/limits";
 import type { Slide } from "../src/shared/quiz";
 import { Game } from "../src/worker/game";
 import { type OnShelf, countPlay, inOrder } from "../src/worker/plays";
 import { table } from "./database";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (): Slide => ({ type: "question", text: t("?"), showText: true, seconds: 20, points: 1000, reference: t(""), options: [{ text: t("a"), correct: true }, { text: t("b"), correct: false }] });

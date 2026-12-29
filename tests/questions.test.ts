@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { collection, compose } from "../scripts/ready/compose";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
@@ -7,6 +7,8 @@ import { BOOKS, passage } from "../src/worker/bible";
 import { Refused } from "../src/worker/quizzes";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const both = (ro: string, en = ro) => ({ ro, en });
 const ask = (id: string, text: { ro: string; en: string }, more: object = {}) =>

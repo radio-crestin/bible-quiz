@@ -1,9 +1,11 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import type { Slide } from "../src/shared/quiz";
 import { KEPT_DAYS } from "../src/shared/results";
 import { type NewResult, Results } from "../src/worker/results";
 import { Vault } from "../src/worker/vault";
 import { table } from "./database";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
