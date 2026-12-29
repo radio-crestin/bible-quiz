@@ -1,7 +1,10 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { unlink } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { held } from "./held";
-import { LiveHost, LiveObject, WebSocketPair, upgrade } from "./live";
+import { LiveHost, LiveObject, LiveSocket, WebSocketPair, upgrade } from "./live";
 import { type Serving, serve } from "./serve";
 import { freshDatabase } from "./testing";
 
@@ -101,9 +104,32 @@ test("a hundred uploads that never end take no more than all uploads may, and th
   }
 });
 
+test("files that nobody reads are limited in number, so that their send buffers can't fill the memory; all else goes on, and files too once those are gone", async () => {
+  const path = join(tmpdir(), `song-${crypto.randomUUID()}.mp3`);
+  await Bun.write(path, new Uint8Array(20_000_000));
+  const it = site({ handler: async (request) => (request.url.endsWith("/song") ? new Response(Bun.file(path)) : Response.json({ ok: true })), limits: { files: 20 } });
+  const at = `http://127.0.0.1:${it.server.port}/`;
+  const song = async () => { const a = await fetch(`${at}song`); return [a.status, (await a.arrayBuffer()).byteLength]; };
+  const underWay = async () => (await numbers(it))("http_requests_under_way");
+  const end = deaf(it.server.port!, 60, "GET /song HTTP/1.1\r\nhost: x\r\n\r\n");
+  try {
+    await until(async () => (await underWay()) === 20);
+    expect((await song())[0]).toBe(503);
+    expect(await fetch(at).then((r) => r.json())).toEqual({ ok: true });
+    expect(await underWay()).toBe(20);
+    end();
+    await until(async () => (await underWay()) === 0);
+    for (let i = 0; i < 25; i++) expect(await song()).toEqual([200, 20_000_000]); // one that was read to its end is counted no more
+  } finally {
+    end();
+    await it.stop();
+    await unlink(path);
+  }
+});
+
 class Hall extends LiveObject {
   override fetch(_: Request) { const { 0: client, 1: server } = new WebSocketPair(); this.ctx.acceptWebSocket(server); server.send("hello"); return upgrade(client); }
-  async tell(size: number) { for (const ws of this.ctx.getWebSockets()) ws.send("x".repeat(size)); }
+  async tell(size: number) { for (const ws of this.ctx.getWebSockets()) if (ws.readyState === LiveSocket.OPEN) ws.send("x".repeat(size)); } // one that fell behind is closed while the others are told
 }
 test("phones that stop reading are closed, the furthest behind first, once all of them together have too much unread; the others hear everything", async () => {
   const { db } = await freshDatabase();
@@ -117,6 +143,7 @@ test("phones that stop reading are closed, the furthest behind first, once all o
   const end = deaf(it.server.port!, 30, `GET / HTTP/1.1\r\nhost: x\r\nconnection: Upgrade\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nsec-websocket-key: ${btoa("the sample nonce")}\r\n\r\n`);
   try {
     await until(() => live.stats().live_sockets === 31 && heard.length === 1);
+    expect((await numbers(it))("http_requests_under_way")).toBe(0); // a hall of open sockets never counts against the files
     let most = 0;
     for (let i = 1; i <= 40; i++) {
       await halls.getByName("one").tell(400_000);

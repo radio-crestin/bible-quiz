@@ -32,7 +32,7 @@ const LAG_MS = 500;
 const STOP_MS = 15_000; // for what is under way; Kubernetes gives 30 seconds in all
 
 export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
-  const kept = held(handler, limits);
+  const kept = held(handler, limits, () => server.pendingRequests);
   const behind = new Behind<Bun.ServerWebSocket<LiveSocket>>(limits.sockets ?? LIMITS.sockets);
   const waiting = new Set<Promise<unknown>>(); // answers under way, and what goes on after an answer
   const answers = new Map<string, number>();
@@ -107,7 +107,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     routes: {
       "/metrics": () => {
         const { rss, heapUsed } = process.memoryUsage();
-        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, ...live?.stats(), ...kept.stats(), held_sockets_bytes: behind.total, ...numbers?.() };
+        const all: Record<string, number> = { process_resident_memory_bytes: rss, process_heap_bytes: heapUsed, process_uptime_seconds: process.uptime(), event_loop_lag_max_seconds: lag / 1000, http_request_duration_max_seconds: slowest / 1000, http_requests_under_way: server.pendingRequests, ...live?.stats(), ...kept.stats(), held_sockets_bytes: behind.total, ...numbers?.() };
         lag = slowest = 0; // the worst since the last time it was asked
         const lines = Object.entries(all).map(([name, value]) => `# TYPE ${name} gauge\n${name} ${value}`);
         lines.push("# TYPE http_requests_total counter", ...[...answers].map(([code, n]) => `http_requests_total{code="${code}"} ${n}`));

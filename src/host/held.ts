@@ -14,13 +14,15 @@ export interface Limits<E = unknown> {
   answers: number;
   /** Bytes of all that sockets have not read. Past it, those furthest behind are closed. */
   sockets: number;
+  /** Files going out at once. Each one that nobody reads holds the send buffer of its connection, which the kernel counts as the server's memory. */
+  files: number;
   /** How long a request may take to come whole. */
   inTime: number;
   /** What the site says to whoever is over a limit: 400, 408, 413 (too large), or 503 (too much at once). */
   refuse: (status: number, request: Request, env: E) => Response;
 }
 export const LIMITS: Limits = {
-  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, inTime: 30_000,
+  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, files: 2000, inTime: 30_000,
   refuse: (status) => new Response(status === 413 ? "Too large" : "Try again later", { status, headers: { "retry-after": "60" } }),
 };
 const SMALL = 4096; // bytes that nobody counts
@@ -54,8 +56,9 @@ export class Budget {
   }
 }
 
-export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}) {
-  const { body, bodies, answers, inTime, refuse } = { ...LIMITS, ...limits } as Limits<E>;
+/** `underWay` says how many requests are not answered to the end yet. */
+export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, underWay = () => 0) {
+  const { body, bodies, answers, files, inTime, refuse } = { ...LIMITS, ...limits } as Limits<E>;
   const [coming, unread] = [new Budget(bodies / 3, bodies), new Budget(answers / 2, answers)];
 
   /** The request with all of its body here, or why not. What it says of its length counts for nothing. */
@@ -100,7 +103,8 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}) {
 
     // A file goes out from the disk, and what is made piece by piece (Content-Disposition) as it is read. Its kind is looked at before its body: Bun forgets it otherwise.
     const { status, headers } = answer;
-    if (!/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition") || socketOf(answer)) return answer;
+    if (socketOf(answer)) return answer;
+    if (!/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition")) return status === 200 && underWay() > files ? refuse(503, request, env) : answer;
     const bytes = new Uint8Array(await answer.arrayBuffer());
     if (bytes.length <= SMALL) return new Response(bytes.length ? bytes : null, { status, headers });
     if (!unread.take(who, bytes.length)) return refuse(503, request, env);
