@@ -2,7 +2,7 @@ import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import type { Order, Report, Sort } from "../shared/protocol";
+import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store, useStore } from "./store";
@@ -29,7 +29,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   let response: Response;
   try {
-    response = await fetch(url, init);
+    response = await fetch(ownWay(url), init);
   } catch {
     throw new Failed("offline");
   }
