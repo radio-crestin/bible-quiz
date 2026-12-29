@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
 import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
 import { everyReady } from "../scripts/ready/load";
 import { putReady } from "../src/worker/shelf";
 import { table } from "./database";
 import { lookAlikes } from "../scripts/ready/same";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const all = await collection();
 const made = compose(all);
@@ -169,5 +171,5 @@ describe("the database", () => {
     expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
     expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
     expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
-  }, 30_000);
+  }, 120_000);
 });

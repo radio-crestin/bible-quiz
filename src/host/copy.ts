@@ -10,6 +10,8 @@ export interface Choice {
   skip?: string[];
   /** Tables that the database fills by itself from the others, such as a search's: only emptied. */
   derived?: string[];
+  /** How a text of D1 is read where PostgreSQL would refuse it as it is: { quiz: { data: tidied } }. What is only written otherwise does not count as different. */
+  read?: Record<string, Record<string, (text: string) => string>>;
   /** A column whose value has another name in D1, such as { quiz: { n: "rowid" } }. It is not written back. */
   from?: Record<string, Record<string, string>>;
   /** How many rows are asked for at a time, for tables whose rows are long. */
@@ -53,7 +55,7 @@ function same(value: unknown, type: string): unknown {
   }
   if (type === "jsonb" || type === "json") return sorted(typeof value === "string" ? JSON.parse(value) : value);
   if (/int|numeric|double|real/.test(type)) return Number(value);
-  return String(value);
+  return String(value).toWellFormed().replaceAll("\0", ""); // half a letter, or none at all, is no text for PostgreSQL
 }
 /** JSONB puts an object's fields in an order of its own. */
 function sorted(value: unknown): unknown {
@@ -64,7 +66,7 @@ function sorted(value: unknown): unknown {
 const keyOf = ({ key }: Table, row: Row) => JSON.stringify(key.map((k) => row[k]));
 
 /** What D1 has of a table: only the columns that both sides have. Null: it has no such table. */
-async function fromD1(ask: Ask, table: Table, { from = {}, page = {} }: Choice): Promise<{ columns: Column[]; rows: Map<string, Row> } | null> {
+async function fromD1(ask: Ask, table: Table, { from = {}, page = {}, read = {} }: Choice): Promise<{ columns: Column[]; rows: Map<string, Row> } | null> {
   const there = new Set((await ask(`PRAGMA table_info(${quoted(table.name)})`)).map((c) => String(c.name)));
   if (!there.size) return null;
   const other = from[table.name] ?? {};
@@ -74,10 +76,12 @@ async function fromD1(ask: Ask, table: Table, { from = {}, page = {} }: Choice):
   const names = columns.map((c) => (c.name in other ? `${other[c.name]} AS ${quoted(c.name)}` : quoted(c.name))).join(", ");
   const size = page[table.name] ?? PAGE;
   const rows = new Map<string, Row>();
+  const readers = Object.entries(read[table.name] ?? {});
   for (let at = 0; ; at += size) {
     const some = await ask(`SELECT ${names} FROM ${quoted(table.name)} ORDER BY ${table.key.map(quoted).join(", ")} LIMIT ${size} OFFSET ${at}`);
     for (const one of some) {
       const row = Object.fromEntries(columns.map((c) => [c.name, same(one[c.name], c.type)]));
+      for (const [name, tidy] of readers) if (typeof row[name] === "string") row[name] = tidy(row[name]);
       rows.set(keyOf(table, row), row);
     }
     if (some.length < size) return { columns, rows };

@@ -44,6 +44,21 @@ test("everything comes over, each value as its own kind, and in the order it was
   for (const { onlyThere, onlyHere } of await compare(db, ask, choice)) expect([onlyThere, onlyHere]).toEqual([[], []]);
 });
 
+test("a text that PostgreSQL has no letters for comes over without them, and is not written back for that alone", async () => {
+  const { old, db, ask, choice } = await both();
+  await db.pool.query("ALTER TABLE doc ADD COLUMN title TEXT GENERATED ALWAYS AS (data::json ->> 'title') STORED");
+  const add = (id: string, data: string) => old.query("INSERT INTO doc VALUES (?, NULL, ?, 1)").run(id, data);
+  add("odd", '{"title": "No\\u0000e \\ud800"}');
+  add("plain", '{"title":  "Noe"}');
+  old.query("INSERT INTO note VALUES (1, ?)").run("a\0b");
+  await expect(copyIn(db, ask, choice)).rejects.toThrow("Unicode");
+  const read = { doc: { data: (text: string) => (text.includes("\\u0000") ? '{"title": "Noe"}' : text) } };
+  await copyIn(db, ask, { ...choice, read });
+  expect((await db.prepare("SELECT data, title FROM doc ORDER BY id").all<object>()).results).toEqual([{ data: '{"title": "Noe"}', title: "Noe" }, { data: '{"title":  "Noe"}', title: "Noe" }]);
+  expect(await db.prepare("SELECT said FROM note").first<object>()).toEqual({ said: "ab" });
+  expect(await wayBack(db, ask, { ...choice, read })).toEqual([]);
+});
+
 test("a copy that is not the same is not kept, nor one that would leave something behind", async () => {
   const { old, db, ask, choice } = await both();
   fill(old);

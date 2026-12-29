@@ -29,5 +29,10 @@
     "embedded-postgres": "18.7.0-beta.19",
     "typescript": "^7.1.2",
     "vite": "8.4.6"
-  }
+  },
+  "trustedDependencies": [
+    "@embedded-postgres/darwin-arm64",
+    "@embedded-postgres/linux-arm64",
+    "@embedded-postgres/linux-x64"
+  ]
 }

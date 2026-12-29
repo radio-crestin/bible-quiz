@@ -82,7 +82,7 @@ export class Reports {
           `SELECT r.quiz_id, r.question, (q.data::json -> 'title')::text AS title,
              (SELECT s::text FROM json_array_elements(q.data::json -> 'slides') s WHERE s ->> 'id' = r.question LIMIT 1) AS asked
            FROM (SELECT quiz_id, question, sum(times) AS n FROM report GROUP BY quiz_id, question) r JOIN quiz q ON q.id = r.quiz_id
-           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2 = 1) ORDER BY r.n DESC LIMIT ${QUESTIONS}`,
+           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2 = 1) ORDER BY r.n DESC, q.n, r.question LIMIT ${QUESTIONS}`,
         )
         .bind(...mine)
         .all<{ quiz_id: string; question: string; title: string; asked: string | null }>(),
