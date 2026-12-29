@@ -104,6 +104,7 @@ class Counter extends LiveObject<{ made: string[] }> {
   async keep(value: unknown) { this.ctx.storage.kv.put("value", value); value && typeof value === "object" && Object.assign(value, { mine: true }); }
   async kept() { return this.ctx.storage.kv.get<any>("value"); }
   async ringIn(ms: number) { await this.ctx.storage.setAlarm(Date.now() + ms); }
+  async away() { return this.ctx.away; }
   async clear() { await this.ctx.storage.deleteAll(); this.n = 0; }
   async keys(options?: object) { return [...(await this.ctx.storage.list(options)).keys()]; }
   async fails() { throw new Error("on purpose"); }
@@ -163,6 +164,7 @@ describe("live objects", () => {
   test("each name is one object, made once, and its methods answer when it is there", async () => {
     const { url } = await freshDatabase();
     const { counters, env } = await run(url);
+    expect(await counters.getByName("a").away()).toBe(0);
     expect((await Promise.all(Array.from({ length: 20 }, () => counters.getByName("a").add()))).sort((x, y) => x - y)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(await counters.get(counters.idFromName("b")).add(5)).toBe(5);
     expect(env.made).toEqual(["a", "b"]);
@@ -304,7 +306,9 @@ describe("the server", () => {
     await first.stop();
     await until(() => a.closed !== null);
     expect(a.closed).toBe(1012);
+    await Bun.sleep(300);
     const second = await run(url);
+    expect(await second.counters.getByName("room").away()).toBeWithin(300, 3000);
     const again = await listen(`ws://${second.at}/room`);
     again.ws.send("1");
     await until(() => again.heard.includes("6"));

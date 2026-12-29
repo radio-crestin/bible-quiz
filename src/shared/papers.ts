@@ -1,7 +1,7 @@
 import type { Lang } from "./text";
 
 /**
- * The pages that are only text. The browser draws them, and the Worker puts the same text in the page it sends:
+ * The pages that are only text. The browser draws them, and the server puts the same text in the page it sends:
  * whoever checks the site for a directory of assistants reads them without running any script.
  * The words may hold HTML; {site}, {mail} and {controller} are filled in.
  */

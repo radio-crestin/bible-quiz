@@ -179,7 +179,7 @@ export class LiveStorage {
 
 // ---------------------------------------------------------------- objects
 
-export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse"> {}
+export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse" | "away"> {}
 
 /** What a room extends, in place of Cloudflare's DurableObject. */
 export class LiveObject<E = unknown> {
@@ -239,6 +239,11 @@ class Cell {
   }
 
   // ---- what the object itself uses, as `ctx`
+
+  /** For an object that is read back just after a restart: how many milliseconds nobody was there, so that it can give them back. Else 0. */
+  get away() {
+    return this.host.away;
+  }
 
   waitUntil(work: Promise<unknown>) {
     this.busy++;
@@ -318,6 +323,8 @@ export class LiveHost {
   private saver: ReturnType<typeof setTimeout> | null = null;
   private sweeper: ReturnType<typeof setInterval> | null = null;
   private guard: PoolClient | null = null;
+  private started = 0;
+  private gap = 0;
 
   constructor(private readonly db: Database) {}
 
@@ -347,6 +354,9 @@ export class LiveHost {
   async start() {
     await this.db.pool.query(TABLES);
     await this.guardIt();
+    const { rows: [stop] } = await this.db.pool.query<{ at: number }>("DELETE FROM live_alarm WHERE kind = '' RETURNING at"); // when the process before this one stopped
+    this.started = Date.now();
+    this.gap = stop ? Math.max(0, this.started - stop.at) : 0;
     const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
     for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
     this.sweeper = setInterval(() => this.sweep(), 60_000);
@@ -358,9 +368,11 @@ export class LiveHost {
     if (this.sweeper) clearInterval(this.sweeper);
     for (const { timer } of this.alarms.values()) clearTimeout(timer);
     for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
+    const at = Date.now();
     await Promise.allSettled([...this.waiting]);
     try {
       await this.save();
+      await this.db.pool.query("INSERT INTO live_alarm (kind, name, at) VALUES ('', '', $1) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [at]);
     } finally {
       this.guard?.release(true);
       this.guard = null;
@@ -384,6 +396,10 @@ export class LiveHost {
   }
 
   // ---------------------------------------------------------------- for the objects
+
+  get away() {
+    return Date.now() - this.started < 60_000 ? this.gap : 0;
+  }
 
   make(kind: string, cell: Cell) {
     return this.makers.get(kind)!(cell);

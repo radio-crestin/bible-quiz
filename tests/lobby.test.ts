@@ -1,10 +1,8 @@
-import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
-mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
-Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
 const { GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");

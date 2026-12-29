@@ -63,7 +63,7 @@ export class GameRoom extends LiveObject<Env> {
     this.fresh = new Map(kv.get<[string, number][]>("fresh"));
     for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
     this.countScreens();
-    this.game?.restarted(this.here(), Date.now());
+    this.game?.restarted(this.here(), Date.now(), ctx.away);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 

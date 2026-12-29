@@ -17,7 +17,7 @@ interface Tool<S extends z.ZodObject = z.ZodObject> {
   run(quizzes: Quizzes, input: z.output<S>, origin: string): Promise<unknown>;
 }
 const tool = <S extends z.ZodObject>(t: Tool<S>) => {
-  // The MCP library asks for the input's description on every listing. Made once: it takes half of the 10 ms that the free plan gives a request.
+  // The MCP library asks for the input's description on every listing. Made once: it is most of the work of a request.
   const { jsonSchema } = t.input["~standard"];
   const describe = jsonSchema.input;
   let made: ReturnType<typeof describe> | undefined;
