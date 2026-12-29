@@ -25,7 +25,7 @@ import { Notice } from "./ui";
 import { offerTools } from "./webmcp";
 import { lang, t } from "./words";
 
-/** Each page, and what it stands on: the game's violet stage, a light page, or the desk where quizzes are made. */
+/** Each page, and what it stands on: the game's stage, a light page, or the desk where quizzes are made. */
 const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "desk"][] = [
   [/^\/$/, () => <Home />, "page"],
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],

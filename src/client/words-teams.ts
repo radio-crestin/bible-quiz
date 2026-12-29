@@ -2,7 +2,7 @@
 export const TEAMS = {
   team0: ["Mov", "Purple"],
   team1: ["Roz", "Pink"],
-  team2: ["Turcoaz", "Turquoise"],
+  team2: ["Verde", "Green"],
   team3: ["Alb", "White"],
   inTeams: ["Jucați în echipe?", "Play in teams?"],
   noTeams: ["Fără echipe", "No teams"],

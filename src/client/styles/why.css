@@ -6,11 +6,11 @@
 .why-sheet {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: safe center; gap: .45em; padding: 10px 16px 12px; border-radius: 16px; color: var(--ink); font: 500 clamp(1.1rem, 2.7dvh, 1.5rem)/1.34 var(--calm); text-align: left; text-wrap: pretty; animation: arrive .3s;
   /* a shadow at the edge past which there is more */
-  background: linear-gradient(#fff 30%, #fff0) 0 0 / 100% 36px local, linear-gradient(#fff0, #fff 70%) 0 100% / 100% 36px local, linear-gradient(#2d157033, #2d157000) 0 0 / 100% 10px scroll, linear-gradient(#2d157000, #2d157033) 0 100% / 100% 10px scroll, #fff; background-repeat: no-repeat;
+  background: linear-gradient(#fff 30%, #fff0) 0 0 / 100% 36px local, linear-gradient(#fff0, #fff 70%) 0 100% / 100% 36px local, linear-gradient(#0c243033, #0c243000) 0 0 / 100% 10px scroll, linear-gradient(#0c243000, #0c243033) 0 100% / 100% 10px scroll, #fff; background-repeat: no-repeat;
 }
 .why-sheet h1 { font: 700 1em/1.25 var(--calm); letter-spacing: 0; text-shadow: none; }
 .on-hold { font-weight: 700; }
-.hold-on { flex: none; width: 54px; min-height: 54px; padding: 0; --btn: var(--mist); --btn-t: var(--ink); --edge: #cfc3ee; } .hold-on.wordy { width: auto; padding-inline: .9em; }
+.hold-on { flex: none; width: 54px; min-height: 54px; padding: 0; --btn: var(--mist); --btn-t: var(--ink); --edge: #a6cfd7; } .hold-on.wordy { width: auto; padding-inline: .9em; }
 @media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } }
 @media (max-height: 600px) { .hold-on { min-height: 48px; } .explained .standing span { display: none; } }
 @media (orientation: landscape) and (max-height: 520px) {

@@ -68,14 +68,14 @@ export function resetMail(to: string, lang: Lang, link: string): Mail {
   const { name, subject, why, button, copy, ends, not } = RESET[lang];
   const p = (inside: string, more = "") => `<p style="margin:0 0 16px;${more}">${inside}</p>`;
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${subject}</title></head>
-<body style="margin:0;padding:24px 12px;background:#f4f2f9;color:#1c1433;font:16px/1.5 Arial,Helvetica,sans-serif">
+<body style="margin:0;padding:24px 12px;background:#fbf6ec;color:#0c2430;font:16px/1.5 Arial,Helvetica,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:12px">
-${p(name, "font-size:20px;font-weight:bold;color:#3a1a93")}
+${p(name, "font-size:20px;font-weight:bold;color:#0a4560")}
 ${p(why)}
-${p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#4925ac;color:#ffffff;font-weight:bold;text-decoration:none">${button}</a>`, "padding:4px 0")}
+${p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#0a5f7a;color:#ffffff;font-weight:bold;text-decoration:none">${button}</a>`, "padding:4px 0")}
 ${p(`<b>${ends}</b>`)}
 ${p(not)}
-${p(`${copy}<br><a href="${link}" style="color:#4925ac;word-break:break-all">${link}</a>`, "margin-bottom:0;font-size:14px;color:#5f5876")}
+${p(`${copy}<br><a href="${link}" style="color:#0a5f7a;word-break:break-all">${link}</a>`, "margin-bottom:0;font-size:14px;color:#4c606a")}
 </div></body></html>`;
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
