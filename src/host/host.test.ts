@@ -511,6 +511,26 @@ describe("the server", () => {
     expect((await fetch(new Request("https://x/", { method: "POST" }))).status).toBe(405);
   });
 
+  test("a file comes in the part that was asked for, small or large, and whole when that part is of an older version", async () => {
+    const at = await folder(), song = new Uint8Array(200_000).map((_, i) => i % 251);
+    await Bun.write(join(at, "song.mp3"), song);
+    await Bun.write(join(at, "icon.svg"), song.subarray(0, 1000));
+    const it = serve({ handler: (await files(at)).fetch, env: null, port: 0, hostname: "127.0.0.1" });
+    stops.push(it.stop);
+    const ask = async (path: string, headers: Record<string, string> = {}, method = "GET") => { const a = await fetch(`http://127.0.0.1:${it.server.port}/${path}`, { headers, method }); return { a, bytes: Buffer.from(await a.arrayBuffer()) }; };
+    for (const [path, size] of [["song.mp3", 200_000], ["icon.svg", 1000]] as const) {
+      const all = Buffer.from(song.subarray(0, size)), { a: whole, bytes } = await ask(path), tag = whole.headers.get("etag")!;
+      expect([whole.status, whole.headers.get("content-length"), whole.headers.get("accept-ranges"), bytes.equals(all)]).toEqual([200, String(size), "bytes", true]);
+      for (const [range, from, to] of [["0-1", 0, 1], [`${size / 2}-`, size / 2, size - 1], ["-50", size - 50, size - 1], [`${size - 5}-${size + 99}`, size - 5, size - 1]] as const) {
+        const { a, bytes } = await ask(path, { range: `bytes=${range}`, "if-range": tag });
+        expect([range, a.status, a.headers.get("content-range"), a.headers.get("content-type"), bytes.equals(all.subarray(from, to + 1))]).toEqual([range, 206, `bytes ${from}-${to}/${size}`, whole.headers.get("content-type"), true]);
+      }
+      for (const headers of [{ range: "bytes=5-9", "if-range": '"older"' }, { range: "bytes=0-1,5-9" }, { range: "bytes=-" }, { range: "bytes=9-5" }] as Record<string, string>[]) { const { a, bytes } = await ask(path, headers); expect([headers, a.status, bytes.equals(all)]).toEqual([headers, 200, true]); }
+      for (const range of [`${size}-`, "-0"]) { const { a, bytes } = await ask(path, { range: `bytes=${range}` }); expect([range, a.status, a.headers.get("content-range"), bytes.length]).toEqual([range, 416, `bytes */${size}`, 0]); }
+      expect([(await ask(path, {}, "HEAD")).a.status, (await ask(path, { "if-none-match": tag })).a.status]).toEqual([200, 304]);
+    }
+  });
+
   test("a limit is for each key, and starts again after its time", async () => {
     const few = limiter({ limit: 2, period: 0.05 });
     const ask = async (key: string) => (await few.limit({ key })).success;

@@ -3,7 +3,7 @@ import { unlink } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { held } from "./held";
+import { Going, held } from "./held";
 import { LiveHost, LiveObject, LiveSocket, WebSocketPair, upgrade } from "./live";
 import { type Serving, serve } from "./serve";
 import { freshDatabase } from "./testing";
@@ -104,24 +104,46 @@ test("a hundred uploads that never end take no more than all uploads may, and th
   }
 });
 
-test("files that nobody reads are limited in number, so that their send buffers can't fill the memory; all else goes on, and files too once those are gone", async () => {
+test("a place for a file is free again as soon as one has ended, but full places are not looked through for each request", async () => {
+  const ended = new Set<Request>(), asked = Array.from({ length: 5 }, () => from("198.51.100.7"));
+  let looks = 0;
+  const going = new Going(4, (request) => (looks++, ended.has(request)));
+  const take = (i: number, who: string) => going.take(asked[i]!, who);
+  expect([take(0, "a"), take(1, "a"), take(2, "a"), take(3, "b"), take(4, "b"), going.total, looks]).toEqual([true, true, false, true, true, 4, 2]);
+  await Bun.sleep(15);
+  expect([take(2, "a"), take(2, "c"), looks]).toEqual([false, false, 6]);
+  ended.add(asked[1]!);
+  await Bun.sleep(15);
+  expect([take(2, "a"), going.total]).toEqual([true, 4]);
+});
+
+test("files that nobody reads are limited, for each network and for all, so that their send buffers can't fill the memory; all else goes on, and files too once those are gone", async () => {
   const path = join(tmpdir(), `song-${crypto.randomUUID()}.mp3`);
-  await Bun.write(path, new Uint8Array(20_000_000));
-  const it = site({ handler: async (request) => (request.url.endsWith("/song") ? new Response(Bun.file(path)) : Response.json({ ok: true })), limits: { files: 20 } });
+  await Bun.write(path, new Uint8Array(20_000_000).map((_, i) => i % 251));
+  const it = site({ behindProxy: true, handler: async (request) => (request.url.endsWith("/song") ? new Response(Bun.file(path)) : Response.json({ ok: true })), limits: { files: 20 } });
   const at = `http://127.0.0.1:${it.server.port}/`;
-  const song = async () => { const a = await fetch(`${at}song`); return [a.status, (await a.arrayBuffer()).byteLength]; };
-  const underWay = async () => (await numbers(it))("http_requests_under_way");
-  const end = deaf(it.server.port!, 60, "GET /song HTTP/1.1\r\nhost: x\r\n\r\n");
+  const song = async (ip: string) => { const a = await fetch(`${at}song`, { headers: { "cf-connecting-ip": ip } }); const all = await a.bytes(); return [a.status, all.length, all[19_999_999]]; };
+  const going = async () => (await numbers(it))("held_files");
+  const crowd = (ip: string) => deaf(it.server.port!, 30, `GET /song HTTP/1.1\r\nhost: x\r\ncf-connecting-ip: ${ip}\r\n\r\n`);
+  const whole = [200, 20_000_000, 19_999_999 % 251];
+  const ends = [crowd("198.51.100.7")];
   try {
-    await until(async () => (await underWay()) === 20);
-    expect((await song())[0]).toBe(503);
+    await until(async () => (await going()) === 10);
+    expect((await song("198.51.100.7"))[0]).toBe(503);
+    expect(await song("198.51.100.8")).toEqual(whole);
+    await until(async () => (await going()) === 10);
+    ends.push(crowd("198.51.100.9"));
+    await until(async () => (await going()) === 20);
+    expect((await song("198.51.100.8"))[0]).toBe(503);
     expect(await fetch(at).then((r) => r.json())).toEqual({ ok: true });
-    expect(await underWay()).toBe(20);
-    end();
-    await until(async () => (await underWay()) === 0);
-    for (let i = 0; i < 25; i++) expect(await song()).toEqual([200, 20_000_000]); // one that was read to its end is counted no more
+    ends.forEach((end) => end());
+    await until(async () => (await going()) === 0);
+    for (let round = 0; round < 3; round++) {
+      expect(await Promise.all(Array.from({ length: 8 }, () => song("198.51.100.7")))).toEqual(Array(8).fill(whole));
+      await until(async () => (await going()) === 0); // one that was read to its end is counted no more
+    }
   } finally {
-    end();
+    ends.forEach((end) => end());
     await it.stop();
     await unlink(path);
   }
@@ -143,7 +165,6 @@ test("phones that stop reading are closed, the furthest behind first, once all o
   const end = deaf(it.server.port!, 30, `GET / HTTP/1.1\r\nhost: x\r\nconnection: Upgrade\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nsec-websocket-key: ${btoa("the sample nonce")}\r\n\r\n`);
   try {
     await until(() => live.stats().live_sockets === 31 && heard.length === 1);
-    expect((await numbers(it))("http_requests_under_way")).toBe(0); // a hall of open sockets never counts against the files
     let most = 0;
     for (let i = 1; i <= 40; i++) {
       await halls.getByName("one").tell(400_000);
