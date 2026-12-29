@@ -12,6 +12,8 @@
 @font-face { font-family: Numbers; font-weight: 300 900; font-display: swap; src: url("../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+30-39; }
 * { box-sizing: border-box; margin: 0; }
 ul, ol { list-style: none; padding: 0; }
+/* The place of the scrollbar is kept, also while there is none, or everything would step aside each time one came. Only the big screen, which never scrolls, takes the whole width. */
+html { scrollbar-gutter: stable; } html:has(.wall) { scrollbar-gutter: auto; }
 body { min-height: 100dvh; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-wrap: break-word; }
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 #app > main { flex: 1; }
@@ -136,17 +138,19 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: var(--gutter, auto); }
-dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
+html:has(dialog[open]) { overflow: hidden; }
+dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; container-type: inline-size; }
 dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
-.dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
-.dialog-close { position: absolute; top: 12px; right: 12px; z-index: 1; }
+.dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: hidden auto; overscroll-behavior: contain; }
+/* A scrollbar in a window lies in its margin: what is inside stays as wide as without one (100cqw is the window). */
+:where(.dialog-in > :not(.dialog-close)) { margin-right: calc(100% - 100cqw + 44px); }
+.dialog-close { position: absolute; top: 12px; left: calc(100cqw - 56px); z-index: 1; } @media (pointer: fine) { .dialog-close { left: calc(100cqw - 60px); } }
 .dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
-.ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin: -10px 0 22px; }
+.ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin-block: -10px 22px; }
 .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
 /* The window where the language is chosen */
-.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: auto; }
+.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: auto; scrollbar-gutter: stable; }
 .languages li { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 16px; border-radius: 8px; cursor: pointer; } .languages li strong { font-weight: 700; } .languages li .icon { color: var(--blue6); }
 .languages li:hover { background: #f0f5fe; } .languages .next { background: var(--mist); } .languages > .fine:empty { display: none; }
 
@@ -186,7 +190,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 
 /* A quiz that was picked: how to play it. The whole screen on a phone, a window on a computer. */
 dialog:has(.quiz-dialog) { width: min(560px, calc(100vw - 24px)); } dialog:has(.quiz-dialog) .dialog-close { --round: #0000004d; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
-.quiz-dialog { margin: -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
+.quiz-dialog { margin: -22px calc(100% - 100cqw + 22px) -22px -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
 .quiz-dialog > div { display: grid; gap: 14px; justify-items: center; padding: 20px 22px 24px; } .quiz-dialog > div > p { justify-self: start; } .quiz-dialog .ways h3 { justify-self: start; margin-top: 4px; }
 @media (max-width: 620px) {
   dialog:has(.quiz-dialog) { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; } dialog:has(.quiz-dialog) .dialog-in { height: 100%; max-height: none; border-radius: 0; } dialog:has(.quiz-dialog) .dialog-close { top: max(12px, env(safe-area-inset-top)); }

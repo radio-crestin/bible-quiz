@@ -113,3 +113,13 @@ test("the name beside the way back leaves the language button its whole place, a
     expect({ w, size: size > 14, free: free >= 0 }).toEqual({ w, size: true, free: true });
   }
 });
+
+test("nothing steps aside when a scrollbar comes: the page, and every part that scrolls by itself, keeps its place", async () => {
+  const sheets = await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))));
+  const rules = sheets.flatMap((sheet) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => [of!.trim(), says!] as const));
+  expect(rules.find(([of]) => of === "html")?.[1]).toContain("scrollbar-gutter: stable");
+  // In a window the scrollbar lies in the margin instead.
+  const scrolls = rules.filter(([, says]) => /overflow(-y)?: (\w+ )?(auto|scroll)/.test(says));
+  expect(scrolls.length).toBeGreaterThan(5);
+  expect(scrolls.filter(([of, says]) => of !== ".dialog-in" && !says.includes("scrollbar-gutter: stable")).map(([of]) => of)).toEqual([]);
+});
