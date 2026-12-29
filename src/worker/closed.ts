@@ -5,6 +5,6 @@ const PAGE = `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta n
 /** While the site moves: nothing is read or written, and whoever is here comes back by themselves. */
 export const closed = (request: Request): Response => {
   const headers = { "retry-after": "60", "cache-control": "no-store" };
-  if (/^\/(api|mcp|\.well-known)\b/.test(new URL(request.url).pathname)) return Response.json({ error: "server" }, { status: 503, headers });
+  if (/^\/(api|-|mcp|\.well-known)(\/|$)/.test(new URL(request.url).pathname)) return Response.json({ error: "server" }, { status: 503, headers });
   return new Response(PAGE, { status: 503, headers: { ...headers, "content-type": "text/html; charset=utf-8" } });
 };
