@@ -57,7 +57,7 @@ function InstallDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog onClose={onClose} label={t.installTitle}>
       <div class="install">
-        <img class="bob" src="/icon.svg" alt="" width="112" height="112" />
+        <img src="/icon.svg" alt="" width="112" height="112" />
         <h2>{t.installTitle}</h2>
         <p>{t.installWhy}</p>
         {byHand ? (
@@ -66,7 +66,7 @@ function InstallDialog({ onClose }: { onClose: () => void }) {
             <Step icon="addBox">{t.installAdd}</Step>
             <Step icon="check">{t.installDone}</Step>
           </ol>
-        ) : <button type="button" class="btn gold big" disabled={!event} onClick={install}><Icon name="download" />{t.install}</button>}
+        ) : <button type="button" class="btn big" disabled={!event} onClick={install}><Icon name="download" />{t.install}</button>}
         <button type="button" class="link" onClick={onClose}>{byHand ? t.close : t.notNow}</button>
       </div>
     </Dialog>

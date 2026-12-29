@@ -74,7 +74,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 9:3",
@@ -134,7 +133,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 2:1-4",
@@ -194,7 +192,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 16:25-26",
@@ -258,7 +255,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 7:58",
@@ -326,7 +322,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Faptele Apostolilor 1:26",
@@ -386,7 +381,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 18:1-3",
@@ -450,7 +444,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 8:30",
@@ -510,7 +503,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Apocalipsa 1:9",
@@ -570,7 +562,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Faptele Apostolilor 21:39",
@@ -626,7 +617,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Faptele Apostolilor 3:2-3",
@@ -686,7 +676,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Romani 11:1",
@@ -742,7 +731,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Apocalipsa 21:12",

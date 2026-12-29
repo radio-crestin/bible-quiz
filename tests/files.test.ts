@@ -28,6 +28,7 @@ describe("a quiz as a file", () => {
       expect(questions.some((q) => !q.showText) && questions.some((q) => q.options.filter((o) => o.correct).length > 1)).toBe(true);
       expect(new Set(questions.map((q) => q.points)).size).toBeGreaterThan(2);
       expect(new Set(questions.map((q) => q.options.length)).size).toBe(3);
+      expect(questions.filter((q) => q.explanation)).toHaveLength(1);
     }
   });
 
@@ -47,7 +48,7 @@ describe("a quiz as a file", () => {
         ...(roll(2) && { source: { name: words(2), url: roll(2) ? "https://example.org/a" : "" } }),
         slides: Array.from({ length: 1 + roll(5) }, () => roll(4) === 0
           ? { type: "info" as const, text: text(), body: { ro: text().ro && `${words(3)}\n${words(3)}`, en: text().en && words(3) } }
-          : { type: "question" as const, text: text(), showText: roll(2) === 1, seconds: 5 + roll(236), points: roll(5001), reference: roll(2) ? text(2) : { ro: "", en: "" }, options: Array.from({ length: 2 + roll(3) }, () => ({ text: text(2), correct: roll(3) === 0 })) }),
+          : { type: "question" as const, text: text(), showText: roll(2) === 1, seconds: 5 + roll(236), points: roll(5001), reference: roll(2) ? text(2) : { ro: "", en: "" }, ...(roll(2) && { explanation: text(9) }), options: Array.from({ length: 2 + roll(3) }, () => ({ text: text(2), correct: roll(3) === 0 })) }),
       };
       for (const format of ["xlsx", "csv"] as const) {
         const { quiz: back, notes } = await read(fileOf(quiz, format, roll(2) ? "ro" : "en"));
@@ -109,7 +110,7 @@ describe("a table that a person wrote", () => {
 
   test("columns are known in both languages, in any order, and by the names that Kahoot gives them", async () => {
     const mixed = await read("Right answer,Option 2,Question,Option 2 (Romanian),Option 1,Question (Romanian)\n2,Noah,Who?,Noe,Lot,Cine?\n");
-    expect(mixed.quiz.slides[0]).toMatchObject({ text: { ro: "Cine?", en: "Who?" }, options: [{ text: { ro: "", en: "Lot" }, correct: false }, { text: { ro: "Noe", en: "Noah" }, correct: true }], seconds: 20, points: 1000, showText: true });
+    expect(mixed.quiz.slides[0]).toMatchObject({ text: { ro: "Cine?", en: "Who?" }, options: [{ text: { ro: "", en: "Lot" }, correct: false }, { text: { ro: "Noe", en: "Noah" }, correct: true }], points: 1000, showText: true });
     const kahoot = await read('Quiz template\n\nQuestion - max 120 characters,Answer 1 - max 75 characters,Answer 2 - max 75 characters,"Time limit (sec) – 5, 10, 20, 30, 60, 90, 120, or 240 secs",Correct answer(s) - choose at least one\nWho?,A,B,30,"1,2"\n');
     expect(kahoot.quiz.slides).toMatchObject([{ seconds: 30, options: [{ correct: true }, { correct: true }] }]);
     for (const { name, field } of COLUMNS) expect(name.every((n) => !/quiz/i.test(n)) && field.length > 0).toBe(true);

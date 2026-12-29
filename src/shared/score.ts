@@ -20,3 +20,6 @@ export function leaderboardsAfter(questions: number, every?: number): number[] {
     : every > 0 ? Array.from({ length: Math.floor(questions / every) }, (_, i) => (i + 1) * every) : [];
   return after.filter((n) => n < questions);
 }
+
+/** Without a big screen the phones show the leaderboard with the answer, for this long before the game goes on. */
+export const BOARD_AFTER_MS = 3600;

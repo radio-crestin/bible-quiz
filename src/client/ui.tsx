@@ -6,55 +6,16 @@ import { leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
+import { ICONS, type IconName } from "./icons";
+import { LanguageButton } from "./language";
 import { type Link as LinkState, useLeft } from "./live";
 import { back, hold, path } from "./route";
 import { useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
+import { whole } from "./words-look";
 
-/** Drawn in lines on a 24×24 grid. */
-const ICONS = {
-  sound: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11",
-  mute: "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5",
-  play: "M7 4.500v15l12.500-7.500z",
-  plus: "M12 5v14M5 12h14",
-  close: "M6 6l12 12M18 6L6 18",
-  check: "M5 12.500l4.500 4.500L19 7.500",
-  back: "M14.500 5.500L8 12l6.500 6.500",
-  next: "M9.500 5.500L16 12l-6.500 6.500",
-  list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
-  grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
-  up: "M5.500 14.500L12 8l6.500 6.500",
-  down: "M5.500 9.500L12 16l6.500-6.500",
-  screen: "M3 4.500h18v12H3zM8.500 20.500h7M12 16.500v4",
-  full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
-  small: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
-  download: "M12 4v11M7 10.500l5 5 5-5M4.500 20h15",
-  upload: "M12 16V5M7 9.500l5-5 5 5M4.500 20h15",
-  copy: "M8.500 8.500h11v11h-11zM5 15.500H4.500v-11h11V5",
-  trash: "M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 11v5M13.500 11v5",
-  person: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.500 20.500c.5-4 3.500-6 7.500-6s7 2 7.500 6",
-  man: "M10 9a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM14 10.500l6-6M14.500 4H20v5.500",
-  woman: "M12 3.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM12 14.500V21M8.500 18h7",
-  pencil: "M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z",
-  ear: "M7.500 9.500a4.700 4.700 0 0 1 9.300 0c0 3.500-3.600 4.200-3.600 7.200a3 3 0 0 1-5.400 1.800M10 10a2.200 2.200 0 0 1 4.300 0c0 1.600-1.700 1.900-2 3.200",
-  phone: "M7 2.500h10v19H7zM11 18.500h2",
-  share: "M8 9.500H6v11h12v-11h-2M12 15V3.500M8.500 6.500L12 3l3.500 3.500",
-  addBox: "M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7",
-  flag: "M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0",
-  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.300 3.300 3.300 14.700 0 18M12 3c-3.300 3.300-3.300 14.700 0 18",
-  dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
-  pause: "M8 5v14M16 5v14",
-  cup: "M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 6H4c0 3 1.200 4.800 4 5.200M16.500 6H20c0 3-1.200 4.800-4 5.200M12 14v5.500M8 20h8",
-  search: "M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20.500 20.500",
-  note: "M9 18V5.500l10-2V16M9 18a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0zM19 16a2.700 2.700 0 1 1-5.400 0 2.700 2.700 0 0 1 5.400 0z",
-  spark: "M12 3l2 6.500 6.500 2.500-6.500 2.500L12 21l-2-6.500L3.500 12 10 9.500z",
-} as const;
-export type IconName = keyof typeof ICONS;
-export const Icon = ({ name }: { name: IconName }) => (
-  <svg class="icon" viewBox="0 0 24 24" fill={name === "play" ? "currentColor" : "none"} stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d={ICONS[name]} />
-  </svg>
-);
+export { LanguageButton, type IconName };
+export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /**
  * Male or female, then a name that fits. Two names came, one of each kind: only the one taken goes back,
@@ -66,7 +27,7 @@ export function NamePick({ names, who, onWho, onOther }: { names: Names | null; 
       <fieldset class="pick-kind">
         <legend>{t.whoAsk}</legend>
         {(["man", "woman"] as const).map((one) => (
-          <label key={one} class={`btn ${who === one ? "sapphire" : "quiet"}`}>
+          <label key={one} class={`btn ${who === one ? "" : "quiet"}`}>
             <input type="radio" name="who" checked={who === one} onChange={() => onWho(one)} /><Icon name={one} />{t[one]}
           </label>
         ))}
@@ -90,7 +51,7 @@ export function PlayOrHost({ plays, disabled, onChange }: { plays: boolean; disa
 /** Words written by people, marked with the language they are really in. */
 export function Words({ of, size = false }: { of: Text; size?: boolean }) {
   const shown = pick(of, lang.value);
-  return <span class="words" lang={of[lang.value] ? undefined : lang.value === "ro" ? "en" : "ro"} style={size ? { "--long": shown.length } : undefined}>{shown}</span>;
+  return <span class="words" lang={of[lang.value] ? undefined : lang.value === "ro" ? "en" : "ro"} style={size ? { "--long": shown.length } : undefined}>{whole(shown)}</span>;
 }
 
 /** How big long words may be: the class of a question or an option by its number of letters. */
@@ -100,46 +61,63 @@ export const sizeOf = (text: Text, steps: number[]) => {
   return `size-${step < 0 ? steps.length : step}`;
 };
 
-export function LanguageButton() {
-  const other = lang.value === "ro" ? "en" : "ro";
-  return (
-    <button type="button" class="round" lang={other} aria-label={other === "ro" ? "Schimbă în română" : "Switch to English"} title={other === "ro" ? "Română" : "English"} onClick={() => lang.set(other)}>
-      {other.toUpperCase()}
-    </button>
-  );
-}
-
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-export function TopBar({ children, account = true, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
-  const who = useStore(me);
+/** The site's four places. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar. */
+const PLACES = [
+  { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
+  { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
+  { to: "/panel", icon: "pencil", name: "tabMake", of: /^\/panel/ },
+  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
+] as const satisfies { to: string; icon: IconName; name: string; of: RegExp }[];
+
+/** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+  const at = useStore(path), who = useStore(me);
+  const inGame = at.startsWith("/host/");
   return (
     <header class="top">
-      {useStore(path) !== "/" && <Back onBack={onBack} />}
+      {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
       <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
-      <div class="top-middle">{children}</div>
-      {account && (
-        <a href={who ? "/panel" : "/login"} class="btn small quiet top-account" aria-label={who?.reports ? `${t.panel}, ${t.reports}: ${who.reports}` : who ? t.panel : t.signIn}>
-          <Icon name="person" /><span>{who ? t.panel : t.signIn}</span>{Boolean(who?.reports) && <b class="count">{who!.reports}</b>}
-        </a>
+      {children && <div class="top-middle">{children}</div>}
+      {!inGame && (
+        <nav class="menu" aria-label={t.menu}>
+          {PLACES.map(({ to, icon, name, of }) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{to === "/panel" && Boolean(who?.reports) && <b class="count" title={`${t.reports}: ${who!.reports}`}>{who!.reports}</b>}</span>{t[name]}</a>)}
+        </nav>
       )}
       <LanguageButton />
     </header>
   );
 }
 
-/** One answer: as a button on a phone, as a plate anywhere else. */
-export function Tile({ n, text, state, onPick, pressed, children }: {
-  n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; children?: ComponentChildren;
+/** A light page: its name, and what goes with it, on the stage; the rest below. */
+export function Page({ title, lead, more, look = "", children }: { title: ComponentChildren; lead?: ComponentChildren; more?: ComponentChildren; look?: string; children: ComponentChildren }) {
+  return (
+    <>
+      <TopBar />
+      <main>
+        <div class="band"><div class="band-in"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{more}</div></div>
+        <div class={`page-in ${look}`}>{children}</div>
+      </main>
+    </>
+  );
+}
+
+/** One answer: as a button on a phone, as a plate anywhere else. `idle`: a button that takes no more answers. `own`: what was answered, and was wrong. */
+export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
+  n: number; text: Text; state?: "dim" | "right" | "mine"; onPick?: () => void; pressed?: boolean; idle?: boolean; own?: boolean; children?: ComponentChildren;
 }) {
-  const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
-  const look = `tile ${TILES[n]!.name} ${state ?? ""}`;
+  const inside = <><OptionIcon n={n} /><span class={`tile-text ${sizeOf(text, [12, 24, 45, 65, 90])}`}><Words of={text} /></span>{state === "right" && <span class="spoken">({t.rightAnswer})</span>}{children}</>;
+  const look = `tile ${TILES[n]!.name} ${state ?? ""} ${own ? "own" : ""}`;
   const order = { "--n": n };
   return onPick
-    ? <button type="button" class={look} style={order} aria-pressed={pressed} onClick={onPick}>{inside}</button>
+    ? <button type="button" class={look} style={order} disabled={idle} aria-pressed={pressed} onClick={onPick}>{inside}</button>
     : <div class={look} style={order}>{inside}</div>;
 }
+
+/** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
+export const Medal = ({ place }: { place: number | string }) => <span class={`medal ${place === 1 || place === 2 || place === 3 ? `m${place}` : "plain"}`}>{place || "–"}</span>;
 
 export function QR({ text, label }: { text: string; label: string }) {
   const { d, size } = useMemo(() => {
@@ -151,7 +129,7 @@ export function QR({ text, label }: { text: string; label: string }) {
   return (
     <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shape-rendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
-      <path d={d} fill="#0a1033" />
+      <path d={d} fill="#121735" />
     </svg>
   );
 }
@@ -162,6 +140,9 @@ export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    // The page behind keeps the place of its scrollbar, where it has one.
+    const root = document.documentElement;
+    root.style.setProperty("--gutter", innerWidth > root.clientWidth ? "stable" : "auto");
     box.current?.showModal();
     return hold(() => box.current?.close());
   }, []);
@@ -186,18 +167,6 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
         <button type="button" class="btn ruby" onClick={() => (onClose(), onYes())}>{yes}</button>
       </div>
     </Dialog>
-  );
-}
-
-/** The time a player still has to answer the open question. */
-export function TimeLeft({ view, children }: { view: View; children?: ComponentChildren }) {
-  const left = useLeft(view.closesAt, 100);
-  return (
-    <div class={`time ${left < 5000 ? "hurry" : ""}`}>
-      <div class="time-bar" style={{ "--part": left / (view.closesAt - view.opensAt) }} />
-      <strong role="timer">{Math.ceil(left / 1000)}</strong>
-      {children}
-    </div>
   );
 }
 
@@ -269,4 +238,10 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
     return () => cancelAnimationFrame(frame);
   }, [to, from]);
   return now;
+}
+
+/** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
+export function TimeLeft({ view }: { view: View }) {
+  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
+  return <div class="time goes" role="timer" style={{ "--part": Math.max(0, left - 1) / all }}><i><b>{left}</b></i></div>;
 }

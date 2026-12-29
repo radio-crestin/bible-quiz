@@ -17,7 +17,7 @@ async function database(whole = true) {
   const db = new Database(":memory:");
   db.run("PRAGMA foreign_keys = ON");
   db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
+  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", "0013_plays", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
   const prepare = (sql: string) => {
     const bound = (...values: any[]) => ({
       first: async () => db.query(sql).get(...values),
@@ -175,6 +175,11 @@ describe("the reports of a quiz", () => {
     expect(questions(after[1]!.quiz)[1]).toMatchObject({ id: was.id, options: fixed(was, "Noe").options, seconds: 60, points: 2000 });
     expect(questions(after[0]!.quiz)[1]).toEqual(questions(one.quiz)[1]!);
     expect(after.map((q) => q.version)).toEqual([2, 2]);
+    const why = { ...fixed(was, "Noe"), explanation: t("Dumnezeu i-a spus") }; // the explanation is corrected in the same way, or taken out
+    for (const now of [why, { ...why, explanation: t("") }]) {
+      expect(await ana.reports.correct(one.id, first((await ana.quizzes.get(one.id)).quiz), now)).toEqual({ quizzes: 2 });
+      for (const q of [one, two]) expect(questions((await ana.quizzes.get(q.id)).quiz).find((s) => s.id === was.id)!.explanation).toEqual(now === why ? why.explanation : undefined);
+    }
     expect((await dan.quizzes.get(his.id)).quiz).toEqual(his.quiz);
     expect([await ana.reports.count(), await dan.reports.count()]).toEqual([0, 1]);
   });
@@ -185,7 +190,7 @@ describe("the reports of a quiz", () => {
     const was = first(ready);
     const copy = await ana.quizzes.create(ready);
     const own = await dan.quizzes.create(quiz({ ...was, options: [...was.options.slice(0, -1), { text: t("al meu"), correct: false }] }));
-    const others = [{ reference: t("Versetul meu") }, { options: was.options.toReversed() }, { text: t("Altfel") }];
+    const others = [{ reference: t("Versetul meu") }, { explanation: t("Pe scurt") }, { options: was.options.toReversed() }, { text: t("Altfel") }];
     const changed = await Promise.all(others.map((part) => dan.quizzes.create(quiz({ ...was, ...part }))));
     await keepReport(d1, "exodus", was, "x");
     await keepReport(d1, copy.id, was, "y");

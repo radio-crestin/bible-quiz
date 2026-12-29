@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { icons } from "./art";
-import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View } from "../shared/protocol";
+import { heldUntil } from "./pace";
+import { useStore } from "./store";
+import { lang } from "./words";
+import { CLOSED, type Names, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
@@ -54,7 +57,7 @@ export function useLive(code: string, role: Role): Live {
 
     const open = () => {
       clearTimeout(again);
-      const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/games/${code}/ws`);
+      const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}${ownWay(`/api/games/${code}/ws`)}`);
       socket.current = ws;
       const tell = (m: ToServer) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
       ws.onopen = () => {
@@ -62,7 +65,7 @@ export function useLive(code: string, role: Role): Live {
         best = Infinity;
         const pass = passOf(code, as);
         // Among friends the one who opened the game plays too: their phone has both passes.
-        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined });
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value });
         for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
         beat = setInterval(() => {
           if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
@@ -139,6 +142,14 @@ export function useLive(code: string, role: Role): Live {
     };
   }, [code, role, round]);
 
+  // A question is open for as long as its words take in the languages on the screens.
+  const shown = useStore(lang), told = useRef(shown);
+  useEffect(() => {
+    if (told.current === shown) return;
+    told.current = shown;
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ t: "lang", lang: shown } satisfies ToServer));
+  }, [shown]);
+
   return {
     view, link, refused, names,
     say: (m) => {
@@ -151,6 +162,9 @@ export function useLive(code: string, role: Role): Live {
     },
   };
 }
+
+/** Where there is a big screen, the right answer waits a breath after the last answer, there and on every phone alike. */
+export const useHeld = (view: Pick<View, "phase" | "since" | "screens">) => useLeft(heldUntil(view), 50) > 0;
 
 /** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
 export function useLeft(until: number, every = 100): number {

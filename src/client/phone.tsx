@@ -1,0 +1,250 @@
+import type { ComponentChildren } from "preact";
+import type { RefObject } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { USUAL_POINTS } from "../shared/limits";
+import type { View } from "../shared/protocol";
+import { BOARD_AFTER_MS } from "../shared/score";
+import { type Text, pick as inLang } from "../shared/text";
+import { type Shell, sky } from "./fireworks";
+import { isNext } from "./keys";
+import { type Live, serverNow, useHeld, useLeft } from "./live";
+import { isShown } from "./pace";
+import { Icon, Medal, Tile, Words, useCount } from "./ui";
+import { behind, lang, num, place, t, unit, worth } from "./words";
+import { fill } from "./words-look";
+
+type Me = NonNullable<View["me"]>;
+
+/** Whether this question's answer may be told on this phone now: with a big screen only after it took its breath. */
+export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal" || view.phase === "board") && Boolean(view.me?.result);
+
+const HURRY_MS = 700; // two presses closer than this are one
+const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
+
+/** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. */
+export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
+  const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
+  const before = me.score - (closed && me.result ? me.result.points : 0);
+  const score = useCount(closed && !told ? before : me.score, before, 750, view.way === "alone" ? PAID_MS : 250);
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
+}
+
+/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
+export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
+  const [pressed, setPressed] = useState(0); // the moment it was pressed for
+  const came = useRef([0, 0]); // for which moment it is there, and since when
+  const { movesAt = 0, since } = view, left = useLeft(movesAt, 100);
+  if (came.current[0] !== since) came.current = [since, Date.now()];
+  const on = () => {
+    if (pressed === since || Date.now() - came.current[1]! < HURRY_MS) return;
+    setPressed(since);
+    say({ t: "next", phase: view.phase, index: view.index });
+  };
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => isNext(e) && !document.querySelector("dialog[open]") && (e.preventDefault(), on());
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  });
+  return <button type="button" class="btn go" style={{ "--part": movesAt ? 1 - left / Math.max(1, movesAt - since) : 0 }} onClick={on}><span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
+}
+
+/** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
+export function Pause({ view, say, words }: { view: View; say: Live["say"]; words?: boolean }) {
+  const { held = false } = view;
+  return <button type="button" class={`btn hold-on ${words ? "wordy" : ""}`} aria-label={held ? t.readOn : t.pause} title={held ? t.readOn : t.pause} onClick={() => say({ t: "auto", on: held })}><Icon name={held ? "play" : "pause"} />{words && <span>{held ? t.readOn : t.pause}</span>}</button>;
+}
+
+/** On an upright screen the answers stand in rows where there are three, or where one of them is long or has a long word; else two by two. On a wide one they are side by side. */
+const inRows = (options: Text[]) => options.length === 3 || options.some((o) => { const said = inLang(o, lang.value); return said.length > 26 || said.split(/\s+/).some((word) => word.length > 12); });
+
+/** The scene's places have the heights that the screen gives them, whatever stands there, so nothing moves. The question, its answers and the verdict each take the largest letters that fit. */
+function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
+  useLayoutEffect(() => {
+    const box = scene.current!;
+    const inside = (e: Element) => { const { paddingTop, paddingBottom } = getComputedStyle(e); return e.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom); };
+    /** From the usual size down to half of it, the first that fits. */
+    const size = (set: (part: number) => void, fits: () => boolean) => { let part = 1; for (set(part); part > 0.5 && !fits(); set((part -= 0.03))); return part; };
+    const words = (text: HTMLElement, place: HTMLElement) => {
+      const usual = parseFloat(getComputedStyle(place).fontSize), room = inside(place), whole = () => text.scrollWidth <= text.clientWidth;
+      text.style.overflowWrap = "";
+      const large = size((part) => (text.style.fontSize = `${usual * part}px`), () => text.offsetHeight <= room && whole()) * usual;
+      if (!whole()) text.style.overflowWrap = "anywhere"; // a word longer than its place is the only one that is cut
+      return large;
+    };
+    /** Long ones share the height: the same letters for all, the largest with which they fit together, and each row as high as its own lines ask for. */
+    const rows = (place: HTMLElement, tiles: HTMLElement[]) => {
+      const texts = tiles.map((tile) => tile.querySelector<HTMLElement>(".tile-text")!), usual = parseFloat(getComputedStyle(tiles[0]!).fontSize);
+      const across = tiles.filter((tile) => tile.offsetTop === tiles[0]!.offsetTop).length, down = Math.ceil(tiles.length / across);
+      const around = tiles[0]!.clientHeight - inside(tiles[0]!), room = place.clientHeight - (down - 1) * parseFloat(getComputedStyle(place).rowGap);
+      const heights = () => Array.from({ length: down }, (_, n) => around + Math.max(...texts.slice(n * across, (n + 1) * across).map((text) => text.offsetHeight)));
+      const spare = () => heights().reduce((left, height) => left - height, room), whole = () => texts.every((text) => text.scrollWidth <= text.clientWidth);
+      for (const text of texts) text.style.overflowWrap = "";
+      size((part) => texts.forEach((text) => (text.style.fontSize = `${usual * part}px`)), () => spare() >= 0 && whole());
+      if (!whole()) for (const text of texts) text.style.overflowWrap = "anywhere";
+      const more = spare() / down;
+      place.style.gridTemplateRows = heights().map((height) => `${height + more}px`).join(" ");
+    };
+    const fit = () => {
+      const place = box.querySelector<HTMLElement>(".tiles"), tiles = [...box.querySelectorAll<HTMLElement>(".tile")];
+      if (place) place.style.gridTemplateRows = "";
+      if (tiles.length && place!.matches(".stacked")) rows(place!, tiles);
+      else {
+        const answers = tiles.map((tile) => { const text = tile.querySelector<HTMLElement>(".tile-text")!; return { text, large: words(text, tile) }; });
+        const least = Math.min(...answers.map(({ large }) => large));
+        for (const { text, large } of answers) text.style.fontSize = `${Math.min(large, least * 1.4)}px`; // a short one is not much larger than the longest beside it
+      }
+      const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
+      if (line) words(line, note!);
+      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
+      if (sheet) words(sheet.querySelector("h1")!, sheet);
+      const why = box.querySelector<HTMLElement>(".why-sheet");
+      if (why) {
+        why.style.fontSize = "";
+        const usual = parseFloat(getComputedStyle(why).fontSize); // never under 16 px: a longer one is read by scrolling
+        size((part) => (why.style.fontSize = `${Math.max(16, usual * part)}px`), () => why.scrollHeight <= why.clientHeight);
+      }
+      if (says) size((part) => says.style.setProperty("--fit", `${part}`), () => { const all = [...says.children] as HTMLElement[]; return Math.max(...all.map((e) => e.offsetTop + e.offsetHeight)) - Math.min(...all.map((e) => e.offsetTop)) <= says.clientHeight; });
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    const turned = new ResizeObserver(fit);
+    turned.observe(box);
+    return () => turned.disconnect();
+  }, again);
+}
+
+/**
+ * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
+ * Alone the question stays: the right answer is marked, then the points come, then the next question.
+ * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
+ * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name.
+ */
+export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren }) {
+  const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
+  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow()), goes = open && phase === "open";
+  const told = useTold(view), result = me.result;
+  const all = view.closesAt - view.opensAt;
+  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
+  const next = useLeft(told && timed ? view.movesAt! : 0, 200);
+
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [said, setSaid] = useState<number[] | null>(null);
+  // Sent, but the line fell before the server had it: the player may answer again.
+  useEffect(() => void (!live && setSaid(null)), [live]);
+  const mine = me.choice ?? said;
+  const give = (choice: number[]) => {
+    if (!live || mine || !choice.length) return;
+    setSaid(choice);
+    onAnswer(choice);
+  };
+  const pick = (n: number) => (!slide.many ? give([n]) : !mine && setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]));
+  const letters = (text?: Text | null) => (text ? inLang(text, lang.value).length : 0);
+  const ask = slide.explains ? 0.52 : Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
+  const right = (n: number) => Boolean(slide.correct?.includes(n));
+
+  const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
+  const before = useRef(told);
+  const [from, setFrom] = useState<[number, number]>([50, 70]); // where the colour of the verdict spreads from
+  useEffect(() => {
+    if (!told || before.current) return; // opened again later: it is all there already
+    const lit = [...tiles.current!.querySelectorAll(".right")], over = sky(canvas.current!);
+    if (!lit[0]) return;
+    const box = lit[0].getBoundingClientRect();
+    setFrom([((box.x + box.width / 2) / innerWidth) * 100, ((box.y + box.height / 2) / innerHeight) * 100]);
+    if (result!.right) lit.forEach((tile) => over.burst(tile, 2.1));
+    return over.stop;
+  }, [told]);
+  const [seen, setSeen] = useState(false); // the answer: then what comes `after`
+  const itsTime = phase === "board" || (timed && next <= BOARD_AFTER_MS); // with the big screen's leaderboard at once
+  useEffect(() => {
+    if (!told || !after) setSeen(false);
+    else if (itsTime) setSeen(true); // and it stays, also while somebody holds the game
+  }, [told, itsTime, Boolean(after)]);
+  const [paid, setPaid] = useState(told);
+  useEffect(() => {
+    if (!told) return setPaid(false);
+    const timer = setTimeout(() => setPaid(true), PAID_MS);
+    return () => clearTimeout(timer);
+  }, [told]);
+  const pays = told && result!.right && result!.points > 0;
+  const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
+  const verdict = told && (result!.right ? t.right : result!.answered ? t.wrong : t.late);
+
+  const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
+  const time = goes ? Math.max(0, seconds - 1) / (all / 1000) : told ? 1 - next / Math.max(1, view.movesAt! - view.since) : phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since);
+  const verse = slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />;
+  const note = told ? verse
+    : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
+    : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
+  const why = told && !seen && slide.explanation && (
+    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<p><Words of={slide.explanation} /></p></div>
+  );
+  const scene = useRef<HTMLElement>(null);
+  useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);
+  const send = slide.many && (goes && !mine ? <button type="button" class="btn go" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : null);
+  return (
+    <>
+    <main ref={scene} class={`turn ${told ? "told" : ""}`} style={{ "--ask": ask }}>
+      <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
+      <div class={`turn-top ${why ? "explained" : ""}`}>
+        {why && goOn ? why : told && !goOn ? (<>
+          <div key="says" class="says" role="status">
+            <h1 class="pop">{verdict}</h1>
+            {pays && <p class="gained pop">+{num(gained)}</p>}
+            {standing ?? (!seen && slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+          </div>
+          {why}
+        </>) : (
+          <div key="sheet" class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
+        )}
+      </div>
+      <div class="turn-mid" role={goOn ? "status" : undefined}>
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
+          <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
+        </div>}
+      </div>
+      {seen ? <div class="turn-after">{after}</div> : (
+        <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
+          {open && slide.options!.map((o, n) => (
+            <Tile key={n} n={n} text={o} state={state(n)} idle={!goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => pick(n)}>
+              {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
+              {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop"><Icon name="close" /><span class="spoken">{t.notRight}</span></span>}
+            </Tile>
+          ))}
+        </div>
+      )}
+      <div class="turn-note"><p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p></div>
+      <canvas ref={canvas} class="sky over" />
+    </main>
+    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)}>{team}</Mine>
+    </>
+  );
+}
+
+const SHOW: [at: number, x: number, y: number, look: Shell][] = [
+  [0, 30, 20, { size: 1.5 }], [420, 74, 15, { kind: "ring", color: "#5aa2ff", size: 1.4 }], [1000, 50, 13, { kind: "willow", color: "#ffd45a", size: 1.8 }],
+  [1900, 24, 14, { color: "#ff6b7d", late: "#ffe3a0", size: 1.4 }], [2300, 78, 20, { color: "#8fb2fe", size: 1.4 }], [3300, 50, 18, { kind: "ring", color: "#5fd08a", size: 1.5 }],
+];
+
+/** The end, on a phone: the place as a medal, the points, and fireworks for whoever won. `won`: what their team is told instead. `alone`: there was nobody to compare with. */
+export function Finish({ view, me, won, alone, children }: { view: View; me: Me; won?: string | null; alone?: boolean; children?: ComponentChildren }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const first = Boolean(won) || (!view.teams && !alone && me.rank === 1 && me.score > 0);
+  useEffect(() => {
+    if (!first) return;
+    const night = sky(canvas.current!);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) night.still(SHOW.slice(0, 3).map(([, x, y, look]) => [x, y, look]));
+    const timers = SHOW.map(([at, x, y, look]) => setTimeout(() => night.shell(x, y, look), at));
+    return () => (timers.forEach(clearTimeout), night.stop());
+  }, []);
+  const points = useCount(me.score, 0, 700, 350);
+  return (
+    <main class="finish">
+      <canvas ref={canvas} class="sky" />
+      {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
+      <h1 class="pop">{won ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+      <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>
+      {children}
+    </main>
+  );
+}

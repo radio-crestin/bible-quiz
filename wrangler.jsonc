@@ -19,6 +19,8 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "Vault"] }, { "tag": "v2", "new_sqlite_classes": ["Online"] }],
   "ratelimits": [
+    // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
+    { "name": "REQUESTS", "namespace_id": "6603165", "simple": { "limit": 6000, "period": 60 } },
     { "name": "GAMES", "namespace_id": "6603161", "simple": { "limit": 20, "period": 60 } },
     { "name": "REPORTS", "namespace_id": "6603163", "simple": { "limit": 60, "period": 60 } },
     { "name": "NEW_ANSWERS", "namespace_id": "6603164", "simple": { "limit": 20, "period": 60 } },
@@ -31,6 +33,11 @@
     // Whoever puts the site online: the privacy page names them, and where to write to them.
     "CONTROLLER": "Radio Creștin",
     "CONTACT": "contact@radiocrestin.ro",
+    // Where the site's code is. The home page links to it only while everyone can open it: see src/worker/source.ts. Empty: never.
+    "SOURCE": "https://github.com/radio-crestin/bible-quiz",
+    // Where the emails come from: a domain that Telnyx has checked, and that mail services know. The first one from mail.versete-biblice.ro, a new domain that takes no emails itself, went to Spam. And where they are handed in: Telnyx, or a proxy that takes the same calls. They go out once the site has TELNYX_API_KEY, the key for that address: change the two together.
+    "MAIL_FROM": "concurs@mail.radiocrestin.ro",
+    "TELNYX_URL": "https://api.telnyx.com/v2",
     // The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty.
     "MOVED_FROM": "concurs.radiocrestin.ro",
     "MOVED_TO": "https://concurs.versete-biblice.ro",

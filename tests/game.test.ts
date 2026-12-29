@@ -171,8 +171,8 @@ describe("a question", () => {
   });
 });
 
-test("until a question closes, no view says which option is right, not even the host's", () => {
-  const game = start();
+test("until a question closes, no view says which option is right, nor why, not even the host's", () => {
+  const game = start([ask({ explanation: t("God told him to") }), ask()]);
   const check = () => {
     for (const role of ["player", "screen", "host"] as const) {
       const { slide } = game.view(role, 0, all, "Ana");
@@ -180,11 +180,13 @@ test("until a question closes, no view says which option is right, not even the 
       else expect(slide).not.toHaveProperty("correct");
       expect(slide).not.toHaveProperty("counts");
       expect(slide).not.toHaveProperty("reference");
+      expect(slide).not.toHaveProperty("explanation");
     }
     expect(game.view("host", 0, all).slide!.options).toHaveLength(3); // who may read them aloud
   };
   game.next("lobby", -1, 0);
   check();
+  expect([game, start()].map((g) => (g.state.index < 0 && g.next("lobby", -1, 0), g.view("player", 0, all, "Ana").slide!.explains))).toEqual([true, undefined]); // only that there will be one, for its place on the phone
   expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("options");
   game.tick(READY_MS);
   const at = game.state.opensAt;
@@ -197,6 +199,57 @@ test("until a question closes, no view says which option is right, not even the 
   expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
   expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
   expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
+  for (const role of ["player", "screen", "host"] as const) expect(game.view(role, at, all, "Ana").slide!.explanation).toEqual(t("God told him to"));
+});
+
+test("a game that moves by itself leaves time to read the explanation, by its number of words, in the longer language", () => {
+  const stays = (explanation?: Question["explanation"]) => {
+    const game = start([ask({ explanation }), ask()], undefined, true), at = opened(game);
+    game.close(at + 5000);
+    return game.due! - at - 5000;
+  };
+  const words = (n: number) => Array(n).fill("ark").join(" ");
+  const none = stays();
+  expect(stays({ ro: "", en: "" })).toBe(none);
+  let last = none;
+  for (const n of [1, 10, 40, 80]) {
+    const now = stays({ ro: "", en: words(n) });
+    expect(now).toBeGreaterThan(last);
+    expect(stays({ ro: words(n), en: words(1) })).toBe(now);
+    last = now;
+  }
+  expect((stays(t(words(40))) - none) / 40).toBeWithin(200, 501); // from 120 to 300 words a minute
+});
+
+test("a quiz from before explanations is taken as it is, and one that is too long is not", () => {
+  const quiz = (explanation?: unknown) => quizSchema.safeParse({ title: "Q", slides: [{ ...ask(), ...(explanation !== undefined && { explanation }) }] });
+  expect(quiz().data!.slides[0]).toEqual(ask());
+  expect(quiz("De ce").data!.slides[0]).toMatchObject({ explanation: { ro: "De ce", en: "" } });
+  for (const none of ["", " ", { ro: " ", en: "" }]) expect(JSON.stringify(quiz(none).data!.slides[0])).toBe(JSON.stringify(quiz().data!.slides[0])); // no words are no explanation
+  expect([quiz(t("x".repeat(400))).success, quiz(t("x".repeat(401))).success]).toEqual([true, false]);
+});
+
+describe("a question that says no time", () => {
+  const open = (langs?: ("ro" | "en")[]) => {
+    const game = start([ask({ seconds: undefined, text: { ro: "Cine a construit corabia mare de lemn, după porunca pe care i-a dat-o Dumnezeu?", en: "Who built the ark?" } })]);
+    game.langs = langs;
+    return [game, opened(game)] as const;
+  };
+  test("is open for as long as its words take, in the languages on the screens", () => {
+    for (const [langs, seconds] of [[["ro"], 17], [["en"], 13], [["en", "ro"], 17], [undefined, 17]] as const) {
+      const [game, at] = open(langs && [...langs]);
+      expect([langs, (game.state.closesAt - at) / 1000]).toEqual([langs, seconds]);
+      expect(game.due).toBe(at + seconds * 1000 + GRACE_MS);
+    }
+  });
+  test("gives its points for speed by that same time", () => {
+    for (const [lang, seconds] of [["ro", 17], ["en", 13]] as const) {
+      const [game, at] = open([lang]);
+      game.answer("Ana", 0, [0], at + (seconds * 1000) / 2);
+      game.close(at + seconds * 1000);
+      expect(game.players.get("Ana")!.score).toBe(750); // half of the time is gone: a quarter of the points
+    }
+  });
 });
 
 describe("the leaderboard", () => {
@@ -338,10 +391,10 @@ describe("a game that moves by itself", () => {
   };
 
   test("goes from Start to the podium, each step once and long enough to see", () => {
-    const game = start([ask(), info("x".repeat(200)), ask({ showText: false, seconds: 5 })], undefined, true);
+    const game = start([ask(), info("word ".repeat(35).trim()), ask({ showText: false, seconds: 5 })], undefined, true);
     expect(run(game, 0, 600_000)).toEqual([]); // the host presses Start
     game.next("lobby", -1, 0);
-    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 5.6", "reveal 2 after 5.8", "podium 2 after 7.0"]);
+    expect(run(game, 0, 600_000)).toEqual(["open 0 after 4.0", "reveal 0 after 20.8", "board 0 after 7.0", "info 1 after 6.0", "ready 2 after 18.4", "open 2 after 6.2", "reveal 2 after 5.8", "podium 2 after 7.0"]);
   });
 
   test("tells everyone when it goes on; going on sooner takes that step alone", () => {
@@ -357,7 +410,7 @@ describe("a game that moves by itself", () => {
     expect(game.state.phase).toBe("board");
   });
 
-  test("a pause holds it where it is, and going on gives that step its whole time again", () => {
+  test("a pause holds it where it is, to read, and one press goes on at once; a pause from an earlier step gives this one its whole time", () => {
     const game = start(undefined, undefined, true);
     const at = opened(game);
     game.close(at + 1000);
@@ -365,7 +418,16 @@ describe("a game that moves by itself", () => {
     expect(game.view("host", at + 7000, all)).toMatchObject({ auto: false, movesAt: 0 });
     expect(run(game, at + 7000, at + 900_000)).toEqual([]);
     game.setAuto(true, at + 900_000);
-    expect(run(game, at + 900_000, at + 907_000)).toEqual(["board 0 after 7.0"]);
+    expect(game.due).toBe(at + 900_000);
+    expect(run(game, at + 900_000, at + 900_050)).toHaveLength(1);
+    expect(game.state.phase).toBe("board");
+    game.setAuto(false, at + 901_000);
+    game.next("board", 0, at + 902_000); // the host leads on, held all the while
+    game.next("ready", 1, at + 903_000);
+    game.close(at + 910_000);
+    expect(game.due).toBeNull();
+    game.setAuto(true, at + 911_000);
+    expect(game.due).toBe(at + 918_000);
     // Paused at the podium's door, the next game with these people moves again.
     game.setAuto(false, at + 908_000);
     game.finish(at + 909_000);
@@ -405,7 +467,7 @@ describe("a game that moves by itself", () => {
     game.next("reveal", 0, at + 900_000);
     expect(run(game, at + 900_000, at + 990_000)).toEqual([]);
     game.setAuto(true, at + 990_000);
-    expect(run(game, at + 990_000, at + 1_002_000)).toEqual(["info 1 after 6.0", "ready 2 after 4.5"]);
+    expect(run(game, at + 990_000, at + 1_002_000)).toEqual(["info 1 after 6.0", "ready 2 after 4.8"]);
   });
 
   test("a game saved before this setting keeps waiting for its host", () => {

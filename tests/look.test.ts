@@ -1,0 +1,115 @@
+import { expect, test } from "bun:test";
+
+const css = (file: string) => Bun.file(`src/client/styles/${file}.css`).text();
+const named = new Map([...(await css("base")).split("}")[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/g)].map(([, name, color]) => [name!, color!]));
+const rgb = (color: string) => { const hex = color.slice(1), full = hex.length < 6 ? [...hex].map((c) => c + c).join("") : hex; return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255); };
+const channels = (color: string) => rgb(color).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+const light = (color: string) => { const [r, g, b] = channels(color); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a: string, b: string) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y) as [number, number]; return (high + 0.05) / (low + 0.05); };
+const of = (name: string) => (name.startsWith("#") ? name : (named.get(name) ?? `no --${name}`));
+
+test("every kind of words can be read on what is behind it", () => {
+  const pairs: [words: string, on: string][] = [
+    ["#fff", "pink"], ["ink", "orange"], ["ink", "mint"], ["#fff", "purple"], ["#fff", "hurry"], // the answers, and the last seconds
+    ["#fff", "blue7"], ["#fff", "blue6"], ["pale", "blue7"], ["pale", "blue6"], ["#fff", "good"], ["#fff", "bad"], // the stage, and what it becomes
+    ["ink", "#fff"], ["soft", "#fff"], ["soft", "page"], ["soft", "mist"], ["blue6", "mist"], ["blue6", "page"], ["danger", "#fff"], ["danger", "page"], ["good", "#fff"], ["ink", "gold"], // the light pages
+  ];
+  for (const [words, on] of pairs) expect({ words, on, enough: contrast(of(words), of(on)) >= 4.5 }).toEqual({ words, on, enough: true });
+  expect(contrast(of("gold"), of("good"))).toBeGreaterThan(3); // only the points just won, which are very large
+  expect(contrast(of("field"), "#fff")).toBeGreaterThan(3); // the edge that says where to write
+});
+
+test("the four answers keep their colours in one order, and each knows its words' colour", async () => {
+  const names = [...(await Bun.file("src/client/art.tsx").text()).matchAll(/\{ name: "(\w+)", symbol:/g)].map(([, name]) => name);
+  expect(names).toEqual(["pink", "orange", "mint", "purple"]);
+  const game = await css("game");
+  for (const name of names) expect(game).toMatch(new RegExp(`\\.${name} \\{ --c: var\\(--${name}\\); --t: (#fff|var\\(--ink\\)); \\}`));
+});
+
+const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
+const seen = (hex: string, m = ALL) => {
+  const c = channels(hex), [r, g, b] = [0, 3, 6].map((row) => Math.min(1, Math.max(0, m[row]! * c[0]! + m[row + 1]! * c[1]! + m[row + 2]! * c[2]!))) as [number, number, number];
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), n = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * n - .0040720468 * s, 1.9779984951 * l - 2.428592205 * n + .4505937099 * s, .0259040371 * l + .7827717662 * n - .808675766 * s];
+};
+/** How strong a colour is, and its place on the colour circle, in degrees. */
+const strength = (color: string) => { const [, a, b] = seen(color); return 100 * Math.hypot(a!, b!); };
+const place = (color: string) => { const [, a, b] = seen(color); return (Math.atan2(b!, a!) * 180 / Math.PI + 360) % 360; };
+const turn = (a: string, b: string) => Math.abs(((place(a) - place(b) + 540) % 360) - 180);
+const far = (a: string, b: string, m = ALL) => { const x = seen(a, m), y = seen(b, m); return 100 * Math.hypot(...x.map((v, i) => v - y[i]!)); };
+
+test("one deep, strong colour for the stage, four answers as strong as each other all around the colour circle, and gold across from the stage", async () => {
+  const [stage] = /background: radial-gradient\([^#]*var\(--s1, (#[0-9a-f]{6})\)/.exec(await css("base"))!.slice(1);
+  expect(strength(stage!)).toBeGreaterThan(22); // a pale or greyish one is calm, and a game isn't
+  const answers = ["pink", "orange", "mint", "purple"].map(of), strengths = answers.map(strength);
+  expect(Math.min(...strengths)).toBeGreaterThan(14);
+  expect(Math.max(...strengths) / Math.min(...strengths)).toBeLessThan(1.8);
+  const around = answers.map(place).sort((a, b) => a - b), steps = around.map((at, i) => ((around[i + 1] ?? around[0]! + 360) - at));
+  expect(Math.min(...steps)).toBeGreaterThan(45);
+  expect(Math.max(...steps)).toBeLessThan(135);
+  expect(turn(of("gold"), stage!)).toBeGreaterThan(155);
+});
+
+test("the four answers are far apart, also for people who don't tell every colour from the others", () => {
+  // How a colour looks to them (Machado, Oliveira and Fernandes, 2009), then how far apart two of them are in OKLab. Red, blue, yellow and green, as in other quiz games, come as close as 5.
+  const eyes = {
+    all: ALL, "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
+    "no green": [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881], "no blue": [1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .3039],
+  };
+  const answers = ["pink", "orange", "mint", "purple"];
+  for (const [who, m] of Object.entries(eyes)) for (const a of answers) for (const b of answers) {
+    if (a >= b) continue;
+    expect({ who, a, b, enough: far(of(a), of(b), m) > 15 }).toEqual({ who, a, b, enough: true });
+  }
+});
+
+test("no team wears the colour of an answer, nor a lighter shade of it, and no two teams the same", async () => {
+  const teams = [...(await css("teams")).matchAll(/\.(team-\d) \{ --c: (#[0-9a-f]+); \}/g)].map(([, name, color]) => [name!, color!] as const);
+  expect(teams).toHaveLength(8);
+  for (const [name, color] of teams) {
+    for (const answer of ["pink", "orange", "mint", "purple"]) {
+      expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+      if (strength(color) > 4) expect({ name, answer, another: turn(color, of(answer)) > 30 }).toEqual({ name, answer, another: true }); // a light pink team beside a pink answer is still pink; white and grey are no one's shade
+    }
+    for (const [other, its] of teams) if (other > name) expect({ name, other, enough: far(color, its) > 10 }).toEqual({ name, other, enough: true });
+    expect({ name, read: contrast(of("ink"), color) >= 4.5 }).toEqual({ name, read: true });
+  }
+});
+
+test("the button that starts a game, or moves it on, stays in view while the page around it scrolls", async () => {
+  const all = (await Promise.all(["base", "game", "online", "teams"].map(css))).join("\n");
+  const rules = (name: string) => [...all.matchAll(new RegExp(`(?<=^|[\\s,}])\\.${name} \\{([^}]*)\\}`, "gm"))].map(([, rule]) => rule).join(";");
+  for (const button of ["press", "host-next"]) expect(rules(button)).toContain("position: sticky");
+  expect(rules("play")).not.toBe("");
+  // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
+  for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+});
+
+test("for less motion there are no transitions at all: with a very short one, letters that are made to fit are measured as they were before", async () => {
+  const [, calm] = /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{([^}]*)\}/.exec(await css("base")) ?? [];
+  expect(calm).toContain("transition: none !important");
+  expect(calm).not.toContain("transition-duration");
+});
+
+test("what changes once the answer is told is styled on the part of the page that says so", async () => {
+  const styled = [...new Set([...(await css("game")).matchAll(/\.([\w-]+)\.told\b/g)].map(([, name]) => name!))];
+  const pages = (await Promise.all(["phone", "pages/screen"].map((f) => Bun.file(`src/client/${f}.tsx`).text()))).join("\n");
+  expect(styled).toContain("ask-top"); // the big screen's question makes room for the bars and the explanation
+  for (const name of styled) expect(pages).toMatch(new RegExp(`class=\\{\`${name} \\$\\{told \\? "told"`));
+});
+
+test("the name beside the way back leaves the language button its whole place, at every width of a phone", async () => {
+  const base = await css("base"), REM = 18, BACK = 44, LANGUAGE = 76.1, NAME = 10.2; // as a browser measured them in Romanian: the name in its own letters' size, the rest in px
+  const narrow = Number(/@media \(max-width: (\d+)px\) \{ \.top \{/.exec(base)?.[1]);
+  const bar = (rule: RegExp) => { const found = rule.exec(base); return found ? found.slice(1).map(Number) : []; };
+  const [gap, side] = [...bar(/^\.top \{[^}]*\bgap: (\d+)px/m), ...bar(/--side: max\((\d+)px/)] as [number, number];
+  const [closer, nearer] = bar(/\) \{ \.top \{ gap: (\d+)px; padding-inline: (\d+)px; \}/) as [number, number];
+  const [full] = bar(/^\.logo \{[^}]*font-size: ([\d.]+)rem/m) as [number];
+  const sizes = [...base.matchAll(/^(@media \(max-width: \d+px\) .*)?\.back \+ \.top-logo \.logo \{ font-size: min\(1\.3rem, calc\(\(100vw - (\d+)px - ([\d.]+)rem\) \/ ([\d.]+)\)\)/gm)].map(([, media, px, rem, by]) => ({ narrow: Boolean(media), of: (w: number) => Math.min(full * REM, (w - Number(px) - Number(rem) * REM) / Number(by)) }));
+  for (let w = 320; w <= 440; w++) {
+    const small = w <= narrow, size = (sizes.find((s) => s.narrow === small)?.of ?? (() => full * REM))(w);
+    const free = w - 2 * (small ? nearer : side) - 2 * (small ? closer : gap) - BACK - LANGUAGE - NAME * size;
+    expect({ w, size: size > 14, free: free >= 0 }).toEqual({ w, size: true, free: true });
+  }
+});

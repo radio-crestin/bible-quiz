@@ -1,19 +1,18 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Names, type Ranked, type Result, type View, isRobot } from "../../shared/protocol";
+import { type Names, type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
-import { Avatar, Shape } from "../art";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keyFor, myResults } from "../mine";
+import { PLACES_MS } from "../pace";
+import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, LeaderboardEvery, Loading, NamePick, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
-import { TeamChoice, TeamDoor, TeamList, TeamPeople, TeamStanding, teamEnd } from "../teams";
-import { behind, counted, lang, num, place, streak, t } from "../words";
+import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
+import { counted, lang, num, place, t } from "../words";
 import { PickQuiz, WallButton } from "./host";
-
-const PODIUM_MS = 6500; // a big screen says first who won
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
 type Me = NonNullable<View["me"]>;
@@ -26,7 +25,7 @@ export function NextLobby({ quizId }: { quizId: string }) {
   useEffect(() => void go(), []);
   return (
     <main class="play-mid">
-      {failed ? <><p class="error" role="alert">{failed}</p><button type="button" class="btn sapphire big" onClick={go}>{t.again}</button></> : <><Loading /><p>{t.nextLobby}</p></>}
+      {failed ? <><p class="error" role="alert">{failed}</p><button type="button" class="btn big" onClick={go}>{t.again}</button></> : <><Loading /><p>{t.nextLobby}</p></>}
     </main>
   );
 }
@@ -74,11 +73,11 @@ function OnlineLobby({ view, me, say }: Props) {
       <Late code={view.code} />
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
-        : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
+        : <><p>{t.youAreIn}</p><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
       <Invite code={view.code} onSend={(sent) => say({ t: "invited", sent })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
-        : <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
+        : <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
       {here > 1 && <p class="fine">{robots ? t.robotsCame : t.readyHint}</p>}
       {here === 1 && <WaitingNow title={t.waitElsewhere} except={view.quizId} />}
     </main>
@@ -99,8 +98,8 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
           <h1>{t.invite}</h1>
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
         </>
-      ) : <><div class="bob big-avatar"><Avatar id={me.id} /></div><h1>{t.youAreIn}</h1><p class="soon">{t.leaderStarts}</p></>}
-      {!inviting && <Invite code={view.code} look={me.leads ? "btn small sapphire" : undefined} />}
+      ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
+      {!inviting && <Invite code={view.code} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
       {opened && <div class="opener"><WallButton view={view} say={say} /><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
@@ -113,7 +112,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
-      {me.leads && <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
+      {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
   );
 }
@@ -128,8 +127,8 @@ function People({ view, me }: { view: View; me: Me }) {
     <section class="who-is-here" aria-live="polite">
       <p><b>{counted(names.length - robots + unnamed + moreNames, "here")}{robots > 0 && ` + ${counted(robots, "robot")}`}</b></p>
       <ul>
-        <li class="me"><Avatar id={me.id} />{me.name}{me.ready && <Tick />}</li>
-        {others.map((p) => <li key={p.id}><Avatar id={p.id} />{p.name}{p.ready && <Tick />}</li>)}
+        <li class="me">{me.name}{me.ready && <Tick />}</li>
+        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{p.ready && <Tick />}</li>)}
         {moreNames > 0 && <li>+{num(moreNames)}</li>}
         {hidden > 0 && <li>+{counted(hidden, "unnamed")}</li>}
       </ul>
@@ -142,44 +141,12 @@ const unseen = (view: View, me: Me) => Math.max(0, (view.unnamed ?? 0) - (me.sho
 const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
 const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</span></>;
 
-/** Your own place, and how far the next one is: after each question, also when no leaderboard is shown. */
-const Standing = ({ me, result }: { me: Me; result: Result }) => (me.score > 0 || result.behind) && (
-  <p class="pill rank">{me.score > 0 && (me.rank === 1 ? t.leading : place(me.rank))}{result.behind && <small>{behind(result.behind.name, result.behind.gap)}</small>}</p>
-);
-
-/** The question closed: how it went, the leaderboard when it is time for it, and when the next one comes. In a game with a host or a big screen the leaderboard has a moment of its own. */
-export function Reveal({ view, me, say, report }: Props & { report: ComponentChildren }) {
-  const { slide } = view;
-  const result = me.result!;
-  const left = Math.ceil(useLeft(view.movesAt!, 200) / 1000);
-  const next = view.way === "alone" ? <GoOn view={view} say={say} />
-    : view.movesAt! > 0 && <p class="soon" role="timer">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} {left}</p>;
-  const standing = view.teams ? <TeamStanding view={view} me={me} /> : view.top ? <Board view={view} me={me} /> : slide?.points !== 0 && ranked(view, me) && <Standing me={me} result={result} />;
-  if (view.phase === "board") return <main class="play-mid reveal"><h1 class="pop">{t.boardNow}</h1>{view.teams ? standing : <Scores view={view} me={me} />}{next}{report}</main>;
-  return (
-    <main class="play-mid reveal">
-      <h1 class="pop">{result.right ? t.right : result.answered ? t.wrong : t.late}{result.right && result.points > 0 && <em>+{num(result.points)}</em>}</h1>
-      {result.streak > 1 && <p class="streak"><Shape name="flame" />{streak(result.streak)}</p>}
-      {!result.right && slide?.correct && (
-        <div class="card answer"><span>{slide.correct.length > 1 ? t.rightAnswers : t.rightAnswer}</span>{slide.correct.map((n) => <strong key={n}><Words of={slide.options![n]!} /></strong>)}</div>
-      )}
-      {slide?.reference && (slide.reference.ro || slide.reference.en) && <p class="verse"><Words of={slide.reference} /></p>}
-      {standing}
-      {next}
-      {report}
-    </main>
-  );
-}
-
 /** Alone, what there is to read stays until its reader goes on. */
-export const GoOn = ({ view, say }: Pick<Props, "view" | "say">) => (
-  <div class="press"><button type="button" class="btn emerald big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="next" />{view.index + 1 < view.total ? t.readOn : t.seeResult}</button></div>
-);
 
-/** The scores, and that whoever is not shown is not counted: a first place may not be the most points. */
-function Board({ view, me }: { view: View; me: Me }) {
+/** The scores, and that whoever is not shown is not counted: a first place may not be the most points. `always`: in the leaderboard's own moment, also with nobody to compare with. */
+export function Board({ view, me, always }: { view: View; me: Me; always?: boolean }) {
   const hidden = unseen(view, me);
-  return <>{ranked(view, me) && <Scores view={view} me={me} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
+  return <>{(always || ranked(view, me)) && <Scores view={view} me={me} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
 }
 
 /** The best five, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. */
@@ -196,28 +163,23 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens ? view.since + PODIUM_MS : 0, 250) > 0;
+  const waiting = useLeft(view.screens ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  if (waiting) return <main class="play-mid"><div class="big-icon bob"><Icon name="cup" /></div><h1>{t.whoWon}</h1></main>;
+  if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
   return (
-    <main class="play-mid">
-      {!view.teams && ranked(view, me) && me.result && <div class={`medal pop m${me.rank}`}><span>{t.finalPlace}</span><strong>{me.rank}</strong></div>}
-      <h1>{teamEnd(view, me) ?? t.wellPlayed}</h1>
-      {view.teams && <><TeamList view={view} me={me} /><p>{t.yourPoints}</p></>}
-      <p class="gained">{counted(me.score, "point")}</p>
-      <p>{counted(me.hits, "rightAnswer")}</p>
+    <Finish view={view} me={me} won={teamEnd(view, me)} alone={!ranked(view, me)}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}
-      {!view.teams && <Board view={view} me={me} />}
+      {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
           {me.shown && <OnTheBoard quizId={view.quizId!} />}
           {failed && <p class="error" role="alert">{failed}</p>}
-          <button type="button" class="btn emerald big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
+          <button type="button" class="btn big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
           <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>
         </>
       ) : me.leads ? (
         <>
-          <button type="button" class="btn emerald big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+          <button type="button" class="btn big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
           {passOf(view.code, "host") && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
@@ -225,7 +187,7 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}
-    </main>
+    </Finish>
   );
 }
 

@@ -1,10 +1,11 @@
+import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
-import type { QuizCard, QuizFull, Shelf, Subject } from "../worker/quizzes";
+import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
-import type { Report } from "../shared/protocol";
+import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropPass, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
-import { store } from "./store";
+import { store, useStore } from "./store";
 import { notRight, t } from "./words";
 
 export type { QuizCard, QuizFull, Subject, Viewer };
@@ -16,7 +17,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, "mail-often": t.mailOften, "mail-full": t.mailFull,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -28,7 +29,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   let response: Response;
   try {
-    response = await fetch(url, init);
+    response = await fetch(ownWay(url), init);
   } catch {
     throw new Failed("offline");
   }
@@ -39,13 +40,25 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
+/** Where the site's code can be read, once everyone can. */
+export const source = store<string | null>(null);
+export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});
 
 /** Who is signed in: undefined until the server says. */
 export type Me = Viewer & { reports: number }; // reports: the questions reported to them
 export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
+/** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
+export function useWho() {
+  useEffect(() => {
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, []);
+  return useStore(me);
+}
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
@@ -56,8 +69,9 @@ export function signedOut() {
 
 export const quizzes = {
   mine: () => call<QuizCard[]>("GET", "/api/quizzes?mine"),
-  list: (of: Shelf) => call<QuizCard[]>("GET", `/api/quizzes?${asked(of)}`),
-  search: (typed: string, theme?: string) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ search: typed, theme })}`),
+  /** A whole list in its order, and the first of it; then the next ones, by their ids. */
+  order: (of: { sort: Sort; search?: string; theme?: string; about?: string; count: number }) => call<Order>("GET", `/api/order?${asked(of)}`),
+  some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),

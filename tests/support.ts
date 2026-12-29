@@ -1,9 +1,21 @@
+import type { Taken } from "../scripts/mailbox";
 import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
 /** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
+
+/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
+export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
+export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
+/** Until so many emails came: they go out after the answer. */
+export async function came(part: string, count: number) {
+  for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(50)) if ((await mailsTo(part)).length >= count) break;
+  return mailsTo(part);
+}
+/** What a link in an email opens the page with. */
+export const keyIn = (mail: Taken) => mail.text_body.match(/\/new-password#([\w-]+)/)![1]!;
 
 /** Someone at a browser: their cookies, and the site's own origin on every request. */
 export class Person {
@@ -47,6 +59,9 @@ export const sql = async (statement: string): Promise<any[]> => {
   return rows.map((row) => Object.fromEntries(row.map((value, i) => [columns[i], value])));
 };
 
+/** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. */
+type Asked = { way?: string; from?: Record<string, string> };
+
 /** One socket in a game. `heard` keeps every message exactly as it came. */
 export class Seat {
   readonly heard: string[] = [];
@@ -71,8 +86,8 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE): Promise<Seat> {
-    const ws = new WebSocket(`${site.replace("http", "ws")}/api/games/${code}/ws`);
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/api/", from }: Asked = {}): Promise<Seat> {
+    const ws = new WebSocket(`${site.replace("http", "ws")}${way}games/${code}/ws`, { headers: from ?? {} } as unknown as string[]); // Bun takes headers here, which the browser's types do not know
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });
@@ -80,8 +95,8 @@ export class Seat {
   }
 
   /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
-  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player", host });
+  static async player(code: string, { lang = "ro", kind = "woman", key, host, ...asked }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } & Asked = {}): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host }, SITE, asked);
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
     seat.say({ t: "join", name: seat.offered[0]![kind], key });

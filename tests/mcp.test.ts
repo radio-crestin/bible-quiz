@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
-import { OLD_SITE, Person, SITE } from "./support";
+import { came, keyIn, OLD_SITE, Person, SITE } from "./support";
+
+setDefaultTimeout(60_000); // one of these is 33 requests in turn, three slow password hashes and an email sent a second later: about 4 of the usual 5 seconds even when all is well
 
 const ASSISTANTS = [
   { name: "Claude", redirect: "http://127.0.0.1:9999/callback", site: SITE, where: "here", saysWhere: true },
@@ -77,7 +79,7 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(tools.map((x: any) => x.name)).toContain("create_quiz");
   // What the directories ask of each tool: a title, and in so many words whether it changes or destroys anything.
   for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get|search)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
-  const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
+  const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, explanation: { ro: "Dumnezeu l-a făcut din țărână.", en: "God made him from dust." }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
   const made = await call(token, "create_quiz", { quiz });
   expect(made).toMatchObject({ error: false, value: { version: 1, problems: [], public: false } });
   expect(made.value.url).toBe(`${SITE}/panel/${made.value.id}`); // a link that someone keeps is always the new address
@@ -103,7 +105,9 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(saved.map((s: any) => s.source?.name)).toEqual([...found.value.questions.map((q: any) => q.source), undefined]);
   expect((await ana.send("POST", "/api/games", { quizId: mixed.value.id })).status).toBe(201);
   // Nothing about the person comes with their quizzes.
-  const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), await call(token, "get_quiz", { id })]);
+  const read = await call(token, "get_quiz", { id });
+  expect(read.value.quiz.slides[0].explanation).toEqual(quiz.slides[0]!.explanation); // made, changed and read again
+  const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), read]);
   expect(all).toContain("From Claude");
   expect(all).not.toMatch(/@example\.com|owner|email/i);
 }, 30_000);
@@ -112,4 +116,21 @@ test("many people's assistants renew their keys from one address, as ChatGPT's d
   const from = { "cf-connecting-ip": new Person().address };
   const answers = await Promise.all(Array.from({ length: 40 }, () => form(`${SITE}/api/auth/oauth2/token`, { client_id: "nobody", grant_type: "refresh_token", refresh_token: "none" }, from)));
   expect(new Set(answers.map((a) => a.error))).toEqual(new Set(["invalid_client"])); // each is looked at, not "too many requests"
+});
+
+test.each(ASSISTANTS)("after a forgotten password, $name connected $where gets in no more, until the person connects it again", async (assistant) => {
+  const email = `mcp-uitat-${crypto.randomUUID()}@example.com`;
+  const person = await Person.signedUp("uitat", email, assistant.site);
+  const token = await connect(person, assistant);
+  expect((await new Person().send("POST", "/api/forgot", { email, lang: "ro" })).status).toBe(204);
+  const [mail] = await came(email, 1);
+  expect((await new Person().send("POST", "/api/auth/reset-password", { token: keyIn(mail!), newPassword: "alta-parola-buna" })).status).toBe(200);
+
+  const refused = await rpc(assistant.site, token, "tools/list", {}); // its key alone would be good for an hour
+  expect(refused.status).toBe(401);
+  expect(refused.challenge).toContain("/.well-known/oauth-protected-resource/mcp");
+  const back = new Person(assistant.site);
+  expect((await back.send("POST", "/api/auth/sign-in/email", { email, password: "alta-parola-buna" })).status).toBe(200);
+  await connect(back, assistant); // which tries its new keys
+  expect((await rpc(assistant.site, token, "tools/list", {})).status).toBe(401); // the old one stays shut
 });

@@ -1,6 +1,7 @@
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
+import type { QuizCard } from "../worker/quizzes";
 
 export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
@@ -9,6 +10,12 @@ export type Role = "host" | "screen" | "player";
  * The phones show everything in each. A big screen is an extra, for the first two.
  */
 export type Way = "hall" | "friends" | "online" | "alone";
+
+/** How the public quizzes are put in order: mixed anew each time (or, for a search, the closest first), the most played first, or the hardest. */
+export const SORTS = ["mixed", "played", "hardest"] as const;
+export type Sort = (typeof SORTS)[number];
+/** A whole list in its order, and its first quizzes. `told`: what it is sorted by, for those that have it: how many games, or how many answers in a hundred were right. `early`: how many are left out until they are played more. */
+export interface Order { ids: string[]; some: QuizCard[]; told: Record<string, number>; early?: number }
 
 /** How a robot's id begins, wherever players are listed: see src/worker/robots.ts. */
 export const ROBOT = "robot-";
@@ -27,7 +34,8 @@ export interface SlideView {
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
-  seconds?: number;
+  explanation?: Text; // why, where the quiz's maker wrote it
+  explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud
@@ -63,6 +71,7 @@ export interface View {
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
+  held?: boolean; // among friends and alone: somebody paused it, to read
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
@@ -98,7 +107,8 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
@@ -108,7 +118,7 @@ export type ToServer =
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
@@ -124,8 +134,8 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud (0 to 100), and whether all its sound is off. */
-export interface Tune { choice: string; loud: number; off: boolean }
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
+export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
 
 /** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
 export interface Names { man: string; woman: string }
@@ -142,3 +152,10 @@ export type ToClient =
 
 /** Why the server closes a socket for good: the client does not connect again. */
 export const CLOSED = { gone: 4004, removed: 4003, elsewhere: 4001 } as const;
+
+/**
+ * The way the site's own pages ask for what is at /api/…. Cloudflare blocks an address that asks its zone for /api/ more than 30 times
+ * in 10 seconds, and a whole hall has one address: there, the seventh phone could not join. The site has limits of its own.
+ */
+export const OWN_WAY = "/-/";
+export const ownWay = (path: string) => path.replace(/^\/api\//, OWN_WAY);

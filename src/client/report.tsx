@@ -64,23 +64,21 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   const close = () => (setAbout(null), setListing(false));
   const done = (q: Reportable) => sent.includes(q.id) || q.sent;
   const unsent = drafts.findLast((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id)?.q;
-  const resume = unsent && <button type="button" class="btn small ghost" onClick={() => setAbout(unsent)}><Icon name="pencil" />{t.reportResume}</button>;
+  const resume = unsent && <button type="button" class="low-link" onClick={() => setAbout(unsent)}><Icon name="pencil" />{t.reportResume}</button>;
   // What was written in the game before this one, and not sent, is still there too.
   const all = list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
+    /** Whether somebody is writing now. */
+    open: about !== null && !late,
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
-    /** Beside the time, while the player still has to answer: small, and away from the answers. */
-    flag: now && (done(now)
-      ? <span class="round flag" role="img" aria-label={t.reportedAlready} title={t.reportedAlready}><Icon name="check" /></span>
-      : <button type="button" class="round flag" aria-label={t.report} title={t.report} onClick={() => setAbout(now)}><Icon name="flag" /></button>),
-    /** Once they answered, and under the right answer. */
+    /** While a question is on the screen: small, under everything else, and always in the same place. */
     button: <>{now && (done(now)
       ? <p class="reported" role="status"><Icon name="check" />{t.reportThanks}</p>
-      : <button type="button" class="btn small ghost" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
+      : <button type="button" class="low-link" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
     /** After the game. */
     buttonAfter: (
-      <button type="button" class="btn small ghost" onClick={() => (setListing(true), void load())}><Icon name="flag" />{t.reportAfter}</button>
+      <button type="button" class="btn small quiet" onClick={() => (setListing(true), void load())}><Icon name="flag" />{t.reportAfter}</button>
     ),
     window: (
       <>
@@ -124,11 +122,11 @@ function ReportForm({ code, pass, about, clock, sent, words, onWords, onSent, on
   if (sent)
     return (
       <div class="report-done" role="status">
-        <div class="verdict"><Icon name="check" /></div>
+        <div class="sent-well"><Icon name="check" /></div>
         <h2>{t.reportThanks}</h2>
         <p>{t.reportNext}</p>
         {clock}
-        <button type="button" class="btn sapphire" onClick={onBack ?? onClose} autoFocus>{onBack ? t.back : t.close}</button>
+        <button type="button" class="btn" onClick={onBack ?? onClose} autoFocus>{onBack ? t.back : t.close}</button>
       </div>
     );
   const send = async () => {
@@ -159,7 +157,7 @@ function ReportForm({ code, pass, about, clock, sent, words, onWords, onSent, on
       <p id="report-error" class="error" role="alert">{failed}</p>
       <div class="row end">
         {onBack && <button type="button" class="btn quiet" onClick={onBack}>{t.back}</button>}
-        <button type="submit" class="btn emerald" disabled={busy || !words.trim()}>{t.send}</button>
+        <button type="submit" class="btn" disabled={busy || !words.trim()}>{t.send}</button>
       </div>
     </form>
   );

@@ -1,5 +1,7 @@
 /** Where this machine's copy of the site keeps its data: `SITE_STATE`, a folder, or Wrangler's own. */
 export const localState = process.env.SITE_STATE ? ["--persist-to", process.env.SITE_STATE] : [];
+/** Where its built pages go: with that data, so that no other build in this folder takes them away while it runs, or dist/. */
+export const localPages = process.env.SITE_STATE ? `${process.env.SITE_STATE}/pages` : "dist";
 
 /** Wrangler, for the scripts: with its output on the screen, or `quiet` and given back. */
 export async function wrangler(args: string[], { input, quiet }: { input?: string; quiet?: boolean } = {}): Promise<{ ok: boolean; out: string }> {

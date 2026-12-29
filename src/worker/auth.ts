@@ -1,7 +1,9 @@
 import { mcp } from "@better-auth/mcp";
-import { betterAuth } from "better-auth";
+import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
+import { resetMail, send } from "./mail";
+import { lockOut } from "./people";
 
 const made = new Map<string, ReturnType<typeof create>>();
 
@@ -43,7 +45,15 @@ function create(env: Env, origin: string) {
         hash: (password) => vault().hash(password),
         verify: ({ hash, password }) => vault().verify(hash, password),
       },
+      // Asked for at /api/forgot (index.ts), which counts the day's emails and says the page's language. The link holds its key
+      // after a #, which a browser sends to nobody. An address the site had before leads to the new one, so the link does too.
+      sendResetPassword: ({ user, token }, request) =>
+        send(env, resetMail(user.email, request?.headers.get("accept-language") === "en" ? "en" : "ro", `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}/new-password#${token}`)),
+      resetPasswordTokenExpiresIn: 3600,
+      revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => lockOut(env.DB, user.id),
     },
+    verification: { storeIdentifier: { default: "plain", overrides: { "reset-password:": "hashed" } } } as BetterAuthOptions["verification"], // who reads the database cannot use the links
     // Whoever made an account with a password never proved that its email is theirs. So a Google account with that email is
     // turned away (Better Auth's own rule), until the person signs in with the password and joins the two: pages/account.tsx.
     socialProviders: hasGoogle(env) ? {
@@ -82,7 +92,7 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/token", "/update-user", "/oauth2/userinfo"], // the last one: a key given before the scopes below could still ask who the person is
+    disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last: a key given before the scopes below could still ask who the person is
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -94,6 +104,7 @@ function create(env: Env, origin: string) {
         clientRegistrationDefaultApplicationType: "infer",
         // An assistant works on quizzes and stays connected. It has no way to ask who the person is: no name, no email.
         scopes: ["offline_access"],
+        signedQueryExpiresIn: 3600, // whoever forgot their password goes to their email and back before they sign in
         // Everyone's ChatGPT comes from OpenAI's few addresses, so 20 a minute from one (the library's own limit) could cut people off. A key is far too long to guess.
         rateLimit: { token: { window: 60, max: 120 } },
       }),

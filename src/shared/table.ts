@@ -14,7 +14,7 @@ export interface Note { row: number; why: "formula" | "options" | "long" | "seco
 export interface Found { quiz: Quiz; rows: number[]; notes: Note[]; empty: number; more: number }
 
 type Two = readonly [ro: string, en: string];
-type Name = "text" | "option" | "correct" | "seconds" | "points" | "reference" | "show" | "type" | "body";
+type Name = "text" | "option" | "correct" | "seconds" | "points" | "reference" | "explanation" | "show" | "type" | "body";
 interface Column { field: Name; name: Two; about: Two; worded?: boolean; also: Two }
 
 /** `also`: other names that are understood, plain (see `plain`) and with | between them. */
@@ -22,9 +22,10 @@ export const COLUMNS: Column[] = [
   { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de caractere.`, `The question, ${LIMITS.question} characters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
   { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei.", "Two, three or four answers to choose from, each in its own column."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
   { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul sau litera variantei corecte, de exemplu 2 sau B. Dacă sunt mai multe: 1, 3 sau A, C.", "The number or letter of the right option, for example 2 or B. When there are more: 1, 3 or A, C."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
-  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Dacă nu scrii nimic: 20.", "Time to answer, from 5 to 240. If you write nothing: 20."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
+  { field: "seconds", name: ["Secunde", "Seconds"], about: ["Timpul de răspuns, de la 5 la 240. Dacă nu scrii nimic, ține cât cer cuvintele întrebării.", "Time to answer, from 5 to 240. If you write nothing, it is as long as the question's words need."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
   { field: "points", name: ["Puncte", "Points"], about: [`Punctajul maxim pentru un răspuns corect, de la 0 la ${LIMITS.points}. Dacă nu scrii nimic: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. If you write nothing: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
   { field: "reference", worded: true, name: ["Verset", "Bible verse"], about: ["Se arată după răspuns. Poate rămâne gol.", "Shown after the answer. It may stay empty."], also: ["versetul|referinta|referinta biblica", "verse|reference|bible reference"] },
+  { field: "explanation", worded: true, name: ["Explicație", "Explanation"], about: [`De ce este corect răspunsul, cel mult ${LIMITS.explanation} de caractere. Se citește după răspuns. Poate rămâne gol.`, `Why the answer is right, ${LIMITS.explanation} characters at most. Read after the answer. It may stay empty.`], also: ["explicatia|explicatii|explicatia raspunsului", "explanations|answer explanation"] },
   { field: "show", name: ["Arată întrebarea", "Show the question"], about: ["nu: apar doar variantele, iar tu citești întrebarea cu voce tare. Dacă nu scrii nimic: da.", "no: only the options appear, and you read the question aloud. If you write nothing: yes."], also: ["arata intrebarea pe ecran|se vede intrebarea", "show question|show the question on the screen"] },
   { field: "type", name: ["Tip", "Type"], about: ["text: un slide fără variante, cu titlul în coloana Întrebare. Dacă nu scrii nimic: o întrebare.", "text: a slide with no options, its title in the Question column. If you write nothing: a question."], also: ["tipul|felul", "kind|slide type"] },
   { field: "body", worded: true, name: ["Detalii", "Details"], about: ["Doar la un slide de tip text: ce scrie sub titlu.", "Only for a slide of the type text: the words under its title."], also: ["textul de sub titlu|continut", "body|content"] },
@@ -48,7 +49,7 @@ const empty = (): Text => ({ ro: "", en: "" });
 
 /** The languages that the quiz has words in, the person's own first. */
 function spoken(quiz: Quiz, lang: Lang): Lang[] {
-  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...s.options.map((o) => o.text)]))];
+  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...(s.explanation ? [s.explanation] : []), ...s.options.map((o) => o.text)]))];
   const used = [lang, lang === "ro" ? "en" as const : "ro" as const].filter((l) => texts.some((t) => t[l]));
   return used.length ? used : [lang];
 }
@@ -82,9 +83,10 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
         if (words.some((w) => /^[1-9]( [1-9])*$/.test(w))) ways.reverse();
         return (ways.find((way) => ![...way, way.join(" ")].some((said) => words.includes(said.toLowerCase()))) ?? ways[0]!).join(", ");
       }
-      case "seconds": return s.seconds;
+      case "seconds": return s.seconds ?? "";
       case "points": return s.points;
       case "reference": return s.reference[l];
+      case "explanation": return s.explanation?.[l] ?? "";
       case "show": return (s.showText ? YES : NO)[me];
       default: return "";
     }
@@ -224,18 +226,21 @@ function slideOf(cells: string[], places: Place[], notes: Note[], note: Say): Sl
 
   while (options.length > 2 && !filled(options.at(-1)!.text)) options.pop();
   for (const i of rightOnes(correct, options, note)) options[i]!.correct = true;
-  const number = (field: "seconds" | "points", usual: number, from: number, to: number) => {
+  const number = <T extends number | undefined>(field: "seconds" | "points", usual: T, from: number, to: number): number | T => {
     const cell = get(field);
-    const value = cell ? whole(field === "seconds" ? cell.replace(/\s*s[a-z]*\.?$/i, "") : cell) : usual;
+    if (!cell) return usual;
+    const value = whole(field === "seconds" ? cell.replace(/\s*s[a-z]*\.?$/i, "") : cell);
     if (value !== null && value >= from && value <= to) return value;
     note(field, cell);
     return usual;
   };
+  const explanation = words("explanation", LIMITS.explanation);
+  const time = number("seconds", undefined, 5, 240), seconds = time !== undefined && { seconds: time };
   const shown = plain(get("show"));
   if (shown && yes(shown) === null) note("show", get("show"));
   return {
-    type: "question", text, options, reference: words("reference", LIMITS.title), showText: yes(shown) ?? true,
-    seconds: number("seconds", 20, 5, 240), points: number("points", USUAL_POINTS, 0, LIMITS.points),
+    type: "question", text, options, reference: words("reference", LIMITS.title), ...(filled(explanation) && { explanation }), showText: yes(shown) ?? true,
+    ...seconds, points: number("points", USUAL_POINTS, 0, LIMITS.points),
   };
 }
 

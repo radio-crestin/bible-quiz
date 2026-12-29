@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pick } from "../../shared/text";
 import { HYMNS, type Music, NoSong, dropSong, listen, music, setMusic, takeSong } from "../music";
+import { cues } from "../cues";
 import { sound } from "../sound";
 import { useStore } from "../store";
-import { Dialog, Icon, Switch } from "../ui";
+import { Dialog, Icon, type IconName, Switch } from "../ui";
 import { lang, t } from "../words";
 
 export const muted = { get value() { return sound.muted; }, watch: sound.watch };
@@ -17,15 +18,32 @@ export function MusicButton({ onWall = false }: { onWall?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {onWall ? <button type="button" class="round" aria-label={t.music} title={t.music} onClick={() => setOpen(true)}><Icon name="note" /></button>
-        : <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : nameOf(now)}</span></button>}
+      <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : nameOf(now)}</span></button>
       {open && <MusicWindow onWall={onWall} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
+/** How loud the music is, how loud the effects are, and one switch for all of it. A short effect says how loud they have become. */
+export function Volumes({ onMute }: { onMute?: () => void }) {
+  const { loud, effects } = useStore(music), off = useStore(muted);
+  const slider = (icon: IconName, title: string, hint: string, value: number, set: (n: number) => void, done?: () => void) => (
+    <label class="loud">
+      <Icon name={icon} /><span>{title}<small>{hint}</small></span><output>{value}</output>
+      <input type="range" min="0" max="100" step="5" value={value} disabled={off} style={{ "--part": `${value}%` }} onInput={(e) => set(Number(e.currentTarget.value))} onChange={done} />
+    </label>
+  );
+  return (
+    <div class="volumes">
+      {slider("note", t.musicLoud, t.musicLoudHint, loud, (loud) => setMusic({ loud }))}
+      {slider("effects", t.effectsLoud, t.effectsLoudHint, effects, (effects) => setMusic({ effects }), cues.sample)}
+      <Switch on={!off} title={t.allSound} hint={t.allSoundHint} onChange={(on) => (onMute?.(), sound.mute(!on))} />
+    </div>
+  );
+}
+
 function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void }) {
-  const { choice, loud, own } = useStore(music), off = useStore(muted);
+  const { choice, own } = useStore(music), off = useStore(muted);
   const [heard, setHeard] = useState<Choice | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,8 +74,7 @@ function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void
       <div class="music">
         <h2>{t.musicTitle}</h2>
         <p>{t.musicLead}</p>
-        <Switch on={!off} title={t.allSound} hint={t.allSoundHint} onChange={(on) => (hear(null), sound.mute(!on))} />
-        <label class="loud">{t.musicLoud}<input type="range" min="0" max="100" step="5" value={loud} disabled={off || choice === "none"} onInput={(e) => setMusic({ loud: Number(e.currentTarget.value) })} /></label>
+        <Volumes onMute={() => hear(null)} />
         <ul>
           {row("game", t.gameMusic, t.gameMusicHint)}
           {Object.entries(HYMNS).map(([id, title]) => row(id as Choice, pick(title, lang.value), lang.value === "ro" ? title.en : ""))}

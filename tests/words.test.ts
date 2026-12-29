@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
+import { fill, whole } from "../src/client/words-look";
 
 const files = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => `${folder}/${f}`);
 const read = (file: string) => Bun.file(file).text();
@@ -35,6 +36,15 @@ test("Romanian says Concurs Biblic and concurs, English says Bible Quiz and quiz
   expect((await read("public/offline.html")).match(/<body>[^]*?<script>/)![0]).not.toMatch(/quiz|concurs/i);
 });
 
+test("whoever has no account is offered a new one, in the words the site's owner chose", async () => {
+  const all = await pairs();
+  for (const [file, ro, en] of all) expect({ file, ro, en }).not.toMatchObject({ ro: expect.stringMatching(/nu am (un )?cont/i) });
+  const [, name] = /^ {2}(\w+): \["Creează un cont nou", "Create a new account"\]/m.exec(await read("src/client/words.ts")) ?? [];
+  const page = await read("src/client/pages/account.tsx");
+  expect(page).toContain(`title={isNew ? t.${name} : t.signIn}`);
+  expect(page).toContain(`{isNew ? t.haveAccount : t.${name}}</button>`);
+});
+
 test("each class means one thing: what only a screen reader says hides no field, and no plain name is styled in two files", async () => {
   const meaning = new Map<string, string>(); let hiding = "";
   for (const file of files("src/client/styles")) {
@@ -47,6 +57,14 @@ test("each class means one thing: what only a screen reader says hides no field,
   }
   expect(hiding).not.toBe("");
   for (const file of files("src/client").filter((f) => f.endsWith(".tsx"))) for (const line of (await read(file)).split("\n")) if (new RegExp(`["\`\\s]${hiding}["\`\\s]`).test(line)) expect(line).toContain(`<span class="${hiding}">`);
+});
+
+test("a line never ends inside a word with a hyphen, and a dash between words stays as it was", () => {
+  expect(whole("Zidurile s-au prăbușit")).toBe("Zidurile s-\u2060au prăbușit");
+  expect(whole("Beer-Șeba, l-a dus-o")).toBe("Beer-\u2060Șeba, l-\u2060a dus-\u2060o");
+  expect(whole("Ioan 3:16-18; 1 Samuel 21:19-22")).toBe("Ioan 3:16-\u206018; 1 Samuel 21:19-\u206022");
+  for (const same of ["Moise - Iosua", "-a", "da-", "Psalmul-23", "2-a"]) expect(whole(same)).toBe(same);
+  expect(fill("{n} of {all} answered", { n: 7, all: 12 })).toBe("7 of 12 answered");
 });
 
 test("no text hides another one of the same name", async () => {

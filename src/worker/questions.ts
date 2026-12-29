@@ -93,11 +93,11 @@ const withSource = ({ id, slide, source }: Row): Known => {
 const same = (a: Quiz["source"], b: Quiz["source"]) => a?.name === b?.name && a?.url === b?.url && a?.license?.url === b?.license?.url;
 const distinct = (some: Quiz["source"][]) => [...new Map(some.flatMap((s) => (s ? [[s.name, s] as const] : []))).values()];
 
-function told({ id, text, options, reference, category, tags, points, source }: Known, language?: Lang) {
+function told({ id, text, options, reference, explanation, category, tags, points, source }: Known, language?: Lang) {
   const say = (t: Text) => (language ? t[language] : t);
   return {
     id, text: say(text), options: options.filter((o) => filled(o.text)).map((o) => ({ text: say(o.text), ...(o.correct && { correct: true }) })),
-    ...(filled(reference) && { reference: say(reference) }), ...(category && { category }), ...(tags?.length && { tags: tags.map(say) }), points, ...(source && { source: source.name }),
+    ...(filled(reference) && { reference: say(reference) }), ...(explanation && filled(explanation) && { explanation: say(explanation) }), ...(category && { category }), ...(tags?.length && { tags: tags.map(say) }), points, ...(source && { source: source.name }),
   };
 }
 
@@ -124,7 +124,7 @@ export async function withPublic<S extends { type: string }>(db: D1Database, qui
     if (!isTaken(s)) return from?.source && !("source" in s && s.source) && !same(from.source, quiz.source) ? { ...s, source: from.source } : s;
     if (!from) throw new Refused("invalid", `slides.${i}: there is no public question with the id "${id}". search_questions gives the ids`);
     if (quiz.slides.some((other, j) => j !== i && idOf(other) === id)) throw new Refused("invalid", `slides.${i}: the question "${id}" is in the quiz twice`);
-    const { source, ...question } = from;
+    const { source, seconds: _, ...question } = from; // its time there is how that quiz asks it
     return { ...question, ...(source && !same(source, quiz.source) && { source }), ...(s.points !== undefined && { points: s.points }), ...(s.seconds !== undefined && { seconds: s.seconds }) };
   });
   return { ...quiz, slides };

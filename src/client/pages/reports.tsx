@@ -11,7 +11,7 @@ import { LanguageTabs, QuestionForm, problemWords } from "./editor";
 const rightOf = (q: Question) => q.options.filter((o) => o.correct).map((o) => o.text);
 const listed = (all: Text[]) => all.map((x) => pick(x, lang.value) || t.untitled).join(", ");
 
-const wordsIn = (q: Question, l: Lang) => JSON.stringify([q.text, q.reference, ...q.options.map((o) => o.text).filter(filled)].map((x) => x[l].trim()));
+const wordsIn = (q: Question, l: Lang) => JSON.stringify([q.text, q.reference, ...(q.explanation ? [q.explanation] : []), ...q.options.map((o) => o.text).filter(filled)].map((x) => x[l].trim()));
 
 /** What players reported in the quizzes this person looks after. Nothing at all when there is nothing. */
 export function ReportedQuestions() {
@@ -59,7 +59,7 @@ export function ReportedQuestions() {
             </dl>
             <div class="row end">
               <button type="button" class="btn small quiet" onClick={() => dismiss(r)}>{t.dismiss}</button>
-              <button type="button" class="btn small emerald" onClick={() => (setSaid(""), setFixing(r))}><Icon name="pencil" />{t.correct}</button>
+              <button type="button" class="btn small" onClick={() => (setSaid(""), setFixing(r))}><Icon name="pencil" />{t.correct}</button>
             </div>
           </li>
         ))}
@@ -127,7 +127,7 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
         <p class="error" role="alert">{failed}</p>
         <div class="row end">
           <button type="button" class="btn quiet" onClick={onClose}>{t.cancel}</button>
-          <button type="button" class="btn emerald" disabled={busy || problems.length > 0} onClick={save}>{still ? saveOnly(edited!) : t.correctSave}</button>
+          <button type="button" class="btn" disabled={busy || problems.length > 0} onClick={save}>{still ? saveOnly(edited!) : t.correctSave}</button>
         </div>
       </div>
     </Dialog>

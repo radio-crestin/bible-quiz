@@ -82,7 +82,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Iosua 1:1-6",
@@ -146,7 +145,6 @@
           "correct": true
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Iosua 6:20",
@@ -210,7 +208,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Judecătorii 14:5-6",
@@ -270,7 +267,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Rut 1:16",
@@ -338,7 +334,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "1 Samuel 3:2-6",
@@ -402,7 +397,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Iosua 2:3-4",
@@ -462,7 +456,6 @@
           "correct": false
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Rut 4:13",
@@ -522,7 +515,6 @@
           "correct": true
         }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": {
         "ro": "Judecătorii 6:37",
@@ -578,7 +570,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 1000,
       "reference": {
         "ro": "Judecătorii 5:7",
@@ -638,7 +629,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Rut 4:17",
@@ -702,7 +692,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 2000,
       "reference": {
         "ro": "Rut 1:20",
@@ -758,7 +747,6 @@
           "correct": false
         }
       ],
-      "seconds": 30,
       "points": 3000,
       "reference": {
         "ro": "Iosua 2:6",
