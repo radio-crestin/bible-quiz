@@ -41,6 +41,8 @@ export class GameRoom extends LiveObject<Env> {
   private after: After | null = null;
   private music: Tune | undefined;
   private seats = new Map<LiveSocket, Seat>();
+  private offered = new Set<string>(); // the names that those who are choosing see now
+  private screens = 0;
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
@@ -61,8 +63,7 @@ export class GameRoom extends LiveObject<Env> {
     this.after = kv.get<After>("after") ?? null;
     this.reported = new Set(kv.get<string[]>("reported"));
     this.fresh = new Map(kv.get<[string, number][]>("fresh"));
-    for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
-    this.countScreens();
+    for (const ws of ctx.getWebSockets()) this.place(ws, ws.deserializeAttachment() as Seat);
     this.game?.restarted(this.here(), Date.now(), ctx.away);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -238,8 +239,7 @@ export class GameRoom extends LiveObject<Env> {
         return this.hello(ws, m, now);
       case "names": {
         if (seat.role !== "player" || seat.id) return;
-        const offered = new Set([...this.seats.values()].flatMap((s) => (s.names ? Object.values(s.names) : [])));
-        const names = twoNames(m.lang, (n) => offered.has(n) || game.hasName(n));
+        const names = twoNames(m.lang, (n) => this.offered.has(n) || game.hasName(n));
         this.sit(ws, { ...seat, names });
         return send(ws, { t: "names", ...names });
       }
@@ -400,8 +400,7 @@ export class GameRoom extends LiveObject<Env> {
 
   private leave(ws: LiveSocket) {
     const seat = this.seats.get(ws);
-    this.seats.delete(ws);
-    this.countScreens();
+    this.place(ws, null);
     if (!this.game || !(seat?.id || seat?.since || seat?.role === "screen")) return;
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
@@ -531,15 +530,19 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private sit(ws: LiveSocket, seat: Seat) {
-    this.seats.set(ws, seat);
+    this.place(ws, seat);
     ws.serializeAttachment(seat);
-    this.countScreens();
   }
 
-  private countScreens() {
-    let screens = 0;
-    for (const seat of this.seats.values()) if (seat.role === "screen") screens++;
-    if (this.game) this.game.screens = screens;
+  /** Every change of who sits where, null for nobody any more. What is known of all of them is counted here, one at a time: in a full room a walk past everyone for each message would take all the site's time. */
+  private place(ws: LiveSocket, seat: Seat | null) {
+    const was = this.seats.get(ws);
+    for (const name of Object.values(was?.names ?? {})) this.offered.delete(name);
+    for (const name of Object.values(seat?.names ?? {})) this.offered.add(name);
+    this.screens += Number(seat?.role === "screen") - Number(was?.role === "screen");
+    if (seat) this.seats.set(ws, seat);
+    else this.seats.delete(ws);
+    if (this.game) this.game.screens = this.screens;
   }
 
   /** In a full room, whoever has been here longest without being the host or a player gives way, so that the host and the players can always connect again. */
@@ -549,8 +552,7 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private drop(ws: LiveSocket, code: number, why: string) {
-    this.seats.delete(ws);
-    this.countScreens();
+    this.place(ws, null);
     ws.close(code, why);
   }
 
@@ -604,7 +606,7 @@ export class GameRoom extends LiveObject<Env> {
   private async erase() {
     if (this.game) this.announce(false);
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
-    this.seats.clear();
+    for (const ws of [...this.seats.keys()]) this.place(ws, null);
     this.game = this.after = null;
     this.reported.clear();
     this.fresh.clear();

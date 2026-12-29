@@ -297,6 +297,36 @@ describe("the server", () => {
     expect(no.closed).toBe(4001);
   });
 
+  test("a crowd that floods one object makes no other one wait", async () => {
+    const { db } = await freshDatabase();
+    class Slow extends LiveObject<null> {
+      override fetch(_: Request) { const { 0: client, 1: server } = new WebSocketPair(); this.ctx.acceptWebSocket(server); return upgrade(client); }
+      override webSocketMessage(ws: LiveSocket, data: string) {
+        if (data === "heavy") for (const end = performance.now() + 2; performance.now() < end; );
+        ws.send(data);
+      }
+    }
+    const live = new LiveHost(db);
+    const slow = live.namespace("slow", Slow, () => null);
+    await live.start();
+    const site = serve({ handler: (r) => slow.getByName(new URL(r.url).pathname).fetch(r), env: null, live, port: 0, hostname: "127.0.0.1" });
+    stops.push(site.stop);
+    const at = `ws://127.0.0.1:${site.server.port}`;
+    const crowd = await Promise.all(Array.from({ length: 10 }, () => listen(`${at}/flooded`)));
+    const one = await listen(`${at}/calm`);
+    for (const { ws } of crowd) for (let i = 0; i < 100; i++) ws.send("heavy");
+    const waits: number[] = [];
+    for (let i = 1; i <= 10; i++) {
+      const from = performance.now();
+      one.ws.send("light");
+      await until(() => one.heard.length === i);
+      waits.push(performance.now() - from);
+    }
+    expect(Math.max(...waits)).toBeLessThan(400);
+    expect(crowd.every((s) => s.heard.length < 100)).toBe(true); // they are still waiting for theirs
+    await until(() => crowd.every((s) => s.heard.length === 100));
+  });
+
   test("when it stops, browsers are told to come again, and the next process goes on where it was", async () => {
     const { url } = await freshDatabase();
     const first = await run(url);

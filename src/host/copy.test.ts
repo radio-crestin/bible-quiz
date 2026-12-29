@@ -72,6 +72,15 @@ test("the way back makes the old side the same again, and writes only what chang
   expect(old.query("SELECT id FROM written").all()).toEqual([{ id: "d1" }]);
   expect(old.query("SELECT proven, may FROM person WHERE id = 'olga'").get()).toEqual({ proven: 1, may: `["it's"]` });
   expect(await wayBack(db, ask, choice)).toEqual([]);
+  // A text far longer than one statement may be, with letters of one to four bytes.
+  const long = "ț'😀a".repeat(60_000);
+  await db.prepare("UPDATE doc SET data = ? WHERE id = 'd2'").bind(long).run();
+  const pieces = await wayBack(db, ask, choice);
+  expect(Math.max(...pieces.map((s) => Buffer.byteLength(s)))).toBeLessThan(100_000);
+  old.transaction(() => { for (const statement of pieces) old.run(statement); })();
+  expect(old.query("SELECT data FROM doc WHERE id = 'd2'").get()).toEqual({ data: long });
+  expect(await wayBack(db, ask, choice)).toEqual([]);
+  expect(old.query("SELECT name FROM sqlite_master WHERE name LIKE 'way%'").all()).toEqual([]);
   await db.pool.query("INSERT INTO later VALUES ('x')");
   await expect(wayBack(db, ask, choice)).rejects.toThrow("no table later");
 });

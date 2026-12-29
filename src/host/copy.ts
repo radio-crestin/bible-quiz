@@ -140,6 +140,8 @@ export function compare(db: Database, ask: Ask, choice: Choice = {}): Promise<{ 
 }
 
 const LONGEST = 95_000; // D1 takes statements of up to 100 KB
+const PIECE = 20_000; // letters of a longer text that go into one statement: at most 80 KB
+const PIECES = "way_back_piece"; // where they wait for each other
 
 /**
  * The statements that make D1 the same as the database again, for the way back: only what changed since is written. They go in together.
@@ -148,7 +150,7 @@ const LONGEST = 95_000; // D1 takes statements of up to 100 KB
  */
 export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<string[]> {
   return db.transaction(async (client) => {
-    const [changed, gone, added]: [string[], string[], string[]] = [[], [], []];
+    const [changed, gone, added, pieces]: [string[], string[], string[], string[]] = [[], [], [], []];
     for (const table of await tablesOf(client, choice)) {
       const had = await fromD1(ask, table, choice);
       const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
@@ -158,11 +160,21 @@ export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<st
         continue;
       }
       const there = new Map([...had.rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
+      const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
       const literal = (value: unknown) => {
         if (value === null) return "NULL";
         if (typeof value === "boolean") return value ? "1" : "0";
         if (typeof value === "number") return String(value);
-        return `'${(typeof value === "object" ? JSON.stringify(value) : String(value)).replaceAll("'", "''")}'`;
+        const whole = typeof value === "object" ? JSON.stringify(value) : String(value);
+        if (whole.length <= PIECE) return text(whole);
+        const from = pieces.length;
+        for (let rest = whole; rest; ) {
+          // Never between the two halves of one letter.
+          const end = /[\ud800-\udbff]/.test(rest[PIECE - 1] ?? "") ? PIECE - 1 : PIECE;
+          pieces.push(`INSERT INTO ${PIECES} VALUES (${pieces.length}, ${text(rest.slice(0, end))});`);
+          rest = rest.slice(end);
+        }
+        return `(${pieces.slice(from).map((_, i) => `(SELECT part FROM ${PIECES} WHERE n = ${from + i})`).join(" || ")})`;
       };
       const where = (row: Row) => table.key.map((k) => `${quoted(k)} = ${literal(row[k])}`).join(" AND ");
       gone.unshift(...[...there].filter(([key]) => !here.has(key)).map(([, row]) => `DELETE FROM ${quoted(table.name)} WHERE ${where(row)};`));
@@ -172,11 +184,13 @@ export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<st
         const statement = old
           ? `UPDATE ${quoted(table.name)} SET ${rest.map((c) => `${quoted(c.name)} = ${literal(row[c.name])}`).join(", ")} WHERE ${where(row)};`
           : `INSERT INTO ${quoted(table.name)} (${columns.map((c) => quoted(c.name)).join(", ")}) VALUES (${columns.map((c) => literal(row[c.name])).join(", ")});`;
-        if (Buffer.byteLength(statement) > LONGEST) throw new Error(`${table.name} ${keyOf(table, row)} is too long for one statement of D1: bring it back by hand`);
+        if (Buffer.byteLength(statement) > LONGEST) throw new Error(`${table.name} ${keyOf(table, row)} has too many long values for one statement of D1`);
         (old ? changed : added).push(statement);
       }
     }
     const all = [...changed, ...gone, ...added];
-    return all.length ? ["PRAGMA defer_foreign_keys = ON;", ...all] : [];
+    if (!all.length) return [];
+    const held = pieces.length ? { before: [`CREATE TABLE ${PIECES} (n INTEGER PRIMARY KEY, part TEXT NOT NULL);`, ...pieces], after: [`DROP TABLE ${PIECES};`] } : { before: [], after: [] };
+    return ["PRAGMA defer_foreign_keys = ON;", ...held.before, ...all, ...held.after];
   });
 }

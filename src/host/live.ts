@@ -10,6 +10,8 @@ export const SAVE_MS = 250;
 const IDLE_MS = 10 * 60_000; // an object nobody used for this long leaves the memory, not the database
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
+const TURN_MS = 10; // then the process looks at its timers and requests again
+const LONGEST_LINE = 5000; // of what browsers said to one object and it has not heard yet
 const ONLY_ONE = 7_015_003;
 const TABLES = `
   CREATE TABLE IF NOT EXISTS live (kind TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, name, key));
@@ -206,6 +208,9 @@ class Cell {
   alarm: number | null = null;
   busy = 0;
   used = Date.now();
+  /** What browsers said, in order, until the object's turn comes; and how much of the process's time it took lately. */
+  readonly line: ((object: Made) => unknown)[] = [];
+  spent = 0;
   private object: Made | null = null;
   private loading: Promise<void> | null = null;
   private gate: Promise<unknown> | null = null;
@@ -269,11 +274,12 @@ class Cell {
       heard: (_, data) => {
         if (this.host.stopped) return;
         if (this.reply && data === this.reply.request) return ws.send(this.reply.response);
-        this.tell((object) => object.webSocketMessage?.(ws, data));
+        if (this.line.length >= LONGEST_LINE) return ws.close(1013, "too much at once");
+        this.host.inTurn(this, (object) => object.webSocketMessage?.(ws, data));
       },
       closed: (_, code, reason, clean) => {
         this.sockets.delete(ws);
-        if (!this.host.stopped) this.tell((object) => object.webSocketClose?.(ws, code, reason, clean));
+        if (!this.host.stopped) this.host.inTurn(this, (object) => object.webSocketClose?.(ws, code, reason, clean));
       },
     };
     this.sockets.add(ws);
@@ -304,7 +310,7 @@ class Cell {
     this.host.setAlarm(this, at);
   }
 
-  private tell(act: (object: Made) => unknown) {
+  tell(act: (object: Made) => unknown) {
     this.enter(act).catch((error) => console.error(`${this.kind} ${this.id.name}:`, error));
   }
 }
@@ -322,7 +328,10 @@ export class LiveHost {
   private saving: Promise<void> | null = null;
   private saver: ReturnType<typeof setTimeout> | null = null;
   private sweeper: ReturnType<typeof setInterval> | null = null;
+  private forgiver: ReturnType<typeof setInterval> | null = null;
   private guard: PoolClient | null = null;
+  private readonly lines = new Set<Cell>();
+  private turning = false;
   private started = 0;
   private gap = 0;
 
@@ -360,12 +369,13 @@ export class LiveHost {
     const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
     for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
     this.sweeper = setInterval(() => this.sweep(), 60_000);
+    this.forgiver = setInterval(() => { for (const cell of this.cells.values()) cell.spent /= 2; }, 1000);
   }
 
   /** Closes every socket, so that the browsers connect again to the next process, and saves all. */
   async stop() {
     this.stopped = true;
-    if (this.sweeper) clearInterval(this.sweeper);
+    for (const timer of [this.sweeper, this.forgiver]) if (timer) clearInterval(timer);
     for (const { timer } of this.alarms.values()) clearTimeout(timer);
     for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
     const at = Date.now();
@@ -396,6 +406,31 @@ export class LiveHost {
   }
 
   // ---------------------------------------------------------------- for the objects
+
+  /**
+   * All objects share one process, so what browsers say is not heard as it comes but in turns, and the object that took the least
+   * time lately goes first: a crowd that floods one of them makes that one late, and no other.
+   */
+  inTurn(cell: Cell, act: (object: Made) => unknown) {
+    cell.line.push(act);
+    this.lines.add(cell);
+    if (this.turning) return;
+    this.turning = true;
+    setImmediate(() => this.takeTurns());
+  }
+
+  private takeTurns() {
+    for (const end = performance.now() + TURN_MS; this.lines.size && performance.now() < end; ) {
+      let next: Cell | null = null;
+      for (const cell of this.lines) if (!next || cell.spent < next.spent) next = cell;
+      const from = performance.now();
+      next!.tell(next!.line.shift()!);
+      next!.spent += performance.now() - from;
+      if (!next!.line.length) this.lines.delete(next!);
+    }
+    this.turning = this.lines.size > 0;
+    if (this.turning) setImmediate(() => this.takeTurns());
+  }
 
   get away() {
     return Date.now() - this.started < 60_000 ? this.gap : 0;

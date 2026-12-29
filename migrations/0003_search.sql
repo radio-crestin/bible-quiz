@@ -64,8 +64,10 @@ BEGIN
   INSERT INTO question_search (id, quiz_id, nth, refs, words)
     SELECT DISTINCT ON (w.id) w.id, w.quiz_id, w.nth, w.refs, w.words
     FROM (SELECT unnest(was) AS id EXCEPT SELECT id FROM question_search) gone
-    JOIN quiz_search h ON h.asks @> ARRAY[gone.id] JOIN question_words w ON w.quiz_id = h.id AND w.id = gone.id
-    ORDER BY w.id, w.quiz_id, w.nth ON CONFLICT (id) DO NOTHING;
+    -- One of them is enough: there may be many, and reading a question's words means reading its whole quiz.
+    CROSS JOIN LATERAL (SELECT id FROM quiz_search WHERE asks @> ARRAY[gone.id] ORDER BY id LIMIT 1) h
+    JOIN question_words w ON w.quiz_id = h.id AND w.id = gone.id
+    ORDER BY w.id, w.nth ON CONFLICT (id) DO NOTHING;
   RETURN NULL;
 END $$;
 CREATE TRIGGER quiz_searched AFTER INSERT OR DELETE OR UPDATE OF public, data ON quiz FOR EACH ROW EXECUTE FUNCTION quiz_searched();

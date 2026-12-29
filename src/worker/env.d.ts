@@ -18,6 +18,7 @@ declare global {
     REPORTS: Limit;
     NEW_ANSWERS: Limit;
     PLAYERS: Limit;
+    SEARCHES: Limit;
     // Secrets. Without Google's two there is no Google sign-in, and without Telnyx's no "Forgot your password?".
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;

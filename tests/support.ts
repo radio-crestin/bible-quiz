@@ -75,7 +75,7 @@ export class Seat {
   }
 
   static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE): Promise<Seat> {
-    const ws = new WebSocket(`${site.replace("http", "ws")}/api/games/${code}/ws`);
+    const ws = new WebSocket(`${site.replace("http", "ws")}/-/games/${code}/ws`);
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });
@@ -83,8 +83,8 @@ export class Seat {
   }
 
   /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
-  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player", host });
+  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}, site = SITE): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host }, site);
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
     seat.say({ t: "join", name: seat.offered[0]![kind], key });

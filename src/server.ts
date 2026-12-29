@@ -22,8 +22,10 @@ const hosts = HOSTS?.split(",").map((h) => h.trim()).filter(Boolean);
 // The links in emails are made from the address that was asked for: never from one that is not ours.
 if (!hosts?.length && !["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("HOSTS must name the site's addresses, unless only this machine can reach it");
 
-const db = new Database(DATABASE_URL);
-const live = new LiveHost(db);
+// What a visitor asks for may not take longer than this, nor keep the games from being saved: those have connections of their own.
+const db = new Database(DATABASE_URL, { max: 12, statement_timeout: 15_000 });
+const saving = new Database(DATABASE_URL, { max: 4 });
+const live = new LiveHost(saving);
 const pages = process.env.PAGES ?? "dist";
 const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;
 const env: Env = {
@@ -39,6 +41,7 @@ const env: Env = {
   REPORTS: limiter({ limit: 60, period: 60 }),
   NEW_ANSWERS: limiter({ limit: 20, period: 60 }),
   PLAYERS: limiter({ limit: 400, period: 60 }),
+  SEARCHES: limiter({ limit: 240, period: 60 }),
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -56,9 +59,9 @@ const site = serve({
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
   hosts,
-  ready: shut ? undefined : () => db.prepare("SELECT 1").first(),
+  ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
 });
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void site.stop().then(() => db.close()).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void site.stop().then(() => Promise.all([db.close(), saving.close()])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

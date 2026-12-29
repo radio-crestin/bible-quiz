@@ -36,12 +36,7 @@ const COLUMNS = "id, owner_id, public, version, data";
 const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
-// Only a quiz that someone made or changed can have questions from elsewhere.
-const CARD = `quiz.id, owner_id, public, quiz.questions, updated_at, (SELECT json_build_object(
-  'title', j -> 'title', 'description', j -> 'description', 'source', j -> 'source',
-  'sources', CASE WHEN (owner_id IS NOT NULL OR version > 1) AND strpos(data, '"source":') > 0
-    THEN (SELECT json_agg(DISTINCT (s -> 'source')::jsonb) FROM json_array_elements(j -> 'slides') s WHERE s -> 'source' IS NOT NULL) END,
-  'theme', j -> 'theme', 'about', j -> 'about', 'keywords', j -> 'keywords')::text FROM (SELECT data::json AS j) d) AS card`;
+const CARD = "quiz.id, owner_id, public, quiz.questions, updated_at, card";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
 export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 

@@ -1,6 +1,7 @@
 /**
  * Moves the site's data between Cloudflare's D1, where it was, and PostgreSQL (DATABASE_URL). Needs `bunx wrangler login`.
- *   bun scripts/move.ts in        empties PostgreSQL's tables and fills them from D1; kept only if every row is the same
+ *   bun scripts/move.ts in        empties PostgreSQL's tables and fills them from D1; kept only if every row is the same. Refused once
+ *                                 people made something here that D1 does not have: --replace deletes that too
  *   bun scripts/move.ts compare   says what differs, and changes nothing
  *   bun scripts/move.ts back      makes D1 the same as PostgreSQL again; without --yes it only says how many statements that takes
  * --local <folder>: a D1 on this machine, in Wrangler's --persist-to folder, for a rehearsal.
@@ -35,6 +36,11 @@ const lost = (await ask("SELECT name FROM sqlite_master WHERE type = 'table'")).
 if (lost.length) throw new Error(`D1 has tables that have no place here: ${lost.join(", ")}`);
 
 if (what === "in") {
+  // After the move this would delete what people made since. The ready quizzes, which belong to nobody, may be here before anything else.
+  const PEOPLES = ["user", "quiz", "result", "report", "oauthConsent"];
+  const made = (await compare(db, ask, CHOICE)).filter((t) => PEOPLES.includes(t.table))
+    .map((t) => [t.table, t.onlyHere.filter((row) => !(t.table === "quiz" && row.owner_id === null && (row.version === 1 || row.updated_at === 0))).length] as const).filter(([, n]) => n);
+  if (made.length && !Bun.argv.includes("--replace")) throw new Error(`Nothing was changed: PostgreSQL has rows that D1 does not have, or not the same (${made.map(([table, n]) => `${table}: ${n}`).join(", ")}). They would be lost. If that is right: --replace`);
   for (const { table, rows, new: isNew } of await copyIn(db, ask, CHOICE)) console.log(`${table.padEnd(24)} ${isNew ? "not there yet" : `${rows} rows, all the same`}`);
 } else if (what === "compare") {
   for (const { table, there, here, onlyThere, onlyHere } of await compare(db, ask, CHOICE)) {
@@ -43,7 +49,7 @@ if (what === "in") {
   }
 } else if (what === "back") {
   const statements = await wayBack(db, ask, CHOICE);
-  console.log(`${Math.max(0, statements.length - 1)} rows to write in D1`);
+  console.log(`${statements.length} statements for D1`);
   if (statements.length && Bun.argv.includes("--yes")) {
     const folder = await mkdtemp(join(tmpdir(), "way-back-"));
     try {
@@ -53,7 +59,7 @@ if (what === "in") {
       await rm(folder, { recursive: true });
     }
     const left = (await wayBack(db, ask, CHOICE)).length;
-    if (left) throw new Error(`${left - 1} rows are still not the same`);
+    if (left) throw new Error("D1 is still not the same");
     console.log("D1 is the same as PostgreSQL now");
   }
 } else throw new Error("in, compare or back");

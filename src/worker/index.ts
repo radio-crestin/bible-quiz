@@ -11,6 +11,7 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
+import { line } from "./line";
 import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
@@ -120,12 +121,16 @@ app.get("/api/me/data", async (c) => {
   return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 
+/** A search looks through every quiz there is. So one address may ask only so often, and all of them together only so many at a time: signing in and starting a game never wait for searches. */
+const searching = line(4, 40);
+const mayLook = async (c: Context<App>) => { if (!(await inPace(c, c.env.SEARCHES))) throw new Refused("slow"); };
 app.get("/api/quizzes", async (c) => {
+  if (c.req.query("search") !== undefined) await mayLook(c);
   const quizzes = await quizzesFor(c);
   const { mine, search, theme, about, from, count, ids } = c.req.query();
   if (mine !== undefined) return c.json(await quizzes.mine());
   if (ids !== undefined) return c.json(await quizzes.some(ids.split(",")));
-  return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
+  return c.json(await (search !== undefined ? searching(() => quizzes.search(search, theme)) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
 });
 /** What puts the public quizzes in order. Everyone who opens the site needs it, so all who come within a minute share one reading. */
 const SHELF_MS = 60_000;
@@ -142,8 +147,10 @@ const readAgain = () => void (shelf = null);
 app.get("/api/subjects", async (c) => c.json(await new Quizzes(c.env.DB, null).subjects(await shelfOf(c)), 200, { "cache-control": "no-store" }));
 app.get("/api/order", async (c) => {
   const { sort, search, theme, about, count } = z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }).parse(c.req.query());
+  if (search !== undefined) await mayLook(c);
   const [quizzes, shelf] = await Promise.all([quizzesFor(c), shelfOf(c)]);
-  return c.json(await quizzes.order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
+  const order = () => quizzes.order(shelf, { sort, search, theme, about, count });
+  return c.json(await (search === undefined ? order() : searching(order)), 200, { "cache-control": "no-store" });
 });
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
 // Before a file is imported: the same check as saving it, with nothing saved.
