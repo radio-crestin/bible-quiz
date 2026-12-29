@@ -8,7 +8,7 @@ import type { Client, PoolClient } from "pg";
 import type { Database } from "./db";
 
 export const SAVE_MS = 250;
-const IDLE_MS = 10 * 60_000; // an object nobody used for this long leaves the memory, not the database
+const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
 const EMPTY_MS = 10_000; // and one that keeps nothing goes sooner: anybody can ask for names that nothing has, and very many of them
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
@@ -328,6 +328,8 @@ const keyOf = (kind: string, name: string) => `${kind}\n${name}`;
 
 export class LiveHost {
   stopped = false;
+  /** Of all that the objects in memory keep, counted every few seconds. Each takes about three bytes there. */
+  letters = 0;
   private readonly makers = new Map<string, (cell: Cell) => Made>();
   private readonly cells = new Map<string, Cell>();
   private readonly alarms = new Map<string, { kind: string; name: string; at: number; tries: number; timer?: ReturnType<typeof setTimeout> }>();
@@ -418,7 +420,7 @@ export class LiveHost {
   stats() {
     let open = 0;
     for (const cell of this.cells.values()) open += cell.sockets.size;
-    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_unsaved_objects: this.dirty.size };
+    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_letters: this.letters, live_unsaved_objects: this.dirty.size };
   }
 
   // ---------------------------------------------------------------- for the objects
@@ -588,7 +590,11 @@ export class LiveHost {
   }
 
   sweep(now = Date.now()) {
-    for (const [key, cell] of this.cells) if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > (cell.values.size ? IDLE_MS : EMPTY_MS)) this.cells.delete(key);
+    this.letters = 0;
+    for (const [key, cell] of this.cells) {
+      if (!cell.busy && !cell.sockets.size && !this.dirty.has(cell) && !cell.unsaved.size && now - cell.used > (cell.values.size ? IDLE_MS : EMPTY_MS)) this.cells.delete(key);
+      else for (const value of cell.values.values()) this.letters += value.length;
+    }
   }
 
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */

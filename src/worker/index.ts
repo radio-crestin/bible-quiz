@@ -11,7 +11,7 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
-import { hasMail, takeOne } from "./mail";
+import { hasMail, netOf, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
 import { fileAbout, rename, stillAllowed } from "./people";
@@ -44,6 +44,8 @@ const networkOf = (c: Context<App>) => {
 };
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
 const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: networkOf(c) })).success;
+/** The same for the /48 around it: one line at home may have 256 networks or more, and what is dear is counted for all of them together too. */
+const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netOf(c.req.header("cf-connecting-ip") ?? "local") })).success;
 
 app.onError((error, c) => {
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
@@ -127,6 +129,7 @@ app.post("/api/me/name", async (c) => {
 });
 app.get("/api/me/data", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
+  if (!(await c.env.FILES.limit({ key: who.id })).success) return c.json({ error: "slow" }, 429);
   const pieces = fileAbout(c.env.DB, who);
   let next = await pieces.next(); // what goes wrong here is still an error, and not half a file
   const text = new TextEncoder();
@@ -142,7 +145,7 @@ app.get("/api/me/data", async (c) => {
 });
 
 /** A search looks through every quiz there is, so one address may ask only so often. */
-const mayLook = async (c: Context<App>) => { if (!(await inPace(c, c.env.SEARCHES))) throw new Refused("slow"); };
+const mayLook = async (c: Context<App>) => { if (!(await inPace(c, c.env.SEARCHES)) || !(await inWidePace(c, c.env.SEARCHES_WIDE))) throw new Refused("slow"); };
 app.get("/api/quizzes", async (c) => {
   if (c.req.query("search") !== undefined) await mayLook(c);
   const quizzes = await quizzesFor(c);
@@ -198,9 +201,11 @@ const toPlay = async (quizzes: Quizzes, id: string) => {
   return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 app.post("/api/games", async (c) => {
-  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
+  if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) return c.json({ error: "slow" }, 429);
   const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
-  const quiz = await toPlay(await quizzesFor(c), quizId);
+  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
+  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) return c.json({ error: "slow" }, 429); // the largest quizzes are people's own
+  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();

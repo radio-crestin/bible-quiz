@@ -9,6 +9,7 @@ import { LiveHost } from "./host/live";
 import { type Handler, files, limiter, serve } from "./host/serve";
 import { SETTINGS } from "./settings";
 import { closed } from "./worker/closed";
+import { held } from "./worker/held";
 import app from "./worker/index";
 import { Online } from "./worker/online";
 import { GameRoom } from "./worker/room";
@@ -38,6 +39,12 @@ const env: Env = {
   ONLINE: live.namespace("online", Online, () => env),
   // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
   REQUESTS: limiter({ limit: 6000, period: 60 }),
+  // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
+  GAMES_WIDE: limiter({ limit: 120, period: 60 }),
+  SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),
+  FILES: limiter({ limit: 5, period: 60 }),
+  // About 300 MB of the pod's 1 GB: past that no new game begins, so that those being played go on.
+  FULL: () => live.letters > 100_000_000,
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
   GAMES: limiter({ limit: 20, period: 60 }),
   REPORTS: limiter({ limit: 60, period: 60 }),
@@ -53,7 +60,7 @@ const shut = CLOSED === "1";
 if (!shut) await live.start();
 
 const site = serve({
-  handler: shut ? closed : (app.fetch as Handler<Env>),
+  handler: shut ? closed : held(app.fetch as Handler<Env>),
   env,
   live: shut ? undefined : live,
   port: Number(PORT),

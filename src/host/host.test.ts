@@ -193,7 +193,7 @@ describe("live objects", () => {
     expect(await second.counters.getByName("a").keys({ prefix: "va" })).toEqual(["value"]);
   });
 
-  test("an object that keeps nothing leaves the memory soon, however many are asked for; one that keeps something, or has a socket, stays", async () => {
+  test("an object that keeps nothing leaves the memory soon, however many are asked for; one that keeps something stays longer, and one with a socket for good", async () => {
     const { live, counters, at } = await run((await freshDatabase()).url);
     await counters.getByName("game").add(7);
     await listen(`ws://${at}/watched`);
@@ -204,6 +204,10 @@ describe("live objects", () => {
     expect(live.stats().live_objects).toBe(502);
     live.sweep(Date.now() + 11_000);
     expect(live.stats().live_objects).toBe(2);
+    expect(live.stats().live_letters).toBe("7".length); // "game" keeps this alone
+    live.sweep(Date.now() + 100_000);
+    expect(live.stats()).toMatchObject({ live_objects: 1, live_letters: 0 }); // it is in the database
+    expect(await counters.getByName("game").add(0)).toBe(7);
     expect(await counters.getByName("none 1").kept()).toBeUndefined();
   });
 
