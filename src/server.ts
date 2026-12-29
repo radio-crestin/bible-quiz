@@ -36,6 +36,8 @@ const env: Env = {
   ROOMS: live.namespace("room", GameRoom, () => env),
   VAULT: live.namespace("vault", Vault, () => env),
   ONLINE: live.namespace("online", Online, () => env),
+  // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
+  REQUESTS: limiter({ limit: 6000, period: 60 }),
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
   GAMES: limiter({ limit: 20, period: 60 }),
   REPORTS: limiter({ limit: 60, period: 60 }),
