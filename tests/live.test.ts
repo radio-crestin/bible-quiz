@@ -645,11 +645,13 @@ describe("a whole hall behind one address", () => {
     expect(await both((way) => fetch(`${SITE}${way}quizzes`, { method: "POST" }).then((r) => r.status))).toEqual([403, 403]);
     expect(await both((way) => fetch(`${SITE}${way}auth/request-password-reset`, { method: "POST", headers: { origin: SITE } }).then((r) => r.status))).toEqual([404, 404]);
     expect(await both((way) => ana.send("POST", `${way}auth/verify-password`, { password: "o-parola-buna" }).then((r) => r.status))).toEqual([404, 404]); // it would tell a guess at any speed
+    for (const path of ["me", "games/123456/ws"]) // another site's page may not read either, nor follow a game
+      expect(await both((way) => fetch(`${SITE}${way}${path}`, { headers: { origin: "https://example.com" } }).then((r) => r.status))).toEqual([403, 403]);
     expect(await both((way) => fetch(`${SITE}${way}`).then((r) => r.status))).toEqual([404, 404]);
     expect(await both((way) => new Promise((ok) => (new WebSocket(`${SITE.replace("http", "ws")}${way}games/000000/ws`).onclose = ({ code }) => ok(code))))).toEqual([CLOSED.gone, CLOSED.gone]);
   });
 
-  test("guessing passwords and making games stop at the same count, whichever way each try takes", async () => {
+  test("guessing passwords, asking for reset emails and making games stop at the same count, whichever way each try takes", async () => {
     const statuses = async (tries: number, path: string, body: unknown) => {
       const guesser = new Person();
       const all: number[] = [];
@@ -657,6 +659,7 @@ describe("a whole hall behind one address", () => {
       return all;
     };
     expect(await statuses(5, "auth/sign-in/email", { email: "nobody@example.com", password: "nu-e-parola" })).toEqual([401, 401, 401, 429, 429]);
+    expect(await statuses(5, "forgot", { email: `nobody-${crypto.randomUUID()}@example.com`, lang: "ro" })).toEqual([204, 204, 204, 429, 429]);
     expect((await statuses(45, "games", { quizId: "none" })).filter((status) => status === 429).length).toBeGreaterThanOrEqual(5); // a minute may end between them, and the count with it
   });
 });
