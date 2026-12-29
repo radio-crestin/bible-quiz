@@ -6,10 +6,10 @@ export const SETTINGS = {
   /** Where the site's code is. The home page links to it only while everyone can open it: see src/worker/source.ts. Empty: never. */
   SOURCE: "https://github.com/radio-crestin/bible-quiz",
   /**
-   * Where the emails come from: a domain that Telnyx has checked, and that mail services know. The first one from mail.versete-biblice.ro, a new domain that takes no emails itself, went to Spam.
+   * Where the emails come from: a domain that Telnyx has checked, and that takes emails itself. The first one from mail.versete-biblice.ro, which took none, went to Spam.
    * And where they are handed in: Telnyx, or a service of our own that takes its calls, as ours does online. They go out once the site has TELNYX_API_KEY, the key for that address: change the two together.
    */
-  MAIL_FROM: "concurs@mail.radiocrestin.ro",
+  MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
