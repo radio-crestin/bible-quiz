@@ -108,6 +108,19 @@ test("a hundred uploads that never end take no more than all uploads may, and th
   }
 });
 
+test("one that was dropped still counts until its connection has ended: past half of the places for files no more go out", async () => {
+  const ended = new Set<Request>(), hurried: Request[] = [];
+  const { handler, look } = held(async () => new Response("song", { headers: { "content-type": "audio/mpeg" } }), { files: 4 }, { ended: (r) => ended.has(r), hurry: (r) => void hurried.push(r) });
+  const asked = ["a", "a", "b", "b", "c", "d", "e", "f"].map((ip) => from(ip));
+  const ask = async (i: number) => (await handler(asked[i]!, {}, ctx)).status;
+  const got = [];
+  for (let i = 0; i < 7; i++) got.push(await ask(i));
+  expect([got, hurried]).toEqual([[200, 200, 200, 200, 200, 200, 503], [asked[0]!, asked[2]!]]);
+  ended.add(asked[0]!);
+  look();
+  expect([await ask(7), hurried.length]).toEqual([200, 3]);
+});
+
 test.each([["song", (n: (name: string) => number) => n("held_files")], ["list", (n: (name: string) => number) => Math.round(n("held_answers_bytes") / 8e6)]] as const)("a %s that nobody reads has its place only until others need it, and its connection ends then; who reads gets it whole", async (what, counted) => {
   const path = join(tmpdir(), `song-${crypto.randomUUID()}.mp3`);
   await Bun.write(path, new Uint8Array(20_000_000));

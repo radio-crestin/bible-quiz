@@ -669,7 +669,7 @@ export class LiveHost {
     return this.letters + more > this.most;
   }
 
-  /** The network that keeps the most objects open loses those with the fewest sockets, until it has only its share, or one: a single visitor could keep out all others. They are saved, so whoever comes back to one finds it as it was. */
+  /** The network that keeps the most objects open loses some until it has only its share, or one: a single visitor could keep out all others. Those where nobody else is go first, then those with the fewest sockets. They are saved, so whoever comes back to one finds it as it was. */
   private makeRoom(more: number) {
     const networks = new Map<string, { letters: number; cells: Cell[] }>();
     let staying = more; // what has no socket is on its way out
@@ -685,7 +685,9 @@ export class LiveHost {
     networks.delete("");
     const [most] = [...networks.values()].sort((a, b) => b.letters - a.letters);
     if (!most || staying <= this.most) return;
-    for (const cell of most.cells.sort((a, b) => a.sockets.size - b.sockets.size).slice(0, -1)) {
+    const alone = (cell: Cell) => { const [first, ...rest] = cell.sockets; return rest.every((ws) => ws.from === first!.from); };
+    const last = new Map(most.cells.map((cell) => [cell, cell.sockets.size + (alone(cell) ? 0 : 1e9)]));
+    for (const cell of most.cells.sort((a, b) => last.get(a)! - last.get(b)!).slice(0, -1)) {
       if (most.letters <= this.most * SHARE) return;
       most.letters -= cell.letters;
       for (const ws of cell.sockets) ws.close(1013, "too many at once");

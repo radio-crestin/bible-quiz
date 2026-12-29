@@ -15,7 +15,7 @@ export interface Limits<E = unknown> {
   answers: number;
   /** Bytes of all that sockets have not read. Past it, those furthest behind are closed. */
   sockets: number;
-  /** Files going out at once; one network may have half of them. Each one that nobody reads fills the send buffer of its connection, which the kernel counts as the server's memory. */
+  /** Files going out at once; one network may have half of them. Half as many more may be on their way to an early end. Each one that nobody reads fills the send buffer of its connection, which the kernel counts as the server's memory. */
   files: number;
   /** How long a request may take to come whole. */
   inTime: number;
@@ -110,18 +110,27 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?
   const coming = new Budget(bodies / 3, bodies);
   const [unread, going] = [new Leaving(answers / 2, answers, slow), new Leaving(files / 2, files, slow)];
   const sent = new Map<Request, Out>(); // the files in `going`
+  const dropped = new Set<Request>(); // not ended yet: whoever reads a little all the time still holds a connection
   let looked = 0;
 
   /** Bun sends a file by itself and never says that it has ended, so that is asked here. */
   function look() {
     looked = performance.now();
-    for (const [request, file] of sent) if (lines!.ended(request)) sent.delete(request), going.done(file);
+    if (!lines) return;
+    for (const [request, file] of sent) if (lines.ended(request)) sent.delete(request), going.done(file);
+    for (const request of dropped) if (lines.ended(request)) dropped.delete(request);
   }
 
-  function sends(request: Request, who: string): boolean {
-    if (sent.size >= files / 2 && performance.now() - looked > LOOK_MS) look();
-    const file = { who, bytes: 1, drop: () => (sent.delete(request), lines!.hurry(request)) };
-    return going.add(file) && !!sent.set(request, file);
+  function drop(request: Request) {
+    sent.delete(request);
+    if (!lines) return;
+    dropped.add(request);
+    lines.hurry(request);
+  }
+
+  function leaves(budget: Leaving, out: Out): boolean {
+    if (Math.max(sent.size, dropped.size) >= files / 2 && performance.now() - looked > LOOK_MS) look();
+    return dropped.size < files / 2 && budget.add(out);
   }
 
   /** The request with all of its body here, or why not. What it says of its length counts for nothing. */
@@ -168,15 +177,17 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?
     const { status, headers } = answer;
     if (socketOf(answer)) return answer;
     if (!/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition")) {
-      if (!lines || status !== 200 || sends(request, who)) return answer;
+      if (!lines || status !== 200) return answer;
+      const file: Out = { who, bytes: 1, drop: () => drop(request) };
+      if (leaves(going, file)) return sent.set(request, file), answer;
       void answer.body?.cancel().catch(() => {});
       return refuse(503, request, env);
     }
     let bytes: Uint8Array<ArrayBuffer> | null = new Uint8Array(await answer.arrayBuffer());
     if (bytes.length <= SMALL) return new Response(bytes.length ? bytes : null, { status, headers });
     let at = 0, stream: ReadableStreamDefaultController<Uint8Array>;
-    const out: Out = { who, bytes: bytes.length, drop: () => ((bytes = null), stream.error(new Error("read too slowly")), lines?.hurry(request)) };
-    if (!unread.add(out)) return refuse(503, request, env);
+    const out: Out = { who, bytes: bytes.length, drop: () => ((bytes = null), stream.error(new Error("read too slowly")), drop(request)) };
+    if (!leaves(unread, out)) return refuse(503, request, env);
     headers.set("content-length", String(bytes.length));
     return new Response(new ReadableStream<Uint8Array>({
       start: (to) => void (stream = to),

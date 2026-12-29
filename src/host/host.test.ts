@@ -236,11 +236,12 @@ describe("live objects", () => {
     expect(answers.flatMap((a) => (a.status === "rejected" ? [a.reason.constructor] : []))).toEqual(Array(4).fill(Crowded));
   });
 
-  test("when somebody keeps so many open that others find no place, theirs with the fewest players close, and nothing in them is lost", async () => {
+  test("when somebody keeps so many open that others find no place, some of theirs close, first where nobody else is, and nothing in them is lost", async () => {
     const { url } = await freshDatabase();
     const { live, counters, at } = await run(url, 0, 1000);
     for (let n = 0; n < 5; n++) await counters.getByName(`game-${n}`).keep(`${n}`.repeat(298)), await live.save();
     const [other, hall, guest, greedy] = [await listen(`ws://${at}/game-0`, "198.51.100.1"), await listen(`ws://${at}/game-1`, "2001:db8:1:1::1"), await listen(`ws://${at}/game-1`, "198.51.100.2"), await listen(`ws://${at}/game-2`, "2001:db8:1:2::1")];
+    for (let n = 3; n < 6; n++) await listen(`ws://${at}/game-2`, `2001:db8:1:${n}::1`); // many, but all of one network
     const come = () => counters.getByName("game-3").kept().catch((error) => error);
     expect(await come()).toBeInstanceOf(Crowded);
     await until(async () => (await come()) === "3".repeat(298));
