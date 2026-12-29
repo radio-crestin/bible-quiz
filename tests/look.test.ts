@@ -26,22 +26,35 @@ test("the four answers keep their colours in one order, and each knows its words
   for (const name of names) expect(game).toMatch(new RegExp(`\\.${name} \\{ --c: var\\(--${name}\\); --t: (#fff|var\\(--ink\\)); \\}`));
 });
 
+const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
+const seen = (hex: string, m = ALL) => {
+  const c = channels(hex), [r, g, b] = [0, 3, 6].map((row) => Math.min(1, Math.max(0, m[row]! * c[0]! + m[row + 1]! * c[1]! + m[row + 2]! * c[2]!))) as [number, number, number];
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), n = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * n - .0040720468 * s, 1.9779984951 * l - 2.428592205 * n + .4505937099 * s, .0259040371 * l + .7827717662 * n - .808675766 * s];
+};
+const far = (a: string, b: string, m = ALL) => { const x = seen(a, m), y = seen(b, m); return 100 * Math.hypot(...x.map((v, i) => v - y[i]!)); };
+
 test("the four answers are far apart, also for people who don't tell every colour from the others", () => {
   // How a colour looks to them (Machado, Oliveira and Fernandes, 2009), then how far apart two of them are in OKLab. Red, blue, yellow and green, as in other quiz games, come as close as 5.
   const eyes = {
-    all: [1, 0, 0, 0, 1, 0, 0, 0, 1], "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
+    all: ALL, "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
     "no green": [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881], "no blue": [1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .3039],
-  };
-  const seen = (hex: string, m: number[]) => {
-    const c = channels(hex), [r, g, b] = [0, 3, 6].map((row) => Math.min(1, Math.max(0, m[row]! * c[0]! + m[row + 1]! * c[1]! + m[row + 2]! * c[2]!))) as [number, number, number];
-    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), n = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
-    return [.2104542553 * l + .793617785 * n - .0040720468 * s, 1.9779984951 * l - 2.428592205 * n + .4505937099 * s, .0259040371 * l + .7827717662 * n - .808675766 * s];
   };
   const answers = ["orange", "berry", "sand", "aqua"];
   for (const [who, m] of Object.entries(eyes)) for (const a of answers) for (const b of answers) {
     if (a >= b) continue;
-    const x = seen(of(a), m), y = seen(of(b), m), apart = 100 * Math.hypot(...x.map((v, i) => v - y[i]!));
-    expect({ who, a, b, enough: apart > 15 }).toEqual({ who, a, b, enough: true });
+    expect({ who, a, b, enough: far(of(a), of(b), m) > 15 }).toEqual({ who, a, b, enough: true });
+  }
+});
+
+test("no team wears the colour of an answer, and no two teams the same", async () => {
+  const teams = [...(await css("teams")).matchAll(/\.(team-\d) \{ --c: (#[0-9a-f]+); \}/g)].map(([, name, color]) => [name!, color!] as const);
+  expect(teams).toHaveLength(8);
+  for (const [name, color] of teams) {
+    for (const answer of ["orange", "berry", "sand", "aqua"]) expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+    for (const [other, its] of teams) if (other > name) expect({ name, other, enough: far(color, its) > 10 }).toEqual({ name, other, enough: true });
+    expect({ name, read: contrast(of("ink"), color) >= 4.5 }).toEqual({ name, read: true });
   }
 });
 

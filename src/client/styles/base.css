@@ -1,7 +1,7 @@
 :root {
-  --sea8: #07304a; --sea7: #0b4a66; --sea6: #0a5f7a; --sea5: #0d8599; --foam: #dbf4f8; --mist: #dcf0f3;
+  --sea8: #07304a; --sea7: #0b4a66; --sea6: #0a5f7a; --sea5: #0d8599; --foam: #e6f8fb; --mist: #dcf0f3;
   --ink: #0c2430; --soft: #4c606a; --line: #e4dccb; --page: #fbf6ec; --field: #7c8b91;
-  --orange: #ff8433; --berry: #a3237f; --sand: #ffe3b3; --aqua: #45c3e6; /* the answers, and in a game nothing else: no red and no green among them, which say wrong and right */ --gold: #ffc21a; --hurry: #d9213d;
+  --orange: #ff8433; --berry: #a3237f; --sand: #ffdca3; --aqua: #45c3e6; /* the answers, and in a game nothing else: no red and no green among them, which say wrong and right */ --gold: #ffc21a; --hurry: #d9213d;
   --good: #17722b; --good-d: #0f5a20; --bad: #8e1b3a; --bad-d: #6d102a; --danger: #b3132f;
   --out: cubic-bezier(.2, .8, .3, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
   --top: calc(68px + env(safe-area-inset-top)); --side: max(16px, env(safe-area-inset-right), env(safe-area-inset-left), calc((100vw - 1160px) / 2));
@@ -37,7 +37,7 @@ a { color: inherit; }
 body.stage, .band, .dialog-in .face {
   color: #fff; --quiet-words: var(--foam); --wrong: #ffc4cf; --focus: var(--gold);
   --btn: var(--gold); --btn-t: var(--ink); --edge: #d68f00; --over: #ffffff3d;
-  --quiet: #147d90; --quiet-t: #fff; --quiet-edge: #0a5266; --quiet-over: #ffffff1f; --round: #00000038; --round-t: #fff; --round-over: #ffffff24;
+  --quiet: #0a4d68; --quiet-t: #fff; --quiet-edge: #06304a; --quiet-over: #ffffff1f; --round: #00000038; --round-t: #fff; --round-over: #ffffff24;
 }
 body.page, body.desk, .card, .dialog-in {
   color: var(--ink); --quiet-words: var(--soft); --wrong: var(--danger); --focus: var(--sea5);
@@ -48,9 +48,11 @@ body.page, body.desk { background: var(--page); }
 
 /* The stage: light that comes from below, as from an open book, in rays that turn so slowly that nobody sees them start. */
 body.stage { background: var(--sea7); }
-body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 100%, var(--s1, #0a6e81) 0, var(--s0, #0a5472) 48%, var(--s2, #07304a) 100%); }
+/* Where small words lie low on it, the light is softer. */
+body.stage:has(.wait, .host, .entry), .band:not(.home-band) { --s1: #006a7d; }
+body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #008e9e) 0, var(--s0, #006485) 42%, var(--s2, #00415f) 100%); }
 body.stage::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; left: 50%; top: 104%; width: 260vmax; height: 260vmax; margin: -130vmax; pointer-events: none; background: repeating-conic-gradient(#ffffff14 0 9deg, #0000 9deg 18deg); border-radius: 50%; mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
+body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; left: 50%; top: 104%; width: 260vmax; height: 260vmax; margin: -130vmax; pointer-events: none; background: repeating-conic-gradient(#ffffff17 0 9deg, #0000 9deg 18deg); border-radius: 50%; mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
 .band { position: relative; isolation: isolate; overflow: hidden; } .band::after { position: absolute; width: 1900px; height: 1900px; margin: -950px; }
 
 /* Everything that is pressed is a thick key: light on its upper edge, its own shade below, and it goes down under the finger. */

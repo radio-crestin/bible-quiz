@@ -1,7 +1,7 @@
 .team-tag, .team-list strong, .team-list li > b, .lobby-teams li, .team-people li > span:first-child, .asks strong, .team-choice button { font-family: var(--loud); }
 /* Teams: a colour each, none of them an answer's. --on: the words over it. */
-.team-0 { --c: #b89cff; } .team-1 { --c: #ff9ccb; } .team-2 { --c: #45d6d4; } .team-3 { --c: #fff; }
-.team-4 { --c: #ffb08f; } .team-5 { --c: #b9d6ff; } .team-6 { --c: #e0d2ba; } .team-7 { --c: #b4ecc8; } .team-none { --c: #ffffff52; } [class*="team-"] { --on: var(--ink); }
+.team-0 { --c: #b89cff; } .team-1 { --c: #ff9ccb; } .team-2 { --c: #b7e33a; } .team-3 { --c: #fff; }
+.team-4 { --c: #b5b2ae; } .team-5 { --c: #b9d6ff; } .team-6 { --c: #c4b250; } .team-7 { --c: #62d489; } .team-none { --c: #ffffff52; } [class*="team-"] { --on: var(--ink); }
 .team-tag { display: inline-block; padding: .1em .75em .14em; border-radius: .35em; background: var(--c); color: var(--on); font-weight: 800; line-height: 1.3; white-space: nowrap; } body:is(.page, .desk) .team-3.team-tag, :is(.card, .mine-foot) .team-3.team-tag { box-shadow: inset 0 0 0 2px var(--line); }
 
 /* Every team on a phone, and one's own under the name */
