@@ -61,7 +61,7 @@ export class Database {
   private readonly known = new Map<string, ReturnType<typeof placed>>();
 
   constructor(url: string, options: PoolConfig = {}) {
-    this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, types: numbers, ...options });
+    this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
     // Here, so that it holds for every query on this pool, also those of a library that is given it.
     this.pool.on("connect", (client) => {
       const query = client.query.bind(client) as (...given: unknown[]) => unknown;
@@ -92,8 +92,9 @@ export class Database {
     });
   }
 
-  async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
+  /** `held`: on this connection, which its owner keeps. */
+  async transaction<T>(work: (client: PoolClient) => Promise<T>, held?: PoolClient): Promise<T> {
+    const client = held ?? (await this.pool.connect());
     const lost = () => {}; // the query that waits hears of it; without a listener the whole process would stop
     client.on("error", lost);
     let broken = false;
@@ -107,7 +108,8 @@ export class Database {
       throw error;
     } finally {
       client.off("error", lost);
-      client.release(broken);
+      if (!held) client.release(broken);
+      else if (broken) void held.end(); // its owner hears of it
     }
   }
 

@@ -26,18 +26,20 @@ export interface Serving<E> {
 }
 
 const LAG_MS = 500;
-const STOP_MS = 20_000; // Kubernetes gives 30 seconds
+const STOP_MS = 15_000; // for what is under way; Kubernetes gives 30 seconds in all
 
 export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024 }: Serving<E>) {
-  const waiting = new Set<Promise<unknown>>();
+  const waiting = new Set<Promise<unknown>>(); // answers under way, and what goes on after an answer
   const answers = new Map<string, number>();
   let stopping = false, slowest = 0, lag = 0;
   const count = (status: number) => answers.set(`${Math.floor(status / 100)}xx`, (answers.get(`${Math.floor(status / 100)}xx`) ?? 0) + 1);
+  function underWay<T>(work: Promise<T>): Promise<T> {
+    const done = work.finally(() => waiting.delete(done));
+    waiting.add(done);
+    return done;
+  }
   const ctx: Context = {
-    waitUntil(work) {
-      const done = work.catch((error) => console.error(error)).finally(() => waiting.delete(done));
-      waiting.add(done);
-    },
+    waitUntil: (work) => void underWay(work.catch((error) => console.error(error))),
     passThroughOnException() {},
   };
 
@@ -55,7 +57,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
       }
       if (hosts && !hosts.includes(host)) return new Response("Not here", { status: 421 });
       const began = performance.now();
-      const answer = await answerTo(request, bun.requestIP(request)?.address);
+      const answer = await underWay(answerTo(request, bun.requestIP(request)?.address));
       slowest = Math.max(slowest, performance.now() - began);
       count(answer.status);
       const socket = socketOf(answer);
@@ -115,11 +117,12 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     stopping = true;
     clearInterval(pulse);
     const ended = server.stop();
-    const within = (work: Promise<unknown>) => Promise.race([work, Bun.sleep(STOP_MS / 2)]);
+    const until = Date.now() + STOP_MS;
+    const inTime = (work: Promise<unknown>) => Promise.race([work, Bun.sleep(until - Date.now())]);
+    live?.leave();
+    while (waiting.size && Date.now() < until) await inTime(Promise.allSettled([...waiting]));
     await live?.stop();
-    await within(Promise.allSettled([...waiting]));
-    await within(ended);
-    await live?.save();
+    await Promise.race([ended, Bun.sleep(1000)]); // the last answers are on their way out
     await Promise.all([server.stop(true), metrics?.stop(true)]);
   }
   return { server, metrics, stop };

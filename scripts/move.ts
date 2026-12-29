@@ -6,7 +6,8 @@
  *   bun scripts/move.ts back      makes D1 the same as PostgreSQL again; without --yes it only says how many statements that takes
  * --local <folder>: a D1 on this machine, in Wrangler's --persist-to folder, for a rehearsal.
  */
-import { mkdtemp, rm } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Ask, type Choice, compare, copyIn, wayBack } from "../src/host/copy";
@@ -17,9 +18,14 @@ const [what] = Bun.argv.slice(2);
 const local = Bun.argv.includes("--local") ? Bun.argv[Bun.argv.indexOf("--local") + 1] : undefined;
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 
+// Wrangler writes all it shows to a log, people's emails and password hashes too: this one goes when the move ends.
+const folder = await mkdtemp(join(tmpdir(), "move-"));
+process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(1));
+
 const wrangler = async (...args: string[]) => {
   const where = local ? ["--local", "--persist-to", local] : ["--remote"];
-  const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/old-site/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/old-site/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_LOG_PATH: join(folder, "logs"), WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   if (await p.exited) throw new Error(`D1: ${(out + err).slice(0, 2000)}`);
   return JSON.parse(out) as { results: Record<string, unknown>[] }[];
@@ -54,13 +60,8 @@ if (what === "in") {
   const statements = await wayBack(db, ask, CHOICE);
   console.log(`${statements.length} statements for D1`);
   if (statements.length && Bun.argv.includes("--yes")) {
-    const folder = await mkdtemp(join(tmpdir(), "way-back-"));
-    try {
-      await Bun.write(join(folder, "back.sql"), statements.join("\n"));
-      await wrangler("--file", join(folder, "back.sql"));
-    } finally {
-      await rm(folder, { recursive: true });
-    }
+    await Bun.write(join(folder, "back.sql"), statements.join("\n"));
+    await wrangler("--file", join(folder, "back.sql"));
     const left = (await wayBack(db, ask, CHOICE)).length;
     if (left) throw new Error("D1 is still not the same");
     console.log("D1 is the same as PostgreSQL now");

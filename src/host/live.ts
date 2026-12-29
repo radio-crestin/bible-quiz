@@ -1,7 +1,8 @@
 /**
  * Cloudflare's Durable Objects in one process, over PostgreSQL: one object for each name, with its own storage, alarm and sockets.
  * What an object stores is in memory, and in the database at most SAVE_MS later. After a restart it is read back, and alarms go on.
- * So there may be only one such process for a database: a second one waits until the first has stopped.
+ * So there may be only one such process for a database: a second one waits until the first has stopped. Whoever holds the lock is the
+ * one, and saves go over the very connection that holds it: a process that lost the lock cannot write over what the next one keeps.
  */
 import type { Client, PoolClient } from "pg";
 import type { Database } from "./db";
@@ -15,6 +16,9 @@ const TURN_MS = 10; // then the process looks at its timers and requests again
 const LONGEST_LINE = 5000; // of what browsers said to one object and it has not heard yet
 const LONGEST_OWN = 60; // of it by one browser: whoever only makes noise is the one to go, before the line is full for the others
 const ONLY_ONE = 7_015_003;
+const LAST_MS = 5000; // when it stops, for alarms under way
+/** A machine that died says no goodbye: the database asks after 10 quiet seconds, and lets go of its lock 15 later. As it is set usually, that takes two hours. */
+const ALIVE = "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3";
 const TABLES = `
   CREATE TABLE IF NOT EXISTS live (kind TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, name, key));
   CREATE TABLE IF NOT EXISTS live_alarm (kind TEXT NOT NULL, name TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (kind, name));`;
@@ -338,6 +342,7 @@ export class LiveHost {
   private readonly lines = new Set<Cell>();
   private turning = false;
   private started = 0;
+  private left = 0;
   private gap = 0;
 
   constructor(private readonly db: Database) {}
@@ -377,17 +382,23 @@ export class LiveHost {
     this.forgiver = setInterval(() => { for (const cell of this.cells.values()) cell.spent /= 2; }, 1000);
   }
 
-  /** Closes every socket, so that the browsers connect again to the next process, and saves all. */
-  async stop() {
+  /** Closes every socket, so that the browsers connect again, to the next process, and rings no more. Requests under way still reach the objects. */
+  leave() {
+    if (this.stopped) return;
     this.stopped = true;
+    this.left = Date.now();
     for (const timer of [this.sweeper, this.forgiver]) if (timer) clearInterval(timer);
     for (const { timer } of this.alarms.values()) clearTimeout(timer);
     for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
-    const at = Date.now();
-    await Promise.allSettled([...this.waiting]);
+  }
+
+  /** Saves all, then lets the next process begin. Only once no request is under way: what an object is told later is not kept. */
+  async stop() {
+    this.leave();
+    await Promise.race([Promise.allSettled([...this.waiting]), new Promise((ok) => setTimeout(ok, LAST_MS))]);
     try {
       await this.save();
-      await this.db.pool.query("INSERT INTO live_alarm (kind, name, at) VALUES ('', '', $1) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [at]);
+      await this.held().query("INSERT INTO live_alarm (kind, name, at) VALUES ('', '', $1) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [this.left]);
     } finally {
       this.guard?.release(true);
       this.guard = null;
@@ -503,7 +514,13 @@ export class LiveHost {
     }, SAVE_MS);
   }
 
+  private held(): PoolClient {
+    if (!this.guard) throw new Error("this process does not hold the live objects' lock");
+    return this.guard;
+  }
+
   private async write() {
+    const guard = this.held();
     const cells = this.dirty, alarms = this.dirtyAlarms;
     this.dirty = new Set();
     this.dirtyAlarms = new Map();
@@ -525,7 +542,7 @@ export class LiveHost {
         if (put[0]!.length) await client.query("INSERT INTO live (kind, name, key, value) SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value", put);
         if (unset.length) await client.query("DELETE FROM live_alarm USING unnest($1::text[], $2::text[]) AS gone (kind, name) WHERE live_alarm.kind = gone.kind AND live_alarm.name = gone.name", [unset.map((a) => a.kind), unset.map((a) => a.name)]);
         if (set.length) await client.query("INSERT INTO live_alarm (kind, name, at) SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[]) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)]);
-      });
+      }, guard);
     } catch (error) {
       for (const { cell, keys } of taken) {
         for (const key of keys) cell.unsaved.add(key);
@@ -577,12 +594,18 @@ export class LiveHost {
   /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */
   private async guardIt() {
     const client = await this.db.pool.connect();
-    for (let told = false; !(await client.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [ONLY_ONE])).rows[0]!.got; await new Promise((ok) => setTimeout(ok, 500))) {
-      if (!told) console.log("Another process has the live objects: waiting until it stops");
-      told = true;
+    client.on("error", () => {}); // the query that waits hears of it, or "end" follows
+    try {
+      await client.query(ALIVE);
+      for (let told = false; !(await client.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [ONLY_ONE])).rows[0]!.got; await new Promise((ok) => setTimeout(ok, 500))) {
+        if (!told) console.log("Another process has the live objects: waiting until it stops");
+        told = true;
+      }
+    } catch (error) {
+      client.release(true);
+      throw error;
     }
     this.guard = client;
-    client.on("error", () => {}); // "end" follows
     (client as unknown as Client).once("end", () => {
       if (this.guard !== client) return;
       this.guard = null;

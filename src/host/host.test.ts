@@ -107,6 +107,7 @@ class Counter extends LiveObject<{ made: string[] }> {
   async away() { return this.ctx.away; }
   async clear() { await this.ctx.storage.deleteAll(); this.n = 0; }
   async keys(options?: object) { return [...(await this.ctx.storage.list(options)).keys()]; }
+  async later(ms: number, by: number) { await Bun.sleep(ms); return this.add(by); }
   async fails() { throw new Error("on purpose"); }
   override async alarm() { await this.add(100); }
   override fetch(request: Request) {
@@ -139,6 +140,7 @@ async function run(url: string, port = 0) {
       const { pathname, protocol } = new URL(request.url);
       if (pathname === "/proto") return new Response(protocol);
       if (pathname === "/broken") throw new Error("on purpose");
+      if (pathname === "/slow") return COUNTERS.getByName("a").later(600, 5).then((n) => new Response(String(n)));
       const headers = new Headers(request.headers);
       headers.set("x-who", "Ana");
       return COUNTERS.getByName(pathname.slice(1)).fetch(new Request(request, { headers }));
@@ -245,6 +247,52 @@ describe("live objects", () => {
     await first.stop();
     expect(await (await second).counters.getByName("a").add(0)).toBe(3);
     quiet.mockRestore();
+  });
+
+  test("the next process begins only once the last answer of the one before is given and saved, however slowly", async () => {
+    const { url } = await freshDatabase();
+    const quiet = spyOn(console, "log").mockImplementation(() => {});
+    const first = await run(url);
+    const real = first.db.transaction.bind(first.db);
+    first.db.transaction = async (...given) => (await Bun.sleep(300), real(...given));
+    const answer = fetch(`http://${first.at}/slow`).then((r) => r.text());
+    await until(() => first.live.stats().live_objects === 1);
+    const second = run(url).then(async ({ counters, db }) => ({ n: await counters.getByName("a").add(1), db })); // someone comes at once
+    await first.stop();
+    expect(await answer).toBe("5");
+    const { n, db } = await second;
+    expect(n).toBe(6);
+    await expect(first.live.save()).resolves.toBeUndefined(); // it has nothing left to write
+    await until(async () => (await db.prepare("SELECT value FROM live WHERE key = 'n'").first())?.value === "6");
+    quiet.mockRestore();
+  });
+
+  test("a process that lost the lock writes nothing while another one holds it, and goes on when it has it again", async () => {
+    const { url } = await freshDatabase();
+    const { counters, live, db } = await run(url);
+    const quiet = [spyOn(console, "error").mockImplementation(() => {}), spyOn(console, "log").mockImplementation(() => {})];
+    await counters.getByName("a").add(1);
+    await live.save();
+    const kept = async () => (await db.prepare("SELECT value FROM live WHERE key = 'n'").first())?.value;
+    const other = new Database(url, { max: 1 });
+    const { rows: [holder] } = await other.pool.query("SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND objid = 7015003");
+    const taken = other.pool.query("SELECT pg_advisory_lock(7015003)"); // next in line
+    await until(async () => (await db.prepare("SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").first())?.n === 1);
+    await db.pool.query("SELECT pg_terminate_backend($1)", [holder!.pid]);
+    await taken;
+    expect(await counters.getByName("a").add(1)).toBe(2);
+    await expect(live.save()).rejects.toThrow();
+    await Bun.sleep(600);
+    expect(await kept()).toBe("1");
+    await other.close();
+    await until(async () => (await kept()) === "2");
+    for (const spy of quiet) spy.mockRestore();
+  });
+
+  test("the lock of a machine that died is let go within half a minute, not after the system's two hours", async () => {
+    const { live } = await run((await freshDatabase()).url);
+    const asked = await (live as unknown as { guard: { query(sql: string): Promise<{ rows: { s: string }[] }> } }).guard.query("SELECT current_setting('tcp_keepalives_idle')::int + current_setting('tcp_keepalives_interval')::int * current_setting('tcp_keepalives_count')::int AS s");
+    expect(Number(asked.rows[0]!.s)).toBe(25);
   });
 
   test("while the database is away an object goes on, and is saved when it is back", async () => {

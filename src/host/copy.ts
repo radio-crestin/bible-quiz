@@ -1,5 +1,5 @@
 /** Moves a site's data from D1 to PostgreSQL, and back, for tables of the same names on both sides. Nothing is taken on trust: every row is read again and compared. */
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type { Database } from "./db";
 
 type Row = Record<string, unknown>;
@@ -24,7 +24,7 @@ const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const PAGE = 1000;
 
 /** The tables of the database, each after those that it points to. */
-async function tablesOf(client: PoolClient, { skip = [], derived = [] }: Choice): Promise<Table[]> {
+async function tablesOf(client: Pool | PoolClient, { skip = [], derived = [] }: Choice): Promise<Table[]> {
   const { rows } = await client.query<{ name: string; key: string[] | null; to: string[]; columns: Column[]; identity: string[] }>(`
     SELECT c.relname AS name,
       (SELECT array_agg(a.attname::text ORDER BY k.place) FROM pg_index i, unnest(i.indkey) WITH ORDINALITY AS k (attnum, place) JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum WHERE i.indrelid = c.oid AND i.indisprimary) AS key,
@@ -88,6 +88,13 @@ async function fromD1(ask: Ask, table: Table, { from = {}, page = {}, read = {} 
   }
 }
 
+/** Every table with what D1 has of it. Asked for before anything is begun here: D1 may take minutes, and PostgreSQL ends a transaction that is quiet for long. */
+async function readD1(db: Database, ask: Ask, choice: Choice) {
+  const all: { table: Table; had: Awaited<ReturnType<typeof fromD1>> }[] = [];
+  for (const table of await tablesOf(db.pool, choice)) all.push({ table, had: await fromD1(ask, table, choice) });
+  return all;
+}
+
 async function fromPostgres(client: PoolClient, table: Table, columns: Column[]): Promise<Map<string, Row>> {
   // JSON as text, or the driver would read it.
   const { rows } = await client.query<Row>(`SELECT ${columns.map((c) => (c.type.startsWith("json") ? `${quoted(c.name)}::text AS ${quoted(c.name)}` : quoted(c.name))).join(", ")} FROM ${quoted(table.name)}`);
@@ -102,21 +109,20 @@ const differ = (a: Map<string, Row>, b: Map<string, Row>) => [...a].filter(([key
 export interface Copied { table: string; rows: number; /** A table that D1 does not have yet. */ new?: true }
 
 /** Empties the database's tables and fills them with what D1 has, whole or not at all: it is kept only if every row reads the same afterwards. */
-export function copyIn(db: Database, ask: Ask, choice: Choice = {}): Promise<Copied[]> {
+export async function copyIn(db: Database, ask: Ask, choice: Choice = {}): Promise<Copied[]> {
+  const all = await readD1(db, ask, choice);
   return db.transaction(async (client) => {
-    const tables = await tablesOf(client, choice);
-    await client.query(`TRUNCATE ${[...tables.map((t) => t.name), ...(choice.derived ?? [])].map(quoted).join(", ")}`);
+    await client.query(`TRUNCATE ${[...all.map(({ table }) => table.name), ...(choice.derived ?? [])].map(quoted).join(", ")}`);
     const report: Copied[] = [];
-    for (const table of tables) {
-      const had = await fromD1(ask, table, choice);
+    for (const { table, had } of all) {
       if (!had) { report.push({ table: table.name, rows: 0, new: true }); continue; }
       const { columns, rows } = had;
-      const all = [...rows.values()];
-      for (let at = 0; at < all.length; at += 200) {
+      const values = [...rows.values()];
+      for (let at = 0; at < values.length; at += 200) {
         const names = columns.map((c) => quoted(c.name)).join(", ");
         // As text, each turned into its column's own type by the database.
         const casts = columns.map((c) => `(r ->> '${c.name.replaceAll("'", "''")}')::${c.type}`).join(", ");
-        await client.query(`INSERT INTO ${quoted(table.name)} (${names}) SELECT ${casts} FROM json_array_elements($1::json) r`, [JSON.stringify(all.slice(at, at + 200).map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v !== null && typeof v === "object" ? JSON.stringify(v) : v]))))]);
+        await client.query(`INSERT INTO ${quoted(table.name)} (${names}) SELECT ${casts} FROM json_array_elements($1::json) r`, [JSON.stringify(values.slice(at, at + 200).map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v !== null && typeof v === "object" ? JSON.stringify(v) : v]))))]);
       }
       const now = await fromPostgres(client, table, columns);
       const wrong = differ(rows, now);
@@ -129,11 +135,11 @@ export function copyIn(db: Database, ask: Ask, choice: Choice = {}): Promise<Cop
 }
 
 /** What each side has that the other does not, or not the same: nothing is changed. */
-export function compare(db: Database, ask: Ask, choice: Choice = {}): Promise<{ table: string; there: number; here: number; onlyThere: Row[]; onlyHere: Row[] }[]> {
+export async function compare(db: Database, ask: Ask, choice: Choice = {}): Promise<{ table: string; there: number; here: number; onlyThere: Row[]; onlyHere: Row[] }[]> {
+  const all = await readD1(db, ask, choice);
   return db.transaction(async (client) => {
     const report = [];
-    for (const table of await tablesOf(client, choice)) {
-      const had = await fromD1(ask, table, choice);
+    for (const { table, had } of all) {
       const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
       const only = (rows: Map<string, Row>) => new Map([...rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
       const [there, here] = [only(had?.rows ?? new Map()), only(await fromPostgres(client, table, columns))];
@@ -152,11 +158,11 @@ const PIECES = "way_back_piece"; // where they wait for each other
  * First what changed: a row that points to something else by now must not go with what it pointed to. Then what is gone, which
  * makes room for what is new, such as another account with the same email.
  */
-export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<string[]> {
+export async function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<string[]> {
+  const all = await readD1(db, ask, choice);
   return db.transaction(async (client) => {
     const [changed, gone, added, pieces]: [string[], string[], string[], string[]] = [[], [], [], []];
-    for (const table of await tablesOf(client, choice)) {
-      const had = await fromD1(ask, table, choice);
+    for (const { table, had } of all) {
       const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
       const here = await fromPostgres(client, table, columns);
       if (!had) {
@@ -164,7 +170,8 @@ export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<st
         continue;
       }
       const there = new Map([...had.rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
-      const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+      // Wrangler takes these two words for a transaction of its own, wherever they stand, and refuses the file.
+      const text = (value: string) => `'${value.replaceAll("'", "''").replaceAll("BEGIN TRANSACTION", "BEGIN' || ' TRANSACTION").replaceAll("COMMIT;", "COMMIT' || ';")}'`;
       const literal = (value: unknown) => {
         if (value === null) return "NULL";
         if (typeof value === "boolean") return value ? "1" : "0";
@@ -192,9 +199,9 @@ export function wayBack(db: Database, ask: Ask, choice: Choice = {}): Promise<st
         (old ? changed : added).push(statement);
       }
     }
-    const all = [...changed, ...gone, ...added];
-    if (!all.length) return [];
+    const writes = [...changed, ...gone, ...added];
+    if (!writes.length) return [];
     const held = pieces.length ? { before: [`CREATE TABLE ${PIECES} (n INTEGER PRIMARY KEY, part TEXT NOT NULL);`, ...pieces], after: [`DROP TABLE ${PIECES};`] } : { before: [], after: [] };
-    return ["PRAGMA defer_foreign_keys = ON;", ...held.before, ...all, ...held.after];
+    return ["PRAGMA defer_foreign_keys = ON;", ...held.before, ...writes, ...held.after];
   });
 }

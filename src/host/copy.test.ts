@@ -1,6 +1,7 @@
 import { Database as Sqlite } from "bun:sqlite";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { type Ask, compare, copyIn, wayBack } from "./copy";
+import { Database } from "./db";
 import { freshDatabase } from "./testing";
 
 setDefaultTimeout(30_000);
@@ -57,6 +58,23 @@ test("a text that PostgreSQL has no letters for comes over without them, and is 
   expect((await db.prepare("SELECT data, title FROM doc ORDER BY id").all<object>()).results).toEqual([{ data: '{"title": "Noe"}', title: "Noe" }, { data: '{"title":  "Noe"}', title: "Noe" }]);
   expect(await db.prepare("SELECT said FROM note").first<object>()).toEqual({ said: "ab" });
   expect(await wayBack(db, ask, { ...choice, read })).toEqual([]);
+});
+
+test("the database is left alone while D1 is slow to answer, which may be longer than a quiet transaction may last", async () => {
+  const { old, db, ask, choice } = await both();
+  fill(old);
+  const name = (await db.prepare("SELECT current_database() AS name").first<{ name: string }>())!.name;
+  await db.pool.query(`ALTER DATABASE ${name} SET idle_in_transaction_session_timeout = '100ms'`);
+  const fresh = new Database((await db.prepare("SELECT 'postgres://postgres:local@127.0.0.1:' || current_setting('port') || '/' || current_database() AS url").first<{ url: string }>())!.url);
+  const slow: Ask = async (sql) => (await Bun.sleep(30), sql.includes("LIMIT") && (await Bun.sleep(150)), ask(sql));
+  expect((await copyIn(fresh, slow, choice)).find((r) => r.table === "doc")).toEqual({ table: "doc", rows: 39 });
+  await fresh.pool.query("UPDATE note SET said = 'BEGIN TRANSACTION; COMMIT;' WHERE id = 7");
+  expect((await compare(fresh, slow, choice)).filter((t) => t.onlyHere.length).map((t) => t.table)).toEqual(["note"]);
+  const back = await wayBack(fresh, slow, choice);
+  expect(back.join("\n")).not.toMatch(/BEGIN TRANSACTION|COMMIT;/); // Wrangler would take these for its own
+  old.transaction(() => { for (const statement of back) old.run(statement); })();
+  expect(old.query("SELECT said FROM note WHERE id = 7").get()).toEqual({ said: "BEGIN TRANSACTION; COMMIT;" });
+  await fresh.close();
 });
 
 test("a copy that is not the same is not kept, nor one that would leave something behind", async () => {

@@ -24,7 +24,7 @@ if (!hosts?.length && !["127.0.0.1", "localhost", "::1"].includes(HOST)) throw n
 
 // What a visitor asks for may not take longer than this, nor keep the games from being saved: those have connections of their own.
 const db = new Database(DATABASE_URL, { max: 12, statement_timeout: 15_000 });
-const saving = new Database(DATABASE_URL, { max: 4 });
+const saving = new Database(DATABASE_URL, { max: 4, query_timeout: 20_000 }); // a database that went away without a word does not hold them up for ever
 const live = new LiveHost(saving);
 const pages = process.env.PAGES ?? "dist";
 const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;
