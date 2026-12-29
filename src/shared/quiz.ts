@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { filled } from "./text";
 import { CATEGORIES, FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
@@ -34,6 +35,7 @@ export const question = z.strictObject({
     .default(USUAL_POINTS)
     .describe(`The most a right answer can earn, from 0 (none) to ${LIMITS.points}; faster answers earn more of it. ${USUAL_POINTS} is the usual, 2000 or 3000 suit a hard question. The words are from older files: normal is ${USUAL_POINTS}, double 2000, none 0`),
   reference: text(LIMITS.title).default(none).describe("The Bible verse of the answer, shown after the question closes"),
+  explanation: text(LIMITS.explanation).transform((words) => (filled(words) ? words : undefined)).optional().describe("Why the right answer is right, in a sentence or two. Everyone reads it once the question closes, never before; the game then waits longer, by its number of words. Leave it out where there is nothing to explain"),
   category: z.enum(CATEGORIES).optional().describe("What it asks for"),
   tags: z.array(text(LIMITS.keyword)).max(LIMITS.tags).optional().describe("The people, events and topics it is about, such as David or Healings"),
   source: source.optional().describe("Where this question comes from, when that is not where the whole quiz does. Keep it: its licence asks for it"),

@@ -139,6 +139,7 @@ export const GUIDE = `Bible Quiz is a live game: people see each question on a b
 A quiz is a list of slides. Write every text in Romanian (ro) and in English (en), each as a native speaker says it.
 Keep questions under 95 characters and options under 28: they are read from far away. Longer ones are accepted, but hard to read. Give 2 to 4 options of the same kind, with the right one in a different place each time.
 Check every answer against its Bible verse and give the verse as the reference. Leave out what depends on one translation or one church's teaching.
+A question may have an explanation: why the right answer is right, in a sentence or two, read by everyone after the answer. Write one where the answer surprises or teaches something, or when the person asks for it.
 Thousands of checked questions are here already: look with search_questions first, and put the fitting ones in by their id. Write your own for what is missing, or when the person asks for them.
 Easy questions first. 1000 points is usual; a hard question can have 2000 or 3000.
 After a quiz is saved, fix the problems in the answer, if there are any, and give the person its link: they start the game there.`;

@@ -301,7 +301,7 @@ export class GameRoom extends LiveObject<Env> {
       }
       case "auto":
         if (!(seat.host || this.leads(seat)) || typeof m.on !== "boolean") return;
-        game.setAuto(m.on, now);
+        game.setAuto(m.on, now, m.anew === true);
         game.tick(now);
         return this.changed(now);
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away

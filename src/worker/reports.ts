@@ -15,10 +15,11 @@ const TRIES = 5;
 /** A correction holds all of a person's quizzes that have the question, up to 50 MB of them: ten at once would fill the memory. */
 const oneByOne = line(1, 20);
 
+const NONE: Text = { ro: "", en: "" };
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
 const options = (q: Question) => q.options.filter((o) => filled(o.text)).map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct]));
 const rights = (q: Question) => options({ ...q, options: q.options.filter((o) => o.correct) }).sort().join();
-const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference);
+const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
 const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
 
 /**
@@ -108,7 +109,7 @@ export class Reports {
         continue;
       }
       const question = JSON.parse(asked) as Question;
-      const key = JSON.stringify([question.id, question.text, options(question), question.reference]);
+      const key = JSON.stringify([question.id, question.text, options(question), question.reference, question.explanation]);
       let report = found.get(key);
       if (!report) found.set(key, (report = { question, quizzes: [], answers: [], ids: [] }));
       report.quizzes.push({ id: quiz_id, title: JSON.parse(title) });
@@ -183,7 +184,7 @@ export class Reports {
             return s;
           }
           changed = true;
-          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference };
+          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference, explanation: now.explanation };
         });
         if (!changed) continue;
         const write = this.db
