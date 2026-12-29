@@ -43,7 +43,6 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
         { "text": { "ro": "Iosua", "en": "Joshua" }, "correct": false },
         { "text": { "ro": "Core", "en": "Korah" }, "correct": false }
       ],
-      "seconds": 20,
       "points": 1000,
       "reference": { "ro": "Exodul 7:1", "en": "Exodus 7:1" }
     }
@@ -56,7 +55,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 - `icons: true`: each option also carries a small icon, for people who can't tell its colour. Leave it out unless they ask for it.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
-- `seconds`: 5 to 240. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
+- `seconds`: leave it out, and the time follows the number of words of the question and its options. Write it, from 5 to 240, only when the user asks for a time of their own. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
 
 ## Write it well
 - Short: a question under 95 characters, an option under 28. It is read from far away.

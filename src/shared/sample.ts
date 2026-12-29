@@ -7,7 +7,7 @@ export function sample(lang: Lang): Quiz {
   const t = (ro: string, en: string) => (lang === "ro" ? { ro, en: "" } : { ro: "", en });
   const ask = (text: Quiz["title"], right: Quiz["title"][], wrong: Quiz["title"][], more: Partial<Question>): Question => ({
     type: "question", text, showText: true, options: [...right.map((text) => ({ text, correct: true })), ...wrong.map((text) => ({ text, correct: false }))],
-    seconds: 20, points: USUAL_POINTS, reference: { ro: "", en: "" }, ...more,
+    points: USUAL_POINTS, reference: { ro: "", en: "" }, ...more,
   });
   const same = (s: string) => t(s, s);
   return {

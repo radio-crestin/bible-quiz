@@ -34,7 +34,6 @@ export interface SlideView {
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
-  seconds?: number;
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud
@@ -70,6 +69,7 @@ export interface View {
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
+  held?: boolean; // among friends and alone: somebody paused it, to read
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
@@ -105,7 +105,8 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
   | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
@@ -115,7 +116,7 @@ export type ToServer =
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause
+  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again

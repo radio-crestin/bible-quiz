@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Problem, quizProblems, slideProblems } from "../../shared/check";
+import { secondsFor } from "../../shared/reading";
 import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
@@ -523,7 +524,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
       {children}
       {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
       <div class="settings">
-        {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds} onChange={(e) => put({ seconds: Number(e.currentTarget.value) })}>{[...new Set([...TIMES, slide.seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
+        {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {secondsFor({ ...slide, seconds: undefined })}{"\u00a0"}s</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
         <label>{t.reference}<Field of={slide.reference} lg={lg} max={LIMITS.title} hint={t.referenceHint} label={t.reference} onChange={(reference) => put({ reference })} /></label>
         {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}

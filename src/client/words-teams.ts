@@ -1,9 +1,9 @@
 /** The words of playing in teams: [Romanian, English]. */
 export const TEAMS = {
-  team0: ["Mov", "Purple"],
-  team1: ["Roz", "Pink"],
-  team2: ["Turcoaz", "Turquoise"],
-  team3: ["Alb", "White"],
+  team0: ["Albastru", "Blue"],
+  team1: ["Verde", "Green"],
+  team2: ["Alb", "White"],
+  team3: ["Corai", "Coral"],
   inTeams: ["Jucați în echipe?", "Play in teams?"],
   noTeams: ["Fără echipe", "No teams"],
   teams2: ["2 echipe", "2 teams"],

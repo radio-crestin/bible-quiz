@@ -1,0 +1,20 @@
+import type { Question } from "./quiz";
+import { type Lang, type Text, pick } from "./text";
+
+/** How long people need for the words on their screens. */
+
+const WORD_MS = 400; // 150 words a minute: calm reading, also for children, and from the back of a hall
+const THINK_S = 10; // and to think, once they have read
+/** A question is open for no less and no more than this, in seconds, unless its maker gave it a time of their own. */
+export const [SHORTEST, LONGEST] = [12, 60];
+export const LANGS: readonly Lang[] = ["ro", "en"];
+
+/** "s-a" is one word, "1:3" two, and a mark that stands alone is none. */
+export const wordsIn = (texts: Text[], lang: Lang): number => texts.reduce((n, text) => n + (pick(text, lang).match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0), 0);
+
+/** Time to read these words, in the longer one of `langs`, those on the screens. Nothing is added, and there is no limit: that is for who asks. */
+export const readingMs = (texts: Text[], langs = LANGS): number => WORD_MS * Math.max(...langs.map((lang) => wordsIn(texts, lang)));
+
+/** How long a question is open, in seconds: the time its maker chose or, by itself, what the words of it and of its options take. */
+export const secondsFor = ({ seconds, text, options }: Pick<Question, "seconds" | "text" | "options">, langs = LANGS): number =>
+  seconds ?? Math.min(LONGEST, Math.max(SHORTEST, Math.round(THINK_S + readingMs([text, ...options.map((o) => o.text)], langs) / 1000)));
