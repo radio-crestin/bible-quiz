@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
-import { CLOSED } from "../src/shared/protocol";
+import { CLOSED, ownWay } from "../src/shared/protocol";
 import { Person, SITE, Seat } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
@@ -535,6 +535,21 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", `/api/quizzes/${id}`)).status).toBe(200);
   });
 
+  test("the home page gets the whole list mixed, then its quizzes by their ids, each once", async () => {
+    const guest = new Person();
+    const order = async (of: string) => (await guest.send("GET", `/api/order?${of}`)).body as { ids: string[]; some: { id: string }[] };
+    const [one, other] = [await order("sort=mixed&count=24"), await order("sort=mixed&count=24")];
+    const total = (await guest.send("GET", "/api/subjects")).body.reduce((n: number, s: { count: number }) => n + s.count, 0);
+    expect(one.ids).toHaveLength(total);
+    expect(new Set(one.ids).size).toBe(total);
+    expect(one.ids).not.toEqual(other.ids);
+    expect(one.some.map((q) => q.id)).toEqual(one.ids.slice(0, 24));
+    const next = one.ids.slice(24, 48);
+    expect((await guest.send("GET", `/api/quizzes?ids=${next}`)).body.map((q: { id: string }) => q.id)).toEqual(next);
+    expect((await order("sort=played&count=24")).ids.toSorted()).toEqual(one.ids.toSorted());
+    expect((await guest.send("GET", "/api/order?sort=newest")).status).toBe(422);
+  });
+
   test("signing up makes nobody the site's owner, who alone fills the public list", async () => {
     // Seen to fail on an empty database, where the first account used to become the owner.
     for (const person of [ana, dan]) expect((await person.send("GET", "/api/me")).body.owner).toBe(false);
@@ -595,3 +610,56 @@ test.concurrent("the page's tools for assistants do the same as the panel", asyn
   expect((await ana.send("POST", "/api/tools/delete_quiz", { id: made.body.id })).status).toBe(200);
 });
 
+describe("a whole hall behind one address", () => {
+  test("its pages ask for everything by the site's own way, which Cloudflare's limit on /api/ does not count", async () => {
+    // Only `call` and `useLive` ask, and both by that way. The file of someone's own data is a link that one person presses.
+    const asks: string[] = [];
+    for (const file of new Bun.Glob("src/client/**/*.{ts,tsx}").scanSync())
+      for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|(href|action|src)=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
+    expect(asks.filter((line) => !/ownWay\(|fetch\((FILES\[|"\/")/.test(line))).toEqual([expect.stringMatching(/^pages\/me\.tsx: .*\/api\/me\/data/)]);
+    expect(["/api/site", "/api/games/123456/ws", "/x/api/site"].map(ownWay)).toEqual(["/-/site", "/-/games/123456/ws", "/x/api/site"]);
+  });
+
+  test("a hundred phones come into the same game at once, and nobody is refused", async () => {
+    const { code, token } = await game(ana);
+    const host = await Seat.open(code, { role: "host", token });
+    const from = { "cf-connecting-ip": "198.51.100.7" };
+    const asked: number[] = [];
+    // What the page does: home page, code, the game's page, its socket, a name.
+    const phones = await Promise.all(Array.from({ length: 100 }, async () => {
+      const phone = new Person();
+      for (const path of ["/-/me", "/-/source", "/-/subjects", `/-/games/${code}`, `/-/games/${code}`]) asked.push((await phone.send("GET", path, undefined, from)).status);
+      return Seat.player(code, { way: "/-/", from });
+    }));
+    expect(asked.filter((status) => status !== 200)).toEqual([]);
+    expect(new Set(phones.map((p) => p.name)).size).toBe(100);
+    await host.until((s) => s.view?.players === 100);
+    for (const seat of [host, ...phones]) seat.leave();
+  }, 60_000);
+
+  test("the site's own way opens nothing that /api/ keeps shut", async () => {
+    const both = (ask: (way: string) => Promise<unknown>) => Promise.all(["/-/", "/api/"].map(ask));
+    const [own, api] = await both((way) => fetch(`${SITE}${way}site`).then((r) => r.json()));
+    expect(own).toEqual(api);
+    expect(await both((way) => fetch(`${SITE}${way}quizzes`, { method: "POST", headers: { origin: "https://example.com" } }).then((r) => r.status))).toEqual([403, 403]);
+    expect(await both((way) => fetch(`${SITE}${way}quizzes`, { method: "POST" }).then((r) => r.status))).toEqual([403, 403]);
+    expect(await both((way) => fetch(`${SITE}${way}auth/request-password-reset`, { method: "POST", headers: { origin: SITE } }).then((r) => r.status))).toEqual([404, 404]);
+    expect(await both((way) => ana.send("POST", `${way}auth/verify-password`, { password: "o-parola-buna" }).then((r) => r.status))).toEqual([404, 404]); // it would tell a guess at any speed
+    for (const path of ["me", "games/123456/ws"]) // another site's page may not read either, nor follow a game
+      expect(await both((way) => fetch(`${SITE}${way}${path}`, { headers: { origin: "https://example.com" } }).then((r) => r.status))).toEqual([403, 403]);
+    expect(await both((way) => fetch(`${SITE}${way}`).then((r) => r.status))).toEqual([404, 404]);
+    expect(await both((way) => new Promise((ok) => (new WebSocket(`${SITE.replace("http", "ws")}${way}games/000000/ws`).onclose = ({ code }) => ok(code))))).toEqual([CLOSED.gone, CLOSED.gone]);
+  });
+
+  test("guessing passwords, asking for reset emails and making games stop at the same count, whichever way each try takes", async () => {
+    const statuses = async (tries: number, path: string, body: unknown) => {
+      const guesser = new Person();
+      const all: number[] = [];
+      for (let i = 0; i < tries; i++) all.push((await guesser.send("POST", `${i % 2 ? "/api/" : "/-/"}${path}`, body)).status);
+      return all;
+    };
+    expect(await statuses(5, "auth/sign-in/email", { email: "nobody@example.com", password: "nu-e-parola" })).toEqual([401, 401, 401, 429, 429]);
+    expect(await statuses(5, "forgot", { email: `nobody-${crypto.randomUUID()}@example.com`, lang: "ro" })).toEqual([204, 204, 204, 429, 429]);
+    expect((await statuses(45, "games", { quizId: "none" })).filter((status) => status === 429).length).toBeGreaterThanOrEqual(5); // a minute may end between them, and the count with it
+  });
+});

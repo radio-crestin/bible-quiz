@@ -33,6 +33,12 @@ const sees = async (what: () => Promise<boolean>) => {
   for (let i = 0; i < 40; i++) if (await what()) return true; else await Bun.sleep(100);
   return false;
 };
+/** What the site has counted of a quiz: its games, how many went to the end, and the sum of their averages. It comes a moment after the answer. */
+const counted = async (quizId: string, games: number, ended: number, score: number) => {
+  let row: any;
+  await sees(async () => ([row] = await sql(`SELECT games, ended, score FROM play WHERE quiz_id = '${quizId}'`), row?.games === games && row.ended === ended));
+  expect(row).toEqual({ games, ended, score });
+};
 /** Answers as soon as the question opens, or `late` ms after that. */
 const answers = async (seat: Seat, index: number, choice: number, late = 0) => {
   await seat.until((s) => s.view?.phase === "open" && s.view.index === index, 20_000);
@@ -101,6 +107,7 @@ describe.skipIf(!local).concurrent("online", () => {
     for (const s of all) expect(s.view!.top!.map((p) => p.name)).toEqual(names);
     for (const s of [fast, slow]) expect(s.heard.join("")).not.toContain(secret);
     expect(hidden.view!.me).toMatchObject({ rank: 2, shown: false, hits: 2 });
+    await counted(PLAY, 1, 1, 1000); // one game, however many play it, and those who are not shown too
 
     const board = async () => (await visitor.send("GET", `/api/quizzes/${PLAY}/top`)).body.top;
     const top = await board();
@@ -177,6 +184,10 @@ test("alone, the first question comes at once, the answer stays until its reader
   expect(seat.view!.me).toMatchObject({ name: "", hits: 1 });
   seat.say({ t: "again" });
   await seat.phase("ready", 0);
+  if (!local) return;
+  await counted(body.id, 1, 1, 500);
+  await answers(seat, 0, 1);
+  await counted(body.id, 2, 1, 500); // the second one is played as well, but not to its end
 });
 
 describe.concurrent("with friends", () => {
@@ -185,11 +196,11 @@ describe.concurrent("with friends", () => {
     const { body } = await ana.send("POST", "/api/quizzes", quiz);
     const game = (await ana.send("POST", "/api/games", { quizId: body.id, friends: "unless-aloud" })).body as { code: string; token: string; hosts: boolean };
     expect(game.hosts).toBe(false); // every question is on the screens: they play too
-    return game;
+    return { ...game, quizId: body.id as string };
   };
 
   test("whoever opened it plays, starts it, and starts it again; the rest goes by itself", async () => {
-    const { code, token } = await open();
+    const { code, token, quizId } = await open();
     const friend = await Seat.player(code);
     const starter = await Seat.player(code, { host: token });
     await friend.until((s) => s.view!.names?.length === 2);
@@ -204,6 +215,7 @@ describe.concurrent("with friends", () => {
       expect(friend.view!.top?.map((p) => p.id)).toEqual(index ? undefined : [starter, friend].map((s) => s.joined!.id)); // once, in the middle
     }
     await friend.until((s) => s.view?.phase === "podium", 15_000);
+    if (local) await counted(quizId, 1, 1, 500);
     friend.say({ t: "again" });
     starter.say({ t: "again" });
     await friend.phase("lobby");

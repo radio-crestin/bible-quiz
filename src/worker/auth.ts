@@ -92,7 +92,7 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/request-password-reset", "/token", "/update-user", "/oauth2/userinfo"], // the first: only through /api/forgot, which counts; the last: a key given before the scopes below could still ask who the person is
+    disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last: a key given before the scopes below could still ask who the person is
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({

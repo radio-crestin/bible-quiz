@@ -59,6 +59,9 @@ export const sql = async (statement: string): Promise<any[]> => {
   return rows.map((row) => Object.fromEntries(row.map((value, i) => [columns[i], value])));
 };
 
+/** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. */
+type Asked = { way?: string; from?: Record<string, string> };
+
 /** One socket in a game. `heard` keeps every message exactly as it came. */
 export class Seat {
   readonly heard: string[] = [];
@@ -83,8 +86,8 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE): Promise<Seat> {
-    const ws = new WebSocket(`${site.replace("http", "ws")}/api/games/${code}/ws`);
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/api/", from }: Asked = {}): Promise<Seat> {
+    const ws = new WebSocket(`${site.replace("http", "ws")}${way}games/${code}/ws`, { headers: from ?? {} } as unknown as string[]); // Bun takes headers here, which the browser's types do not know
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });
@@ -92,8 +95,8 @@ export class Seat {
   }
 
   /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
-  static async player(code: string, { lang = "ro", kind = "woman", key, host }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } = {}): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player", host });
+  static async player(code: string, { lang = "ro", kind = "woman", key, host, ...asked }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } & Asked = {}): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host }, SITE, asked);
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
     seat.say({ t: "join", name: seat.offered[0]![kind], key });
