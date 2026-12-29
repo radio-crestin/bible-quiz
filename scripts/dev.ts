@@ -10,7 +10,8 @@ const env = { ...process.env, X_LOCAL_OBSERVABILITY: "false", WRANGLER_SEND_METR
 const run = (...cmd: string[]) => Bun.spawn(["bunx", ...cmd], { env, stdio: ["ignore", "inherit", "inherit"] });
 
 if (!existsSync(".dev.vars")) await Bun.write(".dev.vars", `BETTER_AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
-const build = ["vite", "build", "--outDir", localPages, "--emptyOutDir"];
+// Vite lets one build at a time into a folder of code, as they would share dist/. One with a folder of its own need not wait.
+const build = ["vite", "build", "--outDir", localPages, "--emptyOutDir", ...(localPages === "dist" ? [] : ["--bypass-lock"])];
 if ((await run(...build).exited) || (await run("wrangler", "d1", "migrations", "apply", "DB", "--local", ...localState).exited)) process.exit(1);
 if (await Bun.spawn(["bun", "scripts/ready/load.ts", "--local"], { env, stdio: ["ignore", "inherit", "inherit"] }).exited) process.exit(1);
 
