@@ -2,8 +2,9 @@
  * The site with Google sign-in turned on, and nobody at Google: this plays its part, for tests/google.test.ts.
  * The "code" that comes back from Google is here the person themselves, as Google would describe them.
  * Run by Node: Wrangler's harness cannot reach its Worker from Bun. Prints the site's address, and stops with its input.
+ * Asked for with the folder of the built pages: the one of this run, which is not always the dist/ of wrangler.jsonc.
  */
-import { createTestHarness } from "wrangler";
+import { createTestHarness, experimental_readRawConfig } from "wrangler";
 
 const real = globalThis.fetch;
 const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -19,8 +20,9 @@ const google = async (input: ConstructorParameters<typeof Request>[0], init?: Re
 };
 globalThis.fetch = google as typeof fetch;
 
+const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
 const site = createTestHarness({
-  workers: [{ configPath: "wrangler.jsonc", secrets: { BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" } }],
+  workers: [{ config: { ...rawConfig, assets: { ...rawConfig.assets, directory: process.argv[2]! } }, secrets: { BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" } }],
 });
 const { url } = await site.listen();
 await site.getWorker().applyD1Migrations("DB");

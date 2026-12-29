@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { localPages } from "../scripts/wrangler";
 import { Person } from "./support";
 
 setDefaultTimeout(20_000);
@@ -7,7 +8,7 @@ setDefaultTimeout(20_000);
 let node: Bun.Subprocess<"pipe", "pipe", "inherit">;
 let site = "";
 beforeAll(async () => {
-  node = Bun.spawn(["node", "tests/google-site.ts"], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  node = Bun.spawn(["node", "tests/google-site.ts", localPages], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let said = "";
   for await (const chunk of node.stdout.pipeThrough(new TextDecoderStream())) if ((site = (said += chunk).match(/^READY (\S+)$/m)?.[1] ?? "")) break;
   expect(site).not.toBe("");
