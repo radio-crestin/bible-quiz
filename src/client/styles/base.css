@@ -12,6 +12,20 @@
 @font-face { font-family: Numbers; font-weight: 300 900; font-display: swap; src: url("../../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+30-39; }
 * { box-sizing: border-box; margin: 0; }
 ul, ol { list-style: none; padding: 0; }
+/* The place of the scrollbar is kept, also while there is none, or everything would step aside each time one came. Only the big screen, which never scrolls, takes the whole width. */
+html { scrollbar-gutter: stable; } html:has(.wall) { scrollbar-gutter: auto; }
+/* That place shows the page's one colour, so it takes the colour of what fills the screen: the stage, a right or a wrong answer, the podium's night. */
+html:has(.stage) { --under: var(--blue7); } html:has(.night) { --under: #0f2192; } html:has(.wash.good) { --under: var(--good); } html:has(.wash.bad) { --under: var(--bad); }
+html { --strip: var(--under, var(--page)); } html:has(.beside) { --strip: color-mix(in srgb, #06103a 40%, var(--under)); } /* as dark as the page beside the open sound panel, whose shade leaves that place out */
+/* With a mouse, the scrollbars are the site's own: a round handle, no arrows, and behind it what is there anyway. A finger has the phone's; who asks for strong contrast has the system's. */
+html { --thumb: var(--blue6); --thumb-over: var(--blue5); } html:has(.stage) { --thumb: #ffffffa6; --thumb-over: #fff; }
+.card, .dialog-in { --thumb: var(--blue6); --thumb-over: var(--blue5); } .options textarea { --thumb: currentColor; --thumb-over: currentColor; }
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  ::-webkit-scrollbar { width: 14px; height: 14px; } ::-webkit-scrollbar-button { display: none; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: none; } html::-webkit-scrollbar-track { background: var(--strip); }
+  ::-webkit-scrollbar-thumb { min-height: 44px; border: 3px solid #0000; border-radius: 99px; background: var(--thumb) padding-box; } ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--thumb-over); }
+  .dialog-in::-webkit-scrollbar-track { margin-block: 18px; } /* its corners are round */
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-color: var(--thumb) #0000; } html { scrollbar-color: var(--thumb) var(--strip); } }
+}
 body { min-height: 100dvh; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-wrap: break-word; }
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 #app > main { flex: 1; }
@@ -47,7 +61,7 @@ body.page, body.desk, .card, .dialog-in {
 body.page, body.desk { background: var(--page); }
 
 /* The stage: light that comes from below, as from an open book, in rays that turn so slowly that nobody sees them start. */
-body.stage { background: var(--blue7); }
+body.stage { background: var(--strip); }
 /* Where small words lie low on it, the light is softer. */
 body.stage:has(.wait), body.stage:has(.host), body.stage:has(.entry), .band:not(.home-band) { --s1: #1f44eb; }
 body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #1020a1) 100%); }
@@ -87,19 +101,21 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 /* The bar at the top, and the site's four places: in it on a computer, along the lower edge on a phone. */
 .top { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: var(--top); padding: max(10px, env(safe-area-inset-top)) var(--side) 10px; color: #fff; --round: #00000038; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
 .back { flex: none; }
-.top-logo { text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
+/* Beside the site's name, the way back lies where the logo's picture is on other pages, which is as large: so the name, the menu and all else in the bar stay in place. */
+.back:has(+ :is(.top-logo, .logo)) { position: absolute; } .back + :is(.top-logo, .logo) img { visibility: hidden; } .back + .top-logo:focus-visible { outline: none; } .back + .top-logo:focus-visible .logo > span { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 4px; }
+.top-logo { display: flex; text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .top > .language { margin-left: auto; }
 .language { width: auto; font-family: var(--loud); min-width: 44px; display: flex; justify-content: center; gap: .35em; padding: 0 .8em 0 .65em; border-radius: 99px; }
 .menu a { text-decoration: none; font-weight: 700; white-space: nowrap; } .menu .count { position: absolute; top: -6px; right: 2px; }
 @media (min-width: 760px) {
   .menu { flex: 1; display: flex; gap: 4px; margin-left: 18px; }
   .menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px; color: var(--pale); transition: background .15s, color .15s; }
-  .menu a:hover { color: #fff; } .menu [aria-current] { background: #ffffff24; color: #fff; font-weight: 800; }
+  .menu a:hover { color: #fff; } .menu [aria-current] { background: #ffffff24; color: #fff; }
   .menu a:last-child { margin-left: auto; }
   .menu .count { top: -11px; right: -7px; } /* beside its icon, not over it */
 }
 @media (min-width: 760px) and (max-width: 939px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
-  .top { gap: 8px; } .top .logo { font-size: 1.15rem; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 8px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
+  .top { gap: 8px; } :is(.top, .play-top) .logo { font-size: 1.15rem; } .menu { gap: 0; margin-left: 6px; } .menu a { gap: 6px; padding: 0 8px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
 }
 @media (max-width: 759px) {
   .menu { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #fff; box-shadow: 0 -2px 0 var(--line); --focus: var(--blue5); }
@@ -136,18 +152,20 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: var(--gutter, auto); }
-dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; }
+html:has(dialog[open]) { overflow: hidden; background: color-mix(in srgb, var(--under, var(--page)) 28%, #121735); } .stage:has(dialog[open]) { background: none; } /* as dark as the shade, which leaves the scrollbar's place out */
+dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; container-type: inline-size; }
 dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
-.dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
-.dialog-close { position: absolute; top: 12px; right: 12px; z-index: 1; }
+.dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: hidden auto; overscroll-behavior: contain; }
+/* A scrollbar in a window lies in its margin: what is inside stays as wide as without one (100cqw is the window). */
+:where(.dialog-in > :not(.dialog-close)) { margin-right: calc(100% - 100cqw + 44px); }
+.dialog-close { position: absolute; top: 12px; left: calc(100cqw - 56px); z-index: 1; } @media (pointer: fine) { .dialog-close { left: calc(100cqw - 60px); } }
 .dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
-.ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin: -10px 0 22px; }
+.ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin-block: -10px 22px; }
 .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
 /* The window where the language is chosen */
-.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: auto; }
-.languages li { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 16px; border-radius: 8px; cursor: pointer; } .languages li strong { font-weight: 700; } .languages li .icon { color: var(--blue6); }
+.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: hidden auto; } /* its scrollbar lies in the margin of the lines, as a window's does */
+.languages li { width: calc(100cqw - 44px); display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 16px; border-radius: 8px; cursor: pointer; } .languages li strong { font-weight: 700; } .languages li .icon { color: var(--blue6); }
 .languages li:hover { background: #f0f5fe; } .languages .next { background: var(--mist); } .languages > .fine:empty { display: none; }
 
 @keyframes arrive { from { opacity: 0; } }
@@ -186,7 +204,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 
 /* A quiz that was picked: how to play it. The whole screen on a phone, a window on a computer. */
 dialog:has(.quiz-dialog) { width: min(560px, calc(100vw - 24px)); } dialog:has(.quiz-dialog) .dialog-close { --round: #0000004d; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
-.quiz-dialog { margin: -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
+.quiz-dialog { margin: -22px calc(100% - 100cqw + 22px) -22px -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
 .quiz-dialog > div { display: grid; gap: 14px; justify-items: center; padding: 20px 22px 24px; } .quiz-dialog > div > p { justify-self: start; } .quiz-dialog .ways h3 { justify-self: start; margin-top: 4px; }
 @media (max-width: 620px) {
   dialog:has(.quiz-dialog) { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; } dialog:has(.quiz-dialog) .dialog-in { height: 100%; max-height: none; border-radius: 0; } dialog:has(.quiz-dialog) .dialog-close { top: max(12px, env(safe-area-inset-top)); }
@@ -224,9 +242,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; }
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
-/* The name beside the way back and the language: as large as the room that those two (44px, 4.3rem), the gaps and the sides leave it. In Romanian it is 10.2em wide. */
-.back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 96px - 4.3rem) / 10.4)); }
-@media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } .back + .top-logo .logo { font-size: min(1.3rem, calc((100vw - 76px - 4.3rem) / 11.3)); } }
+@media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } }
 @media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {

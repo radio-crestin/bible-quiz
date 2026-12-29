@@ -99,17 +99,55 @@ test("what changes once the answer is told is styled on the part of the page tha
   for (const name of styled) expect(pages).toMatch(new RegExp(`class=\\{\`${name} \\$\\{told \\? "told"`));
 });
 
-test("the name beside the way back leaves the language button its whole place, at every width of a phone", async () => {
-  const base = await css("base"), REM = 18, BACK = 44, LANGUAGE = 76.1, NAME = 10.2; // as a browser measured them in Romanian: the name in its own letters' size, the rest in px
-  const narrow = Number(/@media \(max-width: (\d+)px\) \{ \.top \{/.exec(base)?.[1]);
-  const bar = (rule: RegExp) => { const found = rule.exec(base); return found ? found.slice(1).map(Number) : []; };
+test("the name, with or without the way back, leaves the language button its whole place, at every width of a phone", async () => {
+  const base = await css("base"), REM = 18, LANGUAGE = 76.1, NAME = 10.2; // as a browser measured them in Romanian: the name with its picture in its letters' size, the rest in px
+  const bar = (rule: RegExp) => { const found = rule.exec(base); expect(found, String(rule)).not.toBeNull(); return found!.slice(1).map(Number); };
   const [gap, side] = [...bar(/^\.top \{[^}]*\bgap: (\d+)px/m), ...bar(/--side: max\((\d+)px/)] as [number, number];
-  const [closer, nearer] = bar(/\) \{ \.top \{ gap: (\d+)px; padding-inline: (\d+)px; \}/) as [number, number];
+  const [narrow, closer, nearer] = bar(/@media \(max-width: (\d+)px\) \{ \.top \{ gap: (\d+)px; padding-inline: (\d+)px; \}/) as [number, number, number];
   const [full] = bar(/^\.logo \{[^}]*font-size: ([\d.]+)rem/m) as [number];
-  const sizes = [...base.matchAll(/^(@media \(max-width: \d+px\) .*)?\.back \+ \.top-logo \.logo \{ font-size: min\(1\.3rem, calc\(\(100vw - (\d+)px - ([\d.]+)rem\) \/ ([\d.]+)\)\)/gm)].map(([, media, px, rem, by]) => ({ narrow: Boolean(media), of: (w: number) => Math.min(full * REM, (w - Number(px) - Number(rem) * REM) / Number(by)) }));
+  const [tiny, less] = bar(/@media \(max-width: (\d+)px\) \{ \.logo \{ font-size: ([\d.]+)rem/) as [number, number];
+  expect(base).not.toMatch(/\.back[^{}]*\.logo \{[^}]*font-size/); // the way back changes nothing of the name's size
   for (let w = 320; w <= 440; w++) {
-    const small = w <= narrow, size = (sizes.find((s) => s.narrow === small)?.of ?? (() => full * REM))(w);
-    const free = w - 2 * (small ? nearer : side) - 2 * (small ? closer : gap) - BACK - LANGUAGE - NAME * size;
+    const small = w <= narrow, size = (w <= tiny ? less : full) * REM;
+    const free = w - 2 * (small ? nearer : side) - (small ? closer : gap) - LANGUAGE - NAME * size;
     expect({ w, size: size > 14, free: free >= 0 }).toEqual({ w, size: true, free: true });
+  }
+});
+
+test("nothing steps aside when a scrollbar comes: the page, and every part that scrolls by itself, keeps its place", async () => {
+  const sheets = await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))));
+  const rules = sheets.flatMap((sheet) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => [of!.trim(), says!] as const));
+  expect(rules.find(([of]) => of === "html")?.[1]).toContain("scrollbar-gutter: stable");
+  // In a window, and in its list of languages, the scrollbar lies in the margin instead: what is inside has the window's width.
+  const scrolls = rules.filter(([, says]) => /overflow(-y)?: (\w+ )?(auto|scroll)/.test(says));
+  expect(scrolls.length).toBeGreaterThan(5);
+  expect(scrolls.filter(([of, says]) => ![".dialog-in", ".languages ul"].includes(of) && !says.includes("scrollbar-gutter: stable")).map(([of]) => of)).toEqual([]);
+});
+
+test("the way back takes the place of the logo's picture, and pushes nothing in the bar aside", async () => {
+  const base = await css("base");
+  expect(base).toMatch(/\.back:has\(\+ :is\(\.top-logo, \.logo\)\) \{ position: absolute; \}/);
+  expect(base).toMatch(/\.back \+ :is\(\.top-logo, \.logo\) img \{ visibility: hidden; \}/); // hidden, but its place is kept
+});
+
+test("beside the open sound panel, the scrollbar's place is as dark as the page", async () => {
+  const [, dark, share] = /\.beside \{[^}]*background: (#[0-9a-f]{6})([0-9a-f]{2});/.exec(await css("game"))!, base = await css("base");
+  expect(base).toContain(`html:has(.beside) { --strip: color-mix(in srgb, ${dark} ${Math.round((parseInt(share!, 16) / 255) * 100)}%, var(--under)); }`);
+  expect(base).toContain("body.stage { background: var(--strip); }"); // the place itself, and behind the scrollbar once there is one:
+  expect(base).toContain("html::-webkit-scrollbar-track { background: var(--strip); }");
+});
+
+test("the scrollbars are the site's own with a mouse, and are seen on whatever they lie on", async () => {
+  const base = await css("base"), own = /^@media \(hover: hover\) and \(pointer: fine\) and \(forced-colors: none\) \{\n([\s\S]*?)\n\}/m.exec(base)?.[1] ?? "";
+  for (const part of ["::-webkit-scrollbar {", "::-webkit-scrollbar-thumb {", "scrollbar-color:"]) expect(own).toContain(part); // Chrome, Edge, Safari; and Firefox
+  expect(own).toContain("::-webkit-scrollbar-thumb:hover,"); // Chrome does not know :is() there: it would leave the handle as it is under the mouse
+  expect(base.replace(own, "")).not.toMatch(/::-webkit-scrollbar|scrollbar-color/); // a phone keeps its own
+  expect(base).toMatch(/^html \{ --thumb: var\(--blue6\)/m);
+  for (const on of ["#fff", "page"]) expect(contrast(of("blue6"), of(on))).toBeGreaterThan(3);
+  // White at 65% on what a game's screen is filled with.
+  expect(base).toMatch(/html:has\(\.stage\) \{ --thumb: #ffffffa6;/);
+  for (const on of ["blue7", "good", "bad"]) {
+    const mixed = `#${rgb(of(on)).map((c) => Math.round((c * .35 + .65) * 255).toString(16).padStart(2, "0")).join("")}`;
+    expect({ on, seen: contrast(mixed, of(on)) > 3 }).toEqual({ on, seen: true });
   }
 });

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
+import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
 import { Cover } from "../art";
 import { Find, Source } from "../find";
@@ -79,7 +80,7 @@ function MyGames() {
   return (
     <>
       {games.map(({ as, code, plays, alone, title }) => (
-        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`}>
+        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`} onClick={alone ? wakeAlone : undefined}>
           <span><small>{as === "host" && !plays ? t.hostGame : t.yourGame}{!alone && ` · ${spaced(code)}`}</small><strong><Words of={title} /></strong></span>
           <span class="btn small">{t.backToGame}<Icon name="next" /></span>
         </a>
