@@ -138,7 +138,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; }
+html:has(dialog[open]) { overflow: hidden; background: #50546c; } html:has(.stage dialog[open]) { background: #121c55; } .stage:has(dialog[open]) { background: none; } /* the colours of the page under the shade, for the scrollbar's place, which the shade leaves out */
 dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; container-type: inline-size; }
 dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
 .dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: hidden auto; overscroll-behavior: contain; }
@@ -150,8 +150,8 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
 /* The window where the language is chosen */
-.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: auto; scrollbar-gutter: stable; }
-.languages li { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 16px; border-radius: 8px; cursor: pointer; } .languages li strong { font-weight: 700; } .languages li .icon { color: var(--blue6); }
+.languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: hidden auto; } /* its scrollbar lies in the margin of the lines, as a window's does */
+.languages li { width: calc(100cqw - 44px); display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 16px; border-radius: 8px; cursor: pointer; } .languages li strong { font-weight: 700; } .languages li .icon { color: var(--blue6); }
 .languages li:hover { background: #f0f5fe; } .languages .next { background: var(--mist); } .languages > .fine:empty { display: none; }
 
 @keyframes arrive { from { opacity: 0; } }

@@ -118,8 +118,8 @@ test("nothing steps aside when a scrollbar comes: the page, and every part that 
   const sheets = await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))));
   const rules = sheets.flatMap((sheet) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => [of!.trim(), says!] as const));
   expect(rules.find(([of]) => of === "html")?.[1]).toContain("scrollbar-gutter: stable");
-  // In a window the scrollbar lies in the margin instead.
+  // In a window, and in its list of languages, the scrollbar lies in the margin instead: what is inside has the window's width.
   const scrolls = rules.filter(([, says]) => /overflow(-y)?: (\w+ )?(auto|scroll)/.test(says));
   expect(scrolls.length).toBeGreaterThan(5);
-  expect(scrolls.filter(([of, says]) => of !== ".dialog-in" && !says.includes("scrollbar-gutter: stable")).map(([of]) => of)).toEqual([]);
+  expect(scrolls.filter(([of, says]) => ![".dialog-in", ".languages ul"].includes(of) && !says.includes("scrollbar-gutter: stable")).map(([of]) => of)).toEqual([]);
 });
