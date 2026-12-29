@@ -80,7 +80,7 @@ ${p(`${copy}<br><a href="${link}" style="color:#4925ac;word-break:break-all">${l
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
-/** Handed to the proxy at TELNYX_URL, which has Telnyx deliver it and takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. */
+/** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. */
 export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<void> {
   const init = {
     method: "POST",

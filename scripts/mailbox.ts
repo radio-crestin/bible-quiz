@@ -1,5 +1,5 @@
 /**
- * Stands in on this machine for the proxy that sends the site's emails: takes them, sends them nowhere and shows them, the newest first.
+ * Stands in on this machine for Telnyx, which sends the site's emails: takes them, sends them nowhere and shows them, the newest first.
  * `bun run dev` starts it, unless .dev.vars has a TELNYX_API_KEY; the tests read its /mails.
  */
 export interface Taken { key: string; from: string; from_name: string; to: string[]; subject: string; text_body: string; html_body: string; at: number }
