@@ -77,6 +77,29 @@ test("the database is left alone while D1 is slow to answer, which may be longer
   await fresh.close();
 });
 
+test("nothing that a visitor writes, however long or odd, keeps the way back from being written", async () => {
+  const { old, db, ask, choice } = await both();
+  const names = Array.from({ length: 30 }, (_, i) => `c${i}`);
+  old.run(`CREATE TABLE wide (id TEXT PRIMARY KEY, ${names.join(" TEXT, ")} TEXT)`);
+  await db.pool.query(`CREATE TABLE wide (id TEXT PRIMARY KEY, ${names.join(" TEXT, ")} TEXT)`);
+  const add = (id: string, value: (i: number) => string) => db.prepare(`INSERT INTO wide VALUES (?, ${names.map(() => "?").join(", ")})`).bind(id, ...names.map((_, i) => value(i))).run();
+  await add("long", () => "ț'😀a".repeat(20_000));
+  await add("short", () => "ț".repeat(250));
+  await add("odd", (i) => ["COMMIT;", "BEGIN TRANSACTION;", "'; DROP TABLE wide; --", "/* $$ \r\n", "CREATE TRIGGER x BEGIN", "", "0x1", "\\"][i % 8]!.repeat(1 + 40 * (i % 4)));
+  await add("COMMIT; ".repeat(200), () => "x"); // a key too
+  const back = await wayBack(db, ask, choice);
+  expect(Math.max(...back.map((s) => Buffer.byteLength(s)))).toBeLessThan(100_000);
+  expect(Math.max(...back.map((s) => s.split("||").length))).toBeLessThanOrEqual(2); // D1 takes no deeper an expression than 100
+  expect(back.join("\n")).not.toMatch(/COMMIT|BEGIN|TRIGGER|--|\$\$/);
+  old.transaction(() => { for (const statement of back) old.run(statement); })();
+  const asked: string[] = [];
+  expect(await wayBack(db, (sql) => (asked.push(sql), ask(sql)), choice)).toEqual([]);
+  expect(asked.find((sql) => /FROM "wide" ORDER/.test(sql))).toContain(`LIMIT ${Math.floor(10_000_000 / (30 * 80_000 + 4))} `); // very long rows come a few at a time
+  await db.pool.query("DELETE FROM wide");
+  old.transaction((all: string[]) => { for (const statement of all) old.run(statement); })(await wayBack(db, ask, choice));
+  expect(old.query("SELECT count(*) AS n FROM wide").get()).toEqual({ n: 0 });
+});
+
 test("a copy that is not the same is not kept, nor one that would leave something behind", async () => {
   const { old, db, ask, choice } = await both();
   fill(old);

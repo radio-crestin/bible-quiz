@@ -14,7 +14,7 @@ export interface Choice {
   read?: Record<string, Record<string, (text: string) => string>>;
   /** A column whose value has another name in D1, such as { quiz: { n: "rowid" } }. It is not written back. */
   from?: Record<string, Record<string, string>>;
-  /** How many rows are asked for at a time, for tables whose rows are long. */
+  /** At most how many rows are asked for at a time. Tables with long rows are asked for fewer by themselves. */
   page?: Record<string, number>;
 }
 interface Column { name: string; type: string }
@@ -22,6 +22,7 @@ interface Table { name: string; key: string[]; columns: Column[]; identity: stri
 
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const PAGE = 1000;
+const ANSWER = 10_000_000; // letters that D1 is asked for at a time
 
 /** The tables of the database, each after those that it points to. */
 async function tablesOf(client: Pool | PoolClient, { skip = [], derived = [] }: Choice): Promise<Table[]> {
@@ -74,8 +75,10 @@ async function fromD1(ask: Ask, table: Table, { from = {}, page = {}, read = {} 
   const lost = [...there].filter((name) => !columns.some((c) => c.name === name));
   if (lost.length) throw new Error(`${table.name}: D1 has ${lost.join(", ")}, and there is no place for it here`);
   const names = columns.map((c) => (c.name in other ? `${other[c.name]} AS ${quoted(c.name)}` : quoted(c.name))).join(", ");
-  const size = page[table.name] ?? PAGE;
   const rows = new Map<string, Row>();
+  const [{ n, most } = { n: 0, most: 0 }] = await ask(`SELECT count(*) AS n, max(${columns.map((c) => `coalesce(length(${c.name in other ? other[c.name] : quoted(c.name)}), 0)`).join(" + ")}) AS most FROM ${quoted(table.name)}`);
+  if (!n) return { columns, rows };
+  const size = Math.max(1, Math.min(page[table.name] ?? PAGE, Math.floor(ANSWER / Math.max(1, Number(most)))));
   const readers = Object.entries(read[table.name] ?? {});
   for (let at = 0; ; at += size) {
     const some = await ask(`SELECT ${names} FROM ${quoted(table.name)} ORDER BY ${table.key.map(quoted).join(", ")} LIMIT ${size} OFFSET ${at}`);
@@ -150,8 +153,19 @@ export async function compare(db: Database, ask: Ask, choice: Choice = {}): Prom
 }
 
 const LONGEST = 95_000; // D1 takes statements of up to 100 KB
-const PIECE = 20_000; // letters of a longer text that go into one statement: at most 80 KB
-const PIECES = "way_back_piece"; // where they wait for each other
+const PIECE = 40_000; // bytes of a longer text that go into one statement: twice as many letters there
+const SHORT = 500; // bytes of a text that goes into its row's own statement
+const PIECES = "way_back_piece"; // where the longer ones are put together
+
+/** A text as SQL. What people wrote goes as its bytes: nothing in it can then look like a statement, to D1 or to Wrangler, which reads the file before. */
+const asBytes = (bytes: Uint8Array) => `CAST(X'${Buffer.from(bytes).toString("hex")}' AS TEXT)`;
+function* inPieces(bytes: Uint8Array) {
+  for (let from = 0, end; from < bytes.length; from = end) {
+    end = Math.min(from + PIECE, bytes.length);
+    while (end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--; // never inside a letter
+    yield asBytes(bytes.subarray(from, end));
+  }
+}
 
 /**
  * The statements that make D1 the same as the database again, for the way back: only what changed since is written. They go in together.
@@ -162,6 +176,7 @@ export async function wayBack(db: Database, ask: Ask, choice: Choice = {}): Prom
   const all = await readD1(db, ask, choice);
   return db.transaction(async (client) => {
     const [changed, gone, added, pieces]: [string[], string[], string[], string[]] = [[], [], [], []];
+    let long = 0;
     for (const { table, had } of all) {
       const columns = (had?.columns ?? table.columns).filter((c) => !(c.name in (choice.from?.[table.name] ?? {})));
       const here = await fromPostgres(client, table, columns);
@@ -170,22 +185,21 @@ export async function wayBack(db: Database, ask: Ask, choice: Choice = {}): Prom
         continue;
       }
       const there = new Map([...had.rows].map(([key, row]) => [key, Object.fromEntries(columns.map((c) => [c.name, row[c.name]]))]));
-      // Wrangler takes these two words for a transaction of its own, wherever they stand, and refuses the file.
-      const text = (value: string) => `'${value.replaceAll("'", "''").replaceAll("BEGIN TRANSACTION", "BEGIN' || ' TRANSACTION").replaceAll("COMMIT;", "COMMIT' || ';")}'`;
       const literal = (value: unknown) => {
         if (value === null) return "NULL";
         if (typeof value === "boolean") return value ? "1" : "0";
         if (typeof value === "number") return String(value);
         const whole = typeof value === "object" ? JSON.stringify(value) : String(value);
-        if (whole.length <= PIECE) return text(whole);
-        const from = pieces.length;
-        for (let rest = whole; rest; ) {
-          // Never between the two halves of one letter.
-          const end = /[\ud800-\udbff]/.test(rest[PIECE - 1] ?? "") ? PIECE - 1 : PIECE;
-          pieces.push(`INSERT INTO ${PIECES} VALUES (${pieces.length}, ${text(rest.slice(0, end))});`);
-          rest = rest.slice(end);
+        if (/^[\w@.:/+=-]{0,200}$/.test(whole)) return `'${whole}'`; // an id, a time, an email
+        const bytes = Buffer.from(whole);
+        if (bytes.length <= SHORT) return asBytes(bytes);
+        const n = ++long;
+        let first = true;
+        for (const piece of inPieces(bytes)) {
+          pieces.push(first ? `INSERT INTO ${PIECES} VALUES (${n}, ${piece});` : `UPDATE ${PIECES} SET part = part || ${piece} WHERE n = ${n};`);
+          first = false;
         }
-        return `(${pieces.slice(from).map((_, i) => `(SELECT part FROM ${PIECES} WHERE n = ${from + i})`).join(" || ")})`;
+        return `(SELECT part FROM ${PIECES} WHERE n = ${n})`;
       };
       const where = (row: Row) => table.key.map((k) => `${quoted(k)} = ${literal(row[k])}`).join(" AND ");
       gone.unshift(...[...there].filter(([key]) => !here.has(key)).map(([, row]) => `DELETE FROM ${quoted(table.name)} WHERE ${where(row)};`));
@@ -195,7 +209,7 @@ export async function wayBack(db: Database, ask: Ask, choice: Choice = {}): Prom
         const statement = old
           ? `UPDATE ${quoted(table.name)} SET ${rest.map((c) => `${quoted(c.name)} = ${literal(row[c.name])}`).join(", ")} WHERE ${where(row)};`
           : `INSERT INTO ${quoted(table.name)} (${columns.map((c) => quoted(c.name)).join(", ")}) VALUES (${columns.map((c) => literal(row[c.name])).join(", ")});`;
-        if (Buffer.byteLength(statement) > LONGEST) throw new Error(`${table.name} ${keyOf(table, row)} has too many long values for one statement of D1`);
+        if (Buffer.byteLength(statement) > LONGEST) throw new Error(`${table.name} ${keyOf(table, row)} has too many columns for one statement of D1`);
         (old ? changed : added).push(statement);
       }
     }
