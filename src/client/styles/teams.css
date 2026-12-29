@@ -16,6 +16,7 @@
 .team-door { width: min(460px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; } .team-door h2 { margin-top: 6px; font-size: 1.15rem; } .team-door > .btn { width: 100%; } .team-door > div { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .team-door > div:empty { display: none; }
 .asks { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; text-align: left; line-height: 1.2; animation: pop .35s var(--spring); } .asks p { flex: 1; min-width: 0; } .asks .btn { flex: none; min-width: 58px; }
 .team-door > .team-invite { display: flex; align-items: center; gap: 16px; padding: 14px; text-align: left; line-height: 1.3; } .team-invite .qr { flex: none; width: 112px; height: 112px; } .team-invite .btn { gap: .4em; padding-inline: .7em; } .team-invite > div { display: grid; gap: 10px; justify-items: start; }
+@media (max-width: 359px) { .team-door .team-list li { gap: 8px; padding-inline: 10px 8px; } .team-door .team-list strong { font-size: 1.04rem; } .team-door .team-list .btn { padding-inline: .5em; font-size: .92rem; } .team-door .team-list p { font-size: .87rem; } } /* a long name stays whole beside the way in */
 @media (max-width: 360px) { .asks { flex-wrap: wrap; justify-content: flex-end; } .asks p { flex: 1 1 100%; } .team-door > .team-invite { flex-wrap: wrap; } }
 .invited, .unmet { padding: .6em 1em; border-radius: 10px; background: var(--gold); color: var(--ink); font-weight: 700; line-height: 1.35; }
 
