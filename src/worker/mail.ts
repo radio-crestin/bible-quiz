@@ -80,7 +80,7 @@ ${p(`${copy}<br><a href="${link}" style="color:#4925ac;word-break:break-all">${l
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
-/** Handed to the proxy at TELNYX_URL, which has Telnyx deliver it and takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. */
+/** Handed to the proxy at TELNYX_URL, which has Telnyx deliver it and takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. */
 export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<void> {
   const init = {
     method: "POST",
@@ -92,7 +92,7 @@ export async function send(env: Env, { to, name, subject, text, html }: Mail): P
     // The key and the link go to that address only, never on to where it points.
     const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
     if (answer instanceof Response && answer.ok) return void (await answer.body?.cancel());
-    if (last || (answer instanceof Response && answer.status < 500)) throw new Error(`An email was not taken: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
+    if (last || (answer instanceof Response && answer.status < 500)) return console.error(`An email was not taken: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
   }
 }
 /** Why, without the rest of the answer: that can hold the person's email, and this goes to the log. */

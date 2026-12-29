@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { dayOf, netOf, resetMail, send } from "../src/worker/mail";
 import { OLD_SITE, Person, SITE, came, keyIn, mailsTo, sql } from "./support";
 
@@ -134,7 +134,7 @@ describe("a hundred emails a day", () => {
   });
 });
 
-test("the email goes to the address in the settings, with the key and the sender there, and the key to no other address", async () => {
+test("the email goes to the address in the settings, with the key and the sender there, and the key to no other address; the log says why one was not taken", async () => {
   const took: { at: string; path: string; key: string | null; from?: string }[] = [];
   const service = (at: string, answer: () => Response) => Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (request) => {
     const { from } = (await request.json().catch(() => ({}))) as { from?: string };
@@ -144,6 +144,7 @@ test("the email goes to the address in the settings, with the key and the sender
   const other = service("other", () => Response.json({}, { status: 202 }));
   let answer = () => Response.json({}, { status: 202 });
   const own = service("own", () => answer());
+  const log = spyOn(console, "error").mockImplementation(() => {});
   try {
     const go = () => send({ TELNYX_URL: `${own.url.origin}/v2`, TELNYX_API_KEY: "a-key", MAIL_FROM: "from@example.com" } as Env, resetMail("a@example.com", "ro", "https://example.com/new-password#x"));
     const right = { at: "own", path: "/v2/email_messages", key: "Bearer a-key", from: "from@example.com" };
@@ -152,10 +153,22 @@ test("the email goes to the address in the settings, with the key and the sender
     for (const status of [301, 302, 303, 307, 308]) {
       took.length = 0;
       answer = () => Response.redirect(`${other.url.origin}/v2/email_messages`, status);
-      await expect(go()).rejects.toThrow(String(status)); // it was not sent, and the log says so
+      await go();
       expect(took).toEqual([right]);
+      expect(log.mock.lastCall![0]).toContain(`not taken: ${status}`);
     }
+    // The log tells a wrong key from a service that is down, and nobody's address.
+    answer = () => Response.json({ errors: [{ code: "10009", detail: "a@example.com" }] }, { status: 401 });
+    await go();
+    expect(log.mock.lastCall).toEqual(["An email was not taken: 401 10009"]);
+    took.length = 0;
+    answer = () => new Response("a@example.com", { status: 503 });
+    await go();
+    expect(took).toEqual([right, right]); // tried once more
+    expect(log.mock.lastCall![0].trim()).toBe("An email was not taken: 503");
+    expect(log).toHaveBeenCalledTimes(7);
   } finally {
+    log.mockRestore();
     await Promise.all([own.stop(true), other.stop(true)]);
   }
 });
