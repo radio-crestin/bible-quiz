@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Names, View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
+import { aloneSound } from "../alone";
 import { call, takePlace } from "../api";
 import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
-import { type Live, passOf, useAwake, useHeld, useLive } from "../live";
+import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
@@ -13,6 +14,7 @@ import { Ask, Back, LanguageButton, LinkLost, Loading, NamePick, Notice, PlayOrH
 import { Walls } from "../walls";
 import { lang, streak, t } from "../words";
 import { fill } from "../words-look";
+import { SoundButton } from "./music";
 import { Board, End, Entry, Lobby, NextLobby } from "./together";
 
 /** The phone: what one player sees. */
@@ -28,6 +30,9 @@ export function Play({ code }: { code: string }) {
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);
+  const [sounds] = useState(() => aloneSound(serverNow));
+  useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null), [view, link]);
+  useEffect(() => () => sounds.show(null), []);
 
   // Opened from an invitation to a team: straight into it, once there is a player to let in. The address then says no more of it, so that a reload is no second try.
   const [invitation, setInvitation] = useState(() => new URLSearchParams(location.search).get("team"));
@@ -79,7 +84,7 @@ export function Play({ code }: { code: string }) {
       <header class="play-top">
         <Back onBack={inside ? leave : undefined} />
         {slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{waiting && <LanguageButton />}</span>
+        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{alone && <SoundButton alone />}{waiting && <LanguageButton />}</span>
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { OpenLobby } from "../shared/results";
+import { wakeAlone } from "./alone";
 import { Failed, type QuizCard, call, startGame, wordsOf } from "./api";
 import { isRobot } from "../shared/protocol";
 import { Window } from "./art";
@@ -63,7 +64,7 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
       <h3>{t.howToPlay}</h3>
       {way("phone", t.wayFriends, t.wayFriendsHint, () => startGame(quiz.id))}
       {quiz.public && way("globe", t.wayOnline, t.wayOnlineHint, () => playOnline(quiz.id), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
-      {way("person", t.wayAlone, t.wayAloneHint, () => startGame(quiz.id, { alone: true }))}
+      {way("person", t.wayAlone, t.wayAloneHint, () => (wakeAlone(), startGame(quiz.id, { alone: true })))}
       {failed && <p class="error" role="alert">{failed}</p>}
       {quiz.public && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
     </section>

@@ -61,12 +61,13 @@ test("nothing trembles for who only looks, on a slide without a question, or bef
   expect(phone.felt).toEqual([]);
 });
 
-test("only the big screen and the window for its music can make a sound, and only a game's phone trembles", () => {
+test("only the big screen, the window for its music and the page of somebody who plays alone can make a sound, and only a game's phone trembles", () => {
   const files = (readdirSync("src/client", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
   const that = (use: RegExp) => files.filter((f) => use.test(readFileSync(`src/client/${f}`, "utf8"))).sort();
-  expect(that(/from "\.\.?\/sound"/)).toEqual(["cues.ts", "music.ts", "pages/music.tsx", "pages/screen.tsx"]);
+  expect(that(/from "\.\.?\/sound"/)).toEqual(["alone.ts", "cues.ts", "music.ts", "pages/music.tsx", "pages/screen.tsx"]);
   expect(that(/new Audio|AudioContext\(|<audio|\.play\(\)/)).toEqual(["music.ts", "sound.ts"]);
-  expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["pages/host.tsx", "pages/music.tsx", "pages/screen.tsx"]);
+  expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["alone.ts", "pages/host.tsx", "pages/music.tsx", "pages/play.tsx", "pages/screen.tsx"]);
+  expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "online.tsx", "pages/home.tsx"]); // each press that leads into a game alone: its first question is then heard
   expect(that(/vibrate/)).toEqual(["feel.ts"]);
   expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
 });
