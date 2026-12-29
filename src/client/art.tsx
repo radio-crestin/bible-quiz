@@ -19,10 +19,10 @@ const Shape = ({ name }: { name: ShapeName }) => (
 
 /** The four answers, always in this order: a colour each, and an icon where the quiz asks for them. */
 export const TILES = [
-  { name: "orange", symbol: "flame" },
-  { name: "berry", symbol: "fish" },
-  { name: "sand", symbol: "star" },
-  { name: "aqua", symbol: "leaf" },
+  { name: "pink", symbol: "flame" },
+  { name: "orange", symbol: "fish" },
+  { name: "mint", symbol: "star" },
+  { name: "purple", symbol: "leaf" },
 ] as const satisfies { name: string; symbol: ShapeName }[];
 
 /** Whether the open quiz wants an icon on each option. No quiz does by itself. */

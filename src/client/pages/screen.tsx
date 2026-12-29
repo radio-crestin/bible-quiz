@@ -396,9 +396,9 @@ function TeamRow({ team, place, row, moved, names }: { team: Team; place: number
 const SHOW: [at: number, x: number, y: number, look: Shell][] = [
   [-750, 24, 24, {}], [-690, 77, 20, {}],
   [150, 12, 42, { kind: "ring", color: "#5aa2ff", size: 0.8 }], [500, 88, 38, { color: "#ff6b7d", late: "#ffe3a0", size: 0.85 }], [810, 50, 17, { kind: "willow", color: "#ffd45a", size: 1.15 }],
-  [1750, 20, 22, { color: "#6fe0e6" }], [2050, 82, 18, { kind: "ring", color: "#5fd08a", size: 0.95 }], [2700, 33, 14, { late: "#ff6b7d", size: 0.8 }], [3050, 68, 30, { color: "#5aa2ff", size: 0.7 }],
+  [1750, 20, 22, { color: "#8fb2fe" }], [2050, 82, 18, { kind: "ring", color: "#5fd08a", size: 0.95 }], [2700, 33, 14, { late: "#ff6b7d", size: 0.8 }], [3050, 68, 30, { color: "#5aa2ff", size: 0.7 }],
   [3700, 14, 20, { kind: "willow", color: "#ffd45a" }], [3850, 86, 20, { kind: "willow", color: "#ffd45a" }],
-  [5600, 30, 26, { color: "#ff6b7d", late: "#ffe3a0", size: 0.9 }], [6300, 72, 22, { kind: "ring", color: "#6fe0e6" }], [7400, 16, 32, { color: "#5fd08a", size: 0.8 }], [8100, 86, 30, { kind: "willow", color: "#ffd45a" }],
+  [5600, 30, 26, { color: "#ff6b7d", late: "#ffe3a0", size: 0.9 }], [6300, 72, 22, { kind: "ring", color: "#8fb2fe" }], [7400, 16, 32, { color: "#5fd08a", size: 0.8 }], [8100, 86, 30, { kind: "willow", color: "#ffd45a" }],
 ];
 
 function Podium({ view }: { view: View }) {

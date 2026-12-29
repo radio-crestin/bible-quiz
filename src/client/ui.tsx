@@ -129,7 +129,7 @@ export function QR({ text, label }: { text: string; label: string }) {
   return (
     <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shape-rendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
-      <path d={d} fill="#0c2430" />
+      <path d={d} fill="#121735" />
     </svg>
   );
 }
