@@ -76,5 +76,5 @@ if (what === "in") {
     console.log("D1 is the same as PostgreSQL now");
   }
 } else throw new Error("in, compare or back");
-console.log(`D1 read ${read} rows for this`);
+if (!local) console.log(`D1 read ${read} rows for this`); // one on this machine does not count them
 await db.close();
