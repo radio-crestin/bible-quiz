@@ -32,6 +32,7 @@ export const LIMITS: Limits = {
 };
 const SMALL = 4096; // bytes that nobody counts
 const PART = 64 * 1024; // of an answer that go out at a time
+export const REST = 4_000_000; // bytes past the largest body that are read and thrown away: a proxy that is answered before it has said all gives the visitor an error of its own
 const LOOK_MS = 50; // between two looks at what has ended, however many ask: one at 2,000 files takes 3 ms
 const AGAIN_MS = 5000; // a connection that is told to end has its full time again once it reads a little, so it is told again
 
@@ -160,9 +161,10 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?
       while (!over) {
         const { done, value } = await reader.read();
         if (over) break;
-        if (done) return new Request(request, { body: Buffer.concat(parts) });
+        if (done) return size > most ? refuse(413, request, env) : new Request(request, { body: Buffer.concat(parts) });
         size += value.length;
-        if (size > most) leave(413);
+        if (size > most + REST) leave(413);
+        else if (size > most) (parts.length = 0), coming.done(upload);
         else if (!coming.hold(upload, value.length)) leave(503);
         else parts.push(value);
       }

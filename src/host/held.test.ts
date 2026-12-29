@@ -107,6 +107,33 @@ test("on the network too: who reads gets it whole, and one that goes away is cou
   }
 });
 
+test("on the network too: what is too large gets the site's own words, once all of it was said: a proxy gives its own error for an answer that comes before", async () => {
+  const it = site({ handler: async (request) => Response.json({ n: (await request.text()).length }), limits: { body: 500_000, refuse: (status) => Response.json({ no: status }, { status }) } });
+  const wire = connect(it.server.port!, "127.0.0.1").setEncoding("utf8");
+  let heard = "", early = "";
+  wire.on("data", (words) => (heard += words)).on("error", (error) => (heard += error));
+  const say = (n: number) => new Promise<void>((ok) => wire.write("x".repeat(n), () => ok()));
+  const head = (length: number) => wire.write(`POST / HTTP/1.1\r\nhost: site.test\r\ncontent-length: ${length}\r\n\r\n`);
+  try {
+    head(3_000_000);
+    for (let i = 0; i < 29; i++) await say(100_000);
+    await Bun.sleep(100);
+    early = heard;
+    expect((await numbers(it))("held_requests_bytes")).toBe(0); // what is thrown away takes nobody's place
+    await say(100_000);
+    await until(() => heard.includes("}"));
+    expect([early, heard.split("\r\n")[0], heard.split("\r\n\r\n")[1]]).toEqual(["", "HTTP/1.1 413 Payload Too Large", '{"no":413}']);
+    heard = "";
+    head(5000); // over the same connection, as a proxy does
+    await say(5000);
+    await until(() => heard.includes("}"));
+    expect(heard).toEndWith('{"n":5000}');
+  } finally {
+    wire.destroy();
+    await it.stop();
+  }
+});
+
 test("a hundred uploads that never end take no more than all uploads may, and the others go on", async () => {
   const it = site({ handler: async (request) => new Response(String((await request.text()).length)), limits: { body: () => 10_000_000, bodies: 6_000_000 } });
   const rss = () => process.memoryUsage().rss;

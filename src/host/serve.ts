@@ -1,7 +1,7 @@
 /** Runs a Worker's handler, (request, env, ctx) => Response, on Bun behind a proxy: sockets, files, health, numbers for Prometheus, and a stop that loses nothing. */
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { Behind, LIMITS, type Limits, held, netOf } from "./held";
+import { Behind, LIMITS, type Limits, REST, held, netOf } from "./held";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
 
 export interface Context { waitUntil(work: Promise<unknown>): void; passThroughOnException(): void }
@@ -55,7 +55,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     port,
     hostname,
     idleTimeout: 60,
-    maxRequestBodySize: typeof limits.body === "number" ? limits.body : 100 * 1024 * 1024, // Bun's own; held.ts has the rest
+    maxRequestBodySize: typeof limits.body === "number" ? limits.body + REST : 100 * 1024 * 1024, // Bun's own, past which it answers without a word; held.ts has the site's
     async fetch(request, bun) {
       const { pathname, host } = new URL(request.url);
       if (pathname === "/healthz") return new Response("ok");
