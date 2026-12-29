@@ -14,6 +14,8 @@
 ul, ol { list-style: none; padding: 0; }
 /* The place of the scrollbar is kept, also while there is none, or everything would step aside each time one came. Only the big screen, which never scrolls, takes the whole width. */
 html { scrollbar-gutter: stable; } html:has(.wall) { scrollbar-gutter: auto; }
+/* That place shows the page's one colour, so it takes the colour of what fills the screen: the stage, a right or a wrong answer, the podium's night. */
+html:has(.stage) { --under: var(--blue7); } html:has(.night) { --under: #0f2192; } html:has(.wash.good) { --under: var(--good); } html:has(.wash.bad) { --under: var(--bad); }
 body { min-height: 100dvh; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-wrap: break-word; }
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 #app > main { flex: 1; }
@@ -49,7 +51,7 @@ body.page, body.desk, .card, .dialog-in {
 body.page, body.desk { background: var(--page); }
 
 /* The stage: light that comes from below, as from an open book, in rays that turn so slowly that nobody sees them start. */
-body.stage { background: var(--blue7); }
+body.stage { background: var(--under); }
 /* Where small words lie low on it, the light is softer. */
 body.stage:has(.wait), body.stage:has(.host), body.stage:has(.entry), .band:not(.home-band) { --s1: #1f44eb; }
 body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #1020a1) 100%); }
@@ -138,7 +140,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .account .forgot { justify-self: center; } .account .sent { font-weight: 700; overflow-wrap: anywhere; }
 
 /* A window: in the middle of what is on the screen, wherever the page is; the page behind stays where it was. */
-html:has(dialog[open]) { overflow: hidden; background: #50546c; } html:has(.stage dialog[open]) { background: #121c55; } .stage:has(dialog[open]) { background: none; } /* the colours of the page under the shade, for the scrollbar's place, which the shade leaves out */
+html:has(dialog[open]) { overflow: hidden; background: color-mix(in srgb, var(--under, var(--page)) 28%, #121735); } .stage:has(dialog[open]) { background: none; } /* as dark as the shade, which leaves the scrollbar's place out */
 dialog { position: fixed; inset: 0; height: fit-content; border: 0; padding: 0; margin: auto; background: none; color: var(--ink); width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: visible; container-type: inline-size; }
 dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s var(--spring); } dialog[open]::backdrop { animation: arrive .2s; }
 .dialog-in { position: relative; background: #fff; border-radius: 22px; padding: 22px; max-height: calc(100dvh - 24px); overflow: hidden auto; overscroll-behavior: contain; }
