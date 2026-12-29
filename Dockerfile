@@ -8,8 +8,9 @@ COPY . .
 # The packages stay as they are, each with its package.json, and not in one bundle: a scanner sees every one of them, also those of the pages.
 RUN bun run build && rm -rf node_modules && bun install --frozen-lockfile --ignore-scripts --production
 
-# No shell and no package manager: only Bun and what it needs.
-FROM oven/bun:1.4.3-distroless@sha256:1aaa515018b0b37d95dbdebd55d1b7f37ad258a6289ba63e4bc3b9c9e3038697
+# No shell and no package manager: only Bun and what it needs. This is what Bun's own "distroless" image is made of, with the newest fixes of its system.
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:a6d287ece9070d33e24682f426e24c95f3ee30ca5a5ffc0826d6be87aba0441b
+COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /site
 ENV NODE_ENV=production BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 COPY --from=build /site/package.json /site/tsconfig.json /site/server.json ./
