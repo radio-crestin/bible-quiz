@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { came, keyIn, OLD_SITE, Person, SITE } from "./support";
+
+setDefaultTimeout(60_000); // one of these is 33 requests in turn, three slow password hashes and an email sent a second later: about 4 of the usual 5 seconds even when all is well
 
 const ASSISTANTS = [
   { name: "Claude", redirect: "http://127.0.0.1:9999/callback", site: SITE, where: "here", saysWhere: true },

@@ -2,7 +2,7 @@
  * Puts the site on Cloudflare: bun run deploy. Needs `bunx wrangler login`, or CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID with more than one account).
  * The first time it also makes the database and the sign-in secret, and wants the site's address: --domain quiz.example.org (a domain in the same account).
  * GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, when set, turn on Google sign-in: once is enough, the site keeps them.
- * TELNYX_API_KEY, set once in the same way, turns on the emails for a forgotten password; they come from MAIL_FROM in wrangler.jsonc.
+ * TELNYX_API_KEY, set once in the same way, turns on the emails for a forgotten password: the key for TELNYX_URL in wrangler.jsonc. They come from MAIL_FROM there; with that set and no key, neither given nor online, nothing goes online.
  * --built: dist/ is already here, made on another machine by `bun run build`.
  */
 import { randomBytes } from "node:crypto";
@@ -50,6 +50,10 @@ if (before && after && !claim.length && !(await answers(after))) throw new Error
 const { ok: online, out: said } = await wrangler(["secret", "list"], { quiet: true });
 if (!online && !said.includes(`Worker "${NAME}" not found`)) throw new Error(said); // no answer is not "no Worker yet"
 if (!online && !domain) throw new Error("The first time, say the site's address: bun run deploy --domain quiz.example.org");
+// Without the key the site would go online all the same, and nobody would be told that its sign-in lost "Forgot your password?".
+const given = (key: string) => process.env[key]?.trim();
+if (/^\s*"MAIL_FROM": "[^"]/m.test(config) && !given("TELNYX_API_KEY") && !(online && said.includes('"TELNYX_API_KEY"')))
+  throw new Error("There is no TELNYX_API_KEY, neither given here nor kept by the site, so nobody could get an email for a forgotten password. Nothing was changed. Give the key: TELNYX_API_KEY=… bun run deploy. Or empty MAIL_FROM in wrangler.jsonc, to go online without emails.");
 
 type Database = { name: string; uuid: string };
 const databases = async () => JSON.parse(await must("Looking for the database", ["d1", "list", "--json"], { quiet: true })) as Database[];
@@ -63,7 +67,7 @@ if (!config.includes(database.uuid))
 
 if (!online || !said.includes("BETTER_AUTH_SECRET")) await must("Making the sign-in secret", ["secret", "put", "BETTER_AUTH_SECRET"], { input: randomBytes(32).toString("hex") });
 
-for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TELNYX_API_KEY"]) if (process.env[key]) await must(`Setting ${key}`, ["secret", "put", key], { input: process.env[key] });
+for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TELNYX_API_KEY"]) if (given(key)) await must(`Setting ${key}`, ["secret", "put", key], { input: given(key) });
 
 if (!Bun.argv.includes("--built") && (await Bun.spawn(["bunx", "vite", "build"], { stdio: ["ignore", "inherit", "inherit"] }).exited)) throw new Error("The pages could not be built");
 await must("Updating the database", ["d1", "migrations", "apply", "DB", "--remote"]);

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
-/** The site can send emails once it has its Telnyx key and an address to send from. */
+/** The site can send emails once it has the key for TELNYX_URL and an address to send from. */
 export const hasMail = (env: Env) => Boolean(env.TELNYX_API_KEY && env.MAIL_FROM);
 
 /** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. */
@@ -80,7 +80,7 @@ ${p(`${copy}<br><a href="${link}" style="color:#2432bd;word-break:break-all">${l
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
-/** Through Telnyx: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. */
+/** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. */
 export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<void> {
   const init = {
     method: "POST",
@@ -89,13 +89,15 @@ export async function send(env: Env, { to, name, subject, text, html }: Mail): P
     body: JSON.stringify({ from: env.MAIL_FROM, from_name: name, to: [to], ...(env.CONTACT && { reply_to: env.CONTACT }), subject, text_body: text, html_body: html, tracking_settings: { open_tracking: false, click_tracking: false } }),
   };
   for (let last = false; ; last = true) {
-    const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
+    // The key and the link go to that address only, never on to where it points.
+    const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
     if (answer instanceof Response && answer.ok) return void (await answer.body?.cancel());
-    if (last || (answer instanceof Response && answer.status < 500)) throw new Error(`Telnyx did not take an email: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
+    if (last || (answer instanceof Response && answer.status < 500)) return console.error(`An email was not taken: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
   }
 }
-/** Why, without the rest of what Telnyx says: that can hold the person's email, and this goes to the log. */
+/** Why, without the rest of the answer: that can hold the person's email, and this goes to the log. */
 const codesOf = async (answer: Response) => {
-  const { errors } = (await answer.json().catch(() => ({}))) as { errors?: { code?: unknown }[] };
+  const said = (await answer.json().catch(() => null)) as { errors?: { code?: unknown }[] } | null;
+  const errors = said?.errors;
   return Array.isArray(errors) ? errors.map((e) => String(e?.code)).join(" ") : "";
 };
