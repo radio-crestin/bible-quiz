@@ -609,3 +609,12 @@ test.concurrent("the page's tools for assistants do the same as the panel", asyn
   expect((await ana.send("POST", "/api/tools/delete_quiz", { id: made.body.id })).status).toBe(200);
 });
 
+test("the pages ask for everything by the site's own way, which Cloudflare's limit on /api/ does not count, and get the same", async () => {
+  for (const file of new Bun.Glob("src/client/**/*.{ts,tsx}").scanSync()) expect([file, /(fetch|WebSocket)\([^;]*["`]\/api\//.test((await Bun.file(file).text()).replace(/ownWay\([^)]*\)/g, ""))]).toEqual([file, false]);
+  const [own, api] = await Promise.all(["/-/site", "/api/site"].map((path) => fetch(SITE + path).then((r) => r.json())));
+  expect(own).toEqual(api);
+  expect((await fetch(`${SITE}/-/quizzes`, { method: "POST", headers: { origin: "https://example.com" } })).status).toBe(403); // under the same rules
+  expect((await fetch(`${SITE}/-/`)).status).toBe(404);
+  const ws = new WebSocket(`${SITE.replace("http", "ws")}/-/games/000000/ws`);
+  expect(await new Promise((ok) => (ws.onclose = ({ code }) => ok(code)))).toBe(CLOSED.gone);
+});

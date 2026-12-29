@@ -1,11 +1,11 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
-import { type Context, Hono } from "hono";
+import { type Context, type ExecutionContext, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { quizProblems, playable } from "../shared/check";
-import { SORTS } from "../shared/protocol";
+import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
@@ -375,4 +375,11 @@ app.get("*", async (c) => {
   answer.headers.append("vary", "accept-language");
   return answer;
 });
-export default app;
+/** What a page asks for by the site's own way is the same as at /api/. */
+function byItsName(request: Request): Request {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(OWN_WAY)) return request;
+  url.pathname = `/api/${url.pathname.slice(OWN_WAY.length)}`;
+  return new Request(url, request);
+}
+export default { fetch: (request: Request, env: Env, ctx?: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };
