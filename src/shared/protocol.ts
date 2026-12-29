@@ -34,6 +34,8 @@ export interface SlideView {
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
   reference?: Text;
+  explanation?: Text; // why, where the quiz's maker wrote it
+  explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud
@@ -116,7 +118,7 @@ export type ToServer =
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean } // off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
+  | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again

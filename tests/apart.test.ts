@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
-import { sameChoice } from "../src/shared/score";
+import { BOARD_AFTER_MS, sameChoice } from "../src/shared/score";
 import { ALONE_MS, ALONE_RIGHT_MS, ALONE_WRONG_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
 import { robotAnswer, someRobots } from "../src/worker/robots";
 
@@ -315,6 +315,83 @@ test("faster right answers bring more points, and any right answer more than a w
   answers(game, { slow: [true, 19_000], wrong: [false, 100], fast: [true, 900] });
   until(game, "reveal", 0);
   expect(game.view("player", 0, here, "wrong").top!.map((p) => p.name)).toEqual(["fast", "slow", "wrong"]);
+});
+
+describe("a pause to read", () => {
+  const WHY = { ...ask("One"), explanation: t("God told him how to build it") } as Slide;
+  const told = (way: "friends" | "online" | "alone", leaderboardEvery = 0) => {
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [WHY, ask("Two"), { type: "info", text: t("Rest"), body: t("") }, ask("Three")], auto: true, leaderboardEvery }, 0, way);
+    game.join("ana", "ana", "s", new Set(), 0);
+    game.next("lobby", -1, 0);
+    game.tick(game.due!);
+    game.answer("ana", 0, [0], game.state.opensAt + 100);
+    game.close(game.state.opensAt + 200);
+    return game;
+  };
+  const here = new Set(["ana"]);
+  const seen = (game: Game) => game.view("player", 0, here, "ana");
+
+  test("stops the game for as long as they like, and it goes on with one press", () => {
+    for (const way of ["friends", "alone"] as const) {
+      const game = told(way, way === "alone" ? 1 : 0), now = game.state.since + 1000; // alone nobody waits for a leaderboard
+      game.setAuto(false, now);
+      expect([game.due, seen(game).held]).toEqual([null, true]);
+      expect(game.tick(now + 3_600_000)).toBe(false);
+      game.setAuto(true, now + 3_600_000);
+      expect(game.tick(now + 3_600_000)).toBe(true);
+      expect([game.state.phase, game.state.index, seen(game).held]).toEqual(["ready", 1, false]);
+    }
+  });
+
+  test("a second press of the same kind changes nothing, and a question that is on is never paused", () => {
+    const game = told("friends");
+    const due = game.due;
+    game.setAuto(true, game.state.since + 500); // it is not paused: this skips nothing
+    expect(game.due).toBe(due);
+    game.tick(due!);
+    for (const phase of ["ready", "open"]) {
+      expect(game.state.phase as string).toBe(phase);
+      const due = game.due!;
+      game.setAuto(false, due - 1000);
+      expect([game.due, game.state.held]).toEqual([due, false]);
+      game.tick(due);
+    }
+  });
+
+  test("the pause ends with what it was for", () => {
+    const game = told("alone");
+    game.setAuto(false, game.state.since);
+    expect(game.next("reveal", 0, 50_000)).toBe(true);
+    expect([game.state.held, game.due! > 50_000]).toEqual([false, true]);
+  });
+
+  test("where the leaderboard comes with the answer on the phones, it is still shown after a pause", () => {
+    const game = told("friends", 1), now = game.state.since + 1000;
+    game.setAuto(false, now);
+    game.setAuto(true, now + 90_000);
+    expect(game.due).toBe(now + 90_000 + BOARD_AFTER_MS);
+  });
+
+  test("alone, after a window lay over the explanation there is its whole time again", () => {
+    const game = told("alone"), whole = game.due! - game.state.since;
+    game.setAuto(false, game.state.since + 1000);
+    game.setAuto(true, 50_000, true);
+    expect(game.due).toBe(50_000 + whole);
+  });
+
+  test("online nobody stops the others", () => {
+    const game = told("online"), { due } = game;
+    game.setAuto(false, game.state.since + 1000);
+    expect([game.due, game.state.held]).toEqual([due, false]);
+  });
+
+  test("alone, whoever paused and went away finds it still paused", () => {
+    const game = told("alone");
+    game.setAuto(false, game.state.since + 1000);
+    game.pause();
+    game.resume(900_000);
+    expect([game.state.phase, game.state.index, game.due, game.state.held]).toEqual(["reveal", 0, null, true]);
+  });
 });
 
 describe("alone", () => {

@@ -77,7 +77,7 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(tools.map((x: any) => x.name)).toContain("create_quiz");
   // What the directories ask of each tool: a title, and in so many words whether it changes or destroys anything.
   for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get|search)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
-  const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
+  const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, explanation: { ro: "Dumnezeu l-a făcut din țărână.", en: "God made him from dust." }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
   const made = await call(token, "create_quiz", { quiz });
   expect(made).toMatchObject({ error: false, value: { version: 1, problems: [], public: false } });
   expect(made.value.url).toBe(`${SITE}/panel/${made.value.id}`); // a link that someone keeps is always the new address
@@ -103,7 +103,9 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(saved.map((s: any) => s.source?.name)).toEqual([...found.value.questions.map((q: any) => q.source), undefined]);
   expect((await ana.send("POST", "/api/games", { quizId: mixed.value.id })).status).toBe(201);
   // Nothing about the person comes with their quizzes.
-  const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), await call(token, "get_quiz", { id })]);
+  const read = await call(token, "get_quiz", { id });
+  expect(read.value.quiz.slides[0].explanation).toEqual(quiz.slides[0]!.explanation); // made, changed and read again
+  const all = JSON.stringify([await call(token, "list_quizzes", { which: "mine" }), read]);
   expect(all).toContain("From Claude");
   expect(all).not.toMatch(/@example\.com|owner|email/i);
 }, 30_000);
