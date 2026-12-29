@@ -10,9 +10,9 @@ const of = (name: string) => (name.startsWith("#") ? name : (named.get(name) ?? 
 
 test("every kind of words can be read on what is behind it", () => {
   const pairs: [words: string, on: string][] = [
-    ["ink", "orange"], ["#fff", "berry"], ["ink", "sand"], ["ink", "aqua"], ["#fff", "hurry"], // the answers, and the last seconds
-    ["#fff", "sea7"], ["#fff", "sea6"], ["foam", "sea7"], ["foam", "sea6"], ["#fff", "good"], ["#fff", "bad"], // the stage, and what it becomes
-    ["ink", "#fff"], ["soft", "#fff"], ["soft", "page"], ["soft", "mist"], ["sea6", "mist"], ["sea6", "page"], ["danger", "#fff"], ["danger", "page"], ["good", "#fff"], ["ink", "gold"], // the light pages
+    ["#fff", "pink"], ["ink", "orange"], ["ink", "mint"], ["#fff", "purple"], ["#fff", "hurry"], // the answers, and the last seconds
+    ["#fff", "blue7"], ["#fff", "blue6"], ["pale", "blue7"], ["pale", "blue6"], ["#fff", "good"], ["#fff", "bad"], // the stage, and what it becomes
+    ["ink", "#fff"], ["soft", "#fff"], ["soft", "page"], ["soft", "mist"], ["blue6", "mist"], ["blue6", "page"], ["danger", "#fff"], ["danger", "page"], ["good", "#fff"], ["ink", "gold"], // the light pages
   ];
   for (const [words, on] of pairs) expect({ words, on, enough: contrast(of(words), of(on)) >= 4.5 }).toEqual({ words, on, enough: true });
   expect(contrast(of("gold"), of("good"))).toBeGreaterThan(3); // only the points just won, which are very large
@@ -21,7 +21,7 @@ test("every kind of words can be read on what is behind it", () => {
 
 test("the four answers keep their colours in one order, and each knows its words' colour", async () => {
   const names = [...(await Bun.file("src/client/art.tsx").text()).matchAll(/\{ name: "(\w+)", symbol:/g)].map(([, name]) => name);
-  expect(names).toEqual(["orange", "berry", "sand", "aqua"]);
+  expect(names).toEqual(["pink", "orange", "mint", "purple"]);
   const game = await css("game");
   for (const name of names) expect(game).toMatch(new RegExp(`\\.${name} \\{ --c: var\\(--${name}\\); --t: (#fff|var\\(--ink\\)); \\}`));
 });
@@ -35,13 +35,27 @@ const seen = (hex: string, m = ALL) => {
 };
 const far = (a: string, b: string, m = ALL) => { const x = seen(a, m), y = seen(b, m); return 100 * Math.hypot(...x.map((v, i) => v - y[i]!)); };
 
+test("one deep, strong colour for the stage, four answers as strong as each other all around the colour circle, and gold across from the stage", async () => {
+  const [stage] = /background: radial-gradient\([^#]*var\(--s1, (#[0-9a-f]{6})\)/.exec(await css("base"))!.slice(1);
+  const strength = (color: string) => { const [, a, b] = seen(color); return 100 * Math.hypot(a!, b!); };
+  const place = (color: string) => { const [, a, b] = seen(color); return (Math.atan2(b!, a!) * 180 / Math.PI + 360) % 360; };
+  expect(strength(stage!)).toBeGreaterThan(22); // a pale or greyish one is calm, and a game isn't
+  const answers = ["pink", "orange", "mint", "purple"].map(of), strengths = answers.map(strength);
+  expect(Math.min(...strengths)).toBeGreaterThan(14);
+  expect(Math.max(...strengths) / Math.min(...strengths)).toBeLessThan(1.8);
+  const around = answers.map(place).sort((a, b) => a - b), steps = around.map((at, i) => ((around[i + 1] ?? around[0]! + 360) - at));
+  expect(Math.min(...steps)).toBeGreaterThan(45);
+  expect(Math.max(...steps)).toBeLessThan(135);
+  expect(Math.abs(Math.abs(place(of("gold")) - place(stage!)) - 180)).toBeLessThan(25);
+});
+
 test("the four answers are far apart, also for people who don't tell every colour from the others", () => {
   // How a colour looks to them (Machado, Oliveira and Fernandes, 2009), then how far apart two of them are in OKLab. Red, blue, yellow and green, as in other quiz games, come as close as 5.
   const eyes = {
     all: ALL, "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
     "no green": [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881], "no blue": [1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .3039],
   };
-  const answers = ["orange", "berry", "sand", "aqua"];
+  const answers = ["pink", "orange", "mint", "purple"];
   for (const [who, m] of Object.entries(eyes)) for (const a of answers) for (const b of answers) {
     if (a >= b) continue;
     expect({ who, a, b, enough: far(of(a), of(b), m) > 15 }).toEqual({ who, a, b, enough: true });
@@ -52,7 +66,7 @@ test("no team wears the colour of an answer, and no two teams the same", async (
   const teams = [...(await css("teams")).matchAll(/\.(team-\d) \{ --c: (#[0-9a-f]+); \}/g)].map(([, name, color]) => [name!, color!] as const);
   expect(teams).toHaveLength(8);
   for (const [name, color] of teams) {
-    for (const answer of ["orange", "berry", "sand", "aqua"]) expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+    for (const answer of ["pink", "orange", "mint", "purple"]) expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
     for (const [other, its] of teams) if (other > name) expect({ name, other, enough: far(color, its) > 10 }).toEqual({ name, other, enough: true });
     expect({ name, read: contrast(of("ink"), color) >= 4.5 }).toEqual({ name, read: true });
   }
