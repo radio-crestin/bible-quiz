@@ -17,6 +17,7 @@ type Me = NonNullable<View["me"]>;
 /** Whether this question's answer may be told on this phone now: with a big screen only after it took its breath. */
 export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal" || view.phase === "board") && Boolean(view.me?.result);
 
+const HURRY_MS = 700; // two presses closer than this are one
 const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
 
 /** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. */
@@ -27,12 +28,14 @@ export function Mine({ view, me, children, action }: { view: View; me: Me; child
   return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
 }
 
-/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. */
+/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
 export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
   const [pressed, setPressed] = useState(0); // the moment it was pressed for
+  const came = useRef([0, 0]); // for which moment it is there, and since when
   const { movesAt = 0, since } = view, left = useLeft(movesAt, 100);
+  if (came.current[0] !== since) came.current = [since, Date.now()];
   const on = () => {
-    if (pressed === since) return;
+    if (pressed === since || Date.now() - came.current[1]! < HURRY_MS) return;
     setPressed(since);
     say({ t: "next", phase: view.phase, index: view.index });
   };
@@ -187,7 +190,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={state(n)} idle={!goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => pick(n)}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
-              {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop">{t.notRight}</span>}
+              {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop"><Icon name="close" /><span class="spoken">{t.notRight}</span></span>}
             </Tile>
           ))}
         </div>
