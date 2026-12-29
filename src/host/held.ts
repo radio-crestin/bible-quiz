@@ -1,7 +1,7 @@
 /**
  * What waits in the server's memory for a slow visitor: a request that has not come whole yet, an answer or a socket's words that they have not read.
  * Anybody can send without end, or ask for much and read none of it. So each of these has a limit, for one network and for all together.
- * What is on its way out gives way when there is no place left: the network that holds the most loses its oldest, so that slow readers never keep out the others.
+ * When there is no place left, the network that holds the most loses its oldest, so that a few slow visitors never keep out the others.
  */
 import { socketOf } from "./live";
 import type { Handler } from "./serve";
@@ -9,28 +9,31 @@ import type { Handler } from "./serve";
 export interface Limits<E = unknown> {
   /** The largest body, in bytes, or how large it may be for this very request. */
   body: number | ((request: Request) => number);
-  /** Bytes of all requests that are still coming. One network may have a third of them. */
+  /** Bytes of all requests that are still coming, or being answered. One network may have a third of them. */
   bodies: number;
   /** Bytes of all answers that wait to be read. One network may have half of them. */
   answers: number;
+  /** Files going out at once; one network may have half of them. Each one that nobody reads fills the send buffer of its connection, which the kernel counts as the server's memory. */
+  files: number;
+  /** Connections, for each of the three above, that were told to end and are still there. One network may have half of them. */
+  ending: number;
   /** Bytes of all that sockets have not read. Past it, those furthest behind are closed. */
   sockets: number;
-  /** Files going out at once; one network may have half of them. Half as many more may be on their way to an early end. Each one that nobody reads fills the send buffer of its connection, which the kernel counts as the server's memory. */
-  files: number;
   /** How long a request may take to come whole. */
   inTime: number;
-  /** How old an answer or a file must be to give way to the next one of its own network. */
+  /** How old an upload, an answer or a file must be to give way to the next one of its own network. */
   slow: number;
   /** What the site says to whoever is over a limit: 400, 408, 413 (too large), or 503 (too much at once). */
   refuse: (status: number, request: Request, env: E) => Response;
 }
 export const LIMITS: Limits = {
-  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, files: 2000, inTime: 30_000, slow: 10_000,
+  body: 1_000_000, bodies: 60_000_000, answers: 120_000_000, sockets: 60_000_000, files: 2000, ending: 1000, inTime: 30_000, slow: 10_000,
   refuse: (status) => new Response(status === 413 ? "Too large" : "Try again later", { status, headers: { "retry-after": "60" } }),
 };
 const SMALL = 4096; // bytes that nobody counts
 const PART = 64 * 1024; // of an answer that go out at a time
-const LOOK_MS = 10; // between two looks at which files have ended, however many are asked for
+const LOOK_MS = 10; // between two looks at what has ended, however many ask
+const AGAIN_MS = 5000; // a connection that is told to end has its full time again once it reads a little, so it is told again
 
 /** An IPv6 address changes by itself within its network, so the network counts as one. */
 export function netOf(ip: string): string {
@@ -66,111 +69,123 @@ export class Budget {
   }
 }
 
-/** Something on its way out. `drop` ends it before its time. */
-export interface Out { who: string; bytes: number; drop(): void }
-
-export class Leaving extends Budget {
-  private readonly waiting = new Map<string, Map<Out, number>>(); // since when, the oldest first
-  constructor(each: number, all: number, private readonly slow: number) {
-    super(each, all);
-  }
-
-  add(one: Out): boolean {
-    while (!this.take(one.who, one.bytes)) {
-      const from = this.holder(one.who, one.bytes);
-      const [oldest] = this.waiting.get(from) ?? [];
-      if (!oldest || (from === one.who && performance.now() - oldest[1] < this.slow)) return false;
-      this.done(oldest[0]);
-      oldest[0].drop();
-    }
-    if (!this.waiting.has(one.who)) this.waiting.set(one.who, new Map());
-    this.waiting.get(one.who)!.set(one, performance.now());
-    return true;
-  }
-
-  /** It is read, given up or dropped. */
-  done(one: Out) {
-    const all = this.waiting.get(one.who);
-    if (!all?.delete(one)) return;
-    if (!all.size) this.waiting.delete(one.who);
-    this.give(one.who, one.bytes);
-  }
-}
-
 /** What the server knows of a request's connection. */
 export interface Lines {
   /** Whether its answer has gone out whole, or nobody is there any more. */
   ended(request: Request): boolean;
-  /** Ends it soon unless it is being read. */
+  /** Ends it soon, unless something goes over it meanwhile. */
   hurry(request: Request): void;
 }
 
+/** An upload, an answer or a file: what waits here because of a visitor. `drop` ends it before its time. */
+export interface Held { request: Request; who: string; bytes: number; drop?(): void }
+
+/** A budget for what lasts as long as visitors like. */
+export class Shared extends Budget {
+  private readonly holding = new Map<string, Map<Held, number>>(); // since when, the oldest first
+  private readonly ending = new Map<Request, { who: string; told: number }>(); // dropped, but the connection is still there
+  private readonly endings: Budget;
+  private looked = 0;
+  constructor(each: number, all: number, private readonly slow: number, ending: number, private readonly lines?: Lines, private readonly silent = false) {
+    super(each, all);
+    this.endings = new Budget(ending / 2, ending);
+  }
+
+  /** So many bytes more for it. False when they have no place, and nobody else should give way. */
+  hold(one: Held, more: number): boolean {
+    while (!this.take(one.who, more)) {
+      if (performance.now() - this.looked > LOOK_MS && this.look()) continue;
+      const from = this.holder(one.who, more);
+      const [oldest, since] = this.oldest(from) ?? [];
+      if (!oldest || oldest === one || (from === one.who && performance.now() - since! < this.slow) || !this.end(oldest)) return false;
+    }
+    one.bytes += more;
+    const own = this.holding.get(one.who) ?? new Map<Held, number>();
+    this.holding.set(one.who, own);
+    if (!own.has(one)) own.set(one, performance.now());
+    return true;
+  }
+
+  /** It came or went whole, was given up or dropped. */
+  done(one: Held) {
+    const own = this.holding.get(one.who);
+    if (!own?.delete(one)) return;
+    if (!own.size) this.holding.delete(one.who);
+    this.give(one.who, one.bytes);
+  }
+
+  /** Of what they have here and may still lose. */
+  private oldest(who: string): [Held, number] | undefined {
+    for (const held of this.holding.get(who) ?? []) if (held[0].drop) return held;
+  }
+
+  private end(one: Held): boolean {
+    if (this.lines && !this.endings.take(one.who, 1)) return false;
+    this.done(one);
+    one.drop!();
+    if (this.lines) this.ending.set(one.request, { who: one.who, told: performance.now() }), this.lines.hurry(one.request);
+    return true;
+  }
+
+  /** Bun sends a file by itself and never says that it has ended, nor that a connection has: that is asked here. True when something had. */
+  look(): boolean {
+    const [now, before] = [(this.looked = performance.now()), this.total];
+    if (!this.lines) return false;
+    if (this.silent) for (const own of [...this.holding.values()]) for (const one of [...own.keys()]) if (this.lines.ended(one.request)) this.done(one);
+    for (const [request, one] of this.ending) {
+      if (this.lines.ended(request)) this.ending.delete(request), this.endings.give(one.who, 1);
+      else if (now - one.told > AGAIN_MS) (one.told = now), this.lines.hurry(request);
+    }
+    return this.total < before;
+  }
+}
+
 export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?: Lines) {
-  const { body, bodies, answers, files, inTime, slow, refuse } = { ...LIMITS, ...limits } as Limits<E>;
-  const coming = new Budget(bodies / 3, bodies);
-  const [unread, going] = [new Leaving(answers / 2, answers, slow), new Leaving(files / 2, files, slow)];
-  const sent = new Map<Request, Out>(); // the files in `going`
-  const dropped = new Set<Request>(); // not ended yet: whoever reads a little all the time still holds a connection
-  let looked = 0;
-
-  /** Bun sends a file by itself and never says that it has ended, so that is asked here. */
-  function look() {
-    looked = performance.now();
-    if (!lines) return;
-    for (const [request, file] of sent) if (lines.ended(request)) sent.delete(request), going.done(file);
-    for (const request of dropped) if (lines.ended(request)) dropped.delete(request);
-  }
-
-  function drop(request: Request) {
-    sent.delete(request);
-    if (!lines) return;
-    dropped.add(request);
-    lines.hurry(request);
-  }
-
-  function leaves(budget: Leaving, out: Out): boolean {
-    if (Math.max(sent.size, dropped.size) >= files / 2 && performance.now() - looked > LOOK_MS) look();
-    return dropped.size < files / 2 && budget.add(out);
-  }
+  const { body, bodies, answers, files, ending, inTime, slow, refuse } = { ...LIMITS, ...limits } as Limits<E>;
+  const coming = new Shared(bodies / 3, bodies, slow, ending, lines);
+  const unread = new Shared(answers / 2, answers, slow, ending, lines);
+  const going = new Shared(files / 2, files, slow, ending, lines, true);
 
   /** The request with all of its body here, or why not. What it says of its length counts for nothing. */
-  async function whole(request: Request, env: E, who: string, took: (bytes: number) => void): Promise<Request | Response> {
+  async function whole(request: Request, env: E, upload: Held): Promise<Request | Response> {
     const reader = request.body?.getReader();
     if (!reader) return request;
     const most = typeof body === "number" ? body : body(request);
     const parts: Uint8Array[] = [];
-    let size = 0, late = false;
-    const leave = () => void reader.cancel().catch(() => {});
-    const timer = setTimeout(() => ((late = true), leave()), inTime);
+    let size = 0, over = 0;
+    const leave = (status: number) => (over ||= status, void reader.cancel().catch(() => {}));
+    upload.drop = () => leave(503);
+    const timer = setTimeout(leave, inTime, 408);
     try {
-      for (;;) {
+      while (!over) {
         const { done, value } = await reader.read();
-        if (late) return refuse(408, request, env);
+        if (over) break;
         if (done) return new Request(request, { body: Buffer.concat(parts) });
         size += value.length;
-        if (size > most) return leave(), refuse(413, request, env);
-        if (!coming.take(who, value.length)) return leave(), refuse(503, request, env);
-        took(value.length);
-        parts.push(value);
+        if (size > most) leave(413);
+        else if (!coming.hold(upload, value.length)) leave(503);
+        else parts.push(value);
       }
+      return refuse(over, request, env);
     } catch {
-      return refuse(400, request, env); // they went away
+      return refuse(over || 400, request, env); // they went away
     } finally {
       clearTimeout(timer);
+      delete upload.drop; // the site has it now
     }
   }
 
   const handler: Handler<E> = async (request, env, ctx) => {
     const who = netOf(request.headers.get("cf-connecting-ip") ?? "local");
     const said = request.headers.get("content-length");
-    let taken = 0;
+    const upload: Held = { request, who, bytes: 0 };
     let answer: Response;
     try {
       const small = said === null ? /^(GET|HEAD)$/.test(request.method) : Number(said) <= SMALL;
-      const asked = small ? request : await whole(request, env, who, (bytes) => (taken += bytes));
+      const asked = small ? request : await whole(request, env, upload);
       answer = asked instanceof Response ? asked : await app(asked, env, ctx);
     } finally {
-      coming.give(who, taken);
+      coming.done(upload);
     }
 
     // A file goes out from the disk, and what is made piece by piece (Content-Disposition) as it is read. Its kind is looked at before its body: Bun forgets it otherwise.
@@ -178,16 +193,15 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?
     if (socketOf(answer)) return answer;
     if (!/json|html/.test(headers.get("content-type") ?? "") || headers.has("content-disposition")) {
       if (!lines || status !== 200) return answer;
-      const file: Out = { who, bytes: 1, drop: () => drop(request) };
-      if (leaves(going, file)) return sent.set(request, file), answer;
+      if (going.hold({ request, who, bytes: 0, drop() {} }, 1)) return answer;
       void answer.body?.cancel().catch(() => {});
       return refuse(503, request, env);
     }
     let bytes: Uint8Array<ArrayBuffer> | null = new Uint8Array(await answer.arrayBuffer());
     if (bytes.length <= SMALL) return new Response(bytes.length ? bytes : null, { status, headers });
     let at = 0, stream: ReadableStreamDefaultController<Uint8Array>;
-    const out: Out = { who, bytes: bytes.length, drop: () => ((bytes = null), stream.error(new Error("read too slowly")), drop(request)) };
-    if (!leaves(unread, out)) return refuse(503, request, env);
+    const out: Held = { request, who, bytes: 0, drop: () => ((bytes = null), stream.error(new Error("read too slowly"))) };
+    if (!unread.hold(out, bytes.length)) return refuse(503, request, env);
     headers.set("content-length", String(bytes.length));
     return new Response(new ReadableStream<Uint8Array>({
       start: (to) => void (stream = to),
@@ -201,6 +215,7 @@ export function held<E>(app: Handler<E>, limits: Partial<Limits<E>> = {}, lines?
       cancel: () => unread.done(out),
     }, { highWaterMark: 0 }), { status, headers });
   };
+  const look = () => [coming, unread, going].forEach((all) => all.look());
   return { handler, look, stats: () => ({ held_requests_bytes: coming.total, held_answers_bytes: unread.total, held_files: going.total }) };
 }
 

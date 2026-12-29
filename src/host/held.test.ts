@@ -1,4 +1,4 @@
-import { expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { unlink } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -47,6 +47,22 @@ test("requests that never come whole are counted by what came of them, not by wh
   expect(await send("x".repeat(100_000))).toBe(200);
   expect(heard).toEqual(["POST 100", "POST 100000"]);
   expect(stats().held_requests_bytes).toBe(0);
+});
+
+test("slow uploads from three networks don't keep out a fourth: the oldest of whoever has the most gives way, but never one that has come whole", async () => {
+  let answer = () => {};
+  const { handler, stats } = held(async (request) => { const n = (await request.text()).length; if (request.url.endsWith("/waits")) await new Promise<void>((ok) => (answer = ok)); return Response.json({ n }); }, { bodies: 900_000 });
+  const send = async (ip: string, body: BodyInit, path = "x") => (await handler(new Request(`https://site.test/${path}`, { method: "POST", body, duplex: "half", headers: { "cf-connecting-ip": ip } } as RequestInit), {}, ctx)).status;
+  const never = (bytes: number) => new ReadableStream({ start: (to) => to.enqueue(new Uint8Array(bytes)) });
+  const whole = send("a", "x".repeat(150_000), "waits");
+  await Bun.sleep(20);
+  const slow = [send("b", never(140_000)), send("b", never(140_000)), send("c", never(140_000)), send("c", never(140_000)), send("a", never(140_000))];
+  await Bun.sleep(50);
+  expect(await send("d", "x".repeat(200_000))).toBe(200);
+  expect(await Promise.race([Promise.any(slow), Bun.sleep(100)])).toBe(503);
+  expect(stats().held_requests_bytes).toBeWithin(500_000, 800_000);
+  answer();
+  expect(await whole).toBe(200);
 });
 
 test("each request has the largest size the site gives it, and the site's own words when it is over", async () => {
@@ -108,9 +124,9 @@ test("a hundred uploads that never end take no more than all uploads may, and th
   }
 });
 
-test("one that was dropped still counts until its connection has ended: past half of the places for files no more go out", async () => {
+test("one that was dropped still counts until its connection has ended: past a number of these nobody else is dropped", async () => {
   const ended = new Set<Request>(), hurried: Request[] = [];
-  const { handler, look } = held(async () => new Response("song", { headers: { "content-type": "audio/mpeg" } }), { files: 4 }, { ended: (r) => ended.has(r), hurry: (r) => void hurried.push(r) });
+  const { handler, look } = held(async () => new Response("song", { headers: { "content-type": "audio/mpeg" } }), { files: 4, ending: 2 }, { ended: (r) => ended.has(r), hurry: (r) => void hurried.push(r) });
   const asked = ["a", "a", "b", "b", "c", "d", "e", "f"].map((ip) => from(ip));
   const ask = async (i: number) => (await handler(asked[i]!, {}, ctx)).status;
   const got = [];
@@ -119,6 +135,10 @@ test("one that was dropped still counts until its connection has ended: past hal
   ended.add(asked[0]!);
   look();
   expect([await ask(7), hurried.length]).toEqual([200, 3]);
+  const later = performance.now() + 6000, clock = spyOn(performance, "now").mockReturnValue(later);
+  look();
+  clock.mockRestore();
+  expect(hurried.slice(3)).toEqual([asked[2]!, asked[1]!]); // told again: with a little reading they had all their time back
 });
 
 test.each([["song", (n: (name: string) => number) => n("held_files")], ["list", (n: (name: string) => number) => Math.round(n("held_answers_bytes") / 8e6)]] as const)("a %s that nobody reads has its place only until others need it, and its connection ends then; who reads gets it whole", async (what, counted) => {
@@ -142,7 +162,7 @@ test.each([["song", (n: (name: string) => number) => n("held_files")], ["list", 
     await places(6);
     await until(() => it.server.pendingRequests === 6);
     expect(await read("198.51.100.8")).toEqual(whole);
-    await until(() => it.server.pendingRequests === 5);
+    await until(() => it.server.pendingRequests === 5, 20_000); // told twice, if it read a little
     expect(await fetch(`${at}other`).then((r) => r.json())).toEqual({ ok: true });
     ends.forEach((end) => end());
     await places(0);
