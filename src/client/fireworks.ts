@@ -12,7 +12,7 @@ export interface Shell { kind?: Kind; color?: string; late?: string; size?: numb
 interface Show { at: number; life: number; draw: (seconds: number) => void }
 
 const RISE = 0.75; // seconds from the ground to where it opens
-const GOLD = "#ffc21a", LILAC = "#cfc2f5", TURN = Math.PI * 2;
+const GOLD = "#ffc21a", LILAC = "#d5f3f6", TURN = Math.PI * 2;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The sparks of one firework that opens at x, y. `u`: a hundredth of the sky's width. */

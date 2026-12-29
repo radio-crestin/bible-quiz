@@ -25,8 +25,8 @@
           "Which public Bible quizzes are there?",
           "Add two hard questions to my quiz about David."
         ],
-        "brandColor": "#1C2A86",
-        "brandColorDark": "#FFC93C",
+        "brandColor": "#0A5F7A",
+        "brandColorDark": "#FFC21A",
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
       },

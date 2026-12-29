@@ -205,7 +205,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, team }: 
 
 const SHOW: [at: number, x: number, y: number, look: Shell][] = [
   [0, 30, 20, { size: 1.5 }], [420, 74, 15, { kind: "ring", color: "#5aa2ff", size: 1.4 }], [1000, 50, 13, { kind: "willow", color: "#ffd45a", size: 1.8 }],
-  [1900, 24, 14, { color: "#ff6b7d", late: "#ffe3a0", size: 1.4 }], [2300, 78, 20, { color: "#b9a2ff", size: 1.4 }], [3300, 50, 18, { kind: "ring", color: "#5fd08a", size: 1.5 }],
+  [1900, 24, 14, { color: "#ff6b7d", late: "#ffe3a0", size: 1.4 }], [2300, 78, 20, { color: "#6fe0e6", size: 1.4 }], [3300, 50, 18, { kind: "ring", color: "#5fd08a", size: 1.5 }],
 ];
 
 /** The end, on a phone: the place as a medal, the points, and fireworks for whoever won. `won`: what their team is told instead. `alone`: there was nobody to compare with. */
