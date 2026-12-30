@@ -3,7 +3,7 @@ export const ONLINE = {
   howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
   wayFriends: ["Cu prietenii", "With friends"],
   wayFriendsHint: ["În aceeași sală sau de oriunde", "In the same room or anywhere"],
-  otherWay: ["Altfel decât cu prietenii", "Another way to play"],
+  otherWay: ["Înapoi", "Back"],
 
   // With friends: in one room, or not
   roomAsk: ["Sunteți toți în aceeași încăpere?", "Is everyone in the same room?"],
