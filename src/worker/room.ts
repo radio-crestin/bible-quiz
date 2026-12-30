@@ -298,6 +298,9 @@ export class GameRoom extends LiveObject<Env> {
       case "mute":
         if (seat.host && typeof m.on === "boolean" && game.mute(m.on)) this.changed(now);
         return;
+      case "hear":
+        if (seat.host && typeof m.on === "boolean" && game.hear(m.on)) this.changed(now);
+        return;
       case "music": {
         const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
         if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !volume(loud) || !(effects === undefined || volume(effects)) || typeof off !== "boolean") return;

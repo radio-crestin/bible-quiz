@@ -63,6 +63,7 @@ export interface State extends Played {
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
   apart?: boolean; // by a link: whoever opened the game said that not everyone is in one room
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
+  hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -143,17 +144,24 @@ export class Game {
     return this.hosted && (this.state.muted ?? !this.state.apart);
   }
 
-  /** Whether this page makes the game's sound. That of whoever opened the game always does, but for a big screen that sounds in its place. */
+  /** Whether this page makes the game's sound. That of whoever opened the game always does, but for a big screen that sounds in its place, unless they want both. */
   private sounds(role: Role, leads: boolean): boolean {
     if (role === "screen") return false;
     if (!this.hosted || (role === "player" && !this.muted)) return true;
-    return (role === "host" || leads) && !this.screens;
+    return (role === "host" || leads) && (!this.screens || this.state.hereToo === true);
   }
 
   /** Whoever opened the game may silence the players at any time, or let them hear it. */
   mute(on: boolean): boolean {
     if (!this.hosted || this.muted === on) return false;
     this.state.muted = on;
+    return true;
+  }
+
+  /** Whether they hear it on their own page as well while a big screen is open. */
+  hear(on: boolean): boolean {
+    if (!this.hosted || Boolean(this.state.hereToo) === on) return false;
+    this.state.hereToo = on;
     return true;
   }
 
@@ -460,7 +468,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds(role, leads)) view.sounds = true;
-    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted });
+    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;

@@ -550,6 +550,11 @@ test("whoever opened the game says at any time whether all are in one room, and 
   const tv = line(room, { role: null, id: null, host: false });
   await says(room, tv, { t: "hello", role: "screen" });
   expect([now(ana).sounds, now(ana).screens, now(dan).sounds]).toEqual([undefined, 1, undefined]); // the TV sounds in their place
+  await says(room, dan, { t: "hear", on: true });
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([undefined, undefined]);
+  await says(room, ana, { t: "hear", on: true }); // it may have no sound, or be anybody's
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([true, undefined]);
+  await says(room, ana, { t: "hear", on: false });
   await drops(room, tv);
   expect([now(ana).sounds, now(ana).screens]).toEqual([true, 0]);
   await says(room, dan, { t: "kick", id: ana.joined!.id });

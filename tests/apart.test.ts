@@ -565,13 +565,14 @@ test("who hears the game: every player alone, online and in different places; in
   for (const way of ["alone", "online"] as const) {
     const game = start(way);
     expect(game.view("player", 0, here, "a").sounds).toBe(true);
-    expect([game.mute(true), game.setApart(true), game.view("player", 0, here, "a").sounds]).toEqual([false, false, true]);
+    expect([game.mute(true), game.hear(true) || game.setApart(true), game.view("player", 0, here, "a").sounds]).toEqual([false, false, true]);
   }
   for (const way of ["friends", "hall"] as const) {
     const game = start(way);
     expect([game.muted, heard(game)]).toEqual([true, [false, true, false]]); // in one room, nothing said: only whoever opened it
     game.screens = 1;
     expect(heard(game)).toEqual([false, false, false]); // the big screen sounds in their place
+    expect([game.hear(true), game.hear(true), heard(game), game.hear(false)]).toEqual([true, false, [false, true, false], true]); // or both do
     game.screens = 0;
     expect([game.mute(true), game.mute(false), heard(game)]).toEqual([false, true, [true, true, false]]);
     expect([game.setApart(true), game.muted, heard(game)]).toEqual([true, false, [true, true, false]]);

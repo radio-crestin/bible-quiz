@@ -211,13 +211,15 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
 /** Whether everyone is in one room, asked before a game with friends, and whether the players hear it, which follows from that until it is changed. Whoever opened the game may change both at any time. */
 function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
   const pick = (apart: boolean) => apart !== view.apart && say({ t: "room", apart });
+  const wall = Boolean(view.screens) && (view.muted || view.way === "hall"); // it sounds in place of this page
   return (
     <>
       <div class="team-choice two" role="group" aria-label={t.roomAsk}>
         <button type="button" aria-pressed={!view.apart} onClick={() => pick(false)}>{t.oneRoom}</button>
         <button type="button" aria-pressed={Boolean(view.apart)} onClick={() => pick(true)}>{t.manyPlaces}</button>
       </div>
-      <Switch on={Boolean(view.muted)} title={t.mutePlayers} hint={!view.muted ? t.roomApartHint : view.screens ? t.mutedWall : t.mutedHint} onChange={(on) => say({ t: "mute", on })} />
+      <Switch on={Boolean(view.muted)} title={t.mutePlayers} hint={!view.muted ? t.roomApartHint : !view.screens ? t.mutedHint : view.hereToo ? t.mutedBoth : t.mutedWall} onChange={(on) => say({ t: "mute", on })} />
+      {wall && <Switch on={Boolean(view.hereToo)} title={t.hearHere} hint={t.hearHereHint} onChange={(on) => say({ t: "hear", on })} />}
     </>
   );
 }
