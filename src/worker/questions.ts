@@ -1,7 +1,7 @@
 import type { Database } from "../host/db";
 import type { Question, Quiz } from "../shared/quiz";
 import { type Lang, type Text, filled } from "../shared/text";
-import { type Passage, covers, inBoth, passage } from "./bible";
+import { type Passage, covers, inBoth, passage } from "../shared/bible";
 import { all, any, matching, phrase, wordsOf } from "./find";
 import { Refused } from "./quizzes";
 

@@ -7,7 +7,8 @@ import { Failed, type QuizCard, call, startGame, wordsOf } from "./api";
 import { isRobot } from "../shared/protocol";
 import { Window } from "./art";
 import { go } from "./route";
-import { Icon, type IconName, Medal, Words, joinAddress } from "./ui";
+import { tell } from "./steps";
+import { Icon, type IconName, Medal, Words } from "./ui";
 import { counted, t } from "./words";
 
 const EVERY_MS = 10_000;
@@ -104,10 +105,11 @@ export function WaitingNow({ title, except }: { title: string; except?: string }
   );
 }
 
-/** For everyone who waits: how to call others into this game. `onSend`: somebody was called. */
-export const Invite = ({ code, look = "btn small quiet", onSend }: { code: string; look?: string; onSend?: () => void }) => (
-  <div class="invites"><WhatsApp url={joinAddress(code)} onSend={onSend} /><CopyLink text={joinAddress(code)} look={look} onSend={onSend} /></div>
-);
+/** How to call others in, by a game's link or a team's. `onSend`: somebody was called. */
+export function Invite({ url, look = "btn small quiet", onSend }: { url: string; look?: string; onSend?: () => void }) {
+  const sent = () => (tell({ step: "quiz shared" }), onSend?.());
+  return <div class="invites"><WhatsApp url={url} onSend={sent} /><CopyLink text={url} look={look} onSend={sent} /></div>;
+}
 
 /** Opens WhatsApp, the app or its page on a computer, with a message ready to send. WhatsApp is not told where that came from. */
 export const WhatsApp = ({ url, onSend }: { url: string; onSend?: () => void }) => (

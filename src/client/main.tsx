@@ -9,6 +9,7 @@ import "./styles/why.css";
 import "./styles/make.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { pageOf } from "../shared/steps";
 import { loadMe } from "./api";
 import { Account, Consent, Login } from "./pages/account";
 import { Editor } from "./pages/editor";
@@ -22,6 +23,7 @@ import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
+import { tell } from "./steps";
 import { useStore } from "./store";
 import { Notice, onStage } from "./ui";
 import { offerTools } from "./webmcp";
@@ -52,6 +54,7 @@ function App() {
   const page = PAGES.find(([pattern]) => pattern.test(here));
   const look = useStore(onStage) ? "stage" : (page?.[2] ?? "stage");
   useEffect(() => void (document.body.className = look), [look]);
+  useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
   if (!page) return <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
   return page[1](here.match(page[0])![1] ?? "");
 }

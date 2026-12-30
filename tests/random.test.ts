@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { everyReady } from "../scripts/ready/load";
 import type { Question } from "../src/shared/quiz";
 import { COUNTS, drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
-import { BOOKS } from "../src/worker/bible";
+import { BOOKS } from "../src/shared/bible";
 import { inOrder } from "../src/worker/plays";
 import { draw, drawn } from "../src/worker/random";
 import { keepReport } from "../src/worker/reports";

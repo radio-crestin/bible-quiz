@@ -4,7 +4,7 @@
  */
 import { type CATEGORIES, LIMITS, RESURSE_CRESTINE, THEMES } from "../../src/shared/limits";
 import type { Text } from "../../src/shared/text";
-import { BOOKS as BIBLE } from "../../src/worker/bible";
+import { BOOKS as BIBLE } from "../../src/shared/bible";
 import { type Quiz, quizSchema } from "../../src/shared/quiz";
 import { EVENTS, FEASTS, PEOPLE, TOPICS } from "../../src/worker/tags";
 

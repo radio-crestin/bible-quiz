@@ -5,7 +5,7 @@ import { THEMES } from "../shared/limits";
 import { type Question, question } from "../shared/quiz";
 import { type Draw, drawOf, drawTitle } from "../shared/random";
 import type { Text } from "../shared/text";
-import { BOOKS } from "./bible";
+import { BOOKS } from "../shared/bible";
 import { plain } from "./find";
 import type { Played } from "./game";
 import { line } from "./line";

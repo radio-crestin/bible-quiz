@@ -86,7 +86,7 @@ test("ChatGPT, Claude and the open registry are given the same version, and the 
 test("the pages that the directories link to say what they should without any script, in both languages", async () => {
   const { websiteURL, supportURL, privacyPolicyURL, termsOfServiceURL } = openai.interface;
   expect(claude.privacyPolicyUrl).toBe(privacyPolicyURL);
-  for (const [url, en, ro] of [[supportURL, "Make quizzes with ChatGPT or Claude", "Fă concursuri cu ChatGPT sau Claude"], [privacyPolicyURL, "What we keep about you", "Ce date păstrăm"], [termsOfServiceURL, "Terms of use", "Termeni de folosire"]]) {
+  for (const [url, en, ro] of [[supportURL, "Create a quiz with ChatGPT or Claude", "Creează un concurs folosind ChatGPT sau Claude"], [privacyPolicyURL, "Privacy policy", "Politica de confidențialitate"], [termsOfServiceURL, "Terms of use", "Termeni de folosire"]]) {
     for (const [languages, title] of [["", en], ["en-GB,en;q=0.9,ro;q=0.5", en], ["ro-RO,ro;q=0.9,en;q=0.8", ro]]) {
       const page = await (await fetch(url.replace(HOME, SITE), { headers: { "accept-language": languages! } })).text();
       expect(page).toContain(`<h1>${title}</h1>`);

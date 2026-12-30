@@ -17,6 +17,14 @@ export const SETTINGS = {
    */
   OPENROUTER_URL: "https://openrouter.ai/api/v1",
   AI_MODEL: "anthropic/claude-haiku-5.5",
+  /**
+   * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
+   * Only what is told at MOVED_TO is passed on, so a copy of the site sends nothing. Empty: never.
+   */
+  POSTHOG_URL: "https://eu.i.posthog.com",
+  POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",
+  /** Where the Romanian text of the Bible is asked for, a chapter at a time: the interface at versete-biblice.ro, with the translation's name. */
+  BIBLE_RO: "https://versete-biblice.ro/api/v1/bible/vdcc",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",

@@ -9,7 +9,7 @@ import { netOf } from "../host/held";
 import { CATEGORIES, MOST_CHOSEN } from "../shared/limits";
 import { LIMITS } from "../shared/quiz";
 import type { Text } from "../shared/text";
-import { BOOKS, passage } from "./bible";
+import { BOOKS, passage } from "../shared/bible";
 import { wordsOf } from "./find";
 import { line } from "./line";
 import { dayOf } from "./mail";
