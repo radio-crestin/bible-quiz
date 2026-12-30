@@ -22,6 +22,7 @@ bun run check    # types
 bun run test:full # the types and every test, on a site and a PostgreSQL it starts itself
 bun run test:full tests/live.test.ts # some of the tests, in the same way
 bun scripts/hall.ts http://127.0.0.1:8787 # a hall of 500 phones and 20 smaller games at once
+bun run load # 1,000 people at once, on a copy of the site in Docker with its limits online: scripts/load/run.ts
 ```
 
 ## Put it online

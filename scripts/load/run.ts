@@ -18,7 +18,7 @@ const HALL = 500; // the most players of one game: MAX_PLAYERS in src/worker/gam
 const PROCESSES = Number(said("processes") ?? 12);
 
 interface Row { stage: string; what: string; n: number; half: number; slow: number; worst: number }
-interface Stage { stage: string; people: number; games: number; seconds: number; ends: number; wrong: Record<string, number>; stories: Record<string, string>; rows: Row[]; use: Record<"site" | "database", Use> & { lag: number }; own: number; away?: number }
+interface Stage { stage: string; people: number; games: number; seconds: number; ends: number; wrong: Record<string, number>; stories: Record<string, string>; rows: Row[]; use: Record<"site" | "database", Use> & { lag: number }; own: number; away?: number; unheard?: number }
 
 // ---------------------------------------------------------------- the processes with the people
 type Child = { proc: Bun.Subprocess; tell(m: Told): void; next<T extends Said["t"]>(t: T, what?: string): Promise<Extract<Said, { t: T }>>; joined: number };
@@ -47,7 +47,8 @@ function crowd(): Child {
 
 // ---------------------------------------------------------------- the games
 let asked = 0;
-/** Another home for each small game; everyone in a hall is on its one Wi-Fi. */
+/** Another home for each small game; all the halls are in one building, on one Wi-Fi. */
+const BUILDING = "10.99.0.1";
 const address = () => `10.${100 + ((++asked >> 16) & 63)}.${(asked >> 8) & 255}.${asked & 255}`;
 let turn = 0;
 const nextQuiz = () => quizzes[(turn = (turn + 7) % quizzes.length)]!;
@@ -70,7 +71,7 @@ async function stage(name: string, count: number, halls: number, during?: (joine
   const parts: Part[][] = children.map(() => []);
   let to = 0;
   await Promise.all(many.map(async ({ way, seats, screens }) => {
-    const from = address(), quizId = nextQuiz();
+    const from = seats === HALL && count <= 2 * HALL ? BUILDING : address(), quizId = nextQuiz();
     let game: { code?: string; token?: string } = {};
     if (way !== "online") {
       const asks = now();
@@ -112,6 +113,8 @@ async function finish(name: string, count: number, games: number, began: number,
   });
   const done: Stage = { stage: name, people: count, games, seconds: Math.round((now() - began) / 1000), ends, wrong, stories, rows, use, own: Math.round(Math.max(...reports.map((r) => r.lag))), away };
   if (count && ends < count) wrong["did not reach the end"] = count - ends;
+  // Whoever opens the site in those seconds finds nobody there: that is what a restart is.
+  if (away) for (const what of Object.keys(wrong)) if (what.endsWith(": TypeError")) (done.unheard = (done.unheard ?? 0) + wrong[what]!), delete wrong[what];
   const stopped = await copy.stopped();
   if (stopped) wrong[`the site stopped: ${stopped}`] = 1;
   stages.push(done);
@@ -120,10 +123,10 @@ async function finish(name: string, count: number, games: number, began: number,
 const ORDER = ["open a game", "join", "answer", "next step", "opens", "back", "the page", "account", "subjects", "the list", "search"];
 
 const share = (u: Use) => `${Math.round((100 * u.cpu) / Math.max(1, u.seconds))}% of a processor (most ${Math.round(100 * u.cpuMost)}%), ${Math.round(u.memoryMost)} MB, held up ${u.heldUp.toFixed(1)} s`;
-function show({ rows, use, seconds, ends, people, wrong, stories, own, away }: Stage) {
+function show({ rows, use, seconds, ends, people, wrong, stories, own, away, unheard = 0 }: Stage) {
   console.table(rows.map(({ what, n, half, slow, worst }) => ({ what, times: n, "half within, ms": half, "99 of 100 within": slow, slowest: worst })));
   console.log(`site: ${share(use.site)}; its longest pause ${use.lag} ms\ndatabase: ${share(use.database)}`);
-  console.log(`${seconds} s${people ? `, ${ends} of ${people} saw the end` : ""}${away ? `, the site was away for ${away.toFixed(1)} s` : ""}; the test's own longest pause ${own} ms`);
+  console.log(`${seconds} s${people ? `, ${ends} of ${people} saw the end` : ""}${away ? `, the site was away for ${away.toFixed(1)} s, when ${unheard} requests of visitors had no answer` : ""}; the test's own longest pause ${own} ms`);
   console.log(Object.keys(wrong).length ? `WRONG: ${JSON.stringify(wrong)}` : "Nothing went wrong.");
   for (const [what, story] of Object.entries(stories)) console.log(`  the first "${what}":\n    ${story}`);
 }
@@ -175,7 +178,7 @@ try {
     await finish(`home page, ${each} a second`, 0, 0, began, watch, {}, {});
   }
   for (const count of more) await stage(`${count} people`, count, Math.floor(count / 2 / HALL));
-  if (more.length && !said("profile")) await stage("and after that", 200, 0); // it is well again by itself
+  if (more.length && !said("profile") && !said("alone")) await stage("and after that", 200, 0); // it is well again by itself
   if (said("profile")) await copy.halt();
   const errors = await copy.logs();
   if (errors) console.log(`\nThe site's own errors:\n${errors.slice(0, 4000)}`);

@@ -24,9 +24,14 @@ async function arrive(part: Part, lang: Lang, joined: () => void): Promise<Phone
   const at = where(part.from), began = now();
   let { code } = part, key: string | undefined;
   try {
-    const page = await ask(at(), "GET", code ? `/${code}` : "/", undefined, { "accept-language": lang });
+    // By the link, or half of them by the home page, which asks for its list first.
+    const home = !code || Math.random() < 0.5;
+    const page = await ask(at(), "GET", home ? "/" : `/${code}`, undefined, { "accept-language": lang });
     if (page.status !== 200) notes.bad(`page: ${page.status}`);
-    await ask(at(), "GET", "/-/me");
+    await Promise.all(["me", ...(home ? ["source", "subjects", "order?sort=mixed&count=24"] : [])].map(async (path) => {
+      const { status } = await ask(at(), "GET", `/-/${path}`);
+      if (status !== 200) notes.bad(`arriving, ${path}: ${status}`);
+    }));
     if (part.way === "online") {
       const mine = await ask<{ key: string }>(at(), "POST", "/-/results/key", { quizId: part.quizId });
       key = mine.body.key;
@@ -44,13 +49,13 @@ async function arrive(part: Part, lang: Lang, joined: () => void): Promise<Phone
   const phone = new Phone(at, code!, "player", notes, leads ? part.token : undefined, lang);
   phones.push(phone);
   if (part.way === "friends") part.token = undefined; // whoever opened it is one of them
-  let asked = false, here = false, planned = -1;
+  let asked = false, here = false, ready = false, planned = -1;
   phone.onView = (view, before) => {
     if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e6)}`, key });
     if (view.me && !here) (here = true), notes.time("join", now() - began), joined();
     if (!view.me) return;
     step(part, view, before);
-    if (view.phase === "lobby" && view.way === "online" && !view.me.ready && view.players >= part.of) phone.say({ t: "ready" });
+    if (view.phase === "lobby" && view.way === "online" && !ready && view.players >= part.of) (ready = true), phone.say({ t: "ready" });
     if (view.phase === "open" && planned !== view.index && view.me.choice === null) {
       planned = view.index;
       const options = view.slide!.options!.length;
