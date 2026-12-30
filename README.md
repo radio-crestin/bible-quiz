@@ -95,4 +95,6 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 
 A quiz as JSON is described in [the plugin's guide](plugin/skills/bible-quiz/SKILL.md).
 
+Who is given what by the server, and may change what, is in [docs/who-sees-what.md](docs/who-sees-what.md): a new address, tool or game message goes there too, or the tests fail.
+
 The first 12 ready quizzes were made from [Bible trivia by liaaron1](https://huggingface.co/datasets/liaaron1/bibile_trivia_alpaca) (Apache-2.0): chosen, corrected, given verses and translated.

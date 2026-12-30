@@ -525,3 +525,5 @@ function byItsName(request: Request): Request {
   return new Request(url, request);
 }
 export default { fetch: (request: Request, env: Env, ctx?: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };
+/** Every address there is, as "GET /api/me": tests/who.test.ts holds them against docs/who-sees-what.md. The sign-in library's are named one by one. */
+export const addresses = () => [...new Set([...app.routes.map((r) => `${r.method} ${r.path}`), ...[...SIGN_IN].map((a) => a.replace(" ", " /api/auth/"))])];
