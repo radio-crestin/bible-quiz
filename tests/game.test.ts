@@ -4,7 +4,7 @@ import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { leaderboardsAfter, pointsFor } from "../src/shared/score";
 import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
-import { PEOPLE, isOurs, twoNames } from "../src/worker/names";
+import { NAME_MOST, SAID, THINGS, funnyName, nameOf } from "../src/shared/names";
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (over: Partial<Question> = {}): Question => ({
@@ -335,43 +335,42 @@ test("a second press in a hurry changes nothing, and the last question goes to t
 });
 
 describe("names", () => {
-  test("every one is a single word from the Bible, in the list where it belongs", () => {
-    const all = Object.values(PEOPLE).flat();
-    for (const one of all.flat()) expect(one).toMatch(/^\p{Lu}\p{Ll}{1,9}$/u); // so no space, with a number or without
-    for (const [, en] of all) expect(en).not.toMatch(/[ăâîșț]/i);
-    for (const i of [0, 1]) expect(new Set(all.map((pair) => pair[i])).size).toBe(all.length); // nobody is in both, or twice
-    // Romanian women's names end so; the men whose names do too are known by heart.
-    const like = (people: [string, string][]) => people.map(([ro]) => ro).filter((ro) => /a$/.test(ro));
-    expect(like(PEOPLE.man).sort()).toEqual(["Barnaba", "Ezechia", "Ezra", "Iona", "Iosia", "Iosua", "Luca", "Metusala", "Neemia", "Sila", "Toma"]);
-    expect(PEOPLE.woman.map(([ro]) => ro).filter((ro) => !/a$/.test(ro)).sort()).toEqual(["Abigail", "Eunice", "Lois", "Miriam", "Naomi", "Rut"]);
+  const all = (["ro", "en"] as const).flatMap((lang) => THINGS.flatMap(([ro, kind, en]) => SAID.map(([m, f, said]) => (lang === "en" ? `${said} ${en}` : `${ro} ${kind === "m" ? m : f}`))));
+
+  test("a funny one says something of an animal or a thing, in the page's language, and is kept as it is", () => {
+    for (const name of all.filter((n) => n.length <= NAME_MOST)) expect(nameOf(name)).toBe(name);
+    for (const list of [THINGS, SAID] as string[][][]) for (const i of [0, list === THINGS ? 2 : 1]) expect(new Set(list.map((one) => one[i])).size).toBe(list.length);
+    for (const [, , en] of [...THINGS, ...SAID]) expect(en).toMatch(/^[A-Z][a-z]+$/);
+    // The two words agree in Romanian, so nobody is asked for a gender: -a is a feminine word here, but for none.
+    for (const [ro, kind] of THINGS) expect({ ro, kind }).toEqual({ ro, kind: /a$/.test(ro) ? "f" : "m" });
+    for (const [m, f] of SAID) expect(f).toMatch(m === "Turbo" ? /^Turbo$/ : /(ă|e)$/);
   });
 
-  test("a man's and a woman's are offered, with a number and no space, in the language asked for, and never one that is taken", () => {
-    const seen = new Set<string>();
-    for (let i = 0; i < 1500; i++) {
-      const lang = i % 2 ? "ro" : "en", names = twoNames(lang, (n) => seen.has(n));
-      for (const kind of ["man", "woman"] as const) {
-        const [, who, number] = /^(\p{L}+)(\d+)$/u.exec(names[kind])!;
-        expect(PEOPLE[kind].map((pair) => pair[lang === "ro" ? 0 : 1])).toContain(who!);
-        expect(Number(number)).toBeWithin(1, 100);
-        expect(seen.has(names[kind])).toBe(false);
+  test("a funny one is another at each press, and there are enough for a hall", () => {
+    for (const lang of ["ro", "en"] as const) {
+      const seen = new Set<string>();
+      for (let i = 0, last = ""; i < 3000; i++) {
+        const name = funnyName(lang, last);
+        expect(all).toContain(name);
+        expect(name).not.toBe(last);
+        expect(name.length).toBeLessThanOrEqual(NAME_MOST);
+        seen.add((last = name));
       }
-      seen.add(names[i % 3 ? "man" : "woman"]);
+      expect(seen.size).toBeGreaterThan(700);
     }
-    for (let i = 0; i < 500; i++) for (const name of Object.values(twoNames(i % 2 ? "ro" : "en"))) expect(isOurs(name)).toBe(true);
   });
 
-  test("do not run out, whatever a phone asks for", () => {
-    const seen = new Set<string>();
-    const few = (n: string) => seen.has(n) || !/^(Rut|Noe)\d/.test(n);
-    for (let i = 0; i < 70; i++) seen.add(twoNames("ro", few).woman); // there are 60 numbers to begin with
-    expect(seen.size).toBe(70);
-    expect(twoNames("de" as never).man).toBeString();
+  test("a typed one keeps its letters and marks; what can't be seen, or heaps up, goes, and nothing readable is no name", () => {
+    for (const [typed, name] of [["  Ștefan   cel\tMic ", "Ștefan cel Mic"], ["Ana\u200b\u202e", "Ana"], ["S\u0326tefan", "Ștefan"], ["Ana 🐪", "Ana 🐪"], [`Z${"\u0301".repeat(50)}o`, `Ź\u0301\u0301o`], ["a".repeat(500), "a".repeat(NAME_MOST)], [`${"a".repeat(19)} b`, "a".repeat(19)], ["<b>Ana</b>", "<b>Ana</b>"], ["דוד", "דוד"]] as const) expect(nameOf(typed)).toBe(name);
+    for (const nothing of ["", "   ", "\u200b", "\u3164", "...", "🐪", null, undefined, 7, {}]) expect(nameOf(nothing)).toBeNull();
+    for (const typed of ["  x ", `Z${"\u0301".repeat(50)}`, "a".repeat(19) + " bc", "é".repeat(30), "👩‍👧 Ana"]) expect(nameOf(nameOf(typed))).toBe(nameOf(typed)!); // cleaned once, it stays so
   });
 
   test("one of each in a game", () => {
     const game = start([ask()], ["Noe27"]);
-    expect(game.join("2", "Noe27", "h", new Set(), 0)).toBe("taken");
+    for (const like of ["Noe27", "noe27", "Robot 5", "ROBOT", "robot12"]) expect(game.join("2", like, "h", new Set(), 0)).toBe("taken");
+    expect(typeof game.join("3", "Robotel", "h", new Set(), 0)).toBe("object");
+    game.remove("3");
     expect(game.players.size).toBe(1);
   });
 });

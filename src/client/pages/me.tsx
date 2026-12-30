@@ -22,7 +22,7 @@ function useNickname(who: Me, onDone: () => void) {
 }
 export function Nickname({ who, onDone }: { who: Me; onDone: () => void }) {
   const { save, fields } = useNickname(who, onDone);
-  return <Sheet title={t.nickname} lead={t.nicknameWhy} onSend={save}><label class="spoken" for="name">{t.nickname}</label>{fields}</Sheet>;
+  return <Sheet title={<label for="name">{t.nickname}</label>} lead={t.nicknameWhy} onSend={save}>{fields}</Sheet>;
 }
 function Rename({ who, onClose }: { who: Me; onClose: () => void }) {
   const { save, fields } = useNickname(who, onClose);

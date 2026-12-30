@@ -31,7 +31,7 @@ export function NameField({ name, onName, wrong }: { name: string; onName: (name
       <input id="name" type="text" value={name} maxLength={NAME_MOST} placeholder={t.nameHint} autoComplete="nickname" autoCapitalize="words" spellcheck={false} enterKeyHint="done" aria-invalid={Boolean(wrong)} aria-describedby="name-wrong"
         onFocus={(e) => e.currentTarget.select()} onInput={(e) => onName(e.currentTarget.value)} />
       <button type="button" class="btn quiet" onClick={roll}><Icon name="dice" />{t.funnyName}</button>
-      <span class="spoken" aria-live="polite">{rolled}</span>
+      <div class="heard" aria-live="polite"><span class="spoken">{rolled}</span></div>
       <p id="name-wrong" class="error" role="alert">{wrong}</p>
     </div>
   );
@@ -111,7 +111,7 @@ export function Centre({ children }: { children: ComponentChildren }) {
   return <><TopBar /><main class="centre">{children}</main></>;
 }
 /** A card there with its name, and what it asks for. */
-export const Sheet = ({ title, lead, children, onSend, after }: { title: string; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; after?: ComponentChildren }) => (
+export const Sheet = ({ title, lead, children, onSend, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; after?: ComponentChildren }) => (
   <Centre>
     <form class="card account sign-in pop" onSubmit={(e) => (e.preventDefault(), onSend?.(e.currentTarget))}><header><h1>{title}</h1>{lead && <p>{lead}</p>}</header>{children}</form>
     {after}
