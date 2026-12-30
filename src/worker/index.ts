@@ -29,6 +29,20 @@ type App = { Bindings: Env };
 const app = new Hono<App>();
 const CODE = "/api/games/:code{[0-9]{6}}";
 
+/** What each request has to say. Made once, here: making one takes far longer than checking with it. */
+const ASKS = {
+  FORGOT: z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }),
+  LINK: z.object({ token: z.string().max(100) }),
+  NAME: z.object({ name: z.string() }),
+  ON_TOP: z.object({ onTop: z.boolean() }),
+  ORDER: z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }),
+  CHANGE: z.object({ version: z.number().int(), quiz: z.unknown() }),
+  GAME: z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }),
+  OTHER_QUIZ: z.object({ quizId: z.string(), token: z.string() }),
+  CORRECTION: z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }),
+  QUIZ: z.object({ quizId: z.string() }),
+};
+
 const originOf = (c: Context<App>) => new URL(c.req.url).origin;
 const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVED_FROM;
 /** Where the site's pages are, for a link that someone keeps. */
@@ -102,7 +116,7 @@ app.get("/api/me", async (c) => {
 /** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
 app.post("/api/forgot", async (c) => {
   if (!hasMail(c.env)) throw new Refused("missing");
-  const { email, lang } = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }).parse(await body(c));
+  const { email, lang } = ASKS.FORGOT.parse(await body(c));
   clock(c);
   const known = await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now());
   const mailIt = () => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request: new Request(c.req.url, { headers: { "accept-language": lang } }) });
@@ -112,7 +126,7 @@ app.post("/api/forgot", async (c) => {
 });
 /** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
 app.post("/api/forgot/link", async (c) => {
-  const { token } = z.object({ token: z.string().max(100) }).parse(await body(c));
+  const { token } = ASKS.LINK.parse(await body(c));
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
   return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
@@ -123,13 +137,13 @@ const whoseThis = (c: Context<App>, who: Viewer) => {
 };
 app.post("/api/me/name", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
-  const { name } = z.object({ name: z.string() }).parse(await body(c));
+  const { name } = ASKS.NAME.parse(await body(c));
   return c.json({ name: await rename(c.env.DB, who, name) });
 });
 /** Their answer about the online leaderboards, for all their browsers. */
 app.post("/api/me/top", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
-  const { onTop } = z.object({ onTop: z.boolean() }).parse(await body(c));
+  const { onTop } = ASKS.ON_TOP.parse(await body(c));
   await setOnTop(c.env.DB, who, onTop);
   return c.body(null, 204);
 });
@@ -174,7 +188,7 @@ const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
 const readAgain = () => void (shelf = null);
 app.get("/api/subjects", async (c) => c.json(await new Quizzes(c.env.DB, null).subjects(await shelfOf(c)), 200, { "cache-control": "no-store" }));
 app.get("/api/order", async (c) => {
-  const { sort, search, theme, about, count } = z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }).parse(c.req.query());
+  const { sort, search, theme, about, count } = ASKS.ORDER.parse(c.req.query());
   if (search !== undefined) await mayLook(c);
   const [quizzes, shelf] = await Promise.all([quizzesFor(c), shelfOf(c)]);
   return c.json(await quizzes.order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
@@ -188,7 +202,7 @@ app.post("/api/quizzes/check", async (c) => {
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
-  const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
+  const { version, quiz } = ASKS.CHANGE.parse(await body(c));
   return c.json(await (await quizzesFor(c)).update(c.req.param("id"), version, quiz));
 });
 app.put("/api/quizzes/:id/public", async (c) => {
@@ -215,7 +229,7 @@ async function opener(c: Context<App>) {
 }
 app.post("/api/games", async (c) => {
   const viewer = await opener(c);
-  const { quizId, friends, alone, apart } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }).parse(await body(c));
+  const { quizId, friends, alone, apart } = ASKS.GAME.parse(await body(c));
   const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
@@ -231,7 +245,7 @@ app.get(CODE, async (c) => {
 });
 app.put(`${CODE}/quiz`, async (c) => {
   const viewer = await opener(c);
-  const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
+  const { quizId, token } = ASKS.OTHER_QUIZ.parse(await body(c));
   const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
@@ -262,7 +276,7 @@ app.post("/api/reports/dismiss", async (c) => {
   return c.body(null, 204);
 });
 app.post("/api/reports/correct", async (c) => {
-  const { quizId, was, now } = z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }).parse(await body(c));
+  const { quizId, was, now } = ASKS.CORRECTION.parse(await body(c));
   return c.json(await (await reportsFor(c)).correct(quizId, was, now));
 });
 // Playing with whoever is online: the public quizzes alone, whoever asks.
@@ -270,7 +284,7 @@ const publicQuiz = (c: Context<App>, id: string) => toPlay(new Quizzes(c.env.DB,
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
-  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const { quizId } = ASKS.QUIZ.parse(await body(c));
   return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId), homeOf(c)) });
 });
 
@@ -289,7 +303,7 @@ app.post("/api/results/key", async (c) => {
   if (isOldAddress(c)) throw new Refused("missing"); // its cookie would stay there, where no page can show the result or remove it
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   clock(c);
-  const { quizId } = z.object({ quizId: z.string() }).parse(await body(c));
+  const { quizId } = ASKS.QUIZ.parse(await body(c));
   const secret = getCookie(c, OWN, "host") || newSecret();
   setCookie(c, OWN, secret, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: (KEPT_DAYS + 1) * 24 * 3600 });
   return c.json({ key: keyFor(secret, quizId) });

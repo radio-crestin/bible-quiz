@@ -98,6 +98,9 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 /** All searches together, the assistants' too, are only so many at a time: signing in and starting a game never wait for them. */
 const searching = line(4, 40);
 
+/** Everyone who opens the site asks for the subjects of one and the same shelf. */
+const subjectsOf = new WeakMap<OnShelf[], Subject[]>();
+
 export class Quizzes {
   constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
 
@@ -130,13 +133,17 @@ export class Quizzes {
 
   /** What they are about, in the order of the list: the books as they stand in the Bible. */
   async subjects(shelf?: OnShelf[]): Promise<Subject[]> {
+    shelf ??= await this.shelf();
+    const known = subjectsOf.get(shelf);
+    if (known) return known;
     const all = new Map<string, Subject>();
-    for (const { theme, about } of shelf ?? (await this.shelf())) {
+    for (const { theme, about } of shelf) {
       const key = `${theme} ${about}`, subject = all.get(key);
       if (subject) subject.count++;
       else all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
     }
-    return [...all.values()];
+    subjectsOf.set(shelf, [...all.values()]);
+    return subjectsOf.get(shelf)!;
   }
 
   /**
