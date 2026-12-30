@@ -1,9 +1,10 @@
-/** All the ready quizzes: those of content/*.json, then those made from the questions of Resurse Creștine. */
+/** All the ready quizzes: those of content/*.json, then those made from the questions of Resurse Creștine, and the general ones. */
 import { Glob } from "bun";
 import { quizProblems } from "../../src/shared/check";
 import { quizSchema } from "../../src/shared/quiz";
 import type { Ready } from "../../src/worker/shelf";
 import { collection, compose } from "./compose";
+import { general } from "./general";
 
 const FOLDER = `${import.meta.dir}/../../content`;
 
@@ -16,4 +17,7 @@ export async function first(): Promise<Ready[]> {
   }));
 }
 
-export const everyReady = async (): Promise<Ready[]> => [...(await first()), ...compose(await collection()).map(({ id, quiz }) => ({ id, quiz }))];
+export async function everyReady(): Promise<Ready[]> {
+  const all = await collection();
+  return [...(await first()), ...compose(all).map(({ id, quiz }) => ({ id, quiz })), ...general(all)];
+}

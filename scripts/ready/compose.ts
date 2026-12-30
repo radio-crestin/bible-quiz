@@ -132,8 +132,11 @@ const nameOf = (k: string): Text => LISTS[k[0] as "p"].get(k.slice(2))!;
 
 const listed = (names: string[], and: string) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`);
 
+/** Those that can be in a quiz: in both languages, and we know what they are about. */
+export const whole = (all: Ready[]) => all.filter((q): q is Done => Boolean(q.en && q.people && q.events && q.topics));
+
 export function compose(all: Ready[]): Made[] {
-  const ready = all.filter((q): q is Done => Boolean(q.en && q.people && q.events && q.topics));
+  const ready = whole(all);
   const everywhere = new Map<string, number>();
   for (const q of ready) for (const k of tags(q)) everywhere.set(k, (everywhere.get(k) ?? 0) + 1);
   const made: Made[] = [];

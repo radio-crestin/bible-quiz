@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LIMITS } from "../../shared/limits";
+import { LIMITS, MOST_CHOSEN } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { type Chosen, type Picked, type Site, call, siteFacts, useWho, wordsOf } from "../api";
 import { Source } from "../find";
@@ -12,7 +12,7 @@ import { Login } from "./account";
 
 /** `own`: found by the person themselves, so it stays when the rest is chosen again. */
 type Item = Picked & { own?: boolean };
-interface Draft { wish: string; title: Text; list: Item[]; out: string[]; said: { few?: [number, number]; none?: boolean }; asked: boolean }
+interface Draft { wish: string; title: Text; list: Item[]; out: string[]; said: { few?: [number, number]; none?: boolean }; /** They gave it a name themselves. */ named?: boolean; asked: boolean }
 const EMPTY: Draft = { wish: "", title: { ro: "", en: "" }, list: [], out: [], said: {}, asked: false };
 /** What was chosen, until it is saved: whoever looks at another page in between finds it again. It is the account's own. */
 let left: { by: string; draft: Draft } | null = null;
@@ -48,12 +48,14 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const { wish, title, list, said } = draft;
   const send = () => wishes.act(async () => {
     setUndo(null);
+    put({ said: {} }); // what was said is about the wish before
     const { title, wanted, questions } = await call<Chosen>("POST", "/api/wish", { wish: wish.trim(), not: draft.out.slice(-300) });
     put((now) => {
+      if (!questions.length) return { asked: true, said: { none: true } }; // what they had stays
       const own = now.list.filter((q) => q.own), mine = new Set(own.map((q) => q.id));
       return {
-        title: questions.length || !now.title.ro ? title : now.title, asked: true, list: [...own, ...questions.filter((q) => !mine.has(q.id))].slice(0, LIMITS.slides),
-        said: !questions.length ? { none: true } : questions.length < wanted ? { few: [questions.length, wanted] } : {},
+        title: now.named ? now.title : title, asked: true, list: [...own, ...questions.filter((q) => !mine.has(q.id))].slice(0, LIMITS.slides),
+        said: questions.length < wanted ? { few: [questions.length, wanted] } : {},
       };
     });
     if (questions.length) setCame((n) => n + 1);
@@ -85,15 +87,15 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
             {!wish && <div class="wish-ideas">{[t.wishOne, t.wishTwo, t.wishThree].map((idea) => <button key={idea} type="button" onClick={() => put({ wish: idea })}>{idea}</button>)}</div>}
             <button type="submit" class="btn big" disabled={works || wish.trim().length < 3}><Icon name="spark" />{draft.asked ? t.wishAgain : t.wishSend}</button>
             <p id="wish-goes" class="fine">{t.wishGoes} <a href="/privacy#wish">{t.privacy}</a></p>
-            <div role="status">{works ? <p class="wish-works"><i />{t.wishWorks}</p> : said.none && <p class="notice-box">{t.wishNone}</p>}</div>
+            <div role="status">{works ? <p class="wish-works"><i />{t.wishWorks}</p> : said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
             {wishes.failed && <p class="error" role="alert">{wishes.failed}</p>}
           </form>
         )}
         {(list.length > 0 || undo) && (
           <section class="card" aria-busy={works}>
             <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
-            {said.few && <p class="notice-box" role="status">{fill(t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
-            <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
+            {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
+            <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
             <ol class="picked">
               {list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>)}
             </ol>

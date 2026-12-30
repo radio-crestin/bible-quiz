@@ -1,6 +1,7 @@
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import { subjectIn } from "../shared/random";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
@@ -27,7 +28,7 @@ export class Refused extends Error {
 
 export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
 /** What the public quizzes are about, and how many there are of each. */
-export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
+export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number; /** Its name for drawing questions about it, and how many there are: src/shared/random.ts. None for what no ready quiz is about. */ key?: string; questions: number }
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
@@ -38,6 +39,8 @@ const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
 const CARD = "quiz.id, owner_id, public, quiz.questions, updated_at, card";
+/** A general quiz is found by what it says of itself, never by the questions it is kept with: a game of it has others. */
+const TOLD = "(theme IS DISTINCT FROM 'general' OR ts_filter(words, '{a,b,c}') @@ ?1::tsquery)";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
 export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 
@@ -99,7 +102,7 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 const searching = line(4, 40);
 
 export class Quizzes {
-  constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
+  constructor(readonly db: Database, private readonly viewer: Viewer | null) {}
 
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
@@ -122,7 +125,7 @@ export class Quizzes {
   /** All the public ones, as little of each as puts them in order. */
   async shelf(): Promise<OnShelf[]> {
     const { results } = await this.db.prepare(
-      `SELECT id, theme, about, coalesce(games, 0) AS games, coalesce(ended, 0) AS ended, coalesce(score, 0) AS score
+      `SELECT id, theme, about, quiz.questions, coalesce(games, 0) AS games, coalesce(ended, 0) AS ended, coalesce(score, 0) AS score
        FROM quiz LEFT JOIN play ON play.quiz_id = quiz.id WHERE public = 1 ORDER BY position, n DESC`,
     ).bind().all<OnShelf>();
     return results;
@@ -131,10 +134,14 @@ export class Quizzes {
   /** What they are about, in the order of the list: the books as they stand in the Bible. */
   async subjects(shelf?: OnShelf[]): Promise<Subject[]> {
     const all = new Map<string, Subject>();
-    for (const { theme, about } of shelf ?? (await this.shelf())) {
+    for (const { id, theme, about, questions } of shelf ?? (await this.shelf())) {
       const key = `${theme} ${about}`, subject = all.get(key);
-      if (subject) subject.count++;
-      else all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      const ready = (about && subjectIn(id)) || undefined;
+      if (!subject) all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1, key: ready, questions: ready ? questions : 0 });
+      else {
+        subject.count++;
+        if (ready) subject.questions += questions, subject.key ??= ready; // no question is in two of them
+      }
     }
     return [...all.values()];
   }
@@ -187,7 +194,7 @@ export class Quizzes {
    * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
    */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? (await this.db.prepare("SELECT id FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2)").bind(words, theme || null).all<{ id: string }>()).results : [];
+    const like = async (words: string) => words ? (await this.db.prepare(`SELECT id FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) AND ${TOLD}`).bind(words, theme || null).all<{ id: string }>()).results : [];
     const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed, "AB"))]);
     let some: { id: string }[] = [...named, ...about];
     for (const [loose, where] of [[true, "AB"], [false, "CD"], [true, "CD"]] as const) some = some.length ? some : await like(matching(typed, where, loose));
@@ -197,7 +204,7 @@ export class Quizzes {
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
     const { results } = await this.db.prepare(
       // What a word counts for in a question, the description, the keywords and the title; in a long text it counts for less.
-      `SELECT ${CARD} FROM (SELECT id, ts_rank('{0.08, 0.25, 0.67, 1}', words, ?1::tsquery, 1) AS near FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) ORDER BY near DESC LIMIT ${PAGE}) AS found
+      `SELECT ${CARD} FROM (SELECT id, ts_rank('{0.08, 0.25, 0.67, 1}', words, ?1::tsquery, 1) AS near FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) AND ${TOLD} ORDER BY near DESC LIMIT ${PAGE}) AS found
        JOIN quiz ON quiz.id = found.id WHERE public = 1 ORDER BY near DESC, position, n DESC`,
     ).bind(words, theme || null).all<CardRow>();
     return results;

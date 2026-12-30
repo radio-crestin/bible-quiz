@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { RESURSE_CRESTINE } from "../src/shared/limits";
-import { MOST_CHOSEN, WISHES, choose, takeWish } from "../src/worker/choose";
+import { MOST_CHOSEN, RESURSE_CRESTINE } from "../src/shared/limits";
+import { WISHES, choose, takeWish } from "../src/worker/choose";
 import { dayOf } from "../src/worker/mail";
 import { forget } from "../src/worker/people";
 import { settings } from "../src/settings";
@@ -105,7 +105,14 @@ describe("questions for a wish", () => {
     const { env } = await site();
     says.searches = () => ({ count: 5000, searches: [search({ tags: ["Moses"] })] });
     const { wanted, questions } = await choose(env, "Moise", ["m0", "m1", "m2"]);
-    expect([wanted, questions.length, idsOf(questions).filter((id) => ["m0", "m1", "m2"].includes(id))]).toEqual([MOST_CHOSEN, 9, []]);
+    expect([wanted, questions.length, idsOf(questions).filter((id) => ["m0", "m1", "m2"].includes(id))]).toEqual([1000, 9, []]);
+  });
+
+  test("more than are chosen at once: as many as may be, and it is told how many were asked for", async () => {
+    const { env } = await site(Array.from({ length: 60 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${i + 1}:1`)));
+    says.searches = () => ({ count: 90, searches: [search({ tags: ["Moses"] })] });
+    const { wanted, questions } = await choose(env, "90 despre Moise");
+    expect([wanted, questions.length, JSON.parse(asked[1]!.body.messages[1]!.content).count]).toEqual([90, MOST_CHOSEN, MOST_CHOSEN]);
   });
 
   test("the model fails in any way: the person hears only that, and neither the key nor their words are in the log", async () => {

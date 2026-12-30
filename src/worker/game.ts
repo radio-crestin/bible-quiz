@@ -369,8 +369,8 @@ export class Game {
     this.go("podium", now);
   }
 
-  /** The same people, from the start: with these slides, or with another quiz's. */
-  again(now: number, other?: Played) {
+  /** The same people, from the start: with these slides, with others, or with another quiz. */
+  again(now: number, other?: Partial<Played>) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });

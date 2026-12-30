@@ -1,5 +1,13 @@
 /** Making a quiz from the questions that are here: [Romanian, English]. */
 export const MAKE = {
+  random: ["Întrebări la întâmplare", "Random questions"],
+  randomHint: ["Alegi câte și despre ce", "You choose how many, and about what"],
+  howMany: ["Câte întrebări?", "How many questions?"],
+  aboutWhat: ["Despre ce?", "About what?"],
+  wholeBible: ["Toată Biblia", "The whole Bible"],
+  othersEachTime: ["Alte întrebări la fiecare joc", "Other questions in each game"],
+  makeHint: ["Spui ce vrei, iar un AI alege întrebările", "Say what you want, and an AI picks the questions"],
+  makeHintByHand: ["Alegi tu întrebările", "You pick the questions"],
   make: ["Alege din întrebările noastre", "Pick from our questions"],
   makeTitle: ["Fă-ți concursul", "Make your quiz"],
   makeLead: ["Spui ce concurs vrei, iar întrebările se aleg pentru tine. Tu hotărăști care rămân.", "Say what quiz you want, and the questions are chosen for you. You decide which ones stay."],
@@ -15,6 +23,8 @@ export const MAKE = {
   wishGoes: ["Întrebările le alege un AI, care primește textul tău. Nu scrie date personale.", "An AI chooses the questions, and gets your text. Don't write personal details."],
   wishNone: ["Nu am găsit întrebări potrivite. Încearcă alte cuvinte sau caută tu, mai jos.", "We found no fitting questions. Try other words, or search yourself below."],
   wishFew: ["Se potrivesc doar {n} din {of}. Le poți juca așa sau mai adaugi tu, mai jos.", "Only {n} of {of} fit. Play with these, or add more yourself below."],
+  wishKept: ["Nu am găsit întrebări potrivite, așa că au rămas cele de dinainte. Încearcă alte cuvinte sau caută tu, mai jos.", "We found no fitting questions, so the ones from before stay. Try other words, or search yourself below."],
+  wishMost: ["Se aleg cel mult {n} de întrebări odată, nu {of}. Mai poți adăuga tu, mai jos.", "At most {n} questions are chosen at once, not {of}. You can add more yourself below."],
   picked: ["Întrebările alese", "The chosen questions"],
   quizName: ["Numele concursului", "The quiz's name"],
   takeOut: ["Scoate", "Take out"],

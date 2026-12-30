@@ -234,6 +234,22 @@ describe("a quiz from our questions", () => {
     expect(kept).toEqual(left);
   }));
 
+  test("asked again: the name they gave stays, and what they had too when nothing fits; more than 40 is told", () => visit(async (page) => {
+    await signUp(page, "Olga");
+    await page.goto(`${SITE}/make`);
+    const ask = async (wish: string, then: string) => (await page.fill("#wish", wish), await page.locator(".wish [type=submit]").click(), page.getByText(then).waitFor());
+    await ask("90 questions about Moses", "At most 40 questions are chosen at once, not 90.");
+    await page.fill("section label input", "Youth night");
+    await ask("football results", "the ones from before stay");
+    expect([await rows(page), await page.inputValue("section label input")]).toEqual([40, "Youth night"]);
+    await ask("broken", "We couldn't choose the questions just now.");
+    expect([await rows(page), await page.getByText("the ones from before stay").count()]).toEqual([40, 0]);
+    await page.fill("#wish", "7 questions about David");
+    await page.locator(".wish [type=submit]").click();
+    await page.waitForFunction(() => document.querySelectorAll(".picked li").length === 7);
+    expect(await page.inputValue("section label input")).toBe("Youth night");
+  }));
+
   test("when the AI doesn't answer, the page says so, keeps what they wrote, and the search still works", () => visit(async (page) => {
     await signUp(page, "Dan");
     await page.goto(`${SITE}/make`);
@@ -244,5 +260,25 @@ describe("a quiz from our questions", () => {
     await page.fill("section .find-box input", "Goliath");
     await page.locator(".to-pick button").first().click();
     expect(await rows(page)).toBe(1);
+  }));
+});
+
+describe("random questions", () => {
+  test("a few taps, without an account: how many, about whom, and the game is on; online nobody is told of a leaderboard", () => visit(async (page) => {
+    await page.goto(SITE);
+    await page.locator(".starters button").click();
+    await button(page, "10").click();
+    await page.locator(".random-set .theme", { hasText: "People" }).click();
+    await page.locator(".random-set select").selectOption("people-titus");
+    await page.locator(".random-set .way", { hasText: "Online" }).click();
+    await page.locator("form.entry button[type=submit]").waitFor();
+    expect(await page.locator(".entry .tag").innerText()).toBe("Titus: 10 random questions");
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    await page.getByText("May the others see your name?").waitFor();
+    expect(await page.getByText(/on the leaderboard/).count()).toBe(0);
+    await button(page, "Yes, show it").click();
+    await page.locator(".invites").waitFor();
+    expect(await page.evaluate(() => localStorage.getItem("bq:top"))).toBeNull(); // no answer to what they were not asked
   }));
 });
