@@ -23,3 +23,6 @@ export function leaderboardsAfter(questions: number, every?: number): number[] {
 
 /** Without a big screen the phones show the leaderboard with the answer, for this long before the game goes on. */
 export const BOARD_AFTER_MS = 3600;
+
+/** Between telling everyone that a question opens and opening it, so that all open together. */
+export const LEAD_MS = 400;
