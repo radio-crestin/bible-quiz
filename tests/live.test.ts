@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
-import { CLOSED, ownWay } from "../src/shared/protocol";
+import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
 import { everyReady } from "../scripts/quizzes/load";
 import { GONE } from "../src/worker/shelf";
 import { Person, SITE, Seat, stepsSince } from "./support";
@@ -76,7 +76,13 @@ describe.concurrent("a live game", () => {
     expect(p1!.view!.me!.result).toMatchObject({ right: true });
     expect(p1!.view!.me!.score).toBeGreaterThan(900);
     expect(p2!.view!.me).toMatchObject({ score: 0, result: { right: false } });
-    expect(screen.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
+    for (const seat of [screen, p1!, p2!]) expect(seat.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
+    // Who chose what is told only to a player who asks, and not before now.
+    const asked = async (seat: Seat) => (seat.say({ t: "whoChose" }), await seat.until((s) => s.heard.some((m) => m.startsWith('{"t":"chosen"'))), JSON.parse(seat.heard.find((m) => m.startsWith('{"t":"chosen"'))!) as Chosen);
+    const names = (await asked(p1!)).options.map((o) => o.names.map((p) => p.name).toSorted());
+    expect(names).toEqual([[p2!.name], [p1!.name, back.name].toSorted(), []]);
+    screen.say({ t: "whoChose" });
+    expect([screen, p2!].flatMap((s) => s.heard).join()).not.toMatch(/"chosen"/);
 
     host.next();
     await together("board", 0, host, screen);
