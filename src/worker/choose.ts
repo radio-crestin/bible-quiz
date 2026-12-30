@@ -20,7 +20,7 @@ import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 /** It can be done once the site has a key for OPENROUTER_URL. */
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
-/** How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one person, and from one network, as accounts are free to make. */
+/** How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network, which is all that counts for whoever has none. */
 export const WISHES = { all: 500, each: 20, from: 100 };
 /** The longest wish, in letters. */
 export const WISH = 500;
@@ -41,9 +41,9 @@ const keyOf = (env: Around, kind: string, of: string) => `${kind}:${createHmac("
  * What is refused is counted nowhere: else one person past their own limit would use up that of everybody on the same network.
  * An answer that fails does count, as it may have cost something.
  */
-export async function takeWish(env: Around, person: string, ip: string, now: number) {
+export async function takeWish(env: Around, person: string | null, ip: string, now: number) {
   const day = dayOf(now), taken: string[] = [];
-  for (const [who, max, fault] of [[keyOf(env, "by", person), WISHES.each, "ai-often"], [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
+  for (const [who, max, fault] of [...(person ? [[keyOf(env, "by", person), WISHES.each, "ai-often"] as const] : []), [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
     if (await env.DB.prepare("INSERT INTO wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
     else {
       if (taken.length) await env.DB.prepare("UPDATE wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();
@@ -147,9 +147,9 @@ const asking = line(16, 16);
 export const AT_ONCE = 8;
 const underWay = new Map<string, number>();
 
-/** A quiz for somebody's wish. Whoever is told to try later has used up none of the day's. */
-export async function grant(env: Env, person: string, ip: string, wish: string, not: string[]): Promise<Chosen> {
-  const theirs = [[`by ${person}`, 1], [`from ${netOf(ip)}`, AT_ONCE]] as const;
+/** A quiz for somebody's wish. `person`: null for whoever has no account. Whoever is told to try later has used up none of the day's. */
+export async function grant(env: Env, person: string | null, ip: string, wish: string, not: string[]): Promise<Chosen> {
+  const theirs = [...(person ? [[`by ${person}`, 1] as const] : []), [`from ${netOf(ip)}`, AT_ONCE] as const];
   if (theirs.some(([who, most]) => (underWay.get(who) ?? 0) >= most)) throw new Refused("slow");
   const add = (n: number) => theirs.forEach(([who]) => { const now = (underWay.get(who) ?? 0) + n; now ? underWay.set(who, now) : underWay.delete(who); });
   add(1);

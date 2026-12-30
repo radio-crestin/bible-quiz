@@ -15,7 +15,7 @@ import { Account, Consent, Login } from "./pages/account";
 import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
-import { Make } from "./pages/make";
+import { Made, Make } from "./pages/make";
 import { Panel } from "./pages/panel";
 import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
@@ -44,6 +44,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "page"],
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/make$/, () => <Make />, "page"],
+  [/^\/make\/([\w-]+)$/, (id) => <Made key={id} id={id!} />, "page"],
   [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];

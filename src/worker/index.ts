@@ -9,7 +9,8 @@ import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
-import { LIMITS, question } from "../shared/quiz";
+import { MADE } from "../shared/limits";
+import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
@@ -214,11 +215,20 @@ app.post("/api/quizzes/check", async (c) => {
 });
 /** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
 app.post("/api/wish", async (c) => {
-  const who = need(await meOf(c));
+  const who = await meOf(c);
   if (!hasAI(c.env)) throw new Refused("ai");
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
-  return c.json(await grant(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", wish, not));
+  const chosen = await grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
+  // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are.
+  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map((q) => ({ ...q, options: [] })) });
+});
+/** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here. */
+app.post("/api/made", async (c) => {
+  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.string().max(64)).min(1).max(LIMITS.slides) }).parse(await body(c));
+  const quizzes = await quizzesFor(c);
+  const quiz = { title, theme: MADE, slides: questions.map((id) => ({ type: "public", id })) };
+  return c.json(await quizzes.create(await quizzes.whole(quiz)));
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {

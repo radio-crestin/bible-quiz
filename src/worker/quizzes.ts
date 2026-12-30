@@ -1,7 +1,6 @@
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
-import { subjectIn } from "../shared/random";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
@@ -28,7 +27,7 @@ export class Refused extends Error {
 
 export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
 /** What the public quizzes are about, and how many there are of each. */
-export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number; /** Its name for drawing questions about it, and how many there are: src/shared/random.ts. None for what no ready quiz is about. */ key?: string; questions: number }
+export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
@@ -134,14 +133,10 @@ export class Quizzes {
   /** What they are about, in the order of the list: the books as they stand in the Bible. */
   async subjects(shelf?: OnShelf[]): Promise<Subject[]> {
     const all = new Map<string, Subject>();
-    for (const { id, theme, about, questions } of shelf ?? (await this.shelf())) {
+    for (const { theme, about } of shelf ?? (await this.shelf())) {
       const key = `${theme} ${about}`, subject = all.get(key);
-      const ready = (about && subjectIn(id)) || undefined;
-      if (!subject) all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1, key: ready, questions: ready ? questions : 0 });
-      else {
-        subject.count++;
-        if (ready) subject.questions += questions, subject.key ??= ready; // no question is in two of them
-      }
+      if (!subject) all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      else subject.count++;
     }
     return [...all.values()];
   }

@@ -17,7 +17,7 @@ export type Step = { step: "page visited"; page: Page } | { step: (typeof QUIZ_S
 export function pageOf(path: string): Page {
   if (/^\/\d{6}$/.test(path)) return "/game";
   if (/^\/panel\/./.test(path)) return "/panel/quiz";
-  const page = path.replace(/^(\/(?:host|screen|top))\/.*$/, "$1");
+  const page = path.replace(/^(\/(?:host|screen|top|make))\/.*$/, "$1");
   return PAGES.find((known) => known === page) ?? "/other";
 }
 

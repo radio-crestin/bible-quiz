@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { everyReady } from "../scripts/ready/load";
 import type { Question } from "../src/shared/quiz";
-import { COUNTS, drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
+import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";
 import { inOrder } from "../src/worker/plays";
 import { draw, drawn } from "../src/worker/random";
@@ -23,7 +23,7 @@ const many = <T>(n: number, one: () => Promise<T>) => Promise.all(Array.from({ l
 
 describe("the name of a random quiz", () => {
   test("says how many questions and about what, and nothing else is one", () => {
-    for (const count of COUNTS) for (const about of [null, "people", "people-david", "books-1-samuel"]) expect(drawOf(drawName({ count, about }))).toEqual({ count, about });
+    for (const count of [10, 15, 40]) for (const about of [null, "people", "people-david", "books-1-samuel"]) expect(drawOf(drawName({ count, about }))).toEqual({ count, about });
     for (const bad of ["random-", "random-4", "random-51", "random-100", "random-15-", "random-15-pets", "random-15-general", "random-15-people-a.b", "random-15-people--x", "random-15-people-X", "x-random-15", "random-15\n", "rc-people-david-1", `random-15-people-${"a".repeat(200)}`, ""]) expect([bad, drawOf(bad)]).toEqual([bad, null]);
     expect(["rc-general-quick", "random-10", "rc-topics-mixed-1", "easy-start"].map(isRandom)).toEqual([true, true, false, false]);
   });
@@ -60,16 +60,15 @@ describe("the questions drawn", () => {
       const theirs = of(about), game = ids(await draw(t.d1, { count: 20, about }));
       expect([about, game.length, game.filter((id) => !theirs.has(id))]).toEqual([about, Math.min(20, theirs.size), []]);
     }
-    const subjects = (await t.quizzes.subjects()).filter((s) => s.key);
-    const least = subjects.toSorted((a, b) => a.questions - b.questions)[0]!;
-    expect(new Set(ids(await draw(t.d1, { count: 50, about: least.key! })))).toEqual(of(least.key!));
-    for (const s of subjects) expect([s.key, s.questions]).toEqual([s.key, of(s.key!).size]);
+    const subjects = [...new Set(all.filter((r) => r.quiz.about).flatMap((r) => subjectIn(r.id) ?? []))];
+    const least = subjects.toSorted((a, b) => of(a).size - of(b).size)[0]!;
+    expect(new Set(ids(await draw(t.d1, { count: 50, about: least })))).toEqual(of(least));
     expect(await draw(t.d1, { count: 10, about: "people-nobody" }).catch((e) => e.fault)).toBe("missing");
   });
 
   test("those already seen come back only when there are no others", async () => {
     const about = "people-titus", first = ids(await draw(t.d1, { count: 10, about })), second = ids(await draw(t.d1, { count: 10, about }, first));
-    const total = (await t.quizzes.subjects()).find((s) => s.key === about)!.questions;
+    const total = new Set(all.filter((r) => subjectIn(r.id) === about).flatMap((r) => ids(r.quiz.slides as Question[]))).size;
     expect(second.filter((id) => first.includes(id)).length).toBe(Math.max(0, 20 - total));
     expect(new Set(ids(await draw(t.d1, { count: 10, about }, [...first, ...second]))).size).toBe(10);
   });

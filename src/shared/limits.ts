@@ -1,8 +1,9 @@
 /** Apart from quiz.ts, so that the pages can read them without the schema's code. */
 export const FORMAT = "bible-quiz/1";
 export const LIMITS = { slides: 100, options: 4, title: 80, question: 240, option: 120, body: 600, explanation: 400, report: 200, bytes: 250_000, points: 5000, keywords: 12, keyword: 40, tags: 12 };
-/** What a ready quiz is about, for the buttons above the public list. "general": nothing in particular, and other questions each time (random.ts). */
-export const THEMES = ["general", "books", "people", "events", "topics"] as const;
+/** What a ready quiz is about, for the buttons above the public list. "general": nothing in particular, and other questions each time (random.ts). The last one: what people made here of our questions, whatever it is about. */
+export const MADE = "made";
+export const THEMES = ["general", "books", "people", "events", "topics", MADE] as const;
 /** Played to the end this many times, a quiz can be told to be hard: one bad game says little. */
 export const TELLING = 5;
 /** The most questions that are chosen for a quiz described in words: src/worker/choose.ts. */

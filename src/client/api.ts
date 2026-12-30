@@ -82,6 +82,8 @@ export const quizzes = {
   some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
+  /** Of the questions that are here, by their ids. */
+  make: (title: Text, questions: string[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),
   /** The quiz as it would be saved, and what is still to be finished in it. */
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),

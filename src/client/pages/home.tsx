@@ -10,7 +10,7 @@ import { dropGame, dropPass, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
-import { Starters } from "../random";
+import { Create } from "../create";
 import { tell } from "../steps";
 import { useStore } from "../store";
 import { Ask, Dialog, Icon, TopBar, Words, spaced } from "../ui";
@@ -34,7 +34,7 @@ export function Home() {
         </div>
         <div class="home">
           <WaitingNow title={t.waitingNow} />
-          <Starters />
+          <Create />
           <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
             {(some, told) => (

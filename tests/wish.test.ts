@@ -200,6 +200,13 @@ describe("a day's wishes", () => {
     expect(await got([wish("ana", "10.0.0.1")])).toEqual(["ok"]); // once theirs is done
   });
 
+  test("whoever has no account counts for their network only", async () => {
+    const { env, db } = await site();
+    expect(count(await got(Array.from({ length: WISHES.from + 5 }, () => takeWish(env, null, "10.0.0.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 5 });
+    expect((await db.query("SELECT who FROM wish").all()).map((r) => r.who.split(":")[0]).sort()).toEqual(["all", "from"]);
+    expect(count(await got(Array.from({ length: AT_ONCE + 3 }, () => grant(env, null, "10.0.0.9", "Moise", []))))).toEqual({ ok: AT_ONCE, slow: 3 });
+  });
+
   test("nothing says who asked, and it goes the next day", async () => {
     const { env, db, d1 } = await site();
     await takeWish(env, "ana", "10.0.0.1", NOW);
@@ -215,8 +222,12 @@ describe("a day's wishes", () => {
 
 /** On the site itself, where scripts/pretend-ai.ts has the model's place. */
 describe("on the site", () => {
-  test("only for whoever is signed in, from the site's own pages, and only a short text", async () => {
-    expect((await new Person().send("POST", "/api/wish", { wish: "Moise" })).status).toBe(401);
+  test("whoever has no account sees the questions without their answers, and keeps none; only a short text is taken", async () => {
+    // Without an account, what is asked is all they see: never which answer is right, nor anything of what it was found by.
+    const nobody = await new Person().send("POST", "/api/wish", { wish: "5 despre Moise" });
+    expect([nobody.status, nobody.body.questions.length, nobody.body.questions.flatMap((q: { options: unknown[] }) => q.options)]).toEqual([200, 5, []]);
+    expect(JSON.stringify(nobody.body)).not.toContain("correct");
+    expect((await new Person().send("POST", "/api/made", { title: { ro: "X", en: "X" }, questions: [nobody.body.questions[0].id] })).status).toBe(401);
     const ana = await Person.signedUp("ana");
     for (const body of [{ wish: "a" }, { wish: "x".repeat(501) }, {}, { wish: "Moise", not: "all" }]) expect((await ana.send("POST", "/api/wish", body)).status).toBe(422);
   });
@@ -225,7 +236,7 @@ describe("on the site", () => {
     const ana = await Person.signedUp("ana");
     const { status, body } = await ana.send("POST", "/api/wish", { wish: "12 întrebări despre Moise" });
     expect([status, body.wanted, body.questions.length, body.title.en]).toEqual([200, 12, 12, "Moses"]);
-    const made = await ana.send("POST", "/api/tools/create_quiz", { quiz: { title: body.title, slides: body.questions.map((q: { id: string }) => ({ type: "public", id: q.id })) } });
+const made = await ana.send("POST", "/api/made", { title: body.title, questions: body.questions.map((q: { id: string }) => q.id) });
     const { body: kept } = await ana.send("GET", `/api/quizzes/${made.body.id}`);
     expect([kept.public, kept.problems, kept.quiz.slides.map((s: any) => [s.id, s.text, s.source.name])]).toEqual([false, [], body.questions.map((q: any) => [q.id, q.text, q.source])]);
   });

@@ -6,8 +6,7 @@ import { THEMES } from "./limits";
 import type { Text } from "./text";
 
 const GENERAL = "rc-general-";
-/** How many questions people choose from, and the most and fewest that a name may ask for. */
-export const COUNTS = [10, 15, 20, 30, 40] as const;
+/** The fewest and the most questions that a name may ask for. */
 const [FEWEST, MOST] = [5, 50];
 
 /** What to draw from: all the ready questions, those of a theme, or of one book, person, event or topic. */
