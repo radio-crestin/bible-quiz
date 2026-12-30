@@ -1,26 +1,33 @@
-/** Before a new version starts: brings the database up to date and puts the ready quizzes in it. bun src/prepare.ts */
+/**
+ * Before a new version starts: brings the database up to date and puts the ready quizzes in it. bun src/prepare.ts
+ * It runs while the version before still answers, and ends with 1 if anything went wrong: the new version may then not start. src/server.ts looks for itself, too.
+ */
 import { everyReady } from "../scripts/ready/load";
 import { Database } from "./host/db";
 import { migrate } from "./host/migrate";
 import { settings } from "./settings";
-import { makeRoomFor, sitesIn } from "./sites";
+import { sitesIn } from "./sites";
 import { putReady } from "./worker/shelf";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 // Without the key the site would go online all the same, and nobody would be told that its sign-in lost "Forgot your password?".
 if (settings.MAIL_FROM && !process.env.TELNYX_API_KEY?.trim())
   throw new Error("There is no TELNYX_API_KEY, so nobody could get an email for a forgotten password. Nothing was changed. Set the key for TELNYX_URL, or empty MAIL_FROM to go online without emails.");
+// The servers wait 15 minutes for it (helm's timeout). Were it still at work after that, a version that was given up would change the database all the same.
+setTimeout(() => {
+  console.error("Not done after 12 minutes: it stops here. The version before goes on, and what was not finished is as it was.");
+  process.exit(1);
+}, 12 * 60_000).unref();
 const db = new Database(process.env.DATABASE_URL);
 const ready = await everyReady();
-async function prepare(name: string, db: Database) {
-  const ran = await migrate(db, `${import.meta.dir}/../migrations`);
-  console.log(`${name}: ${ran.length ? ran.join(", ") : "the database is up to date"}`);
+const sites = sitesIn(settings.SITES, []).map((site) => site.host);
+// Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
+for (const { part, files } of await migrate(db, `${import.meta.dir}/../migrations`, sites)) console.log(`${part ?? "The main site"}: ${files.length ? files.join(", ") : "the database is up to date"}`);
+async function fill(name: string, db: Database) {
   console.log(`${name}: ${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);
 }
-const sites = sitesIn(settings.SITES, []);
-for (const site of sites) await makeRoomFor(db, site);
-await Promise.all([prepare("The main site", db), ...sites.map((site) => {
-  const its = new Database(process.env.DATABASE_URL!, { schema: site.host, max: 1 });
-  return prepare(site.host, its).finally(() => its.close());
+await Promise.all([fill("The main site", db), ...sites.map((site) => {
+  const its = new Database(process.env.DATABASE_URL!, { schema: site, max: 1 });
+  return fill(site, its).finally(() => its.close());
 })]);
 await db.close();

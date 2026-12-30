@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mailbox } from "../scripts/mailbox";
-import { Database } from "../src/host/db";
 import { migrate } from "../src/host/migrate";
 import { freshDatabase } from "../src/host/testing";
 import { INVITED } from "../src/shared/protocol";
-import { makeRoomFor, secretOf, sitesIn } from "../src/sites";
+import { secretOf, sitesIn } from "../src/sites";
 import { tellOwner } from "../src/worker/waiting";
 import { table } from "./database";
 import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
@@ -306,10 +305,8 @@ describe("behind a proxy, at real names", () => {
   const MAIN = "concurs.principal.test", OTHER = "concurs.altul.test";
   beforeAll(async () => {
     const { db, url } = await freshDatabase("migrations");
-    await makeRoomFor(db, { host: OTHER, settings: {} });
-    const its = new Database(url, { schema: OTHER });
-    await migrate(its, "migrations");
-    await Promise.all([db.close(), its.close()]);
+    await migrate(db, "migrations", [OTHER]);
+    await db.close();
     const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret", HOSTS: MAIN, MOVED_FROM: "", MOVED_TO: `https://${MAIN}`, SITES: JSON.stringify({ [OTHER]: {} }) };
     running = Bun.spawn(["bun", "--preload", "./tests/google-fake.ts", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
     let said = "";

@@ -1,6 +1,5 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import type { Database } from "./host/db";
 import type { SETTINGS } from "./settings";
 
 /** What another domain may say about itself; the rest is as at the main one. */
@@ -24,6 +23,3 @@ export function sitesIn(said: string, main: readonly string[]): Site[] {
 
 /** What signs a site's cookies and links. Each has another one, so that nothing signed at one domain is good at another. */
 export const secretOf = ({ SITE, BETTER_AUTH_SECRET }: Pick<Env, "SITE" | "BETTER_AUTH_SECRET">) => (SITE ? createHmac("sha256", BETTER_AUTH_SECRET).update(`site ${SITE}`).digest("base64url") : BETTER_AUTH_SECRET);
-
-/** Its part of the database, empty the first time. `db`: any connection to that database. */
-export const makeRoomFor = (db: Database, { host }: Site) => db.pool.query(`CREATE SCHEMA IF NOT EXISTS "${host}"`);

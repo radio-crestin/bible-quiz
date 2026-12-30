@@ -45,3 +45,29 @@ test("src/db/schema.ts says what the migrations make: every table, column, key, 
   for (const t of Object.values(there)) for (const list of [t.unique, t.links, t.indexes]) list.sort();
   expect(said).toEqual(there);
 });
+
+/** While a new version's migrations run, and also after going back to the version before, that one works on these tables. What ran before this rule was looked at by hand. */
+const SINCE = "0009";
+test("a migration only adds, or says why the version before goes on without what it takes away", async () => {
+  for (const name of new Bun.Glob("*.sql").scanSync("migrations")) {
+    if (name < SINCE) continue;
+    const sql = await Bun.file(`migrations/${name}`).text();
+    const takes = sql.replace(/--.*/g, "").match(/\b(DROP\s+(TABLE|COLUMN|VIEW|FUNCTION|SCHEMA)|RENAME|TRUNCATE|ALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE|SET\s+NOT\s+NULL)\b/i)?.[0];
+    if (takes && !/^-- The version before: \S/m.test(sql)) throw new Error(`migrations/${name} has "${takes}". The version before still runs meanwhile. If it goes on all the same, say how in a line "-- The version before: …"`);
+  }
+});
+
+/** Where SQL is not Drizzle's own: what each of these files needs it for. */
+const PLAIN: Record<string, string> = {
+  "src/host/db.ts": "how a write begins and ends", "src/host/migrate.ts": "the migrations themselves", "src/host/copy.ts": "moves the old site's data, table by table", "src/host/live.ts": "who has the games, and the kinds of its columns",
+  "src/server.ts": "whether the database answers", "src/db/schema.ts": "columns that the database makes itself", "src/host/testing.ts": "only for tests",
+};
+test("nothing asks the database but Drizzle, and no text is put into SQL as it is", async () => {
+  const found = [];
+  for (const name of new Bun.Glob("src/**/*.{ts,tsx}").scanSync(".")) {
+    if (name in PLAIN || name.endsWith(".test.ts")) continue;
+    const code = await Bun.file(name).text();
+    for (const [what] of code.matchAll(/\bsql\.raw\b|\bpool\b|\.query\(\s*[`"']\s*\w+ \w+|\bfrom "pg"|\bnew SQL\b/g)) if (!/^\.query\(/.test(what) || /select|insert|update|delete/i.test(what)) found.push(`${name}: ${what}`);
+  }
+  expect(found).toEqual([]);
+});

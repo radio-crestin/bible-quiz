@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { chmod, link, mkdtemp, rename, symlink } from "node:fs/promises";
+import { chmod, link, mkdtemp, rename, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { count, eq, gt, sql } from "drizzle-orm";
@@ -7,7 +7,7 @@ import { bigint, integer, pgTable, text } from "drizzle-orm/pg-core";
 import { watchPages } from "../../scripts/pages";
 import { Database, type Orm, list } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
-import { migrate } from "./migrate";
+import { migrate, missing } from "./migrate";
 import { files, limiter, newest, serve } from "./serve";
 import { TestDatabase, freshDatabase } from "./testing";
 
@@ -95,15 +95,79 @@ describe("the database", () => {
     quiet.mockRestore();
   });
 
-  test("each file runs once, in order, and one that fails leaves nothing", async () => {
-    const { db } = await freshDatabase();
-    const at = await folder();
-    await Bun.write(join(at, "0002_b.sql"), "INSERT INTO t VALUES (2);");
-    await Bun.write(join(at, "0001_a.sql"), "CREATE TABLE t (n INT); INSERT INTO t VALUES (1);");
-    expect((await Promise.all([migrate(db, at), migrate(db, at)])).flat()).toEqual(["0001_a.sql", "0002_b.sql"]);
-    await Bun.write(join(at, "0003_c.sql"), "INSERT INTO t VALUES (3); SELECT nothing_like_this();");
-    await expect(migrate(db, at)).rejects.toThrow("nothing_like_this");
-    expect((await db.prepare("SELECT n FROM t ORDER BY n").all()).results).toEqual([{ n: 1 }, { n: 2 }]);
+  describe("migrations", () => {
+    const both = async () => {
+      const { db } = await freshDatabase(), at = await folder();
+      const put = (name: string, sql: string) => Bun.write(join(at, name), sql);
+      const seen = async (part: string) => (await db.pool.query(`SELECT n FROM "${part}".t ORDER BY n`)).rows.map((r) => r.n);
+      await put("0002_b.sql", "INSERT INTO t VALUES (2);");
+      await put("0001_a.sql", "CREATE TABLE t (n INT); INSERT INTO t VALUES (1);");
+      return { db, at, put, seen };
+    };
+
+    test("each file runs once in each part, in order, also when two run them at once and when a domain comes later", async () => {
+      const { db, at, put, seen } = await both();
+      const [first, second] = (await Promise.all([migrate(db, at, ["a.example"]), migrate(db, at, ["a.example"])])).sort((x, y) => y[0]!.files.length - x[0]!.files.length);
+      expect(first).toEqual([{ part: "a.example", files: ["0001_a.sql", "0002_b.sql"] }, { part: null, files: ["0001_a.sql", "0002_b.sql"] }]);
+      expect(second).toEqual([{ part: "a.example", files: [] }, { part: null, files: [] }]);
+      // one written earlier that comes in later, as from another branch, runs too
+      await put("0001_later.sql", "INSERT INTO t VALUES (3);");
+      expect(await missing(db, at, ["a.example", "b.example"])).toEqual(["0001_later.sql", "a.example: 0001_later.sql", ...["0001_a.sql", "0001_later.sql", "0002_b.sql"].map((name) => `b.example: ${name}`)]);
+      await migrate(db, at, ["a.example", "b.example"]);
+      for (const part of ["public", "a.example", "b.example"]) expect(await seen(part)).toEqual([1, 2, 3]);
+      expect(await missing(db, at, ["a.example", "b.example"])).toEqual([]);
+    });
+
+    test("one that fails in one part leaves nothing in any, and says which and where, and nothing of what is in the table", async () => {
+      const { db, at, put, seen } = await both();
+      await migrate(db, at, ["a.example"]);
+      await db.pool.query('INSERT INTO public.t VALUES (77), (77)');
+      await put("0003_c.sql", "INSERT INTO t VALUES (3); CREATE TABLE more (n INT); CREATE UNIQUE INDEX once ON t (n);");
+      const error = await migrate(db, at, ["a.example", "new.example"]).then(() => null, (e: Error) => e);
+      expect(error?.message).toContain("The main part, 0003_c.sql: could not create unique index");
+      expect(Bun.inspect(error)).not.toContain("(77)");
+      expect([await seen("a.example"), await seen("public")]).toEqual([[1, 2], [1, 2, 77, 77]]);
+      expect((await db.pool.query("SELECT count(*) AS n FROM pg_tables WHERE tablename = 'more'")).rows).toEqual([{ n: 0 }]);
+      expect((await db.pool.query("SELECT count(*) AS n FROM pg_namespace WHERE nspname = 'new.example'")).rows).toEqual([{ n: 0 }]);
+      await db.pool.query("DELETE FROM public.t WHERE n = 77");
+      await migrate(db, at, ["a.example"]);
+      expect([await seen("a.example"), await seen("public")]).toEqual([[1, 2, 3], [1, 2, 3]]);
+    });
+
+    test("a file that ran and has another name now is refused, not run twice; the version before finds newer ones and goes on", async () => {
+      const { db, at, put, seen } = await both();
+      await migrate(db, at);
+      await rename(join(at, "0002_b.sql"), join(at, "0003_b.sql"));
+      await expect(migrate(db, at)).rejects.toThrow("0002_b.sql ran here");
+      expect(await seen("public")).toEqual([1, 2]);
+      await unlink(join(at, "0003_b.sql")); // as the version before it, which had only the first
+      expect(await migrate(db, at)).toEqual([{ part: null, files: [] }]);
+      expect(await missing(db, at)).toEqual([]);
+      await put("0002_b.sql", "INSERT INTO t VALUES (2);");
+      expect(await migrate(db, at)).toEqual([{ part: null, files: [] }]);
+    });
+
+    test("one that has to wait for a table lets everybody else through again and again, and runs once the table is free; if it never is, nothing changed", async () => {
+      const { db, at, put, seen } = await both();
+      const said = spyOn(console, "log").mockImplementation(() => {});
+      await migrate(db, at);
+      await put("0003_c.sql", "ALTER TABLE t ADD COLUMN more INT; INSERT INTO t VALUES (3);");
+      const busy = await db.pool.connect();
+      await busy.query("BEGIN; SELECT * FROM t");
+      await expect(migrate(db, at, [], { wait: 50, most: 300 })).rejects.toThrow("0003_c.sql: canceling statement due to lock timeout");
+      expect(await missing(db, at)).toEqual(["0003_c.sql"]);
+      let done = false, slowest = 0;
+      const running = migrate(db, at, [], { wait: 200, most: 30_000 }).then((ran) => (done = true, ran));
+      for (const end = Date.now() + 1500; Date.now() < end; await Bun.sleep(5)) { const began = Date.now(); await seen("public"); slowest = Math.max(slowest, Date.now() - began); }
+      expect(done).toBe(false);
+      expect(slowest).toBeLessThan(1000); // never for as long as the table is taken
+      expect(said).toHaveBeenCalled();
+      await busy.query("COMMIT");
+      busy.release();
+      expect(await running).toEqual([{ part: null, files: ["0003_c.sql"] }]);
+      expect(await seen("public")).toEqual([1, 2, 3]);
+      said.mockRestore();
+    });
   });
 });
 

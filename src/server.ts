@@ -6,6 +6,7 @@
  */
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
+import { missing } from "./host/migrate";
 import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
@@ -78,6 +79,13 @@ const everywhere = [env, ...env.OTHERS.values()];
 /** The site at the address that was asked for. Any address that is neither the main one's nor in SITES was refused before this: `hosts` below. */
 const answer: Handler<Env> = (request, _, ctx) => (app.fetch as Handler<Env>)(request, env.OTHERS.get(new URL(request.url).host) ?? env, ctx);
 const shut = CLOSED === "1";
+// Its tables come first: src/prepare.ts. Until they are there it answers nobody, whoever started it, and takes no game from the version before.
+for (let told = false; !shut; await Bun.sleep(1000)) {
+  const files = await missing(saving, `${import.meta.dir}/../migrations`, [...env.OTHERS.keys()]);
+  if (!files.length) break;
+  if (!told) console.error(`The database is not ready for this version: waiting until src/prepare.ts has run ${files.join(", ")}`);
+  told = true;
+}
 if (!shut) await live.start();
 
 const site = serve({
