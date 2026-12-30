@@ -1,7 +1,7 @@
 .way b { font-family: var(--loud); }
 /* The window where a game starts: the quiz on the left, how to play it on the right, and one gold button. On a phone it is the whole screen, one below the other, with the button always at its bottom. */
 dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:has(.quiz-dialog) { padding: 0; }
-.quiz-dialog { display: grid; grid-template: "face ways" auto "about ways" 1fr "about foot" auto / minmax(0, 5fr) minmax(0, 7fr); min-height: min(500px, calc(100dvh - 24px)); margin-right: calc(100% - 100cqw); }
+.quiz-dialog { display: grid; grid-template: "face ways" auto "about ways" 1fr "about foot" auto / minmax(0, 5fr) minmax(0, 7fr); min-height: min(500px, calc(100dvh - 24px)); margin-right: calc(100% - 100cqw); text-align: left; }
 .quiz-dialog .face { grid-area: face; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 280px; padding: 22px 26px 18px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; }
 .quiz-dialog .drawn { align-items: stretch; justify-content: flex-start; gap: 0; min-height: 0; padding: 0; background: var(--blue7); } .drawn .picture { flex: none; aspect-ratio: 3 / 2; } .drawn > div { display: grid; gap: 4px; padding: 16px 26px 8px; }
 
@@ -17,7 +17,7 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
 @media (forced-colors: active) { .way { border: 2px solid; } .way:has(:checked) { border: 4px solid Highlight; } .way input { appearance: auto; } }
 .live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: var(--good); color: #fff; font-size: .85rem; font-style: normal; }
 
-.start-foot { grid-area: foot; position: sticky; bottom: 0; display: grid; gap: 10px; padding: 12px 28px 26px; background: #fff; } .start-foot .btn { width: 100%; }
+.start-foot { grid-area: foot; position: sticky; bottom: 0; display: grid; gap: 10px; padding: 12px 28px 26px; background: #fff; } .start-foot .btn { width: 100%; } .start-foot .btn[aria-disabled="true"] { opacity: .45; }
 .start-about { grid-area: about; display: grid; align-content: start; gap: 12px; padding: 4px 26px 24px; font-size: .95rem; } .start-about .row { gap: 6px 18px; } .start-about .link { padding: 6px 0; text-align: left; } .start-about summary { display: list-item; width: fit-content; padding: 6px 0; font-weight: 700; cursor: pointer; } .start-about details { line-height: 1.35; } .start-about details p { padding-top: 6px; }
 /* Beside the choices, what goes with the quiz lies on its blue. */
 @media (min-width: 760px), (max-height: 480px) and (min-width: 540px) { .start-about { background: var(--blue7); color: #fff; --focus: var(--gold); } }
@@ -43,6 +43,6 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
   .quiz-dialog { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); min-height: 100%; } .quiz-dialog .face { min-height: 120px; padding: 14px 16px 8px max(16px, env(safe-area-inset-left)); } .quiz-dialog .face h2 { font-size: 1.2rem; } .quiz-dialog .drawn { min-height: 0; padding: 0; } .quiz-dialog .drawn .picture { aspect-ratio: auto; height: 34dvh; } .drawn > div { padding: 10px 16px 4px max(16px, env(safe-area-inset-left)); } .start-about { padding: 4px 16px 12px max(16px, env(safe-area-inset-left)); font-size: .88rem; gap: 6px; }
   .ways { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px max(16px, env(safe-area-inset-right)) 6px 16px; } .ways-top { flex: 1 0 100%; } .way { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 6px; min-height: 0; padding: 10px 8px; text-align: center; } .way > span { flex: none; max-width: 100%; } .way b { font-size: 1.05rem; } .way small { font-size: .85rem; line-height: 1.2; } .way > .icon { width: 40px; height: 40px; padding: 8px; } .way input[type] { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; }
   .ways-top h3 { font-size: 1.15rem; } .two .way { align-items: flex-start; padding: 10px 40px 10px 14px; text-align: left; } .two .way > .icon { display: none; }
-  .start-foot { padding: 6px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 16px; } .start-foot .btn { min-height: 54px; }
+  .start-foot { padding: 6px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 16px; } .start-foot .btn { min-height: 54px; } .start-foot:has(.error) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; } .start-foot .error { font-size: .85rem; line-height: 1.2; } /* beside the button: above it, it would cover the choices */
 }
 @media (max-height: 480px) and (min-width: 540px) and (max-width: 639px) { .ways:not(.two) .way small { display: none; } }

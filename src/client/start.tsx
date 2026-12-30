@@ -51,6 +51,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
   }, [asksRoom]);
 
   const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
+  // While it starts, nothing is disabled: whoever uses the keys would lose their place if it failed.
   const goOn = () => {
     if (busy || performance.now() - since.current < TOO_SOON_MS) return;
     if (way === "friends" && !asksRoom) return setAsksRoom(true);
@@ -61,7 +62,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
   const option = (icon: IconName, title: string, hint: string, on: boolean, onPick: () => void, more?: ComponentChildren) => (
     <label key={title} class="way">
       <Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span>
-      <input type="radio" name="way" checked={on} autofocus={on} disabled={busy} onChange={onPick} />
+      <input type="radio" name="way" checked={on} autofocus={on} onChange={onPick} />
     </label>
   );
   const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
@@ -89,7 +90,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
           {failed && <p class="error" role="alert">{failed}</p>}
           {way === "friends" && !asksRoom
             ? <button key="on" type="submit" class="btn big">{t.wayOn}<Icon name="next" /></button>
-            : <button key="play" type="submit" class="btn big" disabled={busy}><Icon name="play" />{t.tabPlay}</button>}
+            : <button key="play" type="submit" class="btn big" aria-disabled={busy}><Icon name="play" />{t.tabPlay}</button>}
         </div>
         {(told || quiz.public || more) && (
           <section class="start-about">

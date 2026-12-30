@@ -173,6 +173,25 @@ describe("before a game", () => {
     expect([await enter(true), await enter(false)]).toEqual([false, true]);
   }));
 
+  test("a start that fails says so and leaves everything as it was, so that the same key tries again", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await page.locator(".covers .cover").first().click();
+    await asksHow(page, "How do you want to play?");
+    await choose(page, "Just me");
+    let sent = () => {}; const asked = new Promise<void>((ok) => (sent = ok));
+    let answer = () => {}; const held = new Promise<void>((ok) => (answer = ok));
+    await page.route(/\/games$/, async (route) => (sent(), await held, route.abort()));
+    await button(page, "Play").click();
+    await asked;
+    expect(await page.locator(".way input:disabled, .start-foot button:disabled").count()).toBe(0); // what is disabled loses the keys, and never gets them back
+    answer();
+    await page.locator(".start-foot .error").waitFor();
+    expect(await page.locator(".way:has(:checked) b").innerText()).toBe("Just me");
+    await page.unroute(/\/games$/);
+    await button(page, "Play").click();
+    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+  }));
+
   test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(SITE);
