@@ -1,5 +1,6 @@
 /** Who the server gives what: docs/who-sees-what.md, asked of the running site as each kind of person. A new address, tool, game message or field that is not there, or here, fails. */
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { CHECKS } from "../src/host/serve";
 import type { Slide } from "../src/shared/quiz";
 import type { ToClient, ToServer, View } from "../src/shared/protocol";
 import { addresses } from "../src/worker/index";
@@ -73,6 +74,8 @@ type Ask = [path: string, body?: unknown, visitor?: number];
 const wrongSeat = () => ({ id: guest.joined!.id, token: "nu-e-a-lui" });
 const TRY: Record<string, () => Ask> = {
   "GET /*": () => ["/", undefined, 200],
+  "GET /healthz": () => ["/healthz", undefined, 200],
+  "GET /readyz": () => ["/readyz", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
   "GET /.well-known/mcp-registry-auth": () => ["/.well-known/mcp-registry-auth", undefined, 200],
@@ -157,7 +160,7 @@ const everythingOf = async (person: Person) => {
 
 describe("the addresses", () => {
   test("the list has each one, and says who may use it", () => {
-    const real = addresses().map((a) => a.replace(/\{[^/]*\}/g, "")).filter((a) => !DOORS.includes(a)).sort();
+    const real = [...addresses(), ...Object.keys(CHECKS).map((path) => `GET ${path}`)].map((a) => a.replace(/\{[^/]*\}/g, "")).filter((a) => !DOORS.includes(a)).sort();
     expect([...ADDRESSES.keys()].sort()).toEqual(real);
     expect(Object.keys(TRY).sort()).toEqual(real);
     for (const who of ADDRESSES.values()) expect(["anyone", "signed in", "owner", "player", "host", "assistant"]).toContain(who);
