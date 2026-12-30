@@ -3,10 +3,11 @@ import type { OwnResult, Place } from "../../shared/results";
 import type { Text } from "../../shared/text";
 import { call, wordsOf } from "../api";
 import { Window } from "../art";
-import { myResults, removeResults } from "../mine";
+import { myResults, removeResults, useOnTop } from "../mine";
 import { Row, playOnline, useAct } from "../online";
 import { Ask, Icon, Loading, Notice, Page, Words } from "../ui";
 import { counted, day, num, place, t } from "../words";
+import { OnTop } from "./me";
 
 /** Loads what a page shows, and again when asked. */
 function useLoad<T>(from: () => Promise<T>) {
@@ -43,12 +44,14 @@ export function Top({ quizId }: { quizId: string }) {
 
 /** Everything the leaderboards keep about this browser's player, and the way to remove it. */
 export function MyResults() {
+  const onTop = useOnTop();
   const { got, failed, load } = useLoad(() => myResults());
   const [removing, setRemoving] = useState<OwnResult | "all" | null>(null);
   const { act, busy, failed: notDone } = useAct();
   return (
     <>
       <Page title={t.myResults} lead={got?.length ? t.myResultsHint : undefined}>
+        {onTop != null && <section class="card"><OnTop /></section>}
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
         {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{t.noResults}</p><a class="btn" href="/">{t.pickOne}</a></div> : (
           <>

@@ -31,7 +31,7 @@ export const ONLINE = {
   topOff: ["Nu apari în clasament.", "You won't be on the leaderboard."],
   topSet: ["Apar în clasamentul online", "Show me on the online leaderboard"],
   topSetOn: ["Oricine îți vede numele din joc, punctele și câte ai știut.", "Anyone sees your name in the game, your points and right answers."],
-  topSetOff: ["Nimeni nu îți vede jocurile online. Ce era deja acolo ștergi la „Rezultatele mele”.", "Nobody sees your online games. Remove what is already there under “My results”."],
+  topSetOff: ["Nimeni nu îți vede jocurile online. Ce era deja acolo rămâne până îl ștergi la „Rezultatele mele”.", "Nobody sees your online games. What is already there stays until you remove it under “My results”."],
   topSetNone: ["Te întrebăm înainte de primul joc online.", "We'll ask you before your first online game."],
   nextLobby: ["Jocul a început deja. Te ducem la următorul…", "This game has started. Taking you to the next one…"],
   cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
