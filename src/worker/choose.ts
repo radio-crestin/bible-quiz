@@ -20,8 +20,8 @@ import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 /** It can be done once the site has a key for OPENROUTER_URL. */
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
-/** How many may be asked for in a day, as each costs whoever runs the site about a cent: by everyone together, by one person, and from one network, as accounts are free to make. */
-export const WISHES = { all: 200, each: 10, from: 40 };
+/** How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one person, and from one network, as accounts are free to make. */
+export const WISHES = { all: 500, each: 20, from: 100 };
 /** The longest wish, in letters. */
 export const WISH = 500;
 const USUAL = 15;
@@ -30,7 +30,7 @@ const SHOWN = 160;
 const EACH = 60;
 const WAIT_MS = 25_000;
 /** The dearest a model may be, in dollars for a million tokens: a price that goes up stops this, and not the owner's money. */
-const PRICE = { prompt: 1.5, completion: 7.5 };
+const PRICE = { prompt: 0.3, completion: 1.5 };
 
 type Around = Pick<Env, "DB" | "BETTER_AUTH_SECRET">;
 const keyOf = (env: Around, kind: string, of: string) => `${kind}:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`wish ${kind} ${of}`).digest("base64url")}`;
@@ -99,9 +99,9 @@ async function ask<T>(env: Env, what: string, system: string, said: object, sche
         model: env.AI_MODEL,
         messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(said) }],
         response_format: { type: "json_schema", json_schema: { name: what, strict: true, schema } },
-        reasoning: { effort: "minimal", exclude: true }, max_tokens: most,
-        // Only where they neither keep what is sent nor learn from it.
-        provider: { require_parameters: true, data_collection: "deny", max_price: PRICE },
+        reasoning: { effort: "low", exclude: true }, max_tokens: most,
+        // Only where they neither keep what is sent nor learn from it: the privacy page says so, and who they are.
+        provider: { require_parameters: true, data_collection: "deny", zdr: true, max_price: PRICE },
       }),
       redirect: "manual", // the key goes to that address only
       signal: AbortSignal.timeout(WAIT_MS),
@@ -146,7 +146,7 @@ const asking = line(8, 40);
 export const choose = (env: Env, wish: string, not: string[] = []): Promise<Chosen> => asking(() => chooseNow(env, wish, new Set(not)));
 
 async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chosen> {
-  const { count, searches } = await ask(env, "searches", SEARCHER, { wish }, PLAN, plan, 2500);
+  const { count, searches } = await ask(env, "searches", SEARCHER, { wish }, PLAN, plan, 4000);
   const wanted = Math.min(1000, Math.max(1, Math.trunc(count) || USUAL)), most = Math.min(wanted, MOST_CHOSEN);
 
   const found = await Promise.all(searches.slice(0, 8).map(async (s) => {
@@ -173,7 +173,7 @@ async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chos
 
   const say = (t: unknown) => { const { ro, en } = t as Text; return en || ro; };
   const list = shown.map((q, i) => `${i + 1}. ${say(q.text)} [${q.options.map((o) => `${o.correct ? "*" : ""}${say(o.text)}`).join(" | ")}]${q.reference ? ` (${say(q.reference)})` : ""}`);
-  const { numbers } = await ask(env, "questions", CHOOSER, { wish, count: most, questions: list }, PICKED, picked, 2500);
+  const { numbers } = await ask(env, "questions", CHOOSER, { wish, count: most, questions: list }, PICKED, picked, 4000);
   const questions = [...new Set(numbers)].flatMap((n) => shown[n - 1] ?? []).slice(0, most);
   const from = new Set(questions.map((q) => q.source));
   const sources = [...new Map(lists.flatMap((l) => l.sources).map((s) => [s.name, s])).values()].filter((s) => from.has(s.name));

@@ -85,7 +85,7 @@ const privacy: Paper = {
         {
           id: "wish", title: ["Când descrii concursul pe care îl vrei", "When you describe the quiz you want"],
           list: [
-            ["Textul scris de tine ajunge la un AI, care alege întrebări potrivite dintre ale noastre. Trece prin OpenRouter, din Statele Unite, la modelul Gemini, făcut de Google.", "The text you write goes to an AI, which chooses fitting questions from ours. It goes through OpenRouter, in the United States, to the Gemini model, made by Google."],
+            ["Textul scris de tine ajunge la un AI, care alege întrebări potrivite dintre ale noastre. Trece prin OpenRouter, din Statele Unite, la modelul Claude Haiku, făcut de Anthropic, pe serverele Google sau Amazon.", "The text you write goes to an AI, which chooses fitting questions from ours. It goes through OpenRouter, in the United States, to the Claude Haiku model, made by Anthropic, on the servers of Google or Amazon."],
             ["Nu trimitem contul, emailul sau adresa ta. Nu scrie nici tu date personale în text.", "We don't send your account, email or address. Don't write personal details in the text yourself, either."],
             ["Le cerem să nu păstreze textul și să nu învețe din el. Nici noi nu îl păstrăm.", "We ask them not to keep the text or learn from it. We don't keep it either."],
             ["Până la sfârșitul zilei numărăm câte cereri s-au făcut din contul tău și de la adresa ta de internet, ca să ajungă pentru toți. Pe amândouă le păstrăm doar într-o formă protejată.", "Until the day ends we count the requests from your account and from your internet address, so that there are enough for everyone. We keep both only in a protected form."],

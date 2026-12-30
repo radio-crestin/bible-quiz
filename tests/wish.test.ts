@@ -74,7 +74,9 @@ describe("questions for a wish", () => {
       expect(body.messages.map((m) => m.role)).toEqual(["system", "user"]);
       expect(body.messages[0]!.content).not.toContain("poem");
       expect(JSON.parse(body.messages[1]!.content).wish).toBe(wish);
-      expect([body.model, body.provider.data_collection, body.max_tokens <= 2500]).toEqual([settings.AI_MODEL, "deny", true]);
+      // Claude Haiku, only where the text is neither kept nor learned from, at a price with an end to it.
+      expect(body).toMatchObject({ model: "anthropic/claude-haiku-5.5", reasoning: { effort: "low" }, provider: { data_collection: "deny", zdr: true, max_price: { prompt: 0.3, completion: 1.5 } } });
+      expect(body.max_tokens).toBeLessThanOrEqual(4000);
     }
   });
 
@@ -148,8 +150,8 @@ describe("a day's wishes", () => {
 
   test("so has one network, whatever accounts it makes, and everyone together", async () => {
     const { env, db } = await site();
-    expect(count(await got(Array.from({ length: 60 }, (_, i) => takeWish(env, `new-${i}`, "10.1.1.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 60 - WISHES.from });
-    const all = await got(Array.from({ length: WISHES.all + 20 }, (_, i) => takeWish(env, `someone-${i}`, `10.${i}.2.1`, NOW)));
+    expect(count(await got(Array.from({ length: WISHES.from + 20 }, (_, i) => takeWish(env, `new-${i}`, "10.1.1.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 20 });
+    const all = await got(Array.from({ length: WISHES.all + 20 }, (_, i) => takeWish(env, `someone-${i}`, `10.${i % 250}.2.${Math.floor(i / 250)}`, NOW)));
     expect(count(all)).toEqual({ ok: WISHES.all - WISHES.from, "ai-full": WISHES.from + 20 });
     expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.all });
   });
