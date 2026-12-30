@@ -11,7 +11,7 @@ const freePort = () => new Promise<number>((ok) => {
 const [port, mailPort, postgresPort, filesPort, bucketPort] = await Promise.all([freePort(), freePort(), freePort(), freePort(), freePort()]);
 const at = `http://127.0.0.1:${port}`;
 // Its data is new each time and, where the system has a folder in memory, kept there: a game's clock waits for nothing on a busy disk.
-const env = { ...process.env, PORT: String(port), MAILBOX_PORT: String(mailPort), FILES_PORT: String(filesPort), BUCKET_PORT: String(bucketPort), TEST_URL: at, TEST_MAILBOX: `http://127.0.0.1:${mailPort}`, SITE_STATE: "none", POSTGRES_PORT: String(postgresPort), TEST_DATABASE_URL: `postgres://postgres:local@127.0.0.1:${postgresPort}/postgres` };
+const env = { ...process.env, PORT: String(port), MAILBOX_PORT: String(mailPort), FILES_PORT: String(filesPort), BUCKET_PORT: String(bucketPort), TEST_URL: at, TEST_MAILBOX: `http://127.0.0.1:${mailPort}`, SITE_STATE: "none", OWNER_EMAIL: "stapan@example.com", POSTGRES_PORT: String(postgresPort), TEST_DATABASE_URL: `postgres://postgres:local@127.0.0.1:${postgresPort}/postgres` };
 
 const only = process.argv.slice(2);
 let code = only.length ? 0 : await run("bun", "run", "check");

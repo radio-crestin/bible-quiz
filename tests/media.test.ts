@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Database } from "../src/host/db";
 import { MOST_BYTES, PIECE, type Standing } from "../src/shared/media";
+import { Admin } from "../src/worker/admin";
 import { FOR_ALL, Media, PER_PERSON } from "../src/worker/media";
 import type { Stand } from "../src/files/desk";
 import { LEAD_MS } from "../src/worker/game";
@@ -104,6 +105,24 @@ describe("whose the files are", () => {
     await media.sweep(now + DAY); // its sender has no account any more, so nothing waits
     expect(dropped).toContain(film.id);
     for (const q of await by(dan).mine()) await by(dan).remove(q.id);
+    await db.prepare("DELETE FROM media").bind().run();
+  });
+
+  test("whoever approves a quiz for everyone sees its files, and can't approve it while one is still on its way", async () => {
+    const [picture, film] = [await sent(dan), await media.begin(dan, 1000)], admin = new Admin(db, media);
+    stands.set(film, { state: "making", kind: "video", done: 0.5, waits: false });
+    await media.stand(dan, [film]);
+    const { id, version } = await by(dan).create(quiz(question(picture), { type: "video", media: { id: film, kind: "video" } }));
+    await by(dan).share(id, true);
+    expect(await admin.quiz(id)).toMatchObject({ standing: "waiting", waits: true, files: { [picture.id]: { kind: "picture" } } });
+    await expect(admin.approve(id, version)).rejects.toMatchObject({ fault: "preparing" });
+    stands.set(film, ready(1000, "video"));
+    expect(Object.keys((await admin.quiz(id)).files).sort()).toEqual([picture.id, film].sort());
+    expect(await admin.approve(id, version)).toMatchObject({ standing: "public", waits: false });
+    // Another file is another quiz: it waits to be seen again.
+    const other = await sent(dan);
+    expect(await by(dan).update(id, version, quiz(question(other)))).toMatchObject({ public: false, shared: { standing: "waiting" } });
+    await by(dan).remove(id);
     await db.prepare("DELETE FROM media").bind().run();
   });
 

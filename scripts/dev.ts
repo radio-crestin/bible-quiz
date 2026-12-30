@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { startPostgres } from "../src/host/testing";
 import { KEYS, bucket } from "./bucket";
 import { mailbox } from "./mailbox";
+import { watchPages } from "./pages";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once");
@@ -27,27 +28,26 @@ const place = bucket(`${folder}/bucket`, Number(process.env.BUCKET_PORT ?? files
 const media = { MEDIA_SECRET: "a secret for this machine alone, no other", MEDIA_URL: `http://127.0.0.1:${files}` };
 
 const env = {
-  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
+  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
   POSTHOG_URL: box?.url.origin ?? "", // never the real one: the steps people take here are shown there, too
   ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
 };
-const run = (...cmd: string[]) => Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] });
-const [built, prepared] = await Promise.all([run("bunx", "vite", "build").exited, run("bun", "src/prepare.ts").exited]);
+const run = (more: Record<string, string>, ...cmd: string[]) => Bun.spawn(cmd, { env: { ...env, ...more }, stdio: ["ignore", "inherit", "inherit"] });
+const [pages, built, prepared] = await Promise.all([once ? null : watchPages(`.local/pages-${port}`), once ? run({}, "bunx", "vite", "build").exited : 0, run({}, "bun", "src/prepare.ts").exited]);
 let code = built || prepared;
 if (!code) {
-  const watch = once ? null : run("bunx", "vite", "build", "--watch");
   const keeper = Bun.spawn(["bun", "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
-  const site = run("bun", ...(once ? [] : ["--watch"]), "src/server.ts");
-  const stop = () => (watch?.kill(), keeper.kill(), site.kill());
+  const site = pages ? run({ PAGES: pages.now, PAGES_FRESH: "1" }, "bun", "--watch", "src/server.ts") : run({}, "bun", "src/server.ts");
+  const stop = () => (keeper.kill(), site.kill());
   process.on("SIGINT", stop).on("SIGTERM", stop);
   code = await site.exited;
-  watch?.kill();
   keeper.kill();
 }
 await place.stop();
 if (state === "none") await rm(folder, { recursive: true, force: true });
+await pages?.watcher.close();
 await box?.stop(true);
 await postgres.stop();
 process.exit(code);
