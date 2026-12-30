@@ -34,7 +34,7 @@
 @media (max-width: 350px) { .band-in > .admin-tabs { gap: 3px; } .admin-tabs a { padding: 0 3px; font-size: .8rem; } }
 
 /* The questions with problems, one at a time */
-.problems { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } @media (max-width: 620px) { .problems .themes { gap: 6px; } .problems .theme { padding-inline: 10px; font-size: .92rem; } }
+.to-settle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } @media (max-width: 620px) { .to-settle .themes { gap: 6px; } .to-settle .theme { padding-inline: 10px; font-size: .92rem; } }
 .one-by-one { display: grid; gap: 14px; scroll-margin-top: 90px; outline: none; } .one-by-one > header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 14px; } .one-by-one h2 { margin: 0; } .one-by-one header .link { display: inline-flex; align-items: center; gap: .3em; min-height: 44px; } .one-by-one header .icon { width: .8em; height: .8em; }
 .one-by-one progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: var(--mist); } .one-by-one progress::-webkit-progress-bar { background: var(--mist); } .one-by-one progress::-webkit-progress-value { border-radius: 99px; background: var(--good); } .one-by-one progress::-moz-progress-bar { border-radius: 99px; background: var(--good); }
 .settled .link { margin-left: auto; min-height: 44px; }

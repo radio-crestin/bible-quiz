@@ -36,7 +36,7 @@ export function Questions() {
   if (!list) return failed ? <p class="error" role="alert">{failed}</p> : <Loading />;
   const reported = who?.reports ?? 0, at = show || (!list.open.length && reported ? "reported" : "doubtful");
   return (
-    <div class="problems">
+    <div class="to-settle">
       <Choices
         of={[["doubtful", a.doubtful, list.open.length], ["reported", a.reported, reported], ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`]]}
         value={at} onChange={(now) => change({ show: now })}
