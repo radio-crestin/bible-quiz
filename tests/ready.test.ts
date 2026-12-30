@@ -90,7 +90,7 @@ describe("the quizzes made from them", () => {
     expect(new Set(made.map((m) => m.quiz.title.ro)).size).toBe(made.length);
     for (const { id, quiz } of made) {
       expect([id, quizProblems(quiz)]).toEqual([id, []]);
-      expect([id, quiz.slides.length >= 5 && quiz.slides.length <= 24]).toEqual([id, true]);
+      expect([id, quiz.slides.length >= 8 && quiz.slides.length <= 24]).toEqual([id, true]);
       expect(quiz.source).toMatchObject({ url: expect.stringContaining("resursecrestine.ro"), license: { name: "CC BY-NC-SA 3.0" } });
       expect(quiz.keywords!.length).toBeGreaterThan(0);
       for (const words of [quiz.title, quiz.description, ...quiz.keywords!]) expect([id, Boolean(words.ro && words.en)]).toEqual([id, true]);
