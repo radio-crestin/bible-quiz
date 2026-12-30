@@ -517,11 +517,11 @@ describe.concurrent("a live game", () => {
 
 describe.concurrent("quizzes", () => {
   test("a site that has just started offers the ready ones from both sources, Resurse Creștine and ebiblia.pro", async () => {
-    const ready = await everyReady();
+    const [ready, ana] = await Promise.all([everyReady(), Person.signedUp("ana")]);
     for (const [from, name] of [["rc-", "Resurse Creștine"], ["eb-", "ebiblia.pro"]] as const) {
       const theirs = ready.filter((r) => r.id.startsWith(from)).slice(0, 5);
       expect([name, theirs.length]).toEqual([name, 5]);
-      for (const { id } of theirs) expect([id, (await (await fetch(`${SITE}/api/quizzes/${id}`)).json()).quiz?.source?.name]).toEqual([id, name]);
+      for (const { id } of theirs) expect([id, (await ana.send("GET", `/api/quizzes/${id}`)).body.quiz?.source?.name]).toEqual([id, name]);
       expect([name, theirs.every((r) => r.quiz.source?.name === name)]).toEqual([name, true]);
     }
   });
