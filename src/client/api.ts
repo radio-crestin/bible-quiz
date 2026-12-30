@@ -53,7 +53,7 @@ export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me")
 /** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
 export function useWho() {
   useEffect(() => {
-    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => (now?.id !== me.value?.id || now?.onTop !== me.value?.onTop) && me.set(now), () => {});
     addEventListener("focus", look);
     return () => removeEventListener("focus", look);
   }, []);
@@ -61,8 +61,11 @@ export function useWho() {
 }
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
+/** Where the browser keeps the name last played with: see mine.ts. */
+export const LAST_NAME = "bq:name";
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees the name it played with. */
 export function signedOut() {
+  localStorage.removeItem(LAST_NAME);
   for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);
 }

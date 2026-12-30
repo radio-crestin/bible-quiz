@@ -24,6 +24,7 @@ test("after signing out, the next person at this computer gets none of the accou
   keepPass(guest, "host", { token: "h", plays: true, alone: true }); // opened with no account
   keepPass(guest, "player", { id: "p", token: "t" });
   expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[hall, "host"], [friends, "host"], [alone, "host"], [joined, "player"], [guest, "host"]]);
+  localStorage.setItem("bq:name", "Ana Popescu"); // the name last played with
   signedOut();
   expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[joined, "player"], [guest, "host"]]);
   expect(Object.keys(localStorage).sort()).toEqual([`bq:host:${guest}`, `bq:player:${joined}`, `bq:player:${guest}`].sort());

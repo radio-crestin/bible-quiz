@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
 import { type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
-import { type QuizCard, changeGame, me } from "../api";
+import { type QuizCard, changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keepName, keyFor, myResults, setOnTop, useName, useOnTop } from "../mine";
+import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
@@ -40,13 +40,20 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const { act, busy, failed } = useAct();
   const [typed, setTyped] = useName();
   const [tried, setTried] = useState("");
+  useWho(); // the answer may be changed in another window meanwhile
   const onTop = useOnTop();
   const [asks, setAsks] = useState<boolean | null>(null); // settled once: the answer itself does not turn the page while they go in
   useEffect(() => void (asks === null && onTop !== undefined && setAsks(onTop === null)), [onTop]);
   const name = nameOf(typed), ready = live && Boolean(name) && !busy && asks !== null;
   const join = (yes: boolean) => act(async () => {
-    if (yes !== onTop || me.value?.onTop === null) await setOnTop(yes);
-    const key = yes ? await keyFor(view.quizId!) : undefined;
+    let shown = yes;
+    if (asks) await setOnTop(yes);
+    else if (yes) {
+      const now = await onTopNow(); // a yes from before is only used while it still stands
+      if (now === null) return setAsks(true);
+      shown = now;
+    }
+    const key = shown ? await keyFor(view.quizId!) : undefined;
     keepName(name!);
     setTried(name!);
     game.say({ t: "join", name: name!, key });

@@ -7,9 +7,12 @@ const played = { localStorage: new Kept(), location: { pathname: "/", origin: "h
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 const put = (name: string, value: unknown) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 for (const [name, value] of Object.entries(played)) put(name, value);
-const { FEW, keepPlayed, notPlayed } = await import("../src/client/mine");
+const { FEW, keepPlayed, notPlayed, onTopNow, setOnTop } = await import("../src/client/mine");
+const { me } = await import("../src/client/api");
+const asIs = globalThis.fetch;
 beforeEach(() => put("localStorage", new Kept()));
 afterAll(() => {
+  globalThis.fetch = asIs;
   for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name);
 });
 
@@ -47,4 +50,30 @@ test("the server is never told what was played", async () => {
   keepPlayed("q7");
   await ids(from);
   expect(JSON.stringify(asked)).not.toContain("q7");
+});
+
+test("nobody is on the leaderboard by somebody else's yes, and a yes taken back anywhere counts no more", async () => {
+  let who: { id: string; onTop: boolean | null } | null = null; // as the server has it now
+  globalThis.fetch = (async (_: string, { method, body }: { method: string; body?: string }) => {
+    if (method === "POST") who!.onTop = JSON.parse(body!).onTop;
+    return method === "POST" ? new Response(null, { status: 204 }) : Response.json(who);
+  }) as unknown as typeof fetch;
+  const comes = (id: string | null, onTop: boolean | null = null) => (who = id === null ? null : { id, onTop }, me.set(who && { ...who } as any));
+  comes(null);
+  expect(await onTopNow()).toBeNull();
+  await setOnTop(true);
+  expect(await onTopNow()).toBe(true); // without an account, in this browser
+  comes("ana");
+  expect(await onTopNow()).toBeNull(); // the account was never asked
+  await setOnTop(true);
+  expect(await onTopNow()).toBe(true);
+  who!.onTop = false; // on another device
+  expect([await onTopNow(), me.value!.onTop]).toEqual([false, false]);
+  comes("dan");
+  expect(await onTopNow()).toBeNull();
+  await setOnTop(false);
+  comes(null);
+  expect(await onTopNow()).toBe(true); // an account's no is its own, too
+  localStorage.setItem("bq:top", "no"); // in another tab
+  expect(await onTopNow()).toBe(false);
 });

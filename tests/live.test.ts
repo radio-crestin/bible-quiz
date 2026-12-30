@@ -255,7 +255,7 @@ describe.concurrent("a live game", () => {
     const names = host.view!.names!.map((p) => p.name);
     expect(new Set(names).size).toBe(31);
     expect(names).toContainAllValues([phone, ...others].map((s) => s.name));
-    expect(host.heard.join("")).not.toContain("Popescu");
+    expect(host.heard.join("")).not.toContain("\u202e");
   }, 30_000);
 
   test("the clock closes a question nobody answers", async () => {
