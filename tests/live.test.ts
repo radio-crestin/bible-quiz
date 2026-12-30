@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, ownWay } from "../src/shared/protocol";
 import { GONE } from "../src/worker/shelf";
-import { Person, SITE, Seat } from "./support";
+import { Person, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -618,6 +618,7 @@ describe.concurrent("quizzes", () => {
 test.concurrent("the page's tools for assistants do the same as the panel", async () => {
   const tools = (await ana.send("GET", "/api/tools")).body;
   expect(tools.map((x: any) => x.name)).toEqual(["list_quizzes", "get_quiz", "search_questions", "list_question_tags", "create_quiz", "add_slides", "update_quiz", "delete_quiz"]);
+  const began = new Date().toISOString();
   const made = await ana.send("POST", "/api/tools/create_quiz", { quiz: { ...quiz, slides: [] } });
   expect(made.body).toMatchObject({ version: 1, problems: [{ slide: null, problem: "empty" }] });
   const more = await ana.send("POST", "/api/tools/add_slides", { id: made.body.id, version: 1, slides: quiz.slides });
@@ -625,6 +626,7 @@ test.concurrent("the page's tools for assistants do the same as the panel", asyn
   expect((await dan.send("POST", "/api/tools/get_quiz", { id: made.body.id })).status).toBe(404);
   for (const [name, input] of [["create_quiz", { quiz }], ["search_questions", { words: "David" }]] as const) expect((await new Person().send("POST", `/api/tools/${name}`, input)).status).toBe(401);
   expect((await ana.send("POST", "/api/tools/delete_quiz", { id: made.body.id })).status).toBe(200);
+  expect((await stepsSince(began, (s) => s.event === "quiz made")).filter((s) => s.event === "quiz made").length).toBe(1); // no page tells of it, so the site does
 });
 
 describe("a whole hall behind one address", () => {
