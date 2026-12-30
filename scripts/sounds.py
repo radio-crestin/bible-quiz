@@ -1,5 +1,5 @@
 """
-Makes the sounds of the game in src/client/sounds: see SOUNDS.md.
+Makes the sounds of the game in src/client/sounds: see docs/sounds.md.
 Real drums, strings, harp and brass, all in D, so that they go with the hymns.
 
   uv venv v && uv pip install --python v/bin/python numpy scipy && uv pip install --python v/bin/python --no-deps tinysoundfont

@@ -1,0 +1,25 @@
+# Put it online
+
+```sh
+docker build --platform linux/amd64 -t quiz .
+docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes
+docker run --env-file settings -p 8080:8080 quiz
+```
+It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
+- `DATABASE_URL`, and `BETTER_AUTH_SECRET`: a long random text that signs the sign-in cookies. Another one signs everyone out.
+- `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
+- `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
+- `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
+
+Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
+
+It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
+
+To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
+
+**The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
+
+**Forgotten passwords:** `TELNYX_API_KEY` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart), or through what `TELNYX_URL` names and takes the same requests. The key is the one for that address. They come from `MAIL_FROM`, on a domain that Telnyx has checked. Without the key `src/prepare.ts` stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.local/secrets` it sends them.
+
+Then make your account on the site, and make it the owner's: `bun src/owner.ts you@example.com`, where the site runs. **The owner is the only one who can put quizzes in the public list.**

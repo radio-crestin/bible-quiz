@@ -1,5 +1,5 @@
 """
-Makes the recordings of src/client/hymns from the scores of Open Hymnal: see HYMNS.md.
+Makes the recordings of src/client/hymns from the scores of Open Hymnal: see docs/hymns.md.
 One stanza played twice, softly, on a piano with strings behind it, in D.
 
   uv venv v && uv pip install --python v/bin/python mido numpy && uv pip install --python v/bin/python --no-deps tinysoundfont

@@ -76,7 +76,7 @@ test("each hymn is there, short enough to come at once, with where it comes from
   const listed = [...readFileSync("src/client/music.ts", "utf8").matchAll(/^  "([a-z-]+)": \{ ro: "/gm)].map((m) => m[1]!);
   expect(listed.length).toBeWithin(5, 9);
   expect(readdirSync("src/client/hymns").sort()).toEqual(listed.map((h) => `${h}.mp3`).sort());
-  const record = readFileSync("HYMNS.md", "utf8");
+  const record = readFileSync("docs/hymns.md", "utf8");
   for (const hymn of listed) {
     expect(record).toContain(`| \`${hymn}.mp3\` |`);
     expect(Bun.file(`src/client/hymns/${hymn}.mp3`).size).toBeWithin(200_000, 1_500_000);
