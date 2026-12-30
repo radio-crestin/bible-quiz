@@ -9,9 +9,10 @@ export const told = z.union([
   z.strictObject({ step: z.enum(GAME_STEPS), way: z.enum(WAYS), visit }),
 ]);
 
-/** Programs that open pages by themselves, and whoever's browser asks not to be followed, are not counted. */
-export const isCounted = (headers: Headers) =>
-  headers.get("sec-gpc") !== "1" && headers.get("dnt") !== "1" && !/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(headers.get("user-agent") ?? "");
+/** Whoever's browser asks not to be followed is not counted. */
+export const mayCount = (headers: Headers) => headers.get("sec-gpc") !== "1" && headers.get("dnt") !== "1";
+/** Nor are programs that open pages by themselves. */
+export const isVisitor = (headers: Headers) => !/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(headers.get("user-agent") ?? "");
 
 const EVERY_MS = 5000, TOGETHER = 200, MOST = 5000, PATIENCE_MS = 5000;
 type Send = (url: string, init: RequestInit) => Promise<Response>;

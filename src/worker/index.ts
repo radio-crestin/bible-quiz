@@ -14,7 +14,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
-import { isCounted, told } from "./posthog";
+import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
@@ -72,14 +72,14 @@ for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mc
 /** A step somebody took, for PostHog. Before the limit below, so that it takes no place of theirs in it; and with no word of whether it was counted. */
 app.post("/api/steps", async (c) => {
   const site = originOf(c);
-  if (c.env.STEPS.takes(site) && c.req.header("origin") === site && isCounted(c.req.raw.headers) && (await inPace(c, c.env.TOLD))) {
+  if (c.env.STEPS.takes(site) && c.req.header("origin") === site && mayCount(c.req.raw.headers) && isVisitor(c.req.raw.headers) && (await inPace(c, c.env.TOLD))) {
     const { visit, ...step } = told.parse(await body(c));
     c.env.STEPS.add(step, visit);
   }
   return c.body(null, 204);
 });
-/** A quiz that an assistant made: no page tells of it. */
-const madeByAssistant = (c: Context<App>, tool: string) => void (tool === "create_quiz" && c.env.STEPS.takes(originOf(c)) && isCounted(c.req.raw.headers) && c.env.STEPS.add({ step: "quiz made" }, Bun.randomUUIDv7()));
+/** A quiz that an assistant made: no page tells of it. Its requests may well say that they are a robot's, as ChatGPT's do. */
+const madeByAssistant = (c: Context<App>, tool: string) => void (tool === "create_quiz" && c.env.STEPS.takes(originOf(c)) && mayCount(c.req.raw.headers) && c.env.STEPS.add({ step: "quiz made" }, Bun.randomUUIDv7()));
 
 // Everything a page asks for counts here, before all else: Cloudflare's own limit for this domain leaves out what comes by OWN_WAY.
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
