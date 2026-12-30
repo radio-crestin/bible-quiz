@@ -26,7 +26,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number } // `since`: online, when they came to choose one
+interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number; watched?: number } // `since`: online, when they came to choose one. `watched`: the last slide whose video is over there
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
@@ -278,6 +278,10 @@ export class GameRoom extends LiveObject<Env> {
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
         return this.closeIfDone(now) || this.tally();
+      case "watched":
+        if (!seat.role || game.state.phase !== "watch" || m.index !== game.state.index) return;
+        this.sit(ws, { ...seat, watched: m.index });
+        return void this.allWatched(now);
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
@@ -300,7 +304,7 @@ export class GameRoom extends LiveObject<Env> {
         if (!(seat.host || this.leads(seat)) || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now, m.anew === true);
         game.tick(now);
-        return this.changed(now);
+        return this.allWatched(now) || this.changed(now);
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away
         if (seat.host && game.setTeams(m.teams)) this.changed(now);
         return;
@@ -412,6 +416,16 @@ export class GameRoom extends LiveObject<Env> {
     return true;
   }
 
+  /** A video goes on until every page that plays it has seen it: in one room the big screens, where there are any, and else the players'. */
+  private allWatched(now: number): boolean {
+    const { state, sounds } = this.game!;
+    if (state.phase !== "watch") return false;
+    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (sounds || !this.screens)));
+    if (!plays.length || plays.some((s) => s.watched !== state.index) || !this.game!.watched(now)) return false;
+    this.changed(now);
+    return true;
+  }
+
   private leave(ws: LiveSocket) {
     const seat = this.seats.get(ws);
     this.place(ws, null);
@@ -423,7 +437,7 @@ export class GameRoom extends LiveObject<Env> {
       this.game.pause();
       this.save();
     }
-    this.crowd(now);
+    if (!this.allWatched(now)) this.crowd(now); // the others may have waited for them alone
   }
 
   /** A player does something about their own team, for everyone to see. False when it may not be, or no more. */
@@ -455,7 +469,7 @@ export class GameRoom extends LiveObject<Env> {
   private mayPress(seat: Seat, phase: Phase): boolean {
     const game = this.game!;
     if (game.led) return seat.host;
-    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "info" : phase === "lobby");
+    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch");
   }
 
   /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */

@@ -1,4 +1,5 @@
 import type { Slide } from "../shared/quiz";
+import type { Shown } from "../shared/media";
 import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
 import type { Counted } from "./plays";
 import type { NewResult } from "./results";
@@ -15,6 +16,10 @@ export const ALONE_READY_MS = 2000; // and when one person plays alone: nobody l
 export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
+/** A picture is looked at before the answers come. */
+const LOOK_MS = 3000;
+/** How much longer than a video its place is kept, for a slow line; then the game goes on without whoever has not seen all of it. */
+export const WATCH_MORE_MS = 20_000;
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 const READ_MS = 4000; // before and after what there is to read
@@ -44,6 +49,7 @@ export interface Played {
   auto: boolean; // moves on by itself, from Start to the podium
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // see leaderboardsAfter
+  files?: Record<string, Shown>; // the pictures and videos of its slides, by their ids: those that can be shown
 }
 
 export interface State extends Played {
@@ -149,6 +155,12 @@ export class Game {
 
   get slide(): Slide | null {
     return this.state.slides[this.state.index] ?? null;
+  }
+
+  /** The picture or video of what is on now. */
+  private get file(): Shown | undefined {
+    const slide = this.slide;
+    return slide && slide.type !== "info" && slide.media ? this.state.files?.[slide.media.id] : undefined;
   }
 
   /** When the game goes on by itself, or null while it waits for the host. */
@@ -328,7 +340,8 @@ export class Game {
 
   private step(now: number): boolean {
     const s = this.state;
-    if (s.phase === "ready") this.open(now);
+    if (s.phase === "watch" && this.slide?.type === "question") this.ask(now);
+    else if (s.phase === "ready") this.open(now);
     else if (s.phase === "open") this.close(now);
     else if (s.phase === "reveal" && this.ranks && this.boards) this.go("board", now);
     else if (s.phase === "podium") return false;
@@ -361,6 +374,12 @@ export class Game {
     const recent = this.state.opensAt - AWAY_MS;
     for (const p of this.players.values()) if (p.robot === undefined && !this.answers.has(p.id) && (here.has(p.id) || p.left > recent)) return false;
     return true;
+  }
+
+  /** Everyone who had a video to watch has seen it, or could not: the game goes on, unless somebody holds it. A page with only a video waits for a host who leads each step, as any other page does. */
+  watched(now: number): boolean {
+    const { phase, held } = this.state;
+    return phase === "watch" && !held && (this.moves || this.slide?.type === "question") && this.step(now);
   }
 
   /** Stops early: whoever leads now wins. */
@@ -437,6 +456,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds && role !== "screen") view.sounds = true;
+    if (s.phase === "watch") view.stopped = s.held;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -497,6 +517,7 @@ export class Game {
     const { phase } = this.state;
     if (phase === "lobby") return "start";
     if (phase === "ready") return "options";
+    if (phase === "watch" && this.slide?.type === "question") return "skip";
     if (phase === "open") return "close";
     if (phase === "podium") return null;
     if (this.last) return "podium";
@@ -519,6 +540,8 @@ export class Game {
     const slide = this.slide;
     if (!slide || phase === "podium" || phase === "lobby") return null;
     if (slide.type === "info") return { type: "info", text: slide.text, body: slide.body };
+    const media = this.file;
+    if (slide.type === "video") return { type: "video", text: slide.text, media };
     const closed = phase === "reveal" || phase === "board";
     const host = role === "host";
     const right = correct(slide);
@@ -527,7 +550,8 @@ export class Game {
       points: slide.points, many: right.length > 1,
     };
     if (slide.explanation && role === "player") view.explains = true;
-    if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
+    if (media && (media.kind === "picture" || phase === "watch")) view.media = media;
+    if (host || (phase !== "ready" && phase !== "watch")) view.options = slide.options.map((o) => o.text);
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen
       view.correct = right;
       view.reference = slide.reference;
@@ -542,17 +566,31 @@ export class Game {
     return view;
   }
 
-  private show(index: number, now: number) {
+  private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
     if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
     const slide = this.state.slides[index];
     this.answers.clear();
     if (!slide) return this.go("podium", now);
     this.state.index = index;
-    this.state.closesAt = 0;
+    this.state.closesAt = this.state.opensAt = 0;
+    if (slide.type === "info") return this.go("info", now);
+    if (this.file?.kind === "video") return this.go("watch", now);
+    if (slide.type === "video") return this.show(index + 1, now); // nothing to show
+    this.ask(now);
+  }
+
+  /** The question alone, before its answers. */
+  private ask(now: number) {
+    const slide = this.slide;
+    if (slide?.type !== "question") return;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + (this.alone ? ALONE_READY_MS : READY_MS) : 0;
-    this.go(slide.type === "info" ? "info" : "ready", now);
+    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + this.readyMs : 0;
+    this.go("ready", now);
+  }
+
+  private get readyMs() {
+    return (this.alone ? ALONE_READY_MS : READY_MS) + (this.file?.kind === "picture" ? LOOK_MS : 0);
   }
 
   private open(now: number) {
@@ -581,7 +619,7 @@ export class Game {
     this.state.held = !on && !between;
     if (!held && this.state.held) this.state.heldAt = now;
     // A question already on the screen waits as well, and then has its whole moment again.
-    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
+    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + this.readyMs, since: now } : { opensAt: 0 });
     this.time(now);
     if (wasRead) this.state.movesAt = now;
   }
@@ -610,7 +648,9 @@ export class Game {
   }
 
   private time(now: number) {
-    this.state.movesAt = this.moves && this.stay ? now + this.stay : 0;
+    // A question's own video is followed by the question, also where the host leads each step.
+    const goes = this.moves || (this.state.phase === "watch" && this.slide?.type === "question" && !this.state.held);
+    this.state.movesAt = goes && this.stay ? now + this.stay : 0;
   }
 
   /** How long what is shown now stays, before a game that moves by itself goes on; 0 where it does not, or has a clock of its own. */
@@ -619,6 +659,7 @@ export class Game {
     const slide = this.slide;
     if (phase === "reveal") return (this.alone ? this.aloneFor : REVEAL_MS) + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation], this.langs) : 0);
     if (phase === "board") return BOARD_MS;
+    if (phase === "watch") return (this.file?.seconds ?? 0) * 1000 + WATCH_MORE_MS;
     if (phase === "info" && slide?.type === "info") return Math.min(AT_MOST_MS, READ_MS + readingMs([slide.text, slide.body], this.langs));
     if (phase === "ready" && !opensAt && slide) return Math.min(AT_MOST_MS, READ_MS + 1.4 * readingMs([slide.text], this.langs)); // the host reads it aloud, which takes longer
     return 0;

@@ -2,6 +2,7 @@
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
  * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); BEHIND_PROXY=1 where only the proxy can reach it;
+ * MEDIA_URL, MEDIA_SECRET: the program that keeps people's pictures and videos (src/files.ts), and the secret that both know. Without them nobody can add any, and the rest works as always;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";
@@ -9,13 +10,15 @@ import { LiveHost } from "./host/live";
 import { type Handler, files, limiter, serve } from "./host/serve";
 import { settings } from "./settings";
 import { LIMITS } from "./shared/limits";
+import { PIECE } from "./shared/media";
 import { closed } from "./worker/closed";
 import app from "./worker/index";
+import { Media } from "./worker/media";
 import { Online } from "./worker/online";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
 
-const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED } = process.env;
+const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED, MEDIA_URL = "", MEDIA_SECRET = "" } = process.env;
 if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
 
 const { HOST = "0.0.0.0" } = process.env;
@@ -36,6 +39,10 @@ const env: Env = {
   ROOMS: live.namespace("room", GameRoom, () => env),
   VAULT: live.namespace("vault", Vault, () => env),
   ONLINE: live.namespace("online", Online, () => env),
+  MEDIA: new Media(db, MEDIA_URL, MEDIA_SECRET),
+  // Files that one person begins to send in an hour, and all of a neighbourhood.
+  UPLOADS: limiter({ limit: 60, period: 3600 }),
+  UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }),
   // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
   REQUESTS: limiter({ limit: 6000, period: 60 }),
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
@@ -67,7 +74,8 @@ const site = serve({
   maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
   // The pages know these words. In all it is at most 240 MB of the pod's 1 GB, beside the games (src/host/live.ts).
   limits: {
-    body: LIMITS.bytes * 2,
+    body: (request) => (request.method === "PUT" && /^\/(-|api)\/media\//.test(new URL(request.url).pathname) ? PIECE : LIMITS.bytes * 2),
+    inTime: 55_000, // a piece of a file, from a slow phone
     refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
   },
   hosts,

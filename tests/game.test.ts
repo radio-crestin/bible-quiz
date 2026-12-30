@@ -3,7 +3,7 @@ import { quizProblems, playable } from "../src/shared/check";
 import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { leaderboardsAfter, pointsFor } from "../src/shared/score";
-import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
+import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS, WATCH_MORE_MS } from "../src/worker/game";
 import { NAME_MOST, SAID, THINGS, funnyName, nameOf } from "../src/shared/names";
 
 const t = (s: string) => ({ ro: s, en: s });
@@ -525,5 +525,83 @@ describe("the quiz format", () => {
     expect(quizSchema.safeParse({ title: "x", slides: [{ ...ask(), colour: "red" }] }).success).toBe(false);
     expect(quizSchema.safeParse({ title: "x", slides: [], source: { name: "x", url: "javascript:alert(1)" } }).success).toBe(false);
     expect(quizSchema.safeParse({ title: "x", slides: [ask({ options: [] })] }).success).toBe(false);
+  });
+});
+
+describe("pictures and videos", () => {
+  const id = (n: number) => String(n).repeat(32);
+  const film = { kind: "video" as const, large: "/l", small: "/s", poster: "/p", width: 1280, height: 720, seconds: 30, sound: true };
+  const files = { [id(1)]: { kind: "picture" as const, large: "/l", small: "/s", width: 10, height: 10 }, [id(2)]: film };
+  const withPicture = ask({ media: { id: id(1), kind: "picture" } }), withFilm = ask({ media: { id: id(2), kind: "video" } });
+  const page: Slide = { type: "video", text: t(""), media: { id: id(2), kind: "video" } };
+  const play = (slides: Slide[], { way = "friends" as const, auto = true }: { way?: "friends" | "hall" | "alone"; auto?: boolean } = {}) => {
+    const game = Game.create("123456", { title: t("Quiz"), slides, auto, files }, 0, way);
+    game.join("Ana", "Ana", "hash", new Set(), 0);
+    game.next("lobby", -1, 1000);
+    return game;
+  };
+
+  test("a video comes before its question, whose time begins only after it", () => {
+    for (const way of ["friends", "hall", "alone"] as const) for (const auto of way === "hall" ? [true, false] : [true]) {
+      const game = play([withFilm], { way, auto });
+      expect(game.state.phase).toBe("watch");
+      expect(game.view("player", 1000, all, "Ana").slide).toMatchObject({ text: t("Who built the ark?"), media: film });
+      expect(game.view("player", 1000, all, "Ana").slide!.options).toBeUndefined();
+      expect(game.answer("Ana", 0, [0], 2000)).toBe(false);
+      for (const now of [2000, 31_000, 1000 + 30_000 + WATCH_MORE_MS - 1]) expect(game.tick(now)).toBe(false); // nobody said that they saw it
+      expect(game.watched(33_000)).toBe(true);
+      expect([game.state.phase, game.view("screen", 33_000, all).slide!.media]).toEqual(["ready", undefined]);
+      game.tick(game.state.opensAt);
+      expect(game.state.phase).toBe("open");
+      expect(game.state.closesAt - game.state.opensAt).toBe(20_000);
+      expect(game.state.opensAt).toBeGreaterThan(33_000);
+    }
+  });
+
+  test("a video that nobody can play never stops the game", () => {
+    for (const slides of [[withFilm], [page, ask()]]) {
+      const game = play(slides);
+      expect(game.tick(1000 + 30_000 + WATCH_MORE_MS)).toBe(true);
+      expect(game.state.phase).toBe("ready");
+    }
+    const lost = play([page, withFilm]); // as if neither were there any more
+    lost.again(0, { title: t("Quiz"), slides: [page, withFilm, page], auto: true, files: {} });
+    lost.next("lobby", -1, 1000);
+    expect([lost.state.phase, lost.state.index, lost.view("player", 0, all, "Ana").slide!.media]).toEqual(["ready", 1, undefined]);
+    lost.close(1000);
+    expect(lost.next("reveal", 1, 2000)).toBe(true);
+    expect(lost.state.phase).not.toBe("watch");
+  });
+
+  test("a page with only a video goes on by itself, or waits for a host who leads each step or stopped it", () => {
+    const game = play([page, ask()]);
+    expect(game.view("player", 1000, all, "Ana").slide).toEqual({ type: "video", text: t(""), media: film });
+    expect(game.watched(31_000)).toBe(true);
+    expect([game.state.phase, game.state.index]).toEqual(["ready", 1]);
+    const led = play([page, ask()], { way: "hall", auto: false });
+    expect([led.watched(31_000), led.due]).toEqual([false, null]);
+    expect(led.next("watch", 0, 31_000)).toBe(true);
+    const held = play([withFilm], { way: "hall" });
+    held.setAuto(false, 5000);
+    expect([held.watched(31_000), held.due, held.view("screen", 0, all).stopped]).toEqual([false, null, true]);
+    held.setAuto(true, 60_000);
+    expect([held.view("screen", 0, all).stopped, held.due]).toEqual([false, 60_000 + 30_000 + WATCH_MORE_MS]);
+  });
+
+  test("a picture stays from the question to its answer, which leaves time to look at it", () => {
+    const game = play([withPicture]), seen = () => game.view("player", 0, all, "Ana").slide!.media;
+    expect([game.state.phase, seen()]).toEqual(["ready", files[id(1)]!]);
+    expect(game.state.opensAt).toBeGreaterThan(1000 + READY_MS);
+    game.tick(game.state.opensAt);
+    expect([game.state.phase, seen()]).toEqual(["open", files[id(1)]!]);
+    game.close(9000);
+    expect([game.state.phase, seen()]).toEqual(["reveal", files[id(1)]!]);
+  });
+
+  test("a page with a video needs one, and no title", () => {
+    const problems = (slides: unknown[]) => quizProblems(quizSchema.parse({ title: "Test", slides: [ask(), ...slides] })).map((p) => p.problem);
+    expect(problems([{ type: "video" }])).toEqual(["video"]);
+    expect(problems([page])).toEqual([]);
+    for (const wrong of [{ type: "video", media: { id: "../../etc", kind: "video" } }, { type: "video", media: { id: id(1), kind: "page" } }]) expect(() => problems([wrong])).toThrow();
   });
 });

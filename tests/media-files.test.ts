@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Desk } from "../src/files/desk";
 import { Unfit, fitted, make } from "../src/files/make";
-import { Folder, part } from "../src/files/store";
-import { readTicket, ticketFor } from "../src/files/ticket";
+import { Bucket } from "../src/files/store";
+import { KEYS, bucket } from "../scripts/bucket";
 import { PIECE, kindOf } from "../src/shared/media";
 
 /** What the program that keeps people's pictures and videos does with real files, made here by ffmpeg. */
@@ -96,8 +96,8 @@ describe("a video", () => {
 
   test("that takes too much memory or time is given up", async () => {
     const file = phoneFilm("heavy.mov", 4);
-    expect(make(file, out(), undefined, { minutes: 25, megabytes: 20, threads: 1 })).rejects.toThrow(Unfit);
-    expect(make(file, out(), undefined, { minutes: 0.002, megabytes: 900, threads: 1 })).rejects.toThrow(Unfit);
+    expect(make(file, out(), undefined, { minutes: 25, megabytes: 60, disk: 400, threads: 1 })).rejects.toThrow(Unfit);
+    expect(make(file, out(), undefined, { minutes: 0.002, megabytes: 900, disk: 400, threads: 1 })).rejects.toThrow(Unfit);
   }, 60_000);
 });
 
@@ -130,77 +130,96 @@ describe("what is not a picture or a video", () => {
 });
 
 describe("the desk", () => {
-  const ticket = (size: number, id = crypto.randomUUID().replaceAll("-", "")) => ({ id, size, until: Infinity });
-  const desk = async (work?: typeof make) => {
-    const folder = join(at, `desk-${++made}`), store = new Folder(join(folder, "made"));
+  let place: ReturnType<typeof bucket>, store: Bucket;
+  beforeAll(() => {
+    place = bucket(join(at, "bucket"));
+    store = new Bucket(new Bun.S3Client({ ...KEYS, bucket: "quiz", endpoint: place.url }));
+  });
+  afterAll(() => place.stop());
+  const newId = () => crypto.randomUUID().replaceAll("-", "");
+  const desk = async (work?: typeof make, folder = join(at, `desk-${++made}`)) => {
     const one = new Desk(folder, store, work);
     await one.start();
-    return { one, store, folder };
+    return { one, folder };
   };
   const until = async (done: () => Promise<boolean>) => {
     for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(20)) if (await done()) return;
     throw new Error("waited too long");
   };
+  const picture = async (name: string) => new Uint8Array(await Bun.file(await phonePicture(name)).arrayBuffer());
 
   test("puts pieces together, also when one came twice or the wrong one came, and makes the file ready", async () => {
-    const { one, store } = await desk(), bytes = new Uint8Array(await Bun.file(await phonePicture("pieces.jpg")).arrayBuffer()), t = ticket(bytes.length);
-    const third = Math.ceil(bytes.length / 3), cut = (n: number) => bytes.slice(n * third, (n + 1) * third);
-    expect(await one.stands(t.id)).toEqual({ state: "gone" });
-    expect(await one.take(t, 0, cut(0))).toEqual({ at: third });
-    expect(await one.take(t, 0, cut(0))).toEqual({ at: third });
-    expect(await one.take(t, 2 * third, cut(2))).toEqual({ at: third });
-    expect(await one.stands(t.id)).toEqual({ state: "coming" });
-    expect(await one.take(t, third, cut(1))).toEqual({ at: 2 * third });
-    expect(await one.take(t, 2 * third, cut(2))).toEqual({ at: bytes.length });
-    await until(async () => (await one.stands(t.id)).state === "ready");
-    expect(await one.stands(t.id)).toMatchObject({ facts: { kind: "picture", width: 800, height: 1600 } });
-    expect((await store.open(t.id, "small.webp", new Request("http://a/")))!.status).toBe(200);
-    for (const name of ["facts.json", "../x.webp", "none.webp"]) expect(await store.open(t.id, name, new Request("http://a/"))).toBeNull();
-    await one.drop(t.id);
-    expect([await one.stands(t.id), await store.all()]).toEqual([{ state: "gone" }, []]);
+    const { one } = await desk(), bytes = await picture("pieces.jpg"), id = newId(), size = bytes.length;
+    const third = Math.ceil(size / 3), cut = (n: number) => bytes.slice(n * third, (n + 1) * third);
+    expect(await one.stands(id)).toEqual({ state: "gone" });
+    expect(await one.take(id, size, 0, cut(0))).toEqual({ at: third });
+    expect(await one.take(id, size, 0, cut(0))).toEqual({ at: third });
+    expect(await one.take(id, size, 2 * third, cut(2))).toEqual({ at: third });
+    expect(await one.stands(id)).toEqual({ state: "coming" });
+    expect(await one.take(id, size, third, cut(1))).toEqual({ at: 2 * third });
+    expect(await one.take(id, size, 2 * third, cut(2))).toEqual({ at: size });
+    await until(async () => (await one.stands(id)).state === "ready");
+    expect(await one.stands(id)).toMatchObject({ facts: { kind: "picture", width: 800, height: 1600 } });
+
+    // Only the link that was made for it opens it.
+    const link = store.link(id, "small.webp");
+    expect((await fetch(link)).status).toBe(200);
+    expect((await fetch(link, { headers: { range: "bytes=0-3" } })).status).toBe(206);
+    for (const other of [link.split("?")[0]!, link.replace("small", "large"), link.replace(/Expires=\d+/, "Expires=999999")]) expect((await fetch(other)).status).toBe(403);
+
+    await one.drop(id);
+    expect([await one.stands(id), await place.all()]).toEqual([{ state: "gone" }, []]);
     await one.stop();
   });
 
   test("takes no more than was agreed, nothing that is no picture or video, and not two pieces at once", async () => {
-    const { one } = await desk(), jpg = new Uint8Array(await Bun.file(await phonePicture("much.jpg")).arrayBuffer());
-    expect(await one.take(ticket(100), 0, jpg)).toEqual({ wrong: "size" });
-    expect(await one.take(ticket(1e8), 0, new Uint8Array(PIECE + 1))).toEqual({ wrong: "size" });
-    expect(await one.take(ticket(500), 0, Buffer.from("just words, called a.jpg"))).toEqual({ wrong: "kind" });
-    const t = ticket(jpg.length * 2);
-    expect(await Promise.all([one.take(t, 0, jpg), one.take(t, 0, jpg)])).toContainEqual({ wrong: "busy" });
+    const { one } = await desk(), jpg = await picture("much.jpg"), id = newId();
+    expect(await one.take(newId(), 100, 0, jpg)).toEqual({ wrong: "size" });
+    expect(await one.take(newId(), 1e8, 0, new Uint8Array(PIECE + 1))).toEqual({ wrong: "size" });
+    expect(await one.take(newId(), 500, 0, Buffer.from("just words, called a.jpg"))).toEqual({ wrong: "kind" });
+    expect(await Promise.all([one.take(id, jpg.length * 2, 0, jpg), one.take(id, jpg.length * 2, 0, jpg)])).toContainEqual({ wrong: "busy" });
     await one.stop();
   });
 
+  test("keeps a file it can't put away until the bucket answers again", async () => {
+    const { one } = await desk(), bytes = await picture("later.jpg"), id = newId();
+    place.trouble.down = true;
+    await one.take(id, bytes.length, 0, bytes);
+    await Bun.sleep(1500);
+    expect(await one.stands(id)).toMatchObject({ state: "making" });
+    place.trouble.down = false;
+    await until(async () => (await one.stands(id)).state === "ready");
+    await one.drop(id);
+    await one.stop();
+  }, 30_000);
+
   test("goes on after a stop with what it had, and gives up on a file that stops it twice", async () => {
-    const bytes = new Uint8Array(await Bun.file(await phonePicture("stop.jpg")).arrayBuffer()), t = ticket(bytes.length);
+    const bytes = await picture("stop.jpg"), id = newId();
     let begun = 0;
-    const { one, folder, store } = await desk(() => (begun++, new Promise(() => {}))); // as if the whole program went away in it
-    await one.take(t, 0, bytes);
+    const never = () => (begun++, new Promise<never>(() => {})); // as if the whole program went away in it
+    const { one, folder } = await desk(never);
+    await one.take(id, bytes.length, 0, bytes);
     await until(async () => begun === 1);
-    const second = new Desk(folder, store, () => (begun++, new Promise(() => {})));
-    await second.start();
+    await desk(never, folder);
     await until(async () => begun === 2);
-    const third = new Desk(folder, store);
-    await third.start();
-    await until(async () => (await third.stands(t.id)).state !== "making");
-    expect(await third.stands(t.id)).toEqual({ state: "failed", why: "kind" });
+    const { one: third } = await desk(undefined, folder);
+    await until(async () => (await third.stands(id)).state !== "making");
+    expect(await third.stands(id)).toEqual({ state: "failed", why: "kind" });
+    await third.drop(id);
     await third.stop();
   });
 });
 
-test("a browser gets the part of a file that it asks for", async () => {
-  const file = new Blob(["0123456789"]), ask = (range?: string, method = "GET") => part(file, new Request("http://a/", { method, headers: range ? { range } : {} }), {});
-  for (const [range, status, text, told] of [["bytes=0-1", 206, "01", "bytes 0-1/10"], ["bytes=7-", 206, "789", "bytes 7-9/10"], ["bytes=-2", 206, "89", "bytes 8-9/10"], ["bytes=3-99", 206, "3456789", "bytes 3-9/10"], ["bytes=10-", 416, "", "bytes */10"], ["lines=1-2", 200, "0123456789", null]] as const) {
-    const answer = ask(range);
-    expect([answer.status, await answer.text(), answer.headers.get("content-range")]).toEqual([status, text, told]);
-  }
-  expect([(await ask(undefined, "HEAD").text()), ask(undefined, "HEAD").headers.get("content-length")]).toEqual(["", "10"]);
-});
-
-test("a ticket is good for its own file, size and time only", () => {
-  const ticket = { id: "a".repeat(32), size: 5, until: 1000 }, text = ticketFor("secret", ticket);
-  expect(readTicket("secret", text, 999)).toEqual(ticket);
-  expect(readTicket("secret", text, 1001)).toBeNull();
-  for (const other of [text.replace(".5.", ".6."), text.replace("a", "b"), text.replace(".1000.", ".9999."), text.slice(0, -1), "", "é"]) expect(readTicket("secret", other, 0)).toBeNull();
-  expect(readTicket("other", text, 0)).toBeNull();
+test("the cage lets a program reach no network, not even through another one, and takes its memory and time away", async () => {
+  const python = async (code: string, megabytes = 500, seconds = 20) => {
+    const child = Bun.spawn([process.execPath, "src/files/cage.ts", String(megabytes), String(seconds), "1", "/usr/bin/env", "python3", "-c", code], { env: { SECRET }, stdout: "pipe", stderr: "pipe" });
+    const said = (await new Response(child.stdout).text()) + (await new Response(child.stderr).text());
+    await child.exited;
+    return `${said}${child.signalCode ?? ""}`;
+  };
+  for (const kind of ["AF_INET", "AF_INET6", "AF_UNIX"]) expect(await python(`import socket; socket.socket(socket.${kind})`)).toContain("Operation not permitted");
+  expect(await python("import subprocess; print(subprocess.run(['python3', '-c', 'import socket; socket.socket()'], capture_output=True).stderr.decode())")).toContain("Operation not permitted");
+  expect(await python("import os; print('sees', dict(os.environ).get('SECRET'))")).toContain("sees None");
+  expect(await python("a = b'x' * 300_000_000", 100)).toContain("MemoryError");
+  expect(await python("while True: pass", 500, 1)).toContain("SIGKILL");
 });

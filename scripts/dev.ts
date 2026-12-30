@@ -1,7 +1,11 @@
 /** The whole site on this machine, with a PostgreSQL of its own: bun run dev [--once]. Pages and server are built again as they change. */
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { startPostgres } from "../src/host/testing";
+import { KEYS, bucket } from "./bucket";
 import { mailbox } from "./mailbox";
 
 const port = process.env.PORT ?? "8787";
@@ -17,8 +21,13 @@ const kept = Object.fromEntries((await Bun.file(secrets).text()).split("\n").fil
 const box = kept.TELNYX_API_KEY ? null : mailbox(Number(process.env.MAILBOX_PORT ?? Number(port) + 1));
 if (box) console.log(`Emails: ${box.url}`);
 
+// People's pictures and videos: the program that keeps them, and a stand-in for the bucket, never the real one. FILES_PORT, or the port after that of the emails; the bucket has the one after it.
+const files = Number(process.env.FILES_PORT ?? Number(port) + 2), folder = state === "none" ? await mkdtemp(join(tmpdir(), "media-")) : `${state}/media`;
+const place = bucket(`${folder}/bucket`, files + 1);
+const media = { MEDIA_SECRET: "a secret for this machine alone, no other", MEDIA_URL: `http://127.0.0.1:${files}` };
+
 const env = {
-  ...process.env, ...kept, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
+  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
   ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
@@ -28,12 +37,16 @@ const [built, prepared] = await Promise.all([run("bunx", "vite", "build").exited
 let code = built || prepared;
 if (!code) {
   const watch = once ? null : run("bunx", "vite", "build", "--watch");
+  const keeper = Bun.spawn(["bun", "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
   const site = run("bun", ...(once ? [] : ["--watch"]), "src/server.ts");
-  const stop = () => (watch?.kill(), site.kill());
+  const stop = () => (watch?.kill(), keeper.kill(), site.kill());
   process.on("SIGINT", stop).on("SIGTERM", stop);
   code = await site.exited;
   watch?.kill();
+  keeper.kill();
 }
+await place.stop();
+if (state === "none") await rm(folder, { recursive: true, force: true });
 await box?.stop(true);
 await postgres.stop();
 process.exit(code);

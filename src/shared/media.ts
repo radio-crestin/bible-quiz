@@ -14,8 +14,8 @@ export const PIECE = 2 * 1024 * 1024, FIRST_PIECE = 128 * 1024;
 /** The longest video, in seconds. */
 export const LONGEST_VIDEO = 3600;
 
-/** Why a file is not taken: it is no picture or video that can be read here, or it is too long. */
-export type Wrong = "kind" | "long";
+/** Why a file is not taken: it is no picture or video that can be read here, it is too long, or it was lost on its way. */
+export type Wrong = "kind" | "long" | "lost";
 
 /** A picture or a video as the pages show it: the addresses of its two sizes, and of a still picture of a video. */
 export interface Shown { kind: MediaKind; large: string; small: string; poster?: string; width: number; height: number; seconds?: number; sound?: boolean }

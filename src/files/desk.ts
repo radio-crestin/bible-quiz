@@ -1,21 +1,19 @@
 /**
  * Takes the pieces of the files that people send, makes each ready, one at a time, and says where each one stands.
- * All of it is on the disk, so a restart loses nothing: `in` has those that are still coming, `jobs` the whole ones, `work` the one that is being made, `made` the finished ones (store.ts).
+ * On its way a file is on the disk: `in` has those that are still coming, `jobs` the whole ones, `work` the one that is being made. The finished ones go to the bucket (store.ts).
  */
-import { appendFile, mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises";
+import { appendFile, mkdir, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { MEDIA_ID, PIECE, type MediaKind, type Wrong, kindOf } from "../shared/media";
 import { type Facts, Unfit, canMake, halt, make } from "./make";
-import type { Store } from "./store";
-import type { Ticket } from "./ticket";
+import { type Bucket, FACTS } from "./store";
 
 /** What the site is told of a file. `gone`: it is not here, or was never whole. */
 export type Stand = { state: "coming" | "gone" } | { state: "making"; kind: MediaKind; done: number; waits: boolean } | { state: "ready"; facts: Facts } | { state: "failed"; why: Wrong };
 
 const KEPT_MS = 24 * 3600_000; // one that never came whole
-const FREE = 1024 ** 3; // so much of the disk stays free
+const FREE = 1024 ** 3; // so much of the disk stays free, for what is made of the files
 const TRIES = 2; // one that stops the whole program twice is not tried again
-const FACTS = "facts.json";
 
 export class Desk {
   private readonly busy = new Set<string>();
@@ -24,7 +22,7 @@ export class Desk {
   private wake: () => void = () => {};
   private working: Promise<void> = Promise.resolve();
 
-  constructor(private readonly folder: string, private readonly store: Store, private readonly work = make) {}
+  constructor(private readonly folder: string, private readonly store: Pick<Bucket, "put" | "facts" | "drop">, private readonly work = make) {}
 
   private at = (part: "in" | "jobs" | "work" | "tries", name = "") => join(this.folder, part, name);
 
@@ -42,7 +40,7 @@ export class Desk {
   }
 
   /** The next piece of a file, from byte `at` of it. It says how much has come, from where the next one goes on: also after one that came twice, or half. */
-  async take({ id, size }: Ticket, at: number, piece: Uint8Array): Promise<{ at: number } | { wrong: "kind" | "size" | "busy" | "room" }> {
+  async take(id: string, size: number, at: number, piece: Uint8Array): Promise<{ at: number } | { wrong: "kind" | "size" | "busy" | "room" }> {
     if (this.busy.has(id)) return { wrong: "busy" };
     this.busy.add(id);
     try {
@@ -51,8 +49,8 @@ export class Desk {
       if (at !== here) return { at: here };
       if (!piece.length || piece.length > PIECE || here + piece.length > size) return { wrong: "size" };
       if (!here && !kindOf(piece)) return { wrong: "kind" };
-      const room = await this.store.room();
-      if (room !== null && room < FREE) return { wrong: "room" };
+      const { bavail, bsize } = await statfs(this.folder);
+      if (bavail * bsize < FREE) return { wrong: "room" };
       await appendFile(file, piece);
       if (here + piece.length < size) return { at: here + piece.length };
       await rename(file, this.at("jobs", `${id}.${kindOf(new Uint8Array(await Bun.file(file).slice(0, 64).arrayBuffer()))!.kind}`));
@@ -72,7 +70,7 @@ export class Desk {
     const job = await this.job(id);
     if (job) return { state: "making", kind: job.split(".")[1] as MediaKind, done: this.now?.id === id ? this.now.done : 0, waits: !canMake };
     if (await Bun.file(this.at("in", id)).exists()) return { state: "coming" };
-    const facts = await this.store.text(id, FACTS);
+    const facts = await this.store.facts(id);
     if (!facts) return { state: "gone" };
     const known = JSON.parse(facts) as Facts | { why: Wrong };
     return "why" in known ? { state: "failed", why: known.why } : { state: "ready", facts: known };
@@ -102,7 +100,7 @@ export class Desk {
         if (job) { await this.one(job); continue; }
       } catch (error) {
         if (this.stopped) break;
-        console.error("files:", error); // such as a full disk: the job is still there
+        console.error("files:", error); // such as a bucket that does not answer: the job is still there
         await Promise.race([woken, Bun.sleep(5000)]);
         continue;
       }

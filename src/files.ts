@@ -1,55 +1,62 @@
 /**
- * The pictures and videos of the quizzes: takes them, makes them ready and gives them out. A program of its own, apart from the site, so that no file can ever stop a game: bun src/files.ts
- * MEDIA_SECRET: the same as the site's. MEDIA_FOLDER: where it keeps them. PORT; HOST; HOSTS and BEHIND_PROXY as for the site (src/server.ts). It needs ffmpeg, and knows no account, no quiz and no database.
- * Browsers ask at /media/…; the site itself asks at /inside/…, which the way in from outside never leads to.
+ * The pictures and videos of the quizzes: takes them, makes them ready, and keeps them in a bucket. A program of its own, apart from the site, so that no file can ever stop a game: bun src/files.ts
+ * Only the site asks it, with MEDIA_SECRET, the same as the site's: it says who may send what. This program knows no account, no quiz and no database.
+ * S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY: the bucket, private. MEDIA_FOLDER: room for the files on their way, 3 GB or more. PORT; HOST; METRICS_PORT. It needs ffmpeg.
  */
-import { type Handler, limiter, serve } from "./host/serve";
 import { z } from "zod";
+import { type Handler, serve } from "./host/serve";
 import { Desk } from "./files/desk";
 import { canMake } from "./files/make";
-import { Folder } from "./files/store";
-import { readTicket, same } from "./files/ticket";
-import { MEDIA_ID, PIECE } from "./shared/media";
+import { Bucket, NAMES } from "./files/store";
+import { matches, secretHash } from "./worker/hashes";
+import { MEDIA_ID, MOST_BYTES, PIECE } from "./shared/media";
 
-const { MEDIA_SECRET = "", MEDIA_FOLDER = "", PORT = "8788", HOST = "0.0.0.0", HOSTS, BEHIND_PROXY, METRICS_PORT } = process.env;
-if (MEDIA_SECRET.length < 32 || !MEDIA_FOLDER) throw new Error("MEDIA_FOLDER and MEDIA_SECRET, of 32 letters or more, must be set");
+const { MEDIA_SECRET = "", MEDIA_FOLDER, S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, PORT = "8790", HOST = "0.0.0.0", METRICS_PORT } = process.env;
+if (MEDIA_SECRET.length < 32 || !MEDIA_FOLDER || !S3_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY) throw new Error("MEDIA_FOLDER, MEDIA_SECRET (32 letters or more) and the bucket must be set: src/files.ts");
 if (!canMake) console.error("There is no ffmpeg here: files are taken, and wait");
 
-const store = new Folder(`${MEDIA_FOLDER}/made`);
-const desk = new Desk(MEDIA_FOLDER, store);
+const bucket = new Bucket(new Bun.S3Client({ endpoint: S3_ENDPOINT, bucket: S3_BUCKET, region: S3_REGION, accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY }));
+const desk = new Desk(MEDIA_FOLDER, bucket);
 await desk.start();
 
-const asks = limiter({ limit: 6000, period: 60 }); // a whole hall may come from one address
+const known = secretHash(`Bearer ${MEDIA_SECRET}`);
 const no = (status: number, error: string) => Response.json({ error }, { status });
-const ids = z.object({ ids: z.array(z.string().regex(MEDIA_ID)).max(200) });
+const id = z.string().regex(MEDIA_ID), ids = z.object({ ids: z.array(id).max(200) });
+const piece = z.object({ id, size: z.coerce.number().int().min(1).max(MOST_BYTES), at: z.coerce.number().int().min(0) });
+const file = z.object({ id, name: z.enum(NAMES) });
 
-const handler: Handler<null> = async (request) => {
-  const { pathname, searchParams } = new URL(request.url);
-  if (pathname.startsWith("/inside/")) {
-    if (!same(request.headers.get("authorization") ?? "", `Bearer ${MEDIA_SECRET}`)) return no(404, "missing");
-    const asked = ids.safeParse(await request.json().catch(() => null));
-    if (!asked.success || request.method !== "POST") return no(422, "invalid");
-    if (pathname === "/inside/drop") return await Promise.all(asked.data.ids.map((id) => desk.drop(id))), new Response(null, { status: 204 });
-    if (pathname === "/inside/stands") return Response.json(Object.fromEntries(await Promise.all(asked.data.ids.map(async (id) => [id, await desk.stands(id)]))));
-    return no(404, "missing");
-  }
-  if (!(await asks.limit({ key: request.headers.get("cf-connecting-ip") ?? "local" })).success) return no(429, "slow");
-  if (pathname === "/media/send" && request.method === "PUT") {
-    const ticket = readTicket(MEDIA_SECRET, request.headers.get("x-ticket") ?? "", Date.now());
-    if (!ticket) return no(403, "ticket");
-    const took = await desk.take(ticket, Number(searchParams.get("at") ?? 0), new Uint8Array(await request.arrayBuffer()));
+const answer: Handler<null> = async (request) => {
+  const { pathname, searchParams } = new URL(request.url), said = Object.fromEntries(searchParams);
+  if (!matches(request.headers.get("authorization"), known)) return no(404, "missing");
+  if (request.method === "PUT" && pathname === "/piece") {
+    const { id, size, at } = piece.parse(said), took = await desk.take(id, size, at, new Uint8Array(await request.arrayBuffer()));
     return "at" in took ? Response.json(took) : no({ kind: 415, size: 422, busy: 409, room: 507 }[took.wrong], took.wrong);
   }
-  const [, id = "", name = ""] = /^\/media\/([0-9a-f]{32})\/([a-z]+\.\w+)$/.exec(pathname) ?? [];
-  if (!id || !/^(GET|HEAD)$/.test(request.method)) return no(404, "missing");
-  return (await store.open(id, name, request)) ?? no(404, "missing");
+  if (request.method !== "POST") return no(404, "missing");
+  if (pathname === "/link") {
+    const { id, name } = file.parse(said);
+    return Response.json({ url: bucket.link(id, name) });
+  }
+  const asked = ids.parse(await request.json());
+  if (pathname === "/stands") return Response.json(Object.fromEntries(await Promise.all(asked.ids.map(async (id) => [id, await desk.stands(id)]))));
+  if (pathname !== "/drop") return no(404, "missing");
+  for (const id of asked.ids) await desk.drop(id);
+  return new Response(null, { status: 204 });
+};
+
+const handler: Handler<null> = async (...asked) => {
+  try {
+    return await answer(...asked);
+  } catch (error) {
+    if (error instanceof z.ZodError) return no(422, "invalid");
+    throw error;
+  }
 };
 
 const site = serve({
-  handler, env: null, port: Number(PORT), hostname: HOST, behindProxy: BEHIND_PROXY === "1", metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
-  limits: { body: PIECE, inTime: 55_000, refuse: (status) => no(status, status === 413 ? "size" : "slow") },
-  // From inside it is asked by another name: that way is closed to everyone without the secret.
-  hosts: HOSTS?.split(",").map((h) => h.trim()).filter(Boolean),
+  handler, env: null, port: Number(PORT), hostname: HOST, metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
+  // All that asks is the site, so one asker may have everything.
+  limits: { body: PIECE, bodies: 180_000_000, inTime: 55_000, refuse: (status) => no(status, "slow") },
 });
 console.log(`The files are at http://127.0.0.1:${site.server.port}`);
 

@@ -1,11 +1,12 @@
 import type { Quiz, Slide } from "./quiz";
 import { filled } from "./text";
 
-export type Problem = "title" | "empty" | "text" | "options" | "correct";
+export type Problem = "title" | "empty" | "text" | "options" | "correct" | "video";
 
 /** What keeps one slide from being played. Options left empty are allowed: they are not shown. */
 export function slideProblems(slide: Slide): Problem[] {
   const found: Problem[] = [];
+  if (slide.type === "video") return slide.media ? [] : ["video"];
   if (!filled(slide.text)) found.push("text");
   if (slide.type === "question") {
     const shown = slide.options.filter((o) => filled(o.text));

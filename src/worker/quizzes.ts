@@ -6,14 +6,15 @@ import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
 import type { Viewer } from "./auth";
 import { matching } from "./find";
+import { Media } from "./media";
 import { line } from "./line";
 import { type OnShelf, inOrder } from "./plays";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -99,7 +100,7 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 const searching = line(4, 40);
 
 export class Quizzes {
-  constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
+  constructor(private readonly db: Database, private readonly viewer: Viewer | null, private readonly media = new Media(db, "", "")) {}
 
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
@@ -250,9 +251,14 @@ export class Quizzes {
     return full(await this.readable(id), this.viewer);
   }
 
+  /** As it would be saved, with nothing saved. */
+  async check(input: unknown): Promise<Quiz> {
+    return this.media.allowed(parseQuiz(input), need(this.viewer));
+  }
+
   async create(input: unknown): Promise<QuizFull> {
     const viewer = need(this.viewer);
-    const quiz = named(parseQuiz(input));
+    const quiz = await this.media.allowed(named(parseQuiz(input)), viewer);
     const now = Date.now();
     const id = crypto.randomUUID();
     // Counted in the same statement, so that many at once cannot pass the limit.
@@ -270,7 +276,8 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
+    const before = JSON.parse(row.data) as Quiz;
+    const quiz = await this.media.allowed(named(parseQuiz(input), before), this.viewer!, before);
     if (row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, written(quiz), count(quiz), Date.now());
     // Its results were won with other questions, answers or points: they can't be compared with the next ones, and say nothing of how hard it is now.

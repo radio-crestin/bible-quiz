@@ -1,9 +1,11 @@
+import type { Shown } from "./media";
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
 import type { QuizCard } from "../worker/quizzes";
 
-export type Phase = "lobby" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
+/** `watch`: a video, before the time to answer it begins, or on a page of its own. */
+export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
 /**
  * How a game is played. With others by its link, in one room or anywhere: whoever opened it plays too ("friends"), or just hosts it ("hall"), and may change that until the start. With whoever is online. Or by one person alone.
@@ -26,10 +28,11 @@ export interface Ranked { id: string; name: string; score: number; rank: number;
 
 /** The slide as a role may see it now: no field holds more than what is on show. */
 export interface SlideView {
-  type: "question" | "info";
+  type: "question" | "info" | "video";
   text: Text | null; // null: the question is read aloud
   id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
+  media?: Shown; // a picture, from the question to its answer; a video only while it is on
   options?: Text[]; // from the moment the question opens
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
   counts?: number[]; // once it closed, never on phones
@@ -64,7 +67,7 @@ export interface View {
   sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page stays silent
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
-  next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
+  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
@@ -72,6 +75,7 @@ export interface View {
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
+  stopped?: boolean; // while a video is on: whoever leads the game stopped it
   held?: boolean; // among friends and alone: somebody paused it, to read
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
@@ -113,6 +117,7 @@ export type ToServer =
   | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
+  | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing

@@ -1,6 +1,6 @@
 /**
  * Makes what the games show out of a file that somebody sent: two sizes of it, with nothing of what was written in it about who made it, where and when.
- * Every file is taken for a hostile one. ffmpeg gets no settings of ours, no network, only the one box the file came in, and so much time and memory; what it wrote is measured again.
+ * Every file is taken for a hostile one. ffmpeg runs in a cage (cage.ts) with no network, none of our settings, and so much time, memory and disk. It opens only the file itself, as the one box it came in, with the few codecs that phones and cameras use; what it wrote is measured again.
  */
 import { mkdir, readdir, stat } from "node:fs/promises";
 import { constants, setPriority } from "node:os";
@@ -20,8 +20,9 @@ const FILM = { large: { side: 1280, crf: 24, most: 1800 }, small: { side: 640, c
 const SOUND = { large: 128, small: 64 } as const;
 const HDR = /^(arib-std-b67|smpte2084)$/;
 
-export interface Limits { minutes: number; megabytes: number; threads: number }
-export const LIMITS: Limits = { minutes: 25, megabytes: 800, threads: 2 };
+/** `megabytes`: of memory. `disk`: of one file that it writes. */
+export interface Limits { minutes: number; megabytes: number; disk: number; threads: number }
+export const LIMITS: Limits = { minutes: 25, megabytes: 1100, disk: 400, threads: 2 };
 
 const programs = { ffmpeg: Bun.which("ffmpeg"), ffprobe: Bun.which("ffprobe") };
 export const canMake = Boolean(programs.ffmpeg && programs.ffprobe);
@@ -32,14 +33,11 @@ export const halt = () => running?.kill("SIGKILL");
 
 /** Runs one of ffmpeg's programs until it ends, or is over its time or memory. `heard`: what it says as it goes. */
 async function run(program: keyof typeof programs, args: string[], limits: Limits, heard?: (text: string) => void): Promise<string> {
-  const child = Bun.spawn([programs[program]!, ...args], { env: {}, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: limits.minutes * 60_000, killSignal: "SIGKILL" });
+  const { minutes, megabytes, disk, threads } = limits;
+  const cage = [process.execPath, `${import.meta.dir}/cage.ts`, megabytes, Math.ceil(minutes * 60 * (threads + 1)), disk].map(String);
+  const child = Bun.spawn([...cage, programs[program]!, ...args], { env: { BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: minutes * 60_000, killSignal: "SIGKILL" });
   running = child;
   try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch {} // it has ended already
-  let heavy = false;
-  const watch = setInterval(async () => {
-    const pages = Number((await Bun.file(`/proc/${child.pid}/statm`).text().catch(() => "")).split(" ")[1] ?? 0);
-    if (pages * 4096 > limits.megabytes * 1024 * 1024) (heavy = true), child.kill("SIGKILL");
-  }, 250);
   try {
     let said = "";
     const errors = new Response(child.stderr).text();
@@ -50,16 +48,16 @@ async function run(program: keyof typeof programs, args: string[], limits: Limit
       else if ((said += text).length > 1_000_000) child.kill("SIGKILL");
     }
     const code = await child.exited;
-    if (code !== 0) throw new Error(`${program}: ${heavy ? "too much memory" : child.signalCode ?? code}: ${(await errors).slice(0, 300)}`);
+    if (code !== 0) throw new Error(`${program}: ${child.signalCode ?? code}: ${(await errors).slice(0, 300)}`);
     return said;
   } finally {
-    clearInterval(watch);
     running = null;
   }
 }
 
 /** Only the file itself is opened, and only as the box it came in: a list inside it cannot lead to another file or to an address. */
-const only = (box: string) => ["-protocol_whitelist", "file", "-f", box];
+const only = (box: string) => ["-protocol_whitelist", "file", "-codec_whitelist", CODECS, "-f", box];
+const CODECS = "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,msmpeg4v3,h263,mpeg2video,mjpeg,prores,aac,mp3,mp3float,opus,libopus,vorbis,ac3,eac3,alac,flac,amrnb,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_f32le,pcm_mulaw,pcm_alaw,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,png";
 
 interface Stream { codec_type?: string; codec_name?: string; width?: number; height?: number; duration?: string; avg_frame_rate?: string; color_transfer?: string; sample_aspect_ratio?: string; side_data_list?: { rotation?: number }[]; disposition?: { attached_pic?: number } }
 
@@ -128,7 +126,7 @@ async function film(file: string, folder: string, box: string, done: (part: numb
     const { crf, most } = FILM[size], rate = Math.round(Math.min(most, Math.max(150, source * 1.2)));
     return ["-map", `[${size}]`, ...(sound ? ["-map", "0:a:0", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", `${SOUND[size]}k`] : []),
       "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-crf", String(crf), "-maxrate", `${rate}k`, "-bufsize", `${rate * 2}k`, "-g", "60", "-threads", String(limits.threads),
-      "-map_metadata", "-1", "-map_chapters", "-1", "-metadata:s", "handler_name=", "-movflags", "+faststart", "-fs", "400M", join(folder, `${size}.mp4`)];
+      "-map_metadata", "-1", "-map_chapters", "-1", "-metadata:s", "handler_name=", "-movflags", "+faststart", join(folder, `${size}.mp4`)];
   };
   let text = "";
   await run("ffmpeg", [
