@@ -1,7 +1,7 @@
 /**
- * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>]
+ * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>] [--cpus 2]
  * They come in, answer, and see the end; then all of them lose their connection at once, and the site starts again under them; then others only look through the list
- * and search. --more: with so many people, one after another, to see where it ends. Each answer, point and place is checked. --questions: in each game, 0 for whole quizzes.
+ * and search. --more: with so many people, one after another, to see where it ends. Each answer, point and place is checked. --questions: in each game, 0 for whole quizzes. --cpus: how many processors the site may use, to see what more would bring.
  * It takes some minutes, needs Docker, and writes a table and a JSON file. It never asks any other site: it starts its own copy (copy.ts). For a real site, a hall that behaves well: scripts/hall.ts.
  */
 import type { Way } from "../../src/shared/protocol";
@@ -138,6 +138,7 @@ const stages: Stage[] = [];
 let children: Child[] = [];
 const clean = async () => { for (const c of children) c.proc.kill("SIGKILL"); await Copy.remove(); };
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void clean().then(() => process.exit(1)));
+LIMITS.site.cpus = Number(said("cpus") ?? LIMITS.site.cpus);
 const copy = await Copy.start(said("image"), questions, said("profile"));
 /** What people look for: the subjects, and words of the questions, some of which are in nearly every quiz. */
 const words = (await copy.sql(`SELECT DISTINCT word FROM (SELECT about::json ->> 'ro' AS word FROM quiz WHERE public = 1 UNION ALL
