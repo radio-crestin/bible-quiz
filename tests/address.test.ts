@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { addressIn, isEnglish, languageOf, pageOf } from "../src/shared/address";
-import { SITE, came, Person } from "./support";
+import { Person, READY, SITE, came } from "./support";
 
 const PAGES = ["/", "/panel", "/panel/abc?check", "/123456", "/123456?team=x_1", "/host/123456", "/screen/123456", "/top/easy-start", "/privacy#ip", "/new-password#key", "/login?client_id=a&sig=b%2Fc", "/english", "/enoch/1"];
 
@@ -34,7 +34,7 @@ const read = async (path: string, headers: Record<string, string> = {}) => {
 };
 
 test("each page says what it is in the language of its address, and where the other one is", async () => {
-  for (const page of ["/", "/panel", "/123456", "/top/easy-start"]) {
+  for (const page of ["/", "/panel", "/123456", `/top/${READY}`]) {
     const both = { ro: SITE + page, en: `${SITE}/en${page}`, "x-default": SITE + page };
     const [ro, en] = [await read(page, { "accept-language": "en" }), await read(`/en${page}`, { "accept-language": "ro" })];
     expect([ro.status, ro.others, en.status, en.others]).toEqual([200, both, 200, both]);
