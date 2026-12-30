@@ -47,7 +47,7 @@ export const source = store<string | null>(null);
 export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});
 
 /** Who is signed in: undefined until the server says. */
-export type Me = Viewer & { reports: number }; // reports: the questions reported to them
+export type Me = Viewer & { reports: number; waiting?: number }; // reports: the questions reported to them; waiting: for the site's owner alone, the quizzes that wait for their yes
 export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 /** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
@@ -82,6 +82,7 @@ export const quizzes = {
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
+  share: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/share`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
 };
 

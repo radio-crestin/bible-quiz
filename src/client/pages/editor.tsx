@@ -10,6 +10,7 @@ import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { Ways } from "../online";
+import { Share, Stands, justSaved } from "../share";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
@@ -29,6 +30,8 @@ export function Editor({ id }: { id: string }) {
   const who = useStore(me);
   const [loaded, setLoaded] = useState<QuizFull | null>(null);
   const [failed, setFailed] = useState("");
+  const visit = useRef<Visit>({ touched: false, ready: false, over: false }).current;
+  useEffect(() => () => void (visit.over = true), []);
   const load = () => (setFailed(""), quizzes.get(id).then(setLoaded, (e) => setFailed(wordsOf(e))));
   useEffect(() => void (who && load()), [id, who?.id]);
   if (who === null) return <Login stay />;
@@ -41,17 +44,21 @@ export function Editor({ id }: { id: string }) {
         <a class="btn quiet" href="/panel">{t.panel}</a>
       </Notice>
     );
-  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} reload={load} replaced={setLoaded} />;
+  return <Desk key={`${loaded.id}-${loaded.version}`} first={loaded} visit={visit} reload={load} replaced={(now) => ((visit.touched = true), setLoaded(now))} />;
 }
+
+/** While the editor is open: whether something was changed, and whether the quiz is finished. `over`: the person has left, and not only for the quiz as it is now. */
+interface Visit { touched: boolean; ready: boolean; over: boolean }
 
 /** What another try may put right by itself. */
 const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "slow"].includes(e.fault);
 
 /** Everything typed is kept by itself, a moment later. */
-function useSaved(first: QuizFull) {
+function useSaved(first: QuizFull, visit: Visit) {
   const [quiz, setQuiz] = useState(first.quiz);
   useLayoutEffect(() => icons.set(quiz.icons ?? false), [quiz.icons]);
   const [state, setState] = useState<State>("saved");
+  const [shared, setShared] = useState(first.shared!);
   const [why, setWhy] = useState("");
   const now = useRef({ quiz, version: first.version, kept: quiz, busy: null as Promise<void> | null }).current;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -67,8 +74,9 @@ function useSaved(first: QuizFull) {
     if (sent === now.kept) return;
     if (!again) setState("saving");
     now.busy = quizzes.save(first.id, now.version, sent).then(
-      ({ version }) => {
+      ({ version, shared }) => {
         Object.assign(now, { version, kept: sent });
+        setShared(shared!);
         setState(now.quiz === sent ? "saved" : "dirty");
       },
       (e) => {
@@ -85,6 +93,7 @@ function useSaved(first: QuizFull) {
     }
   };
   const change = (next: Quiz) => {
+    visit.touched = true;
     now.quiz = next;
     setQuiz(next);
     setState("dirty");
@@ -95,7 +104,7 @@ function useSaved(first: QuizFull) {
   const publish = async (on: boolean) => {
     await save();
     let is = !on;
-    now.busy = quizzes.publish(first.id, on).then((q) => void ([now.version, is] = [q.version, q.public]));
+    now.busy = quizzes.publish(first.id, on).then((q) => void (([now.version, is] = [q.version, q.public]), setShared(q.shared!)));
     try {
       await now.busy;
     } finally {
@@ -105,18 +114,21 @@ function useSaved(first: QuizFull) {
   };
   useEffect(() => {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
-    const kept = () => removeEventListener("beforeunload", stay);
+    const kept = () => {
+      removeEventListener("beforeunload", stay);
+      if (visit.over && visit.ready && (visit.touched || first.version === 1)) justSaved.set(first.id);
+    };
     // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
     const keep = () => save().then(kept, (e) => (passing(e) ? void setTimeout(keep, 3000) : kept()));
     addEventListener("beforeunload", stay);
     return () => void keep();
   }, []);
-  return { quiz, change, save, publish, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
+  return { quiz, change, save, publish, shared, setShared, state, why, clean: () => now.quiz === now.kept, version: () => now.version };
 }
 
-function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void; replaced: (now: QuizFull) => void }) {
+function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visit; reload: () => void; replaced: (now: QuizFull) => void }) {
   const who = useStore(me)!;
-  const { quiz, change, save, publish, state, why, clean, version } = useSaved(first);
+  const { quiz, change, save, publish, shared, setShared, state, why, clean, version } = useSaved(first, visit);
   const nameless = !filled(first.quiz.title);
   const [at, setAt] = useState<number | null>(first.quiz.slides.length && !nameless ? 0 : null); // null: about the quiz
   const [open, setOpen] = useState(nameless); // on a phone: one slide, instead of the list
@@ -124,7 +136,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   const small = useStore(phone);
   const finger = useStore(byFinger);
   const [lg, setLg] = useState<Lang>(lang.value);
-  const [isPublic, setPublic] = useState(first.public);
+  const isPublic = shared.standing === "public";
+  const [sharing, setSharing] = useState(false);
   const [files, setFiles] = useState<{ windows: FileWindows; bring: boolean } | null>(null);
   const [showProblems, setShowProblems] = useState(false);
   const [failed, setFailed] = useState("");
@@ -134,6 +147,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   const main = useRef<HTMLElement>(null);
   const strip = useRef<HTMLOListElement>(null);
   const problems = quizProblems(quiz);
+  visit.ready = !problems.length;
   const slide = at === null ? null : quiz.slides[at];
 
   useEffect(() => {
@@ -235,6 +249,15 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
     await save();
     setStarting(true);
   });
+  const done = () => act(async () => {
+    await save();
+    go("/panel");
+  });
+  const share = () => act(async () => {
+    if (problems.length && shared.standing !== "waiting" && shared.standing !== "public") return setShowProblems(true);
+    await save();
+    setSharing(true);
+  });
   const full = quiz.slides.length >= LIMITS.slides;
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
 
@@ -254,6 +277,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
         {!small && fileButtons}
         {small && open ? tabs : <LanguageButton />}
+        {!(small && open) && <button type="button" class="btn small quiet" onClick={done}>{t.done}</button>}
         <button type="button" class="btn editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
       </header>
 
@@ -261,6 +285,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         {state === "changed" && <p class="banner"><span><b>{t.changedTitle}.</b> {t.changedBody}</span><button type="button" class="btn small" onClick={reload}>{t.load}</button></p>}
         {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
         {failed && <p class="error" role="alert">{failed}</p>}
+        {isPublic && !who.owner && <p class="heeds"><Icon name="globe" />{t.publicChange}</p>}
       </div>
 
       <nav ref={nav} class="strip" aria-label={t.slides}>
@@ -301,11 +326,13 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         </div>}
         {!slide ? (
           <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
-            {who.owner && (
+            {who.owner ? (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
                 if (on && problems.length) return setShowProblems(true);
-                setPublic(await publish(on));
+                await publish(on);
               })} />
+            ) : (
+              <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={share}><Icon name="globe" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
             )}
           </About>
         ) : slide.type === "info"
@@ -333,6 +360,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(false)}><h2>{pick(quiz.title, lang.value) || t.untitled}</h2><Ways quiz={first} onProblems={() => (setStarting(false), setShowProblems(true))} /></Dialog>}
+      {sharing && <Share quiz={{ id: first.id, title: quiz.title, shared }} onClose={() => setSharing(false)} onChange={(q) => setShared(q.shared!)} onProblems={() => (setSharing(false), setShowProblems(true))} />}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
           <h2>{t.fixFirst}</h2>

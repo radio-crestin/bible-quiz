@@ -68,8 +68,9 @@ const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
   { to: "/panel", icon: "pencil", name: "tabMake", of: /^\/panel/ },
+  { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
-] as const satisfies { to: string; icon: IconName; name: string; of: RegExp }[];
+] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
 /** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
 export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
@@ -82,7 +83,10 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          {PLACES.map(({ to, icon, name, of }) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{to === "/panel" && Boolean(who?.reports) && <b class="count" title={`${t.reports}: ${who!.reports}`}>{who!.reports}</b>}</span>{t[name]}</a>)}
+          {PLACES.filter((p) => !("owner" in p) || who?.owner).map(({ to, icon, name, of }) => {
+            const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
+            return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
+          })}
         </nav>
       )}
       <LanguageButton />
@@ -218,6 +222,9 @@ export function LeaderboardEvery({ every, questions, onChange }: { every?: numbe
 export function Notice({ title, corner, children }: { title: string; /** What stands beside the language. */ corner?: ComponentChildren; children?: ComponentChildren }) {
   return <><header class="top"><Back />{corner}<LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
+
+/** For an address where there is nothing, or nothing for this person: the two look the same. */
+export const Nowhere = () => <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;
 

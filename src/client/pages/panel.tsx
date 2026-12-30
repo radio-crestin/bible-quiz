@@ -5,6 +5,8 @@ import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
+import { Share, Stands, justSaved } from "../share";
+import { useStore } from "../store";
 import { go } from "../route";
 import { Ask, Dialog, Icon, Loading, Page } from "../ui";
 import { onToolChange } from "../webmcp";
@@ -22,7 +24,18 @@ export function Panel() {
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
   const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
-  const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
+  const [sharing, setSharing] = useState<QuizCard | null>(null);
+  const load = () => quizzes.mine().then((all) => (setList(all), all), (e) => (setFailed(wordsOf(e)), []));
+  const saved = useStore(justSaved);
+  useEffect(() => {
+    if (!who?.name || !saved) return;
+    // Just made or changed, and never asked about: whether everyone may have it.
+    void load().then((all) => {
+      const quiz = all.find((q) => q.id === saved);
+      justSaved.set(null);
+      if (quiz?.shared?.standing === "private" && !quiz.shared.asked) setSharing(quiz);
+    });
+  }, [saved, who?.id, who?.name]);
   useEffect(() => {
     if (!who) return;
     void load();
@@ -65,10 +78,11 @@ export function Panel() {
           <ul class="quiz-list">
             {list.map((q) => (
               <li key={q.id} class="card">
-                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.public ? t.public : t.private}</small></span></a>
+                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.shared && <Stands shared={q.shared} />}</small></span></a>
                 <div class="row">
                   <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
+                  <button type="button" class="round" title={t.shareQuiz} aria-label={`${t.shareQuiz}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="globe" /></button>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
@@ -84,6 +98,7 @@ export function Panel() {
         </details>
       </Page>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
+      {sharing?.shared && <Share quiz={{ ...sharing, shared: sharing.shared }} onClose={() => setSharing(null)} onChange={() => void load()} onProblems={() => go(`/panel/${sharing.id}?check`)} />}
       {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </>
