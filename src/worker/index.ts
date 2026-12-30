@@ -13,7 +13,6 @@ import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
-import { twoNames } from "./names";
 import { newRoom } from "./online";
 import { fileAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
@@ -117,7 +116,6 @@ app.post("/api/forgot/link", async (c) => {
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
   return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
-app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 /** `of` says whose account the page shows: another one may have signed in since it was drawn. */
 const whoseThis = (c: Context<App>, who: Viewer) => {
   if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed");
@@ -127,6 +125,13 @@ app.post("/api/me/name", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
   const { name } = z.object({ name: z.string() }).parse(await body(c));
   return c.json({ name: await rename(c.env.DB, who, name) });
+});
+/** Their answer about the online leaderboards, for all their browsers. */
+app.post("/api/me/top", async (c) => {
+  const who = whoseThis(c, need(await meOf(c)));
+  const { onTop } = z.object({ onTop: z.boolean() }).parse(await body(c));
+  await setOnTop(c.env.DB, who, onTop);
+  return c.body(null, 204);
 });
 app.get("/api/me/data", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));

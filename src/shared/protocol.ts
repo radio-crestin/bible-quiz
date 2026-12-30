@@ -109,8 +109,7 @@ export interface Report { question: Question; quizzes: { id: string; title: Text
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
-  | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
+  | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more

@@ -146,15 +146,15 @@ export class Game {
   }
 
   hasName(name: string): boolean {
-    for (const p of this.players.values()) if (p.name === name) return true;
+    for (const p of this.players.values()) if (sameName(p.name, name)) return true;
     return false;
   }
 
-  /** `name` is one the site made (names.ts). `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
+  /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
   join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, key?: string): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
-    if (this.hasName(name)) return "taken";
+    if (likeRobot(name) || this.hasName(name)) return "taken";
     if (this.players.size >= MAX_IN[this.state.way]) {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
