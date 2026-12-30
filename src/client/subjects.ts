@@ -2,7 +2,7 @@
 const SAME: Record<string, string> = {
   "books-daniel": "people-daniel", "books-esther": "people-esther", "books-ezekiel": "people-ezekiel", "books-ezra": "people-ezra", "books-hosea": "people-hosea", "books-isaiah": "people-isaiah",
   "books-jeremiah": "people-jeremiah", "books-job": "people-job", "books-joshua": "people-joshua", "books-nehemiah": "people-nehemiah", "books-titus": "people-titus",
-  "events-absalom-revolt": "people-absalom", "events-flood": "people-noah", "events-walls-rebuilt": "people-nehemiah",
+  "events-absalom-revolt": "people-absalom", "events-flood": "people-noah", "events-walls-rebuilt": "people-nehemiah", "people-queen-of-sheba": "people-solomon",
 };
 /** The name of a quiz's picture, from its id: rc-people-moses-3 is about people-moses. A quiz that somebody made has none by that name. */
 export const subjectOf = (quizId: string) => { const its = quizId.replace(/^rc-/, "").replace(/-\d+$/, ""); return SAME[its] ?? its; };
