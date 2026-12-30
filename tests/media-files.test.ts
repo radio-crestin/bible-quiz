@@ -238,9 +238,15 @@ describe("the desk", () => {
     await until(async () => (await place.all()).length > 0);
     await one.drop(id);
     place.trouble.wait = 0;
-    await until(async () => !(await place.all()).length);
-    await Bun.sleep(400);
+    await Bun.sleep(700);
     expect([await one.stands(id), await place.all()]).toEqual([{ state: "gone" }, []]);
+    // Taken out in the same moment as its last piece comes, just before it or just after.
+    for (const first of ["piece", "drop"]) {
+      const late = newId(), take = () => one.take(late, bytes.length, 0, bytes);
+      await Promise.all(first === "piece" ? [take(), one.drop(late)] : [one.drop(late), take()]);
+      await Bun.sleep(300);
+      expect([first, await one.stands(late), await place.all()]).toEqual([first, { state: "gone" }, []]);
+    }
     await one.stop();
   });
 

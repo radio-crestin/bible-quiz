@@ -17,6 +17,7 @@ const TRIES = 2; // one that stops the whole program twice is not tried again
 
 export class Desk {
   private readonly busy = new Set<string>();
+  private readonly out = new Map<string, number>(); // those taken out, and when: a piece still on its way does not bring them back
   private readonly now = new Map<string, number>(); // how far each one is that is being made
   private stopped = false;
   private readonly woken = new Set<() => void>();
@@ -47,6 +48,7 @@ export class Desk {
 
   /** The next piece of a file, from byte `at` of it. `by`: whose it is, as a word that says nothing of them. It says how much has come, from where the next one goes on: also after one that came twice, or half. */
   async take(id: string, size: number, at: number, piece: Uint8Array, by = "nobody"): Promise<{ at: number } | { wrong: "kind" | "size" | "busy" | "room" }> {
+    if (this.out.has(id)) return { wrong: "kind" };
     if (this.busy.has(id)) return { wrong: "busy" };
     this.busy.add(id);
     try {
@@ -84,6 +86,8 @@ export class Desk {
 
   async drop(id: string) {
     if (!MEDIA_ID.test(id)) return;
+    this.out.set(id, Date.now());
+    while (this.busy.has(id)) await Bun.sleep(10); // its last piece is just being written
     const job = await this.job(id);
     for (const file of [this.at("in", id), ...(job ? [this.at("jobs", job)] : [])]) await rm(file, { force: true });
     await this.store.drop(id);
@@ -97,7 +101,7 @@ export class Desk {
     return all.sort((a, b) => this.turn(a.name) - this.turn(b.name) || a.at - b.at)[0]?.name;
   }
 
-  private turn = (job: string) => this.served.get(job.split(".")[1]!) ?? 0;
+  private turn = (job: string) => this.served.get(job.slice(job.indexOf(".") + 1)) ?? 0;
 
   private async loop(kind: MediaKind) {
     let swept = 0;
@@ -118,9 +122,9 @@ export class Desk {
   }
 
   private async one(job: string) {
-    const [id = "", by = ""] = job.split("."), file = this.at("jobs", job), folder = this.at("work", id), tries = this.at("tries", id);
+    const [id = ""] = job.split("."), file = this.at("jobs", job), folder = this.at("work", id), tries = this.at("tries", id);
     this.now.set(id, 0);
-    this.served.set(by, Date.now());
+    this.served.set(job.slice(job.indexOf(".") + 1), Date.now());
     try {
       const before = Number(await Bun.file(tries).text().catch(() => 0));
       await Bun.write(tries, String(before + 1));
@@ -142,6 +146,8 @@ export class Desk {
   }
 
   private async sweep() {
+    for (const [id, at] of this.out) if (Date.now() - at > KEPT_MS) this.out.delete(id);
+    for (const [who, at] of this.served) if (Date.now() - at > KEPT_MS) this.served.delete(who);
     for (const name of await readdir(this.at("in"))) if (Date.now() - (await stat(this.at("in", name))).mtimeMs > KEPT_MS) await rm(this.at("in", name), { force: true });
   }
 }
