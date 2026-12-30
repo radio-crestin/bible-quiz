@@ -10,7 +10,7 @@ const waiting = new WeakMap<Database, Waiting>();
 let last: Promise<unknown> = Promise.resolve();
 
 /** Games that begin or end while others are being written go together, after them: when a thousand people start to play, that is some writes and not hundreds. */
-export function countPlay(db: Database, quizId: string, { games, score }: Counted): Promise<void> {
+export async function countPlay(db: Database, quizId: string, { games, score }: Counted): Promise<void> {
   let next = waiting.get(db);
   if (!next) {
     const quizzes: Waiting["quizzes"] = new Map();

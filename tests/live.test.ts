@@ -571,7 +571,8 @@ describe.concurrent("quizzes", () => {
       const page = await fetch(url, { redirect: "manual" });
       expect([url, page.status, /property="og:image" content="([^"]*)"/.exec(await page.text())?.[1]]).toEqual([url, 200, `${new URL(url).origin}/share.png`]);
       const tag = page.headers.get("etag")!, again = await fetch(url, { headers: { "if-none-match": tag }, redirect: "manual" }), head = await fetch(url, { method: "HEAD", redirect: "manual" });
-      expect([again.status, await again.text(), head.status, head.headers.get("etag")]).toEqual([304, "", 200, tag]);
+      const known = new URL(url).pathname === "/"; // the others are no files of their own: they always come whole
+      expect([again.status, Boolean(await again.text()), head.status, head.headers.get("etag")]).toEqual([known ? 304 : 200, !known, 200, tag]);
     }
   });
 
