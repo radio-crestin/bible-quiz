@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Ranked, View } from "../shared/protocol";
+import { type Ranked, type View, isSolo } from "../shared/protocol";
 import { type Live, useHeld } from "./live";
 import { Row } from "./online";
 import { TeamList, placeOf } from "./teams";
@@ -30,7 +30,7 @@ export function MyPlace({ view, game }: { view: View; game: Pick<Live, "say" | "
   const held = useHeld(view), last = useRef<View | null>(null);
   if (!held) last.current = view;
   const now = last.current, me = now?.me; // none: the page was opened in that very breath
-  if (view.solo) return null; // the others left, or did not agree to be shown: there is nobody to compare with
+  if (isSolo(view)) return null; // the others left, or did not agree to be shown: there is nobody to compare with
   const own = now?.teams?.find((team) => team.n === me?.team);
   const rank = own ? placeOf(now!, own) : me && (me.score > 0 || me.rank > 1) ? me.rank : "–";
   const said = typeof rank === "number" ? place(rank) : t.noPlaceYet;

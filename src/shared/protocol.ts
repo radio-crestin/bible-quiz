@@ -67,7 +67,7 @@ export interface View {
   now: number;
   players: number;
   answered: number;
-  solo?: boolean; // nobody to compare with, as the others went away or never came: then no place is told anywhere
+  solo?: boolean; // to a host or a big screen: there is only one to be seen. A player has their own, in `me`
   slide: SlideView | null;
   sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page is heard then unless a big screen is open
   icons?: boolean; // each option carries its icon
@@ -94,6 +94,7 @@ export interface View {
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     invited?: boolean; // there too: sent somebody the link, who has a while to come
+    solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
     asks?: number; // the team they ask to be let into
@@ -101,6 +102,9 @@ export interface View {
     own?: OwnTeam; // before the start, in a team that players made
   };
 }
+
+/** Whether this page tells of no place. */
+export const isSolo = ({ me, solo }: View) => Boolean(me ? me.solo : solo);
 
 /** A question a player may report: it is, or was, on their screen. */
 export interface Reportable {

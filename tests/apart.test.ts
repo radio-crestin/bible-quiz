@@ -649,7 +649,7 @@ describe("the place among the others", () => {
   });
 
   test("whoever has nobody to compare with is told so, and is no first of one: alone, the only one who came, or the only one left", () => {
-    const solo = (game: Game, id?: string, now = game.state.since) => game.view(id ? "player" : "screen", now, new Set(), id).solo;
+    const solo = (game: Game, id?: string, now = game.state.since) => { const view = game.view(id ? "player" : "screen", now, new Set(), id); expect(Boolean(id) && view.solo).toBeFalsy(); return id ? view.me!.solo : view.solo; }; // a player's own is in `me`: the rest of a view is the same for every phone
     const alone = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
     join(alone, ["ana"]);
     expect(solo(alone, "ana")).toBe(true);
@@ -672,7 +672,7 @@ describe("the place among the others", () => {
     const game = make("friends");
     join(game, ["ana", "dan"]);
     game.next("lobby", -1, 1000);
-    const solo = (now: number) => game.view("player", now, new Set(["ana"]), "ana").solo;
+    const solo = (now: number) => game.view("player", now, new Set(["ana"]), "ana").me!.solo;
     game.players.get("dan")!.gone = 2000;
     expect([solo(2000), solo(2001)]).toEqual([true, true]); // from that very moment
     game.players.get("dan")!.gone = undefined;
@@ -688,23 +688,23 @@ describe("the place among the others", () => {
     game.next("lobby", -1, 1000);
     game.finish(5000);
     game.players.get("dan")!.left = 6000;
-    expect(game.view("player", 500_000, new Set(["ana"]), "ana").solo).toBeUndefined();
+    expect(game.view("player", 500_000, new Set(["ana"]), "ana").me!.solo).toBeUndefined();
   });
 
   test("one who did not agree to be shown is nobody to compare with; robots are; and a team needs another team", () => {
     const game = make("online");
     join(game, ["ana", "DAN"]);
-    expect([game.view("player", 0, new Set(), "ana").solo, game.view("player", 0, new Set(), "DAN").solo]).toEqual([true, undefined]);
+    expect([game.view("player", 0, new Set(), "ana").me!.solo, game.view("player", 0, new Set(), "DAN").me!.solo]).toEqual([true, undefined]);
     for (const p of game.players.values()) p.hidden = false;
     game.players.get("DAN")!.robot = 0.5;
     game.players.get("DAN")!.left = 1;
-    expect(game.view("player", 5_000, new Set(), "ana").solo).toBeUndefined();
+    expect(game.view("player", 5_000, new Set(), "ana").me!.solo).toBeUndefined();
     const teams = make("friends");
     join(teams, ["ana", "dan", "eva"]);
     teams.setTeams(2);
-    expect(teams.view("player", 0, new Set(), "ana").solo).toBeUndefined();
+    expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBeUndefined();
     for (const p of teams.players.values()) p.team = 1;
-    expect(teams.view("player", 0, new Set(), "ana").solo).toBe(true);
+    expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBe(true);
     expect(teams.places("ana", 0)).toBeNull(); // each phone has the teams already
   });
 });

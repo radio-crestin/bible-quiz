@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../shared/limits";
-import { type Some, type View, isRobot } from "../shared/protocol";
+import { type Some, type View, isRobot, isSolo } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
 import { type Shell, sky } from "./fireworks";
@@ -73,7 +73,7 @@ function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me
     <Dialog onClose={onClose} label={t.whoChose}>
       <div class="who-chose">
         <h2>{t.whoChose}</h2>
-        {left > 0 && <p class="fine">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : view.solo ? t.resultIn : t.podiumIn} {Math.ceil(left / 1000)}</p>}
+        {left > 0 && <p class="fine">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} {Math.ceil(left / 1000)}</p>}
         {!told ? <Loading /> : told.options.map((some, n) => {
           const right = slide.correct?.includes(n);
           return (
@@ -235,7 +235,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (!seen && slide.points !== 0 && !view.solo && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
           {why}
         </>) : (
@@ -243,7 +243,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : view.solo ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
           <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
         </TimeBar>}
         {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}

@@ -375,6 +375,7 @@ export class GameRoom extends LiveObject<Env> {
     const player = typeof m.id === "string" ? this.game!.players.get(m.id) : undefined;
     const known = player && matches(m.token, player.secret);
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
+    const back = known && player.gone !== undefined;
     if (known) {
       player.left = 0;
       player.gone = undefined;
@@ -384,7 +385,8 @@ export class GameRoom extends LiveObject<Env> {
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
     if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
-    this.show(ws, now);
+    if (back) this.showAll(now); // whoever was left alone has company again
+    else this.show(ws, now);
     if (known) this.save();
     if (known || way === "online") this.crowd(now);
   }

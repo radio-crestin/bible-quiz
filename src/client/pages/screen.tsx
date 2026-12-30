@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { Ranked, Tune, View } from "../../shared/protocol";
+import { type Ranked, type Tune, type View, isSolo } from "../../shared/protocol";
 import { Logo, OptionIcon, TILES } from "../art";
 import { cues } from "../cues";
 import { type Shell, sky } from "../fireworks";
@@ -104,7 +104,7 @@ export function BigScreen({ code }: { code: string }) {
           : <Question view={view} />}
       </div>
       <div class="big-controls">
-        {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next, view.solo)}<Icon name="next" /></button>}
+        {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next, isSolo(view))}<Icon name="next" /></button>}
         <SoundButton /><LanguageButton />
         <button type="button" class="round" aria-label={isFull ? t.leaveFull : t.fullScreenKey} title={isFull ? t.leaveFull : t.fullScreenKey} onClick={toggleFull}><Icon name={isFull ? "small" : "full"} /></button>
         <button type="button" class="round" aria-label={t.leaveScreen} title={t.leaveScreen} onClick={leaveScreen}><Icon name="close" /></button>
@@ -326,7 +326,7 @@ function Board({ view }: { view: View }) {
       <div class="scene-in">
         <h1>{t.scores}</h1>
         <ol style={{ "--rows": top.length }}>
-          {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} solo={view.solo} />)}
+          {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} solo={isSolo(view)} />)}
         </ol>
       </div>
       <Foot view={view} />
@@ -384,7 +384,7 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 
 function Podium({ view }: { view: View }) {
   // Without points there is no place; a team without any still stands beside those that have some.
-  const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = view.solo ? [] : !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
+  const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = isSolo(view) ? [] : !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
     : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -407,8 +407,8 @@ function Podium({ view }: { view: View }) {
     <div class={`scene podium ${top.length ? "" : "none"} ${top.length && age >= PLACES_MS[0] ? "won" : top.length && age >= PLACES_MS[0] - 950 ? "last" : `after-${shown}`}`}>
       <canvas ref={canvas} class="sky" />
       <i class="beam left" /><i class="beam" />
-      <h1>{view.solo ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
-      {view.solo && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
+      <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
+      {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];

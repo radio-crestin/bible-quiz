@@ -438,7 +438,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds && role !== "screen") view.sounds = true;
-    if (this.solo(now, me)) view.solo = true;
+    if (!me && role !== "player" && this.solo(now)) view.solo = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -471,6 +471,7 @@ export class Game {
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
+      if (this.solo(now, me)) view.me.solo = true;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
@@ -548,9 +549,17 @@ export class Game {
   private solo(now: number, me?: Player): boolean {
     if (this.alone) return true;
     const { phase, since } = this.state, end = phase === "podium" ? Math.min(now, since) : now;
-    const there = [...this.players.values()].filter((p) => p.robot !== undefined || (!(p.gone! <= end) && (!p.left || end - p.left < KEPT_MS)));
-    if (this.state.teams) return new Set(there.concat(me ?? []).map((p) => p.team)).size < 2;
-    return me ? !there.some((p) => p !== me && !p.hidden) : there.filter((p) => !p.hidden).length < 2;
+    const there = (p: Player) => p.robot !== undefined || (!(p.gone! <= end) && (!p.left || end - p.left < KEPT_MS));
+    // The first two that are found are enough: in a full game each of hundreds of phones asks.
+    const teams = new Set<number | undefined>(me && this.state.teams ? [me.team] : []);
+    let shown = 0;
+    for (const p of this.players.values()) {
+      if (p === me || !there(p)) continue;
+      if (this.state.teams) teams.add(p.team);
+      else if (!p.hidden) shown++;
+      if (teams.size > 1 || shown > (me ? 0 : 1)) return false;
+    }
+    return true;
   }
 
   /** The leaderboard as it stands, whenever a player asks in the middle of a game. The points of a question are in it only once it is over. */
@@ -661,12 +670,16 @@ export class Game {
     return ALONE_WRONG_MS + readingMs(slide.options.filter((o) => o.correct).map((o) => o.text), this.langs);
   }
 
-  private order() {
-    return [...this.players.values()].sort((a, b) => a.rank - b.rank);
+  private sorted: Player[] | null = null;
+  /** Kept until somebody's rank changes: hundreds may ask for a leaderboard in the same moment. */
+  private order(): readonly Player[] {
+    if (this.sorted?.length !== this.players.size) this.sorted = [...this.players.values()].sort((a, b) => a.rank - b.rank);
+    return this.sorted!;
   }
 
   /** The same points, the same place; the next one down counts everyone ahead: 1, 2, 2, 4. Whoever is hidden takes no place from the others. */
   private rank() {
+    this.sorted = null;
     const order = [...this.players.values()].sort((a, b) => b.score - a.score);
     let ahead = 0;
     order.forEach((p, i) => {

@@ -232,18 +232,20 @@ describe.concurrent("with friends", () => {
     starter.next();
     await Promise.all([answers(starter, 0, 1), answers(friend, 0, 0)]);
     await starter.phase("reveal", 0);
-    expect(starter.view!.solo).toBeUndefined();
+    expect(starter.view!.me!.solo).toBeUndefined();
     const points = starter.view!.top!.find((p) => p.id === pass.id)!.score;
     friend.say({ t: "gone" });
-    await starter.until((s) => s.view!.solo === true);
+    await starter.until((s) => s.view!.me!.solo === true);
     friend.leave(); // the page hangs up only a moment later
     const back = await Seat.open(code, { role: "player", ...pass });
     await back.until((s) => s.view?.me !== undefined);
-    expect([back.view!.solo, back.view!.me!.score]).toEqual([undefined, points]);
+    expect([back.view!.me!.solo, back.view!.me!.score]).toEqual([undefined, points]);
+    await starter.until((s) => !s.view!.me!.solo, 2000); // at once, not only at the next step
+    expect(starter.view!.phase).toBe("reveal");
     back.say({ t: "places" });
     await back.until((s) => s.heard.some((m) => m.startsWith('{"t":"places"')));
     await starter.phase("ready", 1);
-    expect(starter.view!.solo).toBeUndefined();
+    expect(starter.view!.me!.solo).toBeUndefined();
   });
 
   test("whoever leads it chooses in the lobby how often the leaderboard is shown, and nobody else", async () => {

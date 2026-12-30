@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { ToServer, View } from "../shared/protocol";
+import { type ToServer, type View, isSolo } from "../shared/protocol";
 import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { CopyLink, WhatsApp } from "./online";
 import { Dialog, Icon, Medal, QR, joinAddress } from "./ui";
@@ -45,18 +45,18 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
 export function TeamStanding({ view, me }: { view: View; me: Me }) {
   if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
   const own = view.teams!.find((team) => team.n === me.team);
-  return own && !view.solo && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
+  return own && !isSolo(view) && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
 }
 
 /** A team that nobody came to is not shown once the game is on. */
 export const inGame = (view: View) => view.teams!.filter((team) => view.phase === "lobby" || team.size || team.score);
 
 /** Without a point anywhere there is no place, as among players; nor without another team. */
-export const placeOf = (view: View, team: Team) => (!view.solo && view.teams!.some((other) => other.score) ? team.rank : "–");
+export const placeOf = (view: View, team: Team) => (!isSolo(view) && view.teams!.some((other) => other.score) ? team.rank : "–");
 
 /** What the end is for this player's team, if it came first. */
 export function teamEnd(view: View, me: Me): string | null {
-  if (view.solo) return null;
+  if (isSolo(view)) return null;
   const first = view.teams?.filter((team) => team.rank === 1 && team.score) ?? [];
   return !first.some((team) => team.n === me.team) ? null : first.length > 1 ? t.teamTied : t.teamWon;
 }

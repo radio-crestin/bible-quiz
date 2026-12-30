@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { View } from "../../shared/protocol";
+import { type View, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
@@ -83,8 +83,8 @@ export function Host({ code }: { code: string }) {
           {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />
             : view.phase === "podium" ? (
               <div class="card host-card">
-                <p class="tag">{view.solo ? t.wellPlayed : t.podiumNow}</p>
-                {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!view.solo && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+                <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
+                {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
                 <div class="row">
                   <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -95,7 +95,7 @@ export function Host({ code }: { code: string }) {
           {view.next && (
             <div class="host-next">
               <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{nextWords(view.next, view.solo)}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+                {view.next === "start" && <Icon name="play" />}{nextWords(view.next, isSolo(view))}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
               {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
                 <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
