@@ -1,5 +1,5 @@
 import { plugin } from "bun";
-import { beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { HOLD_MS } from "../src/client/pace";
 import type { View } from "../src/shared/protocol";
 
@@ -12,12 +12,18 @@ class Param {
   /** Where it ends up. */
   get last() { return this.plan.toSorted((a, b) => a[1] - b[1]).at(-1)?.[0]; }
 }
+const browser = { held: false };
 const gains: { gain: Param; into?: unknown }[] = [];
 class Context {
   currentTime = 10; state = "suspended"; destination = {};
   onstatechange: (() => void) | null = null;
   constructor() { context = this; }
-  resume() { this.state = "running"; queueMicrotask(() => this.onstatechange?.()); return Promise.resolve(); }
+  /** Without a touch it stays silent (`held`), as after a reload; or it says that it runs and does not (`dead`), as on an iPhone after another app. */
+  held = browser.held; dead = false; closed = false;
+  resume() { if (this.held && !touching) return new Promise<void>(() => {}); return this.become("running"); }
+  suspend() { return this.become("suspended"); }
+  close() { this.closed = true; return this.become("closed"); }
+  become(state: string) { this.state = state; queueMicrotask(() => this.onstatechange?.()); return Promise.resolve(); }
   node = () => ({ connect: (to: unknown) => to });
   createGain() { const one = { gain: new Param(), into: undefined as unknown, connect(to: unknown) { return (one.into = to); } }; gains.push(one); return one; }
   createDynamicsCompressor = this.node; createMediaElementSource = this.node;
@@ -34,6 +40,9 @@ let slow = 0; // milliseconds that a file takes to come
 const real = globalThis.fetch; // every test file shares one: only the sounds are made up here
 globalThis.fetch = (async (file: string, ...how: RequestInit[]) => { if (!String(file).startsWith("./sounds/")) return real(file, ...how); if (slow) await new Promise((r) => setTimeout(r, slow)); return { ok: true, arrayBuffer: async () => ({ name: file.replace("./sounds/", "").replace(".mp3", "") }) }; }) as never;
 let context: Context, touching = false;
+/** Its clock moves in the time that the page gives it before it looks whether it does. */
+const timer = globalThis.setTimeout;
+globalThis.setTimeout = ((act: () => void, ms?: number, ...more: unknown[]) => timer(() => { if (ms! >= 300 && context?.state === "running" && !context.dead) context.currentTime += 1e-6; act(); }, ms, ...more)) as typeof setTimeout;
 /** As in Safari: it plays by itself only once it was opened during a touch. */
 class Player {
   static all: Player[] = [];
@@ -52,16 +61,19 @@ Object.assign(globalThis, {
   removeEventListener: (what: string, act: () => void) => void on.get(what)?.delete(act),
 });
 delete (globalThis as any).BroadcastChannel;
+const page = { visibilityState: "visible", listeners: new Set<() => void>(), addEventListener: (_: string, act: () => void) => void page.listeners.add(act), removeEventListener: (_: string, act: () => void) => void page.listeners.delete(act) };
 plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
 const { follow, lone, music, refused, setLone, setMusic, wallMusic } = await import("../src/client/music");
 const { cues } = await import("../src/client/cues");
-const { aloneSound, wakeAlone } = await import("../src/client/alone");
+const { aloneSound, soundWaits, wakeAlone } = await import("../src/client/alone");
 
 const touch = (what = "pointerdown") => { touching = true; for (const act of [...(on.get(what) ?? [])]) act(); touching = false; };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const playing = () => Player.all.filter((p) => !p.paused).map((p) => p.src.replace("./hymns/", ""));
 let wall: ReturnType<typeof wallMusic> | null = null;
+beforeAll(() => void ((globalThis as any).document = page));
+afterAll(() => void delete (globalThis as any).document);
 beforeEach(() => { wall?.stop(); wall = null; sound.mute(false); setMusic({ choice: "none", loud: 50, effects: 100 }); cues.quiet(); sources.length = 0; });
 
 test("the host's choice may come before the big screen was ever touched", async () => {
@@ -158,7 +170,7 @@ test("the effects have a volume of their own; pulled down to nothing, the music 
   expect([music.value.loud, music.value.effects]).toEqual([60, 40]);
 });
 
-const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2), +(until - context.currentTime).toFixed(2)]);
+const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
 test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
   touch(); await settle();
   const [, band, hits] = gains;
@@ -258,16 +270,12 @@ test("the sound under a question goes on like music and has the music's volume, 
 /** A game played alone, as its player's page sees it. */
 const aloneAt = (phase: View["phase"], index: number, more: object = {}) => ({ way: "alone", sounds: true, phase, index, opensAt: 0, closesAt: 0, me: { score: 0, result: null }, ...more }) as unknown as View;
 const names = () => sources.map((s) => s.buffer.name), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map((s) => s.buffer.name);
-const page = { visibilityState: "visible", listeners: new Set<() => void>(), addEventListener: (_: string, act: () => void) => void page.listeners.add(act), removeEventListener: (_: string, act: () => void) => void page.listeners.delete(act) };
 async function playsAlone(run: (show: (view: View | null, held?: boolean) => Promise<void>) => Promise<void>) {
-  const usual = (globalThis as any).document;
-  (globalThis as any).document = page;
   const sounds = aloneSound(() => 0);
   try {
     await run(async (view, held) => { sounds.show(view, held); await settle(); });
   } finally {
     sounds.show(null);
-    (globalThis as any).document = usual;
   }
 }
 
@@ -365,3 +373,111 @@ test("how loud a game alone is, and whether it is off, never reaches the big scr
   setMusic({ effects: 5 }); // at a host's page beside it
   expect([hits!.last, lone.value]).toEqual([1, { loud: 100, effects: 100, off: false }]);
 }));
+
+const turn = async (to: "hidden" | "visible") => { page.visibilityState = to; page.listeners.forEach((l) => l()); await settle(); };
+const checked = () => new Promise((r) => setTimeout(r, 380)); // the page has looked whether the sound's clock moves
+
+test("back from another app the sound goes on by itself, in step with the game; where the phone keeps it cut off, one touch brings it back", () => playsAlone(async (show) => {
+  touch(); await settle();
+  for (const cut of ["not at all", "says that it runs", "stays interrupted"]) for (const way of ["alone", "friends", "online"]) {
+    sources.length = 0; // each has a clock of its own
+    await show(aloneAt("open", 0, { way, closesAt: 20_000 }));
+    expect(going()).toEqual(["think", "last"]);
+    const mine = context;
+    await turn("hidden");
+    expect([going(), mine.state]).toEqual([[], "suspended"]); // nothing goes on in a pocket
+    [mine.dead, mine.held] = [cut === "says that it runs", cut === "stays interrupted"];
+    sources.length = 0;
+    await turn("visible");
+    await checked();
+    const alive = cut === "not at all";
+    expect([going(), soundWaits.value]).toEqual(alive ? [["think", "last"], false] : [[], true]); // and says that it waits for a touch
+    touch("touchend"); await settle();
+    expect(heard().slice(-2)).toEqual([["think", 0, 15.04], ["last", 15, 21.5]]); // the stroke falls when the time is up, as if they had never left
+    expect([context === mine, mine.closed, soundWaits.value]).toEqual([alive, !alive, false]);
+    await show(null);
+  }
+}));
+
+test("whoever comes back later finds the game where it is now: no stroke of a moment that has passed, and none for what they missed", () => playsAlone(async (show) => {
+  touch(); await settle();
+  await show(aloneAt("open", 0, { closesAt: 20_000 }));
+  await turn("hidden");
+  sources.length = 0;
+  await turn("visible");
+  await show(aloneAt("reveal", 3, { since: -60_000, me: { score: 0, result: { right: true, answered: true } } }));
+  expect(going()).toEqual([]);
+  await show(aloneAt("ready", 4));
+  expect(going()).toEqual(["question"]);
+}));
+
+test("a page opened again waits for one touch, says so, and then has the sound", () => playsAlone(async (show) => {
+  sound.renew(); // as after a reload
+  browser.held = true;
+  try {
+    await show(aloneAt("open", 2, { way: "friends", closesAt: 20_000 }));
+    expect([going(), soundWaits.value]).toEqual([[], true]);
+    touch("click"); await settle();
+    expect([going(), soundWaits.value]).toEqual([["think", "last"], false]);
+  } finally { browser.held = false; sound.renew(); }
+}));
+
+test("nobody is told to touch the page for a sound that they turned off, or that is not to be heard there", () => playsAlone(async (show) => {
+  sound.renew();
+  browser.held = true;
+  try {
+    setLone({ off: true });
+    await show(aloneAt("open", 0, { way: "friends", closesAt: 20_000 }));
+    expect(soundWaits.value).toBe(false);
+    setLone({ off: false });
+    expect(soundWaits.value).toBe(true);
+    await show(aloneAt("open", 0, { way: "friends", sounds: false }));
+    expect(soundWaits.value).toBe(false);
+  } finally { browser.held = false; sound.renew(); setLone({ off: false }); }
+}));
+
+test("the tune plays while people wait in the lobby, for whoever is in, and ends under the first question", () => playsAlone(async (show) => {
+  touch(); await settle();
+  for (const way of ["friends", "online"]) {
+    await show(aloneAt("lobby", -1, { way, me: undefined })); // still choosing a name
+    expect(going()).toEqual([]);
+    await show(aloneAt("lobby", -1, { way }));
+    expect(going()).toEqual(["lobby"]);
+    await show(aloneAt("lobby", -1, { way })); // somebody else came
+    expect(going()).toEqual(["lobby"]);
+    setLone({ off: true });
+    expect(going()).toEqual([]);
+    await show(aloneAt("lobby", -1, { way }));
+    expect(going()).toEqual([]);
+    setLone({ off: false }); await settle();
+    expect(going()).toEqual(["lobby"]);
+    await show(aloneAt("ready", 0, { way }));
+    expect(going()).toEqual(["question"]);
+    sources.length = 0;
+    await show(aloneAt("lobby", -1, { way, sounds: undefined })); // all in one room
+    expect(sources).toEqual([]);
+  }
+}));
+
+test("whoever only hosts a game in different places hears it too, on the host's page", () => playsAlone(async (show) => {
+  touch(); await settle();
+  const host = { role: "host", way: "hall", me: undefined };
+  await show(aloneAt("lobby", -1, host));
+  expect(going()).toEqual(["lobby"]);
+  for (const [phase, cue] of [["ready", "question"], ["open", "answers"], ["reveal", "right"], ["podium", "win"]] as const) {
+    sources.length = 0;
+    await show(aloneAt(phase, 0, { ...host, closesAt: 20_000 }));
+    expect(names()[0]).toBe(cue);
+  }
+}));
+
+test("who never set the volume starts at 40 for the music and 55 for the effects; a volume that was set stays", async () => {
+  const [set, own] = [kept.get("bq:music"), kept.get("bq:alone")];
+  try {
+    for (const [saved, loud, effects] of [[undefined, 40, 55], [{ loud: 50, effects: 70 }, 50, 70], [{ loud: 0, effects: 100 }, 0, 100]] as const) {
+      for (const key of ["bq:music", "bq:alone"]) saved ? kept.set(key, JSON.stringify(saved)) : kept.delete(key);
+      const opened = await import(`../src/client/music?usual=${loud}`);
+      expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud, effects }, { loud, effects }]);
+    }
+  } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }
+});

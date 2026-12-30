@@ -66,7 +66,7 @@ export interface View {
   players: number;
   answered: number;
   slide: SlideView | null;
-  sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page stays silent
+  sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page is heard then unless a big screen is open
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does

@@ -71,8 +71,8 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp }[];
 
-/** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
-export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+/** `corner`: beside the language. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+export function TopBar({ children, corner, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   return (
@@ -85,7 +85,7 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
           {PLACES.map(({ to, icon, name, of }) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{to === "/panel" && Boolean(who?.reports) && <b class="count" title={`${t.reports}: ${who!.reports}`}>{who!.reports}</b>}</span>{t[name]}</a>)}
         </nav>
       )}
-      <LanguageButton />
+      {corner}<LanguageButton />
     </header>
   );
 }

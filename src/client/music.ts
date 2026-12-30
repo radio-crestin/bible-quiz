@@ -20,7 +20,7 @@ const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
 export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string } }
 const KEY = "bq:music";
-const USUAL: Music = { choice: "game", loud: 50, effects: 70 };
+const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
 
 function read(): Music {
@@ -126,6 +126,7 @@ export async function dropSong() {
 // Playing
 /** One player for every song. Safari lets a page start a song by itself only in a player that was opened by a touch: `ready` is called in each. */
 let player: HTMLAudioElement | null = null;
+sound.onNew(() => ((player = null), (on = null)));
 /** The browser would not start the song: the next touch does. */
 export const refused = store(false);
 function ready() {
@@ -190,7 +191,9 @@ export function wallMusic() {
     now();
   };
   windows?.addEventListener("message", hold);
-  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now()))];
+  const seen = () => document.visibilityState !== "hidden" && sound.back();
+  document.addEventListener("visibilitychange", seen);
+  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now())), () => document.removeEventListener("visibilitychange", seen)];
   return {
     play: (next: boolean) => ((waits = next), now()),
     stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),

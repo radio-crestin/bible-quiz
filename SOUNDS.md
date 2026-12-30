@@ -1,6 +1,6 @@
 # The sounds of the game
 
-Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tune, the tension while people think, the right answer, the podium, the fireworks. The big screen plays them, and the page of somebody who plays alone, who has no big screen (`src/client/alone.ts`). In every other game the phones make no sound, and no button ever does.
+Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tune, the tension while people think, the right answer, the podium, the fireworks. The big screen plays them, and the page of each player who is not in one room with the others: alone, online, and among friends in different places, there also the page of whoever only hosts (`src/client/alone.ts`). In one room the phones make no sound, and no button ever does.
 
 **Composed for this game** on 2026-12-28 (`wrong` on 2026-12-29) by `scripts/sounds.py`, all in D, so that they go with the hymns. They are ours and nobody else's.
 
@@ -8,7 +8,7 @@ Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tun
 
 | File | When |
 |---|---|
-| `lobby` | While people join; goes round after 19.2 seconds |
+| `lobby` | While people wait in the lobby, on the big screen or on each one's own page; goes round after 19.2 seconds |
 | `join` | Someone comes in |
 | `question`, `answers` | A question appears, then its answers |
 | `think` | While they think: one heartbeat a second; goes round after 8 seconds |
@@ -19,7 +19,7 @@ Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tun
 | `roll`, `third`, `second`, `roll-long`, `win` | The podium |
 | `boom1` to `boom4` | One firework each |
 
-Alone, `right` comes at once, with no breath before it; at the end comes `win`, or `board` for whoever has no points, then `lobby` until the next game.
+On a player's own page, `right` comes at once, with no breath before it; at the end comes `win`, or `board` for whoever has no points, then `lobby` until the next game.
 
 `lobby`, `think` and `last` have the volume of the music, all the others that of the effects.
 

@@ -161,7 +161,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .dialog-close { position: absolute; top: 12px; left: calc(100cqw - 56px); z-index: 1; } @media (pointer: fine) { .dialog-close { left: calc(100cqw - 60px); } }
 .dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
 .ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin-block: -10px 22px; }
-.lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
+.lost.waits { display: flex; align-items: center; gap: .4em; padding-inline: 14px; font-size: clamp(.8rem, 4vw, 1rem); pointer-events: none; } .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
 /* The window where the language is chosen */
 .languages { display: grid; gap: 14px; } .languages ul { display: grid; gap: 4px; max-height: min(380px, 50dvh); overflow: hidden auto; } /* its scrollbar lies in the margin of the lines, as a window's does */

@@ -2,10 +2,11 @@ import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
+import { aloneSound } from "../alone";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
 import { Window } from "../art";
 import { played } from "../install";
-import { type Live, dropPass, passOf, useAwake, useHeld, useLeft, useLive } from "../live";
+import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
 import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
@@ -14,7 +15,7 @@ import { back, go, useHold } from "../route";
 import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
-import { MusicButton, muted } from "./music";
+import { MusicButton, SoundButton, SoundWaits, muted } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -42,6 +43,11 @@ export function Host({ code }: { code: string }) {
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
   useTune(game.say, link === "live");
+  // In different places this page is heard like a player's, unless a big screen makes the sound of the game.
+  const hears = Boolean(view?.sounds && !view.screens && view.way !== "friends");
+  const [sounds] = useState(() => aloneSound(serverNow));
+  useEffect(() => sounds.show(hears && (link === "live" || link === "lost") ? view : null), [view, link, hears]);
+  useEffect(() => () => sounds.show(null), []);
   // Whoever plays too has their place among the players, not here.
   useEffect(() => void (view?.way === "friends" && takePlace(code, true)), [view?.way]);
   const quizId = passOf(code, "host")?.quizId;
@@ -69,8 +75,9 @@ export function Host({ code }: { code: string }) {
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class="host">
-      <TopBar onBack={isOn ? leave : undefined}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={isOn ? leave : undefined} corner={hears && <SoundButton alone />}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
+      {link === "live" && <SoundWaits />}
       <main class="host-main">
         <section class="host-now">
           {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />

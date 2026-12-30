@@ -17,7 +17,7 @@ import { Walls } from "../walls";
 import { streak, t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
-import { SoundButton } from "./music";
+import { SoundButton, SoundWaits } from "./music";
 import { Board, End, Entry, Lobby, NextLobby, Suggested } from "./together";
 
 /** The phone: what one player sees. */
@@ -91,6 +91,7 @@ export function Play({ code }: { code: string }) {
         <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
+      {me && link === "live" && <SoundWaits />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
