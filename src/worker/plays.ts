@@ -1,6 +1,6 @@
 import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
-import type { Order, Sort } from "../shared/protocol";
+import type { Order, Sort, Way } from "../shared/protocol";
 
 /** What a game adds to its quiz: that it is played, and once its last question is over, its average in thousandths of right answers. */
 export interface Counted { games: 0 | 1; score: number | null }
@@ -10,6 +10,22 @@ export async function countPlay(db: Database, quizId: string, { games, score }: 
     `INSERT INTO play (quiz_id, games, ended, score) SELECT id, ?2::int, ?3::int, ?4::int FROM quiz WHERE id = ?1
      ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
   ).bind(quizId, games, score === null ? 0 : 1, score ?? 0).run();
+}
+
+/** One game in the history that the site's owner sees. Of its players, only how many answered something. */
+export interface Note {
+  id: string; quizId: string; way: Way; began: number; players: number; seen: number; questions: number; score: number | null;
+  /** Played to its last question, stopped before it by whoever ran it, or left by everyone. Not yet: it goes on. */
+  end?: { at: number; how: "finished" | "stopped" | "left" };
+}
+/** Once as the game begins and once as it ends, whichever of the two comes to the database first. */
+export async function noteGame(db: Database, { id, quizId, way, began, players, seen, questions, score, end }: Note) {
+  await db.prepare(
+    `INSERT INTO game (id, quiz_id, way, began, ended, how, players, seen, questions, score)
+     VALUES (?1, (SELECT id FROM quiz WHERE id = ?2), ?3, ?4::bigint, ?5::bigint, ?6, ?7::int, ?8::int, ?9::int, ?10::int)
+     ON CONFLICT (id) DO UPDATE SET ended = coalesce(excluded.ended, game.ended), how = coalesce(excluded.how, game.how), players = greatest(excluded.players, game.players),
+       seen = greatest(excluded.seen, game.seen), score = CASE WHEN excluded.ended IS NULL THEN game.score ELSE excluded.score END`,
+  ).bind(id, quizId, way, began, end?.at ?? null, end?.how ?? null, players, seen, questions, score).run();
 }
 
 /** A public quiz as the lists are put in order by, with none of its questions. */
