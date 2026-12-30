@@ -154,9 +154,8 @@ describe("the owner's decisions", () => {
     const batch = d1.batch.bind(d1);
     let once = false;
     d1.batch = (async (statements: Parameters<typeof batch>[0]) => {
-      const done = await batch(statements);
-      if (!once && statements.some((s) => s.sql.includes("INSERT INTO quiz"))) (once = true), await decide(ids[0]!, "taken");
-      return done;
+      if (!once && statements.some((s) => s.sql.includes("INSERT INTO quiz"))) (once = true), await decide(ids[0]!, "taken"); // the texts to write were made before it
+      return batch(statements);
     }) as typeof d1.batch;
     await putReady(d1, some.map((r) => ({ ...r, quiz: { ...r.quiz, title: { ro: `${r.quiz.title.ro}!`, en: `${r.quiz.title.en}!` } } })));
     expect(once).toBe(true);
