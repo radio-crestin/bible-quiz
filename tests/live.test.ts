@@ -525,8 +525,10 @@ describe.concurrent("quizzes", () => {
     const names = [...new Bun.Glob("*.json").scanSync("content/removed")].map((f) => f.replace(/^\d+-|\.json$/g, ""));
     expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
     for (const [was, now] of Object.entries(GONE)) {
-      const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
-      expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
+      for (const top of ["/top/", "/en/top/"]) {
+        const { status, headers } = await fetch(SITE + top + was, { redirect: "manual" });
+        expect([was, status, headers.get("location")]).toEqual([was, 302, top + now]);
+      }
       expect([now, (await fetch(`${SITE}/api/quizzes/${now}/top`)).status]).toEqual([now, 200]);
       expect([was, (await fetch(`${SITE}/api/quizzes/${was}/top`)).status]).toEqual([was, 404]);
     }
