@@ -13,6 +13,8 @@ export const RESURSE_CRESTINE = {
   url: "https://biblia.resursecrestine.ro/intrebari-concurs-biblic",
   license: { name: "CC BY-NC-SA 3.0", url: "https://creativecommons.org/licenses/by-nc-sa/3.0/" },
 };
+/** The second place they come from. It names no licence. */
+export const EBIBLIA = { name: "ebiblia.pro", url: "https://ebiblia.pro/#quiz" };
 /** The most a right answer earns, where the quiz does not say. */
 export const USUAL_POINTS = 1000;
 /** How files from before said it. */

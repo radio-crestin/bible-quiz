@@ -28,14 +28,14 @@ export interface Ready {
   /** Why its marked answer is in doubt. */
   note?: string;
 }
-type Done = Ready & Required<Pick<Ready, "en" | "people" | "events" | "topics">>;
+export type Done = Ready & Required<Pick<Ready, "en" | "people" | "events" | "topics">>;
 export interface Made { id: string; questions: string[]; quiz: Quiz }
 
-const FILE = `${import.meta.dir}/../../content/resurse-crestine/questions.jsonl`;
-export const collection = async (): Promise<Ready[]> => (await Bun.file(FILE).text()).trim().split("\n").map((l) => JSON.parse(l));
+export const CONTENT = `${import.meta.dir}/../../content`;
+export const collection = async (of = "resurse-crestine"): Promise<Ready[]> => (await Bun.file(`${CONTENT}/${of}/questions.jsonl`).text()).trim().split("\n").map((l) => JSON.parse(l));
 
 const LENGTH = 15; // about ten minutes of play
-const LEAST = 8;
+export const LEAST = 8;
 /** The most quizzes about one person, event or topic. Every question is in the quizzes of its book anyway. */
 const MOST = 8;
 
@@ -110,7 +110,7 @@ const place = (q: Ready) => {
   return at < 0 ? null : { book: at, chapter: Number(chapter ?? 0), verse: Number(verse ?? 0), name: bilingual(BOOKS[at]!, q.refs[0]!.en.replace(/ \d+([:-].*)?$/, "")) };
 };
 const order = (q: Ready) => { const p = place(q); return p ? p.book * 1e6 + p.chapter * 1e3 + p.verse : 1e9; };
-const inOrder = <T extends Ready>(some: T[]) => [...some].sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1));
+export const inOrder = <T extends Ready>(some: T[]) => [...some].sort((a, b) => order(a) - order(b) || (a.id < b.id ? -1 : 1));
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

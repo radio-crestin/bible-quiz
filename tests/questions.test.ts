@@ -1,10 +1,12 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { collection, compose } from "../scripts/ready/compose";
+import { ebiblia } from "../scripts/ready/ebiblia";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
 import { BOOKS, passage } from "../src/shared/bible";
 import { Refused } from "../src/worker/quizzes";
+import { putReady } from "../src/worker/shelf";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
 
@@ -146,7 +148,7 @@ describe("the ready quizzes", () => {
     const listed = await run("list_question_tags", {});
     const names = new Set([...listed.people, ...listed.events, ...listed.topics].map((tag) => JSON.stringify(tag)));
     expect(names.size).toBe(listed.people.length + listed.events.length + listed.topics.length);
-    for (const { slides } of compose(await collection()).map((m) => m.quiz)) for (const s of slides) {
+    for (const { slides } of [...compose(await collection()), ...(await ebiblia())].map((m) => m.quiz)) for (const s of slides) {
       if (s.type !== "question") continue;
       const about = JSON.stringify([s.category, s.tags]);
       expect([s.id, s.category === undefined || s.tags === undefined]).toEqual([s.id, false]);
@@ -155,7 +157,24 @@ describe("the ready quizzes", () => {
       said.set(s.id!, about);
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
-    expect(said.size).toBe(11_708);
+    expect(said.size).toBe(11_708 + 95);
+  });
+
+  test("each question of ebiblia.pro is found by a word and its verse, in both languages, and names where it is from", async () => {
+    const { d1, quizzes } = await table();
+    const theirs = await ebiblia();
+    await putReady(d1, theirs);
+    const longest = (text: string) => text.match(/\p{L}+/gu)!.sort((a, b) => b.length - a.length)[0]!;
+    const lost: unknown[] = [];
+    for (const { slides } of theirs.map((m) => m.quiz)) for (const s of slides) {
+      if (s.type !== "question") continue;
+      for (const language of ["ro", "en"] as const) {
+        const asked = { words: longest(s.text[language]!), bible: s.reference[language]!, language };
+        const { questions, sources } = await quizzes.questions(asked);
+        if (!questions.some((q) => q.id === s.id && q.source === "ebiblia.pro") || sources[0]?.url !== "https://ebiblia.pro/#quiz") lost.push([s.id, asked]);
+      }
+    }
+    expect(lost).toEqual([]);
   });
 });
 
