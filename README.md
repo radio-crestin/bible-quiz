@@ -22,7 +22,7 @@ bun install
 bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev), with a PostgreSQL of its own; its data is in .local
 bun run check    # types
 bun run test:full # the types and every test, on a site and a PostgreSQL it starts itself
-bun run test:full tests/live.test.ts # some of the tests, in the same way
+bun run test:full tests/live.test.ts # some of the tests, in the same way; plain `bun test` is only for those that need no site
 bun scripts/hall.ts http://127.0.0.1:8787 # a hall of 500 phones and 20 smaller games at once
 ```
 
