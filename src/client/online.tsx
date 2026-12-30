@@ -66,7 +66,7 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
       {way("screen", t.roomSame, t.roomSameHint, () => startGame(quiz.id))}
       {way("globe", t.roomApart, t.roomApartHint, () => startGame(quiz.id, { apart: true }))}
       {failed && <p class="error" role="alert">{failed}</p>}
-      <button type="button" class="link" onClick={() => setAsks(false)}>{t.otherWay}</button>
+      <button type="button" class="link" onClick={() => setAsks(false)}>{t.back}</button>
     </section>
   );
   return (
