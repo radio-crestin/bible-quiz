@@ -18,6 +18,11 @@ async function docker(...args: string[]): Promise<string> {
 
 /** Docker without root has its containers' network out of this machine's reach: there it is through ports of 127.0.0.1. */
 const rootless = async () => (await docker("info", "-f", "{{.SecurityOptions}}")).includes("rootless");
+/** Ports that nobody has here. Such a Docker, asked to choose, may take one that another program has. */
+const freePorts = (count: number) => {
+  const all = Array.from({ length: count }, () => Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } }));
+  return all.map((one) => (one.stop(true), one.port));
+};
 /** Where the kernel counts what a container uses. */
 const counted = (id: string) => ["system.slice", `user.slice/user-${process.getuid!()}.slice/user@${process.getuid!()}.service/user.slice`].map((slice) => `/sys/fs/cgroup/${slice}/docker-${id}.scope`).find((folder) => existsSync(folder)) ?? "";
 
@@ -28,12 +33,12 @@ export class Copy {
   at = "";
   private numbersAt = "";
   private readonly folders = new Map<string, string>();
-  private ports = false;
+  private ports: number[] | null = null;
 
   /** `questions`: how many each game has, 0 for whole quizzes. `profile`: a folder for what the processor did, as Bun writes it when the site stops. */
   static async start(image?: string, questions = 0, profile?: string): Promise<Copy> {
     const copy = new Copy();
-    copy.ports = await rootless();
+    if (await rootless()) copy.ports = freePorts(2);
     try {
       if (!image) {
         console.log("Building the site's image…");
@@ -47,7 +52,7 @@ export class Copy {
       await docker("run", "--rm", "-v", `${DATABASE}:/to`, kept, "cp", "-a", "/filled/.", "/to/");
       const limits = ({ cpus, memory }: { cpus: number; memory: string }) => ["--cpus", String(cpus), "--memory", memory, "--memory-swap", memory];
       await copy.database(["-v", `${DATABASE}:/var/lib/postgresql`, ...limits(LIMITS.database)]);
-      await docker("run", "-d", "--name", SITE, ...(copy.ports ? ["-p", "127.0.0.1::8080", "-p", "127.0.0.1::9090"] : []), ...limits(LIMITS.site), ...(profile ? ["-v", `${resolve(profile)}:/profile`, "--user", copy.ports ? "0" : `${process.getuid!()}`] : []), ...site, ...(profile ? ["--cpu-prof", "--cpu-prof-md", "--cpu-prof-dir=/profile", "src/server.ts"] : []));
+      await docker("run", "-d", "--name", SITE, ...(copy.ports ? ["-p", `127.0.0.1:${copy.ports[0]}:8080`, "-p", `127.0.0.1:${copy.ports[1]}:9090`] : []), ...limits(LIMITS.site), ...(profile ? ["-v", `${resolve(profile)}:/profile`, "--user", copy.ports ? "0" : `${process.getuid!()}`] : []), ...site, ...(profile ? ["--cpu-prof", "--cpu-prof-md", "--cpu-prof-dir=/profile", "src/server.ts"] : []));
       await copy.up();
       return copy;
     } catch (error) {
@@ -85,8 +90,7 @@ export class Copy {
       if (Date.now() > end) throw new Error(`The site did not start: ${await docker("logs", "--tail", "30", SITE)}`);
       const [ip, ...ids] = (await docker("inspect", "-f", `{{(index .NetworkSettings.Networks "${NAME}").IPAddress}} {{.Id}}`, SITE)).split(" ");
       if (!ip) continue;
-      const [pages, numbers] = this.ports ? await Promise.all(["8080", "9090"].map((port) => docker("port", SITE, port).catch(() => ""))) : [`${ip}:8080`, `${ip}:9090`];
-      if (!pages || !numbers) continue;
+      const [pages, numbers] = this.ports ? this.ports.map((port) => `127.0.0.1:${port}`) : [`${ip}:8080`, `${ip}:9090`];
       [this.at, this.numbersAt] = [`http://${pages}`, `http://${numbers}/metrics`];
       if (!(await fetch(`${this.at}/readyz`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false))) continue;
       this.folders.set("site", counted(ids[0]!));
