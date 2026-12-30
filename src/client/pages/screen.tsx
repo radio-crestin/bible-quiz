@@ -284,7 +284,7 @@ function Question({ view }: { view: View }) {
     return over.stop;
   }, [told]);
   return (
-    <div class="scene ask-scene">
+    <div class={`scene ask-scene ${slide.media ? "with-picture" : ""}`}>
       <div class="scene-in">
         <div class={`ask-top ${told ? "told" : ""} ${told && slide.explanation ? "explained" : ""}`}>
           <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
