@@ -10,6 +10,7 @@ export const GONE: Record<string, string> = {
   "easy-start": "rc-topics-mixed-1", beginnings: "rc-events-creation-1", patriarchs: "rc-people-abraham-1", exodus: "rc-events-exodus-1", "judges-ruth": "rc-books-judges-1",
   "david-solomon": "rc-people-david-1", prophets: "rc-topics-prophets-1", christmas: "rc-events-nativity-1", "miracles-parables": "rc-topics-miracles-of-jesus-1",
   easter: "rc-events-resurrection-1", "acts-paul": "rc-events-pauls-journeys-1", books: "rc-topics-where-written-1",
+  "rc-people-uzziah-2": "rc-people-uzziah-1", // since the verses were corrected, there are too few different questions for a second one
 };
 
 const PART = 200;

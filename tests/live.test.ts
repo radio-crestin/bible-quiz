@@ -515,9 +515,9 @@ describe.concurrent("a live game", () => {
 });
 
 describe.concurrent("quizzes", () => {
-  test("a link to one of the first twelve, which are gone, leads to a ready quiz that is there", async () => {
+  test("a link to a quiz that is gone, such as one of the first twelve, leads to a ready quiz that is there", async () => {
     const names = [...new Bun.Glob("*.json").scanSync("content/removed")].map((f) => f.replace(/^\d+-|\.json$/g, ""));
-    expect(Object.keys(GONE).sort()).toEqual(names.sort());
+    expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
     for (const [was, now] of Object.entries(GONE)) {
       const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
       expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
