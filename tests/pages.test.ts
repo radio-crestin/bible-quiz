@@ -212,7 +212,7 @@ describe("what a quiz is about", () => {
 });
 
 describe("a quiz from our questions", () => {
-  const rows = (page: Page) => page.locator(".picked li").count();
+  const rows = (page: Page) => page.locator(".picked li:not(.took-out)").count();
   test("described in words: some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(`${SITE}/make`);
@@ -221,7 +221,11 @@ describe("a quiz from our questions", () => {
     await page.locator(".picked li").first().waitFor();
     expect(await rows(page)).toBe(8);
     const [first, second] = await page.locator(".picked strong").allTextContents();
-    for (const _ of [1, 2]) await page.locator(".picked button").first().click();
+    // The way back stands right where the question was: a second tap there takes out no other.
+    const cross = page.locator(".picked .round").first(), { x, y, width, height } = (await cross.boundingBox())!;
+    for (const _ of [1, 2]) await page.mouse.click(x + width / 2, y + height / 2);
+    expect([await rows(page), await page.locator(".picked li").first().getAttribute("class")]).toEqual([7, "took-out"]);
+    await cross.click();
     await button(page, "Put it back").click();
     expect([await rows(page), await page.locator(".picked strong").first().textContent()]).toEqual([7, second!]);
     await page.fill("section .find-box input", "Goliath");
@@ -250,7 +254,7 @@ describe("a quiz from our questions", () => {
     expect(await page.locator(".wish .error").evaluate((e) => e.getBoundingClientRect().top)).toBeGreaterThan(0);
     await page.fill("#wish", "7 questions about David");
     await page.locator(".wish [type=submit]").click();
-    await page.waitForFunction(() => document.querySelectorAll(".picked li").length === 7);
+    await page.waitForFunction(() => document.querySelectorAll(".picked li:not(.took-out)").length === 7);
     expect(await page.inputValue("section label input")).toBe("Youth night");
   }));
 

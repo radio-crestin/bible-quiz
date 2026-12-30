@@ -84,6 +84,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
     </Page>
   );
   const works = wishes.busy;
+  const rows = list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
+  // Where the question was: under the eyes, and a second tap there takes out no other.
+  if (undo) rows.splice(undo.at, 0, <li key={`out-${undo.item.id}`} class="took-out"><p>{t.tookOut} <button type="button" class="link" ref={focused} onClick={() => putBack(undo)}>{t.putBack}</button></p></li>);
   return (
     <Page title={t.makeTitle} lead={ai ? t.makeLead : t.makeLeadByHand}>
       <div class="make">
@@ -104,9 +107,8 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
             {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
             <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
             <ol class="picked">
-              {list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>)}
+              {rows}
             </ol>
-            {undo && <p class="took-out" role="status">{t.tookOut} <button type="button" class="link" onClick={() => putBack(undo)}>{t.putBack}</button></p>}
             {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
             <div class="make-end">
               <button type="button" class="btn big" disabled={works || saves.busy || !list.length} onClick={() => saves.act(async () => (setSaved(await save()), scrollTo(0, 0)))}><Icon name="play" />{t.playIt}</button>
@@ -120,6 +122,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
     </Page>
   );
 }
+
+/** The button pressed is gone with its question: whoever uses the keyboard goes on from here, and a screen reader says it. */
+const focused = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
 
 /** A question with its right answer and its verse, for whoever makes a quiz. */
 const Asked = ({ q }: { q: Picked }) => (
