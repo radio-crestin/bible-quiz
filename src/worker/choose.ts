@@ -36,17 +36,21 @@ const PRICE = { prompt: 1.5, completion: 7.5 };
 type Around = Pick<Env, "DB" | "BETTER_AUTH_SECRET">;
 const keyOf = (env: Around, kind: string, of: string) => `${kind}:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`wish ${kind} ${of}`).digest("base64url")}`;
 
-/** Takes one of the day's. Each count is one statement, so that of many at the same moment no more get through than may. */
+/**
+ * Takes one of the day's. Each count is one statement, so that of many at the same moment no more get through than may.
+ * What is refused is counted nowhere: else one person past their own limit would use up that of everybody on the same network.
+ * An answer that fails does count, as it may have cost something.
+ */
 export async function takeWish(env: Around, person: string, ip: string, now: number) {
-  const day = dayOf(now);
-  const count = (who: string, max: number) =>
-    env.DB.prepare("INSERT INTO wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first();
-  if (!(await count(keyOf(env, "from", netOf(ip)), WISHES.from)) || !(await count(keyOf(env, "by", person), WISHES.each))) throw new Refused("ai-often");
-  if (!(await count("all", WISHES.all))) throw new Refused("ai-full");
+  const day = dayOf(now), taken: string[] = [];
+  for (const [who, max, fault] of [[keyOf(env, "by", person), WISHES.each, "ai-often"], [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
+    if (await env.DB.prepare("INSERT INTO wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
+    else {
+      if (taken.length) await env.DB.prepare("UPDATE wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();
+      throw new Refused(fault);
+    }
+  }
 }
-/** One that came to nothing is not held against the person. It still counts for the whole day, as it may have cost something. */
-export const giveBack = (env: Around, person: string, now: number) =>
-  env.DB.prepare("UPDATE wish SET n = n - 1 WHERE day = ? AND who = ? AND n > 0").bind(dayOf(now), keyOf(env, "by", person)).run();
 
 const TAGS = [...PEOPLE.values(), ...Object.values(FEASTS), ...EVENTS.values(), ...TOPICS.values()];
 const flat = (s: string) => wordsOf(s).join(" ");

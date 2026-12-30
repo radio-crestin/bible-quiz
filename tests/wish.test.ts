@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
-import { MOST_CHOSEN, WISHES, choose, giveBack, takeWish } from "../src/worker/choose";
+import { MOST_CHOSEN, WISHES, choose, takeWish } from "../src/worker/choose";
 import { dayOf } from "../src/worker/mail";
 import { forget } from "../src/worker/people";
 import { settings } from "../src/settings";
@@ -147,12 +147,22 @@ describe("a day's wishes", () => {
     expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.all });
   });
 
-  test("one that failed is given back to the person, not to the day; nothing says who asked, and it goes the next day", async () => {
+  test("what is refused uses up nothing: neither the network's for the others on it, nor the person's when the network or the day has no more", async () => {
+    const { env, db } = await site();
+    await got(Array.from({ length: WISHES.each + 80 }, () => takeWish(env, "ana", "10.0.0.1", NOW)));
+    expect(await db.query("SELECT n FROM wish ORDER BY n").all()).toEqual([{ n: WISHES.each }, { n: WISHES.each }, { n: WISHES.each }]);
+    expect(await got([takeWish(env, "dan", "10.0.0.1", NOW)])).toEqual(["ok"]);
+    await db.run(`UPDATE wish SET n = ${WISHES.all} WHERE who = 'all'`);
+    expect(await got([takeWish(env, "olga", "10.0.0.2", NOW)])).toEqual(["ai-full"]);
+    await db.run("UPDATE wish SET n = 0 WHERE who = 'all'");
+    expect(count(await got(Array.from({ length: WISHES.each }, () => takeWish(env, "olga", "10.0.0.2", NOW))))).toEqual({ ok: WISHES.each });
+  });
+
+  test("nothing says who asked, and it goes the next day", async () => {
     const { env, db, d1 } = await site();
     await takeWish(env, "ana", "10.0.0.1", NOW);
-    await giveBack(env, "ana", NOW);
     const rows = await db.query("SELECT who, n FROM wish").all();
-    expect(rows.map((r) => [r.who.split(":")[0], r.n]).sort()).toEqual([["all", 1], ["by", 0], ["from", 1]]);
+    expect(rows.map((r) => [r.who.split(":")[0], r.n]).sort()).toEqual([["all", 1], ["by", 1], ["from", 1]]);
     expect(JSON.stringify(rows)).not.toMatch(/ana|10\.0/);
     await forget(d1, NOW);
     expect((await db.query("SELECT day FROM wish").all()).length).toBe(3);
@@ -178,11 +188,11 @@ describe("on the site", () => {
     expect([kept.public, kept.problems, kept.quiz.slides.map((s: any) => [s.id, s.text, s.source.name])]).toEqual([false, [], body.questions.map((q: any) => [q.id, q.text, q.source])]);
   });
 
-  test("when the AI fails, the person is told and it doesn't count for them; past the limit they are told too", async () => {
+  test("when the AI fails, the person is told, and that counts for them too; past the limit they are told as well", async () => {
     const ana = await Person.signedUp("ana");
     for (let i = 0; i < 2; i++) expect((await ana.send("POST", "/api/wish", { wish: "broken" })).body.error).toBe("ai");
-    const all = await Promise.all(Array.from({ length: WISHES.each + 2 }, () => ana.send("POST", "/api/wish", { wish: "3 despre David" })));
-    expect(all.map((a) => a.status).sort()).toEqual([...Array(WISHES.each).fill(200), 429, 429]);
+    const all = await Promise.all(Array.from({ length: WISHES.each }, () => ana.send("POST", "/api/wish", { wish: "3 despre David" })));
+    expect(all.map((a) => a.status).sort()).toEqual([...Array(WISHES.each - 2).fill(200), 429, 429]);
     expect(all.find((a) => a.status === 429)!.body.error).toBe("ai-often");
   });
 });

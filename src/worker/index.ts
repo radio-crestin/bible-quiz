@@ -9,17 +9,19 @@ import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
+import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
-import { WISH, choose, giveBack, hasAI, takeWish } from "./choose";
+import { WISH, choose, hasAI, takeWish } from "./choose";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
@@ -193,14 +195,8 @@ app.post("/api/wish", async (c) => {
   if (!hasAI(c.env)) throw new Refused("ai");
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
-  const now = Date.now();
-  await takeWish(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", now);
-  try {
-    return c.json(await choose(c.env, wish, not));
-  } catch (error) {
-    await giveBack(c.env, who.id, now).catch(console.error);
-    throw error;
-  }
+  await takeWish(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", Date.now());
+  return c.json(await choose(c.env, wish, not));
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
@@ -218,9 +214,11 @@ app.delete("/api/quizzes/:id", async (c) => {
 });
 
 const toPlay = async (quizzes: Quizzes, id: string) => {
+  const own = await drawn(quizzes.db, id);
+  if (own) return own;
   const { quiz } = await quizzes.toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
+  return { quizId: id, title: quiz.title, slides: isGeneral(id) ? await draw(quizzes.db, { count: quiz.slides.length, about: null }) : playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
@@ -292,6 +290,7 @@ app.post("/api/online", async (c) => {
 
 app.get("/api/quizzes/:id/top", async (c) => {
   const id = c.req.param("id");
+  if (isRandom(id)) throw new Refused("missing"); // each game has other questions: there is nothing to compare
   const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });
