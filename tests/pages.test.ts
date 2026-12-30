@@ -591,3 +591,40 @@ test("the end of the first page has the two smaller links on a line of their own
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
 }));
+
+describe("the admin area, with more than one domain", () => {
+  test("whoever looks after them all chooses one; after them, in the same tab, another owner of the main one finds their own", () => visit(async (page) => {
+    const boss = process.env.OWNER_EMAIL ?? "stapan@example.com", second = `${crypto.randomUUID()}@example.com`, other = new URL(SITE).host.replace("127.0.0.1", "ebiblia.localhost");
+    await sql(`DELETE FROM "user" WHERE email = '${boss}'`);
+    for (const email of [boss, second]) await Person.signedUp("stapan", email);
+    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email IN ('${boss}', '${second}')`); // as an emailed link does: tests/admin.test.ts
+    await sql(`INSERT INTO owner (email, added_at) VALUES ('${second}', 0)`);
+    const asked: string[] = [];
+    page.on("request", (r) => void (/\/admin\/(now|quizzes)/.test(r.url()) && asked.push(r.url())));
+    const signIn = async (email: string) => {
+      await page.goto(`${SITE}/en/login`);
+      await page.fill("[name=email]", email);
+      await page.fill("[name=password]", "o-parola-buna");
+      await page.locator("button[type=submit]").click();
+      await page.waitForFunction(() => !location.pathname.endsWith("/login"));
+      await page.goto(`${SITE}/en/admin`);
+    };
+    const figures = page.locator(".figures").first(), choice = page.locator(".domain-choice select");
+    try {
+      await signIn(boss);
+      await choice.waitFor();
+      await choice.selectOption(other);
+      await figures.waitFor();
+      expect(asked.at(-1)).toContain(encodeURIComponent(other));
+      await page.goto(`${SITE}/en/account`);
+      await button(page, "Sign out").click();
+      await page.waitForFunction(() => !location.pathname.endsWith("/account"));
+      asked.length = 0;
+      await signIn(second);
+      await figures.waitFor(); // and not "This page or quiz was not found."
+      expect([asked.length > 0, asked.filter((url) => url.includes("site=")), await choice.count()]).toEqual([true, [], 0]);
+    } finally {
+      await sql(`DELETE FROM owner WHERE email = '${second}'`);
+    }
+  }));
+});
