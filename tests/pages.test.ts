@@ -387,7 +387,7 @@ describe("what PostHog would be told", () => {
     await signUp(page, "Ana");
     const began = new Date().toISOString();
     await page.goto(SITE);
-    await page.locator(".covers .cover").first().click();
+    await page.locator(".covers .cover", { hasNotText: "Random" }).first().click(); // the general ones, drawn anew for each game, can't be copied
     await button(page, "Copy to my quizzes").click();
     await page.waitForURL(/\/panel\/.+/);
     const title = page.locator("main input").first();
