@@ -257,15 +257,16 @@ const TOLD: Record<keyof View, Kind[]> = {
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],
+  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
-  room: () => ({ apart: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
+  room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
   teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
@@ -282,6 +283,8 @@ function heardOnlyTheirs(kind: Kind, seat: Seat, secret: string[] = []) {
   for (const raw of seat.heard) {
     const m = JSON.parse(raw) as ToClient;
     for (const name of secret) expect(raw, kind).not.toContain(name);
+    if (m.t === "chosen" || m.t === "places") expect(PLAY, m.t).toContain(kind);
+    if (m.t === "chosen") expect(closed.has(m.index), "who chose what, before the question is over").toBe(true);
     if (m.t !== "view") continue;
     for (const field of Object.keys(m) as (keyof View)[]) expect(TOLD[field], `${kind}: ${field}`).toContain(kind);
     const over = m.phase === "reveal" || m.phase === "board";
@@ -293,7 +296,6 @@ function heardOnlyTheirs(kind: Kind, seat: Seat, secret: string[] = []) {
       if (now && m.phase === "ready" && kind !== "host") expect(raw, kind).not.toContain(n("bun", i));
     }
     if (!over) expect([m.slide?.correct ?? [], m.slide?.counts], `${kind}, ${m.phase}`).toEqual([[], undefined]);
-    if (kind !== "host" && kind !== "screen") expect(m.slide?.counts).toBeUndefined();
     if (m.me && !over && m.phase !== "podium") expect(m.me.result, kind).toBeNull();
   }
   return closed.size;
@@ -347,8 +349,12 @@ describe.concurrent("a game", () => {
       host.next();
       await Promise.all([...players, host].map((s) => s.phase("open", i)));
       if (!i) await moveNothing(host, at(1));
+      players[0]!.say({ t: "whoChose" }); // too early: nothing comes
       await Promise.all(players.map((s, choice) => answers(s, choice % 2)));
       await host.phase("reveal", i);
+      await players[0]!.phase("reveal", i);
+      players[0]!.say({ t: "whoChose" });
+      await players[0]!.until((s) => s.heard.some((m) => m.startsWith(`{"t":"chosen","index":${i},`)));
       host.next();
       if (i < ASKED - 1) await host.until((s) => s.view!.phase === "board" || s.view!.index > i);
       if (host.view!.phase === "board") host.next();
@@ -395,6 +401,8 @@ describe.concurrent("a game", () => {
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
     await Promise.all([answers(seen, 0), answers(hidden, 1)]);
     await Promise.all([seen, hidden, phone].map((s) => s.phase("reveal", 0)));
+    for (const t of ["whoChose", "places"] as const) for (const s of [seen, hidden]) s.say({ t });
+    await Promise.all([seen, hidden].map((s) => s.until(() => s.heard.some((m) => m.startsWith('{"t":"chosen"')))));
     heardOnlyTheirs("player", seen, [names[1]!, key]);
     heardOnlyTheirs("player", hidden, [key]);
     heardOnlyTheirs("phone", phone, [...names, key]);

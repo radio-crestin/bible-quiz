@@ -7,7 +7,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 | Who | What the server gives them | What they may change |
 |---|---|---|
 | Visitor | The public quizzes' titles, subjects and how often each is played, never a right answer; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
-| Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five on the leaderboard, their own points | Their own name, answer and team; a report about a question they were asked |
+| Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five on the leaderboard, their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
 | A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
@@ -124,10 +124,11 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 |---|---|
 | `hello`, `lang`, `clock` | anyone |
 | `join` | anyone |
-| `ready`, `invited`, `answer`, `leave` | player |
+| `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `whoChose`, `places` | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
-| `room`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
+| `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
 
