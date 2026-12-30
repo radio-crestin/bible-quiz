@@ -193,7 +193,7 @@ describe("in a game", () => {
     const { id } = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: text("Trial"), slides })).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
     await Seat.open(code, { role: "screen" });
-    const starter = await Seat.player(code, { host: token });
+    const starter = await Seat.player(code, { name: "Eva", host: token });
     await page.goto(`${SITE}/${code}`);
     await page.fill("#name", "Dan");
     await goIn(page);
@@ -211,9 +211,9 @@ describe("in a game", () => {
     starter.answer(1);
     await starter.phase("reveal");
     await page.locator(".my-place").click();
-    const read = () => page.evaluate(() => (globalThis as any).seen as [boolean, string][]), points = /[1-9]\d\d/;
+    const read = () => page.evaluate(() => (globalThis as any).seen as [boolean, string][]), points = /\d{3}/; // 996, or 1,000
     let seen = await read();
-    for (const end = Date.now() + 6000; !points.test(seen.at(-1)?.[1] ?? "") && Date.now() < end; seen = await read()) await Bun.sleep(50); // Playwright's own wait sleeps through it here
+    for (const end = Date.now() + 6000; !points.test(seen.at(-1)?.[1] ?? "") && Date.now() < end; seen = await read()) await Bun.sleep(50);
     expect(points.test(seen.at(-1)![1])).toBe(true);
     expect(seen.filter(([told, board]) => !told && points.test(board))).toEqual([]);
   }));
