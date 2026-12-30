@@ -22,6 +22,8 @@ export const passes = () => Object.keys(localStorage).flatMap((k) => {
   return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+/** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
+export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
 /** The server's clock: every screen counts by it, whatever this device thinks the time is. */
 let offset = 0;

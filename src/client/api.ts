@@ -3,7 +3,7 @@ import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
-import { dropPass, keepPass, passOf, passes } from "./live";
+import { dropGame, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store, useStore } from "./store";
 import { notRight, t } from "./words";
@@ -63,7 +63,7 @@ export function useWho() {
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
 export function signedOut() {
-  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, "host"), dropPass(code, "player");
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);
 }
 

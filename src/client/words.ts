@@ -138,9 +138,13 @@ const WORDS = {
   leaveHostHeld: ["Jocul te așteaptă. Doar o întrebare deja deschisă se încheie singură, la timpul ei. Te întorci de pe pagina principală, din acest browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
-  yourGame: ["Ești într-un joc", "You are in a game"],
-  hostGame: ["Conduci un joc", "You are running a game"],
-  backToGame: ["Înapoi la joc", "Back to the game"],
+  yourGames: ["Jocuri neterminate", "Unfinished games"],
+  hosting: ["Gazdă ·", "Host ·"],
+  backToGame: ["Continuă", "Continue"],
+  dropGame: ["Scoate din listă", "Remove from the list"],
+  dropGameAsk: ["Scoți jocul din listă?", "Remove this game from the list?"],
+  dropGameLed: ["Nu îl mai poți conduce de aici. Ceilalți rămân în joc.", "You can't run it from here any more. The others stay in the game."],
+  dropGamePlayed: ["Îți pierzi locul și punctele. Ceilalți joacă mai departe.", "You lose your place and your points. The others play on."],
   refusedFull: ["Jocul este plin.", "This game is full."],
 
   // Host
