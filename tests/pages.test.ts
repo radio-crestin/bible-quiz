@@ -435,8 +435,8 @@ describe("where a quiz is made", () => {
     await signUp(page, "Ana");
     const make = button(page, "Create a new quiz");
     await make.waitFor();
-    // The only one is in the page itself, under the words that say what will be there; no Import beside it.
-    expect([await make.count(), await page.locator("main .empty .btn").count(), await button(page, "Import").count()]).toEqual([1, 1, 0]);
+    // It is in the page itself, under the words that say what will be there, beside the one other way: to describe a quiz. No Import there.
+    expect([await make.count(), await page.locator("main .empty .btn").allInnerTexts(), await button(page, "Import").count()]).toEqual([1, ["Create a new quiz", "Describe your quiz"], 0]);
     await make.click();
     await page.waitForURL(/\/panel\/.+/);
     await page.locator("main input").first().waitFor();
