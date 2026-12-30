@@ -6,6 +6,7 @@ import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
 import { BOOKS, passage } from "../src/worker/bible";
 import { Refused } from "../src/worker/quizzes";
+import { putReady } from "../src/worker/shelf";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
 
@@ -155,6 +156,23 @@ describe("the ready quizzes", () => {
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
     expect(said.size).toBe(11_708 + 95);
+  });
+
+  test("each question of ebiblia.pro is found by a word and its verse, in both languages, and names where it is from", async () => {
+    const { d1, quizzes } = await table();
+    const theirs = await ebiblia();
+    await putReady(d1, theirs);
+    const longest = (text: string) => text.match(/\p{L}+/gu)!.sort((a, b) => b.length - a.length)[0]!;
+    const lost: unknown[] = [];
+    for (const { slides } of theirs.map((m) => m.quiz)) for (const s of slides) {
+      if (s.type !== "question") continue;
+      for (const language of ["ro", "en"] as const) {
+        const asked = { words: longest(s.text[language]!), bible: s.reference[language]!, language };
+        const { questions, sources } = await quizzes.questions(asked);
+        if (!questions.some((q) => q.id === s.id && q.source === "ebiblia.pro") || sources[0]?.url !== "https://ebiblia.pro/#quiz") lost.push([s.id, asked]);
+      }
+    }
+    expect(lost).toEqual([]);
   });
 });
 
