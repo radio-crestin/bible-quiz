@@ -158,7 +158,7 @@ describe("before a game", () => {
     await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
   }));
 
-  test("a double tap on Continue only shows the room question: no game begins", () => visit(async (page) => {
+  test("a double tap on Continue, or Enter held down, only shows the room question: no game begins", () => visit(async (page) => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();
     await asksHow(page, "How do you want to play?");
@@ -168,6 +168,9 @@ describe("before a game", () => {
     await press();
     await Bun.sleep(700);
     expect([new URL(page.url()).pathname, await page.locator(".ways h3").innerText()]).toEqual(["/", "Is everyone in the same room?"]);
+    // Enter held down says so again and again, also after that half second: only its first press counts.
+    const enter = (repeat: boolean) => page.evaluate((repeat) => document.querySelector(".start-foot button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true })), repeat);
+    expect([await enter(true), await enter(false)]).toEqual([false, true]);
   }));
 
   test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
