@@ -122,6 +122,7 @@ export type ToServer =
   | { t: "ready" } // online, in the lobby
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more
+  | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back
   | { t: "answer"; index: number; choice: number[] }
   | { t: "whoChose" } // a player, once the question is over
   | { t: "places" } // a player, in the middle of a game

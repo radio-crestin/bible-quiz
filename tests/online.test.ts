@@ -226,6 +226,26 @@ describe.concurrent("with friends", () => {
     expect(friend.closed).not.toBe(CLOSED.gone);
   });
 
+  test("whoever is left alone hears at once that there is no place any more, and of it again when the friend is back with their points", async () => {
+    const { code, token } = await open();
+    const starter = await Seat.player(code, { host: token }), friend = await Seat.player(code), pass = { id: friend.joined!.id, token: friend.joined!.token };
+    starter.next();
+    await Promise.all([answers(starter, 0, 1), answers(friend, 0, 0)]);
+    await starter.phase("reveal", 0);
+    expect(starter.view!.solo).toBeUndefined();
+    const points = starter.view!.top!.find((p) => p.id === pass.id)!.score;
+    friend.say({ t: "gone" });
+    friend.leave();
+    await starter.until((s) => s.view!.solo === true);
+    const back = await Seat.open(code, { role: "player", ...pass });
+    await back.until((s) => s.view?.me !== undefined);
+    expect([back.view!.solo, back.view!.me!.score]).toEqual([undefined, points]);
+    back.say({ t: "places" });
+    await back.until((s) => s.heard.some((m) => m.startsWith('{"t":"places"')));
+    await starter.phase("ready", 1);
+    expect(starter.view!.solo).toBeUndefined();
+  });
+
   test("whoever leads it chooses in the lobby how often the leaderboard is shown, and nobody else", async () => {
     const { code, token } = await open();
     const friend = await Seat.player(code);

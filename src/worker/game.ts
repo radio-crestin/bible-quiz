@@ -76,6 +76,7 @@ export interface Player {
   came: number;
   invited?: number; // online: when they last sent the link to somebody from the lobby
   left: number; // when their phone last let go, 0 while it is here
+  gone?: number; // when they said that they leave, until they are back
   score: number;
   streak: number;
   rank: number;
@@ -543,11 +544,11 @@ export class Game {
     return view;
   }
 
-  /** Whether there is nobody to compare with: `me`, or the only one there is for a host or a big screen, plays against no other player, or no other team. Whoever has been away for longer than a while is not one, unless the game had ended. */
+  /** Whether there is nobody to compare with: `me`, or the only one there is for a host or a big screen, plays against no other player, or no other team. Whoever said that they leave, or has been away for longer than a while, is not one, unless the game had ended. */
   private solo(now: number, me?: Player): boolean {
     if (this.alone) return true;
     const { phase, since } = this.state, end = phase === "podium" ? Math.min(now, since) : now;
-    const there = [...this.players.values()].filter((p) => p.robot !== undefined || !p.left || end - p.left < KEPT_MS);
+    const there = [...this.players.values()].filter((p) => p.robot !== undefined || (!(p.gone! < end) && (!p.left || end - p.left < KEPT_MS)));
     if (this.state.teams) return new Set(there.concat(me ?? []).map((p) => p.team)).size < 2;
     return me ? !there.some((p) => p !== me && !p.hidden) : there.filter((p) => !p.hidden).length < 2;
   }

@@ -11,7 +11,7 @@
 .why-sheet h1 { font: 700 1em/1.25 var(--calm); letter-spacing: 0; text-shadow: none; }
 .on-hold { font-weight: 700; }
 .hold-on { flex: none; width: 54px; min-height: 54px; padding: 0; --btn: var(--mist); --btn-t: var(--ink); --edge: #b4c8f0; } .hold-on.wordy { width: auto; padding-inline: .9em; }
-@media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } } @media (max-width: 480px) { .mine-foot:has(.team-tag) .hold-on span { display: none; } .mine-foot:has(.team-tag) .hold-on.wordy { width: 54px; } } /* beside the team and the place there is no room for words */
+@media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } } @media (max-width: 480px) { .mine-foot:has(.my-place) .hold-on span { display: none; } .mine-foot:has(.my-place) .hold-on.wordy { width: 54px; } } /* beside the name, the place and the points there is no room for words */
 @media (max-height: 600px) { .hold-on { min-height: 48px; } .explained .standing span { display: none; } }
 @media (orientation: landscape) and (max-height: 520px) {
   .turn-top.explained:has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .explained .says { flex-flow: column; align-items: center; align-content: center; } .explained .standing { flex-basis: auto; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }

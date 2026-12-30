@@ -668,6 +668,20 @@ describe("the place among the others", () => {
     }
   });
 
+  test("somebody who says that they leave is nobody to compare with at once, until they are back; said after the end, it changes nothing", () => {
+    const game = make("friends");
+    join(game, ["ana", "dan"]);
+    game.next("lobby", -1, 1000);
+    const solo = (now: number) => game.view("player", now, new Set(["ana"]), "ana").solo;
+    game.players.get("dan")!.gone = 2000;
+    expect(solo(2001)).toBe(true);
+    game.players.get("dan")!.gone = undefined;
+    expect(solo(2002)).toBeUndefined();
+    game.finish(5000);
+    game.players.get("dan")!.gone = 6000;
+    expect(solo(7000)).toBeUndefined();
+  });
+
   test("who left only after the end stays the one whom the winner beat", () => {
     const game = make("friends");
     join(game, ["ana", "dan"]);

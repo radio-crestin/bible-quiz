@@ -337,6 +337,12 @@ export class GameRoom extends LiveObject<Env> {
       }
       case "kick":
         return seat.host && typeof m.id === "string" && this.remove(m.id, now);
+      case "gone": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || game.alone || game.state.phase === "lobby") return;
+        player.gone = now;
+        return this.changed(now);
+      }
       case "leave":
         return seat.id && this.remove(seat.id, now);
       case "end":
@@ -371,6 +377,7 @@ export class GameRoom extends LiveObject<Env> {
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
     if (known) {
       player.left = 0;
+      player.gone = undefined;
       this.game!.resume(now);
     }
     const { way } = this.game!.state;
