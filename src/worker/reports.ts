@@ -28,6 +28,14 @@ const rights = (q: Question) => options({ ...q, options: q.options.filter((o) =>
 export const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
 export const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
 
+/** What somebody wrote, as the database will have it: without the options they left empty. A decision that is kept has to be just what stands in the quizzes, or the next version would see another question there. */
+export function proper(input: unknown): Question {
+  const parsed = question.safeParse(input);
+  if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
+  if (slideProblems(parsed.data).length) throw new Refused("problems");
+  return JSON.parse(written({ ...parsed.data, options: parsed.data.options.filter((o) => filled(o.text)) })) as Question;
+}
+
 /** Where a question stood before it was changed there. */
 export interface Place { quiz: string; at: number; slide: Question }
 
@@ -156,11 +164,7 @@ export class Reports {
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
     void this.mine; // signed in, before anything else
-    const parsed = question.safeParse(input);
-    if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
-    const now = parsed.data;
-    if (slideProblems(now).length) throw new Refused("problems");
-
+    const now = proper(input);
     return oneByOne(async () => {
       const { quizzes, ready, places } = await this.change(quizId, was, now);
       // Of the site's own quizzes: every new version has to keep it, so it is written down as a decision.
@@ -210,7 +214,7 @@ export class Reports {
             return s;
           }
           place = { quiz: row.id, at, slide: s };
-          return now ? worded(s, { ...now, options: now.options.filter((o) => filled(o.text)) }) : s;
+          return now ? worded(s, now) : s;
         });
         if (!place) continue;
         const next = now ? { ...quiz, slides } : without(quiz, was.id!);

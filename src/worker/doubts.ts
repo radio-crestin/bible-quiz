@@ -1,10 +1,9 @@
 import type { Database } from "../host/db";
-import { type Question, question as questionSchema } from "../shared/quiz";
-import { slideProblems } from "../shared/check";
-import { type Text } from "../shared/text";
+import type { Question } from "../shared/quiz";
+import type { Text } from "../shared/text";
 import type { Viewer } from "./auth";
 import { Refused } from "./quizzes";
-import { type Place, Reports, oneByOne, sameQuestion } from "./reports";
+import { type Place, Reports, oneByOne, proper, sameQuestion } from "./reports";
 
 /** What is wrong with a question: its marked answer, another answer that is right too, or only how it is worded. */
 export type Kind = "wrong" | "another" | "wording";
@@ -57,13 +56,7 @@ export class DoubtsDesk {
 
   /** `was` is the question as the owner saw it, `own` their words for "written". Gives how many quizzes changed. */
   async decide(id: string, decision: Decision, was: Question, own?: unknown): Promise<{ quizzes: number }> {
-    let now: Question | null = null;
-    if (decision === "written") {
-      const parsed = questionSchema.safeParse(own);
-      if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
-      if (slideProblems(parsed.data).length) throw new Refused("problems");
-      now = parsed.data;
-    }
+    let now = decision === "written" ? proper(own) : null;
     return oneByOne(async () => {
       const one = (await this.list()).open.find((d) => d.id === id);
       // Decided meanwhile, in another window; or the question is not the one they read.

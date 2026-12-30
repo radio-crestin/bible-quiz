@@ -72,13 +72,14 @@ describe("the owner's decisions", () => {
     const [taken, written, kept, out] = ids as [string, string, string, string];
     const was = (await open(kept)).question;
     const own: Question = { ...(await open(written)).question, options: [{ text: { ro: "Da", en: "Yes" }, correct: true }, { text: { ro: "Nu", en: "No" }, correct: false }] };
+    const empty = { text: { ro: "", en: " " }, correct: false }; // the window has four places for options, and sends those that were left empty too
     const long = (await now(out)).map((q) => q.questions);
     for (const { id } of some) await d1.prepare("INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES (?, 'x', 'Ana', 900, 5, 1)").bind(id).run();
     const results = async () => (await d1.prepare("SELECT count(*) AS n FROM result").first<{ n: number }>())!.n;
     const before = await results();
     expect(before).toBe(some.length);
     expect((await decide(taken, "taken")).quizzes).toBe((await now(taken)).length);
-    await decide(written, "written", own);
+    await decide(written, "written", { ...own, options: [...own.options, empty, empty] });
     expect((await decide(kept, "kept")).quizzes).toBe(0);
     await decide(out, "out");
     const holds = async () => {
@@ -166,8 +167,10 @@ describe("the owner's decisions", () => {
     const other = some.at(-1)!, asked = asks(other.quiz)[0]!;
     await keepReport(d1, other.id, asked, "Noe");
     const own: Question = { ...asked, options: [{ text: { ro: "Noe", en: "Noah" }, correct: true }, { text: { ro: "Sem", en: "Shem" }, correct: false }] };
-    await new Reports(d1, viewer).correct(other.id, asked, own);
+    await d1.prepare("INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES (?, 'x', 'Ana', 900, 5, 1)").bind(other.id).run();
+    await new Reports(d1, viewer).correct(other.id, asked, { ...own, text: { ...own.text, ro: `${own.text.ro}\0` }, options: [...own.options, { text: { ro: "", en: "" }, correct: false }] });
     await deploy();
+    expect((await d1.prepare("SELECT count(*) AS n FROM result").first<{ n: number }>())!.n).toBe(1);
     expect((await now(asked.id!)).map((q) => sameQuestion(q.is!, own))).not.toContain(false);
     expect((await desk.list()).settled).toMatchObject([{ id: asked.id, decision: "written" }]);
     await desk.undo(asked.id!);
