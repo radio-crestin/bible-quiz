@@ -557,3 +557,20 @@ test("the end of the first page has the two smaller links on a line of their own
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
 }));
+
+test("the end of the first page leads to the code by GitHub's name and mark, in both languages, and only once everyone can open it", async () => {
+  const code = "https://github.com/radio-crestin/bible-quiz";
+  for (const [url, language, words] of [[code, "en", "Open source on GitHub"], [code, "ro", "Cod open source pe GitHub"], [null, "en", ""]] as const)
+    await visit(async (page) => {
+      let asked = 0;
+      await page.route(/\/source$/, (route) => (asked++, route.fulfill({ contentType: "application/json", body: JSON.stringify({ url }) }))); // the site's answer; that it asks GitHub is in source.test.ts
+      await page.addInitScript((language) => localStorage.setItem("bq:lang", language), language);
+      await page.goto(SITE);
+      await page.locator("footer .foot-links a").first().waitFor();
+      const link = page.locator('footer a[href*="github"]');
+      if (url) await link.waitFor();
+      else await page.waitForLoadState("networkidle");
+      expect([asked, await link.count()]).toEqual([1, url ? 1 : 0]);
+      if (url) expect([await link.getAttribute("href"), (await link.innerText()).trim(), await link.locator("svg").count()]).toEqual([url, words, 1]);
+    });
+});
