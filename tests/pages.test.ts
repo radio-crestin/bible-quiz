@@ -209,3 +209,69 @@ describe("what a quiz is about", () => {
     expect([await own.locator("strong").innerText(), await own.locator(".face").count(), await own.locator("img").count()]).toEqual([name, 1, 0]);
   }));
 });
+
+describe("where a quiz is made", () => {
+  const file = (title: string, text: string) => {
+    const words = (said: string) => ({ ro: said, en: said });
+    const slides = [{ type: "question", text: words(text), options: [{ text: words("Yes"), correct: true }, { text: words("No") }] }];
+    return { name: "quiz.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format: "bible-quiz/1", title: words(title), slides })) };
+  };
+  /** Up to what was found in the file: whether the window warns, and what its button does. */
+  const bring = async (page: Page, ...from: [string, string]) => {
+    await button(page, "Import").first().click();
+    await page.locator("dialog input[type=file]").setInputFiles(file(...from));
+    await page.locator("dialog .found").waitFor();
+    return [await page.getByText("The file will replace everything now in this quiz.").count(), await page.locator("dialog .dialog-end .btn").last().innerText()];
+  };
+  const bringIn = async (page: Page) => (await page.locator("dialog .dialog-end .btn").last().click(), page.locator("dialog").waitFor({ state: "detached" }));
+
+  test("a new one starts by the person's own quizzes, a file comes in on its page, and one with something in it is not replaced without a warning", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    const make = button(page, "Create a new quiz");
+    await make.waitFor();
+    // The only one is in the page itself, under the words that say what will be there; no Import beside it.
+    expect([await make.count(), await page.locator("main .empty .btn").count(), await button(page, "Import").count()]).toEqual([1, 1, 0]);
+    await make.click();
+    await page.waitForURL(/\/panel\/.+/);
+    await page.locator("main input").first().waitFor();
+    expect(await bring(page, "From a file", "First?")).toEqual([0, "Import"]);
+    await bringIn(page);
+    await page.getByText("First?").first().waitFor();
+
+    expect(await bring(page, "Another file", "Second?")).toEqual([1, "Replace"]);
+    await page.goto(`${SITE}/panel`); // away, without pressing it
+    const own = page.locator(".quiz-list li");
+    await own.first().waitFor();
+    expect([await own.count(), await own.first().locator("strong").innerText()]).toEqual([1, "From a file"]);
+    expect([await make.count(), await button(page, "Import").count()]).toEqual([1, 0]);
+  }));
+
+  test("a word typed a moment ago counts too, before it is saved", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await button(page, "Create a new quiz").click();
+    await page.locator("main input").first().fill("Mine");
+    expect(await bring(page, "From a file", "First?")).toEqual([1, "Replace"]);
+  }));
+
+  test("on a phone, what stands above the first field stays there as its first letter is typed", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await button(page, "Create a new quiz").click();
+    const offer = page.locator("main .file-first"), title = page.locator("main input").first();
+    await offer.waitFor();
+    await title.fill("M");
+    await page.locator(".status.saved").waitFor(); // drawn again since the letter
+    expect([await title.inputValue(), await offer.count()]).toEqual(["M", 1]);
+  }));
+});
+
+test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+  await page.goto(SITE);
+  const links = page.locator("footer .foot-links a");
+  await links.first().waitFor();
+  expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
+  for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+    expect(await page.locator(`footer a[href="${path}"]`).count()).toBe(1);
+    expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
+  }
+}));
