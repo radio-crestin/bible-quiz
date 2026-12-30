@@ -14,13 +14,13 @@ const made = compose(all);
 const translated = all.filter((q) => q.en);
 
 describe("the questions of Resurse Creștine", () => {
-  test("are the only ones the site offers, each with their name and three options of theirs", async () => {
+  test("are the only ones the site offers, each with their name and their options: three, or two where the third was only a dash", async () => {
     const theirs = new Set(all.map((q) => q.id));
     for (const { id, quiz } of await everyReady()) {
       expect([id, quiz.source?.name]).toEqual([id, "Resurse Creștine"]);
       expect([id, quiz.slides.filter((s) => s.type !== "question" || !theirs.has(s.id!))]).toEqual([id, []]);
     }
-    expect(all.filter((q) => !q.from.some((day) => q.id === `rc-${day}`) || q.ro.o.length !== 3).map((q) => q.id)).toEqual([]);
+    expect(all.filter((q) => !q.from.some((day) => q.id === `rc-${day}`) || !(q.ro.o.length === 3 || (q.ro.o.length === 2 && q.right.length === 1))).map((q) => q.id)).toEqual([]);
   });
 
   test("are written with the right letters and signs, in both languages", () => {
@@ -32,7 +32,8 @@ describe("the questions of Resurse Creștine", () => {
     const said = all.flatMap((q) => [q.ro, q.en!].flatMap((w) => [w.q, ...w.o].map((s) => [q.id, s] as const)));
     for (const [why, sign] of wrong) expect([why, said.filter(([, s]) => sign.test(s))]).toEqual([why, []]);
     expect(all.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => o.endsWith(".")).map((o) => [q.id, o]))).toEqual([]);
-    expect(all.filter((q) => q.ro.q.includes("______") !== q.en!.q.includes("______")).map((q) => q.id)).toEqual([]);
+    expect(all.filter((q) => q.ro.q.split("______").length !== q.en!.q.split("______").length).map((q) => q.id)).toEqual([]);
+    expect(all.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => !/[\p{L}\d]/u.test(o)).map((o) => [q.id, o]))).toEqual([]); // an option says something
     for (const [open, close] of ["„”", "«»", "“”"].map((s) => [...s] as [string, string])) expect(all.filter((q) => [q[open === "“" ? "en" : "ro"]!].some((w) => [w.q, ...w.o].some((s) => s.split(open).length !== s.split(close).length))).map((q) => [open, q.id])).toEqual([]);
   });
 
