@@ -1,5 +1,5 @@
 /**
- * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>] [--image <one>]
+ * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>]
  * They come in, answer, and see the end; then all of them lose their connection at once, and the site starts again under them; then others only look through the list
  * and search. --more: with so many people, one after another, to see where it ends. Each answer, point and place is checked. --questions: in each game, 0 for whole quizzes.
  * It takes some minutes, needs Docker, and writes a table and a JSON file. It never asks any other site: it starts its own copy (copy.ts). For a real site, a hall that behaves well: scripts/hall.ts.
@@ -186,7 +186,7 @@ try {
     await finish(`home page, ${each} a second`, 0, 0, began, watch, {}, {});
   }
   for (const count of more) await stage(`${count} people`, count, Math.floor(count / 2 / HALL));
-  if (more.length && !said("profile") && !said("alone")) await stage("and after that", 200, 0); // it is well again by itself
+  if (more.length && !said("profile")) await stage("and after that", 200, 0); // it is well again by itself
   if (said("profile")) await copy.halt();
   const errors = await copy.logs();
   if (errors) console.log(`\nThe site's own errors:\n${errors.slice(0, 4000)}`);
