@@ -6,6 +6,7 @@ import "./styles/panel.css";
 import "./styles/online.css";
 import "./styles/teams.css";
 import "./styles/why.css";
+import "./styles/graph.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";

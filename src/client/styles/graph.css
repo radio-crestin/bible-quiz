@@ -1,0 +1,22 @@
+/* What everybody chose, as a graph: on a phone under the verdict, on white, where the four colours are at their strongest; on the big screen on the stage. All in it is as large as its letters. */
+.graph { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 1.35em .3em 0 calc(var(--digits) * .5em + .75em); font-family: var(--loud); font-variant-numeric: tabular-nums; } .graph > .icon { position: absolute; top: 0; left: 0; width: .85em; height: .85em; color: var(--says); }
+.graph-in, .graph-feet { position: relative; display: flex; align-items: flex-end; justify-content: space-around; }
+.graph-line { position: absolute; inset: auto 0 calc(var(--at) * 100%); height: 0; border-top: 1px solid var(--lines); } .graph-line small { position: absolute; right: calc(100% + .45em); translate: 0 -50%; color: var(--says); font-size: .8em; font-weight: 700; line-height: 1; }
+.bar { position: relative; flex: 0 1 19%; height: calc(var(--part) * 100%); min-height: 3px; } .bar i { position: absolute; inset: 0; border-radius: .3em .3em 0 0; background: var(--c); transform-origin: bottom; animation: grow .55s var(--out) .35s backwards; } .bar b { position: absolute; inset: auto -1em calc(100% + .1em); font-weight: 900; line-height: 1; text-align: center; animation: pop .3s var(--spring) .75s backwards; }
+.graph-feet > span { flex: 0 1 19%; display: flex; justify-content: center; align-items: center; gap: .2em; height: 1.45em; color: var(--c); } .graph-feet .symbol { width: 1em; height: 1em; } .graph .graph-feet :is(.tick, .oops) { position: static; width: 1.2em; height: 1.2em; font-size: 1em; background: var(--good); color: #fff; } .graph .graph-feet .oops { background: var(--danger); } .graph .graph-feet :is(.tick, .oops) .icon { width: .8em; height: .8em; }
+.graph-sheet { min-height: 0; min-width: 0; padding: 9px 12px 4px; border-radius: 16px; background: #fff; color: var(--ink); box-shadow: inset 0 -5px 0 #cad9fa; font-size: clamp(.95rem, 2.4dvh, 1.3rem); cursor: pointer; animation: arrive .3s; --lines: var(--line); --says: var(--soft); }
+.turn-top.graphed { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+@media (max-height: 600px) { .turn:has(.voted) { --ask: max(.52, min(.55, var(--part-top))); } }
+/* On the big screen: under the question, or beside the explanation (why.css). */
+.bars { position: absolute; inset: calc(var(--u) * 10) 0 calc(var(--u) * -5.6); /* down to the answers: the clock between them is gone */ margin-inline: auto; width: calc(var(--u) * 62); font-size: calc(var(--u) * 2.5); animation: arrive .3s .35s backwards; --lines: #ffffff40; --says: var(--pale); }
+/* On a phone with an explanation: above it, and what is said of the own place makes room where it is short: it is at the foot of the page, too. */
+.turn-top.graphed.explained:has(.says) { grid-template-rows: auto minmax(104px, 4fr) minmax(0, 5fr); } @media (max-height: 700px) { .graphed.explained .standing { display: none; } }
+@media (max-height: 600px) {
+  .graphed :is(.standing, .rank) { display: none; } .graph-sheet { padding: 5px 8px 3px; font-size: .92rem; } .graph { padding-top: 1.15em; } .graph > .icon, .graph .between small { display: none; } .graph .graph-feet > span { height: 1.3em; } .explained .bar b { font-size: .88em; }
+}
+/* Low or wide, the graph and the explanation stand side by side under the verdict. */
+@media (max-height: 600px), (min-aspect-ratio: 1/1) { .turn-top.graphed.explained:has(.says) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); } .graphed.explained .says { grid-column: 1 / -1; } }
+/* A phone held sideways: the verdict, the graph and the explanation in one row, and the right number itself is marked, as there is no height for a row of marks. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .turn-top.graphed.explained:has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 4fr) minmax(0, 6fr); } .turn-top.graphed .says { grid-column: auto; } .graph-feet { display: none; } .graph { padding-bottom: 3px; } .bar.is-right b { inset-inline: 0; justify-self: center; width: fit-content; margin-inline: auto; padding: .1em .55em; border-radius: 99px; background: var(--good); color: #fff; }
+}

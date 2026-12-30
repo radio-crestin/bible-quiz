@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { quizProblems, playable } from "../src/shared/check";
 import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
-import { leaderboardsAfter, pointsFor } from "../src/shared/score";
+import { leaderboardsAfter, pointsFor, scaleOf } from "../src/shared/score";
 import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS } from "../src/worker/game";
 import { NAME_MOST, SAID, THINGS, funnyName, nameOf } from "../src/shared/names";
 
@@ -525,4 +525,12 @@ describe("the quiz format", () => {
     expect(quizSchema.safeParse({ title: "x", slides: [], source: { name: "x", url: "javascript:alert(1)" } }).success).toBe(false);
     expect(quizSchema.safeParse({ title: "x", slides: [ask({ options: [] })] }).success).toBe(false);
   });
+});
+
+test("the scale beside a graph: whole people in equal, round steps from 0, few of them, and the highest column fits in it and fills most of it", () => {
+  expect([0, 1, 2, 3, 4, 7, 14, 16, 187, 4800].map(scaleOf)).toEqual([[0, 1], [0, 1], [0, 1, 2], [0, 1, 2, 3], [0, 2, 4], [0, 5, 10], [0, 5, 10, 15], [0, 10, 20], [0, 100, 200], [0, 2000, 4000, 6000]]);
+  for (let most = 1; most <= 6000; most++) {
+    const marks = scaleOf(most), step = marks[1]!, top = marks.at(-1)!;
+    expect({ most, ok: marks.length <= 4 && marks.every((n, i) => n === i * step) && /^[125]0*$/.test(String(step)) && top >= most && most > top / 2 }).toEqual({ most, ok: true });
+  }
 });

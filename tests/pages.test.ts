@@ -203,6 +203,38 @@ describe("in a game", () => {
     expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
   }));
 
+  test("once the answer is told, a phone shows a graph of what everybody chose, with a scale and the right one marked, and nothing of it before", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: ["Moses", "Noah, the son of a man called Lamech", "Abraham", "David"].map((name, n) => ({ text: both(name), correct: n === 1 })) };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, ask] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId })).body;
+    const host = await Seat.open(code, { role: "host", token }), others = await Promise.all(Array.from({ length: 4 }, () => Seat.player(code)));
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Rut");
+    await page.locator("form.join button[type=submit]").click();
+    await page.locator("form.join").waitFor({ state: "detached" });
+    host.next();
+    await Promise.all(others.map((seat) => seat.phase("open", 0)));
+    await Bun.sleep(Math.max(0, host.view!.opensAt - Date.now()) + 50);
+    others.forEach((seat, n) => seat.answer(n ? 1 : 3)); // three are right, one says David
+    await host.until((s) => s.view!.answered === 4 || s.heard.at(-1)!.includes('"answered":4'));
+    const tile = page.locator("button.tile:not([disabled])").first();
+    await tile.waitFor();
+    expect(await page.locator(".graph, .bar").count()).toBe(0); // four have answered, and this phone hears nothing of what
+    await tile.click();
+    await page.locator(".graph").waitFor();
+    expect(await page.locator(".graph .bar b").allInnerTexts()).toEqual(["1", "3", "0", "1"]);
+    expect(await page.locator(".graph .bar").evaluateAll((bars) => bars.map((bar) => [bar.classList[1], Number((bar as HTMLElement).style.getPropertyValue("--part")).toFixed(2)]))).toEqual([["pink", "0.33"], ["orange", "1.00"], ["mint", "0.00"], ["purple", "0.33"]]);
+    expect(await page.locator(".graph-line").allInnerTexts()).toEqual(["0", "1", "2", "3"]);
+    const marks = page.locator(".graph-feet > span");
+    expect([await marks.nth(1).locator(".tick").count(), await marks.nth(0).locator(".oops").count(), await page.locator(".graph-feet :is(.tick, .oops)").count()]).toEqual([1, 1, 2]); // the right one, and their own
+    host.next();
+    await page.locator(".turn-after").waitFor();
+    expect(await page.locator(".turn-after").getAttribute("style")).toBeNull(); // not the answers' own rows, too low for a leaderboard: the verse then lay over it
+    expect(await page.locator(".graph").count()).toBe(0);
+    host.say({ t: "end" });
+  }));
+
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), text = (ro: string, en: string) => ({ ro, en });
     const quizId = (await maker.send("POST", "/api/quizzes", {
