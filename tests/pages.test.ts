@@ -192,7 +192,8 @@ describe("the address says the language", () => {
     host.say({ t: "limit", players: 4 });
     const ana = await Seat.player(code);
     ana.say({ t: "create" });
-    const { own } = (await ana.until((v) => Boolean(v.me?.own))).me!;
+    await ana.until((s) => Boolean(s.view?.me?.own));
+    const { own } = ana.view!.me!;
     await page.goto(`${SITE}/en/${code}?team=${own!.key}`);
     await page.fill("#name", "Dan");
     await speakOn(page, "ro");
