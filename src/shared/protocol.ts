@@ -48,7 +48,7 @@ export interface View {
   role: Role;
   code: string;
   way: Way;
-  quizId?: string; // online: for the next game, and its leaderboard
+  quizId?: string; // online: for the next game, and its leaderboard; anywhere at the end: it is not offered again
   title: Text;
   phase: Phase;
   index: number; // the slide's number from 0, -1 in the lobby
@@ -61,10 +61,11 @@ export interface View {
   players: number;
   answered: number;
   slide: SlideView | null;
+  sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page stays silent
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector; a phone, in the lobby: with many players, only some
+  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
@@ -109,13 +110,13 @@ export interface Report { question: Question; quizzes: { id: string; title: Text
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "names"; lang: Lang } // two other random names, for who has not joined yet
-  | { t: "join"; name: string; key?: string } // one of the last two given. `key`, online: agrees to be on the leaderboard, as the owner of this key
+  | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
+  | { t: "room"; apart: boolean } // whoever opened the game: whether people are in different places
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
@@ -137,14 +138,10 @@ export type ToServer =
 /** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
 export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
 
-/** Two names to choose from: which of them fits is asked on the page, and the answer stays there. */
-export interface Names { man: string; woman: string }
-
 export type Refusal = "taken" | "full" | "host" | "started" | "team";
 
 export type ToClient =
   | View
-  | ({ t: "names" } & Names)
   | { t: "joined"; id: string; token: string }
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }

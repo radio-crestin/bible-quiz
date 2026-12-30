@@ -233,25 +233,29 @@ describe.concurrent("a live game", () => {
     expect(screen.view!.music).toEqual({ choice: "none", loud: 10, off: true });
   }, 30_000);
 
-  test("the site gives every name: a typed one is ignored, and no two are alike", async () => {
+  test("everyone types their name: it is cleaned, an empty one is none, and no two are alike", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.open(code, { role: "player" });
-    phone.say({ t: "join", name: "Ion Popescu" }); // before any was offered: nothing happens
-    phone.say({ t: "names", lang: "en" });
-    phone.say({ t: "names", lang: "en" });
-    await phone.until((s) => s.offered.length === 2);
-    for (const name of ["Ion Popescu", phone.offered[0]!.man, undefined as never]) phone.say({ t: "join", name }); // typed, no longer offered, none
-    phone.say({ t: "join", name: phone.offered[1]!.man });
+    for (const nothing of ["", "  \u200b ", undefined as never, 7 as never]) phone.say({ t: "join", name: nothing }); // no name: nothing happens
+    phone.say({ t: "join", name: "Robot 7" }); // only the site's own are called that
+    await phone.until((s) => s.heard.some((m) => m.includes('"taken"')));
+    expect(phone.joined).toBeNull();
+    phone.say({ t: "join", name: "  Ion \u202e  Popescu\n" });
     await phone.until((s) => s.view?.me !== undefined);
-    expect(phone.name).toBe(phone.offered[1]!.man);
-    phone.say({ t: "names", lang: "en" }); // too late for another
-    const others = await Promise.all(Array.from({ length: 30 }, (_, i) => Seat.player(code, { lang: i % 2 ? "ro" : "en", kind: i % 3 ? "man" : "woman" })));
+    expect(phone.name).toBe("Ion Popescu");
+    const same = await Seat.open(code, { role: "player" });
+    same.say({ t: "join", name: "ion popescu" }); // two that look alike in a list
+    await same.until((s) => s.heard.some((m) => m.includes('"taken"')));
+    same.say({ t: "join", name: "Ion Popescu 2" }); // and the same phone tries another
+    await same.until((s) => s.view?.me !== undefined);
+    same.say({ t: "leave" });
+    const others = await Promise.all(Array.from({ length: 30 }, () => Seat.player(code)));
     await host.until((s) => s.view?.names?.length === 31);
     const names = host.view!.names!.map((p) => p.name);
     expect(new Set(names).size).toBe(31);
     expect(names).toContainAllValues([phone, ...others].map((s) => s.name));
-    expect(host.heard.join("")).not.toContain("Popescu");
+    expect(host.heard.join("")).not.toContain("\u202e");
   }, 30_000);
 
   test("the clock closes a question nobody answers", async () => {
@@ -502,8 +506,7 @@ describe.concurrent("a live game", () => {
     await back.until((s) => s.view?.me?.name === ioan.name);
     const many = await Seat.player(code);
     many.say({ t: "hello", role: "player" });
-    many.say({ t: "names", lang: "ro" });
-    many.say({ t: "join", name: many.offered[0]!.man });
+    many.say({ t: "join", name: "Again" });
     const last = await Seat.player(code);
     await host.until((s) => s.view!.names!.some((p) => p.name === last.name));
     expect(host.view!.names!.map((p) => p.name)).toEqual([ioan.name, many.name, last.name]);

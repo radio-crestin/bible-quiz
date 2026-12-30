@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
-import type { Names, View } from "../shared/protocol";
+import { NAME_MOST, funnyName } from "../shared/names";
+import type { View } from "../shared/protocol";
 import { leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
@@ -10,31 +11,29 @@ import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
 import { type Link as LinkState, useLeft } from "./live";
 import { back, hold, path } from "./route";
-import { useStore } from "./store";
+import { store, useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
 export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
-/**
- * Male or female, then a name that fits. Two names came, one of each kind: only the one taken goes back,
- * so what the person answers here is neither sent nor kept.
- */
-export function NamePick({ names, who, onWho, onOther }: { names: Names | null; who: keyof Names | null; onWho: (who: keyof Names) => void; onOther: () => void }) {
+/** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
+export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
+  const [rolled, setRolled] = useState("");
+  const roll = () => {
+    const next = funnyName(lang.value, name);
+    setRolled(next);
+    onName(next);
+  };
   return (
-    <>
-      <fieldset class="pick-kind">
-        <legend>{t.whoAsk}</legend>
-        {(["man", "woman"] as const).map((one) => (
-          <label key={one} class={`btn ${who === one ? "" : "quiet"}`}>
-            <input type="radio" name="who" checked={who === one} onChange={() => onWho(one)} /><Icon name={one} />{t[one]}
-          </label>
-        ))}
-      </fieldset>
-      <p class={who ? "new-name" : "new-name none"} aria-live="polite">{who ? <strong key={names?.[who]} class="pop">{names?.[who] ?? "…"}</strong> : t.whoWhy}</p>
-      <button type="button" class="btn quiet" disabled={!who || !names} onClick={onOther}><Icon name="dice" />{t.otherName}</button>
-    </>
+    <div class="name-field">
+      <input id="name" class={name.length > 13 ? "long" : ""} type="text" value={name} maxLength={NAME_MOST} placeholder={t.nameHint} autoComplete="nickname" autoCapitalize="words" spellcheck={false} enterKeyHint="done" aria-invalid={Boolean(wrong)} aria-describedby="name-wrong"
+        onFocus={(e) => e.currentTarget.select()} onInput={(e) => onName(e.currentTarget.value)} />
+      <button type="button" class="btn quiet" aria-label={t.funnyName} title={t.funnyName} onClick={roll}><Icon name="again" /></button>
+      <div class="heard" aria-live="polite"><span class="spoken">{rolled}</span></div>
+      <p id="name-wrong" class="error" role="alert">{wrong}</p>
+    </div>
   );
 }
 
@@ -103,6 +102,21 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
     </>
   );
 }
+
+/** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
+export const onStage = store(false);
+/** One thing to do or a few to set, in the middle of the stage. */
+export function Centre({ children }: { children: ComponentChildren }) {
+  useLayoutEffect(() => (onStage.set(true), () => onStage.set(false)), []);
+  return <><TopBar /><main class="centre">{children}</main></>;
+}
+/** A card there with its name, and what it asks for. */
+export const Sheet = ({ title, lead, children, onSend, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; after?: ComponentChildren }) => (
+  <Centre>
+    <form class="card account sign-in pop" onSubmit={(e) => (e.preventDefault(), onSend?.(e.currentTarget))}><header><h1>{title}</h1>{lead && <p>{lead}</p>}</header>{children}</form>
+    {after}
+  </Centre>
+);
 
 /** One answer: as a button on a phone, as a plate anywhere else. `idle`: a button that takes no more answers. `own`: what was answered, and was wrong. */
 export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
@@ -201,8 +215,8 @@ export function LeaderboardEvery({ every, questions, onChange }: { every?: numbe
 }
 
 /** A message in the middle of the page, for when there is nothing else to show. */
-export function Notice({ title, children }: { title: string; children?: ComponentChildren }) {
-  return <><header class="top"><Back /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
+export function Notice({ title, corner, children }: { title: string; /** What stands beside the language. */ corner?: ComponentChildren; children?: ComponentChildren }) {
+  return <><header class="top"><Back />{corner}<LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;

@@ -1,15 +1,17 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Failed, call, loadMe, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
 import { useAct } from "../online";
-import { Icon, Loading, Page } from "../ui";
+import { Centre, Icon, Loading, Sheet } from "../ui";
 import { t } from "../words";
-import { MyAccount } from "./me";
+import { useOnTop } from "../mine";
+import { MyAccount, OnTop } from "./me";
 import { typed } from "./password";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
-export function Login({ stay = false }: { stay?: boolean }) {
+export function Login({ stay = false, after }: { stay?: boolean; /** What stands below it. */ after?: ComponentChildren }) {
   const [{ asked, error }] = useState(() => {
     const query = new URLSearchParams(stay ? "" : location.search);
     const error = query.get("error"); // why Google sent them back
@@ -51,10 +53,9 @@ export function Login({ stay = false }: { stay?: boolean }) {
       setBusy(false);
     }
   };
-  if (!site) return <Page title={t.signIn}><Loading /></Page>;
+  if (!site) return <Centre><Loading /></Centre>;
   return (
-    <Page title={isNew ? t.signUp : t.signIn} lead={t.accountWhy}>
-      <form class="card account sign-in" key={String(isNew)} onSubmit={(e) => (e.preventDefault(), void send(e.currentTarget))}>
+    <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={t.accountWhy} onSend={(form) => void send(form)} after={after}>
         {google && (
           <>
             <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>
@@ -64,27 +65,25 @@ export function Login({ stay = false }: { stay?: boolean }) {
         <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus defaultValue={typed.value} onInput={(e) => typed.set(e.currentTarget.value)} /></label>
         <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
         <p class="error" role="alert">{failed}</p>
-        {!isNew && site.mail && <a class="link forgot" href={`/forgot${asked ? `?${asked}` : ""}`}>{t.forgot}</a>}
         {joins && !site.mail && site.contact && <p class="fine">{t.googleStuck} <a href={`mailto:${site.contact}`}>{site.contact}</a>.</p>}
         <button type="submit" class="btn big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
-        <button type="button" class="link" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
+        {!isNew && site.mail && <a class="link forgot" href={`/forgot${asked ? `?${asked}` : ""}`}>{t.forgot}</a>}
+        <button type="button" class="btn quiet other-way" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
         <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
-      </form>
-    </Page>
+    </Sheet>
   );
 }
 
 /** What the person's account is, and the way out of it. */
 export function Account() {
-  const who = useWho();
+  const who = useWho(), onTop = useOnTop();
   const { act, failed } = useAct();
-  if (who === undefined) return <Page title={t.myAccount}><Loading /></Page>;
-  if (!who) return <Login stay />;
+  if (who === undefined) return <Centre><Loading /></Centre>;
+  if (!who) return <Login stay after={onTop !== null && <section class="card my-account pop"><OnTop /></section>} />; // whoever plays without an account has answered it, too
   return (
-    <Page title={who.name || t.myAccount} lead={who.email} more={<button type="button" class="btn sign-out" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button>}>
-      {failed && <p class="error" role="alert">{failed}</p>}
-      <MyAccount key={who.id} who={who} />
-    </Page>
+    <Centre>
+      <MyAccount key={who.id} who={who} out={<>{failed && <p class="error" role="alert">{failed}</p>}<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button></>} />
+    </Centre>
   );
 }
 

@@ -24,11 +24,9 @@ test("a hall's game goes on after a new version of the site: everyone keeps thei
   const before = await start(url);
   const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: "easy-start" })).body;
   const host = await Seat.open(code, { role: "host", token }, before.at);
-  const seats = await Promise.all(Array.from({ length: 5 }, async () => {
+  const seats = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
     const seat = await Seat.open(code, { role: "player" }, before.at);
-    seat.say({ t: "names", lang: "ro" });
-    await seat.until((s) => s.offered.length > 0);
-    seat.say({ t: "join", name: seat.offered[0]!.woman });
+    seat.say({ t: "join", name: `Ana ${i}` });
     await seat.until((s) => s.joined !== null);
     return seat;
   }));
@@ -67,9 +65,7 @@ test("a game also goes on after the site dies in the middle of a question, with 
   const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: "easy-start" })).body;
   const host = await Seat.open(code, { role: "host", token }, before.at);
   const seat = await Seat.open(code, { role: "player" }, before.at);
-  seat.say({ t: "names", lang: "ro" });
-  await seat.until((s) => s.offered.length > 0);
-  seat.say({ t: "join", name: seat.offered[0]!.man });
+  seat.say({ t: "join", name: "Dan" });
   await host.until((s) => s.view?.players === 1);
   while (host.view!.phase !== "open") { host.next(); const was = host.view!.phase; await host.until((s) => s.view!.phase !== was, 20_000); }
   // Not answered yet, or the question would be over: the only player's place and the question itself are what must be there again.

@@ -19,7 +19,7 @@ async function database() {
   const { db, d1 } = await table();
   await putReady(d1, await ready());
   const as = (id: string, owner = false) => {
-    const who = { id, name: id, owner, email: "", password: true };
+    const who = { id, name: id, owner, email: "", onTop: null, password: true };
     return { quizzes: new Quizzes(d1, who), reports: new Reports(d1, who) };
   };
   return { db, d1, ana: as("ana"), dan: as("dan"), olga: as("olga", true) };

@@ -14,7 +14,7 @@ const quiz = { title: t("Quiz"), slides, auto: false };
 const START = Date.UTC(2027, 0, 1);
 
 /** A phone's end of its line, with every view it got, and what lets it back in. */
-interface Phone { views: View[]; names?: { man: string }; joined: { id: string; token: string } | null; [socket: string]: unknown }
+interface Phone { views: View[]; joined: { id: string; token: string } | null; [socket: string]: unknown }
 /** What outlives a stop of the site: an object's storage and its alarm. Its sockets do not. */
 class Kept {
   kv = new Map<string, unknown>();
@@ -68,7 +68,6 @@ const line = (room: Kept, seat: unknown): Phone => {
     send: (sent: string) => {
       const m = JSON.parse(sent) as ToClient;
       if (m.t === "view") phone.views.push(m);
-      if (m.t === "names") phone.names = m;
       if (m.t === "joined") phone.joined = m;
     } };
   room.sockets.push(phone);
@@ -78,7 +77,7 @@ const line = (room: Kept, seat: unknown): Phone => {
 const comes = async (name: string) => {
   const code = await env.ONLINE.get().enter("quiz", quiz);
   const room = rooms.get(code)!;
-  await says(room, line(room, { role: "player", id: null, host: false, names: { man: name, woman: "Lydia12" } }), { t: "join", name });
+  await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name });
   return room;
 };
 /** Their phone lets go of the page: they may be in another app, or gone. */
@@ -260,12 +259,11 @@ test("robots stay out while somebody chooses a name, unless they never do", asyn
     await pass(room, 34_000);
     const boaz = line(room, { role: null, id: null, host: false });
     await says(room, boaz, { t: "hello", role: "player" });
-    await says(room, boaz, { t: "names", lang: "en" });
     expect(ruth.views.at(-1)).toMatchObject({ expected: true, robotsAt: START + 79_000 });
     await pass(room, 22_000);
     expect(JSON.stringify(ruth.views)).not.toContain("Robot ");
     if (does === "join") {
-      await says(room, boaz, { t: "join", name: boaz.names!.man });
+      await says(room, boaz, { t: "join", name: "Boaz" });
       await pass(room, 30_000);
       expect(boaz.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
     }
@@ -386,7 +384,7 @@ test("in a crowd that makes its teams, whoever chooses is told at once, and the 
   const game = awake(GameRoom, room);
   await game.create("123456", quiz, "", "", "hall");
   const phones = Array.from({ length: 200 }, (_, i) => {
-    let seat: unknown = { role: "player", id: null, host: i === 0, names: { man: `Noah${i}`, woman: `Ruth${i}` } };
+    let seat: unknown = { role: "player", id: null, host: i === 0 };
     const phone = { heard: [] as any[], deserializeAttachment: () => seat, serializeAttachment: (s: unknown) => void (seat = s), send: (m: string) => void phone.heard.push(JSON.parse(m)), close: () => {} };
     return phone;
   });
@@ -424,7 +422,7 @@ test("whoever opened a game goes from playing to hosting and back; nobody else c
     return phone;
   };
   const comesIn = async (name: string, hello = {}) => {
-    const phone = line(room, { role: "player", id: null, host: false, names: { man: name, woman: "Lydia12" }, ...hello });
+    const phone = line(room, { role: "player", id: null, host: false, ...hello });
     await says(room, phone, { t: "join", name });
     return phone;
   };
@@ -488,7 +486,7 @@ test("a room that stays awake knows at once when a big screen comes and when it 
     await game.webSocketMessage(phone, JSON.stringify(first));
     return phone;
   };
-  const ana = await opens({ role: "player", names: { man: "Dan1", woman: "Ana1" } }, { t: "join", name: "Ana1" });
+  const ana = await opens({ role: "player" }, { t: "join", name: "Ana1" });
   const screens = () => ana.views.at(-1)!.screens;
   const walls = [await opens({ role: null }, { t: "hello", role: "screen" }), await opens({ role: null }, { t: "hello", role: "screen" })];
   expect(screens()).toBe(2);
@@ -502,7 +500,7 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
   const room = one(rooms, "paused"), token = "the-one-who-opened-it";
   await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends");
   const comesIn = async (name: string, host = false) => {
-    const phone = line(room, { role: "player", id: null, host, names: { man: name, woman: "Lydia12" } });
+    const phone = line(room, { role: "player", id: null, host });
     await says(room, phone, { t: "join", name });
     return phone;
   };
@@ -524,4 +522,26 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
   await says(room, dan, { t: "auto", on: true });
   await pass(room, 5000);
   expect(now(dan)).toMatchObject({ index: 1, held: false });
+});
+
+test("whoever opened the game says at any time whether all are in one room, and has its players at hand to the end; nobody else does", async () => {
+  const room = one(rooms, "places"), token = "the-one-who-opened-it";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends", true);
+  const comesIn = async (name: string, host = false) => {
+    const phone = line(room, { role: "player", id: null, host });
+    await says(room, phone, { t: "join", name });
+    return phone;
+  };
+  const [ana, dan] = [await comesIn("Ana", true), await comesIn("Dan")], now = (phone: Phone) => phone.views.at(-1)!;
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([true, true]);
+  await says(room, ana, { t: "next", phase: "lobby", index: -1 });
+  expect([now(ana).phase, now(ana).names?.map((p) => p.name), now(dan).names]).toEqual(["ready", ["Ana", "Dan"], undefined]);
+  await says(room, dan, { t: "room", apart: false });
+  await says(room, ana, { t: "room", apart: "no" as never });
+  expect(now(dan).sounds).toBe(true);
+  await says(room, ana, { t: "room", apart: false }); // in the middle of the game: somebody turned on a TV
+  expect([now(ana).sounds, now(dan).sounds, now(dan).phase]).toEqual([undefined, undefined, "ready"]);
+  await says(room, dan, { t: "kick", id: ana.joined!.id });
+  await says(room, ana, { t: "kick", id: dan.joined!.id });
+  expect(now(ana)).toMatchObject({ players: 1, names: [{ name: "Ana" }] });
 });

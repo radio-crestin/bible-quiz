@@ -13,9 +13,8 @@ import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
-import { twoNames } from "./names";
 import { newRoom } from "./online";
-import { fileAbout, rename, stillAllowed } from "./people";
+import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";
@@ -117,7 +116,6 @@ app.post("/api/forgot/link", async (c) => {
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
   return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
 });
-app.get("/api/names", (c) => c.json(twoNames(c.req.query("lang") === "en" ? "en" : "ro")));
 /** `of` says whose account the page shows: another one may have signed in since it was drawn. */
 const whoseThis = (c: Context<App>, who: Viewer) => {
   if ((c.req.query("of") ?? who.id) !== who.id) throw new Refused("changed");
@@ -127,6 +125,13 @@ app.post("/api/me/name", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
   const { name } = z.object({ name: z.string() }).parse(await body(c));
   return c.json({ name: await rename(c.env.DB, who, name) });
+});
+/** Their answer about the online leaderboards, for all their browsers. */
+app.post("/api/me/top", async (c) => {
+  const who = whoseThis(c, need(await meOf(c)));
+  const { onTop } = z.object({ onTop: z.boolean() }).parse(await body(c));
+  await setOnTop(c.env.DB, who, onTop);
+  return c.body(null, 204);
 });
 app.get("/api/me/data", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
@@ -210,12 +215,12 @@ async function opener(c: Context<App>) {
 }
 app.post("/api/games", async (c) => {
   const viewer = await opener(c);
-  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
+  const { quizId, friends, alone, apart } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends"), token, hosts }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();

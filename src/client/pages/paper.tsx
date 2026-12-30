@@ -4,7 +4,7 @@ import { type Site, siteFacts } from "../api";
 import { toPlace } from "../route";
 import { Page } from "../ui";
 import { lang, t } from "../words";
-import { CopyLink } from "./host";
+import { CopyLink } from "../online";
 
 /** A page that is only text: what is kept about people, the terms, how to connect an assistant. */
 export function PaperPage({ path }: { path: keyof typeof PAPERS }) {

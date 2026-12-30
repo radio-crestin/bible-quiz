@@ -7,7 +7,7 @@ class Kept { getItem(k: string) { return (this as any)[k] ?? null; } setItem(k: 
 const nothing = () => {};
 beforeEach(() => void Object.defineProperty(globalThis, "localStorage", { value: new Kept(), configurable: true, writable: true }));
 for (const [name, value] of Object.entries({ location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), localStorage: new Kept(), navigator: { languages: ["en"], language: "en" } })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { keepPass, passes } = await import("../src/client/live");
+const { dropGame, keepPass, passes } = await import("../src/client/live");
 const { signedOut } = await import("../src/client/api");
 afterAll(() => {
   for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name);
@@ -24,7 +24,17 @@ test("after signing out, the next person at this computer gets none of the accou
   keepPass(guest, "host", { token: "h", plays: true, alone: true }); // opened with no account
   keepPass(guest, "player", { id: "p", token: "t" });
   expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[hall, "host"], [friends, "host"], [alone, "host"], [joined, "player"], [guest, "host"]]);
+  localStorage.setItem("bq:name", "Ana Popescu"); // the name last played with
   signedOut();
   expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[joined, "player"], [guest, "host"]]);
   expect(Object.keys(localStorage).sort()).toEqual([`bq:host:${guest}`, `bq:player:${joined}`, `bq:player:${guest}`].sort());
+});
+
+test("a game taken off the home page does not come back, also for whoever opened it and plays too; the others stay", () => {
+  keepPass("111111", "host", { token: "h", plays: true });
+  keepPass("111111", "player", { id: "p", token: "t" });
+  keepPass("222222", "player", { id: "p", token: "t" });
+  dropGame("111111");
+  expect(passes().map((p) => [p.code, p.as])).toEqual([["222222", "player"]]);
+  expect(Object.keys(localStorage)).toEqual(["bq:player:222222"]);
 });

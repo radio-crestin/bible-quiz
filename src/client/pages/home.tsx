@@ -5,12 +5,12 @@ import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf }
 import { Cover, Picture } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
-import { dropPass, passes } from "../live";
+import { dropGame, dropPass, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
-import { Dialog, Icon, TopBar, Words, spaced } from "../ui";
+import { Ask, Dialog, Icon, TopBar, Words, spaced } from "../ui";
 import { counted, lang, t } from "../words";
 
 export function Home() {
@@ -64,9 +64,12 @@ function OpenSource() {
   return url && <p class="open-source"><a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a></p>;
 }
 
-/** The way back into a game that this browser left while it was on. */
+interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }
+/** The way back into a game that this browser left while it was on, and an X for one they don't want to go back to: asked first where others are in it, as there is no way back. */
 function MyGames() {
-  const [games, setGames] = useState<{ as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }[]>([]);
+  const [games, setGames] = useState<MyGame[]>([]);
+  const [dropping, setDropping] = useState<MyGame | null>(null);
+  const drop = ({ code }: MyGame) => (dropGame(code), setGames((all) => all.filter((g) => g.code !== code)));
   useEffect(() => {
     void Promise.all(passes().map(async (pass) => {
       try {
@@ -79,14 +82,24 @@ function MyGames() {
     })).then((found) => setGames(found.flat()));
   }, []);
   useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
+  if (!games.length) return null;
   return (
     <>
-      {games.map(({ as, code, plays, alone, title }) => (
-        <a key={as + code} class="card my-game pop" href={as === "host" && !plays ? `/host/${code}` : `/${code}`} onClick={alone ? wakeAlone : undefined}>
-          <span><small>{as === "host" && !plays ? t.hostGame : t.yourGame}{!alone && ` · ${spaced(code)}`}</small><strong><Words of={title} /></strong></span>
-          <span class="btn small">{t.backToGame}<Icon name="next" /></span>
-        </a>
-      ))}
+      <section class="card my-games pop" aria-label={t.yourGames}><h2>{t.yourGames}</h2><ul>
+        {games.map((game) => {
+          const { as, code, plays, alone, title } = game, hosts = as === "host" && !plays;
+          return (
+            <li key={as + code}>
+              <a href={hosts ? `/host/${code}` : `/${code}`} onClick={alone ? wakeAlone : undefined}>
+                <span><strong><Words of={title} /></strong><small>{alone ? t.wayAlone : `${hosts ? `${t.hosting} ` : ""}${spaced(code)}`}</small></span>
+                <span class="btn small">{t.backToGame}</span>
+              </a>
+              <button type="button" class="round tiny" aria-label={`${t.dropGame}: ${pick(title, lang.value)}`} title={t.dropGame} onClick={() => (alone ? drop(game) : setDropping(game))}><Icon name="close" /></button>
+            </li>
+          );
+        })}
+      </ul></section>
+      {dropping && <Ask question={t.dropGameAsk} yes={t.dropGame} onYes={() => drop(dropping)} onClose={() => setDropping(null)}><p>{dropping.as === "host" ? t.dropGameLed : t.dropGamePlayed}</p></Ask>}
     </>
   );
 }
@@ -127,7 +140,7 @@ function JoinForm() {
   );
 }
 
-function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
+export function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
   const src = pictureOf(quiz.id);
   const says = <><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></>;
