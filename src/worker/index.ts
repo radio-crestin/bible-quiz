@@ -7,7 +7,7 @@ import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
-import { PAPERS, cardsOf, isPaper } from "../shared/papers";
+import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
@@ -383,11 +383,11 @@ app.get("*", async (c) => {
   const paper = PAPERS[c.req.path];
   const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
   const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]);
-  const cards = cardsOf(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const words = paperWords(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
   const answer = drawn
     .on("html", { element: (e) => void e.setAttribute("lang", lang) })
     .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}<div class="cards">${cards}</div></main>`, { html: true }) })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
     .transform(page);
   answer.headers.append("vary", "accept-language");
   return answer;

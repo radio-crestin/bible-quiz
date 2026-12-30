@@ -86,11 +86,23 @@ if (history.state === null && inApp && here() !== "/" && !here().startsWith("/sc
 }
 inTurn(() => goBack(place().held)); // loaded again with a window open: the window is closed now
 
+/** To a place in the page that is open: "#ip". Whoever goes on with the keyboard goes on from there. */
+export function toPlace(hash: string) {
+  const there = hash.length > 1 && document.getElementById(hash.slice(1));
+  if (!there) return;
+  there.scrollIntoView();
+  there.focus({ preventScroll: true });
+}
+
 // Links to this site's own pages change the page without loading it again.
 document.addEventListener("click", (e) => {
   const link = (e.target as Element).closest?.("a");
   if (!link || link.target || link.origin !== location.origin || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if (link.hasAttribute("download") || link.pathname.startsWith("/api/")) return;
   e.preventDefault();
+  if (link.hash && link.pathname + link.search === location.pathname + location.search) {
+    history.replaceState(history.state, "", link.hash); // not a step of its own: the way back leaves the page
+    return toPlace(link.hash);
+  }
   go(link.pathname + link.search);
 });

@@ -93,6 +93,10 @@ test("the pages that the directories link to say what they should without any sc
       expect(page).toContain("contact@radiocrestin.ro");
       expect(page).toContain(`<title>${title}`);
       expect(page).not.toMatch(/\{(site|mail|controller)\}|undefined/);
+      const places = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+      expect(new Set(places).size).toBe(places.length);
+      expect([...page.matchAll(/href="#([^"]+)"/g)].map(([, to]) => to).filter((to) => !places.includes(to))).toEqual([]); // the list of what is on it leads there
+      if (url === privacyPolicyURL) expect(page.match(/href="#/g)!.length).toBeGreaterThan(10);
     }
   }
   expect(await (await fetch(supportURL.replace(HOME, SITE))).text()).toContain(`<code>${SITE}/mcp</code>`); // the address that its steps speak of
