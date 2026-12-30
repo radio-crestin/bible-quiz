@@ -68,8 +68,8 @@ describe("a forgotten password", () => {
     const [en] = await came(email, 2);
     expect(ro).toMatchObject({ from_name: "Concurs Biblic", to: [email], subject: "Alege o parolă nouă pentru Concurs Biblic", tracking_settings: { click_tracking: false, open_tracking: false } });
     expect(en).toMatchObject({ from_name: "Bible Quiz", from: ro!.from, subject: "Choose a new password for Bible Quiz" });
-    for (const mail of [ro!, en!]) {
-      const link = `${SITE}/new-password#${keyIn(mail)}`;
+    for (const [mail, page] of [[ro!, "/new-password"], [en!, "/en/new-password"]] as const) {
+      const link = `${SITE}${page}#${keyIn(mail)}`;
       expect(mail.html_body.split(`href="${link}"`)).toHaveLength(3);
       expect(mail.text_body).toContain(link);
     }
