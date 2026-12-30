@@ -309,6 +309,49 @@ describe("where a quiz is made", () => {
   }));
 });
 
+describe("a picture or a video of a question", () => {
+  /** The first question of a new quiz, open in the editor. `choose`: a file as it comes from the person's own computer; a large one only says that it is. */
+  const editor = async (page: Page, run: (choose: (name: string, bytes: number[], size?: number) => Promise<void>, sent: string[]) => Promise<void>) => {
+    await signUp(page, "Ana");
+    const t = (words: string) => ({ ro: words, en: words }), sent: string[] = [];
+    const id = await page.evaluate(async (quiz) => (await (await fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(quiz) })).json()).id as string,
+      { title: t("Media"), slides: [{ type: "question", text: t("Who?"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot") }] }] });
+    page.on("request", (r) => /\/media/.test(r.url()) && sent.push(r.method()));
+    await page.goto(`${SITE}/panel/${id}`);
+    await page.locator(".strip-item").nth(1).click();
+    await page.locator(".media-add").waitFor();
+    await run((name, bytes, size) => page.evaluate(({ name, bytes, size }) => {
+      const file = new File([new Uint8Array(bytes)], name), field = document.querySelector<HTMLInputElement>(".media input[type=file]")!;
+      if (size) Object.defineProperty(file, "size", { value: size });
+      Object.defineProperty(field, "files", { value: [file], configurable: true });
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }, { name, bytes, size }), sent);
+  };
+  const MP4 = [0, 0, 0, 24, ...Buffer.from("ftypisom"), ...Array(20).fill(0)];
+
+  test("over 100 MB it is refused before anything is sent, with where to write for more, in both languages", () => visit(async (page) => editor(page, async (choose, sent) => {
+    const says = page.locator(".media [role=alert]");
+    await choose("film.mp4", MP4, 100 * 1024 * 1024 + 1);
+    await says.waitFor();
+    expect(await says.innerText()).toBe("This file has 100.1 MB, and the limit is 100 MB. If you need more, write to us at contact@versete-biblice.ro.");
+    await page.locator("header .language").click();
+    await page.locator("#language-ro").click();
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await choose("film.mp4", MP4, 100 * 1024 * 1024 + 1);
+    await page.getByText("scrie-ne la contact@versete-biblice.ro").waitFor();
+    expect(await says.innerText()).toBe("Fișierul are 100,1 MB, iar limita este de 100 MB. Dacă ai nevoie de mai mult, scrie-ne la contact@versete-biblice.ro.");
+    expect(sent).toEqual([]);
+  })));
+
+  test("what is no picture or video is refused whatever it is called, with nothing sent", () => visit(async (page) => editor(page, async (choose, sent) => {
+    await choose("photo.jpg", [...Buffer.from("<html>not a picture</html>")]);
+    const says = page.locator(".media [role=alert]");
+    await says.waitFor();
+    expect(await says.innerText()).toContain("We couldn't read this file.");
+    expect(sent).toEqual([]);
+  })));
+});
+
 test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");

@@ -142,7 +142,7 @@ export class Media {
   }
 
   private async drop(ids: string[]) {
-    if (!ids.length || !this.on) return;
+    if (!ids.length) return;
     if (!(await this.tell("/drop", ids)).ok) throw new Error("the files could not be deleted"); // they stay written down, and it is tried again
     for (const id of ids) for (const name of [...NAMES, FACTS]) this.links.delete(`${id}/${name}`);
     await this.db.prepare("DELETE FROM media WHERE id = ANY(?::text[]) AND NOT EXISTS (SELECT 1 FROM quiz WHERE quiz.media @> ARRAY[media.id])").bind(ids).run();
@@ -150,12 +150,14 @@ export class Media {
 
   /** The person does not want it after all, before any quiz has it. */
   async cancel(viewer: Viewer | null, id: string) {
+    if (!this.on) throw new Refused("missing");
     const rows = await this.rows("id = ?1 AND owner_id = ?2 AND NOT EXISTS (SELECT 1 FROM quiz WHERE quiz.media @> ARRAY[media.id])", id, need(viewer).id);
     await this.drop(rows.map((r) => r.id));
   }
 
   /** Every hour: a file that no quiz has had for a day goes, and at once when whoever sent it deleted their account. */
   async sweep(now: number) {
+    if (!this.on) return; // nobody to delete them: they stay written down until the files are on again
     const used = "EXISTS (SELECT 1 FROM quiz WHERE quiz.media @> ARRAY[media.id])";
     await this.settle((await this.rows("state IN ('coming', 'making') LIMIT 200")).map((r) => r.id));
     await this.db.batch([

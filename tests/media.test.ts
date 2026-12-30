@@ -123,6 +123,8 @@ describe("whose the files are", () => {
     expect(link).toContain(`https://bucket/${lone.id}/large.webp`);
     expect(await media.link(lone.id, "large.webp")).toBe(link!); // a hall asks for it at once
     expect(await media.link(lone.id, "facts.json")).toBeNull();
+    await new Media(db, "", "").sweep(now + 9 * DAY); // with the files switched off it ends, and keeps them for later
+    expect(await count()).toBe(2);
     stands.set(id, { state: "gone" });
     expect((await media.stand(dan, [id]))[id]).toMatchObject({ state: "failed", why: "lost" });
     await media.sweep(now + 2 * DAY);
