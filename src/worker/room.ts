@@ -314,6 +314,14 @@ export class GameRoom extends LiveObject<Env> {
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
         return this.closeIfDone(now) || this.tally();
+      case "whoChose": {
+        const chosen = seat.id && game.chosen(seat.id, this.here());
+        return chosen ? send(ws, chosen) : undefined;
+      }
+      case "places": {
+        const places = seat.id && game.places(seat.id, now);
+        return places ? send(ws, places) : undefined;
+      }
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
@@ -322,6 +330,12 @@ export class GameRoom extends LiveObject<Env> {
         return;
       case "room":
         if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart)) this.changed(now);
+        return;
+      case "mute":
+        if (seat.host && typeof m.on === "boolean" && game.mute(m.on)) this.changed(now);
+        return;
+      case "hear":
+        if (seat.host && typeof m.on === "boolean" && game.hear(m.on)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
@@ -365,6 +379,12 @@ export class GameRoom extends LiveObject<Env> {
       }
       case "kick":
         return seat.host && typeof m.id === "string" && this.remove(m.id, now);
+      case "gone": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || game.alone || game.state.phase === "lobby") return;
+        player.gone = now;
+        return this.changed(now);
+      }
       case "leave":
         return seat.id && this.remove(seat.id, now);
       case "end":
@@ -398,15 +418,18 @@ export class GameRoom extends LiveObject<Env> {
     const player = typeof m.id === "string" ? this.game!.players.get(m.id) : undefined;
     const known = player && matches(m.token, player.secret);
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
+    const back = known && player.gone !== undefined;
     if (known) {
       player.left = 0;
+      player.gone = undefined;
       this.game!.resume(now);
     }
     const { way } = this.game!.state;
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
     if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
-    this.show(ws, now);
+    if (back) this.showAll(now); // whoever was left alone has company again
+    else this.show(ws, now);
     if (known) this.save();
     if (known || way === "online") this.crowd(now);
   }
@@ -574,7 +597,7 @@ export class GameRoom extends LiveObject<Env> {
       this.announce();
     }
     const here = this.here();
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen") this.show(ws, now, here);
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (seat.host && !together)) this.show(ws, now, here); // a big screen takes the sound from whoever opened the game
     if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
     else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, here);
   }

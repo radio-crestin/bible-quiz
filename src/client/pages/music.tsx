@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pick } from "../../shared/text";
 import { HYMNS, type Music, NoSong, dropSong, listen, lone, music, setLone, setMusic, takeSong } from "../music";
+import { soundWaits } from "../alone";
 import { cues } from "../cues";
 import { sound } from "../sound";
 import { useStore } from "../store";
@@ -64,6 +65,18 @@ export function SoundButton({ alone = false }: { alone?: boolean }) {
       {open && <div class="card sound-panel"><Volumes alone={alone} />{alone ? iPhone && <p class="fine">{t.iPhoneSilent}</p> : <MusicButton onWall />}</div>}
     </div>
   );
+}
+
+/** The browser holds the sound of this page back: a touch anywhere starts it, also on these words. Not said of a wait that is over before anyone could read it. */
+export function SoundWaits() {
+  const waits = useStore(soundWaits);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!waits) return setLong(false);
+    const timer = setTimeout(() => setLong(true), 800);
+    return () => clearTimeout(timer);
+  }, [waits]);
+  return waits && long ? <p class="lost waits" role="status"><Icon name="mute" />{t.soundWaits}</p> : null;
 }
 
 function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void }) {
