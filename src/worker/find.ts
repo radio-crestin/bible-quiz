@@ -7,10 +7,16 @@ export const wordsOf = (s: string) => plain(s).match(/[\p{Alphabetic}0-9]+/gu) ?
 /** Where a word is looked for: any of a search's four places, such as "AB". */
 export type Places = string;
 
+/** "Crăciun", from its fifth letter on. The site says "Nașterea Domnului Isus" instead, but people still type it: it also finds what is "Christmas" in English. */
+const isChristmas = (word: string) => word.startsWith("craciun") || (word.length > 4 && "craciun".startsWith(word));
+
 /** What someone typed: every word must be there, whole or as the beginning of a longer one. Only words are left of it, so nothing typed is ever a command. */
 export function matching(typed: string, places: Places, loose = false): string {
   // Loose: without its last vowel, a word also finds its other endings (minune, minunile; parabola, parabole).
-  return wordsOf(typed.slice(0, 100)).slice(0, 8).map((w) => `'${loose && w.length > 4 ? w.replace(/[aeiou]$/u, "") : w}':*${places}`).join(" & ");
+  return wordsOf(typed.slice(0, 100)).slice(0, 8).map((w) => {
+    const word = `'${loose && w.length > 4 ? w.replace(/[aeiou]$/u, "") : w}':*${places}`;
+    return isChristmas(w) ? any([word, `'christmas':*${places}`]) : word;
+  }).join(" & ");
 }
 
 /** These words next to each other, whole. */
