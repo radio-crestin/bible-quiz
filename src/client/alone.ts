@@ -1,8 +1,9 @@
-/** The sound of a game on a player's own page: alone, online, and among friends who are in different places. In one room their pages stay silent. */
+/** The sound of a game on a player's own page: alone, online, and among friends who are in different places; and on that of whoever opened the game. Whom it silences is the server's to say (`sounds`). */
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";
 import { sound } from "./sound";
+import { store } from "./store";
 
 /** In the press that starts the game, or goes back to it: browsers allow sound only after one, and the first question comes right behind it. */
 export function wakeAlone() {
@@ -10,27 +11,41 @@ export function wakeAlone() {
   if (!lone.value.off) cues.prepare(true);
 }
 
-/** Of one player's page: `sounds` in what the server tells it. `clock`: the server's time. */
+/** This page would be heard now, but the browser waits for a touch. */
+export const soundWaits = store(false);
+const HAND = 1.6; // the tune is made for a hall: from the small speaker of a phone it would be lost
+const LATE_MS = 3000; // whoever comes to a moment that began longer ago than this, as from another app, is not told of it any more
+
+/** Of one page: `sounds` in what the server tells it. `clock`: the server's time. */
 export function aloneSound(clock: () => number) {
   let view: View | null = null, told = "", on = false;
   let leave: (() => void)[] = [];
+  const hidden = () => document.visibilityState === "hidden";
   const now = () => {
     // Nothing from a tab behind another one, or from a pocket.
-    const may = Boolean(view) && sound.awake && !lone.value.off && document.visibilityState !== "hidden", anew = may && !on;
+    const wanted = Boolean(view) && !lone.value.off && !hidden(), may = wanted && sound.awake, anew = may && !on;
+    soundWaits.set(wanted && sound.waits);
     if (on && !may) cues.silence();
     on = may;
     if (anew) cues.prepare(true);
     if (!view) return;
-    const { phase, index, me } = view, before = told, next = (told = `${phase} ${index}`) !== before;
-    if (!on || !(next || anew)) return;
-    if (next && (before || phase === "ready")) { // a page opened again tells nothing that was told already
+    const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}`) !== before;
+    if (!on) return;
+    const tune = phase === "podium" || (phase === "lobby" && (hosts || Boolean(me))); // the game's own, until the first question; whoever is still at the door hears nothing
+    if (!next && !anew) return cues.lobby(tune, HAND);
+    if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
-      if (phase === "reveal" && me?.result) cues.told(me.result);
-      if (phase === "podium") cues.over((me?.score ?? 0) > 0);
-    }
+      if (phase === "reveal" && (hosts || me?.result)) cues.told(me?.result ?? { right: true, answered: true });
+      if (phase === "podium") cues.over(hosts || (me?.score ?? 0) > 0);
+    } else if (next) cues.quiet();
     if (phase === "open") cues.think((view.closesAt - clock()) / 1000);
-    cues.lobby(phase === "podium"); // the game's own tune, until the next one starts
+    cues.lobby(tune, HAND);
+  };
+  const turned = () => {
+    now();
+    if (hidden()) sound.rest();
+    else sound.back();
   };
   return {
     /** For each new view of the game; null once they are out of it. `held`: a big screen holds its breath before the answer, which nothing may tell sooner. */
@@ -39,8 +54,9 @@ export function aloneSound(clock: () => number) {
       view = next?.sounds ? next : null;
       if (view && !leave.length) {
         playsAlone(true);
-        document.addEventListener("visibilitychange", now);
-        leave = [sound.watch(now), sound.wakeOnTouch(() => {}), () => playsAlone(false), () => document.removeEventListener("visibilitychange", now)];
+        document.addEventListener("visibilitychange", turned);
+        leave = [sound.watch(now), lone.watch(now), sound.wakeOnTouch(() => {}), () => playsAlone(false), () => document.removeEventListener("visibilitychange", turned)];
+        if (!hidden()) void sound.wake(); // whoever pressed something on their way here, as "in different places", need not press again
       } else if (!view) leave = (leave.forEach((l) => l()), []);
       now();
     },

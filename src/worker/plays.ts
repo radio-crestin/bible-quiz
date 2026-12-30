@@ -1,32 +1,52 @@
 import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
-import type { Order, Sort } from "../shared/protocol";
+import type { Order, Sort, Way } from "../shared/protocol";
 
 /** What a game adds to its quiz: that it is played, and once its last question is over, its average in thousandths of right answers. */
 export interface Counted { games: 0 | 1; score: number | null }
 
-interface Waiting { quizzes: Map<string, { games: number; ended: number; score: number }>; done: Promise<void> }
-const waiting = new WeakMap<Database, Waiting>();
-let last: Promise<unknown> = Promise.resolve();
-
-/** Games that begin or end while others are being written go together, after them: when a thousand people start to play, that is some writes and not hundreds. */
-export async function countPlay(db: Database, quizId: string, { games, score }: Counted): Promise<void> {
-  let next = waiting.get(db);
-  if (!next) {
-    const quizzes: Waiting["quizzes"] = new Map();
-    const done = last.then(() => (waiting.delete(db), write(db, quizzes)));
-    last = done.catch(() => {});
-    waiting.set(db, (next = { quizzes, done }));
-  }
-  const sum = next.quizzes.get(quizId) ?? { games: 0, ended: 0, score: 0 };
-  next.quizzes.set(quizId, { games: sum.games + games, ended: sum.ended + Number(score !== null), score: sum.score + (score ?? 0) });
-  return next.done;
+/** What games write while others are being written waits, and goes with the rest of it: when a thousand people start to play, that is some writes and not hundreds, one behind the other. */
+function together<T>(write: (db: Database, all: Map<string, T>) => Promise<unknown>, join: (was: T, next: T) => T) {
+  const waiting = new WeakMap<Database, { all: Map<string, T>; done: Promise<void> }>();
+  let last: Promise<unknown> = Promise.resolve();
+  return async (db: Database, key: string, next: T): Promise<void> => {
+    let group = waiting.get(db);
+    if (!group) {
+      const all = new Map<string, T>();
+      const done = last.then(async () => (waiting.delete(db), void (await write(db, all))));
+      last = done.catch(() => {});
+      waiting.set(db, (group = { all, done }));
+    }
+    const was = group.all.get(key);
+    group.all.set(key, was ? join(was, next) : next);
+    return group.done;
+  };
 }
+/** JSON.stringify leaves out what is undefined, and null stays. */
+const list = <T>(all: Map<string, T>) => JSON.stringify([...all].map(([key, one]) => ({ key, ...one })));
 
-const write = async (db: Database, quizzes: Waiting["quizzes"]) => void (await db.prepare(
-  `INSERT INTO play (quiz_id, games, ended, score) SELECT id, (sums ->> 'games')::int, (sums ->> 'ended')::int, (sums ->> 'score')::int FROM json_each(?1::json) AS new (quiz_id, sums) JOIN quiz ON quiz.id = new.quiz_id
+interface Sum { games: number; ended: number; score: number }
+const sums = together<Sum>((db, all) => db.prepare(
+  `INSERT INTO play (quiz_id, games, ended, score) SELECT quiz.id, new.games, new.ended, new.score FROM json_to_recordset(?1::json) AS new (key TEXT, games INT, ended INT, score INT) JOIN quiz ON quiz.id = new.key
    ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
-).bind(JSON.stringify(Object.fromEntries(quizzes))).run());
+).bind(list(all)).run(), (a, b) => ({ games: a.games + b.games, ended: a.ended + b.ended, score: a.score + b.score }));
+export const countPlay = (db: Database, quizId: string, { games, score }: Counted) => sums(db, quizId, { games, ended: Number(score !== null), score: score ?? 0 });
+
+/** One game in the history that the site's owner sees. Of its players, only how many answered something. */
+export interface Note {
+  id: string; quizId: string; way: Way; began: number; players: number; seen: number; questions: number; score: number | null;
+  /** Played to its last question, stopped before it by whoever ran it, or left by everyone. Not yet: it goes on. */
+  end?: { at: number; how: "finished" | "stopped" | "left" };
+}
+const notes = together<Note>((db, all) => db.prepare(
+  `INSERT INTO game (id, quiz_id, way, began, ended, how, players, seen, questions, score)
+   SELECT new.id, quiz.id, new.way, new.began, (new."end" ->> 'at')::bigint, new."end" ->> 'how', new.players, new.seen, new.questions, new.score
+   FROM json_to_recordset(?1::json) AS new (id TEXT, "quizId" TEXT, way TEXT, began BIGINT, players INT, seen INT, questions INT, score INT, "end" JSON) LEFT JOIN quiz ON quiz.id = new."quizId"
+   ON CONFLICT (id) DO UPDATE SET ended = coalesce(excluded.ended, game.ended), how = coalesce(excluded.how, game.how), players = greatest(excluded.players, game.players),
+     seen = greatest(excluded.seen, game.seen), score = CASE WHEN excluded.ended IS NULL THEN game.score ELSE excluded.score END`,
+).bind(list(all)).run(), (a, b) => ({ ...(b.end ? b : a.end ? a : b), players: Math.max(a.players, b.players), seen: Math.max(a.seen, b.seen) }));
+/** Once as the game begins and once as it ends, whichever of the two comes to the database first. */
+export const noteGame = (db: Database, note: Note) => notes(db, note.id, note);
 
 /** A public quiz as the lists are put in order by, with none of its questions. */
 export interface OnShelf { id: string; theme: string | null; about: string | null; games: number; ended: number; score: number }

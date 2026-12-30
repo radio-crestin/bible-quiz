@@ -147,6 +147,13 @@ test("whoever joins and leaves without end, or says the same again and again, do
       await until(() => Boolean(stranger.out));
       stranger.ws.closed(4003);
     }
+    for (let i = 0, { pass, ws } = phones[2]!; i < 100; i++) { // and one of the players, who closes the page and opens it again
+      ws.heard(JSON.stringify({ t: "gone" }));
+      ws.closed(1001);
+      const back = await connect(rooms, name, { role: "player", ...pass });
+      await until(() => Boolean(back.views.at(-1)?.me));
+      ({ ws } = back);
+    }
     const seconds = (Date.now() - from) / 1000;
     expect(phones[0]!.views.length - before).toBeLessThan(most + 10 * seconds);
     host.say({ t: "kick", id: phones[1]!.pass!.id });

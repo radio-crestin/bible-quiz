@@ -541,7 +541,23 @@ test("whoever opened the game says at any time whether all are in one room, and 
   await says(room, ana, { t: "room", apart: "no" as never });
   expect(now(dan).sounds).toBe(true);
   await says(room, ana, { t: "room", apart: false }); // in the middle of the game: somebody turned on a TV
-  expect([now(ana).sounds, now(dan).sounds, now(dan).phase]).toEqual([undefined, undefined, "ready"]);
+  expect([now(ana).sounds, now(dan).sounds, now(dan).phase]).toEqual([true, undefined, "ready"]); // only whoever opened it
+  await says(room, dan, { t: "mute", on: false });
+  await says(room, ana, { t: "mute", on: "no" as never });
+  expect(now(dan).sounds).toBeUndefined();
+  await says(room, ana, { t: "mute", on: false });
+  expect([now(ana).sounds, now(dan).sounds, now(dan).phase]).toEqual([true, true, "ready"]);
+  await says(room, ana, { t: "mute", on: true });
+  const tv = line(room, { role: null, id: null, host: false });
+  await says(room, tv, { t: "hello", role: "screen" });
+  expect([now(ana).sounds, now(ana).screens, now(dan).sounds]).toEqual([undefined, 1, undefined]); // the TV sounds in their place
+  await says(room, dan, { t: "hear", on: true });
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([undefined, undefined]);
+  await says(room, ana, { t: "hear", on: true }); // it may have no sound, or be anybody's
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([true, undefined]);
+  await says(room, ana, { t: "hear", on: false });
+  await drops(room, tv);
+  expect([now(ana).sounds, now(ana).screens]).toEqual([true, 0]);
   await says(room, dan, { t: "kick", id: ana.joined!.id });
   await says(room, ana, { t: "kick", id: dan.joined!.id });
   expect(now(ana)).toMatchObject({ players: 1, names: [{ name: "Ana" }] });

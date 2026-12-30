@@ -2,6 +2,7 @@ import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
 import { ONLINE } from "./words-online";
+import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
@@ -10,6 +11,7 @@ const WORDS = {
   ...LOOK,
   ...ONLINE,
   ...TEAMS,
+  ...SHARE,
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -21,7 +23,7 @@ const WORDS = {
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
   musicTitle: ["Muzica pe ecranul mare", "Music on the big screen"],
-  musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoane.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the phones stay silent."],
+  musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoanele celorlalți.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the other phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
   gameMusic: ["Muzica jocului", "The game's own music"],
   gameMusicHint: ["Doar cât intră jucătorii.", "Only while people join."],
@@ -77,7 +79,8 @@ const WORDS = {
   searchAll: ["Caută în toate temele", "Search all the themes"],
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Încarcă mai multe concursuri", "Load more quizzes"],
-  credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],
+  credit: ["Întrebările concursurilor noastre sunt de la", "The questions of our own quizzes are from"],
+  and: ["și", "and"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   source: ["Sursa întrebărilor:", "Questions from:"],
@@ -443,6 +446,8 @@ dress();
 const COUNTED = {
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
+  person: [["persoană", "persoane"], ["person", "people"]],
+  device: [["dispozitiv", "dispozitive"], ["device", "devices"]],
   answer: [["răspuns", "răspunsuri"], ["answer", "answers"]],
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],
@@ -450,6 +455,7 @@ const COUNTED = {
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
   team: [["echipă", "echipe"], ["team", "teams"]],
+  chose: [["jucător a ales asta", "jucători au ales asta"], ["player chose this", "players chose this"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   game: [["joc", "jocuri"], ["game", "games"]],
   robot: [["robot", "roboți"], ["robot", "robots"]],

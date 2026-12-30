@@ -2,7 +2,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { TELLING } from "../src/shared/limits";
 import type { Slide } from "../src/shared/quiz";
 import { Game } from "../src/worker/game";
-import { type OnShelf, countPlay, inOrder } from "../src/worker/plays";
+import { type Note, type OnShelf, countPlay, inOrder, noteGame } from "../src/worker/plays";
 import { table } from "./database";
 
 setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
@@ -190,6 +190,27 @@ describe("the list that a page gets", () => {
     d1.batch = batch;
     expect(await row("A")).toEqual({ games: before.A!.games + 100, ended: before.A!.ended + 100, score: before.A!.score + 50_000 });
     expect(await row("B")).toEqual({ games: before.B!.games + 50, ended: before.B!.ended, score: before.B!.score });
+  });
+
+  test("many games are noted together, and one whose begin and end come at the same moment is whole", async () => {
+    const { d1, db, ids } = await shelf();
+    const note = (i: number, more: Partial<Note> = {}): Note => ({ id: `game ${i}`, quizId: i ? ids.A! : "gone", way: "hall", began: 1000 + i, players: 5, seen: 0, questions: 3, score: null, ...more });
+    let writes = 0;
+    const batch = d1.batch.bind(d1);
+    d1.batch = ((statements) => (writes++, batch(statements))) as typeof d1.batch;
+    const end = { at: 9000, how: "finished" as const };
+    await Promise.all(Array.from({ length: 100 }, (_, i) => [noteGame(d1, note(i)), ...(i % 2 ? [noteGame(d1, note(i, { end, players: 4, seen: 3, score: 700 }))] : [])]).flat());
+    expect(writes).toBeLessThan(5);
+    d1.batch = batch;
+    const row = (i: number) => db.query("SELECT * FROM game WHERE id = ?").get(`game ${i}`);
+    expect(await row(0)).toEqual({ id: "game 0", quiz_id: null, way: "hall", began: 1000, ended: null, how: null, players: 5, seen: 0, questions: 3, score: null });
+    expect(await row(1)).toEqual({ id: "game 1", quiz_id: ids.A!, way: "hall", began: 1001, ended: 9000, how: "finished", players: 5, seen: 3, questions: 3, score: 700 });
+    expect((await db.query("SELECT count(*) AS n FROM game").get())).toEqual({ n: 100 });
+    // The end may come long after, or before a begin that was held up.
+    await noteGame(d1, note(2, { end, score: 300, seen: 2 }));
+    await noteGame(d1, note(1));
+    expect(await row(2)).toMatchObject({ ended: 9000, how: "finished", score: 300, seen: 2 });
+    expect(await row(1)).toMatchObject({ ended: 9000, how: "finished", score: 700, seen: 3 });
   });
 
   test("a game of a quiz deleted meanwhile counts for nothing, and is no error", async () => {

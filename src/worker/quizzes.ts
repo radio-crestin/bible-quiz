@@ -25,19 +25,31 @@ export class Refused extends Error {
   }
 }
 
-export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
+/** Where a quiz stands on its way to the public list: only the site's owner lets it in. */
+export type Standing = "private" | "waiting" | "public" | "refused";
+/** What its maker sees of that. `asked`: they have said yes or no to sharing it. `why`: the owner's words, if it was refused. */
+export interface Shared { standing: Standing; asked: boolean; why?: string }
+export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; shared?: Shared; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
 /** What the public quizzes are about, and how many there are of each. */
 export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
-export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
+export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; shared?: Shared; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
-interface Row { id: string; owner_id: string | null; public: number; version: number; data: string }
-const COLUMNS = "id, owner_id, public, version, data";
+interface Row { id: string; owner_id: string | null; public: number; version: number; data: string; share: string | null; share_why: string | null }
+const COLUMNS = "id, owner_id, public, version, data, share, share_why";
+export const standingOf = (row: Pick<Row, "public" | "share">): Standing => (row.public ? "public" : row.share === "waiting" || row.share === "refused" ? row.share : "private");
+const sharedOf = (row: Pick<Row, "public" | "share" | "share_why">): Shared => ({ standing: standingOf(row), asked: Boolean(row.public) || row.share !== null, ...(row.share_why && { why: row.share_why }) });
+/**
+ * What becomes of a quiz whose maker changes it: `changed` is an SQL condition, `now` the time in SQL. A public one leaves the public list and waits for the owner again,
+ * so that nothing they have not read gets there. It goes by the row as it is while it is written, not as it was read before.
+ */
+export const backInLine = (changed: string, now: string) =>
+  `public = CASE WHEN ${changed} THEN 0 ELSE public END, share = CASE WHEN public = 1 AND ${changed} THEN 'waiting' ELSE share END, shared_at = CASE WHEN public = 1 AND ${changed} THEN ${now} ELSE shared_at END`;
 /** The most quizzes in one answer. */
 const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
-type CardRow = Pick<Row, "id" | "owner_id" | "public"> & { questions: number; updated_at: number; card: string };
-const CARD = "quiz.id, owner_id, public, quiz.questions, updated_at, card";
+type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why"> & { questions: number; updated_at: number; card: string };
+const CARD = "quiz.id, owner_id, public, share, share_why, quiz.questions, updated_at, card";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
 export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 
@@ -92,7 +104,7 @@ export const quizOf = (row: Pick<Row, "owner_id" | "version" | "data">): Quiz =>
 };
 const full = (row: Row, viewer: Viewer | null): QuizFull => {
   const quiz = quizSchema.parse(quizOf(row)); // what the format has gained since it was saved gets its usual value
-  return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), quiz, problems: quizProblems(quiz) };
+  return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), ...(owns(viewer, row) && { shared: sharedOf(row) }), quiz, problems: quizProblems(quiz) };
 };
 
 /** All searches together, the assistants' too, are only so many at a time: signing in and starting a game never wait for them. */
@@ -229,7 +241,7 @@ export class Quizzes {
     const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
     const from = [...new Map([source, ...(sources ?? [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
     return {
-      id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at,
+      id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at, ...(owns(this.viewer, r) && { shared: sharedOf(r) }),
       ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
     };
   }
@@ -278,8 +290,9 @@ export class Quizzes {
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
     const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
-    if (row.public && quizProblems(quiz).length) throw new Refused("problems");
-    const saved = await this.changed("data = ?3, questions = ?4, updated_at = ?5", id, version, written(quiz), count(quiz), Date.now());
+    const { owner } = this.viewer!;
+    if (owner && row.public && quizProblems(quiz).length) throw new Refused("problems");
+    const saved = await this.changed(`data = ?3::text, questions = ?4, updated_at = ?5::bigint${owner ? "" : `, ${backInLine("data::jsonb <> (?3::text)::jsonb", "?5::bigint")}`}`, id, version, written(quiz), count(quiz), Date.now());
     // Its results were won with other questions, answers or points: they can't be compared with the next ones, and say nothing of how hard it is now.
     if (rulesOf(playable(full(row, null).quiz)) !== rulesOf(playable(quiz)))
       await this.db.batch([
@@ -293,7 +306,24 @@ export class Quizzes {
     const row = await this.writable(id);
     if (!this.viewer!.owner) throw new Refused("owner");
     if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
-    return this.changed("public = ?3, data = ?4", id, row.version, on ? 1 : 0, written(quizOf(row))); // from its second version on, a ready quiz is taken at its word
+    return this.changed("public = ?3, data = ?4, share = CASE WHEN ?3 = 1 THEN NULL ELSE 'no' END, shared_at = NULL, share_why = NULL", id, row.version, on ? 1 : 0, written(quizOf(row))); // from its second version on, a ready quiz is taken at its word
+  }
+
+  /**
+   * Its maker's answer to whether everyone may have it. Yes: it waits until the site's owner has read it (admin.ts); the owner's own is public at once. No, or no longer: it is theirs alone.
+   * The quiz itself stays as it is, so its version does too.
+   */
+  async share(id: string, on: boolean): Promise<QuizFull> {
+    const row = await this.writable(id);
+    if (this.viewer!.owner && (on || row.public)) return this.publish(id, on);
+    if (on && (row.public || row.share === "waiting")) return full(row, this.viewer); // since when it waits stays
+    if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
+    const said = await this.db
+      .prepare(`UPDATE quiz SET public = 0, share = ?3, shared_at = ?4::bigint, share_why = NULL WHERE id = ?1 AND version = ?2 RETURNING ${COLUMNS}`)
+      .bind(id, row.version, on ? "waiting" : "no", on ? Date.now() : null)
+      .first<Row>();
+    if (!said) throw new Refused("changed");
+    return full(said, this.viewer);
   }
 
   /** Writes only over the version it was made on, and gives back exactly what it wrote, even if another change follows at once. */
