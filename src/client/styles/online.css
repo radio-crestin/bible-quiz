@@ -19,7 +19,7 @@
 .entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.35rem; } .entry .tag { justify-self: center; } .entry > .btn { width: 100%; }
 .join:has(> .kept) > h1 { font-size: 1.35rem; line-height: 1.15; padding-top: 6px; } .kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--good); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .5em .6em .65em; font-size: 1.05rem; white-space: normal; } /* two answers alike, side by side */
-@media (max-width: 350px) { .pair { gap: 8px; } .pair .btn { padding-inline: 4px; font-size: 1rem; } }
+@media (max-width: 350px) { .join:has(> .kept) > h1 { font-size: 1.15rem; } .pair { gap: 8px; } .pair .btn { padding-inline: 4px; font-size: 1rem; } }
 .room-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; text-align: center; } .room-card h2 { font-size: 1.15rem; } .room-card .wall-window { width: 100%; padding-top: 12px; border-top: 2px solid var(--line); }
 .host-window { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } .host-window > h2 { padding-right: 52px; } .host-window .people h2 { font-size: 1.15rem; }
 .wall-window { display: grid; gap: 12px; justify-items: start; text-align: left; } .wall-window .address { overflow-wrap: anywhere; font-size: 1rem; } .address b { min-width: 0; overflow-wrap: anywhere; } /* the real one is longer than a small phone is wide */
