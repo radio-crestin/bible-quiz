@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Names, View } from "../../shared/protocol";
+import { nameOf } from "../../shared/names";
+import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { call, takePlace } from "../api";
@@ -7,12 +8,13 @@ import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
+import { keepName, useName } from "../mine";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { Ask, Back, LanguageButton, LinkLost, Loading, NamePick, Notice, PlayOrHost, Words, sizeOf } from "../ui";
+import { Ask, Back, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
-import { lang, streak, t } from "../words";
+import { streak, t } from "../words";
 import { fill } from "../words-look";
 import { SoundButton } from "./music";
 import { Board, End, Entry, Lobby, NextLobby } from "./together";
@@ -88,7 +90,7 @@ export function Play({ code }: { code: string }) {
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
-      {!me && view.way === "online" ? (view.phase !== "lobby" || game.refused ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
+      {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : view.phase === "podium" && (me.result || me.leads || view.way === "online") ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
@@ -122,23 +124,22 @@ function InARow({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
   return me.result!.streak > 1 ? <span class="pill in-a-row pop" title={streak(me.result!.streak)}>{fill(t.inARow, { n: me.result!.streak })}</span> : null;
 }
 
-/** The site gives the name, so nobody is asked for their own. */
+/** Before the game: everyone types the name that the others will see. */
 function NameForm({ title, game, invited, onHost }: { title: Text; game: Live; invited: boolean; onHost?: () => void }) {
   const live = game.link === "live";
-  const [who, setWho] = useState<keyof Names | null>(null);
-  const name = who && game.names?.[who];
-  const another = () => game.say({ t: "names", lang: lang.value });
-  useEffect(() => void (live && another()), [live, lang.value, game.refused]);
+  const [typed, setTyped] = useName();
+  const [tried, setTried] = useState("");
+  const name = nameOf(typed);
+  const join = () => name && (keepName(name), setTried(name), game.say({ t: "join", name }));
   return (
     <main class="play-mid">
-      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), name && game.say({ t: "join", name }))}>
+      <form class="card join pop" onSubmit={(e) => (e.preventDefault(), join())}>
         <p class="tag"><Words of={title} /></p>
         {invited && <p class="invited">{t.invited}</p>}
         {onHost && <div class="play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays disabled={!live} onChange={onHost} /></div>}
-        <h1>{t.yourName}</h1>
-        <NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} />
+        <h1><label for="name">{t.yourName}</label></h1>
+        <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : game.refused === "full" ? t.refusedFull : ""} />
         <button type="submit" class="btn big" disabled={!live || !name}>{t.letsGo}</button>
-        <p class="error" role="alert">{game.refused === "full" ? t.refusedFull : ""}</p>
         <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>
     </main>

@@ -11,12 +11,18 @@ export const ONLINE = {
 
   // Before an online game
   askTop: ["Vrei să apari în clasament?", "Show your result on the leaderboard?"],
-  topSees: ["Oricine vede doar numele dat de site, punctele și câte ai știut.", "Anyone sees only this name, your points and right answers."],
+  topSees: ["Oricine vede numele ales aici, punctele și câte ai știut. Nu-ți scrie numele întreg.", "Anyone sees the name you pick here, your points and right answers. Don't use your full name."],
   topKeeps: ["Păstrăm doar acestea și data jocului, cel mult 30 de zile.", "We keep only these and the date, for 30 days at most."],
   topRemove: ["Le poți șterge oricând din acest browser, la „Rezultatele mele”.", "Remove them anytime in this browser, under “My results”."],
   topYes: ["Da, în clasament", "Yes, show it"],
   topNo: ["Nu, fără clasament", "No, don't show it"],
-  topNoHint: ["Cu „Nu” joci la fel. Nimeni nu îți vede numele sau rezultatul și nu păstrăm nimic.", "With “No” you play the same game. Nobody sees your name or result, and we keep nothing."],
+  topNoHint: ["Cu „Nu” joci la fel, iar numele și rezultatul nu le vede și nu le păstrează nimeni. Întrebăm o singură dată: schimbi răspunsul din „Cont”.", "With “No” you play the same game, and nobody sees or keeps your name or result. We ask only once: change your answer under “Account”."],
+  topOn: ["Apari în clasament cu numele acesta.", "You'll be on the leaderboard with this name."],
+  topOff: ["Nu apari în clasament.", "You won't be on the leaderboard."],
+  topSet: ["Apar în clasamentul online", "Show me on the online leaderboard"],
+  topSetOn: ["Oricine îți vede numele din joc, punctele și câte ai știut.", "Anyone sees your name in the game, your points and right answers."],
+  topSetOff: ["Nimeni nu îți vede jocurile online. Ce era deja acolo ștergi la „Rezultatele mele”.", "Nobody sees your online games. Remove what is already there under “My results”."],
+  topSetNone: ["Te întrebăm înainte de primul joc online.", "We'll ask you before your first online game."],
   nextLobby: ["Jocul a început deja. Te ducem la următorul…", "This game has started. Taking you to the next one…"],
   cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
 

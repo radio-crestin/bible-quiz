@@ -1,17 +1,19 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Names, type Ranked, type View, isRobot } from "../../shared/protocol";
+import { nameOf } from "../../shared/names";
+import { type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
+import { me } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keyFor, myResults } from "../mine";
+import { keepName, keyFor, myResults, setOnTop, useName, useOnTop } from "../mine";
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
-import { Icon, LeaderboardEvery, Loading, NamePick, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
-import { counted, lang, num, place, t } from "../words";
+import { counted, num, place, t } from "../words";
 import { PickQuiz, WallButton } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -30,30 +32,49 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Before an online lobby: a name, and whether the others may see it. Nothing is chosen for anybody. */
+/** Before an online lobby: a name, and the first time whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
   const { act, busy, failed } = useAct();
-  const [who, setWho] = useState<keyof Names | null>(null);
-  const name = live && who ? game.names?.[who] : undefined;
-  const another = () => game.say({ t: "names", lang: lang.value });
-  useEffect(() => void (live && another()), [live, lang.value]);
+  const [typed, setTyped] = useName();
+  const [tried, setTried] = useState("");
+  const onTop = useOnTop();
+  const [asks, setAsks] = useState<boolean | null>(null); // settled once: the answer itself does not turn the page while they go in
+  useEffect(() => void (asks === null && onTop !== undefined && setAsks(onTop === null)), [onTop]);
+  const name = nameOf(typed), ready = live && Boolean(name) && !busy && asks !== null;
+  const join = (yes: boolean) => act(async () => {
+    if (yes !== onTop || me.value?.onTop === null) await setOnTop(yes);
+    const key = yes ? await keyFor(view.quizId!) : undefined;
+    keepName(name!);
+    setTried(name!);
+    game.say({ t: "join", name: name!, key });
+  });
   const facts = [t.topSees, t.topKeeps, t.topRemove];
   return (
     <main class="play-mid">
       <Late code={view.code} />
-      <div class="card entry pop">
+      <form class="card entry pop" onSubmit={(e) => (e.preventDefault(), ready && !asks && void join(onTop!))}>
         <p class="tag"><Words of={view.title} /></p>
-        <div class="entry-name"><NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} /></div>
-        <h1>{t.askTop}</h1>
-        <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
-        <div class="pair">
-          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => act(async () => game.say({ t: "join", name: name!, key: await keyFor(view.quizId!) }))}>{t.topYes}</button>
-          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => game.say({ t: "join", name: name! })}>{t.topNo}</button>
-        </div>
+        <h1><label for="name">{t.yourName}</label></h1>
+        <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : ""} />
+        {asks ? (
+          <>
+            <h2>{t.askTop}</h2>
+            <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+            <div class="pair">
+              <button type="button" class="btn quiet big" disabled={!ready} onClick={() => join(true)}>{t.topYes}</button>
+              <button type="button" class="btn quiet big" disabled={!ready} onClick={() => join(false)}>{t.topNo}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
+            {asks === false && <p class="fine">{onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks(true)}>{t.change}</button></p>}
+          </>
+        )}
         {failed && <p class="error" role="alert">{failed}</p>}
-        <p class="fine">{t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
-      </div>
+        <p class="fine">{asks && t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
+      </form>
     </main>
   );
 }

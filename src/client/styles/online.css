@@ -16,9 +16,7 @@
 .waiting-now .window { width: 62px; height: 46px; flex: none; } .waiting-now li > span:nth-child(2) { flex: 1; min-width: 0; } .waiting-now :is(strong, small) { display: block; line-height: 1.2; } .waiting-now strong { font-weight: 800; }
 
 /* Before and in the lobby */
-.entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; justify-items: center; text-align: center; } .entry h1 { font-size: 1.35rem; } .entry .tag { justify-self: center; }
-.entry-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: 100%; } .entry-name > :is(fieldset, .none) { flex: 1 1 100%; }
-.entry-name .btn { min-height: 44px; gap: .35em; font-size: 1rem; } .entry-name > .btn { padding-inline: .8em; font-size: .95rem; } .entry-name > .new-name { min-height: 46px; font-size: 1.5rem; } .entry-name > .none { font-size: 1rem; } .entry-name > .none + .btn { display: none; } /* a name and the way to another in one row: the answers below stay in view */
+.entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; justify-items: center; text-align: center; } .entry h1, .entry h2 { font-size: 1.35rem; } .entry .tag { justify-self: center; } .entry > .btn { width: 100%; }
 .kept { display: grid; gap: 7px; text-align: left; font-size: 1rem; line-height: 1.25; } .kept li { display: flex; gap: .5em; } .kept .icon { color: var(--good); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; } .pair .btn { width: 100%; padding: .5em .6em .65em; font-size: 1.05rem; white-space: normal; } /* two answers alike, side by side */
 @media (max-width: 350px) { .entry .pair { gap: 8px; } .entry .pair .btn { padding-inline: 4px; font-size: 1rem; } }

@@ -9,7 +9,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Play alone:** pick a quiz and the first question comes at once. There is no name, no waiting and no leaderboard. After each answer it goes on by itself, or at once when you press Next.
 - **Find a quiz:** the home page mixes them anew at each visit, and can list the most played first, or the hardest: those with the fewest right answers, once they were played to the end 5 times. It counts games, never who played.
 - **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or in any other way their phone has.
-- **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
+- **Names:** everyone types the name they play with, or presses a button for a funny one, like Sleepy Camel. The browser remembers it for the next game.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
@@ -58,7 +58,7 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `src/settings.ts`; if the key is lost, make a new pair and deploy.
 
 ## What online games keep
-Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
+Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
 
 A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when anything in its quiz's questions, answers or points changes.
 
