@@ -35,6 +35,9 @@ async function online(page: Page) {
 }
 const asks = (page: Page) => page.getByText("Show your result on the leaderboard?").isVisible();
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** In the window where a game starts: picks a way, and waits for the screen that asks this. */
+const choose = (page: Page, way: string) => page.locator(".way").filter({ hasText: way }).locator("input").click();
+const asksHow = (page: Page, question: string) => page.locator(".ways h3").filter({ hasText: question }).waitFor();
 const goIn = (page: Page) => button(page, "I'm in!").click();
 /** Goes in for the first time, up to the leaderboard question: it is not beside the name, and nobody is in the lobby before they answer. */
 async function goInAsked(page: Page) {
@@ -108,18 +111,62 @@ describe("before a game", () => {
     await goInUnasked(page);
   }));
 
-  test("whoever starts one with friends is asked whether all are in one room, and the page then says so", () => visit(async (page) => {
+  test("whoever starts one with friends is asked on a second screen whether all are in one room, and the page then says so", () => visit(async (page) => {
     for (const [answer, chosen] of [["Yes, we're together", "Yes, together"], ["No, in different places", "No, apart"]] as const) {
       await page.goto(`${SITE}/`);
       await page.locator("main button").filter({ hasText: /\d questions/ }).first().click();
-      await page.locator(".ways button").filter({ hasText: "With friends" }).click();
-      expect(await page.locator(".ways h3").innerText()).toBe("Is everyone in the same room?");
-      await page.locator(".ways button").filter({ hasText: answer }).click();
+      await choose(page, "With friends");
+      await button(page, "Continue").click();
+      await asksHow(page, "Is everyone in the same room?");
+      await choose(page, answer);
+      await button(page, "Play").click();
       await page.locator("#name").waitFor();
       await page.fill("#name", "Ana");
       await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
+  }));
+
+  test("choosing how to play starts nothing; Back leads to the ways to play and out of the window, and what was chosen is still chosen the next time", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    const quiz = page.locator(".covers .cover").first(), chosen = () => page.locator(".way:has(:checked) b").innerText();
+    await quiz.click();
+    expect(await chosen()).toBe("With friends");
+    await button(page, "Continue").click();
+    await asksHow(page, "Is everyone in the same room?");
+    await choose(page, "No, in different places");
+    await page.locator("dialog").getByRole("button", { name: "Back", exact: true }).click();
+    await asksHow(page, "How do you want to play?");
+    await button(page, "Continue").click();
+    await asksHow(page, "Is everyone in the same room?");
+    expect(await chosen()).toBe("No, in different places");
+    await page.evaluate(() => history.back()); // the phone's own way back
+    await asksHow(page, "How do you want to play?");
+    await choose(page, "Just me");
+    await page.evaluate(() => history.back());
+    await page.locator("dialog").waitFor({ state: "detached" });
+    expect(new URL(page.url()).pathname).toBe("/"); // no game was begun by any of it
+    await quiz.click();
+    expect(await chosen()).toBe("Just me");
+    await button(page, "Play").click();
+    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+  }));
+
+  test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.goto(SITE);
+    await page.locator(".covers .cover").first().click();
+    await button(page, "Copy to my quizzes").click();
+    await page.waitForURL(/\/panel\/.+/);
+    const start = async () => {
+      await button(page, "Start").first().click();
+      await asksHow(page, "How do you want to play?");
+      const ways = await page.locator(".way b").allInnerTexts(), rest = await page.locator("dialog").getByText(/leaderboard|Copy to my quizzes/).count();
+      return [...ways, rest, await page.locator(".quiz-dialog h2").innerText()];
+    };
+    const name = (await start()).at(-1)!;
+    await page.goto(`${SITE}/panel`);
+    expect(await start()).toEqual(["With friends", "Just me", 0, name]);
   }));
 });
 

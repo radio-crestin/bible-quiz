@@ -1,0 +1,106 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { type Text, pick } from "../shared/text";
+import { wakeAlone } from "./alone";
+import { Failed, type QuizCard, me, quizzes, startGame } from "./api";
+import { Cover, Picture } from "./art";
+import { Source } from "./find";
+import { playOnline, useAct, useLobbies } from "./online";
+import { pictureOf } from "./pictures";
+import { go, useHold } from "./route";
+import { tell } from "./steps";
+import { useStore } from "./store";
+import { Dialog, Icon, type IconName, Words } from "./ui";
+import { counted, lang, t } from "./words";
+
+/** How somebody plays: kept in this browser, so that the window opens with what they chose last. */
+interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
+const CHOICE = "bq:start";
+const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
+
+type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
+
+/** A quiz that was picked, ready-made or one's own: what it is, how to play it, and one button that goes on. `onProblems`: its maker still has something to fill in. */
+export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClose: () => void; onProblems?: () => void }) {
+  const who = useStore(me), { act, busy, failed } = useAct();
+  const [choice, setChoice] = useState(kept);
+  const [asksRoom, setAsksRoom] = useState(false);
+  const waiting = useLobbies(quiz.public).find((l) => l.quizId === quiz.id)?.waiting ?? 0;
+  const way = choice.way === "online" && !quiz.public ? "friends" : choice.way; // nobody waits online for a quiz of one's own
+  const choose = (part: Partial<Choice>) => {
+    const all = { ...choice, ...part };
+    localStorage.setItem(CHOICE, JSON.stringify(all));
+    setChoice(all);
+  };
+  useEffect(() => void (quiz.public && tell({ step: "quiz opened" })), []);
+
+  // The room is a screen of its own: going back, by any way there is, comes from it to the ways to play.
+  useHold(asksRoom, () => setAsksRoom(false));
+  const form = useRef<HTMLFormElement>(null), first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) return void (first.current = false);
+    form.current!.querySelector<HTMLInputElement>("input:checked")!.focus({ preventScroll: true });
+    form.current!.closest(".dialog-in")!.scrollTop = 0;
+  }, [asksRoom]);
+
+  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
+  const goOn = () => {
+    if (busy) return;
+    if (way === "friends" && !asksRoom) return setAsksRoom(true);
+    void act(() => start().catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); }));
+  };
+  const copy = async () => go(`/panel/${(await quizzes.create((await quizzes.get(quiz.id)).quiz)).id}`);
+
+  const option = (icon: IconName, title: string, hint: string, on: boolean, onPick: () => void, more?: ComponentChildren) => (
+    <label key={title} class="way">
+      <Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span>
+      <input type="radio" name="way" checked={on} autofocus={on} disabled={busy} onChange={onPick} />
+    </label>
+  );
+  const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
+  const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><span>{counted(quiz.questions, "question")}</span></>;
+  const described = quiz.description && pick(quiz.description, lang.value);
+  return (
+    <Dialog onClose={onClose} onBack={asksRoom ? () => setAsksRoom(false) : undefined} label={asksRoom ? t.roomAsk : t.howToPlay}>
+      <form ref={form} class="quiz-dialog" onSubmit={(e) => (e.preventDefault(), goOn())}>
+        {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
+        {asksRoom ? (
+          <section key="room" class="ways two" role="radiogroup" aria-labelledby="ways">
+            <div class="ways-top"><button type="button" class="round" aria-label={t.back} title={t.back} onClick={() => setAsksRoom(false)}><Icon name="back" /></button><h3 id="ways">{t.roomAsk}</h3></div>
+            {option("screen", t.roomSame, t.roomSameHint, !choice.apart, () => choose({ apart: false }))}
+            {option("globe", t.roomApart, t.roomApartHint, choice.apart, () => choose({ apart: true }))}
+          </section>
+        ) : (
+          <section key="ways" class="ways" role="radiogroup" aria-labelledby="ways">
+            <div class="ways-top"><h3 id="ways">{t.howToPlay}</h3></div>
+            {option("phone", t.wayFriends, t.wayFriendsHint, way === "friends", () => choose({ way: "friends" }))}
+            {quiz.public && option("globe", t.wayOnline, t.wayOnlineHint, way === "online", () => choose({ way: "online" }), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
+            {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }))}
+          </section>
+        )}
+        <div class="start-foot">
+          {failed && <p class="error" role="alert">{failed}</p>}
+          {way === "friends" && !asksRoom
+            ? <button key="on" type="submit" class="btn big">{t.wayOn}<Icon name="next" /></button>
+            : <button key="play" type="submit" class="btn big" disabled={busy}><Icon name="play" />{t.tabPlay}</button>}
+        </div>
+        <section class="start-about">
+          {described && <p><Words of={quiz.description!} /></p>}
+          {quiz.public && (
+            <div class="row">
+              <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>
+              {who && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
+            </div>
+          )}
+          {(quiz.keywords?.length || quiz.sources) && (
+            <details>
+              <summary>{t.aboutQuiz}</summary>
+              {quiz.keywords?.length ? <p>{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
+              {quiz.sources && <p>{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
+            </details>
+          )}
+        </section>
+      </form>
+    </Dialog>
+  );
+}

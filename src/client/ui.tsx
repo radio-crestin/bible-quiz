@@ -158,14 +158,15 @@ export function QR({ text, label }: { text: string; label: string }) {
 export const joinAddress = (code: string) => `${location.origin}/${code}`;
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
-export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
+/** `onBack`: from a second screen in it, Escape goes to the one before instead of closing it. */
+export function Dialog({ onClose, onBack, children, label }: { onClose: () => void; onBack?: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     box.current?.showModal();
     return hold(() => box.current?.close());
   }, []);
   return (
-    <dialog ref={box} aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+    <dialog ref={box} aria-label={label} onClose={onClose} onCancel={(e) => onBack && (e.preventDefault(), onBack())} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div class="dialog-in">
         <button type="button" class="round dialog-close" aria-label={t.close} onClick={() => box.current?.close()}><Icon name="close" /></button>
         {children}
