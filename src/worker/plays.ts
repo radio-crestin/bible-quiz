@@ -1,3 +1,5 @@
+import { eq, sql } from "drizzle-orm";
+import { game, play, quiz } from "../db/schema";
 import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
 import type { Order, Sort, Way } from "../shared/protocol";
@@ -6,10 +8,10 @@ import type { Order, Sort, Way } from "../shared/protocol";
 export interface Counted { games: 0 | 1; score: number | null }
 
 export async function countPlay(db: Database, quizId: string, { games, score }: Counted) {
-  await db.prepare(
-    `INSERT INTO play (quiz_id, games, ended, score) SELECT id, ?2::int, ?3::int, ?4::int FROM quiz WHERE id = ?1
-     ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
-  ).bind(quizId, games, score === null ? 0 : 1, score ?? 0).run();
+  const more = (n: number) => sql<number>`${n}::int`;
+  await db.write((db) => db.insert(play)
+    .select(db.select({ quizId: quiz.id, games: more(games).as("games"), ended: more(score === null ? 0 : 1).as("ended"), score: more(score ?? 0).as("score") }).from(quiz).where(eq(quiz.id, quizId)))
+    .onConflictDoUpdate({ target: play.quizId, set: { games: sql`${play.games} + excluded.games`, ended: sql`${play.ended} + excluded.ended`, score: sql`${play.score} + excluded.score` } }));
 }
 
 /** One game in the history that the site's owner sees. Of its players, only how many answered something. */
@@ -20,12 +22,15 @@ export interface Note {
 }
 /** Once as the game begins and once as it ends, whichever of the two comes to the database first. */
 export async function noteGame(db: Database, { id, quizId, way, began, players, seen, questions, score, end }: Note) {
-  await db.prepare(
-    `INSERT INTO game (id, quiz_id, way, began, ended, how, players, seen, questions, score)
-     VALUES (?1, (SELECT id FROM quiz WHERE id = ?2), ?3, ?4::bigint, ?5::bigint, ?6, ?7::int, ?8::int, ?9::int, ?10::int)
-     ON CONFLICT (id) DO UPDATE SET ended = coalesce(excluded.ended, game.ended), how = coalesce(excluded.how, game.how), players = greatest(excluded.players, game.players),
-       seen = greatest(excluded.seen, game.seen), score = CASE WHEN excluded.ended IS NULL THEN game.score ELSE excluded.score END`,
-  ).bind(id, quizId, way, began, end?.at ?? null, end?.how ?? null, players, seen, questions, score).run();
+  await db.write((db) => db.insert(game)
+    .values({ id, quizId: sql`(SELECT ${quiz.id} FROM ${quiz} WHERE ${quiz.id} = ${quizId})`, way, began, ended: end?.at ?? null, how: end?.how ?? null, players, seen, questions, score })
+    .onConflictDoUpdate({
+      target: game.id,
+      set: {
+        ended: sql`coalesce(excluded.ended, ${game.ended})`, how: sql`coalesce(excluded.how, ${game.how})`, players: sql`greatest(excluded.players, ${game.players})`,
+        seen: sql`greatest(excluded.seen, ${game.seen})`, score: sql`CASE WHEN excluded.ended IS NULL THEN ${game.score} ELSE excluded.score END`,
+      },
+    }));
 }
 
 /** A public quiz as the lists are put in order by, with none of its questions. */

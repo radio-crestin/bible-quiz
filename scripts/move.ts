@@ -46,7 +46,7 @@ const CHOICE: Choice = { skip: ["jwks", "migration", "live", "live_alarm"], deri
 const STAYS = /^(_cf_|sqlite_|d1_|quiz_search|question_search)|^(jwks|ready_part)$/;
 
 const db = new Database(process.env.DATABASE_URL);
-const here = new Set((await db.prepare("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public'").all<{ name: string }>()).results.map((t) => t.name));
+const here = new Set((await db.pool.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public'")).rows.map((t) => t.name));
 const lost = (await ask("SELECT name FROM sqlite_master WHERE type = 'table'")).map((t) => String(t.name)).filter((name) => !here.has(name) && !STAYS.test(name));
 if (lost.length) throw new Error(`D1 has tables that have no place here: ${lost.join(", ")}`);
 

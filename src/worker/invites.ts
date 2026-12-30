@@ -2,6 +2,8 @@
  * The email to somebody who was just named to look after a domain (admin.ts). Its link opens the page for a new password, as that of a forgotten one does, and proves in the same way that
  * the mailbox is theirs. But it also works for who has no account there yet: that is made as the password is chosen, and not before, so that they can come with Google instead.
  */
+import { and, count, eq, sql } from "drizzle-orm";
+import { owner, user, verification } from "../db/schema";
 import { PROVEN, type authFor } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, inviteMail, send, takeFor } from "./mail";
@@ -16,19 +18,22 @@ type Context = Awaited<ReturnType<typeof authFor>["$context"]>;
 export async function invite(env: Env, email: string, lang: Lang, google: boolean, now = Date.now()): Promise<boolean> {
   if (!hasMail(env) || !(await takeFor(env, email, now))) return false;
   const token = `${INVITED}${newSecret()}`;
-  await env.DB.prepare(`INSERT INTO verification (id, identifier, value, "expiresAt") VALUES (?, ?, ?, ?::timestamptz)`).bind(crypto.randomUUID(), keyOf(token), email, new Date(now + DAYS * 86_400_000).toISOString()).run();
+  await env.DB.write((db) => db.insert(verification).values({ id: crypto.randomUUID(), identifier: keyOf(token), value: email, expiresAt: new Date(now + DAYS * 86_400_000) }));
   return send(env, inviteMail(email, lang, env.MOVED_TO, token, google));
 }
 
 /** Only while they are still named, and have not proven the email in another way since: by Google, by a new password, or by another such link. An old email opens nothing then. */
-const STANDS = `identifier = ?1 AND "expiresAt" > now() AND value IN (SELECT email FROM owner) AND NOT EXISTS (SELECT 1 FROM "user" u WHERE lower(u.email) = value AND ${PROVEN})`;
-export const isInvite = async (env: Env, token: string) => (await env.DB.prepare(`SELECT 1 FROM verification WHERE ${STANDS}`).bind(keyOf(token)).first()) !== null;
+const stands = (token: string) => and(
+  eq(verification.identifier, keyOf(token)), sql`${verification.expiresAt} > now()`, sql`${verification.value} IN (SELECT ${owner.email} FROM ${owner})`,
+  sql`NOT EXISTS (SELECT 1 FROM ${user} WHERE lower(${user.email}) = ${verification.value} AND ${PROVEN})`,
+);
+export const isInvite = async (env: Env, token: string) => (await env.DB.read.select({ n: count() }).from(verification).where(stands(token)))[0]!.n > 0;
 
 /** Used up, once: the key of a new password for the account with that email, which is made if there is none. Null: it is no such link. */
 export async function takeInvite(env: Env, { internalAdapter }: Context, token: string): Promise<string | null> {
-  const taken = await env.DB.prepare(`DELETE FROM verification WHERE ${STANDS} RETURNING value`).bind(keyOf(token)).first<{ value: string }>();
+  const [taken] = await env.DB.write((db) => db.delete(verification).where(stands(token)).returning({ value: verification.value }));
   if (!taken) return null;
-  const known = await env.DB.prepare('SELECT id FROM "user" WHERE lower(email) = ?').bind(taken.value).first<{ id: string }>();
+  const [known] = await env.DB.read.select({ id: user.id }).from(user).where(eq(sql`lower(${user.email})`, taken.value));
   const { id } = known ?? (await internalAdapter.createUser({ email: taken.value, name: "", emailVerified: false }, { method: "email-password" }));
   const key = newSecret();
   await internalAdapter.createVerificationValue({ identifier: `reset-password:${key}`, value: id, expiresAt: new Date(Date.now() + 60_000) });

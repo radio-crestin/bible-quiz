@@ -44,6 +44,18 @@ export async function startPostgres({ folder, port }: { folder?: string; port?: 
   return { url: (database) => `postgres://postgres:local@127.0.0.1:${at}/${database}`, stop };
 }
 
+/** The tests' own way into the tables, in plain SQL with `?` for each value: `prepare(sql).bind(…).first() | all() | run()`. The site itself has no such way. */
+export class TestDatabase extends Database {
+  prepare(sql: string, values: readonly unknown[] = []) {
+    let n = 0;
+    const all = async <T = Record<string, unknown>>() => {
+      const { rows, rowCount } = await this.pool.query({ text: sql.replace(/'[^']*'|\?(\d*)/g, (whole, at?: string) => (at === undefined ? whole : `$${at || ++n}`)), values: [...values] });
+      return { results: rows as T[], changes: rowCount ?? 0 };
+    };
+    return { bind: (...values: unknown[]) => this.prepare(sql, values), all, run: all, first: async <T = Record<string, unknown>>() => (await all<T>()).results[0] ?? null };
+  }
+}
+
 let server: Promise<Server> | null = null;
 const templates = new Map<string, Promise<string>>();
 let made = 0;
@@ -54,7 +66,7 @@ async function admin(work: (db: Database) => Promise<unknown>) {
 }
 
 /** A new database for one test, with the tables of `folder`, copied from one that has them already. */
-export async function freshDatabase(folder?: string): Promise<{ db: Database; url: string }> {
+export async function freshDatabase(folder?: string): Promise<{ db: TestDatabase; url: string }> {
   const running = await (server ??= startPostgres());
   const name = `test_${process.pid}_${++made}`;
   if (folder && !templates.has(folder)) templates.set(folder, (async () => {
@@ -67,5 +79,5 @@ export async function freshDatabase(folder?: string): Promise<{ db: Database; ur
   const from = folder ? await templates.get(folder)! : "template1";
   await admin((db) => db.pool.query(`CREATE DATABASE ${name} TEMPLATE ${from}`));
   const url = running.url(name);
-  return { db: new Database(url), url };
+  return { db: new TestDatabase(url), url };
 }

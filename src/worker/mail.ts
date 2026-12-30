@@ -1,4 +1,7 @@
 import { createHmac } from "node:crypto";
+import { eq, lt, sql } from "drizzle-orm";
+import { mail, user } from "../db/schema";
+import type { Database } from "../host/db";
 import { netOf } from "../host/held";
 import { addressIn } from "../shared/address";
 import type { Lang } from "../shared/text";
@@ -17,33 +20,29 @@ export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
+/** One more of `what` today, unless there are so many. It is one statement, so that of many who ask at the same moment, at any domain, no more get through than may. */
+export const oneMore = async (db: Database, now: number, what: string, most: number): Promise<boolean> =>
+  (await db.write((db) => db.insert(mail).values({ day: dayOf(now), what, n: 1 }).onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + 1` }, setWhere: lt(mail.n, most) }).returning({ n: mail.n }))).length > 0;
+
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
- * Each count is one statement, so that of many who ask at the same moment no more get through than may.
  * Refused or not, the answer is the same with an account and without: whoever asks must not learn which addresses have one.
  */
 export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, ip: string, now: number): Promise<boolean> {
-  const day = dayOf(now);
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
-  const count = (what: string, max: number) =>
-    env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(day, what, max).first();
   // Counted for any address that is typed, with an account or without.
-  if (!(await count(`from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await count(`to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
+  if (!(await oneMore(env.DB, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env.DB, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
-  const taken = await env.DB.prepare(
-    `INSERT INTO public.mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
-     ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
-     RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
-  ).bind(day, email, allOf(env)).first<{ known: number }>();
+  const known = sql<number>`(SELECT count(*) FROM ${user} WHERE ${eq(user.email, email)})`;
+  const [taken] = await env.DB.write((db) => db.insert(mail).values({ day: dayOf(now), what: "all", n: known })
+    .onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + excluded.n`, asked: sql`${mail.asked} + 1` }, setWhere: lt(mail.n, allOf(env)) }).returning({ known }));
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
 }
 
 /** One of the day's emails, for somebody that an owner names: it counts for their address and among all, as above. */
 export async function takeFor(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, now: number): Promise<boolean> {
-  const count = async (what: string, max: number) =>
-    (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, max).first()) !== null;
-  return (await count(`to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await count("all", allOf(env)));
+  return (await oneMore(env.DB, now, `to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await oneMore(env.DB, now, "all", allOf(env)));
 }
 
 const INVITE = {

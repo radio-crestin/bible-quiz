@@ -118,6 +118,11 @@ export const game = pgTable("game", {
 /** How many emails went out in a day, from all domains together: they share one sender's good name. */
 export const mail = shared.table("mail", { day: text().notNull(), what: text().notNull(), n: integer().notNull(), asked: integer().notNull().default(1) }, (t) => [primaryKey({ columns: [t.day, t.what] })]);
 
+// ---------------------------------------------------------------- the games being played: src/host/live.ts. One process has those of all domains, each under its own kind.
+
+export const live = shared.table("live", { kind: text().notNull(), name: text().notNull(), key: text().notNull(), value: text().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name, t.key] })]);
+export const liveAlarm = shared.table("live_alarm", { kind: text().notNull(), name: text().notNull(), at: whole().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name] })]);
+
 // ---------------------------------------------------------------- the two searches: the database fills them itself, migrations/0003_search.sql
 
 export const quizSearch = pgTable("quiz_search", { id: text().primaryKey(), theme: text(), words: tsvector().notNull(), asks: text().array().notNull() }, (t) => [index("quiz_search_words").using("gin", t.words), index("quiz_search_asks").using("gin", t.asks)]);

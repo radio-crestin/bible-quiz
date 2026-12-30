@@ -95,7 +95,7 @@ const site = serve({
     refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
   },
   hosts: hosts && [...hosts, ...env.OTHERS.keys()],
-  ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
+  ready: shut ? undefined : () => saving.pool.query("SELECT 1"),
 });
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 

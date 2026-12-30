@@ -2,12 +2,14 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { chmod, link, mkdtemp, rename, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { count, eq, gt, sql } from "drizzle-orm";
+import { bigint, integer, pgTable, text } from "drizzle-orm/pg-core";
 import { watchPages } from "../../scripts/pages";
-import { Database, placed } from "./db";
+import { Database, type Orm, list } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate } from "./migrate";
 import { files, limiter, newest, serve } from "./serve";
-import { freshDatabase } from "./testing";
+import { TestDatabase, freshDatabase } from "./testing";
 
 setDefaultTimeout(30_000);
 const folder = () => mkdtemp(join(tmpdir(), "host-"));
@@ -15,63 +17,80 @@ const until = async (done: () => unknown | Promise<unknown>, ms = 8000) => {
   for (const end = Date.now() + ms; !(await done()); await Bun.sleep(10)) if (Date.now() > end) throw new Error(`waited ${ms} ms for ${done}`);
 };
 
-describe("the database", () => {
-  test("a query says its values as D1's do, and what is text, a name or a comment stays", () => {
-    expect(placed("SELECT ? , '?', \"a?\" -- ?\n, ? /* ?1 */")).toEqual({ text: "SELECT $1 , '?', \"a?\" -- ?\n, $2 /* ?1 */", order: [0, 1] });
-    expect(placed("a = ?2 AND b = ?2 AND c = ?4 AND d = 'it''s ?'")).toEqual({ text: "a = $1 AND b = $1 AND c = $2 AND d = 'it''s ?'", order: [1, 3] });
-  });
+const t = pgTable("t", { id: integer().primaryKey(), big: bigint({ mode: "number" }), name: text() });
 
-  test("answers as D1 does: rows, the first or null, how many changed, and numbers as numbers", async () => {
+describe("the database", () => {
+  test("reads and writes what a table says, with numbers as numbers, also in plain SQL", async () => {
     const { db } = await freshDatabase();
     await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT)");
-    const put = db.prepare("INSERT INTO t VALUES (?1, ?2, ?3)");
-    expect((await put.bind(1, 1_800_000_000_000, "a").run()).meta.changes).toBe(1);
-    await db.batch([put.bind(2, 2, "b"), put.bind(3, null, "c")]);
-    expect(await db.prepare("SELECT * FROM t WHERE id = ?").bind(1).first<object>()).toEqual({ id: 1, big: 1_800_000_000_000, name: "a" });
-    expect(await db.prepare("SELECT * FROM t WHERE id = ?").bind(9).first()).toBeNull();
-    expect(await db.prepare("SELECT count(*) AS n, sum(big) AS s FROM t").first<object>()).toEqual({ n: 3, s: 1_800_000_000_002 });
-    expect((await db.prepare("UPDATE t SET name = ? WHERE id > ?").bind("z", 1).run()).meta.changes).toBe(2);
-    expect((await db.prepare("SELECT * FROM t").run()).meta.changes).toBe(0);
-    expect(db.prepare("SELECT * FROM t WHERE id = ?").bind(undefined).all()).rejects.toThrow(TypeError);
-    expect(db.prepare("SELECT * FROM t WHERE id = ?2").bind(1).all()).rejects.toThrow(TypeError);
+    await db.write((orm) => orm.insert(t).values({ id: 1, big: 1_800_000_000_000, name: "a" }));
+    await db.write((orm) => orm.insert(t).values([{ id: 2, big: 2, name: "b" }, { id: 3, big: null, name: "c" }]));
+    expect(await db.read.select().from(t).where(eq(t.id, 1))).toEqual([{ id: 1, big: 1_800_000_000_000, name: "a" }]);
+    expect(await db.read.select().from(t).where(eq(t.id, 9))).toEqual([]);
+    expect(await db.read.select({ n: count(), s: sql<number>`sum(${t.big})`, now: sql<Date>`now()` }).from(t)).toEqual([{ n: 3, s: 1_800_000_000_002, now: expect.any(Date) }]);
+    expect((await db.write((orm) => orm.execute(sql`SELECT count(*) AS n, sum(big) AS s FROM ${t} WHERE ${t.name} = ANY(${list(["a", "b"])}::text[])`))).rows).toEqual([{ n: 2, s: 1_800_000_000_002 }]);
+    expect((await db.write((orm) => orm.update(t).set({ name: "z" }).where(gt(t.id, 1)))).rowCount).toBe(2);
+    await expect((async () => db.read.select().from(t).where(eq(t.id, undefined as never)))()).rejects.toThrow(TypeError);
+    // what somebody types is a value, wherever it stands
+    const typed = "'; DROP TABLE t; --";
+    await db.write((orm) => orm.update(t).set({ name: typed }).where(eq(t.name, "a")));
+    expect(await db.read.select({ said: sql<string>`${typed}::text`, name: t.name }).from(t).where(sql`${t.name} = ${typed}`)).toEqual([{ said: typed, name: typed }]);
   });
 
-  test("a batch is written whole or not at all", async () => {
+  test("a table inside another question is asked by its own name, also where the outer one has a single table", async () => {
     const { db } = await freshDatabase();
-    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY)");
-    const put = db.prepare("INSERT INTO t VALUES (?)");
-    await expect(db.batch([put.bind(1), put.bind(2), put.bind(1)])).rejects.toThrow("duplicate");
-    expect((await db.prepare("SELECT * FROM t").all()).results).toEqual([]);
+    const other = pgTable("other", { id: integer().primaryKey(), of: integer() });
+    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT); CREATE TABLE other (id INT PRIMARY KEY, of INT); INSERT INTO t VALUES (1), (2); INSERT INTO other VALUES (7, 2)");
+    const has = sql<boolean>`EXISTS (SELECT 1 FROM ${other} WHERE ${other.of} = ${t.id})`;
+    expect(await db.read.select({ id: t.id, has }).from(t).orderBy(t.id)).toEqual([{ id: 1, has: false }, { id: 2, has: true }]);
+    expect((await db.write((orm) => orm.update(t).set({ name: "x" }).returning({ id: t.id, has }))).sort((a, b) => a.id - b.id)).toEqual([{ id: 1, has: false }, { id: 2, has: true }]);
+    expect(await db.write((orm) => orm.delete(t).where(eq(t.id, 2)).returning({ has }))).toEqual([{ has: true }]);
   });
 
-  test("an error says nothing of what is in the database, also to a library that uses the pool itself", async () => {
+  test("a write is whole or not at all, also by a library that has Drizzle and begins one itself", async () => {
     const { db } = await freshDatabase();
+    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT)");
+    for (const begin of [(work: (orm: Orm) => Promise<void>) => db.write(work), (work: (orm: Orm) => Promise<void>) => db.orm.transaction((orm) => work(orm as never))])
+      await expect(begin(async (orm) => { for (const id of [1, 2, 1]) await orm.insert(t).values({ id }); })).rejects.toThrow("duplicate");
+    expect(await db.read.select().from(t)).toEqual([]);
+    await db.orm.transaction(async (orm) => void (await orm.insert(t).values({ id: 1 })));
+    expect(await db.read.select({ n: count() }).from(t)).toEqual([{ n: 1 }]);
+  });
+
+  test("an error says nothing of what is in the database or was asked, also to a library that uses the pool or Drizzle itself", async () => {
+    const { db } = await freshDatabase();
+    const person = pgTable("person", { email: text().unique() });
     await db.pool.query("CREATE TABLE person (email TEXT UNIQUE); INSERT INTO person VALUES ('ana@example.com')");
-    const again = "INSERT INTO person VALUES ('ana@example.com')";
-    for (const ask of [() => db.prepare(again).run(), () => db.pool.query(again), async () => { const c = await db.pool.connect(); try { await c.query(again); } finally { c.release(); } }]) {
+    const again = "INSERT INTO person VALUES ('ana@example.com')", ana = { email: "ana@example.com" };
+    for (const ask of [
+      () => db.pool.query(again), async () => { const c = await db.pool.connect(); try { await c.query(again); } finally { c.release(); } },
+      () => db.write((orm) => orm.insert(person).values(ana)), async () => db.orm.insert(person).values(ana), () => db.write((orm) => orm.execute(sql`INSERT INTO person VALUES (${ana.email})`)),
+      async () => db.read.select({ no: sql`nothing_like_this(${ana.email})` }).from(person),
+    ]) {
       const error = await ask().then(() => null, (e: Error) => e);
-      expect(error?.message).toContain("duplicate");
-      expect(Bun.inspect(error)).not.toMatch(/Key|\(ana@/);
+      expect(error?.message).toMatch(/duplicate|nothing_like_this/);
+      expect(Bun.inspect(error)).not.toMatch(/Key|ana@example\.com(?!'\)")/); // but for this test's own lines, which Bun shows around the error
+      expect(JSON.stringify({ ...error, message: error!.message, cause: error!.cause })).not.toContain("ana@");
     }
-    expect(await db.prepare("SELECT ? AS said").bind("a\0b").first<object>()).toEqual({ said: "ab" });
+    expect(await db.write((orm) => orm.execute(sql`SELECT ${"a\0b"} AS said`)).then((r) => r.rows)).toEqual([{ said: "ab" }]);
   });
 
   test("writes come one after another, so many at once cannot pass a limit that each of them counts first", async () => {
     const { db } = await freshDatabase();
-    await db.pool.query("CREATE TABLE t (n INT)");
-    const add = db.prepare("INSERT INTO t SELECT ?1::int WHERE (SELECT count(*) FROM t) < 5");
-    const added = await Promise.all(Array.from({ length: 40 }, (_, n) => add.bind(n).run()));
-    expect(added.filter((r) => r.meta.changes).length).toBe(5);
-    // and a batch that looks first and raises the version last lets only one of many through
-    await db.pool.query("CREATE TABLE doc (version INT, body TEXT); INSERT INTO doc VALUES (1, ''), (1, '')");
-    const saves = await Promise.all(Array.from({ length: 10 }, (_, n) => db.batch([db.prepare("UPDATE doc SET body = ?1 WHERE version = 1").bind(`by ${n}`), db.prepare("UPDATE doc SET version = 2 WHERE version = 1")])));
-    expect(saves.filter(([, raised]) => raised!.meta.changes).length).toBe(1);
+    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT)");
+    const added = await Promise.all(Array.from({ length: 40 }, (_, id) => db.write(async (orm) => {
+      const [has] = await orm.select({ n: count() }).from(t);
+      if (has!.n < 5) await orm.insert(t).values({ id });
+      return has!.n < 5;
+    })));
+    expect(added.filter(Boolean).length).toBe(5);
+    expect(await db.read.select({ n: count() }).from(t)).toEqual([{ n: 5 }]);
   });
 
   test("a connection that the database ends is an error for its query, and the next one works", async () => {
     const { db } = await freshDatabase();
     const quiet = spyOn(console, "error").mockImplementation(() => {});
-    await expect(db.prepare("SELECT pg_terminate_backend(pg_backend_pid())").all()).rejects.toThrow();
+    await expect((async () => db.read.select({ end: sql`pg_terminate_backend(pg_backend_pid())` }).from(sql`(SELECT 1) AS one`))()).rejects.toThrow();
     await until(() => db.prepare("SELECT 1 AS one").first().then((r) => r?.one === 1, () => false));
     quiet.mockRestore();
   });
@@ -131,7 +150,7 @@ afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop
 
 /** One process: its own objects over the same database. */
 async function run(url: string, port = 0, most?: number) {
-  const db = new Database(url);
+  const db = new TestDatabase(url);
   const live = new LiveHost(db, most);
   const env: { made: string[]; COUNTERS: Namespace<Counter> } = { made: [], COUNTERS: null as never };
   env.COUNTERS = live.namespace("counter", Counter, () => env);
@@ -165,7 +184,7 @@ async function listen(url: string, ip = "local") {
 
 describe("live objects", () => {
   test("each name is one object, made once, and its methods answer when it is there", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters, env } = await run(url);
     expect(await counters.getByName("a").away()).toBe(0);
     expect((await Promise.all(Array.from({ length: 20 }, () => counters.getByName("a").add()))).sort((x, y) => x - y)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
@@ -179,7 +198,7 @@ describe("live objects", () => {
   });
 
   test("what an object keeps is there after a restart, and what it deleted is not", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const first = await run(url);
     await first.counters.getByName("a").add(7);
     await first.counters.getByName("a").keep({ z: [1, "ș\u0000", null], a: { deep: true } });
@@ -195,7 +214,7 @@ describe("live objects", () => {
   });
 
   test("an object that keeps nothing leaves the memory soon, however many are asked for; one that keeps something stays longer, and one with a socket for good", async () => {
-    const { live, counters, at } = await run((await freshDatabase()).url);
+    const { live, counters, at } = await run((await freshDatabase("migrations")).url);
     await counters.getByName("game").add(7);
     await listen(`ws://${at}/watched`);
     const before = Date.now(); // a busy machine may take seconds to ask for them all
@@ -214,7 +233,7 @@ describe("live objects", () => {
   });
 
   test("when the memory is full, those that nobody uses leave it; once all are in use no other comes, and the ones there go on", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { live, counters, at } = await run(url, 0, 1000);
     const names = Array.from({ length: 8 }, (_, n) => `game-${n}`);
     for (const name of names) await counters.getByName(name).keep("x".repeat(298)), await live.save();
@@ -239,7 +258,7 @@ describe("live objects", () => {
   });
 
   test("when somebody keeps so many open that others find no place, some of theirs close, first where nobody else is, and nothing in them is lost", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { live, counters, at } = await run(url, 0, 1000);
     for (let n = 0; n < 5; n++) await counters.getByName(`game-${n}`).keep(`${n}`.repeat(298)), await live.save();
     const [other, hall, guest, greedy] = [await listen(`ws://${at}/game-0`, "198.51.100.1"), await listen(`ws://${at}/game-1`, "2001:db8:1:1::1"), await listen(`ws://${at}/game-1`, "198.51.100.2"), await listen(`ws://${at}/game-2`, "2001:db8:1:2::1")];
@@ -255,7 +274,7 @@ describe("live objects", () => {
   });
 
   test("what would come back as something else is refused", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters } = await run(url);
     for (const odd of [new Map(), new Set(), new Date(), { at: Infinity }, { at: NaN }, [undefined], undefined, new Uint8Array(1)]) await expect(counters.getByName("a").keep(odd)).rejects.toThrow("Not kept");
     await counters.getByName("a").keep({ is: 1, not: undefined });
@@ -263,7 +282,7 @@ describe("live objects", () => {
   });
 
   test("an alarm rings, also in the next process, and one that was put off or taken away does not", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const first = await run(url);
     const a = first.counters.getByName("a");
     await a.ringIn(50);
@@ -283,7 +302,7 @@ describe("live objects", () => {
   });
 
   test("a second process waits for the first to stop, so an object is never in two", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const quiet = spyOn(console, "log").mockImplementation(() => {});
     const first = await run(url);
     let there = false;
@@ -297,7 +316,7 @@ describe("live objects", () => {
   });
 
   test("the next process begins only once the last answer of the one before is given and saved, however slowly", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const quiet = spyOn(console, "log").mockImplementation(() => {});
     const first = await run(url);
     const real = first.db.transaction.bind(first.db);
@@ -315,7 +334,7 @@ describe("live objects", () => {
   });
 
   test("a process that lost the lock writes nothing while another one holds it, and goes on when it has it again", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters, live, db } = await run(url);
     const quiet = [spyOn(console, "error").mockImplementation(() => {}), spyOn(console, "log").mockImplementation(() => {})];
     await counters.getByName("a").add(1);
@@ -337,13 +356,13 @@ describe("live objects", () => {
   });
 
   test("the lock of a machine that died is let go within half a minute, not after the system's two hours", async () => {
-    const { live } = await run((await freshDatabase()).url);
+    const { live } = await run((await freshDatabase("migrations")).url);
     const asked = await (live as unknown as { guard: { query(sql: string): Promise<{ rows: { s: string }[] }> } }).guard.query("SELECT current_setting('tcp_keepalives_idle')::int + current_setting('tcp_keepalives_interval')::int * current_setting('tcp_keepalives_count')::int AS s");
     expect(Number(asked.rows[0]!.s)).toBe(25);
   });
 
   test("while the database is away an object goes on, and is saved when it is back", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters, live, db } = await run(url);
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     await counters.getByName("a").add(1);
@@ -358,7 +377,7 @@ describe("live objects", () => {
   });
 
   test("very many large ones are saved in portions; when one portion fails it is tried again, and nobody else waits for it", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters, live, db } = await run(url);
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     await counters.getByName("other").add(7);
@@ -385,7 +404,7 @@ describe("live objects", () => {
   });
 
   test("an object can be given its state from outside before it is used", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { counters, live } = await run(url);
     await live.seed("counter", "moved", { n: 41 }, Date.now() + 3_600_000);
     expect(await counters.getByName("moved").add()).toBe(42);
@@ -393,7 +412,7 @@ describe("live objects", () => {
   });
 
   test("nothing reaches an object before what it does first is done", async () => {
-    const { db } = await freshDatabase();
+    const { db } = await freshDatabase("migrations");
     class Slow extends LiveObject<null> {
       private word = "";
       constructor(ctx: LiveState, env: null) {
@@ -414,7 +433,7 @@ describe("live objects", () => {
 
 describe("the server", () => {
   test("a socket says and hears, in order; pings cost the object nothing; each side can close with its own code", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { at, counters, live } = await run(url);
     const [a, b] = [await listen(`ws://${at}/room`), await listen(`ws://${at}/room`)];
     await until(() => a.heard[0] === "hello Ana");
@@ -434,7 +453,7 @@ describe("the server", () => {
   });
 
   test("a crowd that floods one object makes no other one wait", async () => {
-    const { db } = await freshDatabase();
+    const { db } = await freshDatabase("migrations");
     class Slow extends LiveObject<null> {
       override fetch(_: Request) { const { 0: client, 1: server } = new WebSocketPair(); this.ctx.acceptWebSocket(server); return upgrade(client); }
       override webSocketMessage(ws: LiveSocket, data: string) {
@@ -467,7 +486,7 @@ describe("the server", () => {
   });
 
   test("when it stops, browsers are told to come again, and the next process goes on where it was", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const first = await run(url);
     const a = await listen(`ws://${first.at}/room`);
     a.ws.send("5");
@@ -484,7 +503,7 @@ describe("the server", () => {
   });
 
   test("takes https from the proxy, says when it is well, hides its errors, and gives its numbers on another port", async () => {
-    const { url } = await freshDatabase();
+    const { url } = await freshDatabase("migrations");
     const { at, metrics, db } = await run(url);
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     expect(await (await fetch(`http://${at}/proto`, { headers: { "x-forwarded-proto": "https" } })).text()).toBe("https:");
