@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { startPostgres } from "../src/host/testing";
 import { mailbox } from "./mailbox";
 import { pretendAI } from "./pretend-ai";
+import { watchPages } from "./pages";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once");
@@ -21,24 +22,23 @@ if (box) console.log(`Emails: ${box.url}`);
 const ai = kept.OPENROUTER_API_KEY ? null : pretendAI();
 
 const env = {
-  ...process.env, ...kept, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
+  ...process.env, ...kept, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
   POSTHOG_URL: box?.url.origin ?? "", // never the real one: the steps people take here are shown there, too
   ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
   ...(ai && { OPENROUTER_URL: ai.url.origin, OPENROUTER_API_KEY: "local" }),
 };
-const run = (...cmd: string[]) => Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] });
-const [built, prepared] = await Promise.all([run("bunx", "vite", "build").exited, run("bun", "src/prepare.ts").exited]);
+const run = (more: Record<string, string>, ...cmd: string[]) => Bun.spawn(cmd, { env: { ...env, ...more }, stdio: ["ignore", "inherit", "inherit"] });
+const [pages, built, prepared] = await Promise.all([once ? null : watchPages(`.local/pages-${port}`), once ? run({}, "bunx", "vite", "build").exited : 0, run({}, "bun", "src/prepare.ts").exited]);
 let code = built || prepared;
 if (!code) {
-  const watch = once ? null : run("bunx", "vite", "build", "--watch");
-  const site = run("bun", ...(once ? [] : ["--watch"]), "src/server.ts");
-  const stop = () => (watch?.kill(), site.kill());
+  const site = pages ? run({ PAGES: pages.now, PAGES_FRESH: "1" }, "bun", "--watch", "src/server.ts") : run({}, "bun", "src/server.ts");
+  const stop = () => site.kill();
   process.on("SIGINT", stop).on("SIGTERM", stop);
   code = await site.exited;
-  watch?.kill();
 }
+await pages?.watcher.close();
 await Promise.all([box?.stop(true), ai?.stop(true)]);
 await postgres.stop();
 process.exit(code);

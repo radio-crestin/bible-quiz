@@ -10,7 +10,8 @@ import "./styles/make.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";
-import { loadMe } from "./api";
+import { loadMe, me } from "./api";
+import { AdminPages } from "./admin";
 import { Account, Consent, Login } from "./pages/account";
 import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
@@ -25,9 +26,9 @@ import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
 import { tell } from "./steps";
 import { useStore } from "./store";
-import { Notice, onStage } from "./ui";
+import { Nowhere, onStage } from "./ui";
 import { offerTools } from "./webmcp";
-import { lang, t } from "./words";
+import { lang } from "./words";
 
 /** Each page, and what it stands on: the game's stage, a light page, or the desk where quizzes are made. */
 const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "desk"][] = [
@@ -45,6 +46,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/make$/, () => <Make />, "page"],
   [/^\/make\/([\w-]+)$/, (id) => <Made key={id} id={id!} />, "page"],
+  [/^\/admin(?:\/(quizzes|people|games|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
   [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];
@@ -53,10 +55,11 @@ function App() {
   const here = useStore(path);
   useStore(lang);
   const page = PAGES.find(([pattern]) => pattern.test(here));
-  const look = useStore(onStage) ? "stage" : (page?.[2] ?? "stage");
+  const owns = useStore(me)?.owner;
+  const look = useStore(onStage) || (here.startsWith("/admin") && !owns) ? "stage" : (page?.[2] ?? "stage");
   useEffect(() => void (document.body.className = look), [look]);
   useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
-  if (!page) return <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
+  if (!page) return <Nowhere />;
   return page[1](here.match(page[0])![1] ?? "");
 }
 

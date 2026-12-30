@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
-import { type Chosen, type Picked, call, quizzes, useWho, wordsOf } from "../api";
+import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf } from "../api";
 import { Ideas, WishBox, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { Source } from "../find";
@@ -120,24 +120,36 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   );
 }
 
-const SURPRISE = "random-15";
+const SURPRISE = { id: "random-15", count: 15 };
 /** The page after it: the quiz is there, and how do they want to play it? `id`: a quiz of theirs, or "random", questions drawn anew for each game, which nothing keeps. */
 export function Made({ id }: { id: string }) {
-  const who = useWho(), random = id === "random";
-  const [quiz, setQuiz] = useState<{ title: Text; count: number } | null>(null);
-  const [failed, setFailed] = useState("");
-  useEffect(() => {
-    if (random) return setQuiz({ title: drawTitle(15, null), count: 15 });
-    if (who) void quizzes.get(id).then(({ quiz }) => setQuiz({ title: quiz.title, count: quiz.slides.length }), (e) => setFailed(wordsOf(e)));
-  }, [id, who?.id]);
-  if (!random && who === null) return <Login stay />;
-  if (!quiz) return <Page title={t.create}>{failed ? <p class="error" role="alert">{failed}</p> : <Loading />}</Page>;
+  if (id !== "random") return <Kept id={id} />;
   return (
-    <Page title={random ? pick(quiz.title, lang.value) : t.isKept} lead={random ? `${t.othersEachTime}.` : `${pick(quiz.title, lang.value)} · ${counted(quiz.count, "question")}`}>
-      <div class="make"><section class="card">
-        <Ways quiz={{ id: random ? SURPRISE : id, public: random }} />
-        {random ? <p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /></p> : <p class="fine">{t.isSaved} <a class="link" href="/panel">{t.panel}</a></p>}
-      </section></div>
+    <Page title={pick(drawTitle(SURPRISE.count, null), lang.value)} lead={`${t.othersEachTime}.`}>
+      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} /><p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /></p></section></div>
+    </Page>
+  );
+}
+
+function Kept({ id }: { id: string }) {
+  const who = useWho(), { act, busy, failed } = useAct();
+  const [quiz, setQuiz] = useState<QuizFull | null>(null);
+  const [missing, setMissing] = useState("");
+  useEffect(() => void (who && quizzes.get(id).then(setQuiz, (e) => setMissing(wordsOf(e)))), [who?.id]);
+  if (who === null) return <Login stay />;
+  if (!quiz) return <Page title={t.create}>{missing ? <p class="error" role="alert">{missing}</p> : <Loading />}</Page>;
+  const waits = quiz.shared?.standing === "waiting";
+  return (
+    <Page title={t.isKept} lead={`${pick(quiz.quiz.title, lang.value)} · ${counted(quiz.quiz.slides.length, "question")}`}>
+      <div class="make">
+        <section class="card"><Ways quiz={{ id, public: quiz.public }} /></section>
+        <section class="card made">
+          <p><Icon name="check" /><span>{t.isSaved} <a class="link" href="/panel">{t.panel}</a></span></p>
+          <p role="status"><Icon name={waits ? "eye" : "person"} /><span>{waits ? t.madeWaits : quiz.public ? t.publicHint : t.madeMine}</span></p>
+          {failed && <p class="error" role="alert">{failed}</p>}
+          {waits && <button type="button" class="link" disabled={busy} onClick={() => act(async () => setQuiz(await quizzes.share(id, false)))}>{t.shareNo}</button>}
+        </section>
+      </div>
     </Page>
   );
 }

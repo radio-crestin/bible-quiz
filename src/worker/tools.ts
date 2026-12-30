@@ -39,7 +39,7 @@ const quiz = quizSchema.extend({ slides }).describe(
 const version = z.number().int().describe("The quiz's version, from get_quiz or from the answer to your last change. If the quiz changed since, read it again first");
 
 const told = (q: QuizFull, origin: string) => ({
-  id: q.id, version: q.version, url: `${origin}/panel/${q.id}`, slides: q.quiz.slides.length, public: q.public,
+  id: q.id, version: q.version, url: `${origin}/panel/${q.id}`, slides: q.quiz.slides.length, public: q.public, ...(q.shared?.standing === "waiting" && { waitsForApproval: true }),
   // Slide numbers as people count them.
   problems: q.problems.map((p) => ({ slide: p.slide === null ? null : p.slide + 1, problem: p.problem })),
 });
@@ -56,7 +56,7 @@ export const TOOLS: Tool[] = [
     }),
     readOnly: true,
     run: async (quizzes, { which, search, from }) =>
-      (await (search?.trim() ? quizzes.search(search) : which === "mine" ? quizzes.mine() : quizzes.list({ from }))).map(({ updatedAt: _, ...card }) => card),
+      (await (search?.trim() ? quizzes.search(search) : which === "mine" ? quizzes.mine() : quizzes.list({ from }))).map(({ updatedAt: _, shared, ...card }) => ({ ...card, ...(shared?.standing === "waiting" && { waitsForApproval: true }) })),
   }),
   tool({
     name: "get_quiz",
@@ -106,7 +106,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: "add_slides",
     title: "Add slides to a quiz",
-    description: "Adds new slides to the end of one of the person's quizzes. The slides already there stay as they are.",
+    description: "Adds new slides to the end of one of the person's quizzes. The slides already there stay as they are. A public quiz that is changed leaves the public list until the site's owner approves it again.",
     input: z.object({ id, version, slides }),
     run: async (quizzes, input, origin) => {
       const { quiz } = await quizzes.get(input.id);
@@ -116,7 +116,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: "update_quiz",
     title: "Change a quiz",
-    description: "Changes one of the person's quizzes by replacing all of it: read it with get_quiz first, and send back the whole quiz with the change made. What is left out is lost.",
+    description: "Changes one of the person's quizzes by replacing all of it: read it with get_quiz first, and send back the whole quiz with the change made. What is left out is lost. A public quiz that is changed leaves the public list until the site's owner approves it again.",
     input: z.object({ id, version, quiz }),
     destructive: true,
     run: async (quizzes, input, origin) => told(await quizzes.update(input.id, input.version, await quizzes.whole(input.quiz)), origin),

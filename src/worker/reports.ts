@@ -6,7 +6,7 @@ import { isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { line } from "./line";
-import { Refused, need, quizOf, written } from "./quizzes";
+import { Refused, backInLine, need, quizOf, written } from "./quizzes";
 
 const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
 const FIRST = 50; // of which the oldest, that never make room: no flood drives out what was written before it
@@ -145,6 +145,7 @@ export class Reports {
    * Corrects a question in every quiz that has it, and gives how many those were. `was` is the question the person saw.
    * In their own quizzes, it is the question with the same id that still asks the same thing. The site's owner corrects
    * it for everyone: also in other people's quizzes, but only where they left it exactly as it was.
+   * Whoever is not the owner needs their yes again for a public quiz, as for any other change to it.
    * Its time, points and place are each quiz's own. A game being played has its own copy and the leaderboards stay, so no score changes.
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
@@ -191,7 +192,7 @@ export class Reports {
         });
         if (!changed) continue;
         const write = this.db
-          .prepare("UPDATE quiz SET data = ?3, updated_at = ?4, version = version + 1 WHERE id = ?1 AND version = ?2")
+          .prepare(`UPDATE quiz SET data = ?3, updated_at = ?4::bigint, version = version + 1${mine[1] ? "" : `, ${backInLine("true", "?4::bigint")}`} WHERE id = ?1 AND version = ?2`)
           .bind(row.id, row.version, written({ ...quiz, slides }), Date.now());
         writes.push({ id: row.id, write });
       }

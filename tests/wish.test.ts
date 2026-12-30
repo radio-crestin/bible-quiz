@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { MOST_CHOSEN, RESURSE_CRESTINE } from "../src/shared/limits";
+import { Admin } from "../src/worker/admin";
 import { AT_ONCE, WISHES, choose, grant, takeWish } from "../src/worker/choose";
 import { dayOf } from "../src/worker/mail";
 import { forget } from "../src/worker/people";
@@ -156,6 +157,24 @@ describe("questions for a wish", () => {
   });
 });
 
+describe("a quiz made of our questions", () => {
+  test("is for nobody else until the owner says yes, whoever made it, and then stands in a category of its own", async () => {
+    const { quizzes, by, d1 } = await site();
+    const of = { title: both("Moise"), theme: "made" as const, slides: [{ type: "public", id: "m1" }, { type: "public", id: "m2" }] };
+    for (const maker of [by("dan"), quizzes]) { // the second is the owner's
+      const made = await maker.create(await maker.whole(of), { waits: true });
+      expect([made.public, made.shared?.standing, (await quizzes.list({ theme: "made" })).length, (await quizzes.search("Moise")).some((q) => q.id === made.id)]).toEqual([false, "waiting", 0, false]);
+      expect((await new Admin(d1).quizzes({ show: "waiting" })).some.map((q) => q.id)).toEqual([made.id]);
+      await expect(by("olga").toPlay(made.id)).rejects.toMatchObject({ fault: "missing" });
+      await new Admin(d1).approve(made.id, made.version);
+      expect((await by("olga").list({ theme: "made" })).map((q) => q.id)).toEqual([made.id]);
+      await maker.share(made.id, false);
+    }
+    // One that somebody makes by hand is asked about, as before.
+    expect((await by("dan").create({ title: both("Al meu"), slides: [] })).shared).toMatchObject({ standing: "private", asked: false });
+  });
+});
+
 describe("a day's wishes", () => {
   const NOW = Date.UTC(2026, 11, 30, 12);
   const got = async (all: Promise<unknown>[]) => (await Promise.allSettled(all)).map((r) => (r.status === "fulfilled" ? "ok" : (r.reason as { fault: string }).fault));
@@ -238,7 +257,7 @@ describe("on the site", () => {
     expect([status, body.wanted, body.questions.length, body.title.en]).toEqual([200, 12, 12, "Moses"]);
 const made = await ana.send("POST", "/api/made", { title: body.title, questions: body.questions.map((q: { id: string }) => q.id) });
     const { body: kept } = await ana.send("GET", `/api/quizzes/${made.body.id}`);
-    expect([kept.public, kept.problems, kept.quiz.slides.map((s: any) => [s.id, s.text, s.source.name])]).toEqual([false, [], body.questions.map((q: any) => [q.id, q.text, q.source])]);
+    expect([kept.public, kept.shared.standing, kept.problems, kept.quiz.slides.map((s: any) => [s.id, s.text, s.source.name])]).toEqual([false, "waiting", [], body.questions.map((q: any) => [q.id, q.text, q.source])]);
   });
 
   test("when the AI fails, the person is told, and that counts for them too; past the limit they are told as well", async () => {

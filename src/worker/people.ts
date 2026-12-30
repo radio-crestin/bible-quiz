@@ -42,19 +42,24 @@ export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<stri
   const { results } = await db.prepare("SELECT id FROM quiz WHERE owner_id = ? ORDER BY updated_at DESC").bind(who.id).all<{ id: string }>();
   let before = "\n";
   for (const { id } of results) {
-    const q = await db.prepare("SELECT public, created_at, updated_at, data FROM quiz WHERE id = ? AND owner_id = ?").bind(id, who.id).first<{ public: number; created_at: number; updated_at: number; data: string }>();
+    const q = await db.prepare("SELECT public, share, share_why, created_at, updated_at, data FROM quiz WHERE id = ? AND owner_id = ?").bind(id, who.id).first<{ public: number; share: string | null; share_why: string | null; created_at: number; updated_at: number; data: string }>();
     if (!q) continue; // deleted meanwhile
-    yield before + JSON.stringify({ id, public: Boolean(q.public), createdAt: new Date(q.created_at).toISOString(), updatedAt: new Date(q.updated_at).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
+    yield before + JSON.stringify({ id, public: Boolean(q.public), ...(q.share && { sharing: q.share }), ...(q.share_why && { refusedBecause: q.share_why }), createdAt: new Date(q.created_at).toISOString(), updatedAt: new Date(q.updated_at).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
     before = ",\n";
   }
   yield "\n  ]\n}\n";
 }
 
-/** After a new password: whatever was opened with the old one closes. The sessions went already (auth.ts); here the assistants, and the links of older emails. */
+/**
+ * After a new password through an emailed link: whatever was opened with the old one closes. The sessions went already (auth.ts), but for one that began at that very moment;
+ * here the assistants, and the links of older emails. Whoever is left has read this mailbox, so the email is proven: all of it or nothing, as the site's owner is known by it.
+ */
 export async function lockOut(db: Database, id: string) {
   await db.batch([
+    db.prepare('DELETE FROM session WHERE "userId" = ?').bind(id),
     ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "userId" = ?`).bind(id)),
     db.prepare("DELETE FROM verification WHERE value = ?").bind(id),
+    db.prepare('UPDATE "user" SET "emailVerified" = true WHERE id = ?').bind(id),
   ]);
 }
 
@@ -66,6 +71,8 @@ export const stillAllowed = async (db: Database, { sub, azp, iat }: { sub?: stri
   (await db.prepare('SELECT 1 FROM "oauthConsent" WHERE "userId" = ? AND "clientId" = ? AND "createdAt" <= ?').bind(sub ?? "", String(azp), new Date(((iat ?? 0) + 1) * 1000).toISOString()).first()) !== null; // a key's time is in whole seconds
 
 export const HOUR = 3_600_000;
+/** How long the history of games is kept. */
+export const HISTORY_DAYS = 365;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
 export async function forget(db: Database, now: number) {
@@ -74,6 +81,7 @@ export async function forget(db: Database, now: number) {
     db.prepare('DELETE FROM "rateLimit" WHERE "lastRequest" < ?').bind(now - HOUR), // holds addresses
     db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
     db.prepare("DELETE FROM wish WHERE day < ?").bind(dayOf(now)),
+    db.prepare("DELETE FROM game WHERE began < ?").bind(now - HISTORY_DAYS * 24 * HOUR),
     ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "expiresAt" < ?`).bind(past)),
   ]);
 }

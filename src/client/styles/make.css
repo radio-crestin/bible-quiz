@@ -18,3 +18,6 @@
 .make > .by-hand-search { display: block; padding-block: 12px; } .by-hand-search summary { display: flex; align-items: center; gap: .6em; min-height: 44px; font: 800 1.1rem/1.2 var(--loud); cursor: pointer; list-style: none; } .by-hand-search summary::-webkit-details-marker { display: none; } .by-hand-search summary .icon { color: var(--blue5); } .by-hand-search[open] summary { margin-bottom: 10px; } .by-hand-search .find-box, .by-hand-search > .fine { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .wish-works i { animation-duration: 4s; } }
 
+
+/* Once it is made: where it is kept, and who else may play it */
+.make > .made { gap: 10px; } .made p { display: flex; align-items: flex-start; gap: .6em; line-height: 1.4; } .made p > .icon { flex: none; margin-top: .15em; color: var(--blue5); } .made > .link { justify-self: start; padding: 4px 0; }

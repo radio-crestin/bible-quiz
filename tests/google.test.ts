@@ -5,12 +5,13 @@ import { Person } from "./support";
 
 setDefaultTimeout(20_000);
 
+const OWNER_EMAIL = "stapan@example.com";
 let running: Bun.Subprocess<"ignore", "pipe", "inherit">;
 let site = "";
 beforeAll(async () => {
   const { db, url } = await freshDatabase("migrations");
   await db.close();
-  const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" };
+  const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", OWNER_EMAIL, GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" };
   running = Bun.spawn(["bun", "--preload", "./tests/google-fake.ts", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
   let said = "";
   for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) if ((site = (said += chunk).match(/is at (\S+)$/m)?.[1] ?? "")) break;
@@ -89,6 +90,21 @@ test("whoever took an email with a password first gets nothing of its real perso
   expect(await throughGoogle(real, googler(email))).toContain("error=account_not_linked");
   expect(await me(real)).toBeNull(); // not let into an account that someone else made and still opens
   expect(await throughGoogle(thief, googler(at("hotul")), "link-social")).toContain("error=");
+});
+
+test("Google proves whose the site is, but not to whoever took the owner's address with a password first", async () => {
+  const thief = await Person.signedUp("hotul", OWNER_EMAIL, site);
+  expect(await throughGoogle(new Person(site), googler(OWNER_EMAIL))).toContain("error=account_not_linked");
+  expect(await throughGoogle(thief, googler(at("hotul")), "link-social")).toContain("error=");
+  expect(await me(thief)).toMatchObject({ email: OWNER_EMAIL, owner: false });
+  expect((await thief.send("GET", "/api/admin/now")).status).toBe(404);
+  expect((await thief.send("POST", "/api/auth/delete-user", { password: "o-parola-buna" })).status).toBe(200);
+
+  const owner = new Person(site);
+  expect(await throughGoogle(owner, googler(OWNER_EMAIL, { email_verified: false }))).toContain("error=");
+  expect(await throughGoogle(owner, googler(OWNER_EMAIL))).toEndWith("/panel");
+  expect(await me(owner)).toMatchObject({ owner: true, password: false });
+  expect((await owner.send("GET", "/api/admin/now")).status).toBe(200);
 });
 
 test("an email that Google has not checked opens nothing", async () => {

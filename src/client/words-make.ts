@@ -28,6 +28,8 @@ export const MAKE = {
   signToKeep: ["Concursul se păstrează în contul tău, cu întrebările alese.", "The quiz is kept in your account, with the questions chosen."],
   isKept: ["Concursul este gata", "The quiz is ready"],
   isSaved: ["L-am păstrat la", "We kept it under"],
+  madeWaits: ["Îl citim și, dacă îl aprobăm, îl găsește oricine pe prima pagină, la „De la jucători”. Numele tău nu apare.", "We read it and, once we approve it, anyone finds it on the first page, under “From players”. Your name is not shown."],
+  madeMine: ["Rămâne doar al tău. Îl poți face public și mai târziu, de la concursurile tale.", "It stays only yours. You can also make it public later, from your quizzes."],
   byHand: ["Adaugă și alte întrebări", "Add more questions yourself"],
   signToSearch: ["Ca să cauți printre întrebări, intră în cont.", "To search through the questions, sign in."],
   byHandLabel: ["Caută o întrebare", "Search for a question"],

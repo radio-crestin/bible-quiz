@@ -7,6 +7,7 @@ import { Database } from "./host/db";
 
 const email = Bun.argv.slice(2).find((a) => !a.startsWith("--"))?.toLowerCase();
 if (!email) throw new Error("Whose? bun src/owner.ts you@example.com");
+if (process.env.OWNER_EMAIL?.trim()) throw new Error("OWNER_EMAIL is set, and it alone says whose the site is: change it there.");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 
 const db = new Database(process.env.DATABASE_URL);

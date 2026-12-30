@@ -37,6 +37,7 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `DATABASE_URL`, and `BETTER_AUTH_SECRET`: a long random text that signs the sign-in cookies. Another one signs everyone out.
 - `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
 - `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
+- `OWNER_EMAIL`: whose the site is, see below.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 
@@ -52,7 +53,11 @@ To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_
 
 **Quizzes described in words:** `OPENROUTER_API_KEY` turns them on, through [OpenRouter](https://openrouter.ai) and the model in `AI_MODEL`: Claude Haiku 5.5. One quiz costs about a fifth of a US cent. A day has at most 500 for everyone, 20 for a person and 100 for a network (`WISHES` in `src/worker/choose.ts`), so less than 2 dollars, even if all were big ones; set a limit for the key at OpenRouter too, or, when OpenRouter passes it on to a key of your own at Anthropic, there: that use costs nothing at OpenRouter, so its limit does not see it. Without the key the page only has the search by hand. On your machine `bun run dev` asks nobody: a few lines of its own choose the questions (`scripts/pretend-ai.ts`), unless `.local/secrets` has the key.
 
-Then make your account on the site, and make it the owner's: `bun src/owner.ts you@example.com`, where the site runs. **The owner is the only one who can put quizzes in the public list.**
+**Whose the site is:** set `OWNER_EMAIL` to your address where the site runs (never in this repository, which is public), and sign in with it. The account counts as the owner's only once the mailbox is proven to be yours: sign in with Google, or choose a new password once through **Forgot your password?** and the link in the email; that also signs out whoever may have made an account with your address before. Without `OWNER_EMAIL`, `bun src/owner.ts you@example.com` names the owner, where the site runs.
+
+The owner has **Admin** beside the other pages, at `/admin`: who plays right now and how that went by day and by week, every quiz, the accounts, and the history of games for a year. To everyone else there is nothing at that address, nor at `/api/admin/`. It never has passwords, sign-in codes, codes of games or players' names.
+
+**The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, the owner gets one email a day at most, after 8 in the morning in Romania, among the site's 100.
 
 ## ChatGPT, Claude and other assistants
 The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assistant signs in and allows it; it then works on that person's quizzes only, and learns nothing else about them. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
@@ -80,7 +85,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | | |
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
+| `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `admin.ts` what the site's owner sees and approves, `waiting.ts` their daily email, `playing.ts` who plays right now, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
 | `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has D1's calls over PostgreSQL, `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
