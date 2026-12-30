@@ -282,7 +282,7 @@ describe("what PostHog would be told", () => {
     await page.locator(".covers .cover").first().click();
     await button(page, "Copy to my quizzes").click();
     await page.waitForURL(/\/panel\/.+/);
-    const title = page.locator("main input").first();
+    const title = page.locator("main input:visible").first();
     for (const name of ["The first name", "Another name"]) {
       const saved = page.waitForResponse((r) => r.request().method() === "PUT");
       await title.fill(name);
