@@ -3,7 +3,7 @@
   "lang": "en",
   "name": "Bible Quiz",
   "short_name": "Bible Quiz",
-  "description": "A live Bible quiz: with the whole room on a big screen, with friends or online.",
+  "description": "Answer Bible questions with friends online or together on a big screen.",
   "categories": ["games", "education"],
   "start_url": "/",
   "scope": "/",

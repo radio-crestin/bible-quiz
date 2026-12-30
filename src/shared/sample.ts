@@ -13,13 +13,13 @@ export function sample(lang: Lang): Quiz {
   return {
     format: FORMAT,
     title: t("Concurs de probă", "Sample quiz"),
-    description: t("Schimbă-l cum vrei și adu-l înapoi pe site.", "Change it as you like, then bring it back to the site."),
+    description: t("Modifică-l cum vrei, apoi importă-l pe site.", "Change it as you like, then bring it back to the site."),
     autoAdvance: true,
     slides: [
-      { type: "info", text: t("Bine ați venit!", "Welcome!"), body: t("Cine răspunde corect și repede ia cele mai multe puncte.", "The faster you answer correctly, the more points you get.") },
+      { type: "info", text: t("Bine ați venit!", "Welcome!"), body: t("La răspunsurile corecte, primiți mai multe puncte dacă răspundeți repede.", "The faster you answer correctly, the more points you get.") },
       ask(t("De încălzire: câte cărți are Noul Testament?", "To warm up: how many books are in the New Testament?"), [same("27")], [same("39")], { seconds: 10, points: 0 }),
       ask(t("Cine a construit corabia?", "Who built the ark?"), [t("Noe", "Noah")], [t("Moise", "Moses"), t("Avraam", "Abraham"), t("David", "David")], { reference: t("Geneza 6:22", "Genesis 6:22"), explanation: t("Dumnezeu i-a spus lui Noe cum să facă o corabie, ca să scape de potop împreună cu familia lui.", "God told Noah how to build an ark, so that he and his family would be saved from the flood.") }),
-      ask(t("Care dintre ei se numără printre cei doisprezece apostoli?", "Which of them were among the twelve apostles?"), [t("Petru", "Peter"), t("Andrei", "Andrew")], [t("Zacheu", "Zacchaeus"), t("Nicodim", "Nicodemus")], { seconds: 30, reference: t("Matei 10:2", "Matthew 10:2") }),
+      ask(t("Care dintre ei au fost printre cei doisprezece apostoli?", "Which of them were among the twelve apostles?"), [t("Petru", "Peter"), t("Andrei", "Andrew")], [t("Zacheu", "Zacchaeus"), t("Nicodim", "Nicodemus")], { seconds: 30, reference: t("Matei 10:2", "Matthew 10:2") }),
       ask(t("Cine a fost aruncat în groapa cu lei?", "Who was thrown into the lions' den?"), [t("Daniel", "Daniel")], [t("Iona", "Jonah"), t("Iosif", "Joseph")], { showText: false, reference: t("Daniel 6:16", "Daniel 6:16") }),
       ask(t("Câți ani a trăit Metusala?", "How many years did Methuselah live?"), [same("969")], [same("950"), same("930"), same("912")], { seconds: 45, points: 3000, reference: t("Geneza 5:27", "Genesis 5:27") }),
     ],

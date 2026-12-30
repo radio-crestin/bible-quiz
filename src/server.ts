@@ -48,6 +48,8 @@ const env: Env = {
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
   GAMES_WIDE: limiter({ limit: 120, period: 60 }),
   SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),
+  // Chapters of the Bible that nobody opened yet: these are asked for elsewhere, which takes about 180 a minute from all of us.
+  CHAPTERS: limiter({ limit: 40, period: 60 }),
   FILES: limiter({ limit: 5, period: 60 }),
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
   GAMES: limiter({ limit: 20, period: 60 }),
