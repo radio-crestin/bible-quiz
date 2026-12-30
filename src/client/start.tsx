@@ -23,6 +23,9 @@ const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
+/** On a screen that has only just come, a press is still the last one's, as in a double tap: the button is in the same place on both. */
+const TOO_SOON_MS = 500;
+
 /** A quiz that was picked, ready-made or one's own: what it is, how to play it, and one button that goes on. `onProblems`: its maker still has something to fill in. */
 export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClose: () => void; onProblems?: () => void }) {
   const who = useStore(me), { act, busy, failed } = useAct();
@@ -39,8 +42,9 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
 
   // The room is a screen of its own: going back, by any way there is, comes from it to the ways to play.
   useHold(asksRoom, () => setAsksRoom(false));
-  const form = useRef<HTMLFormElement>(null), first = useRef(true);
+  const form = useRef<HTMLFormElement>(null), first = useRef(true), since = useRef(0);
   useLayoutEffect(() => {
+    since.current = performance.now();
     if (first.current) return void (first.current = false);
     form.current!.querySelector<HTMLInputElement>("input:checked")!.focus({ preventScroll: true });
     form.current!.closest(".dialog-in")!.scrollTop = 0;
@@ -48,7 +52,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
 
   const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
   const goOn = () => {
-    if (busy) return;
+    if (busy || performance.now() - since.current < TOO_SOON_MS) return;
     if (way === "friends" && !asksRoom) return setAsksRoom(true);
     void act(() => start().catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); }));
   };
@@ -65,7 +69,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
   const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || quiz.sources);
   return (
     <Dialog onClose={onClose} onBack={asksRoom ? () => setAsksRoom(false) : undefined} label={asksRoom ? t.roomAsk : t.howToPlay}>
-      <form ref={form} class="quiz-dialog" onSubmit={(e) => (e.preventDefault(), goOn())}>
+      <form ref={form} class="quiz-dialog" onSubmit={(e) => (e.preventDefault(), goOn())} onKeyDown={(e) => e.repeat && e.key === "Enter" && e.preventDefault()}>
         {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
         {asksRoom ? (
           <section key="room" class="ways two" role="radiogroup" aria-labelledby="ways">

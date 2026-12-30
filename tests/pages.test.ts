@@ -37,7 +37,10 @@ const asks = (page: Page) => page.getByText("Show your result on the leaderboard
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** In the window where a game starts: picks a way, and waits for the screen that asks this. */
 const choose = (page: Page, way: string) => page.locator(".way").filter({ hasText: way }).locator("input").click();
-const asksHow = (page: Page, question: string) => page.locator(".ways h3").filter({ hasText: question }).waitFor();
+const asksHow = async (page: Page, question: string) => {
+  await page.locator(".ways h3").filter({ hasText: question }).waitFor();
+  await Bun.sleep(550); // no person has read it sooner, and until then a press is taken for the second one of a double tap
+};
 const goIn = (page: Page) => button(page, "I'm in!").click();
 /** Goes in for the first time, up to the leaderboard question: it is not beside the name, and nobody is in the lobby before they answer. */
 async function goInAsked(page: Page) {
@@ -115,6 +118,7 @@ describe("before a game", () => {
     for (const [answer, chosen] of [["Yes, we're together", "Yes, together"], ["No, in different places", "No, apart"]] as const) {
       await page.goto(`${SITE}/`);
       await page.locator("main button").filter({ hasText: /\d questions/ }).first().click();
+      await asksHow(page, "How do you want to play?");
       await choose(page, "With friends");
       await button(page, "Continue").click();
       await asksHow(page, "Is everyone in the same room?");
@@ -131,6 +135,7 @@ describe("before a game", () => {
     await page.goto(`${SITE}/`);
     const quiz = page.locator(".covers .cover").first(), chosen = () => page.locator(".way:has(:checked) b").innerText();
     await quiz.click();
+    await asksHow(page, "How do you want to play?");
     expect(await chosen()).toBe("With friends");
     await button(page, "Continue").click();
     await asksHow(page, "Is everyone in the same room?");
@@ -147,9 +152,22 @@ describe("before a game", () => {
     await page.locator("dialog").waitFor({ state: "detached" });
     expect(new URL(page.url()).pathname).toBe("/"); // no game was begun by any of it
     await quiz.click();
+    await asksHow(page, "How do you want to play?");
     expect(await chosen()).toBe("Just me");
     await button(page, "Play").click();
     await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+  }));
+
+  test("a double tap on Continue only shows the room question: no game begins", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await page.locator(".covers .cover").first().click();
+    await asksHow(page, "How do you want to play?");
+    const press = () => page.evaluate(() => document.querySelector<HTMLButtonElement>(".start-foot button")!.click());
+    await press();
+    await page.locator(".ways h3").filter({ hasText: "Is everyone in the same room?" }).waitFor();
+    await press();
+    await Bun.sleep(700);
+    expect([new URL(page.url()).pathname, await page.locator(".ways h3").innerText()]).toEqual(["/", "Is everyone in the same room?"]);
   }));
 
   test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
@@ -158,15 +176,15 @@ describe("before a game", () => {
     await page.locator(".covers .cover").first().click();
     await button(page, "Copy to my quizzes").click();
     await page.waitForURL(/\/panel\/.+/);
-    const start = async () => {
-      await button(page, "Start").first().click();
+    const start = async (named: string) => {
+      await button(page, named).first().click();
       await asksHow(page, "How do you want to play?");
       const ways = await page.locator(".way b").allInnerTexts(), rest = await page.locator("dialog").getByText(/leaderboard|Copy to my quizzes/).count();
       return [...ways, rest, await page.locator(".quiz-dialog h2").innerText()];
     };
-    const name = (await start()).at(-1)!;
+    const name = (await start("Start the game")).at(-1)!;
     await page.goto(`${SITE}/panel`);
-    expect(await start()).toEqual(["With friends", "Just me", 0, name]);
+    expect(await start("Start")).toEqual(["With friends", "Just me", 0, name]);
   }));
 });
 
