@@ -300,7 +300,7 @@ export class GameRoom extends LiveObject<Env> {
         if (seat.host && game.setLed(m.plays === false)) this.changed(now);
         return;
       case "room":
-        if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart)) this.changed(now);
+        if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart) && !this.allWatched(now)) this.changed(now); // a video may have waited for pages that do not play it any more
         return;
       case "mute":
         if (seat.host && typeof m.on === "boolean" && game.mute(m.on)) this.changed(now);

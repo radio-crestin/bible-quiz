@@ -41,6 +41,7 @@ export const MEDIA = {
   filmLoads: ["Se încarcă videoul…", "Loading the video…"],
   filmSound: ["Pornește sunetul", "Turn on the sound"],
   filmSkip: ["Sari peste video", "Skip the video"],
+  filmSkipBrief: ["Sari peste", "Skip"],
   filmStopped: ["Videoul este oprit", "The video is paused"],
   filmPlays: ["Acum se vede videoul", "The video is on now"],
   textFilm: ["pagină cu un video", "page with a video"],

@@ -88,6 +88,7 @@ export function Play({ code }: { code: string }) {
   const closed = view.phase === "reveal" || view.phase === "board";
   const asked = me && slide?.type === "question" && view.phase !== "watch" && (!closed || me.result) ? me : null;
   const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
+  const skips = me?.leads && view.phase === "watch" && (alone || !view.spread); // its button needs the room of their place
   const waiting = !inside || view.phase === "lobby";
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
@@ -117,7 +118,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 ? game : undefined} action={me.leads && view.phase === "watch" ? (alone || !view.spread) && <SkipFilm view={view} say={game.say} /> : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 && !skips ? game : undefined} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} />
     </div>
@@ -125,7 +126,7 @@ export function Play({ code }: { code: string }) {
 }
 
 /** For everyone at once: alone, or in one room, where whoever leads sees that it is enough. In different places each one has a way past it of their own. */
-const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button type="button" class="btn go" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><span>{t.filmSkip}</span><Icon name="next" /></button>;
+const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button type="button" class="btn go skip" aria-label={t.filmSkip} onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><span class="long">{t.filmSkip}</span><span class="brief">{t.filmSkipBrief}</span><Icon name="next" /></button>;
 
 /** What stands beside the answer: the own place, or the team's; and the leaderboard, when it is time for it. */
 function scores(view: View, me: NonNullable<View["me"]>) {

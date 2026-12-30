@@ -231,7 +231,7 @@ describe("a file on its way through the site", () => {
     const film = await send(ana, files.film);
     await ready(ana, film);
     const page = { type: "video", media: { id: film, kind: "video" } };
-    const { body: made } = await ana.send("POST", "/api/quizzes", quiz(page, page, question()));
+    const { body: made } = await ana.send("POST", "/api/quizzes", quiz(page, page, page, question()));
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
     const host = await Seat.open(code, { role: "host", token }), wall = await Seat.open(code, { role: "screen" }), phone = await Seat.player(code);
     await host.until((s) => s.view?.screens === 1 && s.view.players === 1);
@@ -243,8 +243,16 @@ describe("a file on its way through the site", () => {
     expect(wall.view!.phase).toBe("watch");
     wall.say({ t: "watched", index: 0 });
     await phone.phase("watch", 1);
+    // Each in their own place it waits for the phone too; and no more, once they say that they are together.
+    host.say({ t: "room", apart: true });
+    await phone.until((s) => s.view?.spread === true);
+    wall.say({ t: "watched", index: 1 });
+    await Bun.sleep(300);
+    expect(phone.view!.index).toBe(1);
+    host.say({ t: "room", apart: false });
+    await phone.until((s) => s.view?.phase === "watch" && s.view.index === 2, 3000);
     host.next();
-    await phone.phase("ready", 2);
+    await phone.phase("ready", 3);
     for (const s of [host, wall, phone]) s.leave();
   });
 
