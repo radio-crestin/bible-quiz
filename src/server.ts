@@ -1,13 +1,14 @@
 /**
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
- * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); BEHIND_PROXY=1 where only the proxy can reach it;
+ * PORT, METRICS_PORT; HOSTS: the main site's addresses, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); other domains: SITES in src/settings.ts; BEHIND_PROXY=1 where only the proxy can reach it;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
 import { type Handler, files, limiter, serve } from "./host/serve";
 import { settings } from "./settings";
+import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { closed } from "./worker/closed";
 import app from "./worker/index";
@@ -29,14 +30,16 @@ const db = new Database(DATABASE_URL, { max: 12, statement_timeout: 15_000 });
 const saving = new Database(DATABASE_URL, { max: 4, query_timeout: 20_000 }); // a database that went away without a word does not hold them up for ever
 const live = new LiveHost(saving);
 const pages = process.env.PAGES ?? "dist";
+/** What the site needs to work at one address. `kind`: how its rooms are kept apart from those of the other domains. */
+const roomsOf = (kind: string, env: () => Env) => ({ ROOMS: live.namespace(`${kind}room`, GameRoom, env), VAULT: live.namespace(`${kind}vault`, Vault, env), ONLINE: live.namespace(`${kind}online`, Online, env) });
 const env: Env = {
   ...settings,
+  SITE: "",
+  OTHERS: new Map(),
   DB: db,
   // On the machine of whoever works on the pages, they change while the site runs.
   ASSETS: process.env.PAGES_FRESH ? { fetch: async (asked) => (await files(pages)).fetch(asked) } : await files(pages),
-  ROOMS: live.namespace("room", GameRoom, () => env),
-  VAULT: live.namespace("vault", Vault, () => env),
-  ONLINE: live.namespace("online", Online, () => env),
+  ...roomsOf("", () => env),
   STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
   TOLD: limiter({ limit: 6000, period: 60 }),
@@ -59,11 +62,26 @@ const env: Env = {
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
 };
+const { protocol } = new URL(settings.MOVED_TO);
+for (const { host, settings: own } of sitesIn(settings.SITES, [...(hosts ?? []), new URL(settings.MOVED_TO).host, settings.MOVED_FROM])) {
+  const home = `${protocol}//${host}`;
+  const its: Env = {
+    ...env, ...own, SITE: host, OTHERS: new Map(),
+    DB: new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }), // few, as every domain has its own: PostgreSQL there takes 50 in all
+    ...roomsOf(`${host}/`, () => its),
+    STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
+    MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
+  };
+  (env.OTHERS as Map<string, Env>).set(host, its);
+}
+const everywhere = [env, ...env.OTHERS.values()];
+/** The site at the address that was asked for. Any address that is neither the main one's nor in SITES was refused before this: `hosts` below. */
+const answer: Handler<Env> = (request, _, ctx) => (app.fetch as Handler<Env>)(request, env.OTHERS.get(new URL(request.url).host) ?? env, ctx);
 const shut = CLOSED === "1";
 if (!shut) await live.start();
 
 const site = serve({
-  handler: shut ? closed : (app.fetch as Handler<Env>),
+  handler: shut ? closed : answer,
   env,
   live: shut ? undefined : live,
   port: Number(PORT),
@@ -76,10 +94,10 @@ const site = serve({
     body: LIMITS.bytes * 2,
     refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
   },
-  hosts,
+  hosts: hosts && [...hosts, ...env.OTHERS.keys()],
   ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
 });
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void site.stop().then(() => Promise.all([db.close(), saving.close(), env.STEPS.flush()])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void site.stop().then(() => Promise.all([saving.close(), ...everywhere.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

@@ -60,8 +60,9 @@ export class Database {
   readonly pool: Pool;
   private readonly known = new Map<string, ReturnType<typeof placed>>();
 
-  constructor(url: string, options: PoolConfig = {}) {
-    this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
+  /** `schema`: the part of the database it works in. It then finds no table of another part, unless a statement names that part. */
+  constructor(url: string, { schema, ...options }: PoolConfig & { schema?: string } = {}) {
+    this.pool = new Pool({ ...(schema && { options: `-c search_path="${schema}"` }), connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
     // Here, so that it holds for every query on this pool, also those of a library that is given it.
     this.pool.on("connect", (client) => {
       const query = client.query.bind(client) as (...given: unknown[]) => unknown;

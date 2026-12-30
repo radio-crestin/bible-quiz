@@ -10,6 +10,10 @@ declare global {
   interface Limit { limit(asked: { key: string }): Promise<{ success: boolean }> }
   /** All that the site has around it: src/server.ts puts it together. */
   interface Env extends Record<keyof typeof SETTINGS, string> {
+    /** Which domain this is, "" for the main one: src/sites.ts. All below is its own, but for the pages and the limits. */
+    SITE: string;
+    /** The other domains, at the main one alone. Only whoever OWNER_EMAIL names gets to them: index.ts. */
+    OTHERS: ReadonlyMap<string, Env>;
     DB: Database;
     ASSETS: { fetch(asked: Request | URL | string): Promise<Response> };
     ROOMS: Namespace<GameRoom>;

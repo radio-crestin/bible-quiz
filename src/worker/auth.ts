@@ -3,19 +3,23 @@ import { mcp } from "@better-auth/mcp";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
+import { secretOf } from "../sites";
 import { addressIn } from "../shared/address";
 import { resetMail, send } from "./mail";
 import { lockOut } from "./people";
 
-const made = new Map<string, ReturnType<typeof create>>();
+/** By the site and its address: each domain has its own accounts. */
+const made = new WeakMap<Env, Map<string, ReturnType<typeof create>>>();
 
 /** Google sign-in is there once the site has its two keys. */
 export const hasGoogle = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
 /** Accounts: email and password or Google, and the OAuth sign-in that assistants use for MCP. Set up once: it is most of a request's work. */
 export function authFor(env: Env, origin: string) {
-  let auth = made.get(origin);
-  if (!auth) made.set(origin, (auth = create(env, origin)));
+  const its = made.get(env) ?? new Map<string, ReturnType<typeof create>>();
+  made.set(env, its);
+  let auth = its.get(origin);
+  if (!auth) its.set(origin, (auth = create(env, origin)));
   return auth;
 }
 
@@ -27,7 +31,7 @@ function create(env: Env, origin: string) {
   return betterAuth({
     appName: "Bible Quiz",
     baseURL: origin,
-    secret: env.BETTER_AUTH_SECRET,
+    secret: secretOf(env),
     database: env.DB.pool,
     telemetry: { enabled: false },
     logger: { log: (level, message) => console[level](message) }, // not the rest, which can hold emails
@@ -121,26 +125,36 @@ export interface Viewer {
   email: string;
   /** Signs in with a password, and not only with Google. */
   password: boolean;
-  /** The site's owner alone fills the public list and sees /admin. No account becomes it by signing up: see OWNER. */
+  /** An owner of this domain fills its public list and sees its /admin. No account becomes one by signing up: see OWNER. */
   owner: boolean;
+  /** Sees the other domains too, and names who looks after each: whoever OWNER_EMAIL names, and only while at the main one. */
+  all?: true;
 }
 
 /**
- * Whether the account `u` is the site's owner. ?1 is OWNER_EMAIL: once it is set it alone decides, and only for an account whose email is proven.
- * Anybody can sign up with an address that is not theirs. What proves it is Google, or a new password through a link sent there: that also closes
- * whatever was opened before (lockOut in people.ts), so whoever made the account first is out by then.
+ * Whether the email of the account `u` is proven. Anybody can sign up with an address that is not theirs. What proves it is Google, or a new password through
+ * a link sent there: that also closes whatever was opened before (lockOut in people.ts), so whoever made the account first is out by then.
  */
-export const OWNER = `CASE WHEN ?1::text <> '' THEN lower(u.email) = lower(?1::text) AND (u."emailVerified" OR EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND "providerId" = 'google'))
-  ELSE EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) END`;
+export const PROVEN = `(u."emailVerified" OR EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND "providerId" = 'google'))`;
+/** Whether it is the one that OWNER_EMAIL (?1) names. Without that setting, the one that `bun src/owner.ts` named. */
+const FIRST = `(CASE WHEN ?1::text <> '' THEN lower(u.email) = lower(?1::text) AND ${PROVEN} ELSE EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) END)`;
+/** Whether it was named to look after this domain: admin.ts. */
+export const NAMED = `(${PROVEN} AND EXISTS (SELECT 1 FROM owner WHERE email = lower(u.email)))`;
+/** Whether it is an owner of this domain. */
+export const OWNER = `(${FIRST} OR ${NAMED})`;
 
 /** `session`: the one they come with. The owner is the owner only while it still stands: it may have been closed since it was looked at. */
 export async function viewerById(env: Env, id: string, session?: string): Promise<Viewer | null> {
+  const stands = "(?3::text IS NULL OR EXISTS (SELECT 1 FROM session WHERE id = ?3::text))";
   const row = await env.DB.prepare(
-    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, (${OWNER}) AND (?3::text IS NULL OR EXISTS (SELECT 1 FROM session WHERE id = ?3::text)) AS owner FROM "user" u WHERE u.id = ?2`,
+    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, ${OWNER} AND ${stands} AS owner, ${FIRST} AND ${stands} AS first FROM "user" u WHERE u.id = ?2`,
   )
     .bind(env.OWNER_EMAIL.trim(), id, session ?? null)
-    .first<Viewer>();
-  return row;
+    .first<Viewer & { first: boolean }>();
+  if (!row) return null;
+  const { first, ...viewer } = row;
+  // Never at another domain: whoever holds that domain could stand between it and us, and what they caught there must open nothing here.
+  return first && !env.SITE ? { ...viewer, all: true } : viewer;
 }
 
 export async function viewerOf(env: Env, request: Request, origin: string): Promise<Viewer | null> {
