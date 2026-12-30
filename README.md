@@ -29,7 +29,7 @@ bun scripts/hall.ts http://127.0.0.1:8787 # a hall of 500 phones and 20 smaller 
 ## Put it online
 ```sh
 docker build --platform linux/amd64 -t quiz .
-docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes
+docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes. Go on only if it ends well
 docker run --env-file settings -p 8080:8080 quiz
 ```
 It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
@@ -40,6 +40,8 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `OWNER_EMAIL`: whose the site is, see below.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
+
+`src/prepare.ts` runs while the version before still answers. The tables of all domains change together or not at all, so if it fails, that version goes on with its data as it was. A change that has to wait for a busy table lets the visitors through and tries again. The new version looks for itself, too: until every migration has run it answers nobody.
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
 
@@ -95,7 +97,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `admin.ts` what the site's owner sees and approves, `waiting.ts` their daily email, `playing.ts` who plays right now, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
-| `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has D1's calls over PostgreSQL, `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
+| `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has the two ways into PostgreSQL, through Drizzle: `read`, and `write`, one after another and whole or not at all; `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
@@ -103,7 +105,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `content/ebiblia` | The questions of [ebiblia.pro](https://ebiblia.pro/#quiz) that Resurse Creștine doesn't have: 95 of the 11,345 there. They are used with the approval of its makers, asked for by the site's owner on 2026-12-30; each quiz names them with a link. `quizzes.json`: which question stands in which quiz, each in one. `copies.tsv`: which question of ours each other one repeats. `left-out.tsv`: those with a fault, with the reason. `right-answers.tsv`: every question where the right answer they marked differs from ours or from the Bible text, and what the text says; ours stay as they are, those of the new questions are corrected |
 | `content/removed` | The first 12 ready quizzes, which are not from Resurse Creștine and are not on the site any more: a copy, with how to bring them back |
 | `scripts/ready` | Makes the themed quizzes from those questions. They go online with the next version |
-| `migrations` | The database |
+| `migrations`, `src/db/schema.ts` | The database: what makes its tables, and what Drizzle knows of them. For a change, write a new file in `migrations` that only adds, as the version before goes on meanwhile and may come back, and say it in `schema.ts`: the tests compare the two. A file that has run online keeps its name and its text |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |
 
