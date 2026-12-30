@@ -216,7 +216,7 @@ describe("the desk", () => {
     });
     const film = new Uint8Array(40);
     film.set(Buffer.from("\0\0\0\x18ftypisom", "latin1"));
-    const video = (by: string) => one.take(newId(), film.length, 0, film, by);
+    const sent: string[] = [], video = (by: string) => one.take(sent[sent.push(newId()) - 1]!, film.length, 0, film, by);
     for (let n = 0; n < 4; n++) await video("ana"), await Bun.sleep(5);
     await video("dan");
     await until(async () => free.length === 1);
@@ -227,6 +227,7 @@ describe("the desk", () => {
     await until(async () => free.length === 1);
     expect(order).toEqual(["ana", "eva", "dan"]);
     for (let n = 0; n < 4; n++) await until(async () => free.length === 1), free.shift()!();
+    for (const each of [...sent, id]) await until(async () => (await one.stands(each)).state === "ready"), await one.drop(each);
     await one.stop();
   });
 
