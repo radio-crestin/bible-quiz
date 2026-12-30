@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { collection } from "../scripts/ready/compose";
 import { BOOKS, chaptersIn, isMeant, nameOf, placesIn, placesInWhy, placesOf } from "../src/shared/bible";
+import { chapters } from "../src/worker/chapters";
 
 const named = (words: string) => placesOf(words).map((p) => nameOf(p, "en"));
 
@@ -47,4 +48,50 @@ test("the verses that are meant are marked, also over the end of a chapter", () 
   expect(marked(18, 27, 28, 40)).toEqual([false, true, true]);
   expect(marked(19, 1, 16, 17)).toEqual([true, true, false]);
   expect(isMeant(placesOf("Ioan 3")[0]!, 3, 1)).toBe(false);
+});
+
+describe("a chapter to read", () => {
+  const FROM = "https://bible.example/v1/vdcc";
+  const text = (...verses: [number, string][]) => Response.json({ success: true, verses: verses.map(([verse, text]) => ({ bookSlug: "john", chapter: 3, verse, text })) });
+  /** A Bible that gives these answers, one after another, and tells what it was asked and how long somebody waited. */
+  const site = (...answers: (() => Response)[]) => {
+    const asked: string[] = [], waited: number[] = [];
+    return { asked, waited, read: chapters(async (url) => { asked.push(url); await Bun.sleep(1); return answers[Math.min(asked.length, answers.length) - 1]!(); }, async (ms) => void waited.push(ms)) };
+  };
+
+  test("Romanian comes from the site that has it, with today's letters, and is asked for once, however many read it at once", async () => {
+    const { asked, read } = site(() => text([1, "Între farisei"], [16, "să aibă viaţa veşnică."]));
+    const all = await Promise.all(Array.from({ length: 500 }, () => read("ro", 42, 3, FROM)));
+    expect(asked).toEqual([`${FROM}/passage?book=john&chapter=3&verse=1&endVerse=200`]);
+    for (const one of all) expect(one.verses).toEqual([[1, "Între farisei"], [16, "să aibă viața veșnică."]]);
+    await read("ro", 21, 2, FROM);
+    expect(asked[1]).toContain("book=song-of-solomon&chapter=2");
+  });
+
+  test("when it is asked too much it is asked again a little later, and after a failure the next reader tries anew", async () => {
+    const busy = site(() => new Response("", { status: 429, headers: { "retry-after": "3" } }), () => new Response("", { status: 429 }), () => text([1, "da"]));
+    expect((await busy.read("ro", 0, 1, FROM)).verses).toEqual([[1, "da"]]);
+    expect(busy.waited).toEqual([3000, 2000]);
+    for (const bad of [() => new Response("", { status: 429 }), () => new Response("", { status: 500 }), () => Response.json({ success: false }), () => text()]) {
+      const down = site(...Array.from({ length: bad().status === 429 ? 4 : 1 }, () => bad), () => text([1, "da"]));
+      await expect(down.read("ro", 0, 1, FROM)).rejects.toThrow();
+      expect((await down.read("ro", 0, 1, FROM)).verses).toEqual([[1, "da"]]);
+    }
+  });
+
+  test("English is here: every chapter of every book, and every verse of the ready questions, also one that the translation leaves out", async () => {
+    const read = chapters(() => { throw new Error("English asks nobody"); });
+    const verses = new Map<string, Set<number>>();
+    for (const book of BOOKS.keys()) for (let chapter = 1; chapter <= chaptersIn(book); chapter++) {
+      const all = (await read("en", book, chapter, FROM)).verses;
+      expect(all[0]![0]).toBe(1);
+      for (const [, words] of all) expect(words).toBe(words.trim());
+      verses.set(`${book} ${chapter}`, new Set(all.map(([n]) => n)));
+    }
+    expect((await read("en", 42, 3, FROM)).verses[15]).toEqual([16, "For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life."]);
+    expect((await read("en", 42, 5, FROM)).verses[3]).toEqual([4, ""]);
+    const missing = new Set<string>();
+    for (const { refs } of await collection()) for (const place of refs.flatMap((r) => placesOf(r.en))) for (const at of place.verses.flat()) if (!verses.get(`${place.book} ${at[0]}`)!.has(at[1])) missing.add(`${BOOKS[place.book]![1]} ${at.join(":")}`);
+    expect([...missing]).toEqual([]);
+  });
 });

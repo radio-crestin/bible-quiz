@@ -1,0 +1,111 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BOOKS, type Place, chaptersIn, isMeant, nameOf, placesInWhy, placesOf } from "../shared/bible";
+import type { View } from "../shared/protocol";
+import { type Text, pick } from "../shared/text";
+import type { Chapter } from "../worker/chapters";
+import { call, wordsOf } from "./api";
+import { useLeft } from "./live";
+import { store, useStore } from "./store";
+import { Dialog, Icon, Loading, Words } from "./ui";
+import { lang, t } from "./words";
+import { fill, whole } from "./words-look";
+
+/** What is being read: the places of a verse that was pressed, or nothing. */
+export const reading = store<Place[] | null>(null);
+
+const said = (text?: Text) => (text ? pick(text, lang.value) : "");
+/** The verse of a question, a button that opens it in its chapter; the bare words where they name no verse. A question without one has the verse that its explanation is. */
+export function Verse({ slide }: { slide: NonNullable<View["slide"]> }) {
+  const lent = !said(slide.reference), places = lent ? placesInWhy(said(slide.explanation), "") : placesOf(said(slide.reference));
+  const of: Text = lent ? { ro: places.map((p) => nameOf(p, "ro")).join("; "), en: places.map((p) => nameOf(p, "en")).join("; ") } : slide.reference!;
+  if (!places.length) return lent ? null : <Words of={of} />;
+  return <button type="button" class="verse-key" aria-haspopup="dialog" title={t.readContext} aria-label={`${said(of)}: ${t.readContext}`} onClick={() => reading.set(places)}><Icon name="book" /><Words of={of} /><Icon name="next" /></button>;
+}
+/** An explanation. One that is a verse opens in its chapter, by a press on its words or on the button after them; any other is only read. */
+export function Why({ slide, class: look, children }: { slide: NonNullable<View["slide"]>; class?: string; children?: ComponentChildren }) {
+  const places = placesInWhy(said(slide.explanation), said(slide.reference));
+  const words = <Words of={slide.explanation!} />;
+  if (!places.length) return <p class={look}>{children}{words}</p>;
+  const open = () => getSelection()?.isCollapsed !== false && reading.set(places); // somebody may be copying it
+  return (
+    <>
+      <p class={`${look ?? ""} opens`} onClick={open}>{children}{words}</p>
+      <button type="button" class="verse-key" aria-haspopup="dialog" onClick={() => reading.set(places)}><Icon name="book" />{t.readContext}<Icon name="next" /></button>
+    </>
+  );
+}
+
+/** Chapters that were opened once open again at once. */
+const kept = new Map<string, Promise<Chapter>>();
+const chapterOf = (at: string) => {
+  const asked = kept.get(at) ?? call<Chapter>("GET", `/api/bible/${at}`);
+  kept.set(at, asked);
+  asked.catch(() => kept.delete(at));
+  return asked;
+};
+
+/** The window with the verse in its chapter, over the game. It steps aside when a new question comes. */
+export function Reading({ view }: { view: View }) {
+  const places = useStore(reading);
+  const asked = view.phase === "ready" || view.phase === "open";
+  useEffect(() => void (asked && reading.set(null)), [asked, view.index]);
+  useEffect(() => () => reading.set(null), []);
+  return places && !asked ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} /></Dialog> : null;
+}
+
+function Pages({ places, view }: { places: Place[]; view: View }) {
+  const [place, setPlace] = useState(places[0]!);
+  const [chapter, setChapter] = useState(place.chapter);
+  const [text, setText] = useState<Chapter | null>(null);
+  const [failed, setFailed] = useState("");
+  const [tries, setTries] = useState(0);
+  const { book } = place, language = lang.value, name = BOOKS[book]![language === "ro" ? 0 : 1];
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let left = false;
+    setText(null);
+    setFailed("");
+    chapterOf(`${language}/${book + 1}/${chapter}`).then((all) => left || setText(all), (e) => left || setFailed(wordsOf(e)));
+    return () => void (left = true);
+  }, [language, book, chapter, tries]);
+  // The verse comes a little below the top, with what is before it above; without one the chapter begins at its beginning.
+  useLayoutEffect(() => {
+    const all = box.current!, verse = all.querySelector<HTMLElement>(".meant");
+    all.scrollTop = verse ? verse.offsetTop - Math.max(0, Math.min(all.clientHeight * 0.3, (all.clientHeight - verse.offsetHeight) / 2)) : 0;
+  }, [text, place]);
+  const to = (next: number) => (setChapter(next), box.current!.focus({ preventScroll: true }));
+  const turn = (next: number, icon: "back" | "next") => next > 0 && next <= chaptersIn(book) && (
+    <button type="button" class={`btn small quiet turn-page ${icon}`} aria-label={`${t.chapter} ${next}`} onClick={() => to(next)}>{icon === "back" && <Icon name="back" />}{name} {next}{icon === "next" && <Icon name="next" />}</button>
+  );
+  return (
+    <div class="bible">
+      <header>
+        <h2>{name} {chapter}</h2>
+        <NextIn view={view} />
+        {(places.length > 1 || chapter !== place.chapter) && (
+          <div class="places" role="group" aria-label={t.reference}>
+            {places.map((p) => <button key={nameOf(p, "en")} type="button" aria-pressed={p === place && chapter === p.chapter} onClick={() => (setPlace(p), setChapter(p.chapter))}>{whole(nameOf(p, language))}</button>)}
+          </div>
+        )}
+      </header>
+      <div ref={box} class="bible-text" tabIndex={0} role="region" aria-label={`${name} ${chapter}`} lang={language}>
+        {failed ? <div class="nothing"><p class="error" role="alert">{failed}</p><button type="button" class="btn small" onClick={() => setTries(tries + 1)}>{t.again}</button></div> : !text ? <Loading /> : (
+          <>
+            {turn(chapter - 1, "back")}
+            {text.verses.map(([n, words]) => { const meant = isMeant(place, chapter, n), line = <><b>{n}</b> {words || <i>{t.leftOut}</i>}</>; return (words || meant) && <p key={n} class={meant ? "meant" : undefined}>{meant ? <mark>{line}</mark> : line}</p>; })}
+            {turn(chapter + 1, "next")}
+            <p class="fine">{text.source}</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** With others the game goes on meanwhile: how long there is to read. Alone it waits, and at the end nothing comes any more. */
+function NextIn({ view }: { view: View }) {
+  const { movesAt = 0 } = view, left = useLeft(movesAt, 200);
+  if (view.way === "alone" || (view.phase !== "reveal" && view.phase !== "board") || (!movesAt && !view.held)) return null;
+  return <p class="next-in">{view.held ? t.isPaused : fill(t.goesOnIn, { n: Math.ceil(left / 1000) })}</p>;
+}

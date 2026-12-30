@@ -10,6 +10,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Find a quiz:** the home page mixes them anew at each visit, and can list the most played first, or the hardest: those with the fewest right answers, once they were played to the end 5 times. It counts games, never who played.
 - **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or copy it.
 - **Names:** everyone types the name they play with, or presses a button for a funny one, like Sleepy Camel. The browser remembers it for the next game.
+- **Read the verse:** once the answer is shown, its Bible verse opens in its chapter, with the verse marked: the one under the answers, and an explanation that is a verse or names one. Alone the game waits meanwhile; with others the window says how long there is, and closes when the next question comes.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
@@ -71,6 +72,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. A change goes online with the next version (`src/worker/shelf.ts`), and starts the leaderboards of the changed ones again |
+| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
 | `scripts/ready` | Makes the themed quizzes from those questions. They go online with the next version |
 | `migrations` | The database |
