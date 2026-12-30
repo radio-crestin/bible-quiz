@@ -151,3 +151,12 @@ test("the scrollbars are the site's own with a mouse, and are seen on whatever t
     expect({ on, seen: contrast(mixed, of(on)) > 3 }).toEqual({ on, seen: true });
   }
 });
+
+test("the browser moves every bar of time by itself: one that the page moves with each of its drawings stands still in between", async () => {
+  const pages = (await Promise.all(["ui", "phone", "pages/screen", "report"].map((f) => Bun.file(`src/client/${f}.tsx`).text()))).join("\n");
+  expect(pages.match(/<TimeBar\b/g)!.length).toBeGreaterThanOrEqual(3); // the phone, the big screen, and the window for reporting
+  expect(pages.match(/class=\{?["`]time\b/g)).toHaveLength(1); // drawn in one place
+  const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, of]) => /\.time\b|\.go\b/.test(of!));
+  expect(rules.length).toBeGreaterThan(8);
+  expect(rules.filter(([, , says]) => /var\(--part|transition:[^;]*(width|left|transform)/.test(says!)).map(([, of]) => of!.trim())).toEqual([]);
+});

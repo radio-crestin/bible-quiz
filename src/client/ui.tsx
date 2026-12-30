@@ -1,15 +1,15 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
 import { NAME_MOST, funnyName } from "../shared/names";
 import type { View } from "../shared/protocol";
-import { leaderboardsAfter } from "../shared/score";
+import { LEAD_MS, leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
-import { type Link as LinkState, useLeft } from "./live";
+import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { back, hold, path } from "./route";
 import { store, useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
@@ -72,8 +72,8 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
-/** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
-export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+/** `corner`: beside the language. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+export function TopBar({ children, corner, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
@@ -92,7 +92,7 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
           {places.slice(-1).map(link)}
         </nav>
       )}
-      <LanguageButton />
+      {corner}<LanguageButton />
     </header>
   );
 }
@@ -264,5 +264,43 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
 export function TimeLeft({ view }: { view: View }) {
   const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
-  return <div class="time goes" role="timer" style={{ "--part": Math.max(0, left - 1) / all }}><i><b>{left}</b></i></div>;
+  return <TimeBar way="goes" since={view.opensAt} until={view.closesAt}><b>{left}</b></TimeBar>;
+}
+
+/**
+ * Moves something evenly between two moments of the server's clock: from its left edge out until it is all there or, `back`, the other way round. `short`: how much of it is still there then.
+ * The browser does it by itself, so nothing that the page is busy with, as a new question or its sound, holds it up on the way.
+ */
+export function useGlide(what: RefObject<HTMLElement | null>, since: number, until: number, { back = false, short = "0px", on = true } = {}) {
+  const goes = useRef<Animation | null>(null), fresh = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    if (!on || !what.current?.animate) return;
+    const all = Math.max(1, until - since), out = { transform: `translateX(calc(-100% + ${short}))` }, there = { transform: "translateX(0)" };
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; // a step a second: it says how much time is left all the same
+    goes.current = what.current.animate(back ? [there, out] : [out, there], { duration: all, fill: "both", easing: calm ? `steps(${Math.ceil(all / 1000)})` : "linear" });
+    return () => goes.current?.cancel();
+  }, [since, until, back, short, on]);
+  // Told when it began, it is in its place from its first picture on, however late that comes; and told again when the server's clock turns out to be another than it seemed.
+  useLayoutEffect(() => {
+    if (!on || !goes.current) return;
+    const began = since - serverNow() + performance.now();
+    if (fresh.current !== goes.current || Math.abs(Number(goes.current.startTime) - began) > 200) goes.current.startTime = began;
+    fresh.current = goes.current;
+  });
+}
+
+/** The wait for a question's answers, as a bar in one movement up to the moment they come: that is told only shortly before. */
+export function useWait({ phase, index, since, opensAt }: View) {
+  const began = useRef<{ index: number; since: number } | null>(null);
+  if (phase === "ready") began.current = opensAt > 0 ? { index, since } : null; // read aloud, it waits for the host
+  const way: "fills" | "off" = opensAt > 0 ? "fills" : "off";
+  return { way, since: began.current?.index === index ? began.current.since : since, until: opensAt + (phase === "ready" ? LEAD_MS : 0) };
+}
+
+/** The time that goes by, as a bar: it `fills` up to what comes next, or `goes` down to the end of the question, with the seconds that are left riding at its end. */
+export function TimeBar({ way, since, until, label, children }: { way: "fills" | "goes" | "off"; since: number; until: number; label?: string; children?: ComponentChildren }) {
+  const bar = useRef<HTMLElement>(null), ride = useRef<HTMLSpanElement>(null), goes = way === "goes", on = way !== "off";
+  useGlide(bar, since, until, { back: goes, short: goes ? "1.1em" : "0px", on });
+  useGlide(ride, since, until, { back: true, on: goes });
+  return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
 }
