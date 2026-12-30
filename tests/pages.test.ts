@@ -244,6 +244,9 @@ describe("a quiz from our questions", () => {
     expect([await rows(page), await page.inputValue("section label input")]).toEqual([40, "Youth night"]);
     await ask("broken", "We couldn't choose the questions just now.");
     expect([await rows(page), await page.getByText("the ones from before stay").count()]).toEqual([40, 0]);
+    // The list is much longer than the screen: the page stays where the message is, at its top.
+    await page.evaluate(() => new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then))));
+    expect(await page.locator(".wish .error").evaluate((e) => e.getBoundingClientRect().top)).toBeGreaterThan(0);
     await page.fill("#wish", "7 questions about David");
     await page.locator(".wish [type=submit]").click();
     await page.waitForFunction(() => document.querySelectorAll(".picked li").length === 7);

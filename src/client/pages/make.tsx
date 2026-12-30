@@ -43,7 +43,14 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   useEffect(() => void (left = { by, draft }), [draft]);
 
   // Once the page is as tall as it stays: what is above the questions grows shorter when the wait is over.
-  useEffect(() => void (came && !wishes.busy && (result.current?.scrollIntoView({ block: "start" }), result.current?.focus({ preventScroll: true }))), [came, wishes.busy]);
+  // Only to questions that just came: when none did, what is said about it stands above them.
+  const seen = useRef(0);
+  useEffect(() => {
+    if (came === seen.current || wishes.busy) return;
+    seen.current = came;
+    result.current?.scrollIntoView({ block: "start" });
+    result.current?.focus({ preventScroll: true });
+  }, [came, wishes.busy]);
 
   const { wish, title, list, said } = draft;
   const send = () => wishes.act(async () => {
