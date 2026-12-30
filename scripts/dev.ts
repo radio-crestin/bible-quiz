@@ -21,9 +21,9 @@ const kept = Object.fromEntries((await Bun.file(secrets).text()).split("\n").fil
 const box = kept.TELNYX_API_KEY ? null : mailbox(Number(process.env.MAILBOX_PORT ?? Number(port) + 1));
 if (box) console.log(`Emails: ${box.url}`);
 
-// People's pictures and videos: the program that keeps them, and a stand-in for the bucket, never the real one. FILES_PORT, or the port after that of the emails; the bucket has the one after it.
+// People's pictures and videos: the program that keeps them, and a stand-in for the bucket, never the real one. FILES_PORT and BUCKET_PORT, or the two ports after that of the emails.
 const files = Number(process.env.FILES_PORT ?? Number(port) + 2), folder = state === "none" ? await mkdtemp(join(tmpdir(), "media-")) : `${state}/media`;
-const place = bucket(`${folder}/bucket`, files + 1);
+const place = bucket(`${folder}/bucket`, Number(process.env.BUCKET_PORT ?? files + 1));
 const media = { MEDIA_SECRET: "a secret for this machine alone, no other", MEDIA_URL: `http://127.0.0.1:${files}` };
 
 const env = {
