@@ -63,6 +63,9 @@ function create(env: Env, origin: string) {
         clientId: env.GOOGLE_CLIENT_ID!,
         clientSecret: env.GOOGLE_CLIENT_SECRET!,
         prompt: "select_account",
+        // A page at any of our domains can get Google's word on who somebody is, made out to us all. Were it taken here, whoever holds one domain could sign in at another
+        // as anybody who opened theirs. So it is only taken from Google itself, for a sign-in that began at this very domain.
+        disableIdTokenSignIn: true,
         disableDefaultScope: true,
         scope: ["openid", "email"], // not their name or picture
         // An email that Google itself has not checked counts as none, and nobody gets in without one.
