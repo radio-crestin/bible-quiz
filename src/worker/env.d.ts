@@ -23,6 +23,7 @@ declare global {
     GAMES_WIDE: Limit;
     SEARCHES_WIDE: Limit;
     FILES: Limit;
+    CHAPTERS: Limit;
     // Secrets. Without Google's two there is no Google sign-in, and without Telnyx's no "Forgot your password?".
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;
