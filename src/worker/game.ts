@@ -1,5 +1,5 @@
 import type { Slide } from "../shared/quiz";
-import type { Chosen, Phase, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
+import type { Chosen, Phase, Places, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
 import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
@@ -437,6 +437,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds && role !== "screen") view.sounds = true;
+    if (this.solo(now, me)) view.solo = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -540,6 +541,23 @@ export class Game {
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
     }
     return view;
+  }
+
+  /** Whether there is nobody to compare with: `me`, or the only one there is for a host or a big screen, plays against no other player, or no other team. Whoever has been away for longer than a while is not one, unless the game had ended. */
+  private solo(now: number, me?: Player): boolean {
+    if (this.alone) return true;
+    const { phase, since } = this.state, end = phase === "podium" ? Math.min(now, since) : now;
+    const there = [...this.players.values()].filter((p) => p.robot !== undefined || !p.left || end - p.left < KEPT_MS);
+    if (this.state.teams) return new Set(there.concat(me ?? []).map((p) => p.team)).size < 2;
+    return me ? !there.some((p) => p !== me && !p.hidden) : there.filter((p) => !p.hidden).length < 2;
+  }
+
+  /** The leaderboard as it stands, whenever a player asks in the middle of a game. The points of a question are in it only once it is over. */
+  places(id: string, now: number): Places | null {
+    const { phase, teams } = this.state, me = this.players.get(id);
+    if (phase === "lobby" || phase === "podium" || teams || !me || this.solo(now, me)) return null;
+    const order = this.order().filter((p) => !p.hidden);
+    return { t: "places", top: order.slice(0, NAMES).map(rankedOf), more: Math.max(0, order.length - NAMES) };
   }
 
   /** Who chose what, once the question is over: to `id`, one of the players, who comes first wherever they are. With hundreds of them each option names only some. */

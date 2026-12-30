@@ -47,6 +47,8 @@ export interface Result { right: boolean; answered: boolean; points: number; str
 export interface Some { names: { id: string; name: string }[]; more: number; unnamed: number }
 /** Who chose what, for a player who asks once the question is over: at each of its options, and whoever gave no answer. */
 export interface Chosen { t: "chosen"; index: number; options: Some[]; none: Some }
+/** The leaderboard as it is now, for a player who opens it: the best, and how many come after them. */
+export interface Places { t: "places"; top: Ranked[]; more: number }
 
 export interface View {
   t: "view";
@@ -65,6 +67,7 @@ export interface View {
   now: number;
   players: number;
   answered: number;
+  solo?: boolean; // nobody to compare with, as the others went away or never came: then no place is told anywhere
   slide: SlideView | null;
   sounds?: boolean; // each player's page makes the game's sound: they are not in one room. To who hosts the game too, whose page is heard then unless a big screen is open
   icons?: boolean; // each option carries its icon
@@ -121,6 +124,7 @@ export type ToServer =
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
   | { t: "whoChose" } // a player, once the question is over
+  | { t: "places" } // a player, in the middle of a game
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "room"; apart: boolean } // whoever opened the game: whether people are in different places
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
@@ -150,6 +154,7 @@ export type ToClient =
   | View
   | { t: "joined"; id: string; token: string }
   | Chosen
+  | Places
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }
   | { t: "clock"; c: number; s: number };

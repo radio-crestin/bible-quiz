@@ -3,7 +3,7 @@ import { icons } from "./art";
 import { heldUntil } from "./pace";
 import { useStore } from "./store";
 import { lang } from "./words";
-import { CLOSED, type Chosen, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
+import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
@@ -34,6 +34,7 @@ export interface Live {
   link: Link;
   refused: Refusal | null;
   chosen: Chosen | null; // who chose what, once this player asked
+  places: Places | null; // and the leaderboard
   say(message: ToServer): void;
   retry(): void;
 }
@@ -43,6 +44,7 @@ export function useLive(code: string, role: Role): Live {
   const [link, setLink] = useState<Link>("joining");
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [places, setPlaces] = useState<Places | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null);
 
@@ -89,6 +91,7 @@ export function useLive(code: string, role: Role): Live {
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
         else if (m.t === "chosen") setChosen(m);
+        else if (m.t === "places") setPlaces(m);
         else if (m.t === "joined") {
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
@@ -152,7 +155,7 @@ export function useLive(code: string, role: Role): Live {
   }, [shown]);
 
   return {
-    view, link, refused, chosen,
+    view, link, refused, chosen, places,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));

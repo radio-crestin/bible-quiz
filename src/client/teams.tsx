@@ -22,7 +22,7 @@ export function namesOf(team: Team, most: number, me?: Me | null): string {
   if (me?.team === team.n) named.unshift(me.name);
   const shown = named.slice(0, most);
   const more = team.size - shown.length;
-  return shown.length ? shown.join(", ") + (more > 0 ? ` +${num(more)}` : "") : t.noneInTeam;
+  return shown.length ? shown.join(", ") + (more > 0 ? ` +${num(more)}` : "") : team.size ? counted(team.size, "player") : t.noneInTeam; // in the middle of a game nobody is told who is in the others
 }
 
 /** Every team with who is in it: on a phone, and on the host's page at the end. Before the start, how many each has; then its place and points. */
@@ -45,17 +45,18 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
 export function TeamStanding({ view, me }: { view: View; me: Me }) {
   if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
   const own = view.teams!.find((team) => team.n === me.team);
-  return own && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
+  return own && !view.solo && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
 }
 
 /** A team that nobody came to is not shown once the game is on. */
 export const inGame = (view: View) => view.teams!.filter((team) => view.phase === "lobby" || team.size || team.score);
 
-/** Without a point anywhere there is no place, as among players. */
-export const placeOf = (view: View, team: Team) => (view.teams!.some((other) => other.score) ? team.rank : "–");
+/** Without a point anywhere there is no place, as among players; nor without another team. */
+export const placeOf = (view: View, team: Team) => (!view.solo && view.teams!.some((other) => other.score) ? team.rank : "–");
 
 /** What the end is for this player's team, if it came first. */
 export function teamEnd(view: View, me: Me): string | null {
+  if (view.solo) return null;
   const first = view.teams?.filter((team) => team.rank === 1 && team.score) ?? [];
   return !first.some((team) => team.n === me.team) ? null : first.length > 1 ? t.teamTied : t.teamWon;
 }

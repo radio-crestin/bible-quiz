@@ -282,6 +282,10 @@ export class GameRoom extends LiveObject<Env> {
         const chosen = seat.id && game.chosen(seat.id, this.here());
         return chosen ? send(ws, chosen) : undefined;
       }
+      case "places": {
+        const places = seat.id && game.places(seat.id, now);
+        return places ? send(ws, places) : undefined;
+      }
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;

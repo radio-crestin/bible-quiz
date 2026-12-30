@@ -73,6 +73,8 @@ export const ONLINE = {
   boardIn: ["Clasamentul în", "Leaderboard in"],
   whoWon: ["Cine a câștigat?", "Who won?"],
   podiumIn: ["Podiumul în", "Podium in"],
+  resultIn: ["Rezultatul în", "Result in"],
+  showResult: ["Arată rezultatul", "Show the result"],
   you: ["Tu", "You"],
   notCounted: ["nu apar în clasament", "not on the leaderboard"],
   onlyYou: ["Doar tu vezi asta", "Only you see this"],

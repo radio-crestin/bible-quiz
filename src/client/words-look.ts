@@ -20,6 +20,8 @@ export const LOOK = {
   goTo: ["Intră pe", "Go to"],
   soundPanel: ["Sunet și muzică", "Sound and music"],
   placeOf: ["{n} din {all}", "{n} of {all}"],
+  noPlaceYet: ["Încă niciun loc", "No place yet"],
+  toQuestion: ["Înapoi la întrebare", "Back to the question"],
   whoChose: ["Cine ce a ales", "Who chose what"],
   noAnswer: ["Fără răspuns", "No answer"],
   nobody: ["Nimeni", "Nobody"],

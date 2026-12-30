@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Ranked, View } from "../shared/protocol";
+import { type Live, useHeld } from "./live";
+import { Row } from "./online";
+import { TeamList, placeOf } from "./teams";
+import { Dialog, Icon, Loading, TimeLeft } from "./ui";
+import { num, place, t } from "./words";
+
+type Me = NonNullable<View["me"]>;
+
+/** The best ones, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. Without a point anywhere, or with nobody else, there is no place. */
+export function Scores({ top, me, solo, more = 0 }: { top: Ranked[]; me: Me; solo?: boolean; more?: number }) {
+  const none = solo || !(me.score || top[0]?.score);
+  const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={none ? 0 : p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
+  const listed = top.some((p) => p.id === me.id), rest = more - (listed || !me.shown ? 0 : 1); // besides those who have a row
+  const [ahead, behind] = me.shown ? [top, []] : [top.filter((p) => p.score >= me.score), top.filter((p) => p.score < me.score)]; // their places don't count whoever is not shown
+  return (
+    <ol class="rows">
+      {ahead.map((p) => row(p))}
+      {!listed && row(me, me.shown || solo ? undefined : t.onlyYou)}
+      {behind.map((p) => row({ ...p, rank: p.rank + 1 }))}
+      {rest > 0 && <li class="rest">+{num(rest)}</li>}
+    </ol>
+  );
+}
+
+/** The own place, or the team's, along the lower edge for the whole game, and a press away the leaderboard, which follows the points. While a big screen holds its breath both stay as they were: a place that moves would tell the answer. */
+export function MyPlace({ view, game }: { view: View; game: Pick<Live, "say" | "places"> }) {
+  const [open, setOpen] = useState(false);
+  const held = useHeld(view), last = useRef<View | null>(null);
+  if (!held) last.current = view;
+  const now = last.current, me = now?.me; // none: the page was opened in that very breath
+  const own = now?.teams?.find((team) => team.n === me?.team);
+  const rank = own ? placeOf(now!, own) : me && (me.score > 0 || me.rank > 1) ? me.rank : "–";
+  const said = typeof rank === "number" ? place(rank) : t.noPlaceYet;
+  return (
+    <>
+      <button type="button" class="my-place" aria-haspopup="dialog" aria-label={`${said}. ${t.boardNow}`} title={t.boardNow} onClick={() => setOpen(true)}>
+        <Icon name="cup" /><span class="long">{typeof rank === "number" ? said : rank}</span><span class="brief">{rank}</span>
+      </button>
+      {open && now && me && <LiveBoard view={now} me={me} game={game} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** It lies over the game, which goes on: while a question waits for an answer, its time is on top. */
+function LiveBoard({ view, me, game, onClose }: { view: View; me: Me; game: Pick<Live, "say" | "places">; onClose: () => void }) {
+  const { phase, index, players } = view;
+  useEffect(() => { if (!view.teams) game.say({ t: "places" }); }, [phase, index, players]);
+  const asks = phase === "open" && !me.choice;
+  return (
+    <Dialog onClose={onClose} label={t.boardNow}>
+      <div class="live-board">
+        <h2>{t.boardNow}</h2>
+        {asks && <div class="still"><TimeLeft view={view} /><button type="button" class="btn small" onClick={onClose}>{t.toQuestion}</button></div>}
+        {view.teams ? <TeamList view={view} me={me} /> : game.places ? <Scores top={game.places.top} more={game.places.more} me={me} /> : <Loading />}
+      </div>
+    </Dialog>
+  );
+}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
-import { type Ranked, type View, isRobot } from "../../shared/protocol";
+import { type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { type QuizCard, changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
@@ -9,7 +9,8 @@ import { passOf, useLeft } from "../live";
 import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
-import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
+import { Scores } from "../place";
+import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
 import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
@@ -169,8 +170,6 @@ function People({ view, me }: { view: View; me: Me }) {
 }
 /** How many others are not shown to the players, as they did not agree to be. */
 const unseen = (view: View, me: Me) => Math.max(0, (view.unnamed ?? 0) - (me.shown ? 0 : 1));
-/** Whether there is anybody to compare with: places are only among those who are shown. */
-const ranked = (view: View, me: Me) => view.players - unseen(view, me) > 1;
 const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</span></>;
 
 /** Alone, what there is to read stays until its reader goes on. */
@@ -178,16 +177,7 @@ const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</sp
 /** The scores, and that whoever is not shown is not counted: a first place may not be the most points. `always`: in the leaderboard's own moment, also with nobody to compare with. */
 export function Board({ view, me, always }: { view: View; me: Me; always?: boolean }) {
   const hidden = unseen(view, me);
-  return <>{(always || ranked(view, me)) && <Scores view={view} me={me} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
-}
-
-/** The best five, and yourself wherever you are. Someone who did not agree to be shown is only on their own phone. */
-function Scores({ view, me }: { view: View; me: Me }) {
-  const top = view.top ?? [];
-  const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
-  if (me.shown || top.some((p) => p.id === me.id)) return <ol class="rows">{top.map((p) => row(p))}{!top.some((p) => p.id === me.id) && row(me)}</ol>;
-  const [ahead, behind] = [top.filter((p) => p.score >= me.score), top.filter((p) => p.score < me.score)]; // their places don't count you
-  return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
+  return <>{(always || !view.solo) && <Scores top={view.solo ? [] : view.top ?? []} me={me} solo={view.solo} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
 }
 
 const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
@@ -211,16 +201,16 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
+  const waiting = useLeft(view.screens && !view.solo ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
   if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
   return (
-    <Finish view={view} me={me} won={teamEnd(view, me)} alone={!ranked(view, me)}>
+    <Finish view={view} me={me} won={teamEnd(view, me)} alone={view.solo}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}
       {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
-          {me.shown && <OnTheBoard quizId={view.quizId!} />}
+          {me.shown && !view.solo && <OnTheBoard quizId={view.quizId!} />}
           {failed && <p class="error" role="alert">{failed}</p>}
           <button type="button" class="btn big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
           <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>
