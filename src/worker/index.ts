@@ -32,6 +32,7 @@ import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
+import { GONE } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
@@ -74,6 +75,12 @@ app.use("*", async (c, next) => {
   url.protocol = "https:";
   url.port = "";
   return c.redirect(url.href, 308);
+});
+
+// Another domain comes through its owner's Cloudflare, with whatever is set there: it may hide the emails in a page, hold its scripts back or add its own. Not where the page says this.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.SITE && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("cache-control", "no-transform");
 });
 
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
@@ -519,6 +526,10 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
 });
 
 app.all("/api/*", missing);
+for (const top of ["/top/", "/en/top/"]) app.get(`${top}:id`, (c, next) => {
+  const id = c.req.param("id")!, now = Object.hasOwn(GONE, id) && GONE[id];
+  return now ? Promise.resolve(c.redirect(top + now)) : next();
+});
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);

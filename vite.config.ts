@@ -12,8 +12,11 @@ const chatgpt: Plugin = {
   },
 };
 
+/** Another domain's Cloudflare may hold scripts back until the page is drawn (its Rocket Loader), unless they say no. It looks for this before `src`. */
+const atOnce: Plugin = { name: "at-once", transformIndexHtml: { order: "post", handler: (html) => html.replaceAll('<script type="module"', '<script data-cfasync="false" type="module"') } };
+
 /** Builds the pages into dist/, which the server gives out: src/host/serve.ts. */
 export default defineConfig({
-  plugins: [preact(), chatgpt],
+  plugins: [preact(), chatgpt, atOnce],
   build: { target: "es2023", assetsInlineLimit: 0 },
 });

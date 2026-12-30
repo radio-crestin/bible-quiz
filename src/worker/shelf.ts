@@ -1,21 +1,32 @@
-/** Puts the ready quizzes in the database: those in content/ and those made from the questions of Resurse Creștine. Each new version of the site does it before it starts. */
-import { and, eq, like, sql } from "drizzle-orm";
+/** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine and of ebiblia.pro. Each new version of the site does it before it starts. */
+import { type SQL, and, eq, sql } from "drizzle-orm";
 import { play, quiz as quizzes, result, site } from "../db/schema";
 import { type Database, list } from "../host/db";
 import type { Quiz } from "../shared/quiz";
 import { written } from "./quizzes";
 
-export interface Ready { id: string; quiz: Quiz; /** One of the first ones, which stay at time 0 for as long as nobody changes them. */ first?: boolean }
+export interface Ready { id: string; quiz: Quiz }
+
+/** The first twelve were not from Resurse Creștine, and are gone since 2026-12-30 (content/removed). A link to one leads to the ready quiz closest to it. */
+export const GONE: Record<string, string> = {
+  "easy-start": "rc-topics-mixed-1", beginnings: "rc-events-creation-1", patriarchs: "rc-people-abraham-1", exodus: "rc-events-exodus-1", "judges-ruth": "rc-books-judges-1",
+  "david-solomon": "rc-people-david-1", prophets: "rc-topics-prophets-1", christmas: "rc-events-nativity-1", "miracles-parables": "rc-topics-miracles-of-jesus-1",
+  easter: "rc-events-resurrection-1", "acts-paul": "rc-events-pauls-journeys-1", books: "rc-topics-where-written-1",
+  "rc-people-uzziah-2": "rc-people-uzziah-1", // since the verses were corrected, there are too few different questions for a second one
+};
 
 const PART = 200;
 /** A part of them as rows, out of one JSON text: a quiz stays letter for letter as it is written there. */
 const rowsOf = (part: string) => sql`(SELECT v ->> 'id' AS id, (v ->> 'position')::int AS position, (v ->> 'at')::bigint AS at, v -> 'quiz' AS quiz FROM json_array_elements(${part}::json) v) AS new`;
-/** One that the site's owner has changed since stays as they left it. */
+/** One that the site's owner has changed since stays as they left it (updated_at = 0: the first twelve, whose version went up with each change of ours). */
 const UNTOUCHED = sql`(${quizzes.ownerId} IS NULL AND (${quizzes.version} = 1 OR ${quizzes.updatedAt} = 0))`;
+/** Which questions a quiz asks, and which of their options are right. A corrected letter doesn't make it another quiz, nor does another order: the points don't depend on it. */
+const asked = (quiz: SQL) => sql`(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY s ->> 'id')::text FROM json_array_elements(${quiz} -> 'slides') s)`;
 
 /** All of a part or none of it. Between two parts others may write: a part takes a second or so, and nobody waits longer. */
 const putPart = (db: Database, part: string) => db.write(async (db) => {
-  const askOthers = db.select({ id: quizzes.id }).from(rowsOf(part)).innerJoin(quizzes, sql`${quizzes.id} = new.id`).where(sql`${UNTOUCHED} AND (${quizzes.data}::json -> 'slides')::text <> (new.quiz -> 'slides')::text`);
+  const askOthers = db.select({ id: quizzes.id }).from(rowsOf(part)).innerJoin(quizzes, sql`${quizzes.id} = new.id`)
+    .where(sql`${UNTOUCHED} AND ${quizzes.data} <> new.quiz::text AND ${asked(sql`${quizzes.data}::json`)} IS DISTINCT FROM ${asked(sql`new.quiz`)}`);
   const other = (await askOthers).map((q) => q.id);
   // Results of other questions are not to be compared with new ones.
   await db.delete(result).where(sql`${result.quizId} = ANY(${list(other)}::text[])`);
@@ -27,13 +38,13 @@ const putPart = (db: Database, part: string) => db.write(async (db) => {
     SELECT id, 1, position, (SELECT count(*) FROM json_array_elements(quiz -> 'slides') s WHERE s ->> 'type' = 'question'), quiz::text, at, at FROM ${rowsOf(part)}
     WHERE NOT EXISTS (SELECT 1 FROM ${site} WHERE ${site.key} = 'deleted:' || new.id)
     ON CONFLICT (id) DO UPDATE SET position = excluded.position, questions = excluded.questions, data = excluded.data,
-      updated_at = excluded.updated_at, version = CASE WHEN excluded.updated_at = 0 THEN ${quizzes.version} + 1 ELSE 1 END
+      updated_at = excluded.updated_at, version = 1
     WHERE ${UNTOUCHED} AND (${quizzes.data} <> excluded.data OR ${quizzes.position} <> excluded.position)`);
 });
 
 /** False when the database has just these already. In the list they stand in this order. */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
-  const all = ready.map(({ id, quiz, first }, i) => ({ id, quiz, position: first ? i + 1 : 100 + i, at: first ? 0 : now }));
+  const all = ready.map(({ id, quiz }, i) => ({ id, quiz, position: 100 + i, at: now }));
   const mark = new Bun.CryptoHasher("sha256").update(all.map((r) => `${r.id} ${r.position} ${written(r.quiz)}`).join("\n")).digest("hex").slice(0, 16);
   const [has] = await db.read.select({ mark: site.value }).from(site).where(eq(site.key, "ready"));
   if (has?.mark === mark) return false;
@@ -42,7 +53,7 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
     await putPart(db, part);
   }
   await db.write(async (db) => {
-    await db.delete(quizzes).where(and(UNTOUCHED, like(quizzes.id, "rc-%"), sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`)); // no longer made
+    await db.delete(quizzes).where(and(UNTOUCHED, sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`)); // no longer made
     await db.insert(site).values({ key: "ready", value: mark }).onConflictDoUpdate({ target: site.key, set: { value: mark } });
   });
   return true;

@@ -20,12 +20,20 @@ const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
 export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string } }
 const KEY = "bq:music";
-const USUAL: Music = { choice: "game", loud: 50, effects: 70 };
+const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
+
+/** Whatever was chosen, both volumes were kept with it. Until 2026-12-30 these were the usual ones: they say that nobody had moved them, and now they are lower. */
+const WAS = { loud: 50, effects: 70 }, SINCE = 2;
+function saved<T extends { loud: number; effects: number }>(key: string): Partial<T> {
+  const { v, ...kept } = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T> & { v?: number };
+  return !v && kept.loud === WAS.loud && kept.effects === WAS.effects ? { ...kept, loud: undefined, effects: undefined } as Partial<T> : kept as Partial<T>;
+}
+const save = (key: string, value: object) => localStorage.setItem(key, JSON.stringify({ ...value, v: SINCE }));
 
 function read(): Music {
   try {
-    const { choice, loud, effects, own } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Music>;
+    const { choice, loud, effects, own } = saved<Music>(KEY);
     const known = choice && (Object.hasOwn(HYMNS, choice) || choice === "none" || (choice === "own" && own));
     return { choice: known ? choice : USUAL.choice, loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), own };
   } catch {
@@ -40,7 +48,7 @@ export interface Lone { loud: number; effects: number; off: boolean }
 const LONE = "bq:alone";
 function readLone(): Lone {
   try {
-    const { loud, effects, off } = JSON.parse(localStorage.getItem(LONE) ?? "{}") as Partial<Lone>;
+    const { loud, effects, off } = saved<Lone>(LONE);
     return { loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), off: off === true };
   } catch {
     return { loud: USUAL.loud, effects: USUAL.effects, off: false };
@@ -49,7 +57,7 @@ function readLone(): Lone {
 export const lone = store<Lone>(readLone());
 export function setLone(change: Partial<Lone>) {
   lone.set({ ...lone.value, ...change });
-  localStorage.setItem(LONE, JSON.stringify(lone.value));
+  save(LONE, lone.value);
 }
 let alone = false;
 const loudness = () => { const { loud, effects } = alone ? lone.value : music.value; [sound.music, sound.effects] = [heard(loud), heard(effects)]; };
@@ -66,7 +74,7 @@ loudness(); // what was kept counts from the first sound on
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));
 export function setMusic(change: Partial<Music>) {
   music.set({ ...music.value, ...change });
-  localStorage.setItem(KEY, JSON.stringify(music.value));
+  save(KEY, music.value);
 }
 
 /**
@@ -126,6 +134,7 @@ export async function dropSong() {
 // Playing
 /** One player for every song. Safari lets a page start a song by itself only in a player that was opened by a touch: `ready` is called in each. */
 let player: HTMLAudioElement | null = null;
+sound.onNew(() => ((player = null), (on = null)));
 /** The browser would not start the song: the next touch does. */
 export const refused = store(false);
 function ready() {
@@ -190,7 +199,9 @@ export function wallMusic() {
     now();
   };
   windows?.addEventListener("message", hold);
-  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now()))];
+  const seen = () => document.visibilityState !== "hidden" && sound.back();
+  document.addEventListener("visibilitychange", seen);
+  const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now())), () => document.removeEventListener("visibilitychange", seen)];
   return {
     play: (next: boolean) => ((waits = next), now()),
     stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
