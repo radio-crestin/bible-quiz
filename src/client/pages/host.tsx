@@ -47,7 +47,8 @@ export function Host({ code }: { code: string }) {
   useTune(game.say, link === "live");
   const hears = Boolean(view?.sounds && view.way !== "friends"); // unless a big screen makes the sound of the game
   const [sounds] = useState(() => aloneSound(serverNow));
-  useEffect(() => sounds.show(hears && (link === "live" || link === "lost") ? view : null), [view, link, hears]);
+  const held = useHeld(view ?? { phase: "lobby", since: 0 }); // heard beside a big screen, it tells the answer no sooner
+  useEffect(() => sounds.show(hears && (link === "live" || link === "lost") ? view : null, held), [view, link, hears, held]);
   useEffect(() => () => sounds.show(null), []);
   // Whoever plays too has their place among the players, not here.
   useEffect(() => void (view?.way === "friends" && takePlace(code, true)), [view?.way]);
@@ -107,7 +108,7 @@ export function Host({ code }: { code: string }) {
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
-          {view.phase !== "podium" && <div class={`card room-host ${view.phase === "lobby" ? "early" : ""}`}><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} /></div>}
+          <div class={`card room-host ${view.phase === "lobby" ? "early" : ""}`}><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} /></div>
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}

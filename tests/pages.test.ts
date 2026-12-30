@@ -265,6 +265,45 @@ describe("in a game", () => {
     expect(points.test(seen.at(-1)![1])).toBe(true);
     expect(seen.filter(([told, board]) => !told && points.test(board))).toEqual([]);
   }));
+
+  test("whoever only hosts hears the answer beside a big screen no sooner than it is shown, and can still mute the players at the end", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana"), text = (en: string) => ({ ro: en, en });
+    const slides = [{ type: "question", text: text("Who built the ark?"), options: [{ text: text("Lot") }, { text: text("Noah"), correct: true }], seconds: 60 }];
+    const { id } = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: text("Trial"), slides })).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+    // This browser has no sound: one that is made up notes when each begins.
+    await page.addInitScript(([key, pass]) => {
+      localStorage.setItem(key!, pass!);
+      const began: number[] = ((globalThis as any).began = []);
+      const any = (own: object = {}): any => new Proxy(function () {}, { get: (_, name) => (name in own ? (own as any)[name] : name === "start" ? () => void began.push(Date.now()) : name === "then" || typeof name === "symbol" ? undefined : any()), set: () => true, apply: () => any() });
+      (globalThis as any).AudioContext = function () {
+        const audio = any({ state: "running", sampleRate: 48000, resume: async () => {}, suspend: async () => {}, close: async () => {}, decodeAudioData: async () => ({ duration: 1, length: 48000, sampleRate: 48000, getChannelData: () => new Float32Array(1) }) });
+        return new Proxy(audio, { get: (of, name) => (name === "currentTime" ? performance.now() / 1000 : of[name]) });
+      };
+    }, [`bq:host:${code}`, JSON.stringify({ token, quizId: id, plays: false })]);
+    await page.goto(`${SITE}/host/${code}`);
+    const dan = await Seat.player(code, { name: "Dan" });
+    await Seat.open(code, { role: "screen" });
+    const mute = page.getByRole("switch", { name: /Mute the players/ }), began = () => page.evaluate(() => (globalThis as any).began as number[]);
+    await page.getByRole("switch", { name: /Hear it here too/ }).click();
+    await button(page, "Start the game").click();
+    await dan.phase("open");
+    await page.evaluate(() => {
+      const timer = setInterval(() => document.querySelector(".tile.right") && (((globalThis as any).shown = Date.now()), clearInterval(timer)), 5);
+    });
+    await Bun.sleep(Math.max(0, dan.view!.opensAt - Date.now()) + 300); // it can be answered, and the tension of the clock has begun
+    const before = (await began()).length;
+    expect(before).toBeGreaterThan(0);
+    dan.answer(1);
+    await page.waitForFunction((n) => (globalThis as any).shown && (globalThis as any).began.length > n, before);
+    expect((await began())[before]! - (await page.evaluate(() => (globalThis as any).shown as number))).toBeGreaterThan(-100);
+    await page.locator(".host-next .huge").click();
+    await dan.phase("podium");
+    await page.getByText("Play again").waitFor();
+    expect(await mute.getAttribute("aria-checked")).toBe("true");
+    await mute.click();
+    await dan.until((s) => s.view!.sounds === true);
+  }));
 });
 
 describe("what a quiz is about", () => {
