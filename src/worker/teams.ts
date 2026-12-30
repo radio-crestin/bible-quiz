@@ -203,7 +203,7 @@ export class Teams {
   }
 
   /** Every team and its points: its players' together, and what those who went away had won for it. The best first; with the same points, the same place. `order`: the players, the best first. */
-  standings(order: Player[], members: boolean): Team[] {
+  standings(order: readonly Player[], members: boolean): Team[] {
     const teams = new Map(this.all.map((n) => [n, { n, size: 0, score: this.state.left[n] ?? 0, gained: 0, rank: 1, before: 1, members: members ? [] : undefined } as Team]));
     for (const p of order) {
       const team = p.team === undefined ? undefined : teams.get(p.team);

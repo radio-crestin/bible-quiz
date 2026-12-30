@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
-import type { Ranked, Tune, View } from "../../shared/protocol";
+import { type Ranked, type Tune, type View, isSolo } from "../../shared/protocol";
 import { Logo, OptionIcon, TILES } from "../art";
 import { cues } from "../cues";
 import { type Shell, sky } from "../fireworks";
@@ -13,7 +13,7 @@ import { sound } from "../sound";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
-import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
+import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -104,7 +104,7 @@ export function BigScreen({ code }: { code: string }) {
           : <Question view={view} />}
       </div>
       <div class="big-controls">
-        {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next)}<Icon name="next" /></button>}
+        {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next, isSolo(view))}<Icon name="next" /></button>}
         <SoundButton /><LanguageButton />
         <button type="button" class="round" aria-label={isFull ? t.leaveFull : t.fullScreenKey} title={isFull ? t.leaveFull : t.fullScreenKey} onClick={toggleFull}><Icon name={isFull ? "small" : "full"} /></button>
         <button type="button" class="round" aria-label={t.leaveScreen} title={t.leaveScreen} onClick={leaveScreen}><Icon name="close" /></button>
@@ -254,7 +254,9 @@ function Info({ view }: { view: View }) {
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
-  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow());
+  useLeft(view.opensAt, 250);
+  const wait = useWait(view);
+  const open = isShown(view, serverNow());
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
@@ -285,9 +287,9 @@ function Question({ view }: { view: View }) {
             </div>
           )}
         </div>
-        <div class={`time ${goes ? "goes" : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" style={{ "--part": !open ? phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since) : Math.max(0, seconds - 1) / (all / 1000) }}>
-          <i>{goes && <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>}</i>
-        </div>
+        <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
+          <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
+        </TimeBar>
         <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0}`}>
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
@@ -324,7 +326,7 @@ function Board({ view }: { view: View }) {
       <div class="scene-in">
         <h1>{t.scores}</h1>
         <ol style={{ "--rows": top.length }}>
-          {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} />)}
+          {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} solo={isSolo(view)} />)}
         </ol>
       </div>
       <Foot view={view} />
@@ -332,9 +334,9 @@ function Board({ view }: { view: View }) {
   );
 }
 
-function Row({ p, row, moved }: { p: Ranked; row: number; moved: boolean }) {
+function Row({ p, row, moved, solo }: { p: Ranked; row: number; moved: boolean; solo?: boolean }) {
   const score = useCount(moved ? p.score : p.score - p.gained, p.score - p.gained, 800);
-  const place = !moved ? row + 1 : p.score > 0 ? p.rank : 0; // the same points share a place; without any there is none
+  const place = solo ? 0 : !moved ? row + 1 : p.score > 0 ? p.rank : 0; // the same points share a place; without any there is none
   return (
     <li style={{ "--row": row }} class={place === 1 ? "first" : ""}>
       <Medal place={place} /><strong>{p.name}</strong>
@@ -382,7 +384,7 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 
 function Podium({ view }: { view: View }) {
   // Without points there is no place; a team without any still stands beside those that have some.
-  const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
+  const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = isSolo(view) ? [] : !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
     : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -405,7 +407,8 @@ function Podium({ view }: { view: View }) {
     <div class={`scene podium ${top.length ? "" : "none"} ${top.length && age >= PLACES_MS[0] ? "won" : top.length && age >= PLACES_MS[0] - 950 ? "last" : `after-${shown}`}`}>
       <canvas ref={canvas} class="sky" />
       <i class="beam left" /><i class="beam" />
-      <h1>{top.length ? t.winners : t.thanks}</h1>
+      <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
+      {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];

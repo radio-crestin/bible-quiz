@@ -32,6 +32,7 @@ import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
+import { GONE } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
@@ -509,6 +510,10 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
 });
 
 app.all("/api/*", missing);
+for (const top of ["/top/", "/en/top/"]) app.get(`${top}:id`, (c, next) => {
+  const id = c.req.param("id"), now = Object.hasOwn(GONE, id) && GONE[id];
+  return now ? Promise.resolve(c.redirect(top + now)) : next();
+});
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);

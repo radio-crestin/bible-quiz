@@ -8,7 +8,7 @@ import { makeRoomFor, secretOf, sitesIn } from "../src/sites";
 import { tellOwner } from "../src/worker/waiting";
 import { cloudflare } from "./cloudflare";
 import { table } from "./database";
-import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
+import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -37,7 +37,7 @@ async function proves(email: string, site: string) {
   return person;
 }
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "quizzes/easy-start"];
+const ADMIN = ["now", "days", "games", "people", "quizzes", `quizzes/${READY}`];
 let boss: Person, maria: Person;
 const MARIA = at("maria");
 beforeAll(async () => {
@@ -74,7 +74,7 @@ describe("each domain is a site of its own", () => {
       const other = await Person.signedUp("eva", at("eva"), site);
       expect((await other.send("GET", `/api/quizzes/${id}`)).status).toBe(404);
       expect((await other.send("POST", "/api/games", { quizId: id })).status).toBe(404);
-      expect((await other.send("GET", "/api/quizzes/easy-start")).status).toBe(200);
+      expect((await other.send("GET", `/api/quizzes/${READY}`)).status).toBe(200);
     }
     // A room is of the domain where it was opened.
     const { code, token } = (await dan.send("POST", "/api/games", { quizId: id })).body;
@@ -155,7 +155,7 @@ describe("who looks after a domain", () => {
     // Not by naming a domain, theirs among them: for them there is no such thing.
     for (const site of [new URL(SITE).host, RESURSE, EBIBLIA, "", "x"]) for (const way of ["/api/", "/-/"]) {
       for (const path of [...ADMIN, "sites", "owners"]) expect(await maria.send("GET", `${way}admin/${path}?site=${site}`)).toMatchObject(nowhere);
-      for (const act of ["approve", "refuse"]) expect(await maria.send("POST", `${way}admin/quizzes/easy-start/${act}?site=${site}`, { version: 1 })).toMatchObject(nowhere);
+      for (const act of ["approve", "refuse"]) expect(await maria.send("POST", `${way}admin/quizzes/${READY}/${act}?site=${site}`, { version: 1 })).toMatchObject(nowhere);
       for (const method of ["POST", "DELETE"]) expect(await maria.send(method, `${way}admin/owners?site=${site}`, { email: MARIA })).toMatchObject(nowhere);
     }
     for (const [method, path] of [["GET", "sites"], ["POST", "owners"], ["DELETE", "owners"]] as const) expect(await maria.send(method, `/api/admin/${path}`, method === "GET" ? undefined : { email: MARIA })).toMatchObject(nowhere);
@@ -331,7 +331,7 @@ describe("through its owner's Cloudflare, as they find it", () => {
     expect(mail!.text_body).toContain(`${EB}/new-password#`);
     expect((await send("POST", "/api/auth/reset-password", { token: keyIn(mail!), newPassword: "alta-parola-buna" })).status).toBe(200);
     expect((await send("POST", "/api/auth/sign-in/email", { email, password: "alta-parola-buna" })).status).toBe(200);
-    const { body } = await send("POST", "/api/games", { quizId: "easy-start" });
+    const { body } = await send("POST", "/api/games", { quizId: READY });
     const host = await Seat.open(body.code, { role: "host", token: body.token }, way, { from });
     const player = await Seat.player(body.code, { from }, way);
     await host.until((s) => s.view?.players === 1);
