@@ -21,7 +21,7 @@ export function Panel() {
   const [naming, setNaming] = useState(false);
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
-  const [files, setFiles] = useState<{ windows: FileWindows; quiz?: Quiz } | null>(null); // with a quiz: to download it
+  const [files, setFiles] = useState<{ windows: FileWindows; quiz: Quiz } | null>(null); // the one to download
   const load = () => quizzes.mine().then(setList, (e) => setFailed(wordsOf(e)));
   useEffect(() => {
     if (!who) return;
@@ -49,19 +49,18 @@ export function Panel() {
     await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
     await load();
   };
+  /** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
+  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button></div>;
   return (
     <>
-      <Page title={t.panel} lead={t.panelLead} look="panel" more={
-        <div class="row">
-          <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
-          <button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
-        </div>
-      }>
+      <Page title={t.panel} look="panel">
         {failed && <p class="error" role="alert">{failed}</p>}
         <ReportedQuestions />
         {!list ? <Loading /> : !list.length ? (
-          <div class="card empty"><h2>{t.noQuizzes}</h2><p>{t.noQuizzesHint}</p><a class="btn" href="/">{t.pickOne}</a></div>
+          <div class="card empty"><h2>{t.noQuizzes}</h2>{ways}</div>
         ) : (
+          <>
+          {ways}
           <ul class="quiz-list">
             {list.map((q) => (
               <li key={q.id} class="card">
@@ -76,6 +75,7 @@ export function Panel() {
               </li>
             ))}
           </ul>
+          </>
         )}
         <details class="card claude">
           <summary><Icon name="spark" />{t.withAssistant}</summary>
@@ -84,7 +84,7 @@ export function Panel() {
         </details>
       </Page>
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
-      {files && (files.quiz ? <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} /> : <files.windows.Import onImport={open} onClose={() => setFiles(null)} />)}
+      {files && <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} />}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </>
   );
