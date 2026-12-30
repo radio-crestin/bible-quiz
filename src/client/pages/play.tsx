@@ -18,7 +18,7 @@ import { streak, t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton } from "./music";
-import { Board, End, Entry, Lobby, NextLobby } from "./together";
+import { Board, End, Entry, Lobby, NextLobby, Suggested } from "./together";
 
 /** The phone: what one player sees. */
 export function Play({ code }: { code: string }) {
@@ -104,6 +104,7 @@ export function Play({ code }: { code: string }) {
             {me.team !== undefined && <TeamTag n={me.team} />}
             <p>{view.phase === "podium" ? t.nextGame : t.fromNext}</p>
             {view.teams && <TeamStanding view={view} me={me} />}
+            {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
       {me && slide && !asked && <Mine view={view} me={me} action={me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}

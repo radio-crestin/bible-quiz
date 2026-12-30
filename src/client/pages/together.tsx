@@ -189,14 +189,26 @@ function Scores({ view, me }: { view: View; me: Me }) {
   return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
 }
 
+const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
+/** What to play next, for everyone who is there at the end. */
+export function Suggested({ view, me }: { view: View; me: Me }) {
+  const [open, setOpen] = useState<QuizCard | null>(null);
+  const leads = opened(view, me);
+  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
+  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
+  return (
+    <>
+      <NextOnes quizId={view.quizId} hint={leads && view.way !== "alone" ? t.pickAnotherHint : undefined} onPick={next} />
+      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 /** The end: your place, the winners, and what comes next. */
 export function End({ view, me, say, live, report }: Props & { live: boolean; report: ComponentChildren }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
-  const [open, setOpen] = useState<QuizCard | null>(null);
-  const leads = me.leads && passOf(view.code, "host") !== null;
-  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
-  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
+  const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useLeft(view.screens ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
@@ -218,8 +230,7 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      <NextOnes quizId={view.quizId} hint={leads && byLink ? t.pickAnotherHint : undefined} onPick={next} />
-      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+      <Suggested view={view} me={me} />
       {report}
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}

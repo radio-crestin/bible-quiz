@@ -217,7 +217,7 @@ const WORDS = {
   accountWhy: ["Cu un cont faci și păstrezi propriile concursuri. Ca să joci, nu ai nevoie de el.", "With an account you make and keep your own quizzes. You don't need one to play."],
   from16: ["Îți poți face cont de la 16 ani. Dacă îl faci, ești de acord cu termenii.", "You must be at least 16 to make an account. By making one you agree to the terms."],
   nickname: ["Porecla ta", "Your nickname"],
-  nicknameWhy: ["Așa te salută site-ul. Nu trebuie să fie numele tău adevărat.", "This is what the site calls you. It doesn't have to be your real name."],
+  nicknameWhy: ["Așa îți spunem aici. Nu trebuie să fie numele tău adevărat.", "This is what we call you here. It doesn't have to be your real name."],
   nicknameDone: ["Salvează", "Save"],
   change: ["Schimbă", "Change"],
   see: ["Vezi", "See"],
