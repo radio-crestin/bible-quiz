@@ -233,6 +233,10 @@ describe("a quiz from our questions", () => {
     expect(await rows(page)).toBe(8);
     const left = await page.locator(".picked strong").allTextContents();
     expect(left).not.toContain(first!);
+    // Loaded again, or left and come back to: nothing of it is lost.
+    await page.reload();
+    await page.locator(".picked li").first().waitFor();
+    expect([await page.inputValue("#wish"), await page.locator(".picked strong").allTextContents()]).toEqual(["8 questions about Moses", left]);
     await button(page, "Keep it").click();
     await page.locator(".quiz-list li").first().waitFor();
     const kept = await page.evaluate(async () => { const [q] = await (await fetch("/api/quizzes?mine")).json(); return (await (await fetch(`/api/quizzes/${q.id}`)).json()).quiz.slides.map((s: { text: { en: string } }) => s.text.en); });

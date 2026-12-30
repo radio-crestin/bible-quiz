@@ -9,6 +9,8 @@ export const MAKE = {
   makeHint: ["Spui ce vrei, iar un AI alege întrebările", "Say what you want, and an AI picks the questions"],
   makeHintByHand: ["Alegi tu întrebările", "You pick the questions"],
   make: ["Alege din întrebările noastre", "Pick from our questions"],
+  makeDescribed: ["Descrie ce concurs vrei", "Describe your quiz"],
+  panelLeadAI: ["Descrie ce concurs vrei și primești întrebările, fă unul de la zero, importă unul dintr-un fișier sau copiază unul gata făcut.", "Describe the quiz you want and get the questions, make one from scratch, import one from a file, or copy a ready one."],
   makeTitle: ["Fă-ți concursul", "Make your quiz"],
   makeLead: ["Spui ce concurs vrei, iar întrebările se aleg pentru tine. Tu hotărăști care rămân.", "Say what quiz you want, and the questions are chosen for you. You decide which ones stay."],
   makeLeadByHand: ["Caută printre miile de întrebări și alege-le pe cele care îți plac.", "Search through thousands of questions and pick the ones you like."],

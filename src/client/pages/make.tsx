@@ -14,8 +14,23 @@ import { Login } from "./account";
 type Item = Picked & { own?: boolean };
 interface Draft { wish: string; title: Text; list: Item[]; out: string[]; said: { few?: [number, number]; none?: boolean }; /** They gave it a name themselves. */ named?: boolean; asked: boolean }
 const EMPTY: Draft = { wish: "", title: { ro: "", en: "" }, list: [], out: [], said: {}, asked: false };
-/** What was chosen, until it is saved: whoever looks at another page in between finds it again. It is the account's own. */
-let left: { by: string; draft: Draft } | null = null;
+/**
+ * What was chosen, until it is saved: whoever looks at another page in between, or loads this one again, finds it again.
+ * It is the account's own, and is gone with the browser's tab.
+ */
+const LEFT = "bq:make";
+const left = {
+  of(by: string): Draft {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as { by: string; draft: Draft } | null;
+      return kept?.by === by ? { ...EMPTY, ...kept.draft } : EMPTY;
+    } catch {
+      return EMPTY;
+    }
+  },
+  keep(by: string, draft: Draft) { try { sessionStorage.setItem(LEFT, JSON.stringify({ by, draft })); } catch { /* it lasts as long as the page, then */ } },
+  drop() { try { sessionStorage.removeItem(LEFT); } catch { /* nothing was kept */ } },
+};
 
 const PAGE = 10;
 const LONGEST = 500;
@@ -33,14 +48,14 @@ export function Make() {
 }
 
 function Maker({ by, ai }: { by: string; ai: boolean }) {
-  const [draft, setDraft] = useState<Draft>(() => (left?.by === by ? left.draft : EMPTY));
+  const [draft, setDraft] = useState<Draft>(() => left.of(by));
   const [saved, setSaved] = useState<{ id: string; title: Text } | null>(null);
   const [undo, setUndo] = useState<{ item: Item; at: number } | null>(null);
   const [came, setCame] = useState(0); // how many times questions were chosen
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
-  useEffect(() => void (left = { by, draft }), [draft]);
+  useEffect(() => left.keep(by, draft), [draft]);
 
   // Once the page is as tall as it stays: what is above the questions grows shorter when the wait is over.
   // Only to questions that just came: when none did, what is said about it stands above them.
@@ -75,7 +90,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const save = async () => {
     const named = title.ro || title.en ? title : unnamed();
     const { id } = await call<{ id: string }>("POST", "/api/tools/create_quiz", { quiz: { title: named, slides: list.map((q) => ({ type: "public", id: q.id })) } });
-    left = null;
+    left.drop();
     return { id, title: named };
   };
   if (saved) return (

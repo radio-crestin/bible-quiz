@@ -13,12 +13,17 @@ type Theme = Exclude<(typeof THEMES)[number], "general">;
 /** What was chosen last, for the next time the window opens. */
 let last = { count: 15, theme: null as Theme | null, key: "" };
 const hasAI = store<boolean | null>(null);
+/** Whether an AI chooses questions here; null until it is known. */
+export function useAI() {
+  const ai = useStore(hasAI);
+  useEffect(() => void (ai === null && siteFacts().then((site) => hasAI.set(site.ai), () => {})), []);
+  return ai;
+}
 
 /** The two ways to a quiz of one's own, above the ready ones. */
 export function Starters() {
   const [open, setOpen] = useState(false);
-  const ai = useStore(hasAI);
-  useEffect(() => void (ai === null && siteFacts().then((site) => hasAI.set(site.ai), () => {})), []);
+  const ai = useAI();
   return (
     <div class="starters">
       <button type="button" class="btn way" onClick={() => setOpen(true)}><Icon name="dice" /><span><b>{t.random}</b><small>{t.randomHint}</small></span></button>

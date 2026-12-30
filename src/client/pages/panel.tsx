@@ -5,6 +5,7 @@ import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
+import { useAI } from "../random";
 import { go } from "../route";
 import { Ask, Dialog, Icon, Loading, Page } from "../ui";
 import { onToolChange } from "../webmcp";
@@ -15,7 +16,7 @@ import { ReportedQuestions } from "./reports";
 
 
 export function Panel() {
-  const who = useWho();
+  const who = useWho(), ai = useAI();
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
@@ -51,10 +52,10 @@ export function Panel() {
   };
   return (
     <>
-      <Page title={t.panel} lead={t.panelLead} look="panel" more={
+      <Page title={t.panel} lead={ai ? t.panelLeadAI : t.panelLead} look="panel" more={
         <div class="row">
           <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
-          <a class="btn quiet" href="/make"><Icon name="search" />{t.make}</a>
+          <a class="btn quiet" href="/make"><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a>
           <button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
         </div>
       }>

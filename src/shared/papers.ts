@@ -117,6 +117,7 @@ const privacy: Paper = {
             ["Numele cu care ai jucat ultima dată și dacă vrei să apari în clasamentul online.", "The name you last played with, and whether you want to be on the online leaderboard."],
             ["Ce concursuri ai jucat, ca să-ți propunem altele: lista lor nu pleacă din browser.", "Which quizzes you have played, so that we can offer you others: that list never leaves the browser."],
             ["Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser.", "The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser."],
+            ["Concursul pe care îl faci din întrebările noastre și textul scris pentru el, până îl păstrezi sau închizi fila.", "The quiz you are making from our questions and the text you wrote for it, until you keep it or close the tab."],
             ["Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale.", "With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours."],
             ["Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "Nothing follows you around, which is why we don't ask about cookies."],
           ],
