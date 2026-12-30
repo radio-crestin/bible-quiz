@@ -53,3 +53,6 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
   ]);
   return true;
 }
+
+/** Whether any ready quiz here is from ebiblia.pro: then the page names them. By what is online, as a version that came without their setting leaves those. */
+export const hasEbiblia = async (db: Database) => Boolean(await db.prepare("SELECT id FROM quiz WHERE id >= 'eb-' AND id < 'eb.' LIMIT 1").first());

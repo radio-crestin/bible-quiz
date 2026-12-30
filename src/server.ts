@@ -58,7 +58,6 @@ const env: Env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
-  EBIBLIA_QUIZZES: process.env.EBIBLIA_QUIZZES,
 };
 const shut = CLOSED === "1";
 if (!shut) await live.start();

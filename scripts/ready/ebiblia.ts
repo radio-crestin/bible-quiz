@@ -14,13 +14,14 @@ export interface Second { questions: Ready[]; plans: Plan[] }
 
 export const pack = (second: Second) => Buffer.from(Bun.gzipSync(Buffer.from(JSON.stringify(second)), { level: 9 })).toString("base64");
 
-/** What the setting holds; nothing without one. One that can't be read stops whoever asks: a new version must not go online with half its quizzes. */
+/** What the setting holds; nothing without one, or with one that can't be read: the log says so, never what is in it, and the site goes on without them. */
 export function second(packed = process.env.EBIBLIA_QUIZZES?.trim()): Second {
   if (!packed) return { questions: [], plans: [] };
   try {
     return JSON.parse(Buffer.from(Bun.gunzipSync(Buffer.from(packed, "base64"))).toString());
   } catch {
-    throw new Error("EBIBLIA_QUIZZES can't be read: it is made by scripts/ready/pack.ts, one line. Nothing was changed.");
+    console.warn("EBIBLIA_QUIZZES can't be read, so no quizzes of ebiblia.pro come from it: pack.ts, beside ebiblia.ts, makes it, one line");
+    return { questions: [], plans: [] };
   }
 }
 

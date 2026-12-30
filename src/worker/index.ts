@@ -29,7 +29,7 @@ import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
-import { GONE } from "./shelf";
+import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
@@ -141,7 +141,7 @@ app.use("/api/*", async (c, next) => {
 });
 
 /** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: Boolean(c.env.EBIBLIA_QUIZZES?.trim()) }));
+app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB) }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
