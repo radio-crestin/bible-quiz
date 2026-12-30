@@ -57,7 +57,7 @@ async function run(program: keyof typeof programs, args: string[], limits: Limit
 
 /** Only the file itself is opened, and only as the box it came in: a list inside it cannot lead to another file or to an address. */
 const only = (box: string) => ["-protocol_whitelist", "file", "-codec_whitelist", CODECS, "-f", box];
-const CODECS = "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,msmpeg4v3,h263,mpeg2video,mjpeg,prores,aac,mp3,mp3float,opus,libopus,vorbis,ac3,eac3,alac,flac,amrnb,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_f32le,pcm_mulaw,pcm_alaw,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,png";
+const CODECS = "h264,hevc,av1,libdav1d,libaom-av1,vp8,vp9,libvpx,libvpx-vp9,mpeg4,msmpeg4v3,h263,mpeg2video,mjpeg,prores,aac,mp3,mp3float,opus,libopus,vorbis,ac3,eac3,alac,flac,amrnb,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_f32le,pcm_mulaw,pcm_alaw,adpcm_ms,adpcm_ima_wav,adpcm_ima_qt,dca,truehd,png,mov_text,subrip,ass,webvtt,text,pgssub,dvdsub"; // one that is not here stops everything: also the words under a film, which are left out
 
 interface Stream { codec_type?: string; codec_name?: string; width?: number; height?: number; duration?: string; avg_frame_rate?: string; color_transfer?: string; sample_aspect_ratio?: string; side_data_list?: { rotation?: number }[]; disposition?: { attached_pic?: number } }
 

@@ -57,6 +57,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `explanation`: why the right answer is right, in a sentence or two, 400 characters at most. Everyone reads it with the right answer, never before, and the game waits longer, by its number of words. It is optional: write it where the answer surprises or teaches something, or when the person asks for it.
+- `media` on a question, and slides of the type `video`: a picture or a video that the person added on the site's own page. Only there can they be added. Send them back as they were; what is left out is taken away.
 - `seconds`: leave it out, and the time follows the number of words of the question and its options. Write it, from 5 to 240, only when the user asks for a time of their own. `points`: the most a right answer can earn, 0 to 5000. 1000 is the usual; a hard question deserves 2000 or 3000, and players see it before they answer.
 
 ## Write it well

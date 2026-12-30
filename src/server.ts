@@ -2,7 +2,7 @@
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
  * PORT, METRICS_PORT; HOSTS: the addresses it answers for, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); BEHIND_PROXY=1 where only the proxy can reach it;
- * MEDIA_URL, MEDIA_SECRET: the program that keeps people's pictures and videos (src/files.ts), and the secret that both know. Without them nobody can add any, and the rest works as always;
+ * MEDIA_URL, MEDIA_SECRET: the program that keeps people's pictures and videos (src/files.ts), and the secret that both know. Without them nobody can add any, and the rest works as always. MEDIA_THROUGH=1 where browsers cannot reach the bucket: the files then come through the site;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";

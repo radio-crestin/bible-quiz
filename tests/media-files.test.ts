@@ -83,6 +83,15 @@ describe("a video", () => {
     const web = join(at, "web.webm");
     ffmpeg("-i", file, "-c:v", "libvpx", web);
     expect(await make(web, out())).toMatchObject({ kind: "video", width: 640, height: 360 });
+    // With words under it and a clock, as from a camera or a film: both stay behind.
+    const words = join(at, "words.srt"), film = join(at, "words.mov");
+    await Bun.write(words, `1\n00:00:00,000 --> 00:00:01,000\n${SECRET}\n`);
+    ffmpeg("-i", file, "-i", words, "-c:v", "copy", "-c:s", "mov_text", "-timecode", "01:00:00:00", film);
+    expect(probe(film).streams.map((s) => s.codec_type).sort()).toEqual(["data", "subtitle", "video"]);
+    const seen = out();
+    expect(await make(film, seen)).toMatchObject({ kind: "video", width: 640 });
+    expect(probe(join(seen, "large.mp4")).streams.map((s) => s.codec_type)).toEqual(["video"]);
+    expect(await has(join(seen, "large.mp4"), SECRET)).toBe(false);
     // Recorded in a browser, it does not say how long it is.
     const live = join(at, "live.webm");
     await Bun.write(live, Bun.spawnSync(["ffmpeg", "-v", "error", "-i", web, "-c", "copy", "-f", "webm", "-live", "1", "pipe:1"]).stdout);

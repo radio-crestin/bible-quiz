@@ -200,6 +200,7 @@ app.delete("/api/media/:id", async (c) => (await c.env.MEDIA.cancel(await meOf(c
 app.on(["GET", "HEAD"], "/media/:id{[0-9a-f]{32}}/:name", async (c) => {
   if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
   const url = await c.env.MEDIA.link(c.req.param("id"), c.req.param("name"));
+  if (url && process.env.MEDIA_THROUGH) return fetch(url, { headers: c.req.header("range") ? { range: c.req.header("range")! } : {} }); // where browsers cannot reach the bucket: a preview
   return url ? c.body(null, 302, { location: url, "cache-control": "private, max-age=1800", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }) : c.notFound();
 });
 
