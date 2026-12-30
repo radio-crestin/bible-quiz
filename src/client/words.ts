@@ -240,7 +240,7 @@ const WORDS = {
   signInAgain: ["Ai intrat în cont acum mai mult de o zi. Ieși din cont, intră din nou și apoi șterge-l.", "You signed in more than a day ago. Sign out, sign in again, and then delete it."],
   privacy: ["Politica de confidențialitate", "Privacy policy"],
   terms: ["Termeni de folosire", "Terms of use"],
-  openSource: ["Codul e open source, pe GitHub", "The code is open source, on GitHub"],
+  openSource: ["Cod open source pe GitHub", "Open source on GitHub"],
   badSignIn: ["Adresa de email sau parola este greșită.", "The email or the password is wrong."],
   forgot: ["Ai uitat parola?", "Forgot your password?"],
   forgotTitle: ["Alege o parolă nouă", "Choose a new password"],
