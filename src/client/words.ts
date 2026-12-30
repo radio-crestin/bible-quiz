@@ -449,6 +449,7 @@ dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
+  account: [["cont", "conturi"], ["account", "accounts"]],
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
   person: [["persoană", "persoane"], ["person", "people"]],

@@ -51,10 +51,10 @@ const networkOf = (c: Context<App>) => {
   const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
   return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
 };
-/** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: networkOf(c) })).success;
+/** False when this address asks too often. The address is counted for a minute, and kept nowhere. Each domain counts for itself: whoever holds one could say there that a visitor comes from any address. */
+const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: `${c.env.SITE} ${networkOf(c)}` })).success;
 /** The same for the /48 around it: one line at home may have 256 networks or more, and what is dear is counted for all of them together too. */
-const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netOf(c.req.header("cf-connecting-ip") ?? "local") })).success;
+const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: `${c.env.SITE} ${netOf(c.req.header("cf-connecting-ip") ?? "local")}` })).success;
 
 app.onError((error, c) => {
   if (error instanceof Crowded) return c.json({ error: "slow" }, 429);

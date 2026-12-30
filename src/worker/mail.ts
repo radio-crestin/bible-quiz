@@ -6,8 +6,11 @@ import { Refused } from "./quizzes";
 /** The site can send emails once it has the key for TELNYX_URL and an address to send from. */
 export const hasMail = (env: Env) => Boolean(env.TELNYX_API_KEY && env.MAIL_FROM);
 
-/** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. All domains together: they count in the main one's table, public.mail. */
-export const A_DAY = { all: 100, to: 3, from: 10 };
+/** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. All domains together: they count in the main one's table, public.mail.
+ * `main`: how many of them only the main one may use, so that another domain never takes them all. */
+export const A_DAY = { all: 100, to: 3, from: 10, main: 20 };
+
+export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.main : 0);
 
 /** The day where most people here live: it ends for them at midnight. */
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
@@ -18,7 +21,7 @@ export const dayOf = (now: number) => inRomania.format(now);
  * Each count is one statement, so that of many who ask at the same moment no more get through than may.
  * Refused or not, the answer is the same with an account and without: whoever asks must not learn which addresses have one.
  */
-export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email: string, ip: string, now: number): Promise<boolean> {
+export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, ip: string, now: number): Promise<boolean> {
   const day = dayOf(now);
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
   const count = (what: string, max: number) =>
@@ -30,7 +33,7 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email
     `INSERT INTO public.mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
      ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
      RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
-  ).bind(day, email, A_DAY.all).first<{ known: number }>();
+  ).bind(day, email, allOf(env)).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
 }

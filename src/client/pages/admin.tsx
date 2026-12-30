@@ -7,10 +7,12 @@ import { LIMITS } from "../../shared/limits";
 import type { Slide } from "../../shared/quiz";
 import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
+import { domain, domains, ofDomain, pageOn } from "../domain";
 import { Source } from "../find";
 import { useAct } from "../online";
-import { go } from "../route";
+import { address, go } from "../route";
 import "../styles/admin.css";
+import { DomainChoice, Domains } from "./domains";
 import { useStore } from "../store";
 import { Dialog, Icon, Loading, Page } from "../ui";
 import { counted, lang, num, rightOf, t } from "../words";
@@ -27,20 +29,28 @@ const nameOf = (title: Text | null) => (title ? pick(title, lang.value) || a.unt
 /** Which of them is open: `part` is what follows /admin/ in the address. */
 export function Admin({ part = "" }: { part?: string }) {
   useStore(lang);
+  const site = useStore(domain), all = useStore(me)?.all;
   if (part.startsWith("quizzes/")) return <Read key={part} id={part.slice("quizzes/".length)} />;
-  return <Desk at={part}>{{ "": <Overview />, quizzes: <Quizzes />, people: <People />, games: <Games /> }[part]}</Desk>;
+  if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
+  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, people: <People />, games: <Games /> }[part]}</Desk>;
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
-  const waiting = useStore(me)?.waiting ?? 0;
+  const waiting = useWaiting(), all = useStore(me)?.all;
   const tabs = [["", a.overview], ["quizzes", a.quizzes], ["people", a.people], ["games", a.games]] as const;
   return (
-    <Page title={a.title} look="admin" more={
+    <Page title={a.title} look="admin" more={<>
+      {all && <DomainChoice here={at === "domains"} />}
       <nav class="admin-tabs" aria-label={a.title}>
         {tabs.map(([to, name]) => <a key={to} href={`/admin${to && `/${to}`}`} aria-current={at === to ? "page" : undefined}>{name}{to === "quizzes" && waiting > 0 && <b class="count" title={`${t.waitingForYou}: ${waiting}`}>{waiting}</b>}</a>)}
       </nav>
-    }>{children}</Page>
+    </>}>{children}</Page>
   );
+}
+/** How many quizzes wait at the domain that is shown. */
+function useWaiting() {
+  const mine = useStore(me)?.waiting ?? 0, site = useStore(domain), all = useStore(domains);
+  return site ? (all?.find((s) => s.site === site)?.totals.waiting ?? 0) : mine;
 }
 
 // ---------------------------------------------------------------- at a glance
@@ -52,7 +62,7 @@ function Overview() {
   const [now, setNow] = useState<Now | null>(null);
   const [failed, setFailed] = useState("");
   useEffect(() => {
-    const ask = () => document.visibilityState === "visible" && void call<Now>("GET", "/api/admin/now").then((is) => (setNow(is), setFailed("")), (e) => setFailed(wordsOf(e)));
+    const ask = () => document.visibilityState === "visible" && void call<Now>("GET", ofDomain("/api/admin/now")).then((is) => (setNow(is), setFailed("")), (e) => setFailed(wordsOf(e)));
     ask();
     const timer = setInterval(ask, EVERY_MS);
     document.addEventListener("visibilitychange", ask);
@@ -100,7 +110,7 @@ function OverTime() {
   const [all, setAll] = useState<{ days: AdminDay[]; first: number | null } | null>(null);
   const [failed, setFailed] = useState("");
   const [weekly, setWeekly] = useState(false);
-  useEffect(() => void call<{ days: AdminDay[]; first: number | null }>("GET", "/api/admin/days").then(setAll, (e) => setFailed(wordsOf(e))), []);
+  useEffect(() => void call<{ days: AdminDay[]; first: number | null }>("GET", ofDomain("/api/admin/days")).then(setAll, (e) => setFailed(wordsOf(e))), []);
   let spans: Span[] = [];
   if (all && !weekly) spans = all.days.slice(-DAYS).map((d) => ({ ...d, name: calendar(d.day, { weekday: "long", day: "numeric", month: "long" }), short: calendar(d.day, { day: "numeric" }) }));
   if (all && weekly) {
@@ -164,7 +174,8 @@ interface List<T> { some: T[]; total: number }
 const left = new Map<string, { asked: string; list: List<any> }>();
 
 /** A list that comes a page at a time. `asked`: what is looked for in it, as the server takes it. */
-function useList<T>(path: string, asked: string) {
+function useList<T>(what: string, asked: string) {
+  const path = ofDomain(what); // each domain has lists of its own
   const before = left.get(path);
   const [list, setList] = useState<List<T> | null>(before?.asked === asked ? before.list : null);
   const [busy, setBusy] = useState(false);
@@ -176,7 +187,7 @@ function useList<T>(path: string, asked: string) {
     setBusy(true);
     setFailed("");
     try {
-      const { some, total } = await call<Some<T>>("GET", `${path}?${asked}&from=${from}`);
+      const { some, total } = await call<Some<T>>("GET", `${path}${path.includes("?") ? "&" : "?"}${asked}&from=${from}`);
       if (turn === latest.current) setList({ some: [...was, ...some], total });
     } catch (e) {
       if (turn === latest.current) setFailed(wordsOf(e));
@@ -240,7 +251,7 @@ const makerOf = ({ maker }: AdminQuiz) => (maker ? maker.name || maker.email : a
 type Show = "all" | AdminQuiz["standing"];
 type QuizSort = "newest" | "played" | "title";
 function Quizzes() {
-  const waiting = useStore(me)?.waiting;
+  const waiting = useWaiting();
   const [{ search, show, sort }, change] = useAsked<{ search: string; show: string; sort: string }>({ search: "", show: "all", sort: "newest" });
   const found = useList<AdminQuiz>("/api/admin/quizzes", new URLSearchParams({ search, show, sort, lang: lang.value }).toString());
   useEffect(() => void loadMe(), []); // how many wait
@@ -348,13 +359,14 @@ function Read({ id }: { id: string }) {
   const [refusing, setRefusing] = useState(false);
   const [next, setNext] = useState<string | null>(null);
   const { act, busy, failed: refused } = useAct();
+  const [site] = useState(domain.value); // the domain this quiz is on, for as long as it is open
   const at = `/api/admin/quizzes/${id}`;
-  const load = () => call<AdminQuizFull>("GET", at).then(setQuiz, (e) => setFailed(wordsOf(e)));
+  const load = () => call<AdminQuizFull>("GET", ofDomain(at, site)).then(setQuiz, (e) => setFailed(wordsOf(e)));
   useEffect(() => void load(), []);
 
   const decide = (how: "approve" | "refuse", body: object, words: string) => act(async () => {
     try {
-      setQuiz(await call<AdminQuizFull>("POST", `${at}/${how}`, { version: quiz!.version, ...body }));
+      setQuiz(await call<AdminQuizFull>("POST", ofDomain(`${at}/${how}`, site), { version: quiz!.version, ...body }));
       setSaid(words);
     } catch (e) {
       if (!(e instanceof Failed && e.fault === "changed")) throw e;
@@ -363,7 +375,7 @@ function Read({ id }: { id: string }) {
       return scrollTo(0, 0);
     }
     void loadMe();
-    const { some } = await call<Some<AdminQuiz>>("GET", "/api/admin/quizzes?show=waiting");
+    const { some } = await call<Some<AdminQuiz>>("GET", ofDomain("/api/admin/quizzes?show=waiting", site));
     setNext(some[0]?.id ?? null);
     scrollTo(0, 0);
   });
@@ -371,8 +383,8 @@ function Read({ id }: { id: string }) {
   const { standing, maker, problems, why } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
   const waits = standing === "waiting";
   return (
-    <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand-row"><Standing of={standing} />{!maker && <a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
+    <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[site, maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
+      <div class="stand-row"><Standing of={standing} />{!maker && <a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>

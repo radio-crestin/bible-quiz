@@ -1,5 +1,5 @@
 import { NAMED, OWNER } from "./auth";
-import { A_DAY, dayOf, hasMail, send, waitingMail } from "./mail";
+import { allOf, dayOf, hasMail, send, waitingMail } from "./mail";
 
 /** From this hour on, in Romania, so that no email comes at night. */
 const FROM_HOUR = 8;
@@ -33,7 +33,7 @@ export async function tellOwner(env: Env, now: number) {
   if (!(await one(env.SITE ? `waiting ${env.SITE}` : "waiting", 1))) return;
   const home = (await env.DB.prepare("SELECT value FROM site WHERE key = 'home'").first<{ value: string }>())?.value ?? env.MOVED_TO;
   let sent = false;
-  for (const email of to) if (await one("all", A_DAY.all)) sent = (await send(env, waitingMail(email, fresh.map((q) => q.title), results.length, `${home}/login?waiting`))) || sent;
+  for (const email of to) if (await one("all", allOf(env))) sent = (await send(env, waitingMail(email, fresh.map((q) => q.title), results.length, `${home}/login?waiting`))) || sent;
   if (sent)
     await env.DB.prepare(keep).bind("told", String(Math.max(...fresh.map((q) => q.at)))).run();
 }

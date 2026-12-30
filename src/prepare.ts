@@ -17,10 +17,10 @@ async function prepare(name: string, db: Database) {
   console.log(`${name}: ${ran.length ? ran.join(", ") : "the database is up to date"}`);
   console.log(`${name}: ${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);
 }
-await prepare("The main site", db);
-for (const site of sitesIn(settings.SITES, [])) {
-  await makeRoomFor(db, site);
-  const its = new Database(process.env.DATABASE_URL, { schema: site.host });
-  await prepare(site.host, its).finally(() => its.close());
-}
+const sites = sitesIn(settings.SITES, []);
+for (const site of sites) await makeRoomFor(db, site);
+await Promise.all([prepare("The main site", db), ...sites.map((site) => {
+  const its = new Database(process.env.DATABASE_URL!, { schema: site.host, max: 1 });
+  return prepare(site.host, its).finally(() => its.close());
+})]);
 await db.close();
