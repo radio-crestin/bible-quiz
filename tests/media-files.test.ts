@@ -207,6 +207,42 @@ describe("the desk", () => {
     await one.stop();
   }, 30_000);
 
+  test("takes turns: whoever sends many files does not hold up the others, nor a video a picture", async () => {
+    const order: string[] = [], free: (() => void)[] = [];
+    const { one } = await desk(async (file) => {
+      order.push(file.split("/").at(-1)!.split(".")[1]!);
+      if (file.endsWith("video")) await new Promise<void>((ok) => free.push(ok));
+      return { kind: "picture", width: 1, height: 1, bytes: 1 };
+    });
+    const film = new Uint8Array(40);
+    film.set(Buffer.from("\0\0\0\x18ftypisom", "latin1"));
+    const video = (by: string) => one.take(newId(), film.length, 0, film, by);
+    for (let n = 0; n < 4; n++) await video("ana"), await Bun.sleep(5);
+    await video("dan");
+    await until(async () => free.length === 1);
+    const bytes = await picture("quick.jpg"), id = newId();
+    await one.take(id, bytes.length, 0, bytes, "eva");
+    await until(async () => (await one.stands(id)).state === "ready"); // while the first video is still being made
+    free.shift()!();
+    await until(async () => free.length === 1);
+    expect(order).toEqual(["ana", "eva", "dan"]);
+    for (let n = 0; n < 4; n++) await until(async () => free.length === 1), free.shift()!();
+    await one.stop();
+  });
+
+  test("leaves nothing of a file that is taken out while it is put away", async () => {
+    const { one } = await desk(), bytes = await picture("gone.jpg"), id = newId();
+    place.trouble.wait = 150;
+    await one.take(id, bytes.length, 0, bytes);
+    await until(async () => (await place.all()).length > 0);
+    await one.drop(id);
+    place.trouble.wait = 0;
+    await until(async () => !(await place.all()).length);
+    await Bun.sleep(400);
+    expect([await one.stands(id), await place.all()]).toEqual([{ state: "gone" }, []]);
+    await one.stop();
+  });
+
   test("goes on after a stop with what it had, and gives up on a file that stops it twice", async () => {
     const bytes = await picture("stop.jpg"), id = newId();
     let begun = 0;

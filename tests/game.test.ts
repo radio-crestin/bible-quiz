@@ -598,6 +598,17 @@ describe("pictures and videos", () => {
     expect([game.state.phase, seen()]).toEqual(["reveal", files[id(1)]!]);
   });
 
+  test("the next picture or video is named while the last answer is read, and never sooner", () => {
+    const game = play([ask(), withFilm]), soon = (role: "player" | "screen" | "host" = "player") => game.view(role, 0, all, "Ana").soon;
+    expect(soon()).toBeUndefined();
+    game.tick(game.state.opensAt);
+    expect(soon()).toBeUndefined();
+    game.close(9000);
+    expect([soon(), soon("screen"), soon("host")]).toEqual([film, film, undefined]);
+    game.next("reveal", 0, 9000);
+    expect([game.state.phase, soon()]).toEqual(["watch", undefined]);
+  });
+
   test("a page with a video needs one, and no title", () => {
     const problems = (slides: unknown[]) => quizProblems(quizSchema.parse({ title: "Test", slides: [ask(), ...slides] })).map((p) => p.problem);
     expect(problems([{ type: "video" }])).toEqual(["video"]);

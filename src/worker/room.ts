@@ -26,7 +26,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number; watched?: number } // `since`: online, when they came to choose one. `watched`: the last slide whose video is over there
+interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number; watched?: number } // `since`: online, when they came to choose one. `watched`: when the last video that is over there began
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
@@ -280,7 +280,7 @@ export class GameRoom extends LiveObject<Env> {
         return this.closeIfDone(now) || this.tally();
       case "watched":
         if (!seat.role || game.state.phase !== "watch" || m.index !== game.state.index) return;
-        this.sit(ws, { ...seat, watched: m.index });
+        this.sit(ws, { ...seat, watched: game.state.since });
         return void this.allWatched(now);
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
@@ -421,7 +421,7 @@ export class GameRoom extends LiveObject<Env> {
     const { state, sounds } = this.game!;
     if (state.phase !== "watch") return false;
     const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (sounds || !this.screens)));
-    if (!plays.length || plays.some((s) => s.watched !== state.index) || !this.game!.watched(now)) return false;
+    if (!plays.length || plays.some((s) => s.watched !== state.since) || !this.game!.watched(now)) return false;
     this.changed(now);
     return true;
   }

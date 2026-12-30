@@ -25,6 +25,20 @@ const opened = () => {
 };
 for (const touch of ["pointerdown", "touchend", "click", "keydown"]) addEventListener(touch, () => void (opened().hasAttribute("src") || player!.load()), { capture: true, passive: true });
 
+/** Begins to load what comes next, while the answer before it is read: on a slow line it then starts at once. */
+export function useSoon(view: View | null) {
+  const next = view?.soon, address = next && (view.role === "screen" ? next.large : next.small);
+  useEffect(() => {
+    if (!address || !playsFilm(view!)) return;
+    if (next.kind === "picture") return void (new Image().src = address);
+    const video = opened();
+    if (video.isConnected || video.getAttribute("src") === address) return;
+    video.muted = true;
+    video.src = address;
+    video.load();
+  }, [address]);
+}
+
 const silent = { get value() { return sound.silent; }, watch: sound.watch };
 
 /** Whether this page plays the game's videos: each player's own, but in one room with a big screen only that one. */
@@ -55,11 +69,16 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
     if (!here) return;
     const video = opened(), at = new AbortController(), on = (name: string, then: () => void) => video.addEventListener(name, then, { signal: at.signal });
     let moved = Date.now(), last = -1, tries = 0;
-    const load = (src: string) => ((video.src = src), stopped.current || start(video));
-    on("loadedmetadata", () => {
+    const load = (src: string) => {
+      if (video.getAttribute("src") !== src || video.error) video.src = src;
+      if (!stopped.current) start(video);
+    };
+    const begin = () => {
       const late = (serverNow() - view.since) / 1000;
       if (late > LATE_S && late < video.duration - 1 && !tries) video.currentTime = late;
-    });
+    };
+    on("loadedmetadata", begin);
+    if (video.readyState > 0 && video.getAttribute("src") === (wall ? film!.large : film!.small)) begin();
     on("playing", () => setStage("plays"));
     on("ended", () => over("over"));
     on("error", () => {

@@ -5,7 +5,8 @@ import type { Facts } from "../files/make";
 import type { Stand } from "../files/desk";
 import { MOST_BYTES, type MediaKind, PIECE, type Shown, type Standing, type Wrong } from "../shared/media";
 import type { Quiz, Slide } from "../shared/quiz";
-import { type Viewer } from "./auth";
+import type { Viewer } from "./auth";
+import { secretHash } from "./hashes";
 import { type Fault, Refused, need } from "./quizzes";
 
 const GB = 1024 ** 3;
@@ -63,7 +64,7 @@ export class Media {
     const row = await this.db.prepare("SELECT sent FROM media WHERE id = ? AND owner_id = ? AND state IN ('coming', 'making')").bind(id, need(viewer).id).first<{ sent: number }>();
     if (!row) throw new Refused("missing");
     if (!bytes.byteLength || bytes.byteLength > PIECE || !Number.isInteger(at) || at < 0) throw new Refused("invalid", "a piece has 1 byte to 2 MB");
-    const answer = await this.ask(`/piece?id=${id}&size=${row.sent}&at=${at}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
+    const answer = await this.ask(`/piece?id=${id}&size=${row.sent}&at=${at}&by=${secretHash(`files of ${viewer!.id}`).slice(0, 16)}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
     const said = (await answer?.json().catch(() => null)) as { at: number; error?: string } | null;
     if (!answer || !said) throw new Refused("away");
     if (answer.ok) return said.at === row.sent && (await this.settle([id])), { at: said.at };

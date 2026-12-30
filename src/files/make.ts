@@ -22,21 +22,23 @@ const HDR = /^(arib-std-b67|smpte2084)$/;
 
 /** `megabytes`: of memory. `disk`: of one file that it writes. */
 export interface Limits { minutes: number; megabytes: number; disk: number; threads: number }
-export const LIMITS: Limits = { minutes: 25, megabytes: 1100, disk: 400, threads: 2 };
+export const LIMITS: Limits = { minutes: 12, megabytes: 1100, disk: 400, threads: 2 };
 
 const programs = { ffmpeg: Bun.which("ffmpeg"), ffprobe: Bun.which("ffprobe") };
 export const canMake = Boolean(programs.ffmpeg && programs.ffprobe);
+/** A phone's HEIC is made of tiles. An ffmpeg from before version 8 gives one of them for the whole picture. */
+const tiles = canMake && Number(/version n?(\d+)/.exec(Bun.spawnSync([programs.ffmpeg!, "-version"]).stdout.toString())?.[1] ?? 0) >= 8;
 
-let running: Bun.Subprocess | null = null;
+const running = new Set<Bun.Subprocess>();
 /** Before this program ends: nothing goes on without it. */
-export const halt = () => running?.kill("SIGKILL");
+export const halt = () => running.forEach((child) => child.kill("SIGKILL"));
 
 /** Runs one of ffmpeg's programs until it ends, or is over its time or memory. `heard`: what it says as it goes. */
 async function run(program: keyof typeof programs, args: string[], limits: Limits, heard?: (text: string) => void): Promise<string> {
   const { minutes, megabytes, disk, threads } = limits;
   const cage = [process.execPath, `${import.meta.dir}/cage.ts`, megabytes, Math.ceil(minutes * 60 * (threads + 1)), disk].map(String);
   const child = Bun.spawn([...cage, programs[program]!, ...args], { env: { BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: minutes * 60_000, killSignal: "SIGKILL" });
-  running = child;
+  running.add(child);
   try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch {} // it has ended already
   try {
     let said = "";
@@ -51,7 +53,7 @@ async function run(program: keyof typeof programs, args: string[], limits: Limit
     if (code !== 0) throw new Error(`${program}: ${child.signalCode ?? code}: ${(await errors).slice(0, 300)}`);
     return said;
   } finally {
-    running = null;
+    running.delete(child);
   }
 }
 
@@ -82,6 +84,7 @@ type Made = Omit<Facts, "bytes">;
 async function picture(file: string, folder: string, box: string, limits: Limits): Promise<Made> {
   let from = file;
   if (box !== "picture") { // a phone's HEIC, or AVIF
+    if (!tiles) throw new Unfit("kind");
     from = join(folder, "still.png");
     await run("ffmpeg", ["-nostdin", "-v", "error", "-max_pixels", String(PIXELS), ...only(box), "-i", file, "-frames:v", "1", "-map_metadata", "-1", from], limits);
   }

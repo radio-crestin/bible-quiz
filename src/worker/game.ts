@@ -157,9 +157,9 @@ export class Game {
     return this.state.slides[this.state.index] ?? null;
   }
 
-  /** The picture or video of what is on now. */
-  private get file(): Shown | undefined {
-    const slide = this.slide;
+  /** The picture or video of what is on now, or of the slide that is so many further. */
+  private file(further = 0): Shown | undefined {
+    const slide = this.state.slides[this.state.index + further];
     return slide && slide.type !== "info" && slide.media ? this.state.files?.[slide.media.id] : undefined;
   }
 
@@ -457,6 +457,7 @@ export class Game {
     };
     if (this.sounds && role !== "screen") view.sounds = true;
     if (s.phase === "watch") view.stopped = s.held;
+    if (role !== "host" && this.reads) view.soon = this.file(1);
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -540,7 +541,7 @@ export class Game {
     const slide = this.slide;
     if (!slide || phase === "podium" || phase === "lobby") return null;
     if (slide.type === "info") return { type: "info", text: slide.text, body: slide.body };
-    const media = this.file;
+    const media = this.file();
     if (slide.type === "video") return { type: "video", text: slide.text, media };
     const closed = phase === "reveal" || phase === "board";
     const host = role === "host";
@@ -575,7 +576,7 @@ export class Game {
     this.state.index = index;
     this.state.closesAt = this.state.opensAt = 0;
     if (slide.type === "info") return this.go("info", now);
-    if (this.file?.kind === "video") return this.go("watch", now);
+    if (this.file()?.kind === "video") return this.go("watch", now);
     if (slide.type === "video") return this.show(index + 1, now); // nothing to show
     this.ask(now);
   }
@@ -590,7 +591,7 @@ export class Game {
   }
 
   private get readyMs() {
-    return (this.alone ? ALONE_READY_MS : READY_MS) + (this.file?.kind === "picture" ? LOOK_MS : 0);
+    return (this.alone ? ALONE_READY_MS : READY_MS) + (this.file()?.kind === "picture" ? LOOK_MS : 0);
   }
 
   private open(now: number) {
@@ -659,7 +660,7 @@ export class Game {
     const slide = this.slide;
     if (phase === "reveal") return (this.alone ? this.aloneFor : REVEAL_MS) + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation], this.langs) : 0);
     if (phase === "board") return BOARD_MS;
-    if (phase === "watch") return (this.file?.seconds ?? 0) * 1000 + WATCH_MORE_MS;
+    if (phase === "watch") return (this.file()?.seconds ?? 0) * 1000 + WATCH_MORE_MS;
     if (phase === "info" && slide?.type === "info") return Math.min(AT_MOST_MS, READ_MS + readingMs([slide.text, slide.body], this.langs));
     if (phase === "ready" && !opensAt && slide) return Math.min(AT_MOST_MS, READ_MS + 1.4 * readingMs([slide.text], this.langs)); // the host reads it aloud, which takes longer
     return 0;

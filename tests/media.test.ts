@@ -227,6 +227,29 @@ describe("a file on its way through the site", () => {
     for (const s of [host, wall, phone]) s.leave();
   });
 
+  test("in the next game with the same people the video waits for all of them again", async () => {
+    const film = await send(ana, files.film);
+    await ready(ana, film);
+    const { body: made } = await ana.send("POST", "/api/quizzes", quiz({ type: "video", media: { id: film, kind: "video" } }, question()));
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id, friends: true, apart: true })).body;
+    const [one, two] = [await Seat.player(code, { host: token }), await Seat.player(code)], both = [one, two];
+    for (const game of [1, 2]) {
+      one.next();
+      await Promise.all(both.map((p) => p.phase("watch", 0)));
+      one.say({ t: "watched", index: 0 });
+      await Bun.sleep(300);
+      expect([game, two.view!.phase]).toEqual([game, "watch"]);
+      two.say({ t: "watched", index: 0 });
+      await Promise.all(both.map((p) => p.phase("ready", 1)));
+      if (game === 2) break;
+      one.say({ t: "end" });
+      await Promise.all(both.map((p) => p.phase("podium")));
+      one.say({ t: "again" });
+      await Promise.all(both.map((p) => p.phase("lobby")));
+    }
+    for (const p of both) p.leave();
+  });
+
   test("whoever made the quiz is asked to wait for a file that is not ready, and a bad one never stops the game", async () => {
     const broken = new Uint8Array(3000).fill(7);
     broken.set(files.picture.slice(0, 30));

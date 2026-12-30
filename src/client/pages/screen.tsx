@@ -4,7 +4,7 @@ import { USUAL_POINTS } from "../../shared/limits";
 import type { Ranked, Tune, View } from "../../shared/protocol";
 import { Logo, OptionIcon, TILES } from "../art";
 import { cues } from "../cues";
-import { Film, Look } from "../film";
+import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { PLACES_MS, isShown } from "../pace";
@@ -44,6 +44,7 @@ export function BigScreen({ code }: { code: string }) {
   const [inWindow, setInWindow] = useState(false);
   const idle = useIdle();
   useAwake();
+  useSoon(view);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {

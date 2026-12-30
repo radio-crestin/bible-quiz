@@ -5,7 +5,7 @@ import type { Text } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { call, takePlace } from "../api";
 import { Logo } from "../art";
-import { Watch } from "../film";
+import { Watch, useSoon } from "../film";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
@@ -27,6 +27,7 @@ export function Play({ code }: { code: string }) {
   const { view, link } = game;
   const [missing, setMissing] = useState(false);
   useAwake();
+  useSoon(view);
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
     // Somebody else's game alone is no game for whoever comes by its link.

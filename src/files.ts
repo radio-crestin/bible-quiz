@@ -22,14 +22,14 @@ await desk.start();
 const known = secretHash(`Bearer ${MEDIA_SECRET}`);
 const no = (status: number, error: string) => Response.json({ error }, { status });
 const id = z.string().regex(MEDIA_ID), ids = z.object({ ids: z.array(id).max(200) });
-const piece = z.object({ id, size: z.coerce.number().int().min(1).max(MOST_BYTES), at: z.coerce.number().int().min(0) });
+const piece = z.object({ id, size: z.coerce.number().int().min(1).max(MOST_BYTES), at: z.coerce.number().int().min(0), by: z.string().regex(/^[0-9a-f]{16}$/) });
 const file = z.object({ id, name: z.enum(NAMES) });
 
 const answer: Handler<null> = async (request) => {
   const { pathname, searchParams } = new URL(request.url), said = Object.fromEntries(searchParams);
   if (!matches(request.headers.get("authorization"), known)) return no(404, "missing");
   if (request.method === "PUT" && pathname === "/piece") {
-    const { id, size, at } = piece.parse(said), took = await desk.take(id, size, at, new Uint8Array(await request.arrayBuffer()));
+    const { id, size, at, by } = piece.parse(said), took = await desk.take(id, size, at, new Uint8Array(await request.arrayBuffer()), by);
     return "at" in took ? Response.json(took) : no({ kind: 415, size: 422, busy: 409, room: 507 }[took.wrong], took.wrong);
   }
   if (request.method !== "POST") return no(404, "missing");
