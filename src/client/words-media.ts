@@ -38,7 +38,7 @@ export const MEDIA = {
   filmOff: ["Videoul nu a putut fi redat aici. Jocul merge mai departe.", "The video couldn't be played here. The game goes on."],
   filmWaits: ["Se așteaptă și ceilalți jucători…", "Waiting for the other players…"],
   filmLoads: ["Se încarcă videoul…", "Loading the video…"],
-  filmSound: ["Pornește sunetul videoului", "Turn on the video's sound"],
+  filmSound: ["Pornește sunetul", "Turn on the sound"],
   filmSkip: ["Sari peste video", "Skip the video"],
   filmPlays: ["Acum se vede videoul", "The video is on now"],
   textFilm: ["pagină cu un video", "page with a video"],
