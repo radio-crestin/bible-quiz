@@ -1,4 +1,4 @@
-import type { Taken } from "../scripts/mailbox";
+import type { Counted, Taken } from "../scripts/mailbox";
 import { Database } from "../src/host/db";
 import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
@@ -10,6 +10,13 @@ export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "l
 /** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
 export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
+/** The steps taken from then on that would have gone to PostHog, once the last of them is one that `ends` it: they go out some seconds later, together. */
+export async function stepsSince(began: string, ends: (step: Counted) => boolean) {
+  for (const end = Date.now() + 15_000; ; await Bun.sleep(100)) {
+    const steps = ((await (await fetch(`${BOX}/steps`)).json()) as Counted[]).filter((s) => s.timestamp >= began);
+    if (steps.some(ends) || Date.now() > end) return steps;
+  }
+}
 /** Until so many emails came: they go out after the answer. */
 export async function came(part: string, count: number) {
   for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(50)) if ((await mailsTo(part)).length >= count) break;

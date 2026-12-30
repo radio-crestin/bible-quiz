@@ -13,6 +13,7 @@ import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
+import { tell } from "../steps";
 import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -169,6 +170,7 @@ function Countdown({ until }: { until: number }) {
 }
 
 function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
+  const shared = () => tell({ step: "quiz shared" });
   return (
     <ol class="steps">
       <li class={`card ${view.players ? "done" : ""}`}>
@@ -178,7 +180,7 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
           <QR text={joinAddress(code)} label={joinAddress(code)} />
           <div>
             <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
-            <div class="invites"><CopyLink text={joinAddress(code)} /><WhatsApp url={joinAddress(code)} /></div>
+            <div class="invites"><CopyLink text={joinAddress(code)} onSend={shared} /><WhatsApp url={joinAddress(code)} onSend={shared} /></div>
           </div>
         </div>
       </li>

@@ -3,6 +3,7 @@ import type { Namespace } from "../host/live";
 import type { SETTINGS } from "../settings";
 import type { Online } from "./online";
 import type { Media } from "./media";
+import type { PostHog } from "./posthog";
 import type { GameRoom } from "./room";
 import type { Vault } from "./vault";
 
@@ -19,6 +20,8 @@ declare global {
     MEDIA: Media;
     UPLOADS: Limit;
     UPLOADS_WIDE: Limit;
+    STEPS: PostHog;
+    TOLD: Limit;
     GAMES: Limit;
     REPORTS: Limit;
     NEW_ANSWERS: Limit;

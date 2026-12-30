@@ -15,6 +15,7 @@ import { closed } from "./worker/closed";
 import app from "./worker/index";
 import { Media } from "./worker/media";
 import { Online } from "./worker/online";
+import { PostHog } from "./worker/posthog";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
 
@@ -43,6 +44,9 @@ const env: Env = {
   // Files that one person begins to send in an hour, and all of a neighbourhood.
   UPLOADS: limiter({ limit: 60, period: 3600 }),
   UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }),
+  STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
+  // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
+  TOLD: limiter({ limit: 6000, period: 60 }),
   // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
   REQUESTS: limiter({ limit: 6000, period: 60 }),
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
@@ -86,4 +90,4 @@ const site = serve({
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void site.stop().then(() => Promise.all([db.close(), saving.close()])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void site.stop().then(() => Promise.all([db.close(), saving.close(), env.STEPS.flush()])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

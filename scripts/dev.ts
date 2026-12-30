@@ -30,6 +30,7 @@ const env = {
   ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1", PAGES_FRESH: "1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
+  POSTHOG_URL: box?.url.origin ?? "", // never the real one: the steps people take here are shown there, too
   ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
 };
 const run = (...cmd: string[]) => Bun.spawn(cmd, { env, stdio: ["ignore", "inherit", "inherit"] });
