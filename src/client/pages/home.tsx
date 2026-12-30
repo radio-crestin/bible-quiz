@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
-import { Cover } from "../art";
+import { Cover, Picture } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropPass, passes } from "../live";
+import { pictureOf } from "../pictures";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
 import { useStore } from "../store";
@@ -31,11 +32,12 @@ export function Home() {
           <Find keep>
             {(some, told) => (
               <ul class="covers" aria-labelledby="pick">
-                {some.map((q, i) => (
+                {some.map((q, i) => ({ q, i, src: pictureOf(q.id) })).map(({ q, i, src }) => (
                   <li key={q.id} style={{ "--n": i % 24 }}>
                     <button type="button" class="cover" onClick={() => setOpen(q)}>
-                      <Cover seed={q.id}><Words of={q.title} /></Cover>
+                      {src ? <Picture src={src} /> : <Cover seed={q.id}><Words of={q.title} /></Cover>}
                       <span class="cover-text">
+                        {src && <strong><Words of={q.title} /></strong>}
                         {counted(q.questions, "question")}
                         {told(q.id) && <b>{told(q.id)}</b>}
                         {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
@@ -127,6 +129,8 @@ function JoinForm() {
 
 function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
+  const src = pictureOf(quiz.id);
+  const says = <><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></>;
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (what: () => Promise<unknown>) => {
@@ -142,7 +146,7 @@ function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) 
   return (
     <Dialog onClose={onClose} label={t.howToPlay}>
       <div class="quiz-dialog">
-        <Cover seed={quiz.id}><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></Cover>
+        {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
         <div>
           {(quiz.description.ro || quiz.description.en) && <p><Words of={quiz.description} /></p>}
           {failed && <p class="error" role="alert">{failed}</p>}

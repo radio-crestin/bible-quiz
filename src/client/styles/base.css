@@ -97,6 +97,8 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 .c0 { --a: #7a28d0; --b: #9440ea; } .c1 { --a: #087286; --b: #0b8ea6; } .c2 { --a: #bb4308; --b: #d95a14; } .c3 { --a: #b01d6d; --b: #cf3588; } .c4 { --a: #1c5fc4; --b: #3479e2; } .c5 { --a: #2f7a1f; --b: #44962f; }
 .p0 { --x: 94%; --y: 2%; --q: 5.2em; } .p1 { --x: 6%; --y: 0%; --q: 6em; } .p2 { --x: 100%; --y: 96%; --q: 5.6em; } .p3 { --x: 52%; --y: -22%; --q: 6.6em; }
 .window { display: block; overflow: hidden; border-radius: 8px; } .window .face { height: 100%; font-size: .5em; }
+/* Or a picture of what the quiz is about, in the site's own blue and gold: src/client/pictures/. */
+.picture { display: block; width: 100%; height: auto; object-fit: cover; background: var(--blue7); } .window .picture { height: 100%; }
 
 /* The bar at the top, and the site's four places: in it on a computer, along the lower edge on a phone. */
 .top { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: var(--top); padding: max(10px, env(safe-area-inset-top)) var(--side) 10px; color: #fff; --round: #00000038; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
@@ -188,6 +190,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .cover:hover { transform: translateY(-4px) rotate(-.7deg); box-shadow: 0 10px 0 #c0cce6; } .cover:active { transform: translateY(5px); box-shadow: 0 1px 0 #c0cce6; }
 .cover .face { flex: 1; min-height: 140px; padding: 14px 16px; font-size: 1.4rem; line-height: 1.08; text-wrap: balance; } .face .words { position: relative; overflow-wrap: anywhere; }
 .cover-text { display: grid; align-content: start; min-height: 4.1em; padding: 9px 14px 12px; font-size: .92rem; line-height: 1.3; color: var(--soft); } .cover-text small { font-size: .85rem; font-weight: 500; }
+.cover .picture { aspect-ratio: 3 / 2; } .cover-text strong { font-size: 1.15rem; font-weight: 800; line-height: 1.12; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
 .find input:placeholder-shown { text-overflow: ellipsis; } .find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .find > .fine:empty { display: none; } .dialog-in > .find { margin-top: 14px; }
 .find-box { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 9px 0 14px; border: 2px solid var(--field); border-radius: 14px; background: #fff; color: var(--ink); transition: border-color .12s, box-shadow .12s; } .find-box > .icon { color: var(--soft); }
 .find-box input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none !important; } .find-box input::-webkit-search-cancel-button { display: none; }
@@ -206,12 +209,15 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 dialog:has(.quiz-dialog) { width: min(560px, calc(100vw - 24px)); } dialog:has(.quiz-dialog) .dialog-close { --round: #0000004d; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
 .quiz-dialog { margin: -22px calc(100% - 100cqw + 22px) -22px -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
 .quiz-dialog > div { display: grid; gap: 14px; justify-items: center; padding: 20px 22px 24px; } .quiz-dialog > div > p { justify-self: start; } .quiz-dialog .ways h3 { justify-self: start; margin-top: 4px; }
+.quiz-dialog .drawn { align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; background: var(--blue7); } .drawn .picture { flex: none; height: clamp(180px, 36dvh, 340px); } .drawn > div { display: grid; gap: 4px; padding: 14px 24px 16px; } .quiz-dialog .drawn h2 { padding-right: 0; }
 @media (max-width: 620px) {
   dialog:has(.quiz-dialog) { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; } dialog:has(.quiz-dialog) .dialog-in { height: 100%; max-height: none; border-radius: 0; } dialog:has(.quiz-dialog) .dialog-close { top: max(12px, env(safe-area-inset-top)); }
   .quiz-dialog .face { min-height: clamp(150px, 27dvh, 240px); padding: calc(56px + env(safe-area-inset-top)) 20px 18px; } .quiz-dialog > div { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .quiz-dialog .drawn { padding: 0; } .drawn .picture { height: calc(clamp(130px, 28dvh, 260px) + env(safe-area-inset-top)); } .drawn > div { padding: 12px 20px 14px; }
 }
 
-@media (max-height: 480px) and (min-width: 621px) { dialog:has(.quiz-dialog) { width: min(720px, calc(100vw - 24px)); } .quiz-dialog .face { min-height: 86px; padding: 14px 20px; } .quiz-dialog .face h2 { font-size: 1.5rem; } .quiz-dialog > div { padding-top: 12px; gap: 10px; } }
+@media (max-height: 480px) and (min-width: 621px) { dialog:has(.quiz-dialog) { width: min(720px, calc(100vw - 24px)); } .quiz-dialog .face { min-height: 86px; padding: 14px 20px; } .quiz-dialog .face h2 { font-size: 1.5rem; } .quiz-dialog > div { padding-top: 12px; gap: 10px; }
+  .quiz-dialog .drawn { flex-direction: row; padding: 0; } .drawn .picture { width: 129px; height: auto; } .drawn > div { align-self: center; padding: 8px 64px 8px 18px; } }
 
 /* The window that offers the app */
 .install { display: grid; gap: 12px; justify-items: center; text-align: center; padding-top: 10px; } .install img { width: 104px; height: 104px; } .install h2 { font-size: 1.6rem; }
@@ -249,7 +255,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 .command { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .command code { flex: 1 1 260px; } :is(.command, .leaflet) code { min-width: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 14px; font: 500 .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; } .leaflet p > code { display: block; }
 
 @media (max-width: 620px) {
-  .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; }
+  .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; } .cover-text strong { font-size: 1.05rem; }
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
 @media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } }
