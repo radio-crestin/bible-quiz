@@ -92,7 +92,7 @@ dialog:has(.correct) { width: min(760px, calc(100vw - 24px)); } .correct { displ
 @media (max-width: 560px) { .reports dl { grid-template-columns: 1fr; } }
 
 /* Whether a quiz is for everyone, and where it stands */
-.stands { display: inline-block; flex: none; padding: .1em .7em .15em; border-radius: 99px; background: var(--page); color: var(--soft); font-size: .88rem; font-weight: 700; white-space: nowrap; } .stands.public { background: #e3f5e6; color: var(--good-d); } .stands.waiting { background: #fff0bf; color: #4a2f00; } .stands.refused { background: #fbe1e7; color: #7c1230; }
+.state-tag { display: inline-block; flex: none; padding: .1em .7em .15em; border-radius: 99px; background: var(--page); color: var(--soft); font-size: .88rem; font-weight: 700; white-space: nowrap; } .state-tag.public { background: #e3f5e6; color: var(--good-d); } .state-tag.waiting { background: #fff0bf; color: #4a2f00; } .state-tag.refused { background: #fbe1e7; color: #7c1230; }
 .share { display: grid; gap: 14px; } .share h2 { font-size: 1.5rem; } .share > small { color: var(--soft); font-weight: 700; overflow-wrap: anywhere; } .share label { display: grid; gap: 6px; } .share .btn { width: 100%; }
 .means { display: grid; gap: 12px; } .means li { display: flex; gap: 12px; font-weight: 500; } .means .icon { margin-top: .05em; color: var(--blue6); font-size: 1.1rem; }
 .why-not { padding: 12px 14px; border-radius: 10px; background: #fbe1e7; color: #7c1230; font-weight: 500; overflow-wrap: anywhere; }

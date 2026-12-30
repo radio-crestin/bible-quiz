@@ -67,12 +67,12 @@ function Overview() {
       <section class="card" aria-labelledby="now">
         <h2 id="now">{a.now}</h2>
         <dl class="figures">
-          <div class="first"><dt>{a.playing} {a.inGames} {counted(playing.games, "game")}</dt><dd>{num(playing.people)}</dd></div>
+          <div class="main-one"><dt>{a.playing} {a.inGames} {counted(playing.games, "game")}</dt><dd>{num(playing.people)}</dd></div>
           <div><dt>{a.lobby}</dt><dd>{num(waiting.people)}</dd></div>
           <div><dt>{a.signedIn}</dt><dd>{num(totals.signedIn)}</dd></div>
         </dl>
         {games.length ? (
-          <ul class="rows">
+          <ul class="ad-rows">
             {games.map((g, i) => <li key={i}><span><strong>{nameOf(g.title)}</strong><small>{a[g.way]} · {a.since} {dated(g.since, { hour: "2-digit", minute: "2-digit" })}</small></span><b>{counted(g.people, "player")}</b></li>)}
           </ul>
         ) : <p class="quiet-note">{a.nobody}</p>}
@@ -142,14 +142,14 @@ function Bars({ title, spans, of }: { title: string; spans: Span[]; of: "games" 
   const [at, setAt] = useState<number | null>(null);
   const most = Math.max(1, ...spans.map((s) => s[of])), shown = at ?? spans.length - 1, one = spans[shown]!;
   return (
-    <figure class="bars">
+    <figure class="ad-bars">
       <figcaption><b>{title}</b><span><strong>{num(one[of])}</strong> {one.name}</span></figcaption>
       <div class="plot" aria-hidden="true" onPointerLeave={() => setAt(null)}>
         <i class="most" /><small class="most">{num(most)}</small>
         {spans.map((s, i) => (
           <div key={s.day} class={i === shown ? "on" : ""} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)}>
             <span><i style={{ height: `${(100 * s[of]) / most}%` }} /></span>
-            <small>{spans.length > 7 && (spans.length - 1 - i) % 2 ? "" : s.short}</small>
+            <small>{(spans.length - 1 - i) % (s.short.length > 2 ? 3 : 2) ? "" : s.short}</small>
           </div>
         ))}
       </div>
@@ -200,7 +200,7 @@ function Listed<T>({ of: { list, busy, failed, again, more }, what, none, childr
     <>
       <p class="fine" role="status">{counted(list.total, what)}</p>
       {trouble}
-      {list.some.length ? <ul class="card rows" aria-busy={busy}>{list.some.map(children)}</ul> : <p class="card quiet-note">{none}</p>}
+      {list.some.length ? <ul class="card ad-rows" aria-busy={busy}>{list.some.map(children)}</ul> : <p class="card quiet-note">{none}</p>}
       {list.some.length < list.total && <p class="more"><button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.more} ({num(list.total - list.some.length)})</button></p>}
     </>
   );
@@ -234,7 +234,7 @@ function useAsked<T extends Record<string, string>>(usual: T) {
 }
 
 const STANDS = { waiting: "isWaiting", public: "isPublic", private: "isPrivate", refused: "isRefused" } as const;
-const Standing = ({ of }: { of: AdminQuiz["standing"] }) => <span class={`stands ${of}`}>{a[STANDS[of]]}</span>;
+const Standing = ({ of }: { of: AdminQuiz["standing"] }) => <span class={`state-tag ${of}`}>{a[STANDS[of]]}</span>;
 const makerOf = ({ maker }: AdminQuiz) => (maker ? maker.name || maker.email : a.ofSite);
 
 type Show = "all" | AdminQuiz["standing"];
@@ -320,7 +320,7 @@ function Games() {
 // ---------------------------------------------------------------- one quiz, whole
 
 /** Words in each language that has them: whoever approves a quiz reads both. */
-const Both = ({ of }: { of: Text }) => <>{(["ro", "en"] as const).filter((l) => of[l].trim()).map((l) => <span key={l} class="said" lang={l}>{of[l]}</span>)}</>;
+const Both = ({ of }: { of: Text }) => <>{(["ro", "en"] as const).filter((l) => of[l].trim()).map((l) => <span key={l} class="in-lang" lang={l}>{of[l]}</span>)}</>;
 
 function Shown({ slide, n }: { slide: Slide; n: number }) {
   if (slide.type === "info") return <li class="card"><b class="nth">{n}</b><h3><Both of={slide.text} /></h3>{filled(slide.body) && <p><Both of={slide.body} /></p>}</li>;
@@ -329,7 +329,7 @@ function Shown({ slide, n }: { slide: Slide; n: number }) {
       <b class="nth">{n}</b>
       <h3><Both of={slide.text} /></h3>
       <ul>
-        {slide.options.map((o, i) => <li key={i} class={o.correct ? "right" : ""}><Icon name={o.correct ? "check" : "close"} /><span><Both of={o.text} />{o.correct && <span class="spoken">({a.right})</span>}</span></li>)}
+        {slide.options.filter((o) => filled(o.text)).map((o, i) => <li key={i} class={o.correct ? "right" : ""}><Icon name={o.correct ? "check" : "close"} /><span><Both of={o.text} />{o.correct && <span class="spoken">({a.right})</span>}</span></li>)}
       </ul>
       {filled(slide.reference) && <p class="fine"><Icon name="book" /><span><Both of={slide.reference} /></span></p>}
       {slide.explanation && <p class="explains"><Both of={slide.explanation} /></p>}
@@ -372,7 +372,7 @@ function Read({ id }: { id: string }) {
   const waits = standing === "waiting";
   return (
     <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand"><Standing of={standing} />{!maker && <a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
+      <div class="stand-row"><Standing of={standing} />{!maker && <a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>

@@ -3,7 +3,7 @@ import { lang } from "./words";
 /** The words of the site owner's pages, which come with them: [Romanian, English]. */
 const ADMIN = {
   title: ["Administrare", "Admin"],
-  overview: ["Pe scurt", "Overview"],
+  overview: ["Sumar", "Overview"],
   quizzes: ["Concursuri", "Quizzes"],
   people: ["Conturi", "Accounts"],
   games: ["Jocuri", "Games"],
@@ -79,7 +79,7 @@ const ADMIN = {
   signedInNow: ["Conectați acum", "Signed in now"],
   isHere: ["Conectat acum", "Signed in now"],
   onDevices: ["pe", "on"],
-  since2: ["ultima dată din", "last signed in"],
+  since2: ["ultima intrare", "last signed in"],
   everyone: ["Toți", "Everyone"],
   noName: ["Fără poreclă", "No nickname"],
   password: ["parolă", "password"],

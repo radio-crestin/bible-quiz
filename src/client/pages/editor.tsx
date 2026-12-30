@@ -332,7 +332,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
                 await publish(on);
               })} />
             ) : (
-              <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={share}><Icon name="globe" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
+              <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={share}><Icon name="share" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
             )}
           </About>
         ) : slide.type === "info"

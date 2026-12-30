@@ -78,11 +78,11 @@ export function Panel() {
           <ul class="quiz-list">
             {list.map((q) => (
               <li key={q.id} class="card">
-                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} · {q.shared && <Stands shared={q.shared} />}</small></span></a>
+                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} {q.shared && <Stands shared={q.shared} />}</small></span></a>
                 <div class="row">
                   <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
-                  <button type="button" class="round" title={t.shareQuiz} aria-label={`${t.shareQuiz}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="globe" /></button>
+                  <button type="button" class="round" title={t.shareQuiz} aria-label={`${t.shareQuiz}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="share" /></button>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>

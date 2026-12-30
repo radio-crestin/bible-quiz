@@ -13,7 +13,7 @@ type Shareable = Pick<QuizCard, "id" | "title"> & { shared: NonNullable<QuizCard
 
 /** Where a quiz stands, in a few words. */
 export const standing = ({ standing }: Shareable["shared"]) => ({ private: t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused })[standing];
-export const Stands = ({ shared }: { shared: Shareable["shared"] }) => <span class={`stands ${shared.standing}`}>{standing(shared)}</span>;
+export const Stands = ({ shared }: { shared: Shareable["shared"] }) => <span class={`state-tag ${shared.standing}`}>{standing(shared)}</span>;
 
 /** Whether a quiz is for everyone: what that means, and a yes or a no; later, where it stands, and the way back. */
 export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable; onClose: () => void; onChange: (now: QuizFull) => void; onProblems: () => void }) {
@@ -25,12 +25,17 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
     try {
       onChange(await quizzes.share(quiz.id, on));
       if (on) setSent(true);
-      else onClose();
+      else onClose(); // it was answered: `close` has nothing to add
     } catch (e) {
       if (e instanceof Failed && e.fault === "problems") return onProblems();
       throw e;
     }
   });
+  // Closed without a word is a "not now": it is not asked again by itself, but the button stays.
+  const close = () => {
+    if (stands === "private" && !asked && !sent) void quizzes.share(quiz.id, false).then(onChange, () => {});
+    onClose();
+  };
   const name = pick(quiz.title, lang.value) || t.untitled;
   const yes = (words: string) => <button type="button" class="btn big" disabled={busy} onClick={() => say(true)}>{words}</button>;
   const no = (words: string, then: () => unknown = () => say(false)) => <button type="button" class="btn quiet" disabled={busy} onClick={then}>{words}</button>;
@@ -53,7 +58,7 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
   else if (stands === "public") [title, inside] = [t.shareIsOn, <>{!owner && <p>{t.publicHint}</p>}{trouble}{no(t.makePrivate)}</>];
   else if (stands === "refused") [title, inside] = [t.standsRefused, <>{why && <p class="why-not"><b>{t.refusedWhy}</b> {why}</p>}<p>{t.refusedHint}</p>{trouble}{yes(t.shareAgain)}</>];
   return (
-    <Dialog label={title} onClose={onClose}>
+    <Dialog label={title} onClose={close}>
       <div class="share"><small>{name}</small><h2>{title}</h2>{inside}</div>
     </Dialog>
   );
