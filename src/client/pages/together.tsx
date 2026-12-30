@@ -11,7 +11,7 @@ import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } fr
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
-import { Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
@@ -34,56 +34,58 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Before an online lobby: a name, and the first time whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
+/** Before an online lobby: a name. The first time, a window then asks whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
   const { act, busy, failed } = useAct();
   const [typed, setTyped] = useName();
   const [tried, setTried] = useState("");
+  const [asks, setAsks] = useState<"join" | "change" | null>(null); // on their way in, or only for another answer
   useWho(); // the answer may be changed in another window meanwhile
   const onTop = useOnTop();
-  const [asks, setAsks] = useState<boolean | null>(null); // settled once: the answer itself does not turn the page while they go in
-  useEffect(() => void (asks === null && onTop !== undefined && setAsks(onTop === null)), [onTop]);
-  const name = nameOf(typed), ready = live && Boolean(name) && !busy && asks !== null;
-  const join = (yes: boolean) => act(async () => {
-    let shown = yes;
-    if (asks) await setOnTop(yes);
-    else if (yes) {
-      const now = await onTopNow(); // a yes from before is only used while it still stands
-      if (now === null) return setAsks(true);
-      shown = now;
-    }
+  const name = nameOf(typed), ready = live && Boolean(name) && !busy && onTop !== undefined;
+  useEffect(() => void (game.refused && setAsks(null)), [game.refused]); // what is wrong with the name is said behind the window
+  const join = async (shown: boolean) => {
     const key = shown ? await keyFor(view.quizId!) : undefined;
     keepName(name!);
     setTried(name!);
     game.say({ t: "join", name: name!, key });
+  };
+  const enter = () => ready && (onTop === null ? setAsks("join") : void act(async () => {
+    const now = onTop && (await onTopNow()); // a yes from before is only used while it still stands
+    return now === null ? setAsks("join") : join(now);
+  }));
+  const answer = (yes: boolean) => act(async () => {
+    await setOnTop(yes);
+    return asks === "join" ? join(yes) : setAsks(null);
   });
-  const facts = [t.topSees, t.topKeeps, t.topRemove];
+  const sent = asks === "join" && Boolean(name) && tried === name; // the lobby comes at once: no second answer meanwhile
   return (
     <main class="play-mid">
       <Late code={view.code} />
-      <form class="card entry pop" onSubmit={(e) => (e.preventDefault(), ready && !asks && void join(onTop!))}>
+      <form class="card entry pop" onSubmit={(e) => (e.preventDefault(), enter())}>
         <p class="tag"><Words of={view.title} /></p>
         <h1><label for="name">{t.yourName}</label></h1>
         <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : ""} />
-        {asks ? (
-          <>
-            <h2>{t.askTop}</h2>
-            <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
-            <div class="pair">
-              <button type="button" class="btn quiet big" disabled={!ready} onClick={() => join(true)}>{t.topYes}</button>
-              <button type="button" class="btn quiet big" disabled={!ready} onClick={() => join(false)}>{t.topNo}</button>
-            </div>
-          </>
-        ) : (
-          <>
-            <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
-            {asks === false && <p class="fine">{onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks(true)}>{t.change}</button></p>}
-          </>
-        )}
-        {failed && <p class="error" role="alert">{failed}</p>}
-        <p class="fine">{asks && t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
+        <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
+        {typeof onTop === "boolean" && asks !== "join" && <p class="fine">{onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks("change")}>{t.change}</button></p>}
+        {failed && !asks && <p class="error" role="alert">{failed}</p>}
+        <p class="fine"><a href="/privacy" target="_blank">{t.privacy}</a></p>
       </form>
+      {asks && (
+        <Dialog onClose={() => setAsks(null)} label={t.askTop}>
+          <div class="join">
+            <h1>{t.askTop}</h1>
+            <ul class="kept">{[t.topSees, t.topKeeps, t.topRemove].map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+            <div class="pair">
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(true)}>{t.topYes}</button>
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(false)}>{t.topNo}</button>
+            </div>
+            {failed && <p class="error" role="alert">{failed}</p>}
+            <p class="fine">{t.topNoHint}</p>
+          </div>
+        </Dialog>
+      )}
     </main>
   );
 }
