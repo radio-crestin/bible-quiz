@@ -24,6 +24,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 @media (max-width: 480px) { .play-top.on .language { padding: 0; } .play-top.on .language span { display: none; } } /* beside the question's number, the row and the sound only its globe has room */
 @media (max-width: 389px) { .play-top { gap: 6px; padding-inline: 10px; } }
 @media (max-width: 440px) { .play-top.on:has(.in-a-row) .pill { padding-inline: 8px; font-size: .84rem; letter-spacing: -.01em; } }
+@media (max-width: 440px) { .play-top.on:has(.controls):has(.sound) .in-a-row { display: none; } } /* whoever leads the game has one button more */
 @media (max-width: 374px) { .play-corner { gap: 6px; } }
 @media (max-width: 343px) { .play-top.on:has(.in-a-row), .play-top.on:has(.in-a-row) .play-corner { gap: 4px; } .play-top.on:has(.in-a-row) .pill { padding-inline: 5px; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: min(560px, 100%); margin: 0 auto; padding: 8px 18px 40px; text-align: center; }

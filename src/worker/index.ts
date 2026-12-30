@@ -215,12 +215,12 @@ async function opener(c: Context<App>) {
 }
 app.post("/api/games", async (c) => {
   const viewer = await opener(c);
-  const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
+  const { quizId, friends, alone, apart } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }).parse(await body(c));
   const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends"), token, hosts }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();

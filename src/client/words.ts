@@ -21,7 +21,7 @@ const WORDS = {
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
   musicTitle: ["Muzica ecranului mare", "Music on the big screen"],
-  musicLead: ["Alege ce se aude cât intră jucătorii. Un imn sau cântecul tău se aude încet și între întrebări. Telefoanele nu scot niciun sunet.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. The phones make no sound."],
+  musicLead: ["Alege ce se aude cât intră jucătorii. Un imn sau cântecul tău se aude încet și între întrebări. Când sunteți în aceeași încăpere, telefoanele tac.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
   gameMusic: ["Muzica jocului", "The game's own music"],
   gameMusicHint: ["Doar cât intră jucătorii.", "Only while people join."],

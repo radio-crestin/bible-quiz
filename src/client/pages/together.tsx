@@ -16,7 +16,7 @@ import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
 import { QuizDialog } from "./home";
-import { PickQuiz, WallButton } from "./host";
+import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
 type Me = NonNullable<View["me"]>;
@@ -124,7 +124,8 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
       {!inviting && <Invite code={view.code} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
-      {opened && <div class="opener"><WallButton view={view} say={say} /><PlayOrHost plays onChange={onHost!} /></div>}
+      {opened && <div class="card team-card"><RoomCard view={view} say={say} /></div>}
+      {opened && <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>

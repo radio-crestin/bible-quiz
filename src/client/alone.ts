@@ -1,4 +1,4 @@
-/** The sound of a game that somebody plays alone: there is no big screen, so their own page makes it. In every other game a player's page stays silent. */
+/** The sound of a game on a player's own page: alone, online, and among friends who are in different places. In one room their pages stay silent. */
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";
@@ -10,7 +10,7 @@ export function wakeAlone() {
   if (!lone.value.off) cues.prepare(true);
 }
 
-/** Of one player's page. `clock`: the server's time. */
+/** Of one player's page: `sounds` in what the server tells it. `clock`: the server's time. */
 export function aloneSound(clock: () => number) {
   let view: View | null = null, told = "", on = false;
   let leave: (() => void)[] = [];
@@ -33,9 +33,10 @@ export function aloneSound(clock: () => number) {
     cues.lobby(phase === "podium"); // the game's own tune, until the next one starts
   };
   return {
-    /** For each new view of the game; null once they are out of it. */
-    show(next: View | null) {
-      view = next?.way === "alone" ? next : null;
+    /** For each new view of the game; null once they are out of it. `held`: a big screen holds its breath before the answer, which nothing may tell sooner. */
+    show(next: View | null, held = false) {
+      if (held && view && next) return;
+      view = next?.sounds ? next : null;
       if (view && !leave.length) {
         playsAlone(true);
         document.addEventListener("visibilitychange", now);

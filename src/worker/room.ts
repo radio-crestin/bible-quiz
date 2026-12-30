@@ -72,10 +72,10 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall"): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
-    this.game = Game.create(code, quiz, Date.now(), way);
+    this.game = Game.create(code, quiz, Date.now(), way, apart);
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
@@ -283,6 +283,9 @@ export class GameRoom extends LiveObject<Env> {
         return;
       case "lead":
         if (seat.host && game.setLed(m.plays === false)) this.changed(now);
+        return;
+      case "room":
+        if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;

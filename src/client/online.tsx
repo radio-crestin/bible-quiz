@@ -53,16 +53,26 @@ export function useAct() {
 /** The first thing a quiz asks: where, and with whom. `onProblems`: its maker still has something to fill in. */
 export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public">; onProblems?: () => void }) {
   const { act, busy, failed } = useAct();
+  const [asks, setAsks] = useState(false);
   const waiting = useLobbies(quiz.public).find((l) => l.quizId === quiz.id)?.waiting ?? 0;
   const way = (icon: IconName, title: string, hint: string, start: () => Promise<unknown>, more?: ComponentChildren) => (
     <button type="button" class="btn way" disabled={busy} onClick={() => act(() => start().catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); }))}>
       <Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span>
     </button>
   );
+  if (asks) return (
+    <section class="ways" aria-label={t.roomAsk}>
+      <h3>{t.roomAsk}</h3>
+      {way("screen", t.roomSame, t.roomSameHint, () => startGame(quiz.id))}
+      {way("globe", t.roomApart, t.roomApartHint, () => startGame(quiz.id, { apart: true }))}
+      {failed && <p class="error" role="alert">{failed}</p>}
+      <button type="button" class="link" onClick={() => setAsks(false)}>{t.otherWay}</button>
+    </section>
+  );
   return (
     <section class="ways" aria-label={t.howToPlay}>
       <h3>{t.howToPlay}</h3>
-      {way("phone", t.wayFriends, t.wayFriendsHint, () => startGame(quiz.id))}
+      {way("phone", t.wayFriends, t.wayFriendsHint, async () => setAsks(true))}
       {quiz.public && way("globe", t.wayOnline, t.wayOnlineHint, () => playOnline(quiz.id), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
       {way("person", t.wayAlone, t.wayAloneHint, () => (wakeAlone(), startGame(quiz.id, { alone: true })))}
       {failed && <p class="error" role="alert">{failed}</p>}

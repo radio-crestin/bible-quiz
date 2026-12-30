@@ -548,3 +548,15 @@ describe("a big screen is an extra", () => {
     expect(game.join("late", "late", "s", here, 0)).toMatchObject({ name: "late" });
   });
 });
+
+test("each player's page makes the sound alone, online and in different places, and never in one room or to a big screen", () => {
+  const here = new Set(["a"]), sounds = (game: Game, role: "player" | "host" | "screen" = "player") => Boolean(game.view(role, 0, here, role === "player" ? "a" : undefined).sounds);
+  for (const [way, apart, heard] of [["alone", false, true], ["online", false, true], ["friends", false, false], ["friends", true, true], ["hall", false, false], ["hall", true, true]] as const) {
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, way, apart);
+    game.join("a", "Ana", "h", here, 0);
+    expect({ way, apart, heard: sounds(game), screen: sounds(game, "screen") }).toEqual({ way, apart, heard, screen: false });
+    const mayChange = way === "friends" || way === "hall";
+    expect([game.setApart(!apart), sounds(game)]).toEqual([mayChange, mayChange ? !heard : heard]);
+    expect(game.setApart(!apart)).toBe(false); // it is so already
+  }
+});

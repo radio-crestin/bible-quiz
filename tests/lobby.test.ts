@@ -523,3 +523,25 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
   await pass(room, 5000);
   expect(now(dan)).toMatchObject({ index: 1, held: false });
 });
+
+test("whoever opened the game says at any time whether all are in one room, and has its players at hand to the end; nobody else does", async () => {
+  const room = one(rooms, "places"), token = "the-one-who-opened-it";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends", true);
+  const comesIn = async (name: string, host = false) => {
+    const phone = line(room, { role: "player", id: null, host });
+    await says(room, phone, { t: "join", name });
+    return phone;
+  };
+  const [ana, dan] = [await comesIn("Ana", true), await comesIn("Dan")], now = (phone: Phone) => phone.views.at(-1)!;
+  expect([now(ana).sounds, now(dan).sounds]).toEqual([true, true]);
+  await says(room, ana, { t: "next", phase: "lobby", index: -1 });
+  expect([now(ana).phase, now(ana).names?.map((p) => p.name), now(dan).names]).toEqual(["ready", ["Ana", "Dan"], undefined]);
+  await says(room, dan, { t: "room", apart: false });
+  await says(room, ana, { t: "room", apart: "no" as never });
+  expect(now(dan).sounds).toBe(true);
+  await says(room, ana, { t: "room", apart: false }); // in the middle of the game: somebody turned on a TV
+  expect([now(ana).sounds, now(dan).sounds, now(dan).phase]).toEqual([undefined, undefined, "ready"]);
+  await says(room, dan, { t: "kick", id: ana.joined!.id });
+  await says(room, ana, { t: "kick", id: dan.joined!.id });
+  expect(now(ana)).toMatchObject({ players: 1, names: [{ name: "Ana" }] });
+});

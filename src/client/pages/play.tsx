@@ -16,6 +16,7 @@ import { Ask, Back, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOr
 import { Walls } from "../walls";
 import { streak, t } from "../words";
 import { fill } from "../words-look";
+import { HostButton } from "./host";
 import { SoundButton } from "./music";
 import { Board, End, Entry, Lobby, NextLobby } from "./together";
 
@@ -33,7 +34,6 @@ export function Play({ code }: { code: string }) {
 
   useEffect(() => void (view && feelView(code, view)), [view]);
   const [sounds] = useState(() => aloneSound(serverNow));
-  useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null), [view, link]);
   useEffect(() => () => sounds.show(null), []);
 
   // Opened from an invitation to a team: straight into it, once there is a player to let in. The address then says no more of it, so that a reload is no second try.
@@ -60,6 +60,7 @@ export function Play({ code }: { code: string }) {
   // An online game's room closes soon after its end, while people may still be looking at it.
   const over = view?.way === "online" && view.phase === "podium";
   const held = useHeld(view ?? { phase: "lobby", since: 0 });
+  useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null, held), [view, link, held]);
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined, explanation: undefined } } : view, link === "gone");
   // Alone nobody else waits, so the game waits for whoever writes a report, or is asked whether to leave, with the answer in front of them.
@@ -86,7 +87,7 @@ export function Play({ code }: { code: string }) {
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
         {slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{alone && <SoundButton alone />}<LanguageButton /></span>
+        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}

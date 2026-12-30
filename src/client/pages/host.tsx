@@ -99,6 +99,7 @@ export function Host({ code }: { code: string }) {
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
+          {view.phase !== "podium" && <div class="card play-or-host"><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} />{view.sounds && <p class="fine">{t.roomApartHint}</p>}</div>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -197,22 +198,67 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
   );
 }
 
-/** For whoever opened the game and plays too: the big screen, as an extra, and its music. */
-export function WallButton({ view, say }: { view: View; say: Live["say"] }) {
+/** Whether everyone is in one room: asked before a game with friends, and whoever opened it may change it at any time. */
+function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
+  const pick = (apart: boolean) => apart !== Boolean(view.sounds) && say({ t: "room", apart });
+  return (
+    <div class="team-choice two" role="group" aria-label={t.roomAsk}>
+      <button type="button" aria-pressed={!view.sounds} onClick={() => pick(false)}>{t.oneRoom}</button>
+      <button type="button" aria-pressed={Boolean(view.sounds)} onClick={() => pick(true)}>{t.manyPlaces}</button>
+    </div>
+  );
+}
+
+/** The same for who plays too, with what follows from it: a room may have a TV, now or later; elsewhere each one hears the game. */
+export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
   const [open, setOpen] = useState(false);
+  return (
+    <section class="room-card">
+      <h2>{t.roomAsk}</h2>
+      <RoomChoice view={view} say={say} />
+      {view.sounds && <p>{t.roomApartHint}</p>}
+      {view.sounds && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
+        : <div class="wall-window"><ScreenButton view={view} code={view.code} /><MusicButton /></div>}
+    </section>
+  );
+}
+
+/** For whoever opened the game and plays in it: all its controls, from the lobby to the end, with a big screen or without. */
+export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
+  const [open, setOpen] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const { me, phase } = view, on = phase !== "lobby" && phase !== "podium";
   useTune(say, true);
   return (
     <>
-      <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name={view.screens ? "check" : "screen"} />{view.screens ? t.screenOpen : t.wallIfYouLike}</button>
+      <button type="button" class="round controls" aria-haspopup="dialog" aria-label={t.controls} title={t.controls} onClick={() => setOpen(true)}><Icon name="gear" /></button>
       {open && (
-        <Dialog onClose={() => setOpen(false)} label={t.wall}>
-          <div class="wall-window">
-            <h2>{t.wall}</h2>
-            <ScreenButton view={view} code={view.code} />
-            <MusicButton />
+        <Dialog onClose={() => setOpen(false)} label={t.controls}>
+          <div class="host-window">
+            <h2>{t.controls}</h2>
+            {on && (
+              <div class="row">
+                {phase !== "open" && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
+                <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
+              </div>
+            )}
+            <RoomCard view={view} say={say} />
+            <section class="people">
+              <h2>{counted(view.players, "player")}</h2>
+              <ul>
+                {view.names!.map((p) => (
+                  <li key={p.id} class={p.here ? "" : "away"}>
+                    <span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                    {phase !== "lobby" && <b>{num(p.score)}</b>}
+                    {p.id === me!.id ? <small>{t.you}</small> : <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         </Dialog>
       )}
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setOpen(false), say({ t: "end" }))} onClose={() => setEnding(false)} />}
     </>
   );
 }

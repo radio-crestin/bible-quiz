@@ -3,6 +3,17 @@ export const ONLINE = {
   howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
   wayFriends: ["Cu prietenii", "With friends"],
   wayFriendsHint: ["În aceeași sală sau de oriunde", "In the same room or anywhere"],
+  otherWay: ["Altfel decât cu prietenii", "Another way to play"],
+
+  // With friends: in one room, or not
+  roomAsk: ["Sunteți toți în aceeași încăpere?", "Is everyone in the same room?"],
+  roomSame: ["Da, suntem împreună", "Yes, we're together"],
+  roomSameHint: ["Telefoanele tac. Puteți pune jocul și pe televizor.", "The phones stay silent. You can put the game on a TV, too."],
+  roomApart: ["Nu, din locuri diferite", "No, in different places"],
+  roomApartHint: ["Fiecare aude jocul pe telefonul sau calculatorul lui.", "Each player hears the game on their own phone or computer."],
+  oneRoom: ["Da, împreună", "Yes, together"],
+  manyPlaces: ["Nu, separat", "No, apart"],
+  controls: ["Comenzile gazdei", "Host controls"],
   wayOnline: ["Online", "Online"],
   wayOnlineHint: ["Cu cine e aici acum", "With whoever is here now"],
   wayAlone: ["Doar eu", "Just me"],
@@ -31,8 +42,8 @@ export const ONLINE = {
   justHost: ["Sunt doar gazdă", "I'll just host"],
   playToo: ["Joc și eu", "I'll play too"],
   wall: ["Ecran mare", "Big screen"],
-  wallIfYouLike: ["Ecran mare, dacă vrei", "Big screen (optional)"],
-  wallHint: ["Poți arăta jocul și pe un televizor sau proiector. Deschide acolo adresa:", "You can also show the game on a TV or projector. There, open this address:"],
+  wallIfYouLike: ["Adaugă un televizor", "Add a TV"],
+  wallHint: ["Ai un televizor sau un proiector? Deschide în browserul lui adresa de mai jos. Poți face asta și în timpul jocului.", "Got a TV or a projector? Open the address below in its browser. You can do that during the game, too."],
   openHere: ["Deschide aici", "Open it here"],
 
   // Waiting

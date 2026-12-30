@@ -61,6 +61,7 @@ export interface State extends Played {
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
   expected?: boolean; // and whether somebody is known to be on the way to them
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
+  apart?: boolean; // by a link: whoever opened the game said that not everyone is in one room
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -103,8 +104,8 @@ export class Game {
     readonly answers = new Map<string, Answer>(),
   ) {}
 
-  static create(code: string, quiz: Played, now: number, way: Way = "hall"): Game {
-    return new Game({ ...quiz, code, way, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0, shown: -1 });
+  static create(code: string, quiz: Played, now: number, way: Way = "hall", apart = false): Game {
+    return new Game({ ...quiz, code, way, apart, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0, shown: -1 });
   }
 
   /** How many big screens show this game, as the room says: an extra, which may come and go. */
@@ -127,6 +128,17 @@ export class Game {
   setLed(led: boolean): boolean {
     if (!this.gathering || this.alone) return false;
     this.state.way = led ? "hall" : "friends";
+    return true;
+  }
+
+  /** Whether each player's page makes the game's sound: where people are in one room their phones stay silent, as so many never sound together. */
+  get sounds(): boolean {
+    return this.alone || this.state.way === "online" || this.state.apart === true;
+  }
+  /** Whoever opened the game may say at any time that everyone is in one room, or that they are not. */
+  setApart(apart: boolean): boolean {
+    if (this.alone || this.state.way === "online" || Boolean(this.state.apart) === apart) return false;
+    this.state.apart = apart;
     return true;
   }
 
@@ -411,6 +423,10 @@ export class Game {
     });
   }
 
+  private everyone(here: ReadonlySet<string>) {
+    return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
+  }
+
   view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
@@ -420,6 +436,7 @@ export class Game {
       players: this.players.size, answered: this.answers.size, screens: this.screens,
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
+    if (this.sounds && role !== "screen") view.sounds = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -436,10 +453,10 @@ export class Game {
         const told = leads ? named : named.slice(0, NAMES);
         view.names = told.map((p) => ({ id: p.id, name: p.name, here: true, score: 0, ready: p.ready, team: p.team }));
         view.moreNames = named.length - told.length;
-      }
+      } else if (me && leads && s.way === "friends") view.names = this.everyone(here);
     } else {
       if (s.phase === "lobby" || role === "host")
-        view.names = [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
+        view.names = this.everyone(here);
     }
     const board = s.phase === "board" || (s.phase === "reveal" && this.ranks && !this.boards);
     const ranked = role === "player" ? (me && (board || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : board ? 5 : 0;
