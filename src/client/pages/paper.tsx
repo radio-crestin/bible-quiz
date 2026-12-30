@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { PAPERS, cardsOf } from "../../shared/papers";
+import { PAPERS, wordsOf } from "../../shared/papers";
 import { type Site, siteFacts } from "../api";
+import { toPlace } from "../route";
 import { Page } from "../ui";
 import { lang, t } from "../words";
 import { CopyLink } from "./host";
@@ -9,12 +10,13 @@ import { CopyLink } from "./host";
 export function PaperPage({ path }: { path: keyof typeof PAPERS }) {
   const [site, setSite] = useState<Site | null>(null);
   useEffect(() => void siteFacts().then(setSite, () => {}), []);
+  useEffect(() => toPlace(location.hash), []); // a link to one of its places
   const paper = PAPERS[path];
   const at = lang.value === "ro" ? 0 : 1;
   return (
     <Page look="leaflet" title={paper.title[at]} lead={paper.lead[at]}>
       {path === "/assistants" && <McpAddress />}
-      <div class="cards" dangerouslySetInnerHTML={{ __html: cardsOf(paper, lang.value, { site: location.origin, controller: site?.controller ?? "", contact: site?.contact ?? "" }) }} />
+      <div dangerouslySetInnerHTML={{ __html: wordsOf(paper, lang.value, { site: location.origin, controller: site?.controller ?? "", contact: site?.contact ?? "" }) }} />
     </Page>
   );
 }

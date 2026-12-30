@@ -51,7 +51,7 @@ const WORDS = {
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
   search: ["Caută", "Search"],
-  searchHint: ["Moise, Crăciun, Ioan 3…", "Moses, Christmas, John 3…"],
+  searchHint: ["Nașterea Domnului Isus, Ioan 3…", "Moses, Christmas, John 3…"],
   clear: ["Șterge ce ai scris", "Clear"],
   themes: ["Despre ce", "About"],
   allThemes: ["Toate", "All"],
