@@ -67,7 +67,7 @@ test("only the big screen, the window for its music and the page of somebody who
   expect(that(/from "\.\.?\/sound"/)).toEqual(["alone.ts", "cues.ts", "music.ts", "pages/music.tsx", "pages/screen.tsx"]);
   expect(that(/new Audio|AudioContext\(|<audio|\.play\(\)/)).toEqual(["music.ts", "sound.ts"]);
   expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["alone.ts", "pages/host.tsx", "pages/music.tsx", "pages/play.tsx", "pages/screen.tsx"]);
-  expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "online.tsx", "pages/home.tsx"]); // each press that leads into a game alone: its first question is then heard
+  expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "pages/home.tsx", "start.tsx"]); // each press that leads into a game alone: its first question is then heard
   expect(that(/vibrate/)).toEqual(["feel.ts"]);
   expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
 });
