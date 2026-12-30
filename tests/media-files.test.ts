@@ -110,8 +110,8 @@ describe("a video", () => {
 
   test("that takes too much memory or time is given up", async () => {
     const file = phoneFilm("heavy.mov", 4);
-    expect(make(file, out(), undefined, { minutes: 25, megabytes: 60, disk: 400, threads: 1 })).rejects.toThrow(Unfit);
-    expect(make(file, out(), undefined, { minutes: 0.002, megabytes: 900, disk: 400, threads: 1 })).rejects.toThrow(Unfit);
+    await expect(make(file, out(), undefined, { minutes: 25, megabytes: 60, disk: 400, threads: 1 })).rejects.toThrow(Unfit);
+    await expect(make(file, out(), undefined, { minutes: 0.02, megabytes: 900, disk: 400, threads: 1 })).rejects.toMatchObject({ why: "long" });
   }, 60_000);
 });
 
@@ -123,7 +123,7 @@ describe("what is not a picture or a video", () => {
       expect(kindOf(Buffer.from(words))).toBeNull();
       const file = join(at, "holiday.mp4");
       await Bun.write(file, words);
-      expect(make(file, out())).rejects.toThrow(Unfit);
+      await expect(make(file, out())).rejects.toThrow(Unfit);
     }
   });
 
@@ -138,7 +138,7 @@ describe("what is not a picture or a video", () => {
     for (const [name, bytes] of Object.entries(files)) {
       await Bun.write(join(at, name), bytes);
       expect(kindOf(bytes)).not.toBeNull();
-      expect(make(join(at, name), out())).rejects.toThrow(Unfit);
+      await expect(make(join(at, name), out())).rejects.toThrow(Unfit);
     }
   });
 });

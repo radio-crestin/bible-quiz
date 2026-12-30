@@ -45,9 +45,9 @@ describe("whose the files are", () => {
   afterAll(() => keeper.stop(true));
 
   test("no more than 100 MB, no more than a person's room, and no more than there is for all", async () => {
-    expect(media.begin(dan, MOST_BYTES + 1)).rejects.toMatchObject({ fault: "big" });
-    expect(media.begin(null, 10)).rejects.toMatchObject({ fault: "signin" });
-    for (const size of [0, -1, 1.5, NaN]) expect(media.begin(dan, size)).rejects.toMatchObject({ fault: "invalid" });
+    await expect(media.begin(dan, MOST_BYTES + 1)).rejects.toMatchObject({ fault: "big" });
+    await expect(media.begin(null, 10)).rejects.toMatchObject({ fault: "signin" });
+    for (const size of [0, -1, 1.5, NaN]) await expect(media.begin(dan, size)).rejects.toMatchObject({ fault: "invalid" });
     // As many at once as anybody likes: the room is taken in the same statement that looks at it.
     const all = await Promise.allSettled(Array.from({ length: 12 }, () => media.begin(dan, 1000)));
     expect(all.filter((a) => a.status === "fulfilled")).toHaveLength(3); // each may grow to 1,500 of the 5,000
@@ -57,7 +57,7 @@ describe("whose the files are", () => {
     expect(await count()).toBe(0);
     const few = new Media(db, `http://127.0.0.1:${keeper.port}`, "known", { person: 5000, all: 2000 });
     await few.begin(dan, 1000);
-    expect(few.begin(eva, 1000)).rejects.toMatchObject({ fault: "room" });
+    await expect(few.begin(eva, 1000)).rejects.toMatchObject({ fault: "room" });
     await db.prepare("DELETE FROM media").bind().run();
     expect(MOST_BYTES * 5).toBeLessThan(PER_PERSON);
     expect(PER_PERSON).toBeLessThan(FOR_ALL / 10);
@@ -65,10 +65,10 @@ describe("whose the files are", () => {
 
   test("what somebody took out makes room for the next one, but not within the hour, as it may still come back", async () => {
     const old = await sent(dan, 3000), later = async (ms: number) => void (await db.prepare("UPDATE media SET made_at = made_at - ?").bind(ms).run());
-    expect(media.begin(dan, 2000)).rejects.toMatchObject({ fault: "room" });
+    await expect(media.begin(dan, 2000)).rejects.toMatchObject({ fault: "room" });
     await later(2 * HOUR);
     const kept = await by(dan).create(quiz(question(old)));
-    expect(media.begin(dan, 2000)).rejects.toMatchObject({ fault: "room" }); // a quiz has it
+    await expect(media.begin(dan, 2000)).rejects.toMatchObject({ fault: "room" }); // a quiz has it
     await by(dan).remove(kept.id);
     expect(await media.begin(dan, 2000)).toBeString();
     expect(dropped).toContain(old.id);
@@ -115,9 +115,9 @@ describe("whose the files are", () => {
     expect((await media.stand(dan, [id]))[id]).toMatchObject({ state: "making", waits: true });
     expect(await media.toPlay([{ ...(question({ id, kind: "video" }) as any) }])).toEqual({ files: {}, waits: true });
     await media.sweep(now);
-    expect(media.sweep(now + DAY)).rejects.toThrow();
+    await expect(media.sweep(now + DAY)).rejects.toThrow();
     expect(await count()).toBe(2);
-    expect(media.link(lone.id, "large.webp")).rejects.toMatchObject({ fault: "away" });
+    await expect(media.link(lone.id, "large.webp")).rejects.toMatchObject({ fault: "away" });
     away = false;
     const link = await media.link(lone.id, "large.webp");
     expect(link).toContain(`https://bucket/${lone.id}/large.webp`);

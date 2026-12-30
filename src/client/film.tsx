@@ -69,12 +69,12 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
     if (!here) return;
     const video = opened(), at = new AbortController(), on = (name: string, then: () => void) => video.addEventListener(name, then, { signal: at.signal });
     let moved = Date.now(), last = -1, tries = 0;
+    const late = (serverNow() - view.since) / 1000; // as this page came to it: how long it then loads is no part of that
     const load = (src: string) => {
       if (video.getAttribute("src") !== src || video.error) video.src = src;
       if (!stopped.current) start(video);
     };
     const begin = () => {
-      const late = (serverNow() - view.since) / 1000;
       if (late > LATE_S && late < video.duration - 1 && !tries) video.currentTime = late;
     };
     on("loadedmetadata", begin);

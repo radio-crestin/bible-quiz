@@ -20,7 +20,7 @@ export const MEDIA = {
   noRoomFile: ["Nu mai ai loc pentru fișiere noi. Scoate din concursurile tale pozele și videourile de care nu mai ai nevoie sau scrie-ne la {email}.", "You have no room left for new files. Remove the pictures and videos you no longer need from your quizzes, or write to us at {email}."],
   wrongFile: ["Nu am putut citi fișierul. Alege o poză (JPG, PNG, WebP, GIF) sau un video (MP4, MOV, WebM).", "We couldn't read this file. Choose a picture (JPG, PNG, WebP, GIF) or a video (MP4, MOV, WebM)."],
   onlyFilm: ["Pe pagina aceasta merge doar un video: MP4, MOV sau WebM.", "Only a video goes on this page: MP4, MOV or WebM."],
-  longFilm: ["Videoul durează mai mult de o oră. Alege unul mai scurt.", "The video is longer than an hour. Choose a shorter one."],
+  longFilm: ["Videoul este prea lung ca să îl putem pregăti. Alege unul de cel mult 30 de minute.", "The video is too long for us to get ready. Choose one of 30 minutes at most."],
   lostFile: ["Fișierul s-a pierdut pe drum. Alege-l încă o dată.", "The file was lost on its way. Choose it once more."],
   busyFiles: ["Se pregătesc deja mai multe fișiere de-ale tale. Mai așteaptă puțin.", "Several files of yours are already being made ready. Wait a little."],
   awayFiles: ["Fișierele nu pot fi primite acum. Încearcă din nou peste câteva minute.", "Files can't be taken right now. Try again in a few minutes."],

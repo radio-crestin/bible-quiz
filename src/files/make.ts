@@ -22,7 +22,7 @@ const HDR = /^(arib-std-b67|smpte2084)$/;
 
 /** `megabytes`: of memory. `disk`: of one file that it writes. */
 export interface Limits { minutes: number; megabytes: number; disk: number; threads: number }
-export const LIMITS: Limits = { minutes: 12, megabytes: 1100, disk: 400, threads: 2 };
+export const LIMITS: Limits = { minutes: 15, megabytes: 1100, disk: 400, threads: 2 };
 
 const programs = { ffmpeg: Bun.which("ffmpeg"), ffprobe: Bun.which("ffprobe") };
 export const canMake = Boolean(programs.ffmpeg && programs.ffprobe);
@@ -37,6 +37,7 @@ export const halt = () => running.forEach((child) => child.kill("SIGKILL"));
 async function run(program: keyof typeof programs, args: string[], limits: Limits, heard?: (text: string) => void): Promise<string> {
   const { minutes, megabytes, disk, threads } = limits;
   const cage = [process.execPath, `${import.meta.dir}/cage.ts`, megabytes, Math.ceil(minutes * 60 * (threads + 1)), disk].map(String);
+  const until = performance.now() + minutes * 60_000;
   const child = Bun.spawn([...cage, programs[program]!, ...args], { env: { BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: minutes * 60_000, killSignal: "SIGKILL" });
   running.add(child);
   try { setPriority(child.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch {} // it has ended already
@@ -50,6 +51,7 @@ async function run(program: keyof typeof programs, args: string[], limits: Limit
       else if ((said += text).length > 1_000_000) child.kill("SIGKILL");
     }
     const code = await child.exited;
+    if (child.signalCode && performance.now() > until - 500) throw new Unfit("long");
     if (code !== 0) throw new Error(`${program}: ${child.signalCode ?? code}: ${(await errors).slice(0, 300)}`);
     return said;
   } finally {

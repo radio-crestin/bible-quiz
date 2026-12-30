@@ -12,7 +12,7 @@ export const WRITE_TO = "contact@versete-biblice.ro";
 /** A file is sent in pieces: Cloudflare takes 100 MB at once, and what stands before the site waits a minute at most for each request. A slow phone sends small ones. */
 export const PIECE = 2 * 1024 * 1024, FIRST_PIECE = 128 * 1024;
 /** The longest video, in seconds. */
-export const LONGEST_VIDEO = 3600;
+export const LONGEST_VIDEO = 1800;
 
 /** Why a file is not taken: it is no picture or video that can be read here, it is too long, or it was lost on its way. */
 export type Wrong = "kind" | "long" | "lost";
