@@ -4,6 +4,7 @@ import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { call, takePlace } from "../api";
+import { Reading, reading } from "../bible";
 import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
@@ -11,6 +12,7 @@ import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
 import { address, back, useHold } from "../route";
+import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
@@ -63,12 +65,15 @@ export function Play({ code }: { code: string }) {
   useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null, held), [view, link, held]);
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined, explanation: undefined } } : view, link === "gone");
-  // Alone nobody else waits, so the game waits for whoever writes a report, or is asked whether to leave, with the answer in front of them.
-  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving), holds = useRef(false);
+  // Alone nobody else waits, so the game waits for whoever writes a report, reads a verse in its chapter, or is asked whether to leave, with the answer in front of them.
+  const reads = useStore(reading) !== null;
+  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving || reads), holds = useRef(false), wasReading = useRef(false);
   useEffect(() => {
     if (busy ? view.held : !holds.current) return; // paused already, and not by a window
     holds.current = busy;
-    game.say({ t: "auto", on: !busy, anew: Boolean(view?.slide?.explanation) }); // the window was no time to read the explanation
+    // The window was no time to read the explanation; and whoever closes a verse finds the answer as they left it, and not the next question.
+    game.say({ t: "auto", on: !busy, anew: wasReading.current || Boolean(view?.slide?.explanation) });
+    wasReading.current = reads;
   }, [busy]);
   const never = missing && !view && !reports.some;
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle} corner={reports.some && reports.buttonAfter}><p>{never ? t.noGame : t.goneBody}</p><a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
@@ -110,6 +115,7 @@ export function Play({ code }: { code: string }) {
         )}
       {me && slide && !asked && <Mine view={view} me={me} action={me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
+      <Reading view={view} />
     </div>
   );
 }

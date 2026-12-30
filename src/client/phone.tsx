@@ -5,6 +5,7 @@ import { USUAL_POINTS } from "../shared/limits";
 import type { View } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
+import { Verse, Why } from "./bible";
 import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
@@ -172,12 +173,11 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
   const time = goes ? Math.max(0, seconds - 1) / (all / 1000) : told ? 1 - next / Math.max(1, view.movesAt! - view.since) : phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since);
-  const verse = slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />;
-  const note = told ? verse
+  const note = told ? <Verse slide={slide} />
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
   const why = told && !seen && slide.explanation && (
-    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<p><Words of={slide.explanation} /></p></div>
+    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<Why slide={slide} /></div>
   );
   const scene = useRef<HTMLElement>(null);
   useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);

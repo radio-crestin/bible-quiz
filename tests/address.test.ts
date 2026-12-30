@@ -40,8 +40,8 @@ test("each page says what it is in the language of its address, and where the ot
     expect([ro.status, ro.others, en.status, en.others]).toEqual([200, both, 200, both]);
     expect(ro.says).toEqual(["ro", "Concurs Biblic", "Concurs Biblic", "ro_RO", "/site.webmanifest"]);
     expect(en.says).toEqual(["en", "Bible Quiz", "Bible Quiz", "en_GB", "/site.en.webmanifest"]);
-    for (const said of en.about) expect(said).toStartWith("A live Bible quiz");
-    for (const said of ro.about) expect(said).toStartWith("Concurs biblic");
+    for (const said of en.about) expect(said).toStartWith("Answer Bible questions");
+    for (const said of ro.about) expect(said).toStartWith("Răspunde la întrebări");
   }
   expect((await read("/en")).others).toEqual({ ro: `${SITE}/`, en: `${SITE}/en/`, "x-default": `${SITE}/` });
   expect((await read("/en/nothing.png")).status).toBe(404);
@@ -49,9 +49,9 @@ test("each page says what it is in the language of its address, and where the ot
 
 test("a page that is only text is in the language of its address, with links that stay in it", async () => {
   const en = await read("/en/privacy", { "accept-language": "ro" });
-  expect(en.says.slice(0, 3)).toEqual(["en", "What we keep about you · Bible Quiz", "What we keep about you · Bible Quiz"]);
+  expect(en.says.slice(0, 3)).toEqual(["en", "Privacy policy · Bible Quiz", "Privacy policy · Bible Quiz"]);
   const ro = await read("/privacy", { "accept-language": "en-US", "user-agent": "Googlebot/2.1" });
-  expect(ro.says.slice(0, 3)).toEqual(["ro", "Ce date păstrăm · Concurs Biblic", "Ce date păstrăm · Concurs Biblic"]);
+  expect(ro.says.slice(0, 3)).toEqual(["ro", "Politica de confidențialitate · Concurs Biblic", "Politica de confidențialitate · Concurs Biblic"]);
   const own = (text: string) => [...text.slice(text.indexOf("<main")).matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]!);
   expect(own(en.text).length).toBeGreaterThan(2);
   expect(own(en.text)).toEqual(own(ro.text).map((page) => `/en${page}`));

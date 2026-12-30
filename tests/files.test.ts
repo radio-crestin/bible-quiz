@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
 import { type Format, Unread, fileOf, readFile, toCsv, toXlsx, zip } from "../src/client/sheets";
-import { quizProblems } from "../src/shared/check";
+import { isEmpty, quizProblems } from "../src/shared/check";
 import { LIMITS } from "../src/shared/limits";
 import { type Quiz, quizSchema } from "../src/shared/quiz";
 import { sample } from "../src/shared/sample";
@@ -179,4 +179,19 @@ test("a file that cannot be taken says why, at once, whatever is in it", async (
   expect(await refused(zip({ "xl/workbook.xml": "", "xl/sharedStrings.xml": `<sst><si><t>${long}</t></si></sst>`, [SHEET]: Array.from({ length: 2000 }, (_, i) => row(i + 1)).join("") }))).toBe("unpacks");
   expect(await refused(zip({ "content.xml": `<table:table><table:table-row table:number-rows-repeated="2000"><table:table-cell table:number-columns-repeated="200"><text:p>${long}</text:p></table:table-cell></table:table-row></table:table>` }))).toBe("unpacks");
   expect(performance.now() - start).toBeLessThan(10_000);
+});
+
+test("only a quiz in which nothing is written yet takes a file without a warning", () => {
+  const none = { ro: "", en: "" }, some = { ro: "", en: "x" };
+  const question = { type: "question" as const, id: "a", text: none, showText: true, points: 1000, reference: none, options: [0, 1, 2, 3].map(() => ({ text: none, correct: false })) };
+  const fresh = quizSchema.parse({ format: "bible-quiz/1", title: none, slides: [question] });
+  expect(isEmpty(fresh)).toBe(true);
+  expect(isEmpty({ ...fresh, slides: [] })).toBe(true);
+  const [first] = fresh.slides as Extract<Quiz["slides"][number], { type: "question" }>[];
+  const written: Quiz[] = [
+    { ...fresh, title: some }, { ...fresh, description: some }, { ...fresh, source: { name: "x", url: "" } },
+    ...[{ text: some }, { reference: some }, { explanation: some }, { options: [{ text: some, correct: false }] }, { options: [{ text: none, correct: true }] }].map((part) => ({ ...fresh, slides: [first!, { ...first!, ...part }] })),
+    { ...fresh, slides: [first!, { type: "info", text: none, body: some }] },
+  ];
+  for (const quiz of written) expect({ quiz, empty: isEmpty(quiz) }).toEqual({ quiz, empty: false });
 });

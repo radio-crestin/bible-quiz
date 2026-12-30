@@ -22,7 +22,7 @@ The site puts it in whole, with where it comes from and its licence. Many are fr
 
 Changing one: `list_quizzes`, then `get_quiz`, change it, `update_quiz` with the same `version`. Only new slides at the end: `add_slides`. Never `delete_quiz` unless they asked for exactly that.
 
-No connection to the site: write the same JSON to a `.json` file. The person brings it in with **Import** in the panel. Import also takes Excel (`.xlsx`) and CSV tables with one question on each row; the window there has a sample of each to start from.
+No connection to the site: write the same JSON to a `.json` file. The person brings it in with **Import**, on the page of a new quiz in the panel. Import also takes Excel (`.xlsx`) and CSV tables with one question on each row; the window there has a sample of each to start from.
 
 ## The JSON
 ```json

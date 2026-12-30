@@ -4,6 +4,7 @@ import type { View } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
 import { Window } from "../art";
+import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
 import { type Live, dropPass, passOf, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
@@ -11,6 +12,7 @@ import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { address, back, go, useHold } from "../route";
+import { tell } from "../steps";
 import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -122,6 +124,7 @@ export function Host({ code }: { code: string }) {
       </main>
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
+      <Reading view={view} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
   );
@@ -166,6 +169,7 @@ function Countdown({ until }: { until: number }) {
 }
 
 function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
+  const shared = () => tell({ step: "quiz shared" });
   return (
     <ol class="steps">
       <li class={`card ${view.players ? "done" : ""}`}>
@@ -175,7 +179,7 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
           <QR text={joinAddress(code)} label={joinAddress(code)} />
           <div>
             <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
-            <div class="invites"><CopyLink text={joinAddress(code)} /><WhatsApp url={joinAddress(code)} /></div>
+            <div class="invites"><CopyLink text={joinAddress(code)} onSend={shared} /><WhatsApp url={joinAddress(code)} onSend={shared} /></div>
           </div>
         </div>
       </li>
@@ -317,8 +321,8 @@ function Now({ view }: { view: View }) {
           ))}
         </div>
       )}
-      {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Words of={slide.reference} /></p>}
-      {slide.explanation && <p class="why-card"><b>{t.explanation}</b><Words of={slide.explanation} /></p>}
+      {slide.reference && (slide.reference.ro || slide.reference.en) && <p class="fine"><Verse slide={slide} /></p>}
+      {slide.explanation && <div class="why-card"><b>{t.explanation}</b><Why slide={slide} /></div>}
       {phase === "ready" && view.opensAt > 0 && <p class="fine">{t.opensAlone}</p>}
     </div>
   );

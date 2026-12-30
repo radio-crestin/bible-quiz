@@ -3,7 +3,7 @@ import { collection, compose } from "../scripts/ready/compose";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
-import { BOOKS, passage } from "../src/worker/bible";
+import { BOOKS, passage } from "../src/shared/bible";
 import { Refused } from "../src/worker/quizzes";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
