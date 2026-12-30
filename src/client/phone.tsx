@@ -156,7 +156,7 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
  * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
- * With others a graph of what everybody chose stands there too, under the verdict: its place is kept from the start as well.
+ * With others a graph of what everybody chose comes there too, under the verdict. Only then do the answers, which nobody presses any more, make room for it: while they are read they are as large as they can be.
  * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name. `others`: once the answer is told, the graph says how many chose each option, and both it and the options open who they are.
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
@@ -180,7 +180,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   };
   const pick = (n: number) => (!slide.many ? give([n]) : !mine && setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]));
   const letters = (text?: Text | null) => (text ? inLang(text, lang.value).length : 0);
-  const ask = slide.explains ? (others ? 0.57 : 0.52) : Math.max(others ? 0.47 : 0, Math.min(0.52, 0.3 + letters(slide.text) / 900)); // how much of the height is the question's: known before its answers come
+  const ask = slide.explains ? 0.52 : Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
   const right = (n: number) => Boolean(slide.correct?.includes(n));
 
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);

@@ -221,6 +221,8 @@ describe("in a game", () => {
     const tile = page.locator("button.tile:not([disabled])").first();
     await tile.waitFor();
     expect(await page.locator(".graph, .bar").count()).toBe(0); // four have answered, and this phone hears nothing of what
+    const shared = Number(await page.locator("main.turn").evaluate((turn) => (turn as HTMLElement).style.getPropertyValue("--part-top")));
+    expect(shared).toBeCloseTo(0.3 + "Who built the ark?".length / 900, 5); // the graph to come takes nothing from the answers while they are read: long ones got small on a low phone
     await tile.click();
     await page.locator(".graph").waitFor();
     expect(await page.locator(".graph .bar b").allInnerTexts()).toEqual(["1", "3", "0", "1"]);

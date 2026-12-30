@@ -16,7 +16,7 @@ export function Graph({ counts, correct, mine = [] }: { counts: number[]; correc
       <Icon name="people" />
       <div class="graph-in">
         {marks.map((n) => <span key={`at ${n}`} class={`graph-line ${n && n < top ? "between" : ""}`} style={{ "--at": n / top }}><small>{num(n)}</small></span>)}
-        {counts.map((n, i) => <div key={i} class={`bar ${TILES[i]!.name} ${correct.includes(i) ? "is-right" : ""}`} style={{ "--part": n / top }}><i /><b>{num(n)}</b></div>)}
+        {counts.map((n, i) => <div key={i} class={`bar ${TILES[i]!.name} ${correct.includes(i) ? "is-right" : ""}`} style={{ "--part": n / top }}><i /><b><OptionIcon n={i} />{num(n)}</b></div>)}
       </div>
       <div class="graph-feet">
         {counts.map((_, i) => (
