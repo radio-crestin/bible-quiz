@@ -18,13 +18,13 @@ Everyone plays on their own phone, in one room or anywhere, with a big screen if
 1. **Open [concurs.versete-biblice.ro](https://concurs.versete-biblice.ro)** and pick a quiz. You need no account and nothing to install.
 2. **Choose how:** alone, with friends, or online with whoever is there.
 3. **Call your friends in:** send them the link, let them scan the QR code, or tell them the 6 digits.
-4. **Answer on your phone.** The faster you are right, the more points you get. Each answer comes with its Bible verse.
+4. **Answer on your phone.** The faster you are right, the more points you get. The right answer comes with its Bible verse.
 
 For a room with a projector or a TV, open the big screen from the game's page. To make a quiz of your own, open **Create**: write it there, bring it from Excel, or [ask ChatGPT or Claude](https://concurs.versete-biblice.ro/assistants) for it.
 
 ## For developers
 
-| | |
+| Part | Made with |
 |---|---|
 | Language | [TypeScript](https://www.typescriptlang.org), for the pages and the server |
 | Pages | [Preact](https://preactjs.com), built with [Vite](https://vite.dev) |
