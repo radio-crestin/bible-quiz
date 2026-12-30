@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { startPostgres } from "../src/host/testing";
-import { mailbox } from "./mailbox";
+import { mailbox } from "./local/mailbox";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once");

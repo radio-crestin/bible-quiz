@@ -1,4 +1,4 @@
-// The site's database from when it ran on Cloudflare, for scripts/move.ts. Nothing is put online from here.
+// The site's database from when it ran on Cloudflare, for scripts/cloudflare/move.ts. Nothing is put online from here.
 {
   "name": "bible-quiz",
   "compatibility_date": "2026-12-01",

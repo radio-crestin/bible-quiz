@@ -3,7 +3,7 @@ Makes content/bible/en.txt, the English text that opens from a verse in a game: 
 A chapter to a line: its book and number, then each verse after a tab. A verse that this translation leaves out, as John 5:4, is empty there.
 
   curl -O https://ebible.org/Scriptures/engbsb_usfx.zip && unzip engbsb_usfx.zip engbsb_usfx.xml
-  python3 scripts/bible.py engbsb_usfx.xml > content/bible/en.txt
+  python3 scripts/make/bible.py engbsb_usfx.xml > content/bible/en.txt
 """
 import re, sys
 import xml.etree.ElementTree as ET

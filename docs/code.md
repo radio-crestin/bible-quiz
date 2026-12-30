@@ -8,9 +8,10 @@
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. A change goes online with the next version (`src/worker/shelf.ts`), and starts the leaderboards of the changed ones again |
-| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
+| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/make/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
-| `scripts/ready` | Makes the themed quizzes from those questions. They go online with the next version |
+| `scripts/quizzes` | Makes the themed quizzes from those questions. They go online with the next version |
+| `scripts` | The local site, and the tools: [what each one does](../scripts/README.md) |
 | `migrations` | The database |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |

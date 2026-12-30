@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Report, Reportable } from "../src/shared/protocol";
 import type { Question, Quiz } from "../src/shared/quiz";
-import { first as ready } from "../scripts/ready/load";
+import { first as ready } from "../scripts/quizzes/load";
 import { Quizzes } from "../src/worker/quizzes";
 import { Reports, keepReport } from "../src/worker/reports";
 import { putReady } from "../src/worker/shelf";

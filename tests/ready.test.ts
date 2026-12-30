@@ -1,11 +1,11 @@
 import { Glob } from "bun";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
-import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
-import { everyReady } from "../scripts/ready/load";
+import { type Made, type Ready, asked, collection, compose } from "../scripts/quizzes/compose";
+import { everyReady } from "../scripts/quizzes/load";
 import { putReady } from "../src/worker/shelf";
 import { table } from "./database";
-import { lookAlikes } from "../scripts/ready/same";
+import { lookAlikes } from "../scripts/quizzes/same";
 
 setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 

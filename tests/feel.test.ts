@@ -81,5 +81,5 @@ test("each hymn is there, short enough to come at once, with where it comes from
     expect(record).toContain(`| \`${hymn}.mp3\` |`);
     expect(Bun.file(`src/client/hymns/${hymn}.mp3`).size).toBeWithin(200_000, 1_500_000);
   }
-  expect(existsSync("scripts/hymns.py")).toBe(true);
+  expect(existsSync("scripts/make/hymns.py")).toBe(true);
 });

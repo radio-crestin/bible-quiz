@@ -1,0 +1,16 @@
+# The scripts
+
+The two that you run every day are here, as `bun run dev` and `bun run test:full`. The others have a folder each, by what they are for.
+
+| | |
+|---|---|
+| `dev.ts` | The whole site on this machine, with a PostgreSQL of its own |
+| `test-full.ts` | The types and every test, on a site that it starts and stops itself |
+| `local/` | What `dev.ts` puts in place of the services that the live site uses: `mailbox.ts` shows the emails it would send |
+| `quizzes/` | Makes the ready quizzes from the questions in `content`. The site runs these too, before each new version (`src/prepare.ts`) |
+| `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`) and the sounds of the game (`sounds.py`) |
+| `load/` | Many people at once: `hall.ts` plays a hall of 500 phones and 20 smaller games |
+| `database/` | `auth-schema.ts` prints the tables that sign-in needs, for a new migration |
+| `cloudflare/` | `move.ts` moves the data between Cloudflare, where the site was, and PostgreSQL |
+
+Each one says at its top how to run it, always from the top folder of the repository.

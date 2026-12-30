@@ -1,5 +1,5 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { first } from "../scripts/ready/load";
+import { first } from "../scripts/quizzes/load";
 import { quizSchema } from "../src/shared/quiz";
 import { Refused } from "../src/worker/quizzes";
 import { putReady } from "../src/worker/shelf";

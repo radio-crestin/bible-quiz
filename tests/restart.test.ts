@@ -1,6 +1,6 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { freshDatabase } from "../src/host/testing";
-import { first } from "../scripts/ready/load";
+import { first } from "../scripts/quizzes/load";
 import { putReady } from "../src/worker/shelf";
 import { Person, Seat } from "./support";
 
