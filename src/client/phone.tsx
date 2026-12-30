@@ -254,7 +254,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
             <Tile key={n} n={n} text={o} state={state(n)} idle={votes ? false : !goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => (votes ? look() : pick(n))}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
               {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop"><Icon name="close" /><span class="spoken">{t.notRight}</span></span>}
-              {votes && <><i class="share" style={{ "--part": votes[n]! / most }} /><span class="votes"><Icon name="people" /><span aria-hidden="true">{num(votes[n]!)}</span><span class="spoken">{counted(votes[n]!, "chose")}</span></span></>}
+              {votes && <><i class="part-bar" style={{ "--part": votes[n]! / most }} /><span class="votes"><Icon name="people" /><span aria-hidden="true">{num(votes[n]!)}</span><span class="spoken">{counted(votes[n]!, "chose")}</span></span></>}
             </Tile>
           ))}
         </div>
