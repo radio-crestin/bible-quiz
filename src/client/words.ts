@@ -2,6 +2,7 @@ import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
 import { ONLINE } from "./words-online";
+import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
@@ -10,6 +11,7 @@ const WORDS = {
   ...LOOK,
   ...ONLINE,
   ...TEAMS,
+  ...SHARE,
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -443,6 +445,8 @@ dress();
 const COUNTED = {
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
+  person: [["persoană", "persoane"], ["person", "people"]],
+  device: [["dispozitiv", "dispozitive"], ["device", "devices"]],
   answer: [["răspuns", "răspunsuri"], ["answer", "answers"]],
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],

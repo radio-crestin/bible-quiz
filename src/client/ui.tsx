@@ -63,19 +63,24 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
+/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
   { to: "/panel", icon: "pencil", name: "tabMake", of: /^\/panel/ },
+  { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
-] as const satisfies { to: string; icon: IconName; name: string; of: RegExp }[];
+] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
 /** `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
 export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
-  const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{to === "/panel" && Boolean(who?.reports) && <b class="count" title={`${t.reports}: ${who!.reports}`}>{who!.reports}</b>}</span>{t[name]}</a>;
+  const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
+  const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
+    const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
+    return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
+  };
   return (
     <header class="top">
       {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
@@ -83,8 +88,8 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          <div class="menu-track">{PLACES.slice(0, -1).map(link)}</div>
-          {PLACES.slice(-1).map(link)}
+          <div class="menu-track">{places.slice(0, -1).map(link)}</div>
+          {places.slice(-1).map(link)}
         </nav>
       )}
       <LanguageButton />
@@ -220,6 +225,9 @@ export function LeaderboardEvery({ every, questions, onChange }: { every?: numbe
 export function Notice({ title, corner, children }: { title: string; /** What stands beside the language. */ corner?: ComponentChildren; children?: ComponentChildren }) {
   return <><header class="top"><Back />{corner}<LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
+
+/** For an address where there is nothing, or nothing for this person: the two look the same. */
+export const Nowhere = () => <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;
 
