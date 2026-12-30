@@ -196,8 +196,7 @@ test("until a question closes, no view says which option is right, nor why, not 
   expect(game.view("player", at, all, "Ana").me!.result).toBeNull();
   game.close(at + 50);
   expect(game.view("player", at, all, "Ana").slide!.correct).toEqual([0]);
-  expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
-  expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
+  for (const role of ["player", "screen"] as const) expect(game.view(role, at, all, "Ana").slide!.counts).toEqual([1, 0, 0]);
   expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
   for (const role of ["player", "screen", "host"] as const) expect(game.view(role, at, all, "Ana").slide!.explanation).toEqual(t("God told him to"));
 });

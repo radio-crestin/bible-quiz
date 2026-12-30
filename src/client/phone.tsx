@@ -2,16 +2,18 @@ import type { ComponentChildren } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../shared/limits";
-import type { View } from "../shared/protocol";
+import { type Some, type View, isRobot, isSolo } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
 import { Verse, Why } from "./bible";
 import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
+import { MyPlace } from "./place";
 import { isShown } from "./pace";
-import { Icon, Medal, Tile, Words, useCount } from "./ui";
-import { behind, lang, num, place, t, unit, worth } from "./words";
+import { OptionIcon, TILES } from "./art";
+import { Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
+import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
 type Me = NonNullable<View["me"]>;
@@ -22,19 +24,20 @@ export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal
 const HURRY_MS = 700; // two presses closer than this are one
 const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
 
-/** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. */
-export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
+/** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. `others`: their place among them, too. */
+export function Mine({ view, me, children, action, others }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren; others?: Others }) {
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const before = me.score - (closed && me.result ? me.result.points : 0);
   const score = useCount(closed && !told ? before : me.score, before, 750, view.way === "alone" ? PAID_MS : 250);
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}{others && <MyPlace view={view} game={others} />}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
 export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
   const [pressed, setPressed] = useState(0); // the moment it was pressed for
   const came = useRef([0, 0]); // for which moment it is there, and since when
-  const { movesAt = 0, since } = view, left = useLeft(movesAt, 100);
+  const { movesAt = 0, since } = view, bar = useRef<HTMLElement>(null);
+  useGlide(bar, since, movesAt, { on: movesAt > 0 });
   if (came.current[0] !== since) came.current = [since, Date.now()];
   const on = () => {
     if (pressed === since || Date.now() - came.current[1]! < HURRY_MS) return;
@@ -46,7 +49,7 @@ export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  return <button type="button" class="btn go" style={{ "--part": movesAt ? 1 - left / Math.max(1, movesAt - since) : 0 }} onClick={on}><span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
+  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
 }
 
 /** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
@@ -54,6 +57,40 @@ export function Pause({ view, say, words }: { view: View; say: Live["say"]; word
   const { held = false } = view;
   return <button type="button" class={`btn hold-on ${words ? "wordy" : ""}`} aria-label={held ? t.readOn : t.pause} title={held ? t.readOn : t.pause} onClick={() => say({ t: "auto", on: held })}><Icon name={held ? "play" : "pause"} />{words && <span>{held ? t.readOn : t.pause}</span>}</button>;
 }
+
+/** Who chose what: a list for each answer, in the order of the answers themselves. It closes by itself when the next question comes. */
+function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me; left: number; onClose: () => void } & Others) {
+  useEffect(() => say({ t: "whoChose" }), [view.phase, view.players]); // somebody was taken out meanwhile
+  const told = chosen?.index === view.index ? chosen : null, slide = view.slide!;
+  const people = ({ names, more, unnamed }: Some) => (names.length + more + unnamed ? (
+    <ul>
+      {names.map((p) => <li key={p.id} class={p.id === me.id ? "me" : ""}>{isRobot(p) && <Icon name="robot" />}{p.name}</li>)}
+      {more > 0 && <li>+{num(more)}</li>}
+      {unnamed > 0 && <li>+{counted(unnamed, "unnamed")}</li>}
+    </ul>
+  ) : <p class="fine">{t.nobody}</p>);
+  const many = ({ names, more, unnamed }: Some) => <b>{num(names.length + more + unnamed)}</b>;
+  return (
+    <Dialog onClose={onClose} label={t.whoChose}>
+      <div class="who-chose">
+        <h2>{t.whoChose}</h2>
+        {left > 0 && <p class="fine">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} {Math.ceil(left / 1000)}</p>}
+        {!told ? <Loading /> : told.options.map((some, n) => {
+          const right = slide.correct?.includes(n);
+          return (
+            <section key={n} class={`${TILES[n]!.name} ${right ? "right" : ""}`}>
+              <h3><OptionIcon n={n} /><Words of={slide.options![n]!} />{right && <span class="tick"><Icon name="check" /><span class="spoken">({t.rightAnswer})</span></span>}{many(some)}</h3>
+              {people(some)}
+            </section>
+          );
+        })}
+        {told && told.none.names.length + told.none.more + told.none.unnamed > 0 && <section><h3>{t.noAnswer}{many(told.none)}</h3>{people(told.none)}</section>}
+      </div>
+    </Dialog>
+  );
+}
+/** What a player needs to see what the others answered. Alone there are none. */
+export type Others = Pick<Live, "chosen" | "places" | "say">;
 
 /** On an upright screen the answers stand in rows where there are three, or where one of them is long or has a long word; else two by two. On a wide one they are side by side. */
 const inRows = (options: Text[]) => options.length === 3 || options.some((o) => { const said = inLang(o, lang.value); return said.length > 26 || said.split(/\s+/).some((word) => word.length > 12); });
@@ -118,11 +155,12 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
  * One scene from the question to its answer. The four answers stay where the thumb is, the verdict takes the question's place, and nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
  * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
- * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name.
+ * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name. `others`: once the answer is told, each option says how many chose it, on its lower edge, and opens who they are.
  */
-export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren }) {
+export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
-  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow()), goes = open && phase === "open";
+  useLeft(view.opensAt, 250);
+  const open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
@@ -167,12 +205,18 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
     const timer = setTimeout(() => setPaid(true), PAID_MS);
     return () => clearTimeout(timer);
   }, [told]);
+  const [asks, setAsks] = useState(false), since = useRef(0); // who chose what
+  useEffect(() => void (since.current = told ? Date.now() : 0), [told]);
+  const votes = others && told && slide.counts, most = Math.max(1, view.answered);
+  const look = () => Date.now() - since.current > HURRY_MS && setAsks(true); // not by the press that was still meant for an answer
   const pays = told && result!.right && result!.points > 0;
   const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
   const verdict = told && (result!.right ? t.right : result!.answered ? t.wrong : t.late);
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
-  const time = goes ? Math.max(0, seconds - 1) / (all / 1000) : told ? 1 - next / Math.max(1, view.movesAt! - view.since) : phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since);
+  // The clock of the question, the wait for its answers before it, and for what comes next after it.
+  const wait = useWait(view);
+  const bar = goes ? { way: "goes" as const, since: view.opensAt, until: view.closesAt } : told ? { way: timed ? "fills" as const : "off" as const, since: view.since, until: view.movesAt! } : open ? { ...wait, way: "off" as const } : wait;
   const note = told ? <Verse slide={slide} />
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
@@ -191,7 +235,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (!seen && slide.points !== 0 && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
           {why}
         </>) : (
@@ -199,16 +243,18 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
-          <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
-        </div>}
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+          <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
+        </TimeBar>}
+        {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}
       </div>
       {seen ? <div class="turn-after">{after}</div> : (
-        <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
+        <div ref={tiles} class={`tiles ${others ? "voted" : ""} of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
           {open && slide.options!.map((o, n) => (
-            <Tile key={n} n={n} text={o} state={state(n)} idle={!goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => pick(n)}>
+            <Tile key={n} n={n} text={o} state={state(n)} idle={votes ? false : !goes || Boolean(mine)} own={told && Boolean(mine?.includes(n)) && !right(n)} pressed={slide.many && goes ? chosen.includes(n) : undefined} onPick={() => (votes ? look() : pick(n))}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
               {told && Boolean(mine?.includes(n)) && !right(n) && <span class="oops pop"><Icon name="close" /><span class="spoken">{t.notRight}</span></span>}
+              {votes && <><i class="part-bar" style={{ "--part": votes[n]! / most }} /><span class="votes"><Icon name="people" /><span aria-hidden="true">{num(votes[n]!)}</span><span class="spoken">{counted(votes[n]!, "chose")}</span></span></>}
             </Tile>
           ))}
         </div>
@@ -216,7 +262,8 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
       <div class="turn-note"><p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p></div>
       <canvas ref={canvas} class="sky over" />
     </main>
-    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)}>{team}</Mine>
+    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)} others={others}>{team}</Mine>
+    {asks && votes && <WhoChose view={view} me={me} {...others} left={next} onClose={() => setAsks(false)} />}
     </>
   );
 }
