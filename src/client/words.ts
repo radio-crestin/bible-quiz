@@ -166,7 +166,7 @@ const WORDS = {
   nextOptions: ["Arată variantele", "Show the options"],
   nextClose: ["Încheie întrebarea", "End the question"],
   nextBoard: ["Arată clasamentul", "Show the leaderboard"],
-  nextSlide: ["Mai departe", "Next"],
+  nextSlide: ["Continuă", "Continue"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
   autoHint: ["De la întrebare la răspuns și mai departe. Oprit: după fiecare răspuns apeși tu ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],

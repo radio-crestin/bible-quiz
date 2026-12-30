@@ -18,7 +18,7 @@ import { whole } from "./words-look";
 export { LanguageButton, type IconName };
 export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
-/** Where someone types their name, and a button that makes up a funny one. The words for it are the page's own: `<label for="name">`. */
+/** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
   const [rolled, setRolled] = useState("");
   const roll = () => {
@@ -28,9 +28,9 @@ export function NameField({ name, onName, wrong }: { name: string; onName: (name
   };
   return (
     <div class="name-field">
-      <input id="name" type="text" value={name} maxLength={NAME_MOST} placeholder={t.nameHint} autoComplete="nickname" autoCapitalize="words" spellcheck={false} enterKeyHint="done" aria-invalid={Boolean(wrong)} aria-describedby="name-wrong"
+      <input id="name" class={name.length > 13 ? "long" : ""} type="text" value={name} maxLength={NAME_MOST} placeholder={t.nameHint} autoComplete="nickname" autoCapitalize="words" spellcheck={false} enterKeyHint="done" aria-invalid={Boolean(wrong)} aria-describedby="name-wrong"
         onFocus={(e) => e.currentTarget.select()} onInput={(e) => onName(e.currentTarget.value)} />
-      <button type="button" class="btn quiet" onClick={roll}><Icon name="dice" />{t.funnyName}</button>
+      <button type="button" class="btn quiet" aria-label={t.funnyName} title={t.funnyName} onClick={roll}><Icon name="again" /></button>
       <div class="heard" aria-live="polite"><span class="spoken">{rolled}</span></div>
       <p id="name-wrong" class="error" role="alert">{wrong}</p>
     </div>

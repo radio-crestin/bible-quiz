@@ -137,7 +137,8 @@ label { font-weight: 700; }
 input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color: var(--blue6); }
 .join { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; text-align: center; width: min(420px, 100%); }
 :is(.join, .quiz-dialog) .tag { justify-self: center; }
-.name-field { display: grid; gap: 10px; width: 100%; } .name-field input { text-align: center; font-family: var(--loud); font-size: 1.25rem; font-weight: 800; } .name-field input::placeholder { font-weight: 600; } .name-field .btn { min-height: 46px; } .name-field .error:empty { display: none; } .name-field > .heard { position: absolute; }
+.name-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; } .name-field input { padding-inline: 8px; text-align: center; font-family: var(--loud); font-size: clamp(1rem, 5vw, 1.25rem); font-weight: 800; } .name-field input::placeholder { font-weight: 600; } .name-field .btn { width: 56px; padding-inline: 0; font-size: 1.25rem; } .name-field .error { grid-column: 1 / -1; } .name-field .error:empty { display: none; } .name-field > .heard { position: absolute; }
+@media (max-width: 430px) { .name-field { gap: 6px; } .name-field input { padding-inline: 6px; } .name-field input.long { font-size: 16px; } .name-field .btn { width: 48px; } } /* a long name is seen whole on a phone; under 16 px an iPhone would zoom in */
 .code-input { min-height: 68px; padding-inline: .2em; text-align: center; font-weight: 800; font-size: 1.9rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 
 .notice { flex: 1; display: grid; place-items: center; padding: 24px 16px; }

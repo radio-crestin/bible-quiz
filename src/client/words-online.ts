@@ -77,7 +77,7 @@ export const ONLINE = {
   notCounted: ["nu apar în clasament", "not on the leaderboard"],
   onlyYou: ["Doar tu vezi asta", "Only you see this"],
   leaderAgain: ["Gazda poate porni alt joc.", "The host can start another game."],
-  readOn: ["Mai departe", "Next"],
+  readOn: ["Continuă", "Continue"],
   seeResult: ["Vezi rezultatul", "See your result"],
   notKept: ["Rezultatul nu se păstrează.", "This result isn't kept."],
   playNext: ["Joacă din nou", "Play again"],
