@@ -43,7 +43,9 @@ const until = async (done: () => boolean) => { for (const end = Date.now() + 10_
 test("in every way to play and at every step, each screen is told the same as if it were alone", async () => {
   const { live, rooms } = await start();
   let code = 100_000;
-  for (const [way, teams] of [["hall", 0], ["hall", 3], ["friends", 0], ["friends", 2], ["online", 0]] as [Way, number][]) {
+  // `shown`: who of the players, online, agreed that the others see them; a single one has nobody to compare with, and the hidden ones have.
+  const all = (_: number) => true, half = (i: number) => i % 2 === 1, single = (i: number) => i === 0;
+  for (const [way, teams, shown] of [["hall", 0, all], ["hall", 3, all], ["friends", 0, all], ["friends", 2, all], ["online", 0, half], ["online", 0, single]] as [Way, number, (i: number) => boolean][]) {
     const name = String(++code);
     await rooms.getByName(name).create(name, quiz, secretHash("host"), "", way);
     const phones: Phone[] = [];
@@ -52,7 +54,7 @@ test("in every way to play and at every step, each screen is told the same as if
     const players: Phone[] = [];
     for (let i = 0; i < 8; i++) {
       players.push(await connect(rooms, name, { role: "player", ...(way === "friends" && !i && { host: "host" }) }));
-      players[i]!.say({ t: "join", name: `Ana ${i}`, ...(i % 2 && { key: secretHash(`${i}`) }) });
+      players[i]!.say({ t: "join", name: `Ana ${i}`, ...(shown(i) && { key: secretHash(`${i}`) }) });
       await until(() => Boolean(players[i]!.pass));
     }
     phones.push(...players);

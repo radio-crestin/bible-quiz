@@ -83,7 +83,7 @@ async function stage(name: string, count: number, halls: number, during?: (joine
     const split = seats > 50 ? children.length : 1;
     for (let i = 0; i < split; i++) parts[to++ % parts.length]!.push({ way, ...game, quizId, seats: Math.floor(seats / split) + Number(i < seats % split), of: seats, lead: !i, from, screens });
   }));
-  for (const [i, child] of children.entries()) child.joined = 0, child.tell({ t: "play", parts: parts[i]!, orders: { join: Math.min(20_000, count * 10), think: [500, 4000], pace: 1000 } });
+  for (const [i, child] of children.entries()) child.joined = 0, child.tell({ t: "play", parts: parts[i]!, orders: { join: Math.min(20_000, count * 10), think: [500, 4000], pace: 1000, ask: halls * HALL === count ? 1 : 0.2 } });
   let over = false;
   const looking = (async () => { while (!over && visits) children[0]!.tell({ t: "visit", each: 1000 / visits, seconds: 5, searches: 0.4, cookies, words }), await children[0]!.next("ended", "visit"); })();
   const away = await during?.(() => children.reduce((n, c) => n + c.joined, 0));
@@ -120,7 +120,7 @@ async function finish(name: string, count: number, games: number, began: number,
   stages.push(done);
   show(done);
 }
-const ORDER = ["open a game", "join", "answer", "next step", "opens", "back", "the page", "account", "subjects", "the list", "search"];
+const ORDER = ["open a game", "join", "answer", "next step", "opens", "chosen", "places", "back", "the page", "account", "subjects", "the list", "search"];
 
 const share = (u: Use) => `${Math.round((100 * u.cpu) / Math.max(1, u.seconds))}% of a processor (most ${Math.round(100 * u.cpuMost)}%), ${Math.round(u.memoryMost)} MB, held up ${u.heldUp.toFixed(1)} s`;
 function show({ rows, use, seconds, ends, people, wrong, stories, own, away, unheard = 0 }: Stage) {

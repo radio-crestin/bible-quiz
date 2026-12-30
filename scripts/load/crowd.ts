@@ -5,7 +5,7 @@ import { Notes, Phone, type Where, ask, now } from "./phone";
 
 /** A game, or the part of a large one that this process has. `lead`: whoever opened it is here. */
 export interface Part { way: Way; code?: string; token?: string; quizId: string; seats: number; of: number; lead: boolean; from: string; screens: number }
-export interface Orders { join: number; think: [number, number]; pace: number }
+export interface Orders { join: number; think: [number, number]; pace: number; /** Of the players, how many open the lists of a step, all as soon as they see it. */ ask: number }
 export type Told = { t: "site"; at: string; origin: string } | { t: "play"; parts: Part[]; orders: Orders } | { t: "drop" } | { t: "enough" } | { t: "visit"; each: number; seconds: number; searches: number; cookies: string[]; words: string[] } | { t: "report" };
 export type Said = { t: "ready" } | { t: "joined"; n: number } | { t: "ended"; what: "play" | "visit" } | { t: "report"; times: Notes["times"]; wrong: Notes["wrong"]; stories: Notes["stories"]; steps: [string, number][]; pressed: [string, number][]; lag: number };
 
@@ -55,6 +55,10 @@ async function arrive(part: Part, lang: Lang, joined: () => void): Promise<Phone
     if (view.me && !here) (here = true), notes.time("join", now() - began), joined();
     if (!view.me) return;
     step(part, view, before);
+    if (before && before.phase !== view.phase && !alone && Math.random() < orders.ask) {
+      if (view.phase === "reveal") phone.ask("whoChose");
+      if (view.phase === "open") phone.ask("places");
+    }
     if (view.phase === "lobby" && view.way === "online" && !ready && view.players >= part.of) (ready = true), phone.say({ t: "ready" });
     if (view.phase === "open" && planned !== view.index && view.me.choice === null) {
       planned = view.index;
@@ -82,7 +86,7 @@ function step(part: Part, view: View, before: View | null) {
   if (view.phase === "open" && before.phase === "ready" && before.opensAt) notes.time("opens", Math.max(0, now() - before.opensAt)); // by the clock, 0.4 s before anybody may answer
 }
 
-let orders: Orders = { join: 0, think: [0, 0], pace: 0 };
+let orders: Orders = { join: 0, think: [0, 0], pace: 0, ask: 0 };
 async function play(part: Part, joined: () => void) {
   const mine: Phone[] = [];
   let host: Phone | null = null;

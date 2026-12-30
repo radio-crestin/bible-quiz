@@ -66,6 +66,7 @@ export class Phone {
       this.heard = Date.now();
       if (data === "pong") return;
       const m = JSON.parse(String(data)) as ToClient;
+      if (this.asked && (m.t as string) === this.asked.for) this.notes.time(m.t as string, now() - this.asked.at), (this.asked = null);
       if (m.t === "view") this.see(m);
       else if (m.t === "joined") this.pass = { id: m.id, token: m.token };
       else if (m.t === "refused") (this.refused = m.why), this.bad(`refused: ${m.why}`);
@@ -131,6 +132,13 @@ export class Phone {
       sent.at = now();
       this.say({ t: "answer", index, choice: sent.choice });
     }, Math.max(0, opensAt - Date.now()) + 200 + Math.random() * 1000);
+  }
+
+  private asked: { for: string; at: number } | null = null;
+  /** A list that the site makes for whoever opens it. */
+  ask(what: "whoChose" | "places") {
+    this.asked = { for: what === "whoChose" ? "chosen" : what, at: now() };
+    this.say({ t: what } as unknown as ToServer);
   }
 
   close() {
