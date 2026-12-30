@@ -312,7 +312,7 @@ describe("sharing a quiz", () => {
     expect(await waits()).toBe(before.open.length);
     expect((await ana.send("GET", "/api/me")).body.doubts).toBeUndefined();
     const asked = async () => ((await ana.send("GET", `/api/quizzes/${at}`)).body.quiz.slides as Question[]).find((s) => s.id === id);
-    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "taken", was: question })).body).toEqual({ quizzes });
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "taken", was: question })).body.quizzes).toBeGreaterThanOrEqual(quizzes); // an untouched copy in somebody's account is corrected too
     expect((await asked())!.options).toEqual(proposal.options);
     expect(await waits()).toBe(before.open.length - 1);
     expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "kept", was: question })).status).toBe(409);
