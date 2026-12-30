@@ -155,6 +155,50 @@ describe("in a game", () => {
     expect(await bug.getAttribute("aria-label")).toBe("Report a mistake");
   }));
 
+  test("a Bible verse opens in its chapter once the answer is shown, and closing it leaves the same answer on the screen", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const asks = (words: string, more: object) => ({ type: "question", text: both(words), seconds: 60, ...more, options: [{ text: both("Yes"), correct: true }, { text: both("No") }] });
+    const quizId = (await maker.send("POST", "/api/quizzes", {
+      format: "bible-quiz/1", title: both("Verses"),
+      slides: [asks("First?", { reference: both("John 3:16-17") }), asks("Second?", { explanation: both("Matthew was a tax collector.") }), asks("Third?", { explanation: both("“The LORD is my shepherd; I shall not want.” (Psalm 23:1)") })],
+    })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const keys = page.locator(".verse-key, .opens"), dialog = page.locator("dialog");
+    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 15_000 });
+    const answer = async () => {
+      const tile = page.locator("button.tile:not([disabled])").first();
+      await tile.waitFor({ timeout: 10_000 });
+      expect(await keys.count()).toBe(0); // nothing says where the answer is before it is shown
+      await tile.click();
+      await page.locator(".go").waitFor({ timeout: 10_000 });
+    };
+    const read = async (key: string, chapter: string) => {
+      await page.locator(key).click();
+      await dialog.locator(".meant").first().waitFor();
+      expect(await dialog.locator("h2").innerText()).toBe(chapter);
+      const marked = await dialog.locator(".meant b").allInnerTexts();
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+      return marked;
+    };
+    await number(1);
+    await answer();
+    expect(await read(".turn-note .verse-key", "John 3")).toEqual(["16", "17"]);
+    const closed = Date.now();
+    await number(2);
+    expect(Date.now() - closed).toBeGreaterThan(2000); // the answer has its whole time again, and does not make way at once
+    await answer();
+    expect([await keys.count(), await page.locator(".why-sheet p").innerText()]).toEqual([0, "Matthew was a tax collector."]);
+    await page.locator(".go").click();
+    await number(3);
+    await answer();
+    expect(await read(".why-sheet .opens", "Psalms 23")).toEqual(["1"]);
+    expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
+  }));
+
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), text = (ro: string, en: string) => ({ ro, en });
     const quizId = (await maker.send("POST", "/api/quizzes", {
