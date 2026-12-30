@@ -33,7 +33,8 @@ export class Person {
 
   constructor(private readonly site = SITE) {}
 
-  async send(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: any; location: string | null }> {
+  /** The answer itself, not yet read. */
+  async raw(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<Response> {
     const headers: Record<string, string> = { origin: this.site, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "), ...more };
     if (body !== undefined) headers["content-type"] = "application/json";
     const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
@@ -41,6 +42,11 @@ export class Person {
       const [name, ...value] = line.split(";")[0]!.split("=");
       this.cookies.set(name!, value.join("="));
     }
+    return response;
+  }
+
+  async send(method: string, path: string, body?: unknown, more?: Record<string, string>): Promise<{ status: number; body: any; location: string | null }> {
+    const response = await this.raw(method, path, body, more);
     const text = await response.text();
     return { status: response.status, location: response.headers.get("location"), body: text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
   }

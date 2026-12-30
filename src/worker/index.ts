@@ -96,6 +96,12 @@ const madeByAssistant = (c: Context<App>, tool: string) => void (tool === "creat
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
 app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next() : c.json({ error: "slow" }, 429)));
 
+// Many of these answers are one person's own, and all of them change: nothing on the way, nor the browser, keeps one that doesn't say that it may.
+app.use("/api/*", async (c, next) => {
+  await next();
+  if (c.res.status !== 101 && !c.res.headers.has("cache-control")) c.header("cache-control", "no-store"); // a socket's answer has to stay the very same one: src/host/live.ts
+});
+
 const ticking = new WeakSet<Env>(); // once for each domain is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking.has(c.env) && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void ticking.add(c.env))));
@@ -124,6 +130,16 @@ async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () =
   const works = Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token)));
   return { request, works };
 }
+/**
+ * All of the sign-in library that is open here: what our pages ask it, Google's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
+ * and some of which hand a page the keys of the person's sessions; and a new version of it may bring more. Each one is in docs/who-sees-what.md, with who may use it.
+ */
+const SIGN_IN = new Set([
+  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "GET .well-known/oauth-authorization-server", "GET jwks", "POST oauth2/register", "GET oauth2/authorize", "POST oauth2/authorize", "GET oauth2/public-client", "POST oauth2/consent",
+  "POST oauth2/token", "POST oauth2/revoke", "POST oauth2/introspect",
+]);
+app.use("/api/auth/*", async (c, next) => (SIGN_IN.has(`${c.req.method} ${new URL(c.req.url).pathname.slice("/api/auth/".length)}`) ? next() : c.json({ error: "missing" }, 404)));
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
   const { pathname } = new URL(c.req.url), asked = c.req.raw;
@@ -540,3 +556,5 @@ function byItsName(request: Request): Request {
   return new Request(url, request);
 }
 export default { fetch: (request: Request, env: Env, ctx?: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };
+/** Every address there is, as "GET /api/me": tests/who.test.ts holds them against docs/who-sees-what.md. The sign-in library's are named one by one. */
+export const addresses = () => [...new Set([...app.routes.map((r) => `${r.method} ${r.path}`), ...[...SIGN_IN].map((a) => a.replace(" ", " /api/auth/"))])];
