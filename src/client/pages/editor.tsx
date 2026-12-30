@@ -268,6 +268,8 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
       <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: true }))}><Icon name="upload" />{t.import}</button>
     </>
   );
+  // On a phone it scrolls away with the list: over an open slide, a long reason would hide what has to be changed.
+  const refusal = shared.standing === "refused" && <div class="refusal"><p class="heeds"><Icon name="eye" />{t.refusedEdit}</p><WhyNot why={shared.why} /></div>;
   const problemsHere = slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{problemWords(p)}</p>);
 
   return (
@@ -286,10 +288,11 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
         {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
         {failed && <p class="error" role="alert">{failed}</p>}
         {isPublic && !who.owner && <p class="heeds"><Icon name="globe" />{t.publicChange}</p>}
-        {shared.standing === "refused" && <><p class="heeds"><Icon name="eye" />{t.refusedEdit}</p><WhyNot why={shared.why} /></>}
+        {!small && refusal}
       </div>
 
       <nav ref={nav} class="strip" aria-label={t.slides}>
+        {small && refusal}
         <button type="button" class="strip-item about" aria-current={at === null} onClick={() => show(null)}>
           <span><strong>{pick(quiz.title, lang.value) || t.untitled}</strong><small>{t.about}</small></span>{problems.some((p) => p.problem === "title") && <Mark />}<Icon name="pencil" />
         </button>

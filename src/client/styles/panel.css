@@ -96,6 +96,7 @@ dialog:has(.correct) { width: min(760px, calc(100vw - 24px)); } .correct { displ
 .share { display: grid; gap: 14px; } .share h2 { font-size: 1.5rem; } .share > small { color: var(--soft); font-weight: 700; overflow-wrap: anywhere; } .share label { display: grid; gap: 6px; } .share .btn { width: 100%; }
 .means { display: grid; gap: 12px; } .means li { display: flex; gap: 12px; font-weight: 500; } .means .icon { margin-top: .05em; color: var(--blue6); font-size: 1.1rem; }
 .refused-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .refused-row .why-not { flex: 1 1 260px; min-width: 0; padding: 8px 12px; } .refused-row .btn { margin-left: auto; }
+.refusal { display: grid; gap: 10px; }
 .why-not { padding: 12px 14px; border-radius: 10px; background: #fbe1e7; color: #7c1230; font-weight: 500; overflow-wrap: anywhere; }
 .sharing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .heeds { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #fff0bf; color: #4a2f00; font-weight: 600; } .heeds .icon { flex: none; }

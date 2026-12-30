@@ -257,7 +257,7 @@ describe("sharing a quiz", () => {
     await page.reload();
     await card(page, "Refused").getByText("Only one question.").waitFor();
     await card(page, "Refused").getByRole("link", { name: "Edit" }).click();
-    await page.locator(".editor-says").getByText("Only one question.").waitFor();
+    await page.locator(".refusal").getByText("Only one question.").waitFor();
     await page.locator(".strip ol .strip-item").first().click();
     await page.locator(".paper textarea, .paper input").first().fill("Who built the big ark?");
     await button(page, "Done").click();
