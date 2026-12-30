@@ -45,13 +45,13 @@ const chapterOf = (at: string) => {
   return asked;
 };
 
-/** The window with the verse in its chapter, over the game. It steps aside when a new question comes. */
+/** The window with the verse in its chapter, over the game. It steps aside when something new comes: a question, or a slide to read. */
 export function Reading({ view }: { view: View }) {
   const places = useStore(reading);
-  const asked = view.phase === "ready" || view.phase === "open";
-  useEffect(() => void (asked && reading.set(null)), [asked, view.index]);
+  const isNew = view.phase === "ready" || view.phase === "open" || view.phase === "info";
+  useEffect(() => void (isNew && reading.set(null)), [isNew, view.index]);
   useEffect(() => () => reading.set(null), []);
-  return places && !asked ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} /></Dialog> : null;
+  return places && !isNew ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} /></Dialog> : null;
 }
 
 function Pages({ places, view }: { places: Place[]; view: View }) {
