@@ -170,8 +170,33 @@ describe("a quiz made of our questions", () => {
       expect((await by("olga").list({ theme: "made" })).map((q) => q.id)).toEqual([made.id]);
       await maker.share(made.id, false);
     }
+    expect((await quizzes.list({ theme: "made" })).length).toBe(0);
     // One that somebody makes by hand is asked about, as before.
     expect((await by("dan").create({ title: both("Al meu"), slides: [] })).shared).toMatchObject({ standing: "private", asked: false });
+  });
+});
+
+describe("the questions of a quiz made of ours", () => {
+  test("are its maker's to change, but never what others get: that is ours, as it is corrected, moved or removed", async () => {
+    const { quizzes, by, d1, db } = await site([about("m1", MOSES, "Exodul 1:1"), about("m2", MOSES, "Exodul 2:1")]);
+    // Two ready ones have it, as in the collection; the quiz of site() goes first here.
+    const other = await quizzes.create({ title: both("Alta"), slides: [about("m1", MOSES, "Exodul 1:1")] });
+    await db.run(`UPDATE quiz SET owner_id = NULL, public = 1, id = 'zz-ready' WHERE id = '${other.id}'`);
+    await db.run("UPDATE quiz SET owner_id = NULL WHERE data::json #>> '{title,ro}' = 'Toate'");
+    const dan = by("dan"), mine = { title: both("A lui Dan"), theme: "made", slides: [{ type: "public", id: "m1" }] };
+    const made = await dan.create(await dan.whole(mine), { waits: true });
+    const slides = made.quiz.slides.map((s) => ({ ...s, text: both("Altceva", "Something else") }));
+    const changed = await dan.update(made.id, made.version, { ...made.quiz, theme: undefined, slides } as never);
+    expect([changed.quiz.theme, changed.quiz.slides[0]]).toMatchObject(["made", { id: "m1", text: { ro: "Altceva" } }]);
+    await new Admin(d1).approve(made.id, changed.version);
+    const holder = async () => (await db.query("SELECT quiz_id FROM question_search WHERE id = 'm1'").get())?.quiz_id;
+    const got = async () => (await by("olga").whole({ ...mine }).then((q) => (q.slides[0] as { text: { ro: string } }).text.ro, (e) => e.fault));
+    expect(await got()).toBe("Întrebarea m1?");
+    await db.run(`UPDATE quiz SET public = 0 WHERE id = '${await holder()}'`);
+    expect([await got(), await holder() === made.id]).toEqual(["Întrebarea m1?", false]); // from the other ready one
+    await db.run("UPDATE quiz SET public = 0 WHERE owner_id IS NULL");
+    expect([await got(), await holder()]).toEqual(["invalid", undefined]); // removed is removed
+    expect((await by("olga").search("A lui Dan")).map((q) => q.id)).toEqual([made.id]); // the quiz itself is found as before
   });
 });
 
@@ -219,10 +244,16 @@ describe("a day's wishes", () => {
     expect(await got([wish("ana", "10.0.0.1")])).toEqual(["ok"]); // once theirs is done
   });
 
-  test("whoever has no account counts for their network only", async () => {
+  test("all without an account on one network have as many as one account, and everywhere half of the day's: those with one always find enough", async () => {
     const { env, db } = await site();
-    expect(count(await got(Array.from({ length: WISHES.from + 5 }, () => takeWish(env, null, "10.0.0.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 5 });
-    expect((await db.query("SELECT who FROM wish").all()).map((r) => r.who.split(":")[0]).sort()).toEqual(["all", "from"]);
+    expect(count(await got(Array.from({ length: WISHES.from }, () => takeWish(env, null, "10.0.0.1", NOW))))).toEqual({ ok: WISHES.each, "ai-nobody": WISHES.from - WISHES.each });
+    expect(await got([takeWish(env, "ana", "10.0.0.1", NOW)])).toEqual(["ok"]);
+    const rest = WISHES.nobody - WISHES.each;
+    expect(count(await got(Array.from({ length: rest + 30 }, (_, i) => takeWish(env, null, `10.1.${i % 200}.1`, NOW))))).toEqual({ ok: rest, "ai-nobody": 30 });
+    expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.nobody + 1 });
+    expect(await got([takeWish(env, "dan", "10.2.0.1", NOW), takeWish(env, null, "10.2.0.1", NOW)])).toEqual(["ok", "ai-nobody"]);
+    expect(JSON.stringify(await db.query("SELECT who FROM wish").all())).not.toContain("10.");
+    await db.run("DELETE FROM wish");
     expect(count(await got(Array.from({ length: AT_ONCE + 3 }, () => grant(env, null, "10.0.0.9", "Moise", []))))).toEqual({ ok: AT_ONCE, slow: 3 });
   });
 
@@ -245,7 +276,7 @@ describe("on the site", () => {
     // Without an account, what is asked is all they see: never which answer is right, nor anything of what it was found by.
     const nobody = await new Person().send("POST", "/api/wish", { wish: "5 despre Moise" });
     expect([nobody.status, nobody.body.questions.length, nobody.body.questions.flatMap((q: { options: unknown[] }) => q.options)]).toEqual([200, 5, []]);
-    expect(JSON.stringify(nobody.body)).not.toContain("correct");
+    expect(Object.keys(nobody.body.questions[0]).sort()).toEqual(["id", "options", "reference", "text"]); // a tag may be the answer
     expect((await new Person().send("POST", "/api/made", { title: { ro: "X", en: "X" }, questions: [nobody.body.questions[0].id] })).status).toBe(401);
     const ana = await Person.signedUp("ana");
     for (const body of [{ wish: "a" }, { wish: "x".repeat(501) }, {}, { wish: "Moise", not: "all" }]) expect((await ana.send("POST", "/api/wish", body)).status).toBe(422);

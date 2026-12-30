@@ -40,5 +40,6 @@ export const MAKE = {
   isFull: ["Concursul are deja 100 de întrebări.", "The quiz has 100 questions already."],
   errAI: ["Nu am putut alege întrebările acum. Încearcă din nou sau caută tu, mai jos.", "We couldn't choose the questions just now. Try again, or search yourself below."],
   aiOften: ["Ai cerut de prea multe ori astăzi. Încearcă mâine sau caută tu, mai jos.", "You've asked too many times today. Try tomorrow, or search yourself below."],
+  aiNobody: ["Fără cont, cererile pentru astăzi s-au terminat. Intră în cont și încearcă din nou.", "Without an account, there are no more requests for today. Sign in and try again."],
   aiFull: ["Pentru astăzi s-au terminat cererile. Încearcă mâine sau caută tu, mai jos.", "There are no more requests for today. Try tomorrow, or search yourself below."],
 } as const satisfies Record<string, readonly [string, string]>;

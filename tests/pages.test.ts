@@ -295,6 +295,23 @@ describe("a quiz of one's own from our questions", () => {
     expect(await rows(page)).toBe(0);
   }));
 
+  test("whoever turns back from signing in has made nothing: signing in later, for the search, only signs them in", () => visit(async (page) => {
+    await page.goto(`${SITE}/make`);
+    await ask(page, "8 questions about Moses");
+    await page.locator(".picked li").first().waitFor();
+    await button(page, "Create the quiz").click();
+    await page.locator("input[type=email]").waitFor();
+    await page.goto(`${SITE}/make`);
+    await page.locator(".by-hand-search summary").click();
+    await page.locator(".by-hand-search .btn").click();
+    await page.locator("input[type=email]").waitFor();
+    await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
+    await page.reload();
+    await page.locator(".picked li").first().waitFor();
+    await Bun.sleep(400);
+    expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/make", 8, 0]);
+  }));
+
   test("some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(`${SITE}/make`);

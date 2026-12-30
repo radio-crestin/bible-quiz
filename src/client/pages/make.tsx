@@ -75,10 +75,10 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   // What was pressed on the page before, or before they signed in.
   useEffect(() => {
     const { next } = draft;
-    if (!next || (next === "create" && !by)) return;
-    put({ next: undefined });
+    if (!next) return;
+    put({ next: undefined }); // also when they came back without signing in: whatever they sign in for later, it isn't this
     if (next === "choose") void send(wish);
-    else if (list.length) void create();
+    else if (by && list.length) void create();
   }, []);
 
   if (signs) return <Login stay after={<p class="fine">{t.signToKeep}</p>} />;

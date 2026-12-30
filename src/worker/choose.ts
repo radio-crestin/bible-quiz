@@ -20,8 +20,11 @@ import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 /** It can be done once the site has a key for OPENROUTER_URL. */
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
-/** How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network, which is all that counts for whoever has none. */
-export const WISHES = { all: 500, each: 20, from: 100 };
+/**
+ * How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network.
+ * Whoever has no account can't be told from the others on their network: together they have as many as one account, and all of them everywhere half of the day's, so that they leave enough for the rest.
+ */
+export const WISHES = { all: 500, each: 20, from: 100, nobody: 250 };
 /** The longest wish, in letters. */
 export const WISH = 500;
 const USUAL = 15;
@@ -43,7 +46,8 @@ const keyOf = (env: Around, kind: string, of: string) => `${kind}:${createHmac("
  */
 export async function takeWish(env: Around, person: string | null, ip: string, now: number) {
   const day = dayOf(now), taken: string[] = [];
-  for (const [who, max, fault] of [...(person ? [[keyOf(env, "by", person), WISHES.each, "ai-often"] as const] : []), [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
+  const own = person ? [[keyOf(env, "by", person), WISHES.each, "ai-often"]] as const : [[keyOf(env, "nobody", netOf(ip)), WISHES.each, "ai-nobody"], ["nobody", WISHES.nobody, "ai-nobody"]] as const;
+  for (const [who, max, fault] of [...own, [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
     if (await env.DB.prepare("INSERT INTO wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
     else {
       if (taken.length) await env.DB.prepare("UPDATE wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();

@@ -255,8 +255,8 @@ app.post("/api/wish", async (c) => {
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
   const chosen = await grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
-  // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are.
-  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map((q) => ({ ...q, options: [] })) });
+  // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
+  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
 });
 /** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
 app.post("/api/made", async (c) => {

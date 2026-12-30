@@ -1,5 +1,6 @@
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
+import { MADE } from "../shared/limits";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
@@ -12,8 +13,8 @@ import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -285,7 +286,9 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
+    const before = JSON.parse(row.data) as Quiz;
+    // One put together from our questions stays one, however it is changed: it has a category of its own, and its questions are lent to nobody (migrations/0007_made.sql).
+    const quiz: Quiz = { ...named(parseQuiz(input), before), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
     const { owner } = this.viewer!;
     if (owner && row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed(`data = ?3::text, questions = ?4, updated_at = ?5::bigint${owner ? "" : `, ${backInLine("data::jsonb <> (?3::text)::jsonb", "?5::bigint")}`}`, id, version, written(quiz), count(quiz), Date.now());
