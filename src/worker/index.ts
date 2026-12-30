@@ -83,16 +83,37 @@ const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.
  * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
  * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
  * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
+ * Only a reset that can do something is alone. One with a made-up link changes nothing, and anybody can send any number of them.
  */
 const signingIn = new Alone();
+/** Whether an email's link still works. Its key is far too long to guess. */
+async function linkWorks(c: Context<App>, token: string) {
+  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
+  return Boolean(link && link.expiresAt > new Date());
+}
+const newPassword = z.object({ token: z.string().max(100), newPassword: z.string() });
+/** A reset, written again with only what was read here, so that Better Auth reads the same in it; and whether it can do something. */
+async function resetOf(c: Context<App>, asked: Request): Promise<{ request: Request; works: boolean }> {
+  const { data } = newPassword.safeParse(await asked.json().catch(() => null));
+  const headers = new Headers(asked.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json");
+  const request = new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ?? {}) });
+  const { minPasswordLength: least, maxPasswordLength: most } = (await authFor(c.env, originOf(c)).$context).password.config;
+  return { request, works: Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token))) };
+}
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
   const { pathname } = new URL(c.req.url), asked = c.req.raw;
   // Read to its end first, so that nobody holds the others up by sending slowly.
   const request = asked.body ? new Request(asked, { body: await asked.arrayBuffer() }) : asked;
-  const work = () => authFor(c.env, originOf(c)).handler(request);
-  if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return work();
-  return pathname.replace(/\/+$/, "") === "/api/auth/reset-password" ? signingIn.alone(work) : signingIn.among(work);
+  const answer = (to: Request) => authFor(c.env, originOf(c)).handler(to);
+  if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return answer(request);
+  if (c.req.method === "POST" && pathname.replace(/\/+$/, "") === "/api/auth/reset-password") {
+    const reset = await resetOf(c, request);
+    return reset.works ? signingIn.alone(() => answer(reset.request)) : answer(reset.request);
+  }
+  return signingIn.among(() => answer(request));
 });
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.
@@ -125,11 +146,10 @@ app.post("/api/forgot", async (c) => {
   c.executionCtx.waitUntil(Bun.sleep(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
   return c.body(null, 204);
 });
-/** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
+/** Asked before the page is shown, so that nobody thinks up a password for nothing. */
 app.post("/api/forgot/link", async (c) => {
   const { token } = z.object({ token: z.string().max(100) }).parse(await body(c));
-  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
-  return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
+  return c.json({ works: await linkWorks(c, token) });
 });
 /** `of` says whose account the page shows: another one may have signed in since it was drawn. */
 const whoseThis = (c: Context<App>, who: Viewer) => {

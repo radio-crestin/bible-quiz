@@ -137,14 +137,14 @@ function OverTime() {
   );
 }
 
-/** One bar for each day or week. The one under the finger or the mouse, or else the last, is said above them; the table has them all. */
+/** One bar for each day or week. The one under the mouse, or the last one tapped, or else the last of all, is said above them; the table has them all. */
 function Bars({ title, spans, of }: { title: string; spans: Span[]; of: "games" | "players" }) {
   const [at, setAt] = useState<number | null>(null);
   const most = Math.max(1, ...spans.map((s) => s[of])), shown = at ?? spans.length - 1, one = spans[shown]!;
   return (
     <figure class="ad-bars">
       <figcaption><b>{title}</b><span><strong>{num(one[of])}</strong> {one.name}</span></figcaption>
-      <div class="plot" aria-hidden="true" onPointerLeave={() => setAt(null)}>
+      <div class="plot" aria-hidden="true" onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}>
         <i class="most" /><small class="most">{num(most)}</small>
         {spans.map((s, i) => (
           <div key={s.day} class={i === shown ? "on" : ""} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)}>

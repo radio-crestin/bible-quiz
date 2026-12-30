@@ -67,6 +67,7 @@ export interface State extends Played {
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
   countedTo?: number; // until when the games counted in this room would last, one for each PLAY_MS
   answered?: number; // how many of its questions a person answered
+  started?: number; // when its first slide came
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
 }
@@ -316,7 +317,7 @@ export class Game {
     if (!counted) {
       if (countedTo - now > (PLAYS_AT_ONCE - 1) * PLAY_MS) return null; // a longer game may still count, at one of its next questions
       this.state.countedTo = Math.max(countedTo, now) + PLAY_MS;
-      this.state.note = { id: crypto.randomUUID(), began: now };
+      this.state.note = { id: crypto.randomUUID(), began: this.state.started ?? now };
     }
     this.state.counted = over ? "ended" : "played";
     const whole = over && 2 * answered >= slides.filter((s) => s.type === "question").length;
@@ -395,7 +396,7 @@ export class Game {
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, note: undefined, left: false });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false });
     this.teams?.again();
     this.go("lobby", now);
     if (this.alone) this.step(now); // nobody to wait for
@@ -569,6 +570,7 @@ export class Game {
     this.answers.clear();
     if (!slide) return this.go("podium", now);
     this.state.index = index;
+    this.state.started ??= now;
     this.state.closesAt = 0;
     // A question read aloud waits for the host; one that is shown opens by itself.
     this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + (this.alone ? ALONE_READY_MS : READY_MS) : 0;

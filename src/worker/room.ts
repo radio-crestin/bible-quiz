@@ -494,8 +494,8 @@ export class GameRoom extends LiveObject<Env> {
   /** What is going on here right now, for the site's owner: see playing.ts. */
   live(): Live | null {
     if (!this.game) return null;
-    const { title, way, phase, since, note } = this.game.state;
-    return { title, way, people: this.sitting, playing: phase !== "lobby" && phase !== "podium", waiting: phase === "lobby", since: note?.began ?? since };
+    const { title, way, phase, since, started } = this.game.state;
+    return { title, way, people: this.sitting, playing: phase !== "lobby" && phase !== "podium", waiting: phase === "lobby", since: started ?? since };
   }
 
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */

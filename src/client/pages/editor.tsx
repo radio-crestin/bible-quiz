@@ -10,7 +10,7 @@ import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
 import { Ways } from "../online";
-import { Share, Stands, justSaved } from "../share";
+import { Share, Stands, WhyNot, justSaved } from "../share";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
@@ -286,6 +286,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
         {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
         {failed && <p class="error" role="alert">{failed}</p>}
         {isPublic && !who.owner && <p class="heeds"><Icon name="globe" />{t.publicChange}</p>}
+        {shared.standing === "refused" && <><p class="heeds"><Icon name="eye" />{t.refusedEdit}</p><WhyNot why={shared.why} /></>}
       </div>
 
       <nav ref={nav} class="strip" aria-label={t.slides}>

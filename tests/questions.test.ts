@@ -94,6 +94,8 @@ describe("the public questions, one by one", () => {
     await db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
     expect(await all()).toContain("Taina");
     await by("dan").update(mine.id, 1, quiz("Al lui Dan", [ask("new", both("Alta taina"))]));
+    expect(await all()).not.toMatch(/Taina|Alta/i); // what the site's owner has not read yet waits for their yes
+    await db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
     expect(await ids({ words: "taina" })).toEqual(["new"]);
     await db.query("UPDATE quiz SET public = 0 WHERE id = ?").run(mine.id);
     expect(await all()).not.toMatch(/Taina|Alta/i);

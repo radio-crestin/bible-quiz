@@ -1,13 +1,14 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mailbox } from "../scripts/mailbox";
 import { Admin } from "../src/worker/admin";
+import { Alone } from "../src/worker/alone";
 import { viewerById } from "../src/worker/auth";
 import { HISTORY_DAYS, forget } from "../src/worker/people";
 import { noteGame } from "../src/worker/plays";
 import { Reports } from "../src/worker/reports";
 import { tellOwner } from "../src/worker/waiting";
 import { table, viewer } from "./database";
-import { Person, Seat, came, keyIn, mailsTo, sql } from "./support";
+import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -85,6 +86,43 @@ describe("whose the admin area is", () => {
     expect([await signIn("o-parola-buna"), await signIn("numai-a-mea")]).toEqual([401, 200]);
   });
 
+  test("a new password is alone with nobody else signing in, yet any number of them, one after another, keep nobody out", async () => {
+    const gate = new Alone(), inside = new Set<string>();
+    const work = (who: string) => async () => {
+      inside.add(who);
+      if (who === "alone") expect(inside.size).toBe(1);
+      await Bun.sleep(2);
+      expect(inside.has("alone")).toBe(who === "alone");
+      inside.delete(who);
+    };
+    let on = true;
+    const flood = Array.from({ length: 5 }, async () => { while (on) await gate.alone(work("alone")); });
+    const others = Promise.all(Array.from({ length: 20 }, (_, i) => gate.among(work(`${i}`)))).then(() => true);
+    expect(await Promise.race([others, Bun.sleep(2000).then(() => false)])).toBe(true);
+    on = false;
+    await Promise.all([others, ...flood]);
+    await expect(gate.alone(async () => { throw new Error("no"); })).rejects.toThrow("no");
+    expect(await gate.among(async () => "in")).toBe("in"); // one that fails leaves the way open
+  });
+
+  test("made-up links for a new password hold up nobody's sign-in, and no assistant's own address is asked while people wait", async () => {
+    const mail = `grabit-${crypto.randomUUID()}@example.com`;
+    await Person.signedUp("ana", mail);
+    let on = true, sent = 0;
+    const flood = Array.from({ length: 20 }, async () => { while (on) sent += Number((await new Person().send("POST", "/api/auth/reset-password", { token: "nu-exista", newPassword: "ceva-ceva-1" })).status === 400); });
+    await Bun.sleep(200);
+    const signIn = new Person().send("POST", "/api/auth/sign-in/email", { email: mail, password: "o-parola-buna" }).then((r) => r.status);
+    const status = await Promise.race([signIn, Bun.sleep(5000).then(() => "still waits")]);
+    on = false;
+    await Promise.all(flood);
+    expect(status).toBe(200);
+    expect(sent).toBeGreaterThan(0);
+    const name = own();
+    const made = await fetch(`${SITE}/api/auth/oauth2/register`, { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": new Person().address }, body: JSON.stringify({ client_name: name, redirect_uris: ["https://client.example/cb"], token_endpoint_auth_method: "none", grant_types: ["authorization_code"], response_types: ["code"], backchannel_logout_uri: "https://client.example/out" }) });
+    expect(made.status).toBe(201);
+    expect(await sql(`SELECT "backchannelLogoutUri" AS told FROM "oauthClient" WHERE name = '${name}'`)).toEqual([{ told: null }]);
+  });
+
   test("with the setting, whoever the old command named is the owner no more; without it, they are", async () => {
     const { d1, db } = await table(["ana", "dan"]);
     await db.run("INSERT INTO site (key, value) VALUES ('owner', 'dan')");
@@ -153,10 +191,12 @@ describe("what the owner sees", () => {
     host.next();
     await Promise.all([host, one, two].map((s) => s.phase("open", 0)));
     expect(await live()).toEqual({ title: t(word), way: "hall", people: 2, playing: true, waiting: false, since: expect.any(Number) });
+    const { since } = await live();
     await Bun.sleep(Math.max(0, one.view!.opensAt - Date.now()) + 50);
     one.answer(0);
     two.answer(1);
     await host.phase("reveal", 0);
+    expect((await live()).since).toBe(since); // when it began, not when it last moved
     two.leave();
     await host.until((s) => s.view!.players === 2);
     host.say({ t: "end" });
@@ -164,7 +204,7 @@ describe("what the owner sees", () => {
     const history = async () => ((await owner.send("GET", "/api/admin/games")).body.some as any[]).find((g) => g.title?.ro === word);
     let game = await history();
     for (const end = Date.now() + 5000; !game?.ended && Date.now() < end; game = await history()) await Bun.sleep(50);
-    expect(game).toEqual({ id: expect.any(String), title: t(word), way: "hall", began: expect.any(Number), ended: expect.any(Number), how: "stopped", players: 2, seen: 1, questions: 2, score: 500 });
+    expect(game).toEqual({ id: expect.any(String), title: t(word), way: "hall", began: since, ended: expect.any(Number), how: "stopped", players: 2, seen: 1, questions: 2, score: 500 });
     expect(await live()).toBeUndefined();
     const all = JSON.stringify([(await owner.send("GET", "/api/admin/games")).body, (await owner.send("GET", "/api/admin/now")).body]);
     expect(all).not.toContain("Numele Meu");

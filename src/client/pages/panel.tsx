@@ -5,7 +5,7 @@ import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { Ways } from "../online";
-import { Share, Stands, justSaved } from "../share";
+import { Share, Stands, WhyNot, justSaved, standing } from "../share";
 import { useStore } from "../store";
 import { go } from "../route";
 import { Ask, Dialog, Icon, Loading, Page } from "../ui";
@@ -29,11 +29,11 @@ export function Panel() {
   const saved = useStore(justSaved);
   useEffect(() => {
     if (!who?.name || !saved) return;
-    // Just made or changed, and never asked about: whether everyone may have it.
+    // Just made or changed, and never asked about: whether everyone may have it. Or refused, and changed since: whether to send it again.
     void load().then((all) => {
       const quiz = all.find((q) => q.id === saved);
       justSaved.set(null);
-      if (quiz?.shared?.standing === "private" && !quiz.shared.asked) setSharing(quiz);
+      if (quiz?.shared?.standing === "refused" || (quiz?.shared?.standing === "private" && !quiz.shared.asked)) setSharing(quiz);
     });
   }, [saved, who?.id, who?.name]);
   useEffect(() => {
@@ -55,6 +55,7 @@ export function Panel() {
     }
   };
   const nameOf = (q: QuizCard) => pick(q.title, lang.value) || t.untitled;
+  const sharingOf = (q: QuizCard) => (q.shared && q.shared.standing !== "private" ? standing(q.shared) : t.shareQuiz);
   const open = async (quiz: unknown) => go(`/panel/${(await quizzes.create(quiz)).id}`);
   const copy = async (q: QuizCard) => {
     const { quiz } = await quizzes.get(q.id);
@@ -82,11 +83,12 @@ export function Panel() {
                 <div class="row">
                   <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
-                  <button type="button" class="round" title={t.shareQuiz} aria-label={`${t.shareQuiz}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="share" /></button>
+                  <button type="button" class="round" title={sharingOf(q)} aria-label={`${sharingOf(q)}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="share" /></button>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
                 </div>
+                {q.shared?.standing === "refused" && <div class="refused-row"><WhyNot why={q.shared.why} /><button type="button" class="btn small quiet" onClick={() => setSharing(q)}>{t.shareAgain}</button></div>}
               </li>
             ))}
           </ul>

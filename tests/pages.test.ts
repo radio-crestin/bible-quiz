@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Page, chromium } from "playwright-core";
-import { Person, SITE, Seat } from "./support";
+import { Person, SITE, Seat, sql } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
 setDefaultTimeout(30_000);
@@ -244,6 +244,27 @@ describe("sharing a quiz", () => {
     await button(page, "Yes, make it public").click();
     await button(page, "OK").click();
     await card(page, "First").getByText("Waiting for approval").waitFor();
+  }));
+
+  test("a refused one says why where its maker looks, and once changed it can be sent again", () => visit(async (page) => {
+    await signUp(page, "Lea");
+    await write(page, "Refused");
+    await button(page, "Done").click();
+    await button(page, "Yes, make it public").click();
+    await button(page, "OK").click();
+    await card(page, "Refused").getByText("Waiting for approval").waitFor();
+    await sql("UPDATE quiz SET share = 'refused', share_why = 'Only one question.' WHERE share = 'waiting' AND data::jsonb #>> '{title,en}' = 'Refused'");
+    await page.reload();
+    await card(page, "Refused").getByText("Only one question.").waitFor();
+    await card(page, "Refused").getByRole("link", { name: "Edit" }).click();
+    await page.locator(".editor-says").getByText("Only one question.").waitFor();
+    await page.locator(".strip ol .strip-item").first().click();
+    await page.locator(".paper textarea, .paper input").first().fill("Who built the big ark?");
+    await button(page, "Done").click();
+    await page.locator("dialog").getByText("Only one question.").waitFor();
+    await page.locator("dialog").getByRole("button", { name: "Send it again" }).click();
+    await button(page, "OK").click();
+    await card(page, "Refused").getByText("Waiting for approval").waitFor();
   }));
 
   test("closing the window is a no: it isn't asked again", () => visit(async (page) => {

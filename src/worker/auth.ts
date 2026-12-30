@@ -77,6 +77,8 @@ function create(env: Env, origin: string) {
           const from = ctx.method === "POST" ? "body" : "query";
           return ctx[from]?.resource ? undefined : { context: { [from]: { resource: `${origin}/mcp` } } };
         }
+        // An assistant may name an address that hears of each sign-out, and Better Auth waits for its answer, up to 5 seconds, while a new password lets nobody in (index.ts). None needs it here.
+        if (ctx.path === "/oauth2/register") delete ctx.body?.backchannel_logout_uri;
         if (ctx.path !== "/delete-user") return;
         const session = await getSessionFromCtx(ctx);
         // The page says which account it shows: in another window, someone else may have signed in since.
@@ -87,7 +89,7 @@ function create(env: Env, origin: string) {
     },
     rateLimit: { enabled: true, storage: "database", customRules: { "/delete-user": { window: 10, max: 3 } } },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
-    disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last: a key given before the scopes below could still ask who the person is
+    disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo", "/oauth2/create-client", "/oauth2/update-client"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last two: assistants register by themselves the last: a key given before the scopes below could still ask who the person is
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({

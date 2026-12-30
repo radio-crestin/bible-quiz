@@ -21,3 +21,6 @@ CREATE TABLE game (
 );
 CREATE INDEX game_began ON game (began DESC);
 CREATE INDEX game_quiz ON game (quiz_id);
+
+-- No assistant is told of a sign-out any more: src/worker/auth.ts.
+UPDATE "oauthClient" SET "backchannelLogoutUri" = NULL WHERE "backchannelLogoutUri" IS NOT NULL;

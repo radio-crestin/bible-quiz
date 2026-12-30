@@ -20,6 +20,7 @@ export const SHARE = {
   waitingHint: ["Încă nu apare în listă. Îl poți schimba între timp: îl citim așa cum este când ajungem la el.", "It isn't in the list yet. You can still change it: we read it as it is when we get to it."],
   refusedHint: ["Nu apare în lista publică. Îl poți schimba și trimite din nou.", "It isn't in the public list. You can change it and send it again."],
   refusedWhy: ["De ce:", "Why:"],
+  refusedEdit: ["Acest concurs nu a fost aprobat pentru lista publică. Schimbă-l și apasă Gata, apoi îl poți trimite din nou.", "This quiz was not approved for the public list. Change it and press Done, then you can send it again."],
   publicHint: ["Oricine îl vede și îl poate juca. Dacă îl schimbi, iese din listă până îl aprobăm din nou.", "Anyone sees it and can play it. If you change it, it leaves the list until we approve it again."],
   shareAgain: ["Trimite-l din nou", "Send it again"],
   takeBack: ["Nu-l mai trimite", "Don't send it any more"],

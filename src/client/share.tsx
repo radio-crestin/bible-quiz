@@ -15,6 +15,9 @@ type Shareable = Pick<QuizCard, "id" | "title"> & { shared: NonNullable<QuizCard
 export const standing = ({ standing }: Shareable["shared"]) => ({ private: t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused })[standing];
 export const Stands = ({ shared }: { shared: Shareable["shared"] }) => <span class={`state-tag ${shared.standing}`}>{standing(shared)}</span>;
 
+/** What a maker reads of a refusal, with the reason if there is one. */
+export const WhyNot = ({ why }: { why: string | null | undefined }) => (why ? <p class="why-not"><b>{t.refusedWhy}</b> {why}</p> : null);
+
 /** Whether a quiz is for everyone: what that means, and a yes or a no; later, where it stands, and the way back. */
 export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable; onClose: () => void; onChange: (now: QuizFull) => void; onProblems: () => void }) {
   const owner = Boolean(useStore(me)?.owner);
@@ -56,7 +59,7 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
   if (sent) [title, inside] = [owner ? t.shareIsOn : t.shareSent, <>{!owner && <p>{t.shareSentHint}</p>}<button type="button" class="btn big" onClick={onClose}>{t.shareOk}</button></>];
   else if (stands === "waiting") [title, inside] = [t.standsWaiting, <><p>{t.waitingHint}</p>{trouble}{no(t.takeBack)}</>];
   else if (stands === "public") [title, inside] = [t.shareIsOn, <>{!owner && <p>{t.publicHint}</p>}{trouble}{no(t.makePrivate)}</>];
-  else if (stands === "refused") [title, inside] = [t.standsRefused, <>{why && <p class="why-not"><b>{t.refusedWhy}</b> {why}</p>}<p>{t.refusedHint}</p>{trouble}{yes(t.shareAgain)}</>];
+  else if (stands === "refused") [title, inside] = [t.standsRefused, <><WhyNot why={why} /><p>{t.refusedHint}</p>{trouble}{yes(t.shareAgain)}</>];
   return (
     <Dialog label={title} onClose={close}>
       <div class="share"><small>{name}</small><h2>{title}</h2>{inside}</div>
