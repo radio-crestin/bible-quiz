@@ -487,3 +487,35 @@ test("the end of the first page has the two smaller links on a line of their own
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
 }));
+
+/** All that these pages ask of the sign-in library, of which only the named addresses are open: SIGN_IN in src/worker/index.ts. */
+test("somebody makes an account, leaves it, comes back to let an assistant in, and deletes it", () => visit(async (page) => {
+  const email = `${crypto.randomUUID()}@example.com`, submit = page.locator("button[type=submit]");
+  const type = async (password: string) => {
+    await page.fill("[name=email]", email);
+    await page.fill("[name=password]", password);
+    await submit.click();
+  };
+  await page.goto(`${SITE}/account`);
+  await button(page, "Create a new account").click();
+  await type("o-parola-buna");
+  await button(page, "Sign out").click();
+  await page.waitForURL(`${SITE}/`);
+
+  const back = `${SITE}/privacy`;
+  const { client_id } = (await new Person().send("POST", "/api/auth/oauth2/register", { client_name: "Un asistent", redirect_uris: [back], token_endpoint_auth_method: "none" })).body;
+  await page.goto(`${SITE}/api/auth/oauth2/authorize?${new URLSearchParams({ client_id, response_type: "code", redirect_uri: back, state: "s", scope: "offline_access", code_challenge: "x".repeat(43), code_challenge_method: "S256" })}`);
+  await type("nu-e-asta-deloc");
+  await page.getByText("The email or the password is wrong.").waitFor();
+  await type("o-parola-buna");
+  await page.getByText("Un asistent").waitFor();
+  await button(page, "Allow").click();
+  await page.waitForURL((url) => url.pathname === "/privacy" && url.searchParams.has("code"));
+
+  await page.goto(`${SITE}/account`);
+  await button(page, "Delete my account").click();
+  await page.fill("dialog [name=password]", "o-parola-buna");
+  await button(page, "Delete for good").click();
+  await page.waitForURL(`${SITE}/`);
+  expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
+}));
