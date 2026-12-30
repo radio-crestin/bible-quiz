@@ -32,13 +32,13 @@ const wrong = (status: number, code: string) => new Response(`<?xml version="1.0
 
 export function bucket(folder: string, port = 0) {
   const parts = new Map<string, Map<number, Blob>>(); // a large file comes in parts
-  /** What went wrong on purpose: every answer waits so long, or is an error. For tests. */
+  /** What went wrong on purpose: what is put there takes so long, or every answer is an error. For tests. */
   const trouble = { wait: 0, down: false };
   const server = Bun.serve({
     port, hostname: "127.0.0.1", maxRequestBodySize: 1e9, idleTimeout: 60,
     async fetch(request) {
       const url = new URL(request.url), path = decodeURIComponent(url.pathname);
-      if (trouble.wait) await Bun.sleep(trouble.wait);
+      if (trouble.wait && request.method === "PUT") await Bun.sleep(trouble.wait);
       if (trouble.down) return wrong(503, "SlowDown");
       if (path.includes("..") || !signed(request, url)) return wrong(403, "AccessDenied");
       const at = join(folder, path), file = Bun.file(at), upload = url.searchParams.get("uploadId");
