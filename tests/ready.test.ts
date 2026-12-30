@@ -1,9 +1,12 @@
-import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
-import { type Ready, asked, collection, compose } from "../scripts/ready/compose";
-import { sql } from "../scripts/ready/load";
+import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
+import { everyReady } from "../scripts/ready/load";
+import { putReady } from "../src/worker/shelf";
+import { table } from "./database";
 import { lookAlikes } from "../scripts/ready/same";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const all = await collection();
 const made = compose(all);
@@ -111,46 +114,62 @@ test("a question about a chapter says of which book, unless it does already or a
   expect(ask("Cine pleacă?", ["a", "b"])).toBe("Cine pleacă?");
 });
 
-test("the database gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
-  const db = new Database(":memory:");
-  db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0005_results", "0007_search", "0013_plays"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
-  const [first, second, third] = made;
-  const load = (some: typeof made) => db.exec(sql(some, true));
-  const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
-  const asLongAgo = () => db.run("UPDATE quiz SET updated_at = 1");
-  load([first!, second!]);
-  asLongAgo();
-  load([first!, second!]);
-  expect(rows()).toEqual([{ id: first!.id, version: 1, updated_at: 1 }, { id: second!.id, version: 1, updated_at: 1 }]);
-  db.query("UPDATE quiz SET data = json_set(data, '$.title.ro', 'Al meu'), version = 2 WHERE id = ?").run(first!.id);
-  load([{ ...first!, quiz: { ...first!.quiz, title: { ro: "Altul", en: "Other" } } }, third!]);
-  expect(rows()).toEqual([{ id: first!.id, version: 2, updated_at: 1 }, { id: third!.id, version: 1, updated_at: expect.any(Number) }]);
-  expect(db.query("SELECT data ->> '$.title.ro' AS title FROM quiz WHERE id = ?").get(first!.id)).toEqual({ title: "Al meu" });
-  expect(db.query("SELECT count(*) AS n FROM quiz_search").get()).toEqual({ n: 2 });
-  asLongAgo();
-  load([{ ...third!, quiz: { ...third!.quiz, title: { ro: "Nou", en: "New" } } }]);
-  expect(rows()).toEqual([{ id: first!.id, version: 2, updated_at: 1 }, { id: third!.id, version: 1, updated_at: expect.any(Number) }]);
-  expect(db.query("SELECT updated_at > 1 AS later, data ->> '$.title.ro' AS title FROM quiz WHERE id = ?").get(third!.id)).toEqual({ later: 1, title: "Nou" });
-  // with many more than one statement can name, each that is gone goes, and only those
-  const many = Array.from({ length: 1201 }, (_, n) => ({ ...first!, id: `rc-many-${n}` }));
-  load(many);
-  const kept = many.filter((_, n) => n % 2);
-  load(kept);
-  expect((db.query("SELECT id FROM quiz WHERE id LIKE 'rc-many-%'").all() as { id: string }[]).map((r) => r.id).sort()).toEqual(kept.map((m) => m.id).sort());
-  expect(db.query("SELECT count(*) AS n FROM ready_part").get()).toEqual({ n: 0 });
-  expect(Math.max(...sql(kept).split("\n").map((line) => Buffer.byteLength(line)))).toBeLessThan(100_000);
-});
+describe("the database", () => {
+  const ready = (some: typeof made) => some.map(({ id, quiz }) => ({ id, quiz }));
+  const titled = (m: Made, ro: string): Made => ({ ...m, quiz: { ...m.quiz, title: { ro, en: ro } } });
 
-test("a ready quiz that comes back with other questions starts its leaderboard again, one with another title does not", async () => {
-  const db = new Database(":memory:");
-  db.run("CREATE TABLE user (id TEXT PRIMARY KEY)");
-  for (const file of ["0002_quizzes", "0005_results", "0007_search", "0013_plays"]) db.run(await Bun.file(`migrations/${file}.sql`).text());
-  const [first, second, third] = made;
-  db.exec(sql([first!, second!, third!], true));
-  db.query("UPDATE quiz SET version = 2 WHERE id = ?").run(third!.id); // the owner's own now: it stays, and so do its results
-  for (const { id } of [first!, second!, third!]) db.query("INSERT INTO result VALUES (?, 'someone', 'Miriam27', 900, 1, 1)").run(id);
-  const other = (m: typeof first) => ({ ...m!, quiz: { ...m!.quiz, slides: m!.quiz.slides.slice(1) } });
-  db.exec(sql([{ ...first!, quiz: { ...first!.quiz, title: { ro: "Nou", en: "New" } } }, other(second), other(third)], true));
-  expect((db.query("SELECT quiz_id AS id FROM result").all() as { id: string }[]).map((r) => r.id).sort()).toEqual([first!.id, third!.id].sort());
+  test("gets them once, keeps what the owner changed, and drops those that are no longer made", async () => {
+    const { db, d1 } = await table();
+    const [first, second, third] = made as [Made, Made, Made];
+    const load = (some: typeof made) => putReady(d1, ready(some));
+    const rows = () => db.query("SELECT id, version, updated_at FROM quiz ORDER BY position").all();
+    const asLongAgo = () => db.run("UPDATE quiz SET updated_at = 1");
+    await load([first, second]);
+    await asLongAgo();
+    await db.run("DELETE FROM site"); // as if it did not know that it has them
+    await load([first, second]);
+    expect(await rows()).toEqual([{ id: first.id, version: 1, updated_at: 1 }, { id: second.id, version: 1, updated_at: 1 }]);
+    await db.query("UPDATE quiz SET data = ?, version = 2 WHERE id = ?").run(JSON.stringify(titled(first, "Al meu").quiz), first.id);
+    await load([titled(first, "Altul"), third]);
+    expect(await rows()).toEqual([{ id: first.id, version: 2, updated_at: 1 }, { id: third.id, version: 1, updated_at: expect.any(Number) }]);
+    expect(await db.query("SELECT data::json #>> '{title,ro}' AS title FROM quiz WHERE id = ?").get(first.id)).toEqual({ title: "Al meu" });
+    expect(await db.query("SELECT count(*) AS n FROM quiz_search").get()).toEqual({ n: 2 });
+    await asLongAgo();
+    await load([titled(third, "Nou")]);
+    expect(await rows()).toEqual([{ id: first.id, version: 2, updated_at: 1 }, { id: third.id, version: 1, updated_at: expect.any(Number) }]);
+    expect(await db.query("SELECT updated_at > 1 AS later, data::json #>> '{title,ro}' AS title FROM quiz WHERE id = ?").get(third.id)).toEqual({ later: true, title: "Nou" });
+    // More than go in at once: each that is gone goes, and only those.
+    const many = Array.from({ length: 450 }, (_, n) => ({ ...first, id: `rc-many-${n}` }));
+    await load(many);
+    const kept = many.filter((_, n) => n % 2);
+    await load(kept);
+    expect((await db.query("SELECT id FROM quiz WHERE id LIKE 'rc-many-%'").all()).map((r) => r.id).sort()).toEqual(kept.map((m) => m.id).sort());
+  });
+
+  test("starts the leaderboard of one that comes back with other questions again, and not that of one with another title", async () => {
+    const { db, d1 } = await table();
+    const [first, second, third] = made as [Made, Made, Made];
+    await putReady(d1, ready([first, second, third]));
+    await db.query("UPDATE quiz SET version = 2 WHERE id = ?").run(third.id); // the owner's own now: it stays, and so do its results
+    for (const { id } of [first, second, third]) {
+      await db.query("INSERT INTO result VALUES (?, 'someone', 'Miriam27', 900, 1, 1)").run(id);
+      await db.query("INSERT INTO play VALUES (?, 4, 3, 1500)").run(id);
+    }
+    const other = (m: Made) => ({ ...m, quiz: { ...m.quiz, slides: m.quiz.slides.slice(1) } });
+    await putReady(d1, ready([titled(first, "Nou"), other(second), other(third)]));
+    expect((await db.query("SELECT quiz_id AS id FROM result").all()).map((r) => r.id).sort()).toEqual([first.id, third.id].sort());
+    expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(second.id)).toEqual({ games: 4, ended: 0, score: 0 });
+    expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(first.id)).toEqual({ games: 4, ended: 3, score: 1500 });
+  });
+
+  test("has all of them, each question once in the search, in the order of the list", async () => {
+    const { db, d1, quizzes } = await table();
+    const all = await everyReady();
+    await putReady(d1, all);
+    const n = async (sql: string) => (await db.query(sql).get()).n;
+    expect(await n("SELECT count(*) AS n FROM quiz")).toBe(all.length);
+    expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
+    expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
+    expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
+  }, 120_000);
 });

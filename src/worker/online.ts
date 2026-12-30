@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { LiveObject } from "../host/live";
 import type { Way } from "../shared/protocol";
 import type { OpenLobby } from "../shared/results";
 import type { Played } from "./game";
@@ -9,7 +9,7 @@ const KEY = "lobby:";
 interface Lobby extends OpenLobby { code: string }
 
 /** Where people who play online meet: one open lobby for each quiz. There is a single one of these for the whole site. */
-export class Online extends DurableObject<Env> {
+export class Online extends LiveObject<Env> {
   private turns = new Map<string, Promise<string>>();
 
   /** The code of the room to wait in. Asked for at the same moment by many, all get the same one. */

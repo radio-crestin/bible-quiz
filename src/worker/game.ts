@@ -23,6 +23,7 @@ export const ALONE_RIGHT_MS = 4000, ALONE_WRONG_MS = 5000;
 // One room counts so many games as fast as they are played, and then one for each of these: each writes to the database, and a game begun and ended in a loop never stops.
 const PLAYS_AT_ONCE = 20;
 const PLAY_MS = 60_000;
+const BACK_MS = 5000; // the longest a phone waits before it tries again: src/client/live.ts
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
@@ -220,9 +221,12 @@ export class Game {
   }
 
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
-  restarted(here: ReadonlySet<string>, now: number) {
+  restarted(here: ReadonlySet<string>, now: number, away = 0) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
     if (!here.size) this.pause();
+    if (!away) return;
+    // The clock stood still while the site was away, and until the phones are back: nobody loses a question to it.
+    for (const time of ["opensAt", "closesAt", "movesAt"] as const) if (this.state[time]) this.state[time] += away + BACK_MS;
   }
 
   /** Alone, the game stops when its player goes away: a question is asked anew when they are back, and an answer has its whole moment again. */

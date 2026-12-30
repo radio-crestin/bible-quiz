@@ -1,0 +1,19 @@
+/** What is looked for, in PostgreSQL's own language for searches. The words are kept by migrations/0003_search.sql. */
+
+/** Without capitals and marks, as the database keeps words: its plain() does the same. */
+export const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const wordsOf = (s: string) => plain(s).match(/[\p{Alphabetic}0-9]+/gu) ?? [];
+
+/** Where a word is looked for: any of a search's four places, such as "AB". */
+export type Places = string;
+
+/** What someone typed: every word must be there, whole or as the beginning of a longer one. Only words are left of it, so nothing typed is ever a command. */
+export function matching(typed: string, places: Places, loose = false): string {
+  // Loose: without its last vowel, a word also finds its other endings (minune, minunile; parabola, parabole).
+  return wordsOf(typed.slice(0, 100)).slice(0, 8).map((w) => `'${loose && w.length > 4 ? w.replace(/[aeiou]$/u, "") : w}':*${places}`).join(" & ");
+}
+
+/** These words next to each other, whole. */
+export const phrase = (said: string, places: Places) => wordsOf(said).map((w) => `'${w}':${places}`).join(" <-> ");
+export const any = (parts: string[]) => `(${parts.join(" | ")})`;
+export const all = (parts: string[]) => parts.map((p) => `(${p})`).join(" & ");

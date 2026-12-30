@@ -12,7 +12,7 @@ const chatgpt: Plugin = {
   },
 };
 
-/** Builds the pages into dist/, which the Worker serves: see "assets" in wrangler.jsonc. */
+/** Builds the pages into dist/, which the server gives out: src/host/serve.ts. */
 export default defineConfig({
   plugins: [preact(), chatgpt],
   build: { target: "es2023", assetsInlineLimit: 0 },

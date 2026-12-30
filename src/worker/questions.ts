@@ -1,7 +1,9 @@
+import type { Database } from "../host/db";
 import type { Question, Quiz } from "../shared/quiz";
 import { type Lang, type Text, filled } from "../shared/text";
 import { type Passage, covers, inBoth, passage } from "./bible";
-import { Refused, matching } from "./quizzes";
+import { all, any, matching, phrase, wordsOf } from "./find";
+import { Refused } from "./quizzes";
 
 /**
  * The questions of the public quizzes one by one, each only once: `question_search` (migrations/0007_search.sql) has them,
@@ -10,21 +12,17 @@ import { Refused, matching } from "./quizzes";
 export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number }
 type Known = Question & { id: string };
 
-// In the queries below a quiz is looked up by its id (CROSS JOIN, +public): left to itself, the database goes through all the public ones.
-/** Beyond this they are not counted, nor put in order: each one read counts against what the free plan lets us read in a day. */
+/** Beyond this they are not counted, nor put in order. */
 const MANY = 1000;
 const upTo = (n: number) => (n > MANY ? `more than ${MANY}` : n);
-const words = (s: string) => s.normalize("NFC").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
-const known = (id: string) => `known : id${[...new TextEncoder().encode(id)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 
-/** The parts of what is asked for, each in the search's own language. */
+/** The parts of what is asked for, each in the search's own language: A is the question in Romanian, B in English, C its verses, D its tags. */
 function filters({ words: typed = "", tags = [], bible, category, language }: Asked, loose = false) {
   const parts: { name: string; match: string }[] = [];
-  const some = matching(typed.replace(/\bxq/gi, "xq-none-"), loose); // the index's own marks are not words
-  if (some) parts.push({ name: `words "${typed.trim()}"`, match: `{${language ?? "ro en"} refs tags} : (${some})` });
+  const some = matching(typed.replace(/\bxq/gi, "xq-none-"), language === "ro" ? "ACD" : language === "en" ? "BCD" : "ABCD", loose); // the index's own marks are not words
+  if (some) parts.push({ name: `words "${typed.trim()}"`, match: some });
   for (const tag of tags) {
-    const whole = words(tag);
-    if (whole.length) parts.push({ name: `tag "${tag}"`, match: `tags : "xqx ${whole.join(" ")} xqx"` });
+    if (wordsOf(tag).length) parts.push({ name: `tag "${tag}"`, match: phrase(`xqx ${tag} xqx`, "D") });
   }
   let at: Passage | null = null;
   if (bible?.trim()) {
@@ -32,18 +30,18 @@ function filters({ words: typed = "", tags = [], bible, category, language }: As
     if (!at) throw new Refused("invalid", `bible: "${bible}" is not one book of the Bible. Write it like "John", "Ioan 3", "1 Samuel 16-18" or "John 3:16-18"`);
     const [first, last] = at.chapters ?? [];
     const chapters = first === undefined ? [""] : Array.from({ length: last! - first + 1 }, (_, i) => ` ${first + i}`);
-    parts.push({ name: `bible "${bible}"`, match: `refs : (${at.books.flatMap(inBoth).flatMap((book) => chapters.map((c) => `"xqx ${words(book).join(" ")}${c}"`)).join(" OR ")})` });
+    parts.push({ name: `bible "${bible}"`, match: any(at.books.flatMap(inBoth).flatMap((book) => chapters.map((c) => phrase(`xqx ${book}${c}`, "C")))) });
   }
-  if (category) parts.push({ name: `category "${category}"`, match: `tags : xq${category}` });
-  if (language) parts.push({ name: `language "${language}"`, match: `tags : xq${language}` });
+  if (category) parts.push({ name: `category "${category}"`, match: `'xq${category}':D` });
+  if (language) parts.push({ name: `language "${language}"`, match: `'xq${language}':D` });
   return { parts, at };
 }
 
-export async function findQuestions(db: D1Database, asked: Asked): Promise<Found> {
+export async function findQuestions(db: Database, asked: Asked): Promise<Found> {
   const [from, count] = [asked.from ?? 0, asked.count ?? 20];
   const many = async (match: string) =>
-    (await db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM question_search WHERE question_search MATCH ?1 LIMIT ${MANY + 1})`).bind(match).first<{ n: number }>())!.n;
-  const whole = (parts: { match: string }[]) => parts.map((p) => `(${p.match})`).join(" AND ") || "tags : xqx";
+    (await db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM question_search WHERE words @@ ?1::tsquery LIMIT ${MANY + 1}) AS found`).bind(match).first<{ n: number }>())!.n;
+  const whole = (parts: { match: string }[]) => all(parts.map((p) => p.match)) || "'xqx':D";
 
   let { parts, at } = filters(asked);
   let match = whole(parts);
@@ -53,12 +51,11 @@ export async function findQuestions(db: D1Database, asked: Asked): Promise<Found
     if (loose !== match && (total = await many(loose))) match = loose;
   }
   // Verses: the search knows where a reference begins, not how far it goes, so the chapter's own are read through.
-  let only: string | null = null;
+  let only: number[] | null = null;
   if (at?.verses && total) {
-    const { results } = await db.prepare(`SELECT rowid AS n, refs FROM question_search WHERE question_search MATCH ?1 LIMIT ${MANY}`).bind(match).all<{ n: number; refs: string }>();
-    const right = results.filter(({ refs }) => covers(refs, at!)).map(({ n }) => n);
-    total = right.length;
-    only = JSON.stringify(right);
+    const { results } = await db.prepare(`SELECT n, refs FROM question_search WHERE words @@ ?1::tsquery LIMIT ${MANY}`).bind(match).all<{ n: number; refs: string }>();
+    only = results.filter(({ refs }) => covers(refs, at!)).map(({ n }) => n);
+    total = only.length;
   }
   if (!total) {
     const alone = await Promise.all(parts.map(async ({ name, match }) => `${name}: ${upTo(await many(match))}`));
@@ -67,12 +64,12 @@ export async function findQuestions(db: D1Database, asked: Asked): Promise<Found
       try: `${parts.length > 1 ? `Nothing has all of these together. Each alone finds: ${alone.join("; ")}. Leave one out.` : "Nothing was found."} Try one word, or a tag from list_question_tags. What is still missing, write yourself.`,
     };
   }
-  const near = words(asked.words ?? "").length > 0 && total <= MANY;
+  const near = wordsOf(asked.words ?? "").length > 0 && total <= MANY;
   const { results } = await db.prepare(
-    `SELECT found.id, quiz.data -> ('$.slides[' || found.nth || ']') AS slide, quiz.data -> '$.source' AS source
-     FROM (SELECT rowid AS n, id, quiz_id, nth${near ? ", bm25(question_search, 0, 0, 0, 0, 3, 3, 1, 2) AS far" : ""} FROM question_search
-       WHERE question_search MATCH ?1${only ? " AND rowid IN (SELECT value FROM json_each(?4))" : ""} ORDER BY ${near ? "far, rowid" : "rowid"} LIMIT ?2 OFFSET ?3) AS found
-     CROSS JOIN quiz ON quiz.id = found.quiz_id AND +quiz.public = 1 ORDER BY ${near ? "far, n" : "n"}`,
+    `SELECT found.id, (quiz.data::json -> 'slides' -> found.nth)::text AS slide, (quiz.data::json -> 'source')::text AS source
+     FROM (SELECT n, id, quiz_id, nth${near ? ", ts_rank('{0.67, 0.33, 1, 1}', words, ?1::tsquery, 1) AS near" : ""} FROM question_search
+       WHERE words @@ ?1::tsquery${only ? " AND n = ANY(?4::bigint[])" : ""} ORDER BY ${near ? "near DESC, n" : "n"} LIMIT ?2 OFFSET ?3) AS found
+     JOIN quiz ON quiz.id = found.quiz_id AND quiz.public = 1 ORDER BY ${near ? "near DESC, found.n" : "found.n"}`,
   ).bind(match, count, from, ...(only ? [only] : [])).all<Row>();
   const found = results.map(withSource);
   return {
@@ -108,15 +105,15 @@ export interface Found { total: number | string; next?: number; questions: Given
 export interface Taken { type: "public"; id: string; points?: number; seconds?: number }
 
 /** Puts the public questions in where only their id stands, and gives every public question its source back. */
-export async function withPublic<S extends { type: string }>(db: D1Database, quiz: { source?: Quiz["source"]; slides: (S | Taken)[] }) {
+export async function withPublic<S extends { type: string }>(db: Database, quiz: { source?: Quiz["source"]; slides: (S | Taken)[] }) {
   const isTaken = (s: S | Taken): s is Taken => s.type === "public";
   const idOf = (s: S | Taken) => ("id" in s && typeof s.id === "string" ? s.id : undefined);
   const ids = new Set(quiz.slides.flatMap((s) => (isTaken(s) || (s.type === "question" && !("source" in s && s.source)) ? (idOf(s) ?? []) : [])));
   if (!ids.size) return quiz;
   const { results } = await db.prepare(
-    `SELECT found.id, quiz.data -> ('$.slides[' || nth || ']') AS slide, quiz.data -> '$.source' AS source
-     FROM (SELECT id, quiz_id, nth FROM question_search WHERE question_search MATCH ?1) AS found CROSS JOIN quiz ON quiz.id = found.quiz_id AND +quiz.public = 1`,
-  ).bind([...ids].map(known).join(" OR ")).all<Row>();
+    `SELECT found.id, (quiz.data::json -> 'slides' -> nth)::text AS slide, (quiz.data::json -> 'source')::text AS source
+     FROM question_search AS found JOIN quiz ON quiz.id = found.quiz_id AND quiz.public = 1 WHERE found.id = ANY(?1::text[])`,
+  ).bind([...ids]).all<Row>();
   const theirs = new Map(results.map((r) => [r.id, withSource(r)]));
   const slides = quiz.slides.map((s, i) => {
     const id = idOf(s);

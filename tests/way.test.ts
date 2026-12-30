@@ -1,16 +1,15 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { MAX_PLAYERS } from "../src/worker/game";
+import site from "../src/worker/index";
 
-/** The Worker itself, with no site running: what it does before anything else is asked of the rest of the site. */
-mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(protected ctx: unknown, protected env: unknown) {} } })); // the same as in the other files: it lasts for all of them
-const { default: site } = await import("../src/worker/index");
+/** The API itself, with no site running: what it does before anything else is asked of the rest of the site. */
 
 const counted: string[] = [];
 let open = true;
 const env = { REQUESTS: { limit: async ({ key }: { key: string }) => (counted.push(key), { success: open }) }, CONTROLLER: "", CONTACT: "" } as unknown as Env;
 const ask = async (path: string, from: string, method = "GET") => {
   counted.length = 0;
-  const { status } = await site.fetch(new Request(`https://quiz.test${path}`, { method, headers: { "cf-connecting-ip": from, origin: "https://quiz.test" } }), env, {} as ExecutionContext);
+  const { status } = await site.fetch(new Request(`https://quiz.test${path}`, { method, headers: { "cf-connecting-ip": from, origin: "https://quiz.test" } }), env);
   return { status, counted: [...counted] };
 };
 
@@ -34,6 +33,6 @@ test("new games are counted by the whole network too, or one IPv6 connection cou
 });
 
 test("the biggest game can come in from one address, home page and all, within the limit", async () => {
-  const [, limit, period] = (await Bun.file("wrangler.jsonc").text()).match(/"REQUESTS".*"limit": (\d+), "period": (\d+)/)!;
+  const [, limit, period] = (await Bun.file("src/server.ts").text()).match(/REQUESTS: limiter\(\{ limit: (\d+), period: (\d+) \}/)!;
   expect([Number(limit) >= MAX_PLAYERS * 10, period]).toEqual([true, "60"]); // a phone asks eight times
 });

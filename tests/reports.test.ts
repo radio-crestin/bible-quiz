@@ -1,9 +1,11 @@
-import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Report, Reportable } from "../src/shared/protocol";
 import type { Question, Quiz } from "../src/shared/quiz";
+import { first as ready } from "../scripts/ready/load";
 import { Quizzes } from "../src/worker/quizzes";
 import { Reports, keepReport } from "../src/worker/reports";
+import { putReady } from "../src/worker/shelf";
+import { table } from "./database";
 import { Person, Seat } from "./support";
 
 setDefaultTimeout(30_000);
@@ -12,22 +14,10 @@ const t = (ro: string, en = ro) => ({ ro, en });
 const ask = (text: string, more: object = {}) => ({ type: "question", text: t(text), options: [{ text: t("da"), correct: true }, { text: t("nu") }], seconds: 5, ...more });
 const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), autoAdvance: false, leaderboardEvery: 1, slides });
 
-/** D1 over a real SQLite, with every migration. */
-async function database(whole = true) {
-  const db = new Database(":memory:");
-  db.run("PRAGMA foreign_keys = ON");
-  db.run("CREATE TABLE user (id TEXT PRIMARY KEY); INSERT INTO user VALUES ('ana'), ('dan'), ('olga')");
-  for (const file of ["0002_quizzes", "0003_ready_quizzes", "0005_results", "0013_plays", ...(whole ? ["0009_reports"] : [])]) db.run(await Bun.file(`migrations/${file}.sql`).text());
-  const prepare = (sql: string) => {
-    const bound = (...values: any[]) => ({
-      first: async () => db.query(sql).get(...values),
-      all: async () => ({ results: db.query(sql).all(...values) }),
-      run: async () => ({ meta: { changes: db.query(sql).run(...values).changes } }),
-    });
-    return { bind: bound, ...bound() };
-  };
-  const batch = (all: { run: () => Promise<unknown> }[]) => Promise.all(all.map((s) => s.run()));
-  const d1 = { prepare, batch } as unknown as D1Database;
+/** The site's database with the first ready quizzes. */
+async function database() {
+  const { db, d1 } = await table();
+  await putReady(d1, await ready());
   const as = (id: string, owner = false) => {
     const who = { id, name: id, owner, email: "", password: true };
     return { quizzes: new Quizzes(d1, who), reports: new Reports(d1, who) };
@@ -39,12 +29,15 @@ const first = (q: Quiz) => questions(q)[0]!;
 const fixed = (q: Question, ro: string): Question => ({ ...q, options: [{ text: t(ro), correct: true }, { text: t("altul"), correct: false }] });
 
 describe("the reports of a quiz", () => {
-  test("the migration gives every ready question an id of its own, and a copy keeps it", async () => {
+  test("every ready question has an id of its own, and a copy keeps it", async () => {
     const { db, ana } = await database();
-    const all = db.query("SELECT data FROM quiz").all().flatMap((r) => questions(JSON.parse((r as { data: string }).data)));
+    const quizzes = (await db.query("SELECT data FROM quiz").all()).map((r) => questions(JSON.parse((r as { data: string }).data)));
+    const all = quizzes.flat();
     expect(all.length).toBeGreaterThan(100);
     expect(all.every((q) => /^[\w-]{1,64}$/.test(q.id!))).toBe(true);
-    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
+    for (const own of quizzes) expect(new Set(own.map((q) => q.id)).size).toBe(own.length);
+    const asked = new Map(all.map((q) => [q.id, JSON.stringify([q.text, q.options])]));
+    for (const q of all) expect(asked.get(q.id)).toBe(JSON.stringify([q.text, q.options])); // the same id in two quizzes is the same question
     const ready = (await ana.quizzes.get("exodus")).quiz;
     expect(first((await ana.quizzes.create(ready)).quiz).id).toBe(first(ready).id!);
   });
@@ -60,75 +53,12 @@ describe("the reports of a quiz", () => {
     expect(new Set(ids).size).toBe(4);
   });
 
-  test("each ready question's id is known in advance, wherever the owner moved it and whatever answers they gave it", async () => {
-    const { db } = await database(false);
-    const read = () => JSON.parse((db.query("SELECT data FROM quiz WHERE id = 'christmas'").get() as { data: string }).data) as Quiz;
-    const slides = read().slides;
-    const [one, two, three] = slides as [Question, Question, Question];
-    const changed = [ask("Added"), three, { ...fixed(two, "Noe") }, { ...one, text: t("Reworded") }, { ...fixed(three, "x") }, ...slides.slice(3)];
-    db.query("UPDATE quiz SET data = json_set(data, '$.slides', json(?)) WHERE id = 'christmas'").run(JSON.stringify(changed));
-    db.query("INSERT INTO quiz VALUES ('mine', 'ana', 0, 99, 1, 2, ?, 0, 0)").run(JSON.stringify(quiz(two, ask("Mine"))));
-    db.run(await Bun.file("migrations/0009_reports.sql").text());
-    const ids = questions(read()).map((q) => q.id!);
-    expect(ids.slice(1, 3)).toEqual(["christmas-3", "christmas-2"]);
-    for (const n of [0, 3, 4]) expect(ids[n]).toMatch(/^[0-9a-f]{32}$/);
-    expect(ids.slice(5)).toEqual(slides.slice(3).map((_, n) => `christmas-${n + 4}`));
-    const mine = JSON.parse((db.query("SELECT data FROM quiz WHERE id = 'mine'").get() as { data: string }).data) as Quiz;
-    expect(first(mine).id).toBe("christmas-2");
-  });
-
-  test("a quiz whose questions all have ids is not written again, and a copy without one takes the id its question already has", async () => {
-    const { db } = await database(); // the ready quizzes have their ids
-    const add = (id: string, owner: string | null, ...slides: object[]) => db.query("INSERT INTO quiz VALUES (?, ?, 1, 99, 1, ?, ?, 0, 0)").run(id, owner, slides.length, JSON.stringify(quiz(...slides)));
-    const read = (id: string) => questions(JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data));
-    const { id: known, ...bare } = read("christmas")[1]!;
-    add("dans", "dan", ask("Dan's", { id: "dans-own" }), { ...bare, id: "not-the-ready-one" });
-    add("copy", "ana", bare, ask("Dan's"), ask("Kept", { id: "kept" }), ask("New"), { type: "info", text: t("Info") });
-    const now = () => db.query("SELECT id, data FROM quiz WHERE id <> 'copy' ORDER BY id").all();
-    const before = now();
-    const again = (await Bun.file("migrations/0009_reports.sql").text()).split("-- What players wrote")[0]!;
-    db.run("CREATE TABLE written (id TEXT); CREATE TRIGGER wrote AFTER UPDATE ON quiz BEGIN INSERT INTO written VALUES (new.id); END");
-    db.run(again);
-    expect(db.query("SELECT id FROM written").all()).toEqual([{ id: "copy" }]);
-    expect(now()).toEqual(before);
-    const ids = read("copy").map((q) => q.id!);
-    expect(ids.slice(0, 3)).toEqual([known!, "dans-own", "kept"]);
-    expect(ids[3]).toMatch(/^[0-9a-f]{32}$/);
-    db.run(again);
-    expect(db.query("SELECT count(*) AS n FROM written").get()).toEqual({ n: 1 });
-  });
-
-  test("a copy of a question that has the id of another ready one since gets that id, whatever its words; without ids there, its own", async () => {
-    const same = { "david-solomon-1": "easy-start-5", "christmas-1": "easy-start-2", "christmas-4": "easy-start-12", "miracles-parables-2": "easy-start-8", "miracles-parables-3": "easy-start-10", "miracles-parables-4": "easy-start-9", "easter-1": "easy-start-11", "books-8": "acts-paul-7" };
-    for (const merged of [true, false]) {
-      const { db } = await database(false);
-      const read = (id: string) => JSON.parse((db.query("SELECT data FROM quiz WHERE id = ?").get(id) as { data: string }).data) as Quiz;
-      const write = (id: string, q: Quiz) => db.query("UPDATE quiz SET data = ? WHERE id = ?").run(JSON.stringify(q), id);
-      const place = (id: string) => [id.replace(/-\d+$/, ""), Number(id.match(/\d+$/)![0]) - 1] as const;
-      const copies = Object.keys(same).map((was) => read(place(was)[0]).slides[place(was)[1]]!);
-      db.query("INSERT INTO quiz VALUES ('mine', 'ana', 0, 99, 1, 8, ?, 0, 0)").run(JSON.stringify(quiz(...copies)));
-      if (merged) {
-        for (const id of ["easy-start", "acts-paul", "david-solomon", "miracles-parables", "easter", "books"]) write(id, { ...read(id), slides: read(id).slides.map((s, n) => ({ ...s, id: `${id}-${n + 1}` })) as Quiz["slides"] });
-        for (const [was, now] of Object.entries(same)) {
-          const [[there, at], [from, n]] = [place(was), place(now)];
-          if (there === "christmas") continue; // the owner changed this one, so it still has no ids
-          const q = read(there);
-          q.slides[at] = read(from).slides[n]!;
-          write(there, q);
-        }
-      }
-      db.run(await Bun.file("migrations/0009_reports.sql").text());
-      expect(questions(read("mine")).map((q) => q.id!)).toEqual(merged ? Object.values(same) : Object.keys(same));
-      expect(questions(read("christmas"))[0]!.id).toBe(merged ? "easy-start-2" : "christmas-1");
-    }
-  });
-
   test("the same words count together; past a hundred different ones the first and the last stay, and the others are counted", async () => {
     const { db, d1, ana } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
     for (const words of ["Noe", "noe", "Sem"]) await keepReport(d1, id, first(made), words);
     for (let i = 0; i < 110; i++) await keepReport(d1, id, first(made), `x${i}`);
-    expect((db.query("SELECT count(*) AS n FROM report").get() as { n: number }).n).toBe(101);
+    expect(((await db.query("SELECT count(*) AS n FROM report").get()) as { n: number }).n).toBe(101);
     const [report] = await ana.reports.list();
     expect(report!.answers.find((a) => a.answer === "Noe")!.times).toBe(2);
     expect(report!.answers.reduce((n, a) => n + a.times, 0)).toBe(113);
@@ -222,16 +152,16 @@ describe("the reports of a quiz", () => {
     await ana.quizzes.update(id, 1, quiz(fixed(a, "Sem")));
     await keepReport(d1, id, a, "Noe");
     expect(await ana.reports.list()).toEqual([]);
-    expect(db.query("SELECT * FROM report").all()).toEqual([]);
+    expect((await db.query("SELECT * FROM report").all())).toEqual([]);
   });
 });
 
 test("a correction leaves the scores on the leaderboard as they were given", async () => {
   const { db, ana } = await database();
   const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
-  db.run(`INSERT INTO result VALUES ('${id}', 'someone', 'Ana27', 900, 1, 1)`);
+  await db.run(`INSERT INTO result VALUES ('${id}', 'someone', 'Ana27', 900, 1, 1)`);
   expect(await ana.reports.correct(id, first(made), fixed(first(made), "Noe"))).toEqual({ quizzes: 1 });
-  expect(db.query("SELECT score FROM result WHERE quiz_id = ?").all(id)).toEqual([{ score: 900 }]);
+  expect((await db.query("SELECT score FROM result WHERE quiz_id = ?").all(id))).toEqual([{ score: 900 }]);
 });
 
 describe.concurrent("a player's report, on the site", () => {

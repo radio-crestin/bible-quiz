@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
 import { CLOSED, type Names, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
@@ -37,19 +37,23 @@ const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points ===
 const isLang = (said: unknown): said is Lang => said === "ro" || said === "en";
 
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
-export class GameRoom extends DurableObject<Env> {
+export class GameRoom extends LiveObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
   private after: After | null = null;
   private music: Tune | undefined;
-  private seats = new Map<WebSocket, Seat>();
+  private seats = new Map<LiveSocket, Seat>();
+  private offered = new Set<string>(); // the names that those who are choosing see now
+  private screens = 0;
+  /** How many of those who said who they are have the site in each language. */
+  private readonly langs = new Map<Lang | undefined, number>();
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
-  private pace = new WeakMap<WebSocket, { from: number; count: number }>();
+  private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
 
-  constructor(ctx: DurableObjectState, env: Env) {
+  constructor(ctx: LiveState, env: Env) {
     super(ctx, env);
     const kv = ctx.storage.kv;
     const state = kv.get<Omit<State, "slides">>("state");
@@ -63,15 +67,15 @@ export class GameRoom extends DurableObject<Env> {
     this.after = kv.get<After>("after") ?? null;
     this.reported = new Set(kv.get<string[]>("reported"));
     this.fresh = new Map(kv.get<[string, number][]>("fresh"));
-    for (const ws of ctx.getWebSockets()) this.seats.set(ws, ws.deserializeAttachment() as Seat);
-    this.look();
-    this.game?.restarted(this.here(), Date.now());
+    for (const ws of ctx.getWebSockets()) this.place(ws, ws.deserializeAttachment() as Seat);
+    this.game?.restarted(this.here(), Date.now(), ctx.away);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. */
   async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall"): Promise<boolean> {
     if (this.game || this.after) return false;
+    this.fits(quiz);
     this.game = Game.create(code, quiz, Date.now(), way);
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
@@ -86,11 +90,17 @@ export class GameRoom extends DurableObject<Env> {
     return this.game && (this.ctx.storage.kv.get<string>("at") ?? "");
   }
 
+  /** A quiz may be large, and all the games share one memory. */
+  private fits(quiz: Played) {
+    if (this.ctx.crowded(JSON.stringify(quiz.slides).length)) throw new Crowded();
+  }
+
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (!this.game) return "missing";
     if (!matches(token, this.hostHash)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
+    this.fits(quiz);
     const now = Date.now();
     this.playAgain(now, quiz);
     this.ctx.storage.kv.put("slides", quiz.slides);
@@ -193,10 +203,10 @@ export class GameRoom extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     if (this.game) this.sit(server, { role: null, id: null, host: false });
     else server.close(CLOSED.gone, "no such game");
-    return new Response(null, { status: 101, webSocket: client });
+    return upgrade(client);
   }
 
-  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+  override async webSocketMessage(ws: LiveSocket, raw: string | ArrayBuffer) {
     const now = Date.now();
     if (typeof raw !== "string" || raw.length > MAX_MESSAGE || this.tooFast(ws, now)) return ws.close(1008, "too much");
     let message: ToServer;
@@ -210,11 +220,11 @@ export class GameRoom extends DurableObject<Env> {
     this.handle(ws, seat, message, now);
   }
 
-  override async webSocketClose(ws: WebSocket) {
+  override async webSocketClose(ws: LiveSocket) {
     this.leave(ws);
   }
 
-  override async webSocketError(ws: WebSocket) {
+  override async webSocketError(ws: LiveSocket) {
     this.leave(ws);
   }
 
@@ -231,7 +241,7 @@ export class GameRoom extends DurableObject<Env> {
     this.changed(now);
   }
 
-  private handle(ws: WebSocket, seat: Seat, m: ToServer, now: number) {
+  private handle(ws: LiveSocket, seat: Seat, m: ToServer, now: number) {
     const game = this.game!;
     switch (m?.t) {
       case "clock":
@@ -243,8 +253,7 @@ export class GameRoom extends DurableObject<Env> {
         return;
       case "names": {
         if (seat.role !== "player" || seat.id) return;
-        const offered = new Set([...this.seats.values()].flatMap((s) => (s.names ? Object.values(s.names) : [])));
-        const names = twoNames(m.lang, (n) => offered.has(n) || game.hasName(n));
+        const names = twoNames(m.lang, (n) => this.offered.has(n) || game.hasName(n));
         this.sit(ws, { ...seat, names });
         return send(ws, { t: "names", ...names });
       }
@@ -337,7 +346,7 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  private hello(ws: WebSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
+  private hello(ws: LiveSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
     const seat = this.seats.get(ws);
     if (seat?.role) return; // said once: a socket is one person
     if (seat && isLang(m.lang)) seat.lang = m.lang;
@@ -369,7 +378,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Whoever opened a game to play it alone has its only place, with no name, and it begins when they come. Also when their browser never heard which place that is. */
-  private alone(ws: WebSocket, now: number) {
+  private alone(ws: LiveSocket, now: number) {
     const game = this.game!;
     const token = newSecret();
     const [before] = game.players.values();
@@ -406,10 +415,9 @@ export class GameRoom extends DurableObject<Env> {
     return true;
   }
 
-  private leave(ws: WebSocket) {
+  private leave(ws: LiveSocket) {
     const seat = this.seats.get(ws);
-    this.seats.delete(ws);
-    this.look();
+    this.place(ws, null);
     if (!this.game || !(seat?.id || seat?.since || seat?.role === "screen")) return;
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
@@ -493,7 +501,7 @@ export class GameRoom extends DurableObject<Env> {
     this.showAll(now);
   }
 
-  private show(ws: WebSocket, now: number, here = this.here()) {
+  private show(ws: LiveSocket, now: number, here = this.here()) {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
     const game = this.game!;
@@ -538,20 +546,31 @@ export class GameRoom extends DurableObject<Env> {
     return ids;
   }
 
-  private sit(ws: WebSocket, seat: Seat) {
+  private sit(ws: LiveSocket, seat: Seat) {
     seat = { lang: this.seats.get(ws)?.lang, ...seat };
-    this.seats.set(ws, seat);
+    this.place(ws, seat);
     ws.serializeAttachment(seat);
+  }
+
+  /** Every change of who sits where, null for nobody any more. What is known of all of them is counted here, one at a time: in a full room a walk past everyone for each message would take all the site's time. */
+  private place(ws: LiveSocket, seat: Seat | null) {
+    const was = this.seats.get(ws);
+    for (const name of Object.values(was?.names ?? {})) this.offered.delete(name);
+    for (const name of Object.values(seat?.names ?? {})) this.offered.add(name);
+    this.screens += Number(seat?.role === "screen") - Number(was?.role === "screen");
+    if (was?.role) this.langs.set(was.lang, this.langs.get(was.lang)! - 1);
+    if (seat?.role) this.langs.set(seat.lang, (this.langs.get(seat.lang) ?? 0) + 1);
+    if (seat) this.seats.set(ws, seat);
+    else this.seats.delete(ws);
     this.look();
   }
 
   /** What the game knows of its screens: how many big ones there are, and which languages are on all of them. */
   private look() {
     if (!this.game) return;
-    const seats = [...this.seats.values()].filter((seat) => seat.role);
-    this.game.screens = seats.filter((seat) => seat.role === "screen").length;
-    const langs = new Set(seats.map((seat) => seat.lang));
-    this.game.langs = langs.size && !langs.has(undefined) ? [...langs as Set<Lang>] : undefined; // a page from before does not say
+    this.game.screens = this.screens;
+    const langs = [...this.langs].flatMap(([lang, n]) => (n ? [lang] : []));
+    this.game.langs = langs.length && !langs.includes(undefined) ? (langs as Lang[]) : undefined; // a page from before does not say
   }
 
   /** In a full room, whoever has been here longest without being the host or a player gives way, so that the host and the players can always connect again. */
@@ -560,13 +579,12 @@ export class GameRoom extends DurableObject<Env> {
     return false;
   }
 
-  private drop(ws: WebSocket, code: number, why: string) {
-    this.seats.delete(ws);
-    this.look();
+  private drop(ws: LiveSocket, code: number, why: string) {
+    this.place(ws, null);
     ws.close(code, why);
   }
 
-  private tooFast(ws: WebSocket, now: number): boolean {
+  private tooFast(ws: LiveSocket, now: number): boolean {
     const p = this.pace.get(ws);
     if (!p || now - p.from > BURST_MS) this.pace.set(ws, { from: now, count: 1 });
     else p.count++;
@@ -616,7 +634,7 @@ export class GameRoom extends DurableObject<Env> {
   private async erase() {
     if (this.game) this.announce(false);
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
-    this.seats.clear();
+    for (const ws of [...this.seats.keys()]) this.place(ws, null);
     this.game = this.after = null;
     this.reported.clear();
     this.fresh.clear();
@@ -625,7 +643,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 }
 
-function send(ws: WebSocket, message: ToClient) {
+function send(ws: LiveSocket, message: ToClient) {
   try {
     ws.send(JSON.stringify(message));
   } catch {

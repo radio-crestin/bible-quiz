@@ -1,9 +1,10 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
-import { type Context, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
+import { type Context, type ExecutionContext, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import { netOf } from "../host/held";
+import { Crowded } from "../host/live";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, cardsOf, isPaper } from "../shared/papers";
@@ -14,19 +15,16 @@ import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { twoNames } from "./names";
 import { newRoom } from "./online";
-import { everythingAbout, rename, stillAllowed } from "./people";
+import { fileAbout, rename, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
-
-export { Online } from "./online";
-export { GameRoom } from "./room";
-export { Vault } from "./vault";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -46,9 +44,12 @@ const networkOf = (c: Context<App>) => {
   return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
 };
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: RateLimit) => (await by.limit({ key: networkOf(c) })).success;
+const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: networkOf(c) })).success;
+/** The same for the /48 around it: one line at home may have 256 networks or more, and what is dear is counted for all of them together too. */
+const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netOf(c.req.header("cf-connecting-ip") ?? "local") })).success;
 
 app.onError((error, c) => {
+  if (error instanceof Crowded) return c.json({ error: "slow" }, 429);
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
   if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
   console.error(error);
@@ -72,7 +73,7 @@ for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mc
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
 app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next() : c.json({ error: "slow" }, 429)));
 
-let ticking = false; // once for each copy of the Worker is enough: the clock then goes on by itself
+let ticking = false; // once is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
@@ -87,12 +88,12 @@ app.use("/api/*", async (c, next) => {
   if (c.req.method !== "GET" && !from) return c.json({ error: "origin" }, 403);
   await next();
 });
-app.use("*", bodyLimit({ maxSize: LIMITS.bytes * 2, onError: (c) => c.json({ error: "invalid", detail: "too large", at: { path: [], code: "too_big" } }, 413) }));
 
 /** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
 app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
-app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, await caches.open("source")) }));
+const source = remembered();
+app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
@@ -107,7 +108,7 @@ app.post("/api/forgot", async (c) => {
   const known = await takeOne(c.env, email, c.req.header("cf-connecting-ip") ?? "local", Date.now());
   const mailIt = () => authFor(c.env, originOf(c)).api.requestPasswordReset({ body: { email }, request: new Request(c.req.url, { headers: { "accept-language": lang } }) });
   // A second later, and the same wait without an account: work that begins at once, or a request that is kept open, changes the time of the answer by a little that can be measured.
-  c.executionCtx.waitUntil(scheduler.wait(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
+  c.executionCtx.waitUntil(Bun.sleep(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
   return c.body(null, 204);
 });
 /** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
@@ -129,34 +130,47 @@ app.post("/api/me/name", async (c) => {
 });
 app.get("/api/me/data", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
-  const all = await everythingAbout(c.env.DB, who);
-  return c.body(JSON.stringify(all, null, 2), 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
+  if (!(await c.env.FILES.limit({ key: who.id })).success) return c.json({ error: "slow" }, 429);
+  const pieces = fileAbout(c.env.DB, who);
+  let next = await pieces.next(); // what goes wrong here is still an error, and not half a file
+  const text = new TextEncoder();
+  const file = new ReadableStream<Uint8Array>({
+    async pull(to) {
+      if (next.done) return to.close();
+      to.enqueue(text.encode(next.value));
+      next = await pieces.next();
+    },
+    cancel: () => void pieces.return(undefined),
+  });
+  return c.body(file, 200, { "content-type": "application/json", "content-disposition": "attachment", "cache-control": "no-store" });
 });
 
+/** A search looks through every quiz there is, so one address may ask only so often. */
+const mayLook = async (c: Context<App>) => { if (!(await inPace(c, c.env.SEARCHES)) || !(await inWidePace(c, c.env.SEARCHES_WIDE))) throw new Refused("slow"); };
 app.get("/api/quizzes", async (c) => {
+  if (c.req.query("search") !== undefined) await mayLook(c);
   const quizzes = await quizzesFor(c);
   const { mine, search, theme, about, from, count, ids } = c.req.query();
   if (mine !== undefined) return c.json(await quizzes.mine());
   if (ids !== undefined) return c.json(await quizzes.some(ids.split(",")));
   return c.json(await (search !== undefined ? quizzes.search(search, theme) : quizzes.list({ theme, about, from: Number(from ?? 0), count: count ? Number(count) : undefined })));
 });
-const shelfKey = (c: Context<App>) => new URL("/api/order", c.req.url).href;
-/**
- * What puts the public quizzes in order. Everyone who opens the site needs it, and it is read from every one of them, two rows for each.
- * So it is read once in half an hour: the free plan lets all the sites of the account read five million rows a day. A game counts in the lists by then.
- */
-const shelfOf = async (c: Context<App>): Promise<OnShelf[]> => {
-  const cache = await caches.open("shelf");
-  const kept = await cache.match(shelfKey(c));
-  if (kept) return kept.json();
-  const shelf = await new Quizzes(c.env.DB, null).shelf();
-  c.executionCtx.waitUntil(cache.put(shelfKey(c), c.json(shelf, 200, { "cache-control": "max-age=1800" })));
-  return shelf;
+/** What puts the public quizzes in order. Everyone who opens the site needs it, so all who come within a minute share one reading. */
+const SHELF_MS = 60_000;
+let shelf: { read: Promise<OnShelf[]>; until: number } | null = null;
+const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
+  if (!shelf || shelf.until < Date.now()) {
+    const next = { read: new Quizzes(c.env.DB, null).shelf(), until: Date.now() + SHELF_MS };
+    next.read.catch(() => void (shelf === next && (shelf = null))); // the next one to ask tries again
+    shelf = next;
+  }
+  return shelf.read;
 };
-const readAgain = async (c: Context<App>) => void (await (await caches.open("shelf")).delete(shelfKey(c)));
+const readAgain = () => void (shelf = null);
 app.get("/api/subjects", async (c) => c.json(await new Quizzes(c.env.DB, null).subjects(await shelfOf(c)), 200, { "cache-control": "no-store" }));
 app.get("/api/order", async (c) => {
   const { sort, search, theme, about, count } = z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }).parse(c.req.query());
+  if (search !== undefined) await mayLook(c);
   const [quizzes, shelf] = await Promise.all([quizzesFor(c), shelfOf(c)]);
   return c.json(await quizzes.order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
 });
@@ -174,11 +188,11 @@ app.put("/api/quizzes/:id", async (c) => {
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
-  await readAgain(c);
+  readAgain();
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
-  if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c);
+  if (await (await quizzesFor(c)).remove(c.req.param("id"))) readAgain();
   return c.body(null, 204);
 });
 
@@ -187,10 +201,17 @@ const toPlay = async (quizzes: Quizzes, id: string) => {
   if (quizProblems(quiz).length) throw new Refused("problems");
   return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
+/** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
+async function opener(c: Context<App>) {
+  if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) throw new Refused("slow");
+  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
+  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) throw new Refused("slow");
+  return viewer;
+}
 app.post("/api/games", async (c) => {
-  if (!(await inPace(c, c.env.GAMES))) return c.json({ error: "slow" }, 429);
+  const viewer = await opener(c);
   const { quizId, friends, alone } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false) }).parse(await body(c));
-  const quiz = await toPlay(await quizzesFor(c), quizId);
+  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
@@ -204,8 +225,9 @@ app.get(CODE, async (c) => {
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
+  const viewer = await opener(c);
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
-  const quiz = await toPlay(await quizzesFor(c), quizId);
+  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
@@ -283,6 +305,7 @@ app.get("/api/tools", (c) =>
   c.json(TOOLS.map(({ name, title, description, input, readOnly, destructive }) => ({ name, title, description, readOnly, destructive, inputSchema: z.toJSONSchema(input, { io: "input" }) }))),
 );
 app.post("/api/tools/:name", async (c) => {
+  await mayLook(c);
   const tool = TOOLS.find((t) => t.name === c.req.param("name"));
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
@@ -297,6 +320,8 @@ app.all("/mcp", (c) => {
     authFor(env, origin),
     async (request, claims) => {
       if (!(await stillAllowed(env.DB, claims))) return door(new Request(request.url)); // as with no key at all: the assistant then asks to be let in again
+      // Everyone's assistant comes from a few addresses, so here it is the person who may ask only so often.
+      if (!(await env.SEARCHES.limit({ key: `of ${claims.sub}` })).success) return Response.json({ error: "slow" }, { status: 429, headers: { "retry-after": "60" } });
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
       return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
     },
@@ -334,27 +359,11 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-/** Safari plays a film or a song only from a site that gives it in the parts it asks for, which the store of files does not. */
-async function inParts(file: Response, range = "") {
-  const headers = new Headers(file.headers);
-  headers.set("accept-ranges", "bytes");
-  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
-  if (!first && !last) return new Response(file.body, { headers });
-  const film = await file.arrayBuffer(), size = film.byteLength;
-  const from = first ? Number(first) : Math.max(0, size - Number(last)); // "-500": the last 500
-  const to = first && last ? Math.min(Number(last), size - 1) : size - 1;
-  if (from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
-  headers.set("content-range", `bytes ${from}-${to}/${size}`);
-  headers.delete("content-length");
-  return new Response(film.slice(from, to + 1), { status: 206, headers });
-}
-
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
   if (file.status === 404 && c.req.path.includes(".")) return c.notFound();
-  if (file.ok && /\.mp[34]$/.test(c.req.path)) return inParts(file, c.req.header("range"));
   const page = file.status === 404 ? await c.env.ASSETS.fetch(new URL("/", c.req.url)) : file;
   if (!page.headers.get("content-type")?.startsWith("text/html")) return page;
   // The address the site had before: its pages lead to the new one, so that a link or a printed code from then still works.
@@ -390,4 +399,4 @@ function byItsName(request: Request): Request {
   url.pathname = `/api/${url.pathname.slice(OWN_WAY.length)}`;
   return new Request(url, request);
 }
-export default { fetch: (request: Request, env: Env, ctx: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };
+export default { fetch: (request: Request, env: Env, ctx?: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };

@@ -12,28 +12,40 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Names:** everyone says whether they are male or female, which stays on their phone, and gets a random name from the Bible with a number, like Miriam27; nobody types one.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
-- **Runs on Cloudflare:** one Worker with its Durable Objects (the live rooms and the online lobbies) and one D1 database (accounts, quizzes and leaderboards). Nothing else.
+- **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
 
 ## On your machine
 ```sh
 bun install
-bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev)
+bun run dev      # http://127.0.0.1:8787 (another port: PORT=9000 bun run dev), with a PostgreSQL of its own; its data is in .local
 bun run check    # types
-bun run test     # with `bun run dev` running (another address: TEST_URL=…)
-bun run test:full # all of it, on a site it starts itself, with its data in memory
-bun run test:full tests/live.test.ts # some of the tests, in the same way: a busy disk does not hold them up
+bun run test:full # the types and every test, on a site and a PostgreSQL it starts itself
+bun run test:full tests/live.test.ts # some of the tests, in the same way
+bun scripts/hall.ts http://127.0.0.1:8787 # a hall of 500 phones and 20 smaller games at once
 ```
 
 ## Put it online
 ```sh
-bunx wrangler login   # or set CLOUDFLARE_API_TOKEN
-bun run deploy
+docker build --platform linux/amd64 -t quiz .
+docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes
+docker run --env-file settings -p 8080:8080 quiz
 ```
-The first time, add the site's address, on a domain of the same Cloudflare account: `bun run deploy --domain quiz.example.org`. It also makes the database and the sign-in secret, and writes the database's id in `wrangler.jsonc`: commit that change. To move the site, write its old address in `MOVED_FROM` and the new one in `MOVED_TO`, then deploy with `--domain` and the new one: old links lead to the new address, and assistants that were connected at the old one go on there.
+It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
+- `DATABASE_URL`, and `BETTER_AUTH_SECRET`: a long random text that signs the sign-in cookies. Another one signs everyone out.
+- `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
+- `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
+- `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 
-**Forgotten passwords:** `TELNYX_API_KEY=… bun run deploy` turns on the emails that let people choose a new one; once is enough, the site keeps the key. [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart) sends them, from `MAIL_FROM` in `wrangler.jsonc`, on a domain that Telnyx has checked. `TELNYX_URL` there is where the site hands them in, and the key is the one for that address: a proxy of your own that takes the same calls can stand there instead. With neither a key nor one kept by the site, the deploy stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.dev.vars` it sends them.
+Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
 
-Then make your account on the site, and make it the owner's: `bun run owner you@example.com`. **The owner is the only one who can put quizzes in the public list.**
+To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
+
+**The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
+
+**Forgotten passwords:** `TELNYX_API_KEY` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart), or through what `TELNYX_URL` names and takes the same requests. The key is the one for that address. They come from `MAIL_FROM`, on a domain that Telnyx has checked. Without the key `src/prepare.ts` stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.local/secrets` it sends them.
+
+Then make your account on the site, and make it the owner's: `bun src/owner.ts you@example.com`, where the site runs. **The owner is the only one who can put quizzes in the public list.**
 
 ## ChatGPT, Claude and other assistants
 The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assistant signs in and allows it; it then works on that person's quizzes only, and learns nothing else about them. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
@@ -43,7 +55,7 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 ### In the directories
 [DIRECTORIES.md](DIRECTORIES.md) has each step and each answer for ChatGPT's and Claude's. For a new version, put a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`, and deploy first.
 
-The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `wrangler.jsonc`; if the key is lost, make a new pair and deploy.
+The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `src/settings.ts`; if the key is lost, make a new pair and deploy.
 
 ## What online games keep
 Before a lobby, each player chooses whether to be on the leaderboard. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the random name, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
@@ -54,11 +66,13 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | | |
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
-| `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `wrangler.jsonc`) |
+| `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
+| `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has D1's calls over PostgreSQL, `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
+| `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
-| `content` | The first 12 ready quizzes. After a change: `bun run seed 0008_more_quizzes` writes the migration that brings it online, and starts the leaderboards of the changed ones again |
+| `content` | The first 12 ready quizzes. A change goes online with the next version (`src/worker/shelf.ts`), and starts the leaderboards of the changed ones again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
-| `scripts/ready` | Makes the themed quizzes from those questions. `bun run dev` puts them all in the database; `bun run deploy` leaves them there, and the site shows some more each hour, all of them after about 15 hours (`src/worker/shelf.ts`): Cloudflare's free plan lets an account write 100,000 rows a day |
+| `scripts/ready` | Makes the themed quizzes from those questions. They go online with the next version |
 | `migrations` | The database |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { dayOf, netOf, resetMail, send } from "../src/worker/mail";
+import { netOf } from "../src/host/held";
+import { dayOf, resetMail, send } from "../src/worker/mail";
 import { OLD_SITE, Person, SITE, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
@@ -18,9 +19,9 @@ describe("a forgotten password", () => {
     const email = at("uitat");
     const before = await Person.signedUp("uitat", email);
     const { body: { id } } = await before.send("GET", "/api/me");
-    await sql(`INSERT INTO oauthClient (id, clientId, scopes, redirectUris) VALUES ('${id}', '${id}', '[]', '[]')`);
-    await sql(`INSERT INTO oauthConsent (id, clientId, userId, scopes, createdAt, updatedAt) VALUES ('${id}', '${id}', '${id}', '[]', 0, 0)`);
-    await sql(`INSERT INTO oauthRefreshToken (id, token, clientId, userId, scopes, expiresAt, createdAt) VALUES ('${id}', '${id}', '${id}', '${id}', '[]', '2999', 0)`);
+    await sql(`INSERT INTO "oauthClient" (id, "clientId", scopes, "redirectUris") VALUES ('${id}', '${id}', '[]', '[]')`);
+    await sql(`INSERT INTO "oauthConsent" (id, "clientId", "userId", scopes, "createdAt", "updatedAt") VALUES ('${id}', '${id}', '${id}', '[]', now(), now())`);
+    await sql(`INSERT INTO "oauthRefreshToken" (id, token, "clientId", "userId", scopes, "expiresAt", "createdAt") VALUES ('${id}', '${id}', '${id}', '${id}', '[]', '2999-01-01', now())`);
 
     expect((await ask("fara-adresa")).status).toBe(422);
     expect(await ask(email.toUpperCase())).toMatchObject({ status: 204, body: "" });
@@ -37,7 +38,7 @@ describe("a forgotten password", () => {
     expect((await change(both[0]!)).status).toBe(200);
     expect([await signIn(email, OLD), await signIn(email, NEW)]).toEqual([401, 200]);
     expect((await before.send("GET", "/api/me")).body).toBeNull();
-    expect(await sql(`SELECT id FROM oauthConsent WHERE userId = '${id}' UNION SELECT id FROM oauthRefreshToken WHERE userId = '${id}'`)).toEqual([]);
+    expect(await sql(`SELECT id FROM "oauthConsent" WHERE "userId" = '${id}' UNION SELECT id FROM "oauthRefreshToken" WHERE "userId" = '${id}'`)).toEqual([]);
     for (const token of [both[0]!, both[1]!, "x"]) {
       expect(await works(token)).toBe(false);
       expect((await change(token, "a-treia-parola")).body.code).toBe("INVALID_TOKEN");
@@ -50,9 +51,9 @@ describe("a forgotten password", () => {
     const { body: { id } } = await (await Person.signedUp("tarziu", email)).send("GET", "/api/me");
     await ask(email);
     const [mail] = await came(email, 1);
-    const [{ expiresAt }] = await sql(`SELECT expiresAt FROM verification WHERE value = '${id}'`);
+    const [{ expiresAt }] = await sql(`SELECT "expiresAt" FROM verification WHERE value = '${id}'`);
     expect(Math.abs(Date.parse(expiresAt) - Date.now() - 3_600_000)).toBeLessThan(60_000);
-    await sql(`UPDATE verification SET expiresAt = '${new Date(Date.now() - 1000).toISOString()}' WHERE value = '${id}'`);
+    await sql(`UPDATE verification SET "expiresAt" = '${new Date(Date.now() - 1000).toISOString()}' WHERE value = '${id}'`);
     expect(await works(keyIn(mail!))).toBe(false);
     expect((await change(keyIn(mail!))).body.code).toBe("INVALID_TOKEN");
     expect(await signIn(email, OLD)).toBe(200);
@@ -102,7 +103,7 @@ describe("a hundred emails a day", () => {
   test("of many who ask at once exactly 100 get theirs, the others are told to wait, and the next day it works again", async () => {
     const run = `multi-${crypto.randomUUID()}`;
     const emails = Array.from({ length: 130 }, (_, i) => `${run}-${i}@example.com`);
-    await sql(`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ${emails.map((email) => `('${email}', '', '${email}', 0, 0, 0)`).join()}`);
+    await sql(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ${emails.map((email) => `('${email}', '', '${email}', false, now(), now())`).join()}`);
     const answers = await Promise.all(emails.map((email) => ask(email)));
     const refused = answers.filter((a) => a.status !== 204);
     expect(refused).toEqual(refused.map(() => expect.objectContaining({ status: 429, body: { error: "mail-full" } })));
@@ -116,7 +117,7 @@ describe("a hundred emails a day", () => {
     expect((await ask(late)).status).toBe(204);
     expect(await came(late, 1)).toHaveLength(1);
     expect(await mailsTo(run)).toHaveLength(101); // nobody who was refused got one after all
-    await sql(`DELETE FROM user WHERE id LIKE '${run}%'`);
+    await sql(`DELETE FROM "user" WHERE id LIKE '${run}%'`);
   });
 
   test("one internet address may ask ten times, also for addresses without an account; those take nothing from the others", async () => {

@@ -1,21 +1,24 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { localPages } from "../scripts/wrangler";
+import { freshDatabase } from "../src/host/testing";
 import { Person } from "./support";
 
 setDefaultTimeout(20_000);
 
-let node: Bun.Subprocess<"pipe", "pipe", "inherit">;
+let running: Bun.Subprocess<"ignore", "pipe", "inherit">;
 let site = "";
 beforeAll(async () => {
-  node = Bun.spawn(["node", "tests/google-site.ts", localPages], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  const { db, url } = await freshDatabase("migrations");
+  await db.close();
+  const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" };
+  running = Bun.spawn(["bun", "--preload", "./tests/google-fake.ts", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
   let said = "";
-  for await (const chunk of node.stdout.pipeThrough(new TextDecoderStream())) if ((site = (said += chunk).match(/^READY (\S+)$/m)?.[1] ?? "")) break;
+  for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) if ((site = (said += chunk).match(/is at (\S+)$/m)?.[1] ?? "")) break;
   expect(site).not.toBe("");
 }, 60_000);
 afterAll(async () => {
-  node.stdin.end();
-  await node.exited;
+  running.kill();
+  await running.exited;
 });
 
 const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
