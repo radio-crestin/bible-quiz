@@ -3,7 +3,7 @@ import { collection, compose } from "../scripts/ready/compose";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
-import { BOOKS, passage } from "../src/worker/bible";
+import { BOOKS, passage } from "../src/shared/bible";
 import { Refused } from "../src/worker/quizzes";
 import { TOOLS } from "../src/worker/tools";
 import { table } from "./database";
@@ -94,6 +94,8 @@ describe("the public questions, one by one", () => {
     await db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
     expect(await all()).toContain("Taina");
     await by("dan").update(mine.id, 1, quiz("Al lui Dan", [ask("new", both("Alta taina"))]));
+    expect(await all()).not.toMatch(/Taina|Alta/i); // what the site's owner has not read yet waits for their yes
+    await db.query("UPDATE quiz SET public = 1 WHERE id = ?").run(mine.id);
     expect(await ids({ words: "taina" })).toEqual(["new"]);
     await db.query("UPDATE quiz SET public = 0 WHERE id = ?").run(mine.id);
     expect(await all()).not.toMatch(/Taina|Alta/i);

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { icons } from "./art";
 import { heldUntil } from "./pace";
+import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
 import { lang } from "./words";
+import { stepOf } from "../shared/steps";
 import { CLOSED, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
@@ -52,6 +54,7 @@ export function useLive(code: string, role: Role): Live {
     let heard = 0;
     let best = Infinity;
     let seen: View | null = null;
+    let joined = false;
     const as = role === "player" ? "player" : "host";
 
     const open = () => {
@@ -83,10 +86,15 @@ export function useLive(code: string, role: Role): Live {
           if (best === Infinity) offset = m.now - Date.now();
           tries = 0;
           icons.set(m.icons ?? false);
+          const step = stepOf(seen, m, joined);
+          if (joined) tellStep({ step: "game joined", way: m.way });
+          if (step) tellStep({ step, way: m.way });
+          joined = false;
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
         else if (m.t === "joined") {
+          joined = true; // the picture that comes next says which game it is
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
         } else setRefused(m.why);

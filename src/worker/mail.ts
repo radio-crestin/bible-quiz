@@ -39,16 +39,16 @@ const RESET = {
   ro: {
     name: "Concurs Biblic",
     subject: "Alege o parolă nouă pentru Concurs Biblic",
-    why: "Cineva, probabil tu, a cerut o parolă nouă pentru contul cu acest email.",
+    why: "Am primit o cerere de schimbare a parolei pentru contul tău.",
     button: "Alege parola nouă",
     copy: "Dacă butonul nu merge, deschide această adresă:",
-    ends: "Linkul merge o singură dată, timp de o oră.",
-    not: "Nu ai cerut tu? Nu trebuie să faci nimic: parola ta rămâne aceeași. Nu da linkul nimănui.",
+    ends: "Linkul e valabil o oră și îl poți folosi o singură dată.",
+    not: "Nu ai cerut schimbarea parolei? Nu trebuie să faci nimic. Parola rămâne aceeași. Nu da linkul nimănui.",
   },
   en: {
     name: "Bible Quiz",
     subject: "Choose a new password for Bible Quiz",
-    why: "Someone, probably you, asked for a new password for the account with this email.",
+    why: "We received a request to change your account password.",
     button: "Choose a new password",
     copy: "If the button doesn't work, open this address:",
     ends: "The link works once, for one hour.",
@@ -58,25 +58,49 @@ const RESET = {
 
 export interface Mail { to: string; name: string; subject: string; text: string; html: string }
 
-/** `link` is made by this site alone, of letters, digits and - only: nothing in it needs escaping. */
-export function resetMail(to: string, lang: Lang, link: string): Mail {
-  const { name, subject, why, button, copy, ends, not } = RESET[lang];
-  const p = (inside: string, more = "") => `<p style="margin:0 0 16px;${more}">${inside}</p>`;
-  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${subject}</title></head>
+const safe = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const p = (inside: string, more = "") => `<p style="margin:0 0 16px;${more}">${inside}</p>`;
+/** An email in the site's look. Everything in it is HTML already. */
+const letter = (lang: Lang, subject: string, name: string, body: string) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${safe(subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f1f4fc;color:#121735;font:16px/1.5 Arial,Helvetica,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:12px">
 ${p(name, "font-size:20px;font-weight:bold;color:#132998")}
-${p(why)}
-${p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2432bd;color:#ffffff;font-weight:bold;text-decoration:none">${button}</a>`, "padding:4px 0")}
+${body}
+</div></body></html>`;
+const linkButton = (link: string, words: string) => p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2432bd;color:#ffffff;font-weight:bold;text-decoration:none">${words}</a>`, "padding:4px 0");
+const bareLink = (link: string, words: string) => p(`${words}<br><a href="${link}" style="color:#2432bd;word-break:break-all">${link}</a>`, "margin-bottom:0;font-size:14px;color:#505d79");
+
+/** `link` is made by this site alone, of letters, digits and - only: nothing in it needs escaping. */
+export function resetMail(to: string, lang: Lang, link: string): Mail {
+  const { name, subject, why, button, copy, ends, not } = RESET[lang];
+  const html = letter(lang, subject, name, `${p(why)}
+${linkButton(link, button)}
 ${p(`<b>${ends}</b>`)}
 ${p(not)}
-${p(`${copy}<br><a href="${link}" style="color:#2432bd;word-break:break-all">${link}</a>`, "margin-bottom:0;font-size:14px;color:#505d79")}
-</div></body></html>`;
+${bareLink(link, copy)}`);
   return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
-/** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. */
-export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<void> {
+const NAMED = 10;
+/** To the site's owner, in the site's first language: the quizzes that people have shared since the last such email, by their names, and how many wait in all. */
+export function waitingMail(to: string, titles: string[], all: number, link: string): Mail {
+  const n = titles.length, [name, button] = [RESET.ro.name, "Citește și aprobă"];
+  const count = (k: number) => (k === 1 ? "Un concurs nou așteaptă" : `${k}${k % 100 > 0 && k % 100 < 20 ? "" : " de"} concursuri noi așteaptă`);
+  const subject = `${count(n)} aprobarea ta`;
+  const why = `${count(n)} aprobarea ta pentru lista publică:`;
+  // Whoever made the quiz wrote its title: one line of plain words, whatever is in it.
+  const lines = [...titles.slice(0, NAMED).map((title) => title.replace(/[\p{C}\p{Z}]+/gu, " ").trim() || "Concurs fără titlu"), ...(n > NAMED ? [`și încă ${n - NAMED}`] : [])];
+  const total = all > n ? `Cu cele de dinainte, așteaptă ${all} în total.` : "";
+  const html = letter("ro", subject, name, `${p(why)}
+<ul style="margin:0 0 16px;padding-left:22px">${lines.map((l) => `<li style="margin:0 0 6px">${safe(l)}</li>`).join("")}</ul>
+${total && p(total)}
+${linkButton(link, button)}
+${bareLink(link, RESET.ro.copy)}`);
+  return { to, name, subject, html, text: `${why}\n${lines.map((l) => `- ${l}`).join("\n")}\n\n${total && `${total}\n\n`}${button}:\n${link}\n` };
+}
+
+/** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. True once it is handed in. */
+export async function send(env: Env, { to, name, subject, text, html }: Mail): Promise<boolean> {
   const init = {
     method: "POST",
     headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
@@ -86,8 +110,8 @@ export async function send(env: Env, { to, name, subject, text, html }: Mail): P
   for (let last = false; ; last = true) {
     // The key and the link go to that address only, never on to where it points.
     const answer = await fetch(`${env.TELNYX_URL}/email_messages`, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) }).catch((error: Error) => error);
-    if (answer instanceof Response && answer.ok) return void (await answer.body?.cancel());
-    if (last || (answer instanceof Response && answer.status < 500)) return console.error(`An email was not taken: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`);
+    if (answer instanceof Response && answer.ok) return await answer.body?.cancel(), true;
+    if (last || (answer instanceof Response && answer.status < 500)) return console.error(`An email was not taken: ${answer instanceof Response ? `${answer.status} ${await codesOf(answer)}` : answer.name}`), false;
   }
 }
 /** Why, without the rest of the answer: that can hold the person's email, and this goes to the log. */

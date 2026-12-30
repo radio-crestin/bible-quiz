@@ -3,6 +3,11 @@ export const SETTINGS = {
   /** Whoever puts the site online: the privacy page names them, and where to write to them. */
   CONTROLLER: "Radio Creștin",
   CONTACT: "contact@radiocrestin.ro",
+  /**
+   * The email of the site's owner, who alone sees /admin and says what goes in the public list. Set it where the site runs, never here: this file is public.
+   * An account with this email becomes the owner's once it is proven to be theirs: by Google, or by a new password through an emailed link (src/worker/auth.ts). Empty: whoever `bun src/owner.ts` named.
+   */
+  OWNER_EMAIL: "",
   /** Where the site's code is. The home page links to it only while everyone can open it: see src/worker/source.ts. Empty: never. */
   SOURCE: "https://github.com/radio-crestin/bible-quiz",
   /**
@@ -11,6 +16,14 @@ export const SETTINGS = {
    */
   MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
+  /**
+   * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
+   * Only what is told at MOVED_TO is passed on, so a copy of the site sends nothing. Empty: never.
+   */
+  POSTHOG_URL: "https://eu.i.posthog.com",
+  POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",
+  /** Where the Romanian text of the Bible is asked for, a chapter at a time: the interface at versete-biblice.ro, with the translation's name. */
+  BIBLE_RO: "https://versete-biblice.ro/api/v1/bible/vdcc",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",
