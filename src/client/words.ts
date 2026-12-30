@@ -77,7 +77,7 @@ const WORDS = {
   searchAll: ["Caută în toate temele", "Search all the themes"],
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Mai multe", "More"],
-  credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],
+  credit: ["Întrebările concursurilor noastre sunt de la", "The questions of our own quizzes are from"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   source: ["Sursa întrebărilor:", "Questions from:"],
