@@ -18,6 +18,9 @@ interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
 const CHOICE = "bq:start";
 const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
+/** What a ready quiz says it is about begins with how many questions it has: the window says that already. */
+const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]r[ei]|questions?): (?=\S)/, "");
+
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
 /** A quiz that was picked, ready-made or one's own: what it is, how to play it, and one button that goes on. `onProblems`: its maker still has something to fill in. */
@@ -59,7 +62,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
   );
   const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
   const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><span>{counted(quiz.questions, "question")}</span></>;
-  const described = quiz.description && pick(quiz.description, lang.value);
+  const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || quiz.sources);
   return (
     <Dialog onClose={onClose} onBack={asksRoom ? () => setAsksRoom(false) : undefined} label={asksRoom ? t.roomAsk : t.howToPlay}>
       <form ref={form} class="quiz-dialog" onSubmit={(e) => (e.preventDefault(), goOn())}>
@@ -84,22 +87,24 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
             ? <button key="on" type="submit" class="btn big">{t.wayOn}<Icon name="next" /></button>
             : <button key="play" type="submit" class="btn big" disabled={busy}><Icon name="play" />{t.tabPlay}</button>}
         </div>
-        <section class="start-about">
-          {described && <p><Words of={quiz.description!} /></p>}
-          {quiz.public && (
-            <div class="row">
-              <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>
-              {who && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
-            </div>
-          )}
-          {(quiz.keywords?.length || quiz.sources) && (
-            <details>
-              <summary>{t.aboutQuiz}</summary>
-              {quiz.keywords?.length ? <p>{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
-              {quiz.sources && <p>{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
-            </details>
-          )}
-        </section>
+        {(told || quiz.public || more) && (
+          <section class="start-about">
+            {told && <p><Words of={about} /></p>}
+            {quiz.public && (
+              <div class="row">
+                <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>
+                {who && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
+              </div>
+            )}
+            {more && (
+              <details>
+                <summary>{t.aboutQuiz}</summary>
+                {quiz.keywords?.length ? <p>{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
+                {quiz.sources && <p>{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
+              </details>
+            )}
+          </section>
+        )}
       </form>
     </Dialog>
   );
