@@ -4,6 +4,7 @@ export const MEDIA = {
   addFilm: ["Adaugă videoul", "Add the video"],
   mediaHint: ["cel mult 100 MB", "100 MB at most"],
   addVideoPage: ["Pagină cu video", "Video page"],
+  videoAfter: ["Adaugă o pagină cu video", "Add a video page"],
   videoPage: ["Pagină cu video", "Video page"],
   overVideo: ["Câteva cuvinte deasupra videoului, dacă vrei", "A few words above the video, if you like"],
   videoPageHint: ["Jocul arată videoul, apoi trece mai departe.", "The game shows the video, then goes on."],
@@ -40,6 +41,7 @@ export const MEDIA = {
   filmLoads: ["Se încarcă videoul…", "Loading the video…"],
   filmSound: ["Pornește sunetul", "Turn on the sound"],
   filmSkip: ["Sari peste video", "Skip the video"],
+  filmStopped: ["Videoul este oprit", "The video is paused"],
   filmPlays: ["Acum se vede videoul", "The video is on now"],
   textFilm: ["pagină cu un video", "page with a video"],
 } as const;

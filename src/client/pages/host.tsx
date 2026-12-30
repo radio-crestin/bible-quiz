@@ -93,7 +93,7 @@ export function Host({ code }: { code: string }) {
                 {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next)}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
               {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
-                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
+                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : view.phase === "watch" ? t.readOn : t.goOn}</button>
               )}
             </div>
           )}
@@ -308,7 +308,7 @@ function Now({ view }: { view: View }) {
         {slide.many && !slide.correct?.length && <span class="tag">{t.pickAll}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
-      {phase === "watch" && <p class="tag">{t.filmPlays}</p>}
+      {phase === "watch" && <p class="tag">{view.stopped ? t.filmStopped : t.filmPlays}</p>}
       {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}

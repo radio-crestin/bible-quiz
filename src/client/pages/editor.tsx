@@ -362,6 +362,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
           : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh} media={takes || slide.media ? mediaDone : undefined}>{problemsHere}</QuestionForm>}
         {small && slide && at !== null && (
           <div class="slide-acts">
+            {takes && <button type="button" class="btn small quiet wide" disabled={full} onClick={() => add(newVideo())}><Icon name="film" />{t.videoAfter}</button>}
             <button type="button" class="btn small quiet" disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" />{t.double2}</button>
             <button type="button" class="btn small quiet" onClick={() => removeSlide(at)}><Icon name="trash" />{t.removeSlide}</button>
           </div>

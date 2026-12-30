@@ -57,7 +57,14 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
   const [part, setPart] = useState(0);
   const box = useRef<HTMLDivElement>(null), stopped = useRef(view.stopped);
   stopped.current = view.stopped;
-  const over = (how: "over" | "off") => (setStage(how), say({ t: "watched", index: view.index }));
+  const done = useRef(false);
+  const over = (how: "over" | "off") => {
+    if (done.current) return;
+    done.current = true;
+    player?.pause();
+    setStage(how);
+    say({ t: "watched", index: view.index });
+  };
   const start = (video: HTMLVideoElement) => void video.play().catch((e: Error) => {
     if (e.name !== "NotAllowedError" || video.muted) return; // an error of the file itself is told by its own event
     setRefused(true);
@@ -79,7 +86,7 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
     };
     on("loadedmetadata", begin);
     if (video.readyState > 0 && video.getAttribute("src") === (wall ? film!.large : film!.small)) begin();
-    on("playing", () => setStage("plays"));
+    on("playing", () => done.current || setStage("plays"));
     on("ended", () => over("over"));
     on("error", () => {
       if (!video.hasAttribute("src")) return;
@@ -87,9 +94,10 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
       load(film!.small); // once more, and then the light one
     });
     const look = setInterval(() => {
+      if (done.current) return;
       if (video.currentTime !== last || stopped.current) (moved = Date.now()), (last = video.currentTime);
       setPart(video.duration ? video.currentTime / video.duration : 0);
-      if (Date.now() - moved > STUCK_MS) over("off"), clearInterval(look);
+      if (Date.now() - moved > STUCK_MS) over("off");
       else if (video.paused && !video.ended && !stopped.current && document.visibilityState === "visible") start(video); // the phone stopped it, as for a call
     }, 250);
     video.poster = film!.poster!;
@@ -132,7 +140,7 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
         {quiet && <button type="button" class="film-sound" onClick={() => (setWants(true), setRefused(false))}><Icon name="sound" />{t.filmSound}</button>}
         {here && <i class="film-line" style={{ "--part": ends ? 1 : part }} />}
       </div>
-      {here && !wall && view.sounds && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => (player!.pause(), over("over"))}>{t.filmSkip}</button>}
+      {here && !wall && view.sounds && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => over("over")}>{t.filmSkip}</button>}
     </div>
   );
 }

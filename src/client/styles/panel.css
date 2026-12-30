@@ -61,7 +61,7 @@ main.desk { outline: none; overflow: auto; scrollbar-gutter: stable; padding: 18
   .options { gap: 10px; } .options .tile { min-height: 58px; padding: 3px 9px 7px 8px; gap: 6px; font-size: 1.1rem; }
   .settings { grid-template-columns: 1fr; gap: 10px; padding: 14px; } .settings > label:not(.why), .points > label { grid-template-columns: 6.2rem minmax(0, 1fr); align-items: center; line-height: 1.15; } .points > :is(input, small) { margin-left: calc(6.2rem + 4px); width: calc(100% - 6.2rem - 4px); }
   @media (max-width: 389px) { .settings > label:not(.why), .points > label { grid-template-columns: minmax(0, 1fr); } .points > :is(input, small) { margin-left: 0; width: 100%; } } /* its name above each */
-  .slide-acts { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; } .slide-acts .btn { flex: 1 1 130px; min-height: 46px; }
+  .slide-acts { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; } .slide-acts .btn { flex: 1 1 130px; min-height: 46px; } .slide-acts .wide { flex-basis: 100%; }
   .toast .link { padding: 10px 6px; } .toast { bottom: calc(150px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 24px); }
 }
 @media (max-width: 560px) { .options { grid-template-columns: 1fr; } }
