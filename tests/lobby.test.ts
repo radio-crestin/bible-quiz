@@ -1,10 +1,8 @@
-import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
-mock.module("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
-Object.assign(globalThis, { WebSocketRequestResponsePair: class {} });
 const { GameRoom } = await import("../src/worker/room");
 const { ALONE_READY_MS, ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
@@ -31,7 +29,7 @@ class Kept {
       },
       setAlarm: async (at: number) => void (this.alarm = at), deleteAlarm: async () => void (this.alarm = null), deleteAll: async () => this.kv.clear(),
     },
-    getWebSockets: () => this.sockets, setWebSocketAutoResponse: () => {}, waitUntil: (p: Promise<unknown>) => void this.told.push(p),
+    getWebSockets: () => this.sockets, setWebSocketAutoResponse: () => {}, waitUntil: (p: Promise<unknown>) => void this.told.push(p), crowded: () => false,
   };
 }
 let rooms: Map<string, Kept>, meeting: Kept, running: Map<Kept, any>;

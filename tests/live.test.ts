@@ -584,8 +584,7 @@ describe.concurrent("quizzes", () => {
       const online = SITE.startsWith("https");
       const { status, headers } = await fetch(online ? SITE.replace("https", "http") + path : SITE + path, { method, redirect: "manual", headers: { cookie: "a=1", ...(!online && { host: "quiz.example.org" }) } });
       expect([301, 308]).toContain(status);
-      // On this machine Wrangler writes its own address over ours, http included: there only the rest of it is seen.
-      expect(headers.get("location")).toBe(online ? SITE + path : `http://quiz.example.org${path}`);
+      expect(headers.get("location")).toBe(online ? SITE + path : `https://quiz.example.org${path}`);
     }
   });
 
@@ -593,6 +592,8 @@ describe.concurrent("quizzes", () => {
     const bad = await ana.send("POST", "/api/quizzes", { ...quiz, slides: [{ type: "question", text: "x", options: [] }] });
     expect(bad.status).toBe(422);
     expect(bad.body.detail).toContain("slides.0.options");
+    for (const [method, path] of [["POST", "/api/quizzes"], ["POST", "/-/quizzes/check"]] as const) // the page says of this one: It is too large
+      expect(await ana.send(method, path, { ...quiz, notes: "x".repeat(900_000) })).toMatchObject({ status: 413, body: { error: "invalid", at: { path: [], code: "too_big" } } });
     const foreign = await fetch(`${SITE}/api/quizzes`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });
     expect(foreign.status).toBe(403);
   });

@@ -1,11 +1,11 @@
-import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
-import { sql } from "../scripts/ready/load";
-import { quizProblems } from "../src/shared/check";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { first } from "../scripts/ready/load";
 import { quizSchema } from "../src/shared/quiz";
 import { Refused } from "../src/worker/quizzes";
+import { putReady } from "../src/worker/shelf";
 import { table } from "./database";
+
+setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const t = (s: string) => ({ ro: s, en: s });
 const quiz = (title: string, slides: unknown[] = [{ type: "question", text: t("?"), options: [{ text: t("a"), correct: true }, { text: t("b") }] }]) => ({ title: t(title), slides });
@@ -31,7 +31,7 @@ test("a ready quiz goes by the number of its words, also after its owner took it
   const { id } = await quizzes.create(quiz("Ready", [{ type: "question", text: t("?"), seconds: 25, options: [{ text: t("a"), correct: true }, { text: t("b") }] }]));
   const seconds = async () => (await quizzes.get(id)).quiz.slides.map((s) => (s as { seconds?: number }).seconds);
   expect(await seconds()).toEqual([25]);
-  db.run("UPDATE quiz SET owner_id = NULL WHERE id = ?", [id]);
+  await db.query("UPDATE quiz SET owner_id = NULL WHERE id = ?1").run(id);
   expect(await seconds()).toEqual([undefined]);
   await quizzes.publish(id, true);
   await quizzes.publish(id, false);
@@ -145,31 +145,40 @@ test("a search for a name or a chapter starts with the quizzes that are just tha
 });
 
 describe("the ready quizzes", () => {
-  test("one that the site's owner deleted does not come back with the next deploy", async () => {
-    const { db, quizzes } = await table();
-    const made = (id: string) => ({ id, questions: [], quiz: quizSchema.parse(quiz(id)) });
-    db.exec(sql([made("rc-one"), made("rc-two")], true));
+  const made = (id: string) => ({ id, quiz: quizSchema.parse(quiz(id)) });
+
+  test("one that the site's owner deleted does not come back with the next version", async () => {
+    const { d1, quizzes } = await table();
+    await putReady(d1, [made("rc-one"), made("rc-two")]);
     await quizzes.remove("rc-one");
-    db.exec(sql([made("rc-one"), made("rc-two"), made("rc-three")], true));
+    await putReady(d1, [made("rc-one"), made("rc-two"), made("rc-three")]);
     expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-two", "rc-three"]);
+  });
+
+  test("the first ones are those in content/, but for one the site's owner has changed or deleted", async () => {
+    const { d1, quizzes } = await table();
+    const all = await first();
+    expect(all.length).toBeGreaterThanOrEqual(12);
+    await putReady(d1, all);
+    const { version, quiz: was } = await quizzes.get("exodus");
+    await quizzes.update("exodus", version, { ...was, title: t("Al meu") });
+    await quizzes.remove("prophets");
+    const newer = all.map((r) => ({ ...r, quiz: { ...r.quiz, title: { ro: `${r.quiz.title.ro} 2`, en: `${r.quiz.title.en} 2` } } }));
+    expect(await putReady(d1, newer)).toBe(true);
+    expect(await putReady(d1, newer)).toBe(false); // they are there already
+    const online = new Map((await quizzes.list()).map((q) => [q.id, q]));
+    expect(online.get("exodus")!.title).toEqual(t("Al meu"));
+    expect(online.has("prophets")).toBe(false);
+    for (const { id, quiz } of newer) if (id !== "exodus" && id !== "prophets") expect((await quizzes.get(id)).quiz).toEqual(quiz);
+    expect([...online.keys()]).toEqual(all.map((r) => r.id).filter((id) => id !== "prophets")); // in their own order
+    expect((await quizzes.get("christmas")).version).toBe(2); // whoever has the page open with the old one is told
   });
 });
 
-test("the ready quizzes online are those in content/, but for one the site's owner has changed or deleted", async () => {
-  const db = new Database(":memory:");
-  const migrations = readdirSync("migrations").sort();
-  for (const file of migrations) {
-    if (file.startsWith("0004")) db.run("UPDATE quiz SET data = '{\"mine\":1}', updated_at = 5 WHERE id = 'exodus'; DELETE FROM quiz WHERE id = 'prophets'");
-    db.exec(await Bun.file(`migrations/${file}`).text());
-  }
-  const online = Object.fromEntries(db.query<{ id: string; data: string }, []>("SELECT id, data FROM quiz WHERE public = 1").all().map((r) => [r.id, JSON.parse(r.data)]));
-  expect(online.exodus).toEqual({ mine: 1 });
-  expect(online).not.toHaveProperty("prophets");
-  for (const file of readdirSync("content").filter((f) => f.endsWith(".json"))) {
-    const id = file.replace(/^\d+-|\.json$/g, "");
-    if (id === "exodus" || id === "prophets") continue;
-    const quiz = quizSchema.parse(await Bun.file(`content/${file}`).json());
-    expect(online[id]).toEqual(quiz);
-    expect(quizProblems(quiz)).toEqual([]);
-  }
+test("letters that the database has no place for are left out, and the quiz is kept and found", async () => {
+  const { quizzes } = await table();
+  const { id } = await quizzes.create(quiz("Noe\0 și \ud800 corabia"));
+  await quizzes.publish(id, true);
+  expect((await quizzes.get(id)).quiz.title.ro).toBe("Noe și \ufffd corabia");
+  expect((await quizzes.search("corabia\0")).map((q) => q.id)).toEqual([id]);
 });

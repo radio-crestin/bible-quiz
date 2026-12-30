@@ -1,14 +1,14 @@
+import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
 import type { Order, Sort } from "../shared/protocol";
 
 /** What a game adds to its quiz: that it is played, and once its last question is over, its average in thousandths of right answers. */
 export interface Counted { games: 0 | 1; score: number | null }
 
-/** One row written for each, so two for a game: the free plan lets all the sites of an account write 100,000 a day together. */
-export async function countPlay(db: D1Database, quizId: string, { games, score }: Counted) {
+export async function countPlay(db: Database, quizId: string, { games, score }: Counted) {
   await db.prepare(
-    `INSERT INTO play (quiz_id, games, ended, score) SELECT id, ?2, ?3, ?4 FROM quiz WHERE id = ?1
-     ON CONFLICT (quiz_id) DO UPDATE SET games = games + excluded.games, ended = ended + excluded.ended, score = score + excluded.score`,
+    `INSERT INTO play (quiz_id, games, ended, score) SELECT id, ?2::int, ?3::int, ?4::int FROM quiz WHERE id = ?1
+     ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
   ).bind(quizId, games, score === null ? 0 : 1, score ?? 0).run();
 }
 

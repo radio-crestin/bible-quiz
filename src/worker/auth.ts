@@ -1,3 +1,4 @@
+import type { Database } from "../host/db";
 import { mcp } from "@better-auth/mcp";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
@@ -17,18 +18,16 @@ export function authFor(env: Env, origin: string) {
   return auth;
 }
 
-const passwordOf = (db: D1Database, id: string) => db.prepare("SELECT 1 FROM account WHERE userId = ? AND password IS NOT NULL").bind(id).first();
+const passwordOf = (db: Database, id: string) => db.prepare('SELECT 1 FROM account WHERE "userId" = ? AND password IS NOT NULL').bind(id).first();
 const withoutTokens = async <T extends object>(account: T) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } });
 
 function create(env: Env, origin: string) {
   if (!env.BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET is not set");
-  // Any of a few: hashing is slow on purpose, and one object does one thing at a time.
-  const vault = () => env.VAULT.get(env.VAULT.idFromName(`vault-${Math.floor(Math.random() * 8)}`));
   return betterAuth({
     appName: "Bible Quiz",
     baseURL: origin,
     secret: env.BETTER_AUTH_SECRET,
-    database: env.DB,
+    database: env.DB.pool,
     telemetry: { enabled: false },
     logger: { log: (level, message) => console[level](message) }, // not the rest, which can hold emails
     user: {
@@ -41,10 +40,6 @@ function create(env: Env, origin: string) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
-      password: {
-        hash: (password) => vault().hash(password),
-        verify: ({ hash, password }) => vault().verify(hash, password),
-      },
       // Asked for at /api/forgot (index.ts), which counts the day's emails and says the page's language. The link holds its key
       // after a #, which a browser sends to nobody. An address the site had before leads to the new one, so the link does too.
       sendResetPassword: ({ user, token }, request) =>
@@ -125,11 +120,11 @@ export interface Viewer {
 
 export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
   const row = await env.DB.prepare(
-    `SELECT id, name, email, EXISTS (SELECT 1 FROM account WHERE userId = user.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = user.id) AS owner FROM user WHERE id = ?`,
+    `SELECT u.id, name, email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) AS owner FROM "user" u WHERE u.id = ?`,
   )
     .bind(id)
-    .first<{ id: string; name: string; email: string; password: number; owner: number }>();
-  return row && { ...row, password: Boolean(row.password), owner: Boolean(row.owner) };
+    .first<Viewer>();
+  return row;
 }
 
 export async function viewerOf(env: Env, request: Request, origin: string): Promise<Viewer | null> {

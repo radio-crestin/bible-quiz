@@ -2,5 +2,4 @@ node_modules/
 dist/
 .wrangler/
 .dev.vars
-# Made by `bun run types`
-src/worker/env.d.ts
+.local/

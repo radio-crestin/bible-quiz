@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { netOf } from "../host/held";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
@@ -12,12 +13,6 @@ export const A_DAY = { all: 100, to: 3, from: 10 };
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
-/** An IPv6 address changes by itself within its network, so the network counts as one. */
-export function netOf(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  return [...ip.toLowerCase().split("::")[0]!.split(":"), "0", "0"].slice(0, 3).join(":");
-}
-
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
  * Each count is one statement, so that of many who ask at the same moment no more get through than may.
@@ -27,14 +22,14 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email
   const day = dayOf(now);
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
   const count = (what: string, max: number) =>
-    env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(day, what, max).first();
+    env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(day, what, max).first();
   // Counted for any address that is typed, with an account or without.
   if (!(await count(`from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await count(`to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const taken = await env.DB.prepare(
-    `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM user WHERE email = ?2))
-     ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n, asked = asked + 1 WHERE n < ?3
-     RETURNING (SELECT count(*) FROM user WHERE email = ?2) AS known`,
+    `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
+     ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
+     RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
   ).bind(day, email, A_DAY.all).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;

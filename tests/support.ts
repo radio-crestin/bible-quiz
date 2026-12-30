@@ -1,9 +1,10 @@
 import type { Taken } from "../scripts/mailbox";
+import { Database } from "../src/host/db";
 import type { Names, Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
-/** The address it had before it moved: see MOVED_FROM in wrangler.jsonc, and scripts/dev.ts. */
+/** The address it had before it moved: see MOVED_FROM in src/settings.ts, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
 /** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
@@ -45,19 +46,9 @@ export class Person {
   }
 }
 
-/**
- * One SQL statement for the database of the site under test, on this machine only: `wrangler dev` runs it inside the site.
- * Never `wrangler d1 execute`, a second process on the same file: now and then the database is then locked, for the test or for the site, which answers 500.
- */
-export const sql = async (statement: string): Promise<any[]> => {
-  const databases = `${SITE}/cdn-cgi/local/explorer/api/d1/database`;
-  const { result: [db] } = await (await fetch(databases)).json() as { result: [{ uuid: string }] };
-  const response = await fetch(`${databases}/${db.uuid}/raw`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql: statement }) });
-  const { success, errors, result } = await response.json() as { success: boolean; errors: unknown; result: [{ results: { columns: string[]; rows: unknown[][] } }] };
-  if (!success) throw new Error(`${response.status} ${JSON.stringify(errors)}: ${statement.slice(0, 200)}`);
-  const [{ results: { columns, rows } }] = result;
-  return rows.map((row) => Object.fromEntries(row.map((value, i) => [columns[i], value])));
-};
+/** One SQL statement for the database of the site under test, on this machine only: `bun run test:full` says where it is. */
+let database: Database | null = null;
+export const sql = async (statement: string): Promise<any[]> => (await (database ??= new Database(process.env.TEST_DATABASE_URL ?? "postgres://postgres:local@127.0.0.1:5432/postgres")).pool.query(statement)).rows;
 
 /** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. */
 type Asked = { way?: string; from?: Record<string, string> };
@@ -86,7 +77,7 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/api/", from }: Asked = {}): Promise<Seat> {
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/-/", from }: Asked = {}): Promise<Seat> {
     const ws = new WebSocket(`${site.replace("http", "ws")}${way}games/${code}/ws`, { headers: from ?? {} } as unknown as string[]); // Bun takes headers here, which the browser's types do not know
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
@@ -95,8 +86,8 @@ export class Seat {
   }
 
   /** Joins with a name the site offers; `name` is that one afterwards. `key`: online, agrees to be on the leaderboard. */
-  static async player(code: string, { lang = "ro", kind = "woman", key, host, ...asked }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } & Asked = {}): Promise<Seat> {
-    const seat = await Seat.open(code, { role: "player", host }, SITE, asked);
+  static async player(code: string, { lang = "ro", kind = "woman", key, host, ...asked }: { lang?: "ro" | "en"; kind?: keyof Names; key?: string; host?: string } & Asked = {}, site = SITE): Promise<Seat> {
+    const seat = await Seat.open(code, { role: "player", host }, site, asked);
     seat.say({ t: "names", lang });
     await seat.until((s) => s.offered.length > 0);
     seat.say({ t: "join", name: seat.offered[0]![kind], key });

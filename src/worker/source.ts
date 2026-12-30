@@ -5,7 +5,7 @@ export const KNOWN = 600, UNSURE = 60;
  * Where the site's code can be read, or null while nobody but its owners can: GitHub then says that the page is not there.
  * The site asks, not the visitor's browser, so GitHub learns nothing about who visits. Any doubt is a no: a link to nothing is worse than none.
  */
-export async function sourceOf(repo: string, cache: Pick<Cache, "match" | "put">, ask: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)): Promise<string | null> {
+export async function sourceOf(repo: string, cache: { match(key: string): Promise<Response | undefined>; put(key: string, answer: Response): Promise<void> }, ask: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init)): Promise<string | null> {
   if (!repo) return null;
   const key = `${repo}?open`; // a name in this cache only: nothing is asked there
   const known = await cache.match(key);
