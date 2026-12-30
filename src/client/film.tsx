@@ -129,9 +129,9 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
         {!here && <img src={film.poster} alt="" />}
         {here && stage === "loads" && <p class="film-says" role="status">{t.filmLoads}</p>}
         {(!here || ends) && <p class="film-says" role="status">{!here ? t.onWall : stage === "off" ? t.filmOff : wall ? "" : t.filmWaits}</p>}
+        {quiet && <button type="button" class="btn small film-sound" onClick={() => (setWants(true), setRefused(false))}><Icon name="sound" />{t.filmSound}</button>}
         {here && <i class="film-line" style={{ "--part": ends ? 1 : part }} />}
       </div>
-      {quiet && <button type="button" class="btn film-sound" onClick={() => (setWants(true), setRefused(false))}><Icon name="sound" />{t.filmSound}</button>}
       {here && !wall && view.sounds && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => (player!.pause(), over("over"))}>{t.filmSkip}</button>}
     </div>
   );

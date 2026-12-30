@@ -1,8 +1,8 @@
 /** Where a slide's picture or video is chosen, seen, replaced and taken out, in the editor. */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { MediaKind } from "../shared/media";
 import type { Slide } from "../shared/quiz";
-import { COMING, Upload, askStandings, standings, uploadOf } from "./uploads";
+import { COMING, Upload, notes, standings, uploadOf, whyFailed } from "./uploads";
 import { useStore } from "./store";
 import { Icon } from "./ui";
 import { t } from "./words";
@@ -16,17 +16,12 @@ export function MediaBox({ slide, only, put, done }: { slide: Extract<Slide, { t
   const [wrong, setWrong] = useState(""), [over, setOver] = useState(false);
   const { media } = slide, upload = uploadOf(slide);
   const sent = useStore<Upload["now"]["value"] | null>(upload?.now ?? nothing), standing = useStore(standings)[media?.id ?? ""];
-  useEffect(() => {
-    if (!media) return;
-    const ask = () => void askStandings([media.id]);
-    ask();
-    const again = setInterval(ask, 1500);
-    return () => clearInterval(again);
-  }, [media?.id]);
+  const note = useStore(notes)[media?.id ?? ""];
 
   const take = async (file?: File) => {
     if (!file) return;
     setWrong("");
+    if (media && note) notes.set({ ...notes.value, [media.id]: "" });
     const found = await Upload.look(file, only);
     if ("wrong" in found) return setWrong(found.wrong);
     upload?.stop();
@@ -40,7 +35,7 @@ export function MediaBox({ slide, only, put, done }: { slide: Extract<Slide, { t
   };
   const pick = () => field.current!.click();
   const failed = standing?.state === "failed" && !upload;
-  const says = wrong || sent?.wrong || (failed ? { kind: t.wrongFile, long: t.longFilm, lost: t.lostFile }[standing.why ?? "kind"] : "");
+  const says = wrong || sent?.wrong || (failed ? whyFailed(standing) : !upload && note);
   const shown = standing?.shown, going = upload && !sent?.wrong;
   const part = going ? sent!.part : (standing?.done ?? 0), making = !upload && media && !shown && !failed;
   const words = going ? t.mediaSending : standing?.waits ? t.mediaQueue : t.mediaMaking;

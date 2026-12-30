@@ -10,7 +10,7 @@ import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion, newVideo } from "../files";
 import { MediaBox } from "../media";
-import { COMING, type Upload, uploadOf } from "../uploads";
+import { COMING, type Upload, askStandings, notes, replaced as before, standings, uploadOf, whyFailed } from "../uploads";
 import { Ways } from "../online";
 import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
@@ -20,7 +20,7 @@ import { counted, lang, num, pointsStay, t } from "../words";
 import { fill } from "../words-look";
 import { Login } from "./account";
 
-export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo })[p];
+export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo, file: t.problemFile })[p];
 /** On a phone, upright or on its side, there is room for one thing at a time: the list of slides, or one of them. The same as in panel.css. */
 const phone = media("(max-width: 760px), (max-height: 480px)");
 /** A finger can't drag the slides themselves, as that moves the page: they get a handle. */
@@ -135,7 +135,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   const nav = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const strip = useRef<HTMLOListElement>(null);
-  const problems = quizProblems(quiz);
+  const missing = quizProblems(quiz);
   const slide = at === null ? null : quiz.slides[at];
 
   useEffect(() => {
@@ -230,8 +230,33 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   now.current = { quiz, change };
   const mediaDone: MediaDone = (upload, media) => {
     const { quiz, change } = now.current;
-    change({ ...quiz, slides: quiz.slides.map((s) => (uploadOf(s) === upload ? ({ ...s, media, [COMING]: undefined } as unknown as Slide) : s)) });
+    change({ ...quiz, slides: quiz.slides.map((s) => {
+      if (uploadOf(s) !== upload) return s;
+      if (s.type !== "info" && s.media) before.set(media.id, s.media);
+      return { ...s, media, [COMING]: undefined } as unknown as Slide;
+    }) });
   };
+  // How far they are, for the whole quiz: a file that cannot be read is told in the list of slides too, and what it was to replace comes back.
+  const known = useStore(standings), fileIds = quiz.slides.flatMap((s) => (s.type !== "info" && s.media ? [s.media.id] : [])).join();
+  useEffect(() => {
+    if (!fileIds) return;
+    const ask = () => void askStandings(fileIds.split(","));
+    ask();
+    const again = setInterval(ask, 1500);
+    return () => clearInterval(again);
+  }, [fileIds]);
+  const isBad = (s: Slide) => s.type !== "info" && Boolean(s.media) && known[s.media!.id]?.state === "failed";
+  useEffect(() => {
+    const back = quiz.slides.filter((s) => isBad(s) && s.type !== "info" && before.has(s.media!.id));
+    if (!back.length) return;
+    change({ ...quiz, slides: quiz.slides.map((s) => {
+      if (!back.includes(s) || s.type === "info") return s;
+      const media = before.get(s.media!.id)!;
+      notes.set({ ...notes.value, [media.id]: `${whyFailed(known[s.media!.id])} ${t.keptBefore}` });
+      return { ...s, media } as Slide;
+    }) });
+  }, [known]);
+  const problems = [...missing, ...quiz.slides.flatMap((s, slide) => (isBad(s) ? [{ slide, problem: "file" as const }] : []))];
   const uploading = quiz.slides.some((s) => uploadOf(s)?.going);
   useEffect(() => () => now.current.quiz.slides.forEach((s) => uploadOf(s)?.stop()), []);
   const [leaving, setLeaving] = useState(false);
@@ -266,7 +291,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   return (
     <div class={`editor ${open ? "open" : ""}`}>
       <header class="editor-top">
-        <Back onBack={small && open ? () => setOpen(false) : undefined} />
+        <Back onBack={small && open ? () => setOpen(false) : uploading ? () => setLeaving(true) : undefined} />
         <span class={`status ${state}`} role="status">{state === "saved" && <Icon name="check" />}{status}</span>
         {!small && fileButtons}
         {small && open ? tabs : <LanguageButton />}
@@ -291,7 +316,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
                 <b>{i + 1}</b><span>{pick(s.text, lang.value) || ({ info: t.addInfo, question: t.addQuestion, video: t.videoPage }[s.type])}</span>
                 {s.type === "question" && <span class="minis" aria-hidden="true">{TILES.map(({ name }, n) => <i key={n} class={`${name} ${s.options[n]?.correct ? "on" : ""}`} />)}</span>}
                 {s.type !== "info" && (s.media || s.type === "video") && <i><Icon name={s.type === "video" || s.media?.kind === "video" ? "film" : "image"} /></i>}
-                {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{slideProblems(s).length > 0 && <Mark />}
+                {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{(slideProblems(s).length > 0 || isBad(s)) && <Mark />}
               </button>
               {finger && <button type="button" class="grip" aria-label={`${i + 1}. ${t.grip}`} onPointerDown={(e) => grab(e, i)} onKeyDown={(e) => nudge(e, i)}><Icon name="grip" /></button>}
             </li>

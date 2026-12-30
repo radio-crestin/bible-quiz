@@ -222,8 +222,10 @@ app.delete("/api/quizzes/:id", async (c) => {
 const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
   const { quiz, mine } = await new Quizzes(c.env.DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  const { files, waits } = await c.env.MEDIA.toPlay(quiz.slides);
-  if (waits && mine) throw new Refused("preparing"); // whoever made it can wait a minute, or take it out; anybody else plays without it
+  const { files, waits, bad } = await c.env.MEDIA.toPlay(quiz.slides);
+  // Whoever made it can wait a minute, or put another one: they are told before the room sees that it is not there. Anybody else plays without it.
+  if (mine && bad) throw new Refused("problems");
+  if (mine && waits) throw new Refused("preparing");
   const slides = playable(quiz).filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
   return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };

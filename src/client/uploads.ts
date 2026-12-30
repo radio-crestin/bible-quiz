@@ -101,6 +101,11 @@ export class Upload {
 
 /** Where each file of the quiz stands, asked again and again while one is still being made ready. */
 export const standings = store<Record<string, Standing>>({});
+/** What a slide had before a new file took its place, by the new one's id: it comes back if the new one cannot be read. */
+export const replaced = new Map<string, NonNullable<Extract<Slide, { type: "question" }>["media"]>>();
+/** Why the file that was to take the place of this one did not. */
+export const notes = store<Record<string, string>>({});
+export const whyFailed = (standing?: Standing) => ({ kind: t.wrongFile, long: t.longFilm, lost: t.lostFile })[standing?.why ?? "kind"];
 let asking = false;
 export async function askStandings(ids: string[]) {
   const open = () => ids.filter((id) => !["ready", "failed"].includes(standings.value[id]?.state ?? ""));

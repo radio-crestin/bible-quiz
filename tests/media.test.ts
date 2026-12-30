@@ -113,7 +113,7 @@ describe("whose the files are", () => {
     expect((await media.stand(dan, [id]))[id]).toEqual({ state: "making", kind: "video", done: 0.4, waits: false } as Standing);
     away = true;
     expect((await media.stand(dan, [id]))[id]).toMatchObject({ state: "making", waits: true });
-    expect(await media.toPlay([{ ...(question({ id, kind: "video" }) as any) }])).toEqual({ files: {}, waits: true });
+    expect(await media.toPlay([{ ...(question({ id, kind: "video" }) as any) }])).toEqual({ files: {}, waits: true, bad: false });
     await media.sweep(now);
     await expect(media.sweep(now + DAY)).rejects.toThrow();
     expect(await count()).toBe(2);
@@ -250,13 +250,16 @@ describe("a file on its way through the site", () => {
     for (const p of both) p.leave();
   });
 
-  test("whoever made the quiz is asked to wait for a file that is not ready, and a bad one never stops the game", async () => {
+  test("whoever made the quiz is told of a file that could not be read, and for everybody else it never stops the game", async () => {
     const broken = new Uint8Array(3000).fill(7);
     broken.set(files.picture.slice(0, 30));
     const id = await send(ana, broken);
     expect(await ready(ana, id)).toMatchObject({ state: "failed", why: "kind" });
     const { body: made } = await ana.send("POST", "/api/quizzes", quiz(question({ id, kind: "picture" })));
-    const { status, body } = await ana.send("POST", "/api/games", { quizId: made.id, alone: true });
+    expect(await ana.send("POST", "/api/games", { quizId: made.id, alone: true })).toMatchObject({ status: 422, body: { error: "problems" } });
+    await sql(`UPDATE quiz SET public = 1 WHERE id = '${made.id}'`);
+    const { status, body } = await dan.send("POST", "/api/games", { quizId: made.id, alone: true });
+    await sql(`UPDATE quiz SET public = 0 WHERE id = '${made.id}'`);
     expect(status).toBe(201);
     const me = await Seat.open(body.code, { role: "player", host: body.token });
     await me.phase("open", 0);

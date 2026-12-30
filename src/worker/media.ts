@@ -119,13 +119,13 @@ export class Media {
     }) };
   }
 
-  /** What the players see of a quiz's files. `waits`: one that will still come. */
-  async toPlay(slides: Slide[]): Promise<{ files: Record<string, Shown>; waits: boolean }> {
+  /** What the players see of a quiz's files. `waits`: one that will still come. `bad`: one that could not be made ready. */
+  async toPlay(slides: Slide[]): Promise<{ files: Record<string, Shown>; waits: boolean; bad: boolean }> {
     const ids = filesOf(slides).map((m) => m.id);
-    if (!ids.length) return { files: {}, waits: false };
+    if (!ids.length) return { files: {}, waits: false, bad: false };
     let rows = await this.rows("id = ANY(?::text[])", ids);
     if (rows.some(later) && (await this.settle(rows.filter(later).map((r) => r.id))).news) rows = await this.rows("id = ANY(?::text[])", ids);
-    return { files: Object.fromEntries(rows.flatMap((row) => { const shown = shownOf(row); return shown ? [[row.id, shown]] : []; })), waits: rows.some(later) };
+    return { files: Object.fromEntries(rows.flatMap((row) => { const shown = shownOf(row); return shown ? [[row.id, shown]] : []; })), waits: rows.some(later), bad: rows.some((r) => r.state === "failed") };
   }
 
   /** The address where a browser finds a file for now, or null. A whole hall asks for the same one in the same moment. */

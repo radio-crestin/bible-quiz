@@ -29,6 +29,8 @@ export const MEDIA = {
   leaveUpload: ["Un fișier se încarcă încă. Vrei să ieși și să oprești încărcarea?", "A file is still uploading. Leave and stop the upload?"],
   leaveUploadYes: ["Ieși și oprește", "Leave and stop it"],
   problemVideo: ["Pagina nu are niciun video", "The page has no video"],
+  problemFile: ["Fișierul nu a putut fi citit", "The file couldn't be read"],
+  keptBefore: ["A rămas fișierul de dinainte.", "The one from before stays."],
   tablesNoMedia: ["Pozele și videourile nu încap în Excel sau CSV. Fișierul JSON le ține minte, dar numai pentru contul tău.", "Pictures and videos don't fit in Excel or CSV. The JSON file remembers them, but only for your account."],
   picture: ["Poza întrebării", "The question's picture"],
   pictureLarge: ["Mărește poza", "Enlarge the picture"],

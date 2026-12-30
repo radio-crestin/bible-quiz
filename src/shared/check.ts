@@ -1,7 +1,7 @@
 import type { Quiz, Slide } from "./quiz";
 import { filled } from "./text";
 
-export type Problem = "title" | "empty" | "text" | "options" | "correct" | "video";
+export type Problem = "title" | "empty" | "text" | "options" | "correct" | "video" | "file"; // `file`: one that could not be made ready, which only the site knows
 
 /** What keeps one slide from being played. Options left empty are allowed: they are not shown. */
 export function slideProblems(slide: Slide): Problem[] {

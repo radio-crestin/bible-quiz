@@ -60,7 +60,7 @@ const noteWords = ({ why, what }: Note): string =>
     link: () => say(`„${what}” nu este o adresă de internet completă, așa că nu am importat-o.`, `“${what}” isn't a full web address, so we left it out.`),
     which: () => say(`am luat „${what}” drept locul variantei în listă. Verifică răspunsul corect.`, `we took “${what}” as the option's place in the list. Check the right answer.`),
   })[why]();
-const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo })[p];
+const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo, file: t.problemFile })[p];
 
 interface Ready extends Read { quiz: Quiz; problems: QuizFull["problems"] }
 
