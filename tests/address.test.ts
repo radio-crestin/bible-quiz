@@ -40,8 +40,8 @@ test("each page says what it is in the language of its address, and where the ot
     expect([ro.status, ro.others, en.status, en.others]).toEqual([200, both, 200, both]);
     expect(ro.says).toEqual(["ro", "Concurs Biblic", "Concurs Biblic", "ro_RO", "/site.webmanifest"]);
     expect(en.says).toEqual(["en", "Bible Quiz", "Bible Quiz", "en_GB", "/site.en.webmanifest"]);
-    for (const said of en.about) expect(said).toStartWith("A live Bible quiz");
-    for (const said of ro.about) expect(said).toStartWith("Concurs biblic");
+    for (const said of en.about) expect(said).toStartWith("Answer Bible questions");
+    for (const said of ro.about) expect(said).toStartWith("Răspunde la întrebări");
   }
   expect((await read("/en")).others).toEqual({ ro: `${SITE}/`, en: `${SITE}/en/`, "x-default": `${SITE}/` });
   expect((await read("/en/nothing.png")).status).toBe(404);

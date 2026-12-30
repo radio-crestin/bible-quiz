@@ -3,8 +3,8 @@ import type { Lang } from "../shared/text";
 
 /** The site's name, and what it is, as index.html says it in Romanian. */
 const SITE = {
-  ro: { name: "Concurs Biblic", about: "Concurs biblic în direct: cu toată sala pe un ecran mare, cu prietenii sau online.", locale: "ro_RO", app: "/site.webmanifest" },
-  en: { name: "Bible Quiz", about: "A live Bible quiz: with the whole room on a big screen, with friends or online.", locale: "en_GB", app: "/site.en.webmanifest" },
+  ro: { name: "Concurs Biblic", about: "Răspunde la întrebări din Biblie cu prietenii, online sau în fața unui ecran mare.", locale: "ro_RO", app: "/site.webmanifest" },
+  en: { name: "Bible Quiz", about: "Answer Bible questions with friends online or together on a big screen.", locale: "en_GB", app: "/site.en.webmanifest" },
 };
 
 /**
