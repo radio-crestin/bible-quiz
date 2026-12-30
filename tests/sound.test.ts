@@ -42,7 +42,15 @@ globalThis.fetch = (async (file: string, ...how: RequestInit[]) => { if (!String
 let context: Context, touching = false;
 /** Its clock moves in the time that the page gives it before it looks whether it does. */
 const timer = globalThis.setTimeout;
-globalThis.setTimeout = ((act: () => void, ms?: number, ...more: unknown[]) => timer(() => { if (ms! >= 300 && context?.state === "running" && !context.dead) context.currentTime += 1e-6; act(); }, ms, ...more)) as typeof setTimeout;
+let round = 0; // a timer of a test that is over does nothing in the next one
+const watched = ((act: (...given: unknown[]) => void, ms?: number, ...more: unknown[]) => {
+  const mine = round;
+  return timer(() => {
+    if (mine !== round) return;
+    if (ms! >= 300 && context?.state === "running" && !context.dead) context.currentTime += 1e-6;
+    act(...more);
+  }, ms);
+}) as typeof setTimeout; // only while this file runs: every test file shares one
 /** As in Safari: it plays by itself only once it was opened during a touch. */
 class Player {
   static all: Player[] = [];
@@ -72,9 +80,9 @@ const touch = (what = "pointerdown") => { touching = true; for (const act of [..
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const playing = () => Player.all.filter((p) => !p.paused).map((p) => p.src.replace("./hymns/", ""));
 let wall: ReturnType<typeof wallMusic> | null = null;
-beforeAll(() => void ((globalThis as any).document = page));
-afterAll(() => void delete (globalThis as any).document);
-beforeEach(() => { wall?.stop(); wall = null; sound.mute(false); setMusic({ choice: "none", loud: 50, effects: 100 }); cues.quiet(); sources.length = 0; });
+beforeAll(() => { (globalThis as any).document = page; globalThis.setTimeout = watched; });
+afterAll(() => { delete (globalThis as any).document; globalThis.setTimeout = timer; });
+beforeEach(() => { round++; wall?.stop(); wall = null; sound.mute(false); setMusic({ choice: "none", loud: 50, effects: 100 }); cues.quiet(); sources.length = 0; });
 
 test("the host's choice may come before the big screen was ever touched", async () => {
   wall = wallMusic();
