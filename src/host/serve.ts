@@ -1,5 +1,5 @@
 /** Runs a Worker's handler, (request, env, ctx) => Response, on Bun behind a proxy: sockets, files, health, numbers for Prometheus, and a stop that loses nothing. */
-import { readdir } from "node:fs/promises";
+import { readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { Behind, LIMITS, type Limits, REST, held, netOf } from "./held";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
@@ -167,6 +167,20 @@ export async function files(folder: string) {
       const headers = { etag: file.tag, "content-type": body.type, ...file.headers };
       if (request.headers.get("if-none-match")?.split(/\s*,\s*/).some((tag) => tag.replace(/^W\//, "") === file.tag)) return new Response(null, { status: 304, headers });
       return new Response(request.method === "HEAD" ? null : body, { headers });
+    },
+  };
+}
+/** The files of a folder that is another one from time to time: `link` leads to the newest. Whoever began with the one before still gets its files. */
+export async function newest(link: string) {
+  type Files = Awaited<ReturnType<typeof files>>;
+  let at = await realpath(link), now: Promise<Files> = files(at), before: Promise<Files> | null = null;
+  await now;
+  return {
+    async fetch(asked: Request | URL | string): Promise<Response> {
+      const here = await realpath(link);
+      if (here !== at) [at, before, now] = [here, now, files(here)];
+      const old = before, answer = await (await now).fetch(asked);
+      return answer.status === 404 && old ? (await old).fetch(asked) : answer;
     },
   };
 }
