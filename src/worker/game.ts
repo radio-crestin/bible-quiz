@@ -426,7 +426,7 @@ export class Game {
       view.movesAt = s.movesAt;
       if (!this.led) view.held = s.held;
       view.boardNext = s.phase === "reveal" && this.ranks && this.boards;
-      if (s.way === "online") view.quizId = s.quizId; // a friend's quiz may be theirs alone
+      if (s.way === "online" || s.phase === "podium") view.quizId = s.quizId; // among friends only once it is over: until then nobody looks it up
       const inLobby = s.phase === "lobby";
       const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
       if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });

@@ -138,7 +138,7 @@ function JoinForm() {
   );
 }
 
-function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
+export function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);

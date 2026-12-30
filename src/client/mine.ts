@@ -1,6 +1,6 @@
 import type { OwnResult } from "../shared/results";
 import { useState } from "preact/hooks";
-import { Failed, call, me } from "./api";
+import { Failed, type QuizCard, call, me, quizzes } from "./api";
 import { store, useStore } from "./store";
 
 /** This browser's results on the leaderboards. What says they are its own is a cookie that only the site reads: see src/worker/index.ts. */
@@ -37,4 +37,18 @@ export async function setOnTop(onTop: boolean) {
   }
   localStorage.setItem(TOP, onTop ? "yes" : "no");
   here.set(onTop);
+}
+
+/** The quizzes played to their end in this browser. Only it knows them: the server is asked for the whole list, and never told what is left out. */
+const PLAYED = "bq:quizzes";
+const done = (): string[] => JSON.parse(localStorage.getItem(PLAYED) ?? "[]");
+export const keepPlayed = (id: string) => done().includes(id) || localStorage.setItem(PLAYED, JSON.stringify([...done(), id]));
+
+export const FEW = 5;
+/** Some public quizzes that were not played here yet, at random: FEW of them, or as many as are left. */
+export async function notPlayed(from: Pick<typeof quizzes, "order" | "some"> = quizzes): Promise<QuizCard[]> {
+  const { ids, some } = await from.order({ sort: "mixed", count: 24 }), played = new Set(done());
+  const left = ids.filter((id) => !played.has(id)).slice(0, FEW);
+  const here = left.flatMap((id) => some.find((q) => q.id === id) ?? []);
+  return here.length === left.length ? here : from.some(left); // whoever has played nearly all of them finds the rest further down the list
 }

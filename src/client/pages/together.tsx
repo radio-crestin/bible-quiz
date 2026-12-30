@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
 import { type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
-import { me } from "../api";
+import { type QuizCard, changeGame, me } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
@@ -14,6 +14,8 @@ import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
 import { Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
+import { NextOnes } from "../next";
+import { QuizDialog } from "./home";
 import { PickQuiz, WallButton } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -183,6 +185,10 @@ function Scores({ view, me }: { view: View; me: Me }) {
 export function End({ view, me, say, live, report }: Props & { live: boolean; report: ComponentChildren }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState<QuizCard | null>(null);
+  const leads = me.leads && passOf(view.code, "host") !== null;
+  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
+  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useLeft(view.screens ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
@@ -201,9 +207,11 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
       ) : me.leads ? (
         <>
           <button type="button" class="btn big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
-          {passOf(view.code, "host") && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
+          {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
+      <NextOnes quizId={view.quizId} hint={leads && byLink ? t.pickAnotherHint : undefined} onPick={next} />
+      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
       {report}
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
