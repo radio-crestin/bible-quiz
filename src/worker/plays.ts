@@ -4,14 +4,17 @@ import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
 import type { Order, Sort, Way } from "../shared/protocol";
 
+const { placeholder: place } = sql;
+
 /** What a game adds to its quiz: that it is played, and once its last question is over, its average in thousandths of right answers. */
 export interface Counted { games: 0 | 1; score: number | null }
 
 export async function countPlay(db: Database, quizId: string, { games, score }: Counted) {
-  const more = (n: number) => sql<number>`${n}::int`;
-  await db.write((db) => db.insert(play)
-    .select(db.select({ quizId: quiz.id, games: more(games).as("games"), ended: more(score === null ? 0 : 1).as("ended"), score: more(score ?? 0).as("score") }).from(quiz).where(eq(quiz.id, quizId)))
-    .onConflictDoUpdate({ target: play.quizId, set: { games: sql`${play.games} + excluded.games`, ended: sql`${play.ended} + excluded.ended`, score: sql`${play.score} + excluded.score` } }));
+  const more = (name: string) => sql<number>`${place(name)}::int`.as(name);
+  await db.write((orm) => db.often("count a play", (orm) => orm.insert(play)
+    .select(orm.select({ quizId: quiz.id, games: more("games"), ended: more("ended"), score: more("score") }).from(quiz).where(eq(quiz.id, place("quizId"))))
+    .onConflictDoUpdate({ target: play.quizId, set: { games: sql`${play.games} + excluded.games`, ended: sql`${play.ended} + excluded.ended`, score: sql`${play.score} + excluded.score` } }),
+  { quizId, games, ended: score === null ? 0 : 1, score: score ?? 0 }, orm));
 }
 
 /** One game in the history that the site's owner sees. Of its players, only how many answered something. */
@@ -22,15 +25,17 @@ export interface Note {
 }
 /** Once as the game begins and once as it ends, whichever of the two comes to the database first. */
 export async function noteGame(db: Database, { id, quizId, way, began, players, seen, questions, score, end }: Note) {
-  await db.write((db) => db.insert(game)
-    .values({ id, quizId: sql`(SELECT ${quiz.id} FROM ${quiz} WHERE ${quiz.id} = ${quizId})`, way, began, ended: end?.at ?? null, how: end?.how ?? null, players, seen, questions, score })
-    .onConflictDoUpdate({
+  await db.write((orm) => db.often("note a game", (orm) => orm.insert(game)
+    .values({
+      id: place("id"), quizId: sql`(SELECT ${quiz.id} FROM ${quiz} WHERE ${quiz.id} = ${place("quizId")})`, way: place("way"), began: place("began"), ended: place("ended"), how: place("how"),
+      players: place("players"), seen: place("seen"), questions: place("questions"), score: place("score"),
+    }).onConflictDoUpdate({
       target: game.id,
       set: {
         ended: sql`coalesce(excluded.ended, ${game.ended})`, how: sql`coalesce(excluded.how, ${game.how})`, players: sql`greatest(excluded.players, ${game.players})`,
         seen: sql`greatest(excluded.seen, ${game.seen})`, score: sql`CASE WHEN excluded.ended IS NULL THEN ${game.score} ELSE excluded.score END`,
       },
-    }));
+    }), { id, quizId, way, began, ended: end?.at ?? null, how: end?.how ?? null, players, seen, questions, score }, orm));
 }
 
 /** A public quiz as the lists are put in order by, with none of its questions. */

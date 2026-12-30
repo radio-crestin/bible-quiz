@@ -3,7 +3,7 @@
  * Writes run one after another: each waits for the one before it, so a statement that looks before it writes
  * ("only if there are fewer than 200") sees all that was written before.
  */
-import { sql } from "drizzle-orm";
+import { Column, Param, Placeholder, SQL, is, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { NodePgSession } from "drizzle-orm/node-postgres/session";
 import { PgDialect, type PreparedQueryConfig } from "drizzle-orm/pg-core";
@@ -18,6 +18,7 @@ const numbers: PoolConfig["types"] = {
 export type Orm = NodePgDatabase;
 /** What may only be asked. */
 export type Reader = Pick<Orm, "select" | "selectDistinct" | "selectDistinctOn">;
+interface Known<T> { execute(values?: Record<string, unknown>): Promise<T> }
 /** One value for the whole list, as `unnest` and `= ANY` take it: written into sql`…` as it is, a list becomes one value for each of its items. */
 export const list = (values: readonly unknown[]) => sql.param(values);
 
@@ -27,14 +28,27 @@ const dialect = new PgDialect();
 const inside = dialect as unknown as { buildSelection(fields: unknown[], how: { isSingleTable?: boolean }): unknown };
 const selection = inside.buildSelection.bind(dialect);
 inside.buildSelection = (fields) => selection(fields, { isSingleTable: false });
+interface Decoder { mapFromDriverValue(value: unknown): unknown }
+/** Rows as they were asked for. Drizzle finds out anew for each value of each row how it is read: for a list of thousands that takes longer than the database does. */
+function reader(fields: { path: string[]; field: unknown }[]) {
+  if (fields.some((f) => f.path.length > 1)) return undefined; // one with parts, which Drizzle puts together
+  const names = fields.map((f) => f.path[0]!);
+  const decoders = fields.map(({ field }) => (is(field, Column) ? field : is(field, SQL) ? field : is(field, SQL.Aliased) ? field.sql : (field as { _: { sql: SQL } })._.sql)).map((of) => (is(of, Column) ? of : (of as unknown as { decoder: Decoder }).decoder) as Decoder);
+  return (rows: unknown[][]) => rows.map((row) => {
+    const made: Record<string, unknown> = {};
+    for (let i = 0; i < names.length; i++) made[names[i]!] = row[i] === null ? null : decoders[i]!.mapFromDriverValue(row[i]);
+    return made;
+  });
+}
+
 /** Drizzle over one connection, or over all of them. */
 class Session extends NodePgSession<any, any> {
   constructor(private readonly own: Pool | PoolClient, private readonly owner: Database) {
     super(own, dialect, undefined);
   }
 
-  override prepareQuery<T extends PreparedQueryConfig>(...asked: Parameters<NodePgSession<any, any>["prepareQuery"]>) {
-    const query = super.prepareQuery<T>(...asked);
+  override prepareQuery<T extends PreparedQueryConfig>(...[query_, fields, name, inArrays, mapper, ...rest]: Parameters<NodePgSession<any, any>["prepareQuery"]>) {
+    const query = super.prepareQuery<T>(query_, fields, name, inArrays, mapper ?? (fields && reader(fields)), ...rest);
     // Drizzle puts the values, such as somebody's email, in the message of an error, and errors go to the log. PostgreSQL's own goes on as it is.
     // And it reads numbers and times in a way of its own, but only from columns that it knows: here they are read as everywhere else.
     const inside = query as unknown as { queryWithCache(text: string, values: unknown[], ask: () => Promise<unknown>): Promise<unknown>; rawQueryConfig: { types: unknown }; queryConfig: { types: unknown } };
@@ -72,6 +86,7 @@ export class Database {
   /** Everything, with nobody waiting for anybody: for Better Auth. The site's own changes go through `write`. */
   readonly orm: Orm;
   private readonly orms = new WeakMap<PoolClient, Orm>();
+  private readonly known = new WeakMap<Reader, Map<string, Known<unknown>>>();
   /** Begins a write once the one before it is over, in one go: nobody else waits longer for the way there and back. */
   private readonly begin: string;
 
@@ -95,6 +110,24 @@ export class Database {
     });
     // A connection that breaks while nobody uses it, as when the database moves to its other copy: the next query opens a new one.
     this.pool.on("error", (error) => console.error("database:", error.message));
+  }
+
+  /**
+   * What is asked all the time, faster: it is put together once, and from then on known by its name, here and in PostgreSQL. The name says all that its text depends on,
+   * and each value has a place: `sql.placeholder("id")`. One written in as it is would be the same for whoever asks next, so it is refused; what never changes is written in sql`…`.
+   * `on`: inside a write, what that one is given.
+   */
+  often<T>(name: string, ask: (orm: Orm) => { prepare(name: string): Known<T> }, values: Record<string, unknown> = {}, on: Orm = this.orm): Promise<T> {
+    let all = this.known.get(on);
+    if (!all) this.known.set(on, (all = new Map()));
+    let known = all.get(name) as Known<T> | undefined;
+    if (!known) {
+      known = ask(on).prepare(name);
+      const fixed = (known as unknown as { params: unknown[] }).params.filter((p) => !is(p, Placeholder) && !(is(p, Param) && is(p.value, Placeholder)));
+      if (fixed.length) throw new TypeError(`${name}: ${fixed.length} of its values have no place of their own`);
+      all.set(name, known);
+    }
+    return known.execute(values);
   }
 
   /** Drizzle over this one connection. */

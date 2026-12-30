@@ -26,7 +26,7 @@ export async function tellOwner(env: Env, now: number) {
   if (!fresh.length) return;
   // At another domain, whoever OWNER_EMAIL names hears of it only while nobody else looks after it, also before they have ever signed in there.
   const first = env.OWNER_EMAIL.trim();
-  const owners = await env.DB.read.select({ email: user.email }).from(user).where(env.SITE ? NAMED : isOwner(env)).orderBy(user.createdAt);
+  const owners = await env.DB.read.select({ email: user.email }).from(user).where(env.SITE ? NAMED : isOwner(first)).orderBy(user.createdAt);
   const to = owners.length || !env.SITE || !first ? owners.map((o) => o.email) : [first];
   if (!to.length) return;
   if (!(await oneMore(env.DB, now, env.SITE ? `waiting ${env.SITE}` : "waiting", 1))) return;

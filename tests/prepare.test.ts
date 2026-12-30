@@ -1,5 +1,5 @@
-import { expect, setDefaultTimeout, test } from "bun:test";
-import { cp, mkdtemp, symlink } from "node:fs/promises";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { cp, mkdtemp, rm, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { freshDatabase } from "../src/host/testing";
@@ -28,12 +28,19 @@ test("without a key for its emails a new version does not start, and says what t
   expect(await prepare({ MAIL_FROM: "" })).toMatchObject({ code: 0, said: expect.stringContaining("are there already") });
 });
 
-/** The next version of the site, with one migration more. */
-async function next(sql: string) {
+const made: string[] = [];
+afterAll(() => Promise.all(made.map((at) => rm(at, { recursive: true, force: true }))));
+/** A version of the site with two ready quizzes, so that three domains are filled at once: this one, or a next one with a migration more. */
+async function version(more?: string) {
   const at = await mkdtemp(join(tmpdir(), "next-"));
-  await Promise.all(["src", "migrations", "content", "scripts"].map((name) => cp(name, join(at, name), { recursive: true })));
-  await Promise.all(["node_modules", "package.json", "tsconfig.json"].map((name) => symlink(join(process.cwd(), name), join(at, name))));
-  await Bun.write(join(at, "migrations/9999_next.sql"), sql);
+  made.push(at);
+  await Promise.all(["src", "migrations", "scripts"].map((name) => cp(name, join(at, name), { recursive: true })));
+  await Promise.all(["node_modules", "package.json", "tsconfig.json", "server.json", "content"].map((name) => symlink(join(process.cwd(), name), join(at, name))));
+  const word = { ro: "Cine?", en: "Who?" }, options = [{ text: word, correct: true }, { text: { ro: "Altul", en: "Another" }, correct: false }];
+  const ready = ["one", "two"].map((id) => ({ id, quiz: { title: word, description: word, slides: [{ type: "question", id: `q-${id}`, text: word, options, reference: { ro: "", en: "" }, seconds: 20, points: "standard" }] } }));
+  await unlink(join(at, "scripts/ready/load.ts"));
+  await Bun.write(join(at, "scripts/ready/load.ts"), `export const everyReady = async () => ${JSON.stringify(ready)};`);
+  if (more) await Bun.write(join(at, "migrations/9999_next.sql"), more);
   return at;
 }
 /** The site itself, on this database: what it says, and where it is once it answers. */
@@ -48,25 +55,27 @@ function start(at: string, more: Record<string, string>) {
 
 test("a new version whose migration fails changes nothing, in no domain, while the one before answers; and it answers nobody itself until its own has run", async () => {
   const sites = { SITES: JSON.stringify({ "a.example": {}, "b.example": {} }), MAIL_FROM: "" };
-  expect((await prepare(sites)).code).toBe(0);
+  await db.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); // the test above left it full
+  const now = await version();
+  expect((await prepare(sites, join(now, "src/prepare.ts"))).said).toContain("b.example: 2 ready quizzes put in the database");
   await db.pool.query(`INSERT INTO "a.example".site VALUES ('kept', 'yes')`);
   const whole = async () => (await db.pool.query(`SELECT table_schema AS part, table_name AS name, string_agg(column_name, ',' ORDER BY column_name) AS columns FROM information_schema.columns WHERE table_schema IN ('public', 'a.example', 'b.example') GROUP BY 1, 2 ORDER BY 1, 2`)).rows;
   const ready = async () => (await db.pool.query("SELECT count(*) AS n, sum(version) AS v FROM public.quiz")).rows;
   const before = [await whole(), await ready()];
-  const old = start(".", sites), at = (await old.until(/is at (\S+)/))[1]!;
+  const old = start(now, sites), at = (await old.until(/is at (\S+)/))[1]!;
   const quizzes = async () => { const answer = await fetch(`${at}/api/quizzes`); return [answer.status, ((await answer.json()) as unknown[]).length]; };
   const shown = await quizzes();
   expect(shown).toEqual([200, expect.any(Number)]);
 
   // It runs well in both domains, and fails in the main part, the last one.
-  const bad = await next("ALTER TABLE site ADD COLUMN more TEXT; DELETE FROM quiz; SELECT 1 / (CASE WHEN current_schema() = 'public' THEN 0 ELSE 1 END);");
+  const bad = await version("ALTER TABLE site ADD COLUMN more TEXT; DELETE FROM quiz; SELECT 1 / (CASE WHEN current_schema() = 'public' THEN 0 ELSE 1 END);");
   const failed = await prepare(sites, join(bad, "src/prepare.ts"));
   expect(failed.code).not.toBe(0);
   expect(failed.said).toContain("9999_next.sql: division by zero");
   expect([await whole(), await ready()]).toEqual(before);
   expect(await quizzes()).toEqual(shown);
 
-  const good = await next("ALTER TABLE site ADD COLUMN more TEXT;");
+  const good = await version("ALTER TABLE site ADD COLUMN more TEXT;");
   await old.stop();
   const fresh = start(good, sites);
   await fresh.until(/not ready for this version: waiting until src\/prepare.ts has run 9999_next.sql, a.example: 9999_next.sql, b.example: 9999_next.sql/);
@@ -75,7 +84,7 @@ test("a new version whose migration fails changes nothing, in no domain, while t
   await fresh.until(/The site is at/);
   await fresh.stop();
   // the version before starts on the newer tables: the way back
-  const back = start(".", sites);
+  const back = start(now, sites);
   await back.until(/The site is at/);
   await back.stop();
 });

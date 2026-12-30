@@ -40,8 +40,9 @@ export class Results {
   }
 
   async top(quizId: string, now: number): Promise<Place[]> {
-    return this.db.read.select({ name: result.name, score: result.score, hits: result.hits }).from(result)
-      .where(and(eq(result.quizId, quizId), gt(result.at, now - KEPT_MS))).orderBy(desc(result.score), result.at).limit(SHOWN);
+    const { placeholder: place } = sql;
+    return this.db.often("top", (read) => read.select({ name: result.name, score: result.score, hits: result.hits }).from(result)
+      .where(and(eq(result.quizId, place("quizId")), gt(result.at, place("since")))).orderBy(desc(result.score), result.at).limit(place("most")), { quizId, since: now - KEPT_MS, most: SHOWN });
   }
 
   /** The quizzes that have results. */

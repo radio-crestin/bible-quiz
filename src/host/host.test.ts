@@ -47,6 +47,21 @@ describe("the database", () => {
     expect(await db.write((orm) => orm.delete(t).where(eq(t.id, 2)).returning({ has }))).toEqual([{ has: true }]);
   });
 
+  test("what is asked often answers each one with their own, and is refused if it would keep somebody's value for the next", async () => {
+    const { db } = await freshDatabase();
+    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT); INSERT INTO t VALUES (1, 10, 'a'), (2, NULL, 'b')");
+    const place = sql.placeholder;
+    const one = (id: number) => db.often("one", (read) => read.select().from(t).where(eq(t.id, place("id"))), { id });
+    expect(await Promise.all([one(1), one(2), one(1), one(3)])).toEqual([[{ id: 1, big: 10, name: "a" }], [{ id: 2, big: null, name: "b" }], [{ id: 1, big: 10, name: "a" }], []]);
+    expect((await db.pool.query("SELECT count(*) AS n FROM pg_prepared_statements WHERE name = 'one'")).rows[0].n).toBeLessThanOrEqual(1);
+    for (let i = 0; i < 2; i++) expect(() => db.often("wrong", (read) => read.select().from(t).where(eq(t.id, 1)))).toThrow("wrong: 1 of its values have no place");
+    const add = (id: number) => db.write((orm) => db.often("add", (orm) => orm.insert(t).values({ id: place("id"), name: place("name") }), { id, name: `n${id}` }, orm));
+    await Promise.all([add(5), add(6)]);
+    await expect(db.write(async (orm) => { await db.often("add", (orm) => orm.insert(t).values({ id: place("id"), name: place("name") }), { id: 7, name: "x" }, orm); throw new Error("no"); })).rejects.toThrow("no");
+    expect((await one(5))[0]!.name).toBe("n5");
+    expect(await one(7)).toEqual([]);
+  });
+
   test("a write is whole or not at all, also by a library that has Drizzle and begins one itself", async () => {
     const { db } = await freshDatabase();
     await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT)");

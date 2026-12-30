@@ -1,4 +1,4 @@
-import { type SQL, and, asc, count as counted, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { type SQL, and, asc, count as counted, desc, eq, isNull, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { play, quiz as quizzes, quizSearch, result, site } from "../db/schema";
 import type { Database } from "../host/db";
@@ -57,7 +57,8 @@ const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why"> & { questions: number; updated_at: number; card: string };
 const CARD = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, share: quizzes.share, share_why: quizzes.shareWhy, questions: quizzes.questions, updated_at: quizzes.updatedAt, card: sql<string>`${quizzes.card}` };
-const LISTED = eq(quizzes.public, 1);
+const LISTED = sql`${quizzes.public} = 1`; // as its index says it (migrations/0002_quizzes.sql)
+const place = sql.placeholder;
 /** The order of the public list. */
 const IN_ORDER = [asc(quizzes.position), desc(quizzes.n)];
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
@@ -117,8 +118,8 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
   return { id: row.id, version: row.version, public: Boolean(row.public), mine: owns(viewer, row), ...(owns(viewer, row) && { shared: sharedOf(row) }), quiz, problems: quizProblems(quiz) };
 };
 
-/** The public quizzes with these words, in the search's own language (find.ts). */
-const says = (words: string, theme?: string) => and(sql`${quizSearch.words} @@ ${words}::tsquery`, theme ? eq(quizSearch.theme, theme) : undefined);
+/** Those with the `words` that are looked for, in the search's own language (find.ts), and of a theme if one is chosen. */
+const says = (theme?: string) => and(sql`${quizSearch.words} @@ ${place("words")}::tsquery`, theme ? eq(quizSearch.theme, place("theme")) : undefined);
 /** A quiz as it is being written: see `changed`. */
 const NEW = sql<string>`written.data`;
 
@@ -139,17 +140,17 @@ export class Quizzes {
 
   /** The public ones, a page at a time: all, those of a theme, or those about one book, person, event or topic (its Romanian name). */
   async list({ theme, about, from = 0, count = PAGE }: Shelf = {}): Promise<QuizCard[]> {
-    const rows = await this.db.read.select(CARD).from(quizzes)
-      .where(and(LISTED, theme ? eq(quizzes.theme, theme) : undefined, about ? sql`${quizzes.about}::json ->> 'ro' = ${about}` : undefined))
-      .orderBy(...IN_ORDER).limit(within(count, 1, PAGE)).offset(within(from, 0, 100_000));
+    const rows = await this.db.often(`list${theme ? " theme" : ""}${about ? " about" : ""}`, (read) => read.select(CARD).from(quizzes)
+      .where(and(LISTED, theme ? eq(quizzes.theme, place("theme")) : undefined, about ? sql`${quizzes.about}::json ->> 'ro' = ${place("about")}` : undefined))
+      .orderBy(...IN_ORDER).limit(place("count")).offset(place("from")), { theme, about, count: within(count, 1, PAGE), from: within(from, 0, 100_000) });
     return rows.map((r) => this.card(r));
   }
 
   /** All the public ones, as little of each as puts them in order. */
   async shelf(): Promise<OnShelf[]> {
     const or0 = (n: typeof play.games | typeof play.ended | typeof play.score) => sql<number>`coalesce(${n}, 0)`;
-    return this.db.read.select({ id: quizzes.id, theme: quizzes.theme, about: quizzes.about, games: or0(play.games), ended: or0(play.ended), score: or0(play.score) })
-      .from(quizzes).leftJoin(play, eq(play.quizId, quizzes.id)).where(LISTED).orderBy(...IN_ORDER);
+    return this.db.often("shelf", (read) => read.select({ id: quizzes.id, theme: quizzes.theme, about: quizzes.about, games: or0(play.games), ended: or0(play.ended), score: or0(play.score) })
+      .from(quizzes).leftJoin(play, eq(play.quizId, quizzes.id)).where(LISTED).orderBy(...IN_ORDER));
   }
 
   /** What they are about, in the order of the list: the books as they stand in the Bible. */
@@ -183,7 +184,7 @@ export class Quizzes {
   async some(ids: string[]): Promise<QuizCard[]> {
     if (!ids.length) return [];
     const some = ids.slice(0, PAGE);
-    const there = new Map((await this.db.read.select(CARD).from(quizzes).where(and(LISTED, inArray(quizzes.id, some)))).map((r) => [r.id, r]));
+    const there = new Map((await this.db.often("some", (read) => read.select(CARD).from(quizzes).where(and(LISTED, sql`${quizzes.id} = ANY(${place("some")}::text[])`)), { some })).map((r) => [r.id, r]));
     return some.flatMap((id) => { const r = there.get(id); return r ? [this.card(r)] : []; });
   }
 
@@ -210,7 +211,7 @@ export class Quizzes {
    * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
    */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? this.db.read.select({ id: quizSearch.id }).from(quizSearch).where(says(words, theme)) : [];
+    const like = async (words: string) => words ? this.db.often(`found${theme ? " theme" : ""}`, (read) => read.select({ id: quizSearch.id }).from(quizSearch).where(says(theme)), { words, theme }) : [];
     const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed, "AB"))]);
     let some: { id: string }[] = [...named, ...about];
     for (const [loose, where] of [[true, "AB"], [false, "CD"], [true, "CD"]] as const) some = some.length ? some : await like(matching(typed, where, loose));
@@ -219,16 +220,19 @@ export class Quizzes {
 
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
     // What a word counts for in a question, the description, the keywords and the title; in a long text it counts for less.
-    const near = sql<number>`ts_rank('{0.08, 0.25, 0.67, 1}', ${quizSearch.words}, ${words}::tsquery, 1)`.as("near");
-    const found = this.db.read.select({ id: quizSearch.id, near }).from(quizSearch).where(says(words, theme)).orderBy(desc(near)).limit(PAGE).as("found");
-    return this.db.read.select(CARD).from(found).innerJoin(quizzes, eq(quizzes.id, found.id)).where(LISTED).orderBy(desc(found.near), ...IN_ORDER);
+    const near = sql<number>`ts_rank('{0.08, 0.25, 0.67, 1}', ${quizSearch.words}, ${place("words")}::tsquery, 1)`.as("near");
+    return this.db.often(`closest${theme ? " theme" : ""}`, (read) => {
+      const found = read.select({ id: quizSearch.id, near }).from(quizSearch).where(says(theme)).orderBy(desc(near)).limit(place("most")).as("found");
+      return read.select(CARD).from(found).innerJoin(quizzes, eq(quizzes.id, found.id)).where(LISTED).orderBy(desc(found.near), ...IN_ORDER);
+    }, { words, theme, most: PAGE });
   }
 
   private async named(typed: string, theme?: string): Promise<CardRow[]> {
     const asked = asName(typed);
     if (!asked) return [];
     // The beginning of the name is enough here (Psalmul 23 is in Psalmii 23–24); which ones really are it is seen below.
-    const rows = await this.db.read.select(CARD).from(quizSearch).innerJoin(quizzes, eq(quizzes.id, quizSearch.id)).where(and(says(matching(asked.stem, "A"), theme), LISTED)).orderBy(...IN_ORDER).limit(400);
+    const rows = await this.db.often(`named${theme ? " theme" : ""}`, (read) => read.select(CARD).from(quizSearch).innerJoin(quizzes, eq(quizzes.id, quizSearch.id)).where(and(says(theme), LISTED)).orderBy(...IN_ORDER).limit(place("most")),
+      { words: matching(asked.stem, "A"), theme, most: 400 });
     const names = rows.map((r) => { const { title } = JSON.parse(r.card) as { title: Text }; return { r, of: [asName(title.ro), asName(title.en)] }; });
     const { chapter } = asked;
     const like = (same: (name: string) => boolean) => names.filter(({ of }) => of.some((x) => x && same(x.name) && (chapter === undefined ? true : x.chapter !== undefined && x.chapter <= chapter && chapter <= x.to!)));
@@ -343,7 +347,7 @@ export class Quizzes {
   }
 
   private async readable(id: string): Promise<Row> {
-    const [row] = await this.db.read.select(COLUMNS).from(quizzes).where(eq(quizzes.id, id));
+    const [row] = await this.db.often("quiz", (read) => read.select(COLUMNS).from(quizzes).where(eq(quizzes.id, place("id"))), { id });
     // Another person's private quiz looks exactly like one that does not exist.
     if (!row || (!row.public && !owns(this.viewer, row))) throw new Refused("missing");
     return row;

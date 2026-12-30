@@ -3,7 +3,7 @@ import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
-import { type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
+import { type Placeholder, type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
 import { account, accounts, owner, session, site, user } from "../db/schema";
 import type { Database } from "../host/db";
 import { secretOf } from "../sites";
@@ -145,20 +145,21 @@ export interface Viewer {
  */
 export const PROVEN = sql<boolean>`(${user.emailVerified} OR EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${user.id} AND ${account.providerId} = 'google'))`;
 /** Whether it is the one that OWNER_EMAIL names. Without that setting, the one that `bun src/owner.ts` named. */
-const first = (named: string): SQL => (named ? sql`(lower(${user.email}) = lower(${named}::text) AND ${PROVEN})` : sql`EXISTS (SELECT 1 FROM ${site} WHERE ${site.key} = 'owner' AND ${site.value} = ${user.id})`);
+const first = (named: string | Placeholder): SQL => (named ? sql`(lower(${user.email}) = lower(${named}::text) AND ${PROVEN})` : sql`EXISTS (SELECT 1 FROM ${site} WHERE ${site.key} = 'owner' AND ${site.value} = ${user.id})`);
 /** Whether it was named to look after this domain: admin.ts. */
 export const NAMED = sql<boolean>`(${PROVEN} AND EXISTS (SELECT 1 FROM ${owner} WHERE ${owner.email} = lower(${user.email})))`;
 /** Whether it is an owner of this domain. */
-export const isOwner = ({ OWNER_EMAIL }: Env) => sql<boolean>`(${first(OWNER_EMAIL.trim())} OR ${NAMED})`;
+export const isOwner = (named: string | Placeholder) => sql<boolean>`(${first(named)} OR ${NAMED})`;
 
 /** `came`: the session they come with. The owner is the owner only while it still stands: it may have been closed since it was looked at. */
 export async function viewerById(env: Env, id: string, came?: string): Promise<Viewer | null> {
-  const stands = came === undefined ? sql`true` : sql`EXISTS (SELECT 1 FROM ${session} WHERE ${session.id} = ${came})`;
-  const [row] = await env.DB.read.select({
+  const named = env.OWNER_EMAIL.trim(), place = named && sql.placeholder("named");
+  const stands = came === undefined ? sql`true` : sql`EXISTS (SELECT 1 FROM ${session} WHERE ${session.id} = ${sql.placeholder("came")})`;
+  const [row] = await env.DB.often(`viewer${named && " named"}${came === undefined ? "" : " came"}`, (read) => read.select({
     id: user.id, name: user.name, onTop: user.onTop, email: user.email,
     password: sql<boolean>`EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${user.id} AND ${account.password} IS NOT NULL)`,
-    owner: sql<boolean>`${isOwner(env)} AND ${stands}`, first: sql<boolean>`${first(env.OWNER_EMAIL.trim())} AND ${stands}`,
-  }).from(user).where(eq(user.id, id));
+    owner: sql<boolean>`${isOwner(place)} AND ${stands}`, first: sql<boolean>`${first(place)} AND ${stands}`,
+  }).from(user).where(eq(user.id, sql.placeholder("id"))), { id, named, came });
   if (!row) return null;
   const { first: all, ...viewer } = row;
   // Never at another domain: whoever holds that domain could stand between it and us, and what they caught there must open nothing here.

@@ -503,7 +503,7 @@ export class LiveHost {
   async stored(kind: string, name: string) {
     // An object that has just left the memory may still be on its way to the database.
     if ([...this.dirty, ...this.writing].some((cell) => cell.kind === kind && cell.id.name === name)) await this.save();
-    return this.db.read.select({ key: live.key, value: live.value }).from(live).where(and(eq(live.kind, kind), eq(live.name, name)));
+    return this.db.often("live", (read) => read.select({ key: live.key, value: live.value }).from(live).where(and(eq(live.kind, sql.placeholder("kind")), eq(live.name, sql.placeholder("name")))), { kind, name });
   }
 
   unsaved(cell: Cell) {
