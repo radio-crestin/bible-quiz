@@ -133,7 +133,7 @@ export interface Viewer {
   email: string;
   /** Signs in with a password, and not only with Google. */
   password: boolean;
-  /** An owner of this domain fills its public list and sees its /admin. No account becomes one by signing up: see OWNER. */
+  /** An owner of this domain fills its public list and sees its /admin. No account becomes one by signing up: see isOwner. */
   owner: boolean;
   /** Sees the other domains too, and names who looks after each: whoever OWNER_EMAIL names, and only while at the main one. */
   all?: true;

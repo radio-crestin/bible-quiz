@@ -70,4 +70,8 @@ test("nothing asks the database but Drizzle, and no text is put into SQL as it i
     for (const [what] of code.matchAll(/\bsql\.raw\b|\bpool\b|\.query\(\s*[`"']\s*\w+ \w+|\bfrom "pg"|\bnew SQL\b/g)) if (!/^\.query\(/.test(what) || /select|insert|update|delete/i.test(what)) found.push(`${name}: ${what}`);
   }
   expect(found).toEqual([]);
+  // Better Auth has a way in of its own, which waits for nobody: the site's changes would pass its limits there.
+  const around = [];
+  for (const name of new Bun.Glob("src/**/*.ts").scanSync(".")) if (!/^src\/host\//.test(name) && /\.orm\b/.test(await Bun.file(name).text())) around.push(name);
+  expect(around).toEqual(["src/worker/auth.ts"]);
 });
