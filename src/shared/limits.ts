@@ -7,7 +7,7 @@ export const THEMES = ["books", "people", "events", "topics"] as const;
 export const TELLING = 5;
 /** What kind of thing a question asks for. */
 export const CATEGORIES = ["people", "places", "events", "things", "numbers", "words", "teaching", "prophecy", "worship", "books"] as const;
-/** Where most of the ready questions come from, and the licence they are under. */
+/** Where the ready questions come from, and the licence they are under. */
 export const RESURSE_CRESTINE = {
   name: "Resurse Creștine",
   url: "https://biblia.resursecrestine.ro/intrebari-concurs-biblic",

@@ -138,14 +138,13 @@ describe("a quiz made from them", () => {
 });
 
 describe("the ready quizzes", () => {
-  test("every one of the 11,708 questions, and the first quizzes' own, has a category and tags that say the same everywhere", async () => {
-    const first = await Promise.all([...new Bun.Glob("content/*.json").scanSync()].map(async (f) => quizSchema.parse(await Bun.file(f).json())));
+  test("every one of the questions has a category and tags that say the same everywhere", async () => {
     const said = new Map<string, string>();
     const { run } = await shelf();
     const listed = await run("list_question_tags", {});
     const names = new Set([...listed.people, ...listed.events, ...listed.topics].map((tag) => JSON.stringify(tag)));
     expect(names.size).toBe(listed.people.length + listed.events.length + listed.topics.length);
-    for (const { slides } of [...first, ...compose(await collection()).map((m) => m.quiz)]) for (const s of slides) {
+    for (const { slides } of compose(await collection()).map((m) => m.quiz)) for (const s of slides) {
       if (s.type !== "question") continue;
       const about = JSON.stringify([s.category, s.tags]);
       expect([s.id, s.category === undefined || s.tags === undefined]).toEqual([s.id, false]);
@@ -154,7 +153,7 @@ describe("the ready quizzes", () => {
       said.set(s.id!, about);
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
-    expect(said.size).toBe(11_803);
+    expect(said.size).toBe(11_708);
   });
 });
 

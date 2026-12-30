@@ -22,6 +22,7 @@ import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
+import { GONE } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
@@ -365,6 +366,10 @@ async function body(c: Context<App>): Promise<unknown> {
 }
 
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+app.get("/top/:id", (c, next) => {
+  const now = Object.hasOwn(GONE, c.req.param("id")) && GONE[c.req.param("id")];
+  return now ? Promise.resolve(c.redirect(`/top/${now}`)) : next();
+});
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);

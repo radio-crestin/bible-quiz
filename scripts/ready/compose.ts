@@ -57,7 +57,7 @@ const SAYS = /^(niciun(ul|a)|nici un(ul|a))$|^(niciunul|nici unul) din|^(nici ?u
  */
 function extra(q: Done): { text: Text; correct: boolean } | null {
   const [right, of] = [q.right.length, q.ro.o.length];
-  if (of !== 3 || !q.id.startsWith("rc-")) return null; // the first quizzes' own questions stay as they are
+  if (of !== 3) return null;
   if (right === of) return { text: ALL, correct: true };
   if (!right) return { text: NONE, correct: true };
   if (q.ro.o.some((o) => SAYS.test(o.trim()))) return null;
@@ -145,7 +145,7 @@ export function compose(all: Ready[]): Made[] {
     const told = (l: "ro" | "en") => (more.length ? `: ${more.slice(0, 3).map((k) => k[l]).join(", ")}.` : ".");
     const quiz = quizSchema.parse({
       title, theme, about: subject, keywords: [...own, ...more].slice(0, 7), source: RESURSE_CRESTINE,
-      description: bilingual(`${some.length} întrebări${told("ro")}`, `${some.length} questions${told("en")}`),
+      description: bilingual(`${some.length}${some.length < 20 ? "" : " de"} întrebări${told("ro")}`, `${some.length} questions${told("en")}`),
       slides: some.map(slide),
     });
     made.push({ id: `rc-${id}`, questions: some.map((q) => q.id), quiz });

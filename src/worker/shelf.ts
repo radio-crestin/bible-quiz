@@ -1,15 +1,24 @@
-/** Puts the ready quizzes in the database: those in content/ and those made from the questions of Resurse Creștine. Each new version of the site does it before it starts. */
+/** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine. Each new version of the site does it before it starts. */
 import type { Database } from "../host/db";
 import type { Quiz } from "../shared/quiz";
 import { written } from "./quizzes";
 
-export interface Ready { id: string; quiz: Quiz; /** One of the first ones, which stay at time 0 for as long as nobody changes them. */ first?: boolean }
+export interface Ready { id: string; quiz: Quiz }
+
+/** The first twelve were not from Resurse Creștine, and are gone since 2026-12-30 (content/removed). A link to one leads to the ready quiz closest to it. */
+export const GONE: Record<string, string> = {
+  "easy-start": "rc-topics-mixed-1", beginnings: "rc-events-creation-1", patriarchs: "rc-people-abraham-1", exodus: "rc-events-exodus-1", "judges-ruth": "rc-books-judges-1",
+  "david-solomon": "rc-people-david-1", prophets: "rc-topics-prophets-1", christmas: "rc-events-nativity-1", "miracles-parables": "rc-topics-miracles-of-jesus-1",
+  easter: "rc-events-resurrection-1", "acts-paul": "rc-events-pauls-journeys-1", books: "rc-topics-where-written-1",
+};
 
 const PART = 200;
 const NEW = "SELECT v ->> 'id' AS id, (v ->> 'position')::int AS position, (v ->> 'at')::bigint AS at, v -> 'quiz' AS quiz FROM json_array_elements(?1::json) v";
-/** One that the site's owner has changed since stays as they left it. */
+/** One that the site's owner has changed since stays as they left it (updated_at = 0: the first twelve, whose version went up with each change of ours). */
 const UNTOUCHED = "quiz.owner_id IS NULL AND (quiz.version = 1 OR quiz.updated_at = 0)";
-const ASKS_OTHERS = `SELECT quiz.id FROM (${NEW}) new JOIN quiz ON quiz.id = new.id WHERE ${UNTOUCHED} AND (quiz.data::json -> 'slides')::text <> (new.quiz -> 'slides')::text`;
+/** Which questions a quiz asks, in which order, and which of their options are right. A corrected letter doesn't make it another quiz. */
+const ASKED = (quiz: string) => `(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY n)::text FROM json_array_elements(${quiz} -> 'slides') WITH ORDINALITY a(s, n))`;
+const ASKS_OTHERS = `SELECT quiz.id FROM (${NEW}) new JOIN quiz ON quiz.id = new.id WHERE ${UNTOUCHED} AND quiz.data <> (new.quiz)::text AND ${ASKED("quiz.data::json")} IS DISTINCT FROM ${ASKED("new.quiz")}`;
 const PUT = [
   // Results of other questions are not to be compared with new ones.
   `DELETE FROM result WHERE quiz_id IN (${ASKS_OTHERS})`,
@@ -20,13 +29,13 @@ const PUT = [
    SELECT id, 1, position, (SELECT count(*) FROM json_array_elements(quiz -> 'slides') s WHERE s ->> 'type' = 'question'), quiz::text, at, at FROM (${NEW}) new
    WHERE NOT EXISTS (SELECT 1 FROM site WHERE key = 'deleted:' || new.id)
    ON CONFLICT (id) DO UPDATE SET position = excluded.position, questions = excluded.questions, data = excluded.data,
-     updated_at = excluded.updated_at, version = CASE WHEN excluded.updated_at = 0 THEN quiz.version + 1 ELSE 1 END
+     updated_at = excluded.updated_at, version = 1
    WHERE ${UNTOUCHED} AND (quiz.data <> excluded.data OR quiz.position <> excluded.position)`,
 ];
 
 /** False when the database has just these already. In the list they stand in this order. */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
-  const all = ready.map(({ id, quiz, first }, i) => ({ id, quiz, position: first ? i + 1 : 100 + i, at: first ? 0 : now }));
+  const all = ready.map(({ id, quiz }, i) => ({ id, quiz, position: 100 + i, at: now }));
   const mark = new Bun.CryptoHasher("sha256").update(all.map((r) => `${r.id} ${r.position} ${written(r.quiz)}`).join("\n")).digest("hex").slice(0, 16);
   if ((await db.prepare("SELECT value FROM site WHERE key = 'ready'").first<{ value: string }>())?.value === mark) return false;
   for (let from = 0; from < all.length; from += PART) {
@@ -34,7 +43,7 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
     await db.batch(PUT.map((sql) => db.prepare(sql).bind(part)));
   }
   await db.batch([
-    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND id LIKE 'rc-%' AND NOT (id = ANY(?::text[]))`).bind(all.map((r) => r.id)), // no longer made
+    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND NOT (id = ANY(?::text[]))`).bind(all.map((r) => r.id)), // no longer made
     db.prepare("INSERT INTO site (key, value) VALUES ('ready', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(mark),
   ]);
   return true;

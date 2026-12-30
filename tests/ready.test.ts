@@ -14,6 +14,28 @@ const made = compose(all);
 const translated = all.filter((q) => q.en);
 
 describe("the questions of Resurse Creștine", () => {
+  test("are the only ones the site offers, each with their name and three options of theirs", async () => {
+    const theirs = new Set(all.map((q) => q.id));
+    for (const { id, quiz } of await everyReady()) {
+      expect([id, quiz.source?.name]).toEqual([id, "Resurse Creștine"]);
+      expect([id, quiz.slides.filter((s) => s.type !== "question" || !theirs.has(s.id!))]).toEqual([id, []]);
+    }
+    expect(all.filter((q) => !q.from.some((day) => q.id === `rc-${day}`) || q.ro.o.length !== 3).map((q) => q.id)).toEqual([]);
+  });
+
+  test("are written with the right letters and signs, in both languages", () => {
+    // What a machine can see; the words themselves were read one by one.
+    const wrong: [string, RegExp][] = [
+      ["old letters, straight quotes, or signs of another alphabet", /[şţŞŢ"'`àáãèìòùǎĭ]/], ["two spaces, or one at an edge", /\s\s|^\s|\s$/], ["a space before a sign, or none after it", /\s[,.;:?!”»]|[\p{L}][,;?!][\p{L}]/u],
+      ["dots instead of …", /\.\./], ["a gap that is not six underscores", /(?<!_)(_{1,5}|_{7,})(?!_)/], ["a small letter at the start", /^\p{Ll}/u],
+    ];
+    const said = all.flatMap((q) => [q.ro, q.en!].flatMap((w) => [w.q, ...w.o].map((s) => [q.id, s] as const)));
+    for (const [why, sign] of wrong) expect([why, said.filter(([, s]) => sign.test(s))]).toEqual([why, []]);
+    expect(all.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => o.endsWith(".")).map((o) => [q.id, o]))).toEqual([]);
+    expect(all.filter((q) => q.ro.q.includes("______") !== q.en!.q.includes("______")).map((q) => q.id)).toEqual([]);
+    for (const [open, close] of ["„”", "«»", "“”"].map((s) => [...s] as [string, string])) expect(all.filter((q) => [q[open === "“" ? "en" : "ro"]!].some((w) => [w.q, ...w.o].some((s) => s.split(open).length !== s.split(close).length))).map((q) => [open, q.id])).toEqual([]);
+  });
+
   test("each is there once: what looks like a copy was read, and is another question", async () => {
     expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
     const asked = all.flatMap((q) => q.from);
@@ -127,11 +149,11 @@ describe("Nașterea Domnului Isus", () => {
 
   test("comes to the quizzes already online too: their links and leaderboards stay, and so does what people wrote", async () => {
     const { db, d1, quizzes } = await table();
-    const ready = (await everyReady()).filter((r) => ["christmas", "easy-start", "rc-events-nativity-1", "rc-events-nativity-2"].includes(r.id));
+    const ready = (await everyReady()).filter((r) => ["rc-events-nativity-1", "rc-events-nativity-2", "rc-events-nativity-3", "rc-events-nativity-4"].includes(r.id));
     expect(ready.length).toBe(4);
     await putReady(d1, ready.map((r) => ({ ...r, quiz: JSON.parse(old(r.quiz)) })));
     const changed = ready.at(-1)!.id; // by the site's owner: the next version leaves it as it is, but for this name
-    await db.query("UPDATE quiz SET data = replace(data, '(2)', '(al meu)'), version = 2 WHERE id = ?").run(changed);
+    await db.query("UPDATE quiz SET data = replace(data, '(4)', '(al meu)'), version = 2 WHERE id = ?").run(changed);
     const { id: mine } = await quizzes.create({ title: { ro: "De Crăciun" }, keywords: [{ ro: "Crăciun", en: "Christmas" }], slides: [] });
     const written = async (id: string) => (await db.query("SELECT data FROM quiz WHERE id = ?").get(id)).data as string;
     const before = await written(mine);
@@ -145,7 +167,7 @@ describe("Nașterea Domnului Isus", () => {
     for (const { id } of ready) expect([id, (await written(id)).includes("Crăciun")]).toEqual([id, false]);
     expect(await written(mine)).toBe(before);
     expect(await db.query("SELECT count(*) AS n FROM result").get()).toEqual({ n: 4 });
-    for (const typed of ["Crăciun", "craciu", "Crăciunul", "nasterea domnului isus"]) expect([typed, (await quizzes.search(typed)).map((q) => q.id)]).toEqual([typed, expect.arrayContaining(["christmas", changed])]);
+    for (const typed of ["Crăciun", "craciu", "Crăciunul", "nasterea domnului isus"]) expect([typed, (await quizzes.search(typed)).map((q) => q.id)]).toEqual([typed, expect.arrayContaining(["rc-events-nativity-1", changed])]);
   });
 });
 
@@ -195,6 +217,24 @@ describe("the database", () => {
     expect((await db.query("SELECT quiz_id AS id FROM result").all()).map((r) => r.id).sort()).toEqual([first.id, third.id].sort());
     expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(second.id)).toEqual({ games: 4, ended: 0, score: 0 });
     expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(first.id)).toEqual({ games: 4, ended: 3, score: 1500 });
+  });
+
+  test("keeps the leaderboard of one whose words were only corrected, and starts it again where another option is right now", async () => {
+    const { db, d1 } = await table();
+    const [first, second, third] = made as [Made, Made, Made];
+    await putReady(d1, ready([first, second, third]));
+    for (const { id } of [first, second, third]) {
+      await db.query("INSERT INTO result VALUES (?, 'someone', 'Miriam27', 900, 1, 1)").run(id);
+      await db.query("INSERT INTO play VALUES (?, 4, 3, 1500)").run(id);
+    }
+    const change = (m: Made, to: (s: Extract<Made["quiz"]["slides"][number], { type: "question" }>) => object): Made => ({ ...m, quiz: { ...m.quiz, slides: m.quiz.slides.map((s, i) => (i || s.type !== "question" ? s : { ...s, ...to(s) })) } as Made["quiz"] });
+    const words = change(first, (s) => ({ text: { ro: "Altă literă?", en: "Another letter?" }, options: s.options.map((o) => ({ ...o, text: { ro: `${o.text.ro}!`, en: `${o.text.en}!` } })) }));
+    const right = change(second, (s) => ({ options: s.options.map((o) => ({ ...o, correct: !o.correct })) }));
+    const order = { ...third, quiz: { ...third.quiz, slides: third.quiz.slides.toReversed() } };
+    expect(await putReady(d1, ready([words, right, order]))).toBe(true);
+    expect((await db.query("SELECT data::json #>> '{slides,0,text,ro}' AS ro FROM quiz WHERE id = ?").get(first.id))).toEqual({ ro: "Altă literă?" });
+    expect((await db.query("SELECT quiz_id AS id FROM result").all()).map((r) => r.id)).toEqual([first.id]);
+    expect((await db.query("SELECT quiz_id AS id FROM play WHERE ended = 3").all()).map((r) => r.id)).toEqual([first.id]);
   });
 
   test("has all of them, each question once in the search, in the order of the list", async () => {
