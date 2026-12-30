@@ -7,7 +7,7 @@ import { LIMITS } from "../../shared/limits";
 import type { Slide } from "../../shared/quiz";
 import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
-import { domain, domains, ofDomain, pageOn } from "../domain";
+import { domain, domains, ofDomain, pageOn, shown } from "../domain";
 import { Source } from "../find";
 import { useAct } from "../online";
 import { address, go } from "../route";
@@ -29,7 +29,8 @@ const nameOf = (title: Text | null) => (title ? pick(title, lang.value) || a.unt
 /** Which of them is open: `part` is what follows /admin/ in the address. */
 export function Admin({ part = "" }: { part?: string }) {
   useStore(lang);
-  const site = useStore(domain), all = useStore(me)?.all;
+  useStore(domain);
+  const all = useStore(me)?.all, site = shown();
   if (part.startsWith("quizzes/")) return <Read key={part} id={part.slice("quizzes/".length)} />;
   if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
   return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, people: <People />, games: <Games /> }[part]}</Desk>;
@@ -42,14 +43,14 @@ function Desk({ at, children }: { at: string; children: ComponentChildren }) {
     <Page title={a.title} look="admin" more={<>
       {all && <DomainChoice here={at === "domains"} />}
       <nav class="admin-tabs" aria-label={a.title}>
-        {tabs.map(([to, name]) => <a key={to} href={`/admin${to && `/${to}`}`} aria-current={at === to ? "page" : undefined}>{name}{to === "quizzes" && waiting > 0 && <b class="count" title={`${t.waitingForYou}: ${waiting}`}>{waiting}</b>}</a>)}
+        {tabs.map(([to, name]) => <a key={to} href={ofDomain(`/admin${to && `/${to}`}`)} aria-current={at === to ? "page" : undefined}>{name}{to === "quizzes" && waiting > 0 && <b class="count" title={`${t.waitingForYou}: ${waiting}`}>{waiting}</b>}</a>)}
       </nav>
     </>}>{children}</Page>
   );
 }
 /** How many quizzes wait at the domain that is shown. */
 function useWaiting() {
-  const mine = useStore(me)?.waiting ?? 0, site = useStore(domain), all = useStore(domains);
+  const mine = useStore(me)?.waiting ?? 0, all = useStore(domains), site = (useStore(domain), shown());
   return site ? (all?.find((s) => s.site === site)?.totals.waiting ?? 0) : mine;
 }
 
@@ -73,7 +74,7 @@ function Overview() {
   return (
     <>
       {failed && <p class="error" role="alert">{failed}</p>}
-      {totals.waiting > 0 && <a class="card to-approve" href="/admin/quizzes?show=waiting"><b class="count">{num(totals.waiting)}</b><span>{t.waitingForYou}</span><Icon name="next" /></a>}
+      {totals.waiting > 0 && <a class="card to-approve" href={ofDomain("/admin/quizzes?show=waiting")}><b class="count">{num(totals.waiting)}</b><span>{t.waitingForYou}</span><Icon name="next" /></a>}
       <section class="card" aria-labelledby="now">
         <h2 id="now">{a.now}</h2>
         <dl class="figures">
@@ -239,7 +240,7 @@ function useAsked<T extends Record<string, string>>(usual: T) {
     const next = { ...asked, ...part };
     setAsked(next);
     const said = new URLSearchParams(Object.entries(next).filter(([k, v]) => v !== usual[k])).toString();
-    history.replaceState(history.state, "", location.pathname + (said && `?${said}`));
+    history.replaceState(history.state, "", ofDomain(location.pathname + (said && `?${said}`)));
   };
   return [asked, change] as const;
 }
@@ -265,7 +266,7 @@ function Quizzes() {
       <Listed of={found} what="quiz" none={show === "waiting" && !search ? a.noneWaiting : a.none}>
         {(q) => (
           <li key={q.id}>
-            <a href={`/admin/quizzes/${q.id}`}>
+            <a href={ofDomain(`/admin/quizzes/${q.id}`)}>
               <span>
                 <strong>{nameOf(q.title)}</strong>
                 <small>{[makerOf(q), q.sharedAt ? `${a.sent} ${momentOf(q.sharedAt)}` : q.createdAt ? dayOf(q.createdAt) : "", counted(q.questions, "question"), counted(q.games, "game")].filter(Boolean).join(" · ")}</small>
@@ -296,7 +297,7 @@ function People() {
             <span>
               <strong>{p.name || a.noName}</strong>
               <small class="email">{p.email}</small>
-              <small>{a.made} {dayOf(p.createdAt)} · {[p.google && "Google", p.password && a.password].filter(Boolean).join(", ")}{p.quizzes > 0 && <> · <a href={`/admin/quizzes?${new URLSearchParams({ search: p.email })}`}>{counted(p.quizzes, "quiz")}</a></>}</small>
+              <small>{a.made} {dayOf(p.createdAt)} · {[p.google && "Google", p.password && a.password].filter(Boolean).join(", ")}{p.quizzes > 0 && <> · <a href={ofDomain(`/admin/quizzes?${new URLSearchParams({ search: p.email })}`)}>{counted(p.quizzes, "quiz")}</a></>}</small>
               {p.signedIn > 0 && <small class="here"><i />{a.isHere} {a.onDevices} {counted(p.signedIn, "device")}, {a.since2} {momentOf(p.since!)}</small>}
             </span>
           </li>
@@ -359,7 +360,7 @@ function Read({ id }: { id: string }) {
   const [refusing, setRefusing] = useState(false);
   const [next, setNext] = useState<string | null>(null);
   const { act, busy, failed: refused } = useAct();
-  const [site] = useState(domain.value); // the domain this quiz is on, for as long as it is open
+  const [site] = useState(shown); // the domain this quiz is on, for as long as it is open
   const at = `/api/admin/quizzes/${id}`;
   const load = () => call<AdminQuizFull>("GET", ofDomain(at, site)).then(setQuiz, (e) => setFailed(wordsOf(e)));
   useEffect(() => void load(), []);
@@ -388,7 +389,7 @@ function Read({ id }: { id: string }) {
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>
-          {!waits && <div class="row">{next && <a class="btn small" href={`/admin/quizzes/${next}`} onClick={(e) => (e.preventDefault(), go(`/admin/quizzes/${next}`, { replace: true }))}>{a.nextOne}</a>}<a class="btn small quiet" href="/admin/quizzes?show=waiting" onClick={(e) => (e.preventDefault(), history.length > 1 ? history.back() : go("/admin/quizzes"))}>{a.toList}</a></div>}
+          {!waits && <div class="row">{next && <a class="btn small" href={ofDomain(`/admin/quizzes/${next}`, site)} onClick={(e) => (e.preventDefault(), go(ofDomain(`/admin/quizzes/${next}`, site), { replace: true }))}>{a.nextOne}</a>}<a class="btn small quiet" href={ofDomain("/admin/quizzes?show=waiting")} onClick={(e) => (e.preventDefault(), history.length > 1 ? history.back() : go(ofDomain("/admin/quizzes", site)))}>{a.toList}</a></div>}
         </div>
       )}
       {standing === "refused" && why && <p class="card">{a.saidWhy} <b>{why}</b></p>}

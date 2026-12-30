@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { netOf } from "../host/held";
+import { addressIn } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
@@ -36,6 +37,45 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE
   ).bind(day, email, allOf(env)).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
+}
+
+/** One of the day's emails, for somebody that an owner names: it counts for their address and among all, as above. */
+export async function takeFor(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, now: number): Promise<boolean> {
+  const count = async (what: string, max: number) =>
+    (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, max).first()) !== null;
+  return (await count(`to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await count("all", allOf(env)));
+}
+
+const INVITE = {
+  ro: {
+    subject: "Acces la administrarea concursurilor de pe {host}",
+    why: "Primești acces la administrarea site-ului {host}: vezi conturile, concursurile și jocurile de acolo și hotărăști ce intră în lista publică.",
+    button: "Alege o parolă",
+    google: "Adresa aceasta este un cont Google? Poți intra și direct cu Google, fără parolă:",
+    ends: "Linkul pentru parolă e valabil 7 zile și îl poți folosi o singură dată.",
+    not: "Nu știi despre ce este vorba? Nu trebuie să faci nimic. Nu da linkul nimănui.",
+  },
+  en: {
+    subject: "You can now look after the quizzes on {host}",
+    why: "You were given access to the admin area of {host}: you see its accounts, quizzes and games, and decide what goes in the public list.",
+    button: "Choose a password",
+    google: "Is this address a Google account? You can also sign in with Google, without a password:",
+    ends: "The password link works once, for 7 days.",
+    not: "Don't know what this is about? You don't need to do anything. Don't give the link to anyone.",
+  },
+};
+/** `home`: the domain they are to look after. `google`: whether one can sign in with Google there. */
+export function inviteMail(to: string, lang: Lang, home: string, token: string, google: boolean): Mail {
+  const { host } = new URL(home), words = Object.fromEntries(Object.entries(INVITE[lang]).map(([k, w]) => [k, w.replace("{host}", host)])) as (typeof INVITE)["ro"];
+  const { subject, why, button, ends, not } = words, { name, copy } = RESET[lang];
+  const link = `${home}${addressIn(lang, "/new-password")}#${token}`, signIn = `${home}${addressIn(lang, "/login")}`;
+  const html = letter(lang, subject, name, link, `${p(why)}
+${linkButton(link, button)}
+${google ? bareLink(signIn, words.google).replace("margin-bottom:0;", "margin-bottom:16px;") : ""}
+${p(`<b>${ends}</b>`)}
+${p(not)}
+${bareLink(link, copy)}`);
+  return { to, name, subject, html, text: `${name}, ${host}\n\n${why}\n\n${button}:\n${link}\n\n${google ? `${words.google}\n${signIn}\n\n` : ""}${ends}\n\n${not}\n` };
 }
 
 const RESET = {

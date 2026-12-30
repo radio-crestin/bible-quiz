@@ -17,6 +17,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
+import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
 import { isVisitor, mayCount, told } from "./posthog";
@@ -108,18 +109,20 @@ const signingIn = new Alone();
 /** Whether an email's link still works. Its key is far too long to guess. */
 async function linkWorks(c: Context<App>, token: string) {
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
-  return Boolean(link && link.expiresAt > new Date());
+  return Boolean(link && link.expiresAt > new Date()) || isInvite(c.env, token);
 }
 const newPassword = z.object({ token: z.string().max(100), newPassword: z.string() });
 /** A reset, written again with only what was read here, so that Better Auth reads the same in it; and whether it can do something. */
-async function resetOf(c: Context<App>, asked: Request): Promise<{ request: Request; works: boolean }> {
+async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () => Promise<Request>; works: boolean }> {
   const { data } = newPassword.safeParse(await asked.json().catch(() => null));
   const headers = new Headers(asked.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
-  const request = new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ?? {}) });
-  const { minPasswordLength: least, maxPasswordLength: most } = (await authFor(c.env, originOf(c)).$context).password.config;
-  return { request, works: Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token))) };
+  const context = await authFor(c.env, originOf(c)).$context, { minPasswordLength: least, maxPasswordLength: most } = context.password.config;
+  // The link of somebody who was named to look after this domain gives the key of a reset: invites.ts. Asked for only once it is alone, and with a password that will be taken.
+  const request = async () => new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ? { ...data, token: (works && (await takeInvite(c.env, context, data.token))) || data.token } : {}) });
+  const works = Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token)));
+  return { request, works };
 }
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
@@ -130,7 +133,8 @@ app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return answer(request);
   if (c.req.method === "POST" && pathname.replace(/\/+$/, "") === "/api/auth/reset-password") {
     const reset = await resetOf(c, request);
-    return reset.works ? signingIn.alone(() => answer(reset.request)) : answer(reset.request);
+    const go = async () => answer(await reset.request());
+    return reset.works ? signingIn.alone(go) : go();
   }
   return signingIn.among(() => answer(request));
 });
@@ -466,9 +470,15 @@ app.get("/api/admin/sites", async (c) => c.json(await Promise.all(([[mainOf(c.en
   const [owners, totals] = await Promise.all([its.owners(), its.totals()]);
   return { site, main: env === c.env, sender: hasMail(env) ? env.MAIL_FROM : "", owners, totals };
 }))));
-const someone = z.object({ email: z.email().max(254).toLowerCase() });
-app.post("/api/admin/owners", async (c) => (await admin(c).addOwner(someone.parse(await body(c)).email), c.json(await admin(c).owners())));
-app.delete("/api/admin/owners", async (c) => (await admin(c).removeOwner(someone.parse(await body(c)).email), c.json(await admin(c).owners())));
+const someone = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]).default("ro") });
+/** `told`: whether an email went to them. Null: they need none, as they can look after it already. Asked again for the same one, it goes out again. */
+app.post("/api/admin/owners", async (c) => {
+  const { email, lang } = someone.parse(await body(c)), env = c.get("at");
+  await admin(c).addOwner(email);
+  const owners = await admin(c).owners(), proven = owners.find((o) => o.email === email)?.state === "proven";
+  return c.json({ owners, told: proven ? null : await invite(env, email, lang, hasGoogle(env)) });
+});
+app.delete("/api/admin/owners", async (c) => (await admin(c).removeOwner(someone.parse(await body(c)).email), c.json({ owners: await admin(c).owners(), told: null })));
 const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
 app.get("/api/admin/now", async (c) => c.json({ ...playingNow(c.get("at")), totals: await admin(c).totals() }));
 app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));

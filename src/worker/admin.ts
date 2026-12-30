@@ -77,7 +77,10 @@ export class Admin {
 
   /** At once: who they are is asked again with each thing they do. Their account and their quizzes stay theirs. */
   async removeOwner(email: string) {
-    await this.db.prepare("DELETE FROM owner WHERE email = ?").bind(email).run();
+    await this.db.batch([
+      this.db.prepare("DELETE FROM owner WHERE email = ?").bind(email),
+      this.db.prepare("DELETE FROM verification WHERE identifier LIKE 'look-after:%' AND value = ?").bind(email), // nor does an older link work, should they be named again
+    ]);
   }
 
   async waiting(): Promise<number> {

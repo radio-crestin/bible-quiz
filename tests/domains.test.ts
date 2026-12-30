@@ -142,7 +142,7 @@ describe("who looks after a domain", () => {
   const nowhere = { status: 404, body: { error: "missing" } };
 
   test("sees and changes that one alone, whatever they ask for", async () => {
-    expect((await boss.send("POST", `/api/admin/owners?site=${EBIBLIA}`, { email: MARIA.toUpperCase() })).body).toContainEqual({ email: MARIA, name: "", state: "proven" });
+    expect((await boss.send("POST", `/api/admin/owners?site=${EBIBLIA}`, { email: MARIA.toUpperCase() })).body.owners).toContainEqual({ email: MARIA, name: "", state: "proven" });
     expect(await me(maria)).toMatchObject({ owner: true, email: MARIA });
     expect(await me(maria)).not.toHaveProperty("all");
     for (const path of ADMIN) expect([path, (await maria.send("GET", `/api/admin/${path}`)).status]).toEqual([path, 200]);
@@ -182,7 +182,7 @@ describe("who looks after a domain", () => {
     const email = at("noul"), named = async (site: string) => (await boss.send("GET", "/api/admin/sites")).body.find((s: any) => s.site === site).owners.find((o: any) => o.email === email)?.state;
     const send = (method: string, body: unknown = { email }) => boss.send(method, `/api/admin/owners?site=${RESURSE}`, body);
     expect((await send("POST")).status).toBe(200);
-    expect((await send("POST")).body.filter((o: any) => o.email === email)).toHaveLength(1); // twice is once
+    expect((await send("POST")).body.owners.filter((o: any) => o.email === email)).toHaveLength(1); // twice is once
     expect([await named(RESURSE), await named(EBIBLIA)]).toEqual(["none", undefined]);
     const thief = await Person.signedUp("hotul", email, RC);
     expect(await named(RESURSE)).toBe("unproven");
@@ -198,7 +198,7 @@ describe("who looks after a domain", () => {
     expect((await here.send("GET", "/api/admin/now")).status).toBe(200);
     for (const path of ["sites", `now?site=${EBIBLIA}`]) expect(await here.send("GET", `/api/admin/${path}`)).toMatchObject(nowhere);
 
-    expect((await send("DELETE")).body.some((o: any) => o.email === email)).toBe(false);
+    expect((await send("DELETE")).body.owners.some((o: any) => o.email === email)).toBe(false);
     expect((await boss.send("DELETE", "/api/admin/owners", { email: second })).status).toBe(200);
     for (const person of [real, here]) {
       expect(await me(person)).toMatchObject({ owner: false });
@@ -207,11 +207,54 @@ describe("who looks after a domain", () => {
     // Who deletes the account goes off the list too, but not by deleting one that only claims the email.
     for (const [email, person, left] of [[MARIA + "x", await Person.signedUp("x", MARIA + "x", RC), true], [second, await proves(second, RC), false]] as const) {
       await send("POST", { email });
-      expect((await person.send("GET", "/api/me/data")).body.looksAfterThisDomainSince).toBeTruthy();
+      expect("looksAfterThisDomainSince" in (await person.send("GET", "/api/me/data")).body).toBe(!left); // whoever only typed that email does not learn that it is on the list
       expect((await person.send("POST", "/api/auth/delete-user", { password: left ? "o-parola-buna" : "numai-a-mea" })).status).toBe(200);
       expect((await boss.send("GET", "/api/admin/sites")).body.find((s: any) => s.site === RESURSE).owners.some((o: any) => o.email === email)).toBe(left);
     }
     for (const wrong of [{ email: "nu-e-email" }, {}, []]) expect((await send("POST", wrong)).status).toBe(422);
+  });
+
+  test("who is named gets an email whose link makes them its owner, once, there alone, and only while they are named", async () => {
+    await sql("DELETE FROM mail");
+    const email = at("invitat"), name = (method: string, lang = "ro") => boss.send(method, `/api/admin/owners?site=${EBIBLIA}`, { email, lang });
+    const choose = async (site: string, token: string, newPassword = "aleasa-de-mine") => (await new Person(site).send("POST", "/api/auth/reset-password", { token, newPassword })).status;
+    const works = async (site: string, token: string) => (await new Person(site).send("POST", "/api/forgot/link", { token })).body.works;
+    expect((await name("POST")).body).toEqual({ owners: expect.arrayContaining([{ email, name: "", state: "none" }]), told: true });
+    const [first] = await came(email, 1);
+    expect(first).toMatchObject({ from: "concurs@ebiblia.example", to: [email], subject: `Acces la administrarea concursurilor de pe ${EBIBLIA}` });
+    expect(first!.text_body).toContain(`${EB}/new-password#`);
+    expect(first!.text_body).not.toContain("Google"); // there is none here
+    // Nothing is made before it is used, and nobody finds the key in the database.
+    expect(await sql(`SELECT 1 FROM "${EBIBLIA}"."user" WHERE email = '${email}'`)).toEqual([]);
+    const key = keyIn(first!);
+    expect(JSON.stringify(await sql(`SELECT * FROM "${EBIBLIA}".verification WHERE value = '${email}'`))).not.toContain(key);
+    expect([await works(EB, key), await works(SITE, key), await works(RC, key)]).toEqual([true, false, false]);
+    for (const site of [SITE, RC]) expect(await choose(site, key)).toBe(400);
+    expect(await choose(EB, key, "scurta")).toBe(400);
+    // Somebody signed up with their email meanwhile: whoever has the mailbox gets in, and the other one is out.
+    const thief = await Person.signedUp("hotul", email, EB);
+    expect(await choose(EB, key)).toBe(200);
+    expect([await works(EB, key), await choose(EB, key, "inca-o-parola")]).toEqual([false, 400]);
+    expect(await me(thief)).toBeNull();
+    const person = new Person(EB);
+    expect((await person.send("POST", "/api/auth/sign-in/email", { email, password: "aleasa-de-mine" })).status).toBe(200);
+    expect(await me(person)).toMatchObject({ owner: true });
+    expect((await name("POST")).body.told).toBeNull(); // they have what they need
+
+    // Taken off before they opened it, or named anew: the older link is dead.
+    const late = at("tarziu"), send = (method: string) => boss.send(method, `/api/admin/owners?site=${RESURSE}`, { email: late, lang: "en" });
+    await send("POST");
+    const [mail] = await came(late, 1);
+    expect(mail!.text_body).toContain(`${RC}/en/new-password#`);
+    await send("DELETE");
+    await send("POST");
+    const [newer] = await came(late, 2);
+    expect([await works(RC, keyIn(mail!)), await choose(RC, keyIn(mail!)), await works(RC, keyIn(newer!))]).toEqual([false, 400, true]);
+    await sql(`UPDATE "${RESURSE}".verification SET "expiresAt" = now() - interval '1 second' WHERE value = '${late}'`);
+    expect([await works(RC, keyIn(newer!)), await choose(RC, keyIn(newer!))]).toEqual([false, 400]);
+    await sql("UPDATE mail SET n = 80 WHERE what = 'all'"); // the day's are used up: they are on the list all the same, and the answer says so
+    expect((await boss.send("POST", `/api/admin/owners?site=${RESURSE}`, { email: at("fara") })).body.told).toBe(false);
+    await sql("DELETE FROM mail");
   });
 
   test("hears of quizzes that wait there; the user does only while nobody else would", async () => {

@@ -48,7 +48,7 @@ Run only one at a time for a database: the games live in its memory. A second on
 
 - A domain may have its own `MAIL_FROM`, `CONTACT` (where answers go) and `CONTROLLER` (who the privacy page names). Without its own `MAIL_FROM` its emails come from the main one's, with its own name and links in them. The 100 emails a day are for all domains together, and the last 20 for the main one.
 - Google sign-in needs `https://<domain>/api/auth/callback/google` among the client's redirect addresses.
-- The proxy in front must set `CF-Connecting-IP` for each domain by itself. Whoever controls a domain's proxy can read what passes there: so nothing that signs somebody in at one domain is good at another.
+- The proxy in front must set `CF-Connecting-IP` for each domain by itself. Whoever holds a domain's DNS could stand in the way there: so nothing that signs somebody in at one domain is good at another.
 - To take a domain off, take its name out. Its part of the database stays until you drop it.
 
 It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
@@ -63,7 +63,7 @@ To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_
 
 The owner has **Admin** beside the other pages, at `/admin`: who plays right now and how that went by day and by week, every quiz, the accounts, and the history of games for a year. To everyone else there is nothing at that address, nor at `/api/admin/`. It never has passwords, sign-in codes, codes of games or players' names.
 
-**With more than one domain**, whoever `OWNER_EMAIL` names has all of them, from the main one: the pages of **Admin** show the domain they choose there, and under **Domains** they name by email who looks after each. Those see and change that domain alone, and only once they proved their email there, as above. At another domain, `OWNER_EMAIL` is an owner of that one like the others.
+**With more than one domain**, whoever `OWNER_EMAIL` names has all of them, from the main one: the pages of **Admin** show the domain they choose there, and under **Domains** they name by email who looks after each. The site writes to them, and the link in that email lets them choose a password and in; or they sign in with Google there. They see and change that domain alone. At another domain, `OWNER_EMAIL` is an owner of that one like the others.
 
 **The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, each owner of that domain gets one email a day at most, after 8 in the morning in Romania, among the site's 100.
 

@@ -1,5 +1,5 @@
 import type { Database } from "../host/db";
-import type { Viewer } from "./auth";
+import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
 import { nameOf } from "../shared/names";
 import { Refused } from "./quizzes";
@@ -24,7 +24,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
     of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
     of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
     of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
-    of('SELECT added_at AS at FROM owner WHERE email = (SELECT lower(email) FROM "user" WHERE id = ?)'),
+    of(`SELECT o.added_at AS at FROM owner o JOIN "user" u ON o.email = lower(u.email) WHERE u.id = ? AND ${PROVEN}`), // whoever only typed that email learns nothing from this
   ]);
   const { email, name, onTop, createdAt } = user!.results[0]!;
   return {
