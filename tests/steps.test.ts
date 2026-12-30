@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { PAPERS, wordsOf } from "../src/shared/papers";
 import { PAGES, pageOf, stepOf } from "../src/shared/steps";
 import site from "../src/worker/index";
 import { PostHog } from "../src/worker/posthog";
@@ -115,4 +116,10 @@ test("the live site's own settings: PostHog in the European Union, and only its 
   const live = new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }, async () => new Response("{}"));
   expect(new URL(settings.POSTHOG_URL).host).toBe("eu.i.posthog.com");
   expect([settings.MOVED_TO, "http://127.0.0.1:8787", "http://concurs.versete-biblice.ro", "https://concurs-test.versete-biblice.ro"].map((at) => live.takes(at))).toEqual([true, false, false, false]);
+});
+
+test("the privacy page says in both languages what is sent, to whom, why, and how not to be counted", () => {
+  const facts = { site: HOME, controller: "Somebody", contact: "a@quiz.test" };
+  for (const [lang, ...said] of [["en", "PostHog counts them for us, on servers in Germany", "To know what works", "random number", "Do Not Track", "to make it better, also a legitimate interest"], ["ro", "PostHog, pe servere din Germania", "Ca să știm ce merge", "număr la întâmplare", "Do Not Track", "să-l facem mai bun, tot un interes legitim"]] as const)
+    for (const words of said) expect(wordsOf(PAPERS["/privacy"], lang, facts)).toContain(words);
 });

@@ -249,4 +249,40 @@ describe("what PostHog would be told", () => {
     expect(mine.map((s) => s.properties.$pathname ?? s.event)).toEqual(["/", "quiz opened", "quiz made", "/panel/quiz", "quiz saved", "/terms"]);
     expect(JSON.stringify(mine)).not.toMatch(/first name|another name|Ana/);
   }));
+
+  test("a call sent to friends is told once each time, by who plays and by who only hosts, without the link that was sent", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), began = new Date().toISOString();
+    const quizId = quizzes.pop()!;
+    await page.goto(SITE);
+    // WhatsApp itself stays closed.
+    await page.evaluate(() => document.addEventListener("click", (e) => void ((e.target as Element).closest("a[target=_blank]") && e.preventDefault())));
+    const codes: string[] = [];
+    for (const hosts of [false, true]) {
+      const { code, token } = (await maker.send("POST", "/api/games", { quizId, friends: !hosts })).body;
+      codes.push(code);
+      await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: !hosts, alone: false })]);
+      await page.evaluate((to) => { const a = document.createElement("a"); a.href = to; document.body.append(a); a.click(); }, hosts ? `/host/${code}` : `/${code}`);
+      if (!hosts) {
+        await page.locator("form.entry input, form input").first().fill("Ana");
+        await page.locator("form button[type=submit]").click();
+      }
+      await page.locator(`.invites a[href*="${code}"]`).click();
+    }
+    await page.evaluate(() => { const a = document.createElement("a"); a.href = "/terms"; document.body.append(a); a.click(); });
+    const mine = await stepsSince(began, (s) => s.properties.$pathname === "/terms");
+    expect(mine.map((s) => s.properties.$pathname ?? s.event)).toEqual(["/", "/game", "game joined", "quiz shared", "/host", "quiz shared", "/terms"]);
+    for (const secret of [...codes, quizId, "Ana"]) expect(JSON.stringify(mine)).not.toContain(secret);
+  }));
+
+  test("a page whose steps are blocked, as by an ad blocker, works the same", () => visit(async (page) => {
+    let blocked = 0;
+    const broke: Error[] = [];
+    page.on("pageerror", (error) => broke.push(error));
+    await page.route(/\/steps$/, (route) => (blocked++, route.abort()));
+    await page.goto(SITE);
+    await page.locator(".covers .cover").first().click();
+    await page.locator(".quiz-dialog").waitFor();
+    expect(blocked).toBeGreaterThan(0);
+    expect(broke).toEqual([]);
+  }));
 });
