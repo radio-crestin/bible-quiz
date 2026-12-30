@@ -31,10 +31,24 @@ async function visit(run: (page: Page) => Promise<void>) {
 async function online(page: Page) {
   const { code } = (await new Person().send("POST", "/api/online", { quizId: quizzes.pop() })).body;
   await page.goto(`${SITE}/${code}`);
-  await page.locator("form.entry button[type=submit], form.entry .pair").first().waitFor();
+  await page.locator("form.entry button[type=submit]").waitFor();
 }
 const asks = (page: Page) => page.getByText("Show your result on the leaderboard?").isVisible();
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const goIn = (page: Page) => button(page, "I'm in!").click();
+/** Goes in for the first time, up to the leaderboard question: it is not beside the name, and nobody is in the lobby before they answer. */
+async function goInAsked(page: Page) {
+  expect(await asks(page)).toBe(false);
+  await goIn(page);
+  await page.locator("dialog").waitFor();
+  expect([await asks(page), await page.locator(".invites").count()]).toEqual([true, 0]);
+}
+/** Goes in with an answer given before: straight to the lobby. */
+async function goInUnasked(page: Page) {
+  await goIn(page);
+  await page.locator(".invites, dialog").first().waitFor();
+  expect([await asks(page), await page.locator(".invites").count()]).toEqual([false, 1]);
+}
 async function signUp(page: Page, name: string) {
   await page.goto(`${SITE}/panel`);
   await button(page, "Create a new account").click();
@@ -50,38 +64,44 @@ async function signUp(page: Page, name: string) {
 describe("before a game", () => {
   test("a name is typed or rolled, another at each press, and none is no name", () => visit(async (page) => {
     await online(page);
-    const yes = button(page, "Yes, show it"), box = page.locator("#name");
-    expect([await box.inputValue(), await yes.isDisabled()]).toEqual(["", true]);
+    const enter = button(page, "I'm in!"), box = page.locator("#name");
+    expect([await box.inputValue(), await enter.isDisabled()]).toEqual(["", true]);
     await box.fill("   ");
-    expect(await yes.isDisabled()).toBe(true);
+    expect(await enter.isDisabled()).toBe(true);
     const rolled: string[] = [];
     for (let i = 0; i < 5; i++) {
       await button(page, "Funny name").click();
       rolled.push(await box.inputValue());
     }
     rolled.forEach((name, i) => expect(name).not.toBe(rolled[i - 1] ?? ""));
-    expect(await yes.isDisabled()).toBe(false);
+    expect(await enter.isDisabled()).toBe(false);
     expect(await page.getByText(/\b(fe)?male\b/i).count()).toBe(0);
   }));
 
   test("the leaderboard is asked about once, and nobody is shown by the yes of whoever used this computer before", () => visit(async (page) => {
     await signUp(page, "Ana");
     await online(page);
-    expect(await asks(page)).toBe(true);
+    await goInAsked(page);
+    await page.locator("dialog").getByRole("button", { name: "Close", exact: true }).click(); // no answer: still asked, and not in the lobby
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await goInAsked(page);
     await button(page, "Yes, show it").click();
     await page.locator(".invites").waitFor();
     await online(page);
     expect([await asks(page), await page.getByText("You'll be on the leaderboard with this name.").isVisible()]).toEqual([false, true]);
+    await goInUnasked(page);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
     await page.waitForFunction("location.pathname === '/'");
     await signUp(page, "Dan");
     await online(page);
-    expect([await asks(page), await page.inputValue("#name")]).toEqual([true, "Dan"]);
+    expect(await page.inputValue("#name")).toBe("Dan");
+    await goInAsked(page);
     await button(page, "No, don't show it").click();
     await page.locator(".invites").waitFor();
     await online(page);
     expect([await asks(page), await page.getByText("You won't be on the leaderboard.").isVisible()]).toEqual([false, true]);
+    await goInUnasked(page);
   }));
 
   test("whoever starts one with friends is asked whether all are in one room, and the page then says so", () => visit(async (page) => {
@@ -93,7 +113,7 @@ describe("before a game", () => {
       await page.locator(".ways button").filter({ hasText: answer }).click();
       await page.locator("#name").waitFor();
       await page.fill("#name", "Ana");
-      await button(page, "I'm in!").click();
+      await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
   }));
