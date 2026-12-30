@@ -21,7 +21,7 @@ export const MAKE = {
   wishThree: ["15 întrebări grele despre călătoriile lui Pavel", "15 hard questions about Paul's journeys"],
   wishSend: ["Alege întrebările", "Choose the questions"],
   wishAgain: ["Alege din nou", "Choose again"],
-  wishWorks: ["Se aleg întrebările. Durează câteva secunde.", "Choosing the questions. It takes a few seconds."],
+  wishWorks: ["Se aleg întrebările. Durează între 10 și 20 de secunde.", "Choosing the questions. It takes 10 to 20 seconds."],
   wishGoes: ["Întrebările le alege un AI, care primește textul tău. Nu scrie date personale.", "An AI chooses the questions, and gets your text. Don't write personal details."],
   wishNone: ["Nu am găsit întrebări potrivite. Încearcă alte cuvinte sau caută tu, mai jos.", "We found no fitting questions. Try other words, or search yourself below."],
   wishFew: ["Se potrivesc doar {n} din {of}. Le poți juca așa sau mai adaugi tu, mai jos.", "Only {n} of {of} fit. Play with these, or add more yourself below."],

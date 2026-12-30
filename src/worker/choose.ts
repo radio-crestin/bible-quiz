@@ -28,7 +28,7 @@ const USUAL = 15;
 /** How many questions it chooses from. */
 const SHOWN = 160;
 const EACH = 60;
-const WAIT_MS = 25_000;
+const WAIT_MS = 28_000; // twice this is still less than the server lets a request wait
 /** The dearest a model may be, in dollars for a million tokens: a price that goes up stops this, and not the owner's money. */
 const PRICE = { prompt: 0.3, completion: 1.5 };
 
@@ -71,21 +71,22 @@ searches: 1 to 8. A question has to fit all parts of one search, so keep each si
 - tags: up to 2, copied exactly from the list below. The best way to search. Empty when none fits.
 - bible: a book, or a book with chapters, by its English name: "Exodus", "1 Samuel 16-18", "John 3". Empty when it doesn't matter.
 - category: what the question asks for, or "any". Nearly always "any".
-- words: one or two words that such a question itself would have, in English or Romanian. Only for what no tag and no book says; else empty.
+- words: a word that such a question itself would have. Only for what no tag says, as a name that isn't in the list; else empty. Then leave tags and bible empty, and use one search for the word in Romanian, one in English, one for each other word that says the same, and one, without words, for the chapters that tell of it.
 How hard the questions should be, or for whom, can't be searched: leave it out, somebody else looks after that.
 A wish that has nothing to do with the Bible or a quiz gets no searches.
 Tags: ${TAGS.map((tag) => tag.en).join("; ")}`;
 const CHOOSER = `You choose questions for a Bible quiz. You get a person's wish and a numbered list of questions, each with its options (* marks a right one) and verse.
 ${NO_ORDERS}
 numbers: the numbers of the questions that truly fit the wish, at most as many as "count", in the order they should be asked: grouped so that those about the same thing come together, following the story where there is one, easier ones first.
-- Fewer is right when few fit. Never fill up with questions about something else.
+- Each one is about what the wish names, in its question or its right answer. Something near it, as another event in the same chapter, doesn't fit.
+- Take all that fit, up to "count". Fewer is right when few fit: never fill up with questions about something else.
 - Take the wish seriously: its subject, how hard, for whom. For children, only what a child who heard the Bible stories would know: no numbers of verses, rare names or fine points of teaching.
 - Not two that ask the same thing, nor one that gives the answer to another.
 - With more than enough, take different sides of the subject.
 - None fits: an empty list.`;
 
 /** What the model answers, in the shape it was asked for. Whatever goes wrong is only "ai" to the person; the log gets the reason, never what they wrote. */
-async function ask<T>(env: Env, what: string, system: string, said: object, schema: object, shape: z.ZodType<T>, most: number): Promise<T> {
+async function ask<T>(env: Env, what: string, system: string, said: object, schema: object, shape: z.ZodType<T>, effort: "low" | "medium", most: number): Promise<T> {
   const failed = (why: string): never => {
     console.error(`The AI did not answer (${what}): ${why}`);
     throw new Refused("ai");
@@ -99,9 +100,9 @@ async function ask<T>(env: Env, what: string, system: string, said: object, sche
         model: env.AI_MODEL,
         messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(said) }],
         response_format: { type: "json_schema", json_schema: { name: what, strict: true, schema } },
-        reasoning: { effort: "low", exclude: true }, max_tokens: most,
-        // Only where they neither keep what is sent nor learn from it: the privacy page says so, and who they are.
-        provider: { require_parameters: true, data_collection: "deny", zdr: true, max_price: PRICE },
+        reasoning: { effort, exclude: true }, max_tokens: most,
+        // Only where nobody learns from what is sent, and only at the one that the privacy page names: another AI_MODEL needs both changed.
+        provider: { require_parameters: true, data_collection: "deny", only: ["anthropic"], max_price: PRICE },
       }),
       redirect: "manual", // the key goes to that address only
       signal: AbortSignal.timeout(WAIT_MS),
@@ -146,21 +147,29 @@ const asking = line(8, 40);
 export const choose = (env: Env, wish: string, not: string[] = []): Promise<Chosen> => asking(() => chooseNow(env, wish, new Set(not)));
 
 async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chosen> {
-  const { count, searches } = await ask(env, "searches", SEARCHER, { wish }, PLAN, plan, 4000);
+  const { count, searches } = await ask(env, "searches", SEARCHER, { wish }, PLAN, plan, "low", 4000);
   const wanted = Math.min(1000, Math.max(1, Math.trunc(count) || USUAL)), most = Math.min(wanted, MOST_CHOSEN);
 
-  const found = await Promise.all(searches.slice(0, 8).map(async (s) => {
+  const asks = searches.slice(0, 8), search = (asked: Asked) => findQuestions(env.DB, { count: EACH, mixed: true, ...asked });
+  // Each word alone too: tied to a tag as well, a name that few questions have would find next to none of them. A tag that isn't ours is a word like others.
+  const single = new Set(asks.flatMap((s) => [s.words, ...s.tags.filter((name) => !BY_NAME.has(flat(name)))]).map((words) => wordsOf(words).slice(0, 3).join(" ")).filter(Boolean).slice(0, 8));
+  // And what the person wrote, where few questions have it, as a name: the model forgets it at times, or knows another spelling.
+  const theirs = asks.length ? new Set(wordsOf(wish).filter((w) => w.length > 3 && !single.has(w)).slice(0, 12)) : [];
+  const alone = (words: Iterable<string>) => Promise.all([...words].map(async (words) => ({ words, about: [] as Text[], ...(await search({ words })) })));
+  const byWord = [...(await alone(single)), ...(await alone(theirs)).filter((f) => Number(f.total) < EACH)].filter((f) => f.questions.length);
+  const bySearch = await Promise.all(asks.map(async (s) => {
     const tags = s.tags.flatMap((name) => BY_NAME.get(flat(name)) ?? []).slice(0, 2);
     const bible = passage(s.bible) ? s.bible : "";
     const words = wordsOf(s.words).slice(0, 3).join(" ");
     const category = CATEGORIES.find((c) => c === s.category);
     if (!tags.length && !bible && !words && !category) return null;
-    const search = (more: Asked) => findQuestions(env.DB, { tags: tags.map((tag) => tag.en), ...(bible && { bible }), ...(category && { category }), ...more, count: EACH, mixed: true });
-    let { questions, sources } = await search(words ? { words } : {});
-    if (!questions.length && words && (tags.length || bible)) ({ questions, sources } = await search({}));
-    return questions.length ? { questions: questions as Known[], sources, about: [...tags, ...(tags.length ? [] : bookOf(bible))] } : null;
+    const rest = { tags: tags.map((tag) => tag.en), ...(bible && { bible }), ...(category && { category }) };
+    const inVain = words && !byWord.some((f) => f.words === words) && (tags.length || bible); // no question has it at all
+    const { questions, sources } = await search({ ...rest, ...(words && !inVain && { words }) });
+    // With a word, the wish is about that word: a name from what it was tied to would be another quiz's.
+    return questions.length ? { questions, sources, about: words && !inVain ? [] : [...tags, ...(tags.length ? [] : bookOf(bible))] } : null;
   }));
-  const lists = found.filter((f) => f !== null);
+  const lists = [...bySearch.filter((f) => f !== null), ...byWord].map((l) => ({ ...l, questions: l.questions as Known[] }));
   // A little from each search in turn, so that a big one leaves room for the others.
   const all = new Map<string, Known>();
   for (let i = 0; i < EACH; i++) for (const { questions } of lists) {
@@ -173,7 +182,8 @@ async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chos
 
   const say = (t: unknown) => { const { ro, en } = t as Text; return en || ro; };
   const list = shown.map((q, i) => `${i + 1}. ${say(q.text)} [${q.options.map((o) => `${o.correct ? "*" : ""}${say(o.text)}`).join(" | ")}]${q.reference ? ` (${say(q.reference)})` : ""}`);
-  const { numbers } = await ask(env, "questions", CHOOSER, { wish, count: most, questions: list }, PICKED, picked, 4000);
+  // At "low" it chooses at times without any thought: quicker, but then it fills up with questions that don't fit, and forgets parts of the wish.
+  const { numbers } = await ask(env, "questions", CHOOSER, { wish, count: most, questions: list }, PICKED, picked, "medium", 10_000);
   const questions = [...new Set(numbers)].flatMap((n) => shown[n - 1] ?? []).slice(0, most);
   const from = new Set(questions.map((q) => q.source));
   const sources = [...new Map(lists.flatMap((l) => l.sources).map((s) => [s.name, s])).values()].filter((s) => from.has(s.name));

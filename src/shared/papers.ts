@@ -85,9 +85,9 @@ const privacy: Paper = {
         {
           id: "wish", title: ["Când descrii concursul pe care îl vrei", "When you describe the quiz you want"],
           list: [
-            ["Textul scris de tine ajunge la un AI, care alege întrebări potrivite dintre ale noastre. Trece prin OpenRouter, din Statele Unite, la modelul Claude Haiku, făcut de Anthropic, pe serverele Google sau Amazon.", "The text you write goes to an AI, which chooses fitting questions from ours. It goes through OpenRouter, in the United States, to the Claude Haiku model, made by Anthropic, on the servers of Google or Amazon."],
+            ["Textul scris de tine ajunge la un AI, care alege întrebări potrivite dintre ale noastre. Trece prin OpenRouter la modelul Claude Haiku al firmei Anthropic, amândouă din Statele Unite.", "The text you write goes to an AI, which chooses fitting questions from ours. It goes through OpenRouter to the Claude Haiku model of Anthropic, both in the United States."],
             ["Nu trimitem contul, emailul sau adresa ta. Nu scrie nici tu date personale în text.", "We don't send your account, email or address. Don't write personal details in the text yourself, either."],
-            ["Le cerem să nu păstreze textul și să nu învețe din el. Nici noi nu îl păstrăm.", "We ask them not to keep the text or learn from it. We don't keep it either."],
+            ["Le cerem să nu învețe din text. Anthropic îl șterge în cel mult 30 de zile, sau mai târziu dacă le încalcă regulile. Noi nu îl păstrăm.", "We ask them not to learn from the text. Anthropic deletes it within 30 days, or later if it breaks their rules. We don't keep it ourselves."],
             ["Până la sfârșitul zilei numărăm câte cereri s-au făcut din contul tău și de la adresa ta de internet, ca să ajungă pentru toți. Pe amândouă le păstrăm doar într-o formă protejată.", "Until the day ends we count the requests from your account and from your internet address, so that there are enough for everyone. We keep both only in a protected form."],
           ],
           soft: long("Numărătoarea se șterge a doua zi. Concursul rămâne doar dacă îl joci sau îl păstrezi.", "The count is deleted the next day. The quiz stays only if you play it or keep it."),

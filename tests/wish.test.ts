@@ -17,7 +17,7 @@ const about = (id: string, tag: { ro: string; en: string }, bible: string) => ({
 const MOSES = both("Moise", "Moses"), DAVID = both("David");
 
 /** The model's place: each test says what it answers, and sees what it was asked. */
-type Asked = { model: string; provider: Record<string, unknown>; max_tokens: number; messages: { role: string; content: string }[]; response_format: { json_schema: { name: "searches" | "questions" } } };
+type Asked = { model: string; reasoning: { effort: string }; provider: Record<string, unknown>; max_tokens: number; messages: { role: string; content: string }[]; response_format: { json_schema: { name: "searches" | "questions" } } };
 let asked: { headers: Headers; body: Asked }[] = [];
 let says: Record<"searches" | "questions", (said: any) => unknown>;
 const raw = (content: string, more = {}) => Response.json({ choices: [{ finish_reason: "stop", message: { content } }], ...more });
@@ -75,9 +75,10 @@ describe("questions for a wish", () => {
       expect(body.messages[0]!.content).not.toContain("poem");
       expect(JSON.parse(body.messages[1]!.content).wish).toBe(wish);
       // Claude Haiku, only where the text is neither kept nor learned from, at a price with an end to it.
-      expect(body).toMatchObject({ model: "anthropic/claude-haiku-5.5", reasoning: { effort: "low" }, provider: { data_collection: "deny", zdr: true, max_price: { prompt: 0.3, completion: 1.5 } } });
-      expect(body.max_tokens).toBeLessThanOrEqual(4000);
+      expect(body).toMatchObject({ model: "anthropic/claude-haiku-5.5", provider: { data_collection: "deny", only: ["anthropic"], max_price: { prompt: 0.3, completion: 1.5 } } });
+      expect(body.max_tokens).toBeLessThanOrEqual(10_000);
     }
+    expect([first, second].map((body) => body!.reasoning.effort)).toEqual(["low", "medium"]); // see src/worker/choose.ts for what "low" does to the choice
   });
 
   test("too few fit: only those come, and never others", async () => {
@@ -115,6 +116,22 @@ describe("questions for a wish", () => {
     says.searches = () => ({ count: 90, searches: [search({ tags: ["Moses"] })] });
     const { wanted, questions } = await choose(env, "90 despre Moise");
     expect([wanted, questions.length, JSON.parse(asked[1]!.body.messages[1]!.content).count]).toEqual([90, MOST_CHOSEN, MOST_CHOSEN]);
+  });
+
+  test("a name that few questions have is always looked for by itself: tied to a tag, taken for a tag, or forgotten by the model", async () => {
+    const tihic = { ...about("t1", both("Pavel", "Paul"), "Efeseni 6:21"), text: both("Pe cine a trimis Pavel, pe Tihic?", "Whom did Paul send, Tychicus?") };
+    const { env } = await site([...Array.from({ length: 70 }, (_, i) => about(`m${i}`, MOSES, "Exodul 2:1")), tihic]);
+    let shown: string[] = [];
+    says.questions = ({ questions }) => ((shown = questions), { numbers: [] });
+    for (const [wish, one] of [["un prieten bun", { tags: ["Moses"], words: "Tihic" }], ["un prieten bun", { tags: ["Tychicus"] }], ["20 de întrebări despre Tihic", { tags: ["Moses"] }]] as const) {
+      says.searches = () => ({ count: 20, searches: [search(one)] });
+      await choose(env, wish);
+      expect(shown.filter((q) => q.includes("Tychicus")).length).toBe(1);
+    }
+    // Words that very many questions have say nothing of what is wanted.
+    says.searches = () => ({ count: 20, searches: [search({ tags: ["Paul"] })] });
+    await choose(env, "Întrebarea despre Pavel");
+    expect(shown.length).toBe(1);
   });
 
   test("the model fails in any way: the person hears only that, and neither the key nor their words are in the log", async () => {
