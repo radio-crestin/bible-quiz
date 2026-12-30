@@ -74,3 +74,18 @@ test("no text hides another one of the same name", async () => {
   expect(Math.min(online.length, rest.length)).toBeGreaterThan(50);
   expect(online.filter((name) => rest.includes(name))).toEqual([]);
 });
+
+test("the first page begins with John 5:39, word for word", async () => {
+  const look = await read("src/client/words-look.ts");
+  expect(look).toContain('heroTitle: ["Cercetați Scripturile, pentru că socotiți că în ele aveți viața veșnică, dar tocmai ele mărturisesc despre Mine.", "You pore over the Scriptures because you presume that by them you possess eternal life. These are the very words that testify about Me."]');
+  expect(look).toContain('heroVerse: ["Ioan 5:39", "John 5:39"]');
+});
+
+test("a button that a text names in quotes is really called that", async () => {
+  // The words of other makers' screens are theirs; so are the letters and the column names of a file.
+  const all = await pairs(), names = new Set(all.flatMap(([, ro, en]) => [ro.slice(1, -1), en.slice(1, -1)]));
+  const theirs = /Partaj|Adăuga|Share|Add|CSV|\$\{|\?|^[^ ]$/;
+  const words = all.filter(([file]) => file.includes("src/client/words")).flatMap(([, ro, en]) => [...`${ro} ${en}`.matchAll(/[„“]([^”„“]+)”/g)].map(([, name]) => name!));
+  expect(words.length).toBeGreaterThan(8);
+  expect(words.filter((name) => !theirs.test(name) && !names.has(name))).toEqual([]);
+});

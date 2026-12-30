@@ -10,6 +10,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Find a quiz:** the home page mixes them anew at each visit, and can list the most played first, or the hardest: those with the fewest right answers, once they were played to the end 5 times. It counts games, never who played.
 - **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or copy it.
 - **Names:** everyone types the name they play with, or presses a button for a funny one, like Sleepy Camel. The browser remembers it for the next game.
+- **Read the verse:** once the answer is shown, its Bible verse opens in its chapter, with the verse marked: the one under the answers, and an explanation that is a verse or names one. Alone the game waits meanwhile; with others the window says how long there is, and closes when the next question or slide comes.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
@@ -39,6 +40,8 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
 
+It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
+
 To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
 
 **The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
@@ -57,6 +60,13 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 
 The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `src/settings.ts`; if the key is lost, make a new pair and deploy.
 
+## What PostHog is told
+Which steps people take: a page visited, a quiz opened, made, saved and shared, a game joined, started and finished. `src/shared/steps.ts` is the whole list, and nothing outside it is let through: no name, email, game code, quiz, or anything typed. A page tells the site, and the site tells [PostHog](https://eu.posthog.com), so no visitor's internet address goes there, no script of theirs runs, and a page never waits for it. The steps of one visit share a random number that lives only while the page is open: whoever comes back is a new visit. Who has Do Not Track or Global Privacy Control on is not counted.
+
+Each player and the host count as one: ten who play a game are ten "game joined". "quiz saved" counts once for each time the quiz is opened to be changed.
+
+Only what is told at `MOVED_TO` is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
+
 ## What online games keep
 Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
 
@@ -71,6 +81,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | The first 12 ready quizzes. A change goes online with the next version (`src/worker/shelf.ts`), and starts the leaderboards of the changed ones again |
+| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason |
 | `scripts/ready` | Makes the themed quizzes from those questions. They go online with the next version |
 | `migrations` | The database |

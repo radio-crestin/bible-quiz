@@ -1,6 +1,6 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
-import { came, keyIn, OLD_SITE, Person, SITE } from "./support";
+import { came, keyIn, OLD_SITE, Person, SITE, stepsSince } from "./support";
 
 setDefaultTimeout(60_000); // one of these is 33 requests in turn, three slow password hashes and an email sent a second later: about 4 of the usual 5 seconds even when all is well
 
@@ -54,7 +54,7 @@ async function connect(person: Person, { name, redirect, site, saysWhere }: (typ
 async function rpc(site: string, token: string | null, method: string, params: unknown) {
   const response = await fetch(`${site}/mcp`, {
     method: "POST",
-    headers: { accept: "application/json, text/event-stream", "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { accept: "application/json, text/event-stream", "content-type": "application/json", "user-agent": "ChatGPT-User/1.0; +https://openai.com/bot", ...(token && { authorization: `Bearer ${token}` }) },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const text = await response.text();
@@ -80,7 +80,9 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   // What the directories ask of each tool: a title, and in so many words whether it changes or destroys anything.
   for (const tool of tools) expect(tool).toMatchObject({ title: expect.stringMatching(/\S/), description: expect.stringMatching(/\S/), annotations: { readOnlyHint: /^(list|get|search)_/.test(tool.name), destructiveHint: /^(update|delete)_/.test(tool.name), openWorldHint: false } });
   const quiz = { title: { ro: "De la Claude", en: "From Claude" }, slides: [{ type: "question", text: { ro: "Primul om?", en: "The first man?" }, explanation: { ro: "Dumnezeu l-a făcut din țărână.", en: "God made him from dust." }, options: [{ text: { ro: "Adam", en: "Adam" }, correct: true }, { text: { ro: "Noe", en: "Noah" } }] }] };
+  const began = new Date().toISOString();
   const made = await call(token, "create_quiz", { quiz });
+  if (site === SITE) expect((await stepsSince(began, (s) => s.event === "quiz made")).map((s) => s.event)).toContain("quiz made"); // no page tells of it, so the site does
   expect(made).toMatchObject({ error: false, value: { version: 1, problems: [], public: false } });
   expect(made.value.url).toBe(`${SITE}/panel/${made.value.id}`); // a link that someone keeps is always the new address
   expect((await ana.send("GET", `/api/quizzes/${made.value.id}`)).body.quiz.title.en).toBe("From Claude");

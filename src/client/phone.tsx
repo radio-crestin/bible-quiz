@@ -5,6 +5,7 @@ import { USUAL_POINTS } from "../shared/limits";
 import { type Some, type View, isRobot, isSolo } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
+import { Verse, Why } from "./bible";
 import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
@@ -216,12 +217,11 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   // The clock of the question, the wait for its answers before it, and for what comes next after it.
   const wait = useWait(view);
   const bar = goes ? { way: "goes" as const, since: view.opensAt, until: view.closesAt } : told ? { way: timed ? "fills" as const : "off" as const, since: view.since, until: view.movesAt! } : open ? { ...wait, way: "off" as const } : wait;
-  const verse = slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />;
-  const note = told ? verse
+  const note = told ? <Verse slide={slide} />
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
   const why = told && !seen && slide.explanation && (
-    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<p><Words of={slide.explanation} /></p></div>
+    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<Why slide={slide} /></div>
   );
   const scene = useRef<HTMLElement>(null);
   useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);

@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { type ToServer, type View, isSolo } from "../shared/protocol";
 import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
-import { CopyLink, WhatsApp } from "./online";
+import { Invite } from "./online";
 import { Dialog, Icon, Medal, QR, joinAddress } from "./ui";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
@@ -109,7 +109,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         {own.size < limit && (
           <div class="card team-invite">
             <QR text={url} label={t.inviteTeam} />
-            <div><p>{t.inviteTeamHint}</p><div class="invites"><WhatsApp url={url} /><CopyLink text={url} look="btn small" /></div></div>
+            <div><p>{t.inviteTeamHint}</p><Invite url={url} look="btn small" /></div>
           </div>
         )}
         <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>
