@@ -178,8 +178,9 @@ describe("the address says the language", () => {
     expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/en/${code}`);
     await speakOn(page, "ro");
     expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/${code}`);
-    await page.goto(`${SITE}/en/screen/${code}`);
-    expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${code}`);
+    const hall = (await new Person().send("POST", "/api/games", { quizId: "easy-start" })).body.code; // an online game has no big screen
+    await page.goto(`${SITE}/en/screen/${hall}`);
+    expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
   }));
 });
 
