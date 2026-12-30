@@ -1,4 +1,4 @@
-/** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine. Each new version of the site does it before it starts. */
+/** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine and of ebiblia.pro. Each new version of the site does it before it starts. */
 import type { Database } from "../host/db";
 import type { Quiz } from "../shared/quiz";
 import { written } from "./quizzes";
