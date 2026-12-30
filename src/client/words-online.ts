@@ -53,7 +53,6 @@ export const ONLINE = {
   waitingNow: ["Joacă online acum", "Play online now"],
   goThere: ["Intră", "Join"],
   invite: ["Invită-ți prietenii", "Invite your friends"],
-  sendLink: ["Trimite linkul", "Send the link"],
   whatsApp: ["Invită pe WhatsApp", "Invite on WhatsApp"],
   shareWords: ["Hai la un concurs biblic!", "Let's play a Bible quiz!"],
   leaderStarts: ["Începem când gazda apasă „Pornește jocul”.", "We start when the host taps “Start the game”."],

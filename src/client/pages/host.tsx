@@ -7,7 +7,7 @@ import { Window } from "../art";
 import { played } from "../install";
 import { type Live, dropPass, passOf, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
-import { WhatsApp } from "../online";
+import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
@@ -194,22 +194,6 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
         <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={onEvery} />
       </li>
     </ol>
-  );
-}
-
-export function CopyLink({ text, label = t.copyLink, said = t.copied }: { text: string; label?: string; said?: string }) {
-  const [state, setState] = useState<"" | "done" | "failed">("");
-  useEffect(() => {
-    if (state !== "done") return;
-    const timer = setTimeout(() => setState(""), 4000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  const copy = async () => setState(await navigator.clipboard.writeText(text).then(() => "done" as const, () => "failed" as const));
-  return (
-    <>
-      <button type="button" class={`btn small ${state === "done" ? "" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
-      {state === "failed" && <label class="by-hand">{t.copyByHand}<input readOnly value={text} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /></label>}
-    </>
   );
 }
 

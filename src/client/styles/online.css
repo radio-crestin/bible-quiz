@@ -26,7 +26,7 @@
 /* Where there is more to choose below it, that scrolls under a strip of its own: no choice is half behind the button, where a tap would start the game. */
 .wait:has(.team-card) .press { align-self: stretch; bottom: 0; display: grid; justify-items: center; width: auto; padding: 4px 0 max(12px, env(safe-area-inset-bottom)); } .wait:has(.team-card) .press .btn { max-width: 420px; } .wait:has(.team-card) .press::before { content: ""; position: absolute; z-index: -1; inset: -18px calc(50% - 50vw) 0; background: linear-gradient(#13299800, var(--blue7) 18px); }
 .invites { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; } .steps .invites { justify-content: start; } .whatsapp { color: #25d366; } .card .whatsapp { color: #128c4a; } /* its dark green: on white, theirs is too pale to see */
-@media (max-width: 374px) { .play-mid .invites { gap: 8px; } .play-mid .invites .btn { gap: .35em; padding-inline: .6em; font-size: clamp(.84rem, 4.3vw, .95rem); } } /* both in one row */
+@media (max-width: 440px) { .play-mid .invites { gap: 8px; } .play-mid .invites .btn { gap: .35em; padding-inline: .6em; font-size: clamp(.8rem, 4.2vw, .95rem); } } /* both in one row */
 @media (orientation: landscape) and (max-height: 520px) { .wait { gap: 8px; } } @media (orientation: landscape) and (max-height: 360px) { .wait > .pill { display: none; } .wait h1 { font-size: 1.7rem; } }
 /* Inviting friends on a low screen: the ways to do it stay clear of the start button. Sideways they come first, and the code stands beside a smaller QR. */
 @media (max-height: 760px) { .wait:has(.invite) { gap: 10px; } .wait .invite { padding: 10px 16px; } .wait .invite .qr { width: 112px; } }

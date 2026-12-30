@@ -95,7 +95,7 @@ function OnlineLobby({ view, me, say }: Props) {
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
         : <><p>{t.youAreIn}</p><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
-      <Invite code={view.code} onSend={(sent) => say({ t: "invited", sent })} />
+      <Invite code={view.code} onSend={() => say({ t: "invited", sent: true })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
         : <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}

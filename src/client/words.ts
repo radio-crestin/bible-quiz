@@ -183,7 +183,7 @@ const WORDS = {
   leave: ["Închide jocul", "Close the game"],
   playAgain: ["Joacă din nou", "Play again"],
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
-  copyLink: ["Copiază linkul", "Copy the link"],
+  copyLink: ["Copiază link-ul", "Copy the link"],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți jucătorii rămân, iar jocul trece singur la el, pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
@@ -330,7 +330,7 @@ const WORDS = {
   assistantBody: ["Îi spui tema, iar concursul apare aici.", "Say the theme, and the quiz appears here."],
   assistantHow: ["Vezi cum îl conectezi", "See how to connect it"],
   mcpAddress: ["Adresa pentru conectare", "The address to connect to"],
-  copied: ["Copiat", "Copied"],
+  copied: ["Link copiat", "Link copied"],
   copyText: ["Copiază", "Copy"],
 
   // Editor
