@@ -60,7 +60,7 @@ test("a migration only adds, or says why the version before goes on without what
 /** Where SQL is not Drizzle's own: what each of these files needs it for. */
 const PLAIN: Record<string, string> = {
   "src/host/db.ts": "how a write begins and ends", "src/host/migrate.ts": "the migrations themselves", "src/host/copy.ts": "moves the old site's data, table by table", "src/host/live.ts": "who has the games, and the kinds of its columns",
-  "src/server.ts": "whether the database answers", "src/db/schema.ts": "columns that the database makes itself", "src/host/testing.ts": "only for tests",
+  "src/server.ts": "whether the database answers", "src/prepare.ts": "that only one runs", "src/db/schema.ts": "columns that the database makes itself", "src/host/testing.ts": "only for tests",
 };
 test("nothing asks the database but Drizzle, and no text is put into SQL as it is", async () => {
   const found = [];

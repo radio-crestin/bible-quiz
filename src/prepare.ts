@@ -9,6 +9,7 @@ import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { putReady } from "./worker/shelf";
 
+const ONLY_ONE = 7_015_004;
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 // Without the key the site would go online all the same, and nobody would be told that its sign-in lost "Forgot your password?".
 if (settings.MAIL_FROM && !process.env.TELNYX_API_KEY?.trim())
@@ -19,6 +20,13 @@ setTimeout(() => {
   process.exit(1);
 }, 12 * 60_000).unref();
 const db = new Database(process.env.DATABASE_URL);
+// One at a time, from the first table to the last quiz: a second one, as when the servers start the job again, waits until the first has ended, however it ends.
+const only = await db.pool.connect();
+await only.query("SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3");
+if (!(await only.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [ONLY_ONE])).rows[0]!.got) {
+  console.log("Another one is at work: waiting until it has ended");
+  await only.query("SELECT pg_advisory_lock($1)", [ONLY_ONE]);
+}
 const ready = await everyReady();
 const sites = sitesIn(settings.SITES, []).map((site) => site.host);
 // Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
@@ -30,4 +38,5 @@ await Promise.all([fill("The main site", db), ...sites.map((site) => {
   const its = new Database(process.env.DATABASE_URL!, { schema: site, max: 1 });
   return fill(site, its).finally(() => its.close());
 })]);
+only.release(true);
 await db.close();

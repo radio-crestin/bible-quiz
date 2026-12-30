@@ -57,7 +57,12 @@ test("a new version whose migration fails changes nothing, in no domain, while t
   const sites = { SITES: JSON.stringify({ "a.example": {}, "b.example": {} }), MAIL_FROM: "" };
   await db.pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); // the test above left it full
   const now = await version();
-  expect((await prepare(sites, join(now, "src/prepare.ts"))).said).toContain("b.example: 2 ready quizzes put in the database");
+  // Two at once, as when the servers start the job again while it still runs: one does it all, then the other finds nothing to do.
+  const both = await Promise.all([1, 2].map(() => prepare(sites, join(now, "src/prepare.ts"))));
+  expect(both.map((p) => p.code)).toEqual([0, 0]);
+  const [first, second] = both.sort((a, b) => a.said.indexOf("Another") - b.said.indexOf("Another"));
+  expect(first!.said).toContain("b.example: 2 ready quizzes put in the database");
+  expect(second!.said).toMatch(/^Another one is at work: waiting[^]*b.example: the database is up to date[^]*b.example: 2 ready quizzes are there already/);
   await db.pool.query(`INSERT INTO "a.example".site VALUES ('kept', 'yes')`);
   const whole = async () => (await db.pool.query(`SELECT table_schema AS part, table_name AS name, string_agg(column_name, ',' ORDER BY column_name) AS columns FROM information_schema.columns WHERE table_schema IN ('public', 'a.example', 'b.example') GROUP BY 1, 2 ORDER BY 1, 2`)).rows;
   const ready = async () => (await db.pool.query("SELECT count(*) AS n, sum(version) AS v FROM public.quiz")).rows;
