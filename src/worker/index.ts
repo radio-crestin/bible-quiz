@@ -16,6 +16,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
+import { FRONT, front } from "./front";
 import { newRoom } from "./online";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
@@ -245,30 +246,20 @@ const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
   return shelf.read;
 };
 const readAgain = () => void (shelf = null);
-/** What so many visitors ask for in the same words, written once for each reading of the shelf. */
-const FRONTS = 40, FRONT = 24; // quizzes at first: src/client/find.tsx
-const saidOf = new WeakMap<OnShelf[], { subjects?: Promise<string>; fronts: Promise<string>[]; turn: number }>();
-const said = (shelf: OnShelf[]) => saidOf.get(shelf) ?? (saidOf.set(shelf, { fronts: [], turn: 0 }), saidOf.get(shelf)!);
+/** What everyone asks for in the same words, written once for each reading of the shelf. */
+const subjects = new WeakMap<OnShelf[], Promise<string>>();
 const ready = (c: Context<App>, json: string) => c.body(json, 200, { "content-type": "application/json", "cache-control": "no-store" });
 app.get("/api/subjects", async (c) => {
   const shelf = await shelfOf(c);
-  return ready(c, await (said(shelf).subjects ??= new Quizzes(c.env.DB, null).subjects(shelf).then((all) => JSON.stringify(all))));
+  if (!subjects.has(shelf)) subjects.set(shelf, new Quizzes(c.env.DB, null).subjects(shelf).then((all) => JSON.stringify(all)));
+  return ready(c, await subjects.get(shelf)!);
 });
-/** The list as the home page opens: each visitor has an order of their own, until in one minute there are more of them than FRONTS. From then on these orders go round. */
-function front(c: Context<App>, shelf: OnShelf[]): Promise<string> {
-  const all = said(shelf);
-  if (all.fronts.length >= FRONTS) return all.fronts[all.turn++ % FRONTS]!;
-  const next = new Quizzes(c.env.DB, null).order(shelf, { sort: "mixed", count: FRONT }).then((order) => JSON.stringify(order));
-  all.fronts.push(next);
-  next.catch(() => void (all.fronts = all.fronts.filter((one) => one !== next))); // the next one to ask tries again
-  return next;
-}
 app.get("/api/order", async (c) => {
   const { sort, search, theme, about, count } = ASKS.ORDER.parse(c.req.query());
   if (search !== undefined) await mayLook(c);
   const [viewer, shelf] = await Promise.all([meOf(c), shelfOf(c)]);
   // Not for whoever is signed in: the list says which quizzes are theirs.
-  if (!viewer && sort === "mixed" && count === FRONT && search === undefined && !theme && !about) return ready(c, await front(c, shelf));
+  if (!viewer && sort === "mixed" && count === FRONT && search === undefined && !theme && !about) return ready(c, await front(c.env.DB, shelf));
   return c.json(await new Quizzes(c.env.DB, viewer).order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
 });
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
@@ -281,9 +272,7 @@ app.post("/api/quizzes/check", async (c) => {
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = ASKS.CHANGE.parse(await body(c));
-  const saved = await (await quizzesFor(c)).update(c.req.param("id"), version, quiz);
-  if (saved.public) readAgain();
-  return c.json(saved);
+  return c.json(await (await quizzesFor(c)).update(c.req.param("id"), version, quiz));
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);

@@ -2,6 +2,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { TELLING } from "../src/shared/limits";
 import type { Slide } from "../src/shared/quiz";
 import { Game } from "../src/worker/game";
+import { front } from "../src/worker/front";
 import { type Note, type OnShelf, countPlay, inOrder, noteGame } from "../src/worker/plays";
 import { table } from "./database";
 
@@ -143,6 +144,39 @@ describe("the list that a page gets", () => {
     expect(await order({ sort: "played", search: '"' })).toEqual([]);
     const early = async (search: string) => (await quizzes.order(await quizzes.shelf(), { sort: "hardest", search })).early;
     expect([await early("potop"), await early("A"), await early("zzz")]).toEqual([0, 1, 0]); // nothing found is not the same as too early to tell
+  });
+
+  test("the home page's list is made some times and given to very many, and what changed or left the list is in nobody's from then on, however it happened", async () => {
+    const { d1, db, quizzes, ids } = await shelf();
+    const read = await quizzes.shelf();
+    const ask = async (times: number) => (await Promise.all(Array.from({ length: times }, () => front(d1, read)))).map((json) => JSON.parse(json) as { ids: string[]; some: { id: string; title: { ro: string } }[] });
+    const titles = async (times = 100) => {
+      const all = (await ask(times)).map(({ some }) => some.map((q) => q.title.ro).sort().join());
+      expect(new Set(all).size).toBe(1); // the same for everyone
+      return all[0];
+    };
+    for (const { ids: order, some } of await ask(100)) {
+      expect(order.toSorted()).toEqual(read.map((q) => q.id).toSorted());
+      expect(some.map((q) => q.id)).toEqual(order);
+    }
+    expect(new Set((await ask(100)).map(({ ids: order }) => order.join())).size).toBeGreaterThan(8); // of 24 orders that four can have
+
+    let asked = 0;
+    const batch = d1.batch.bind(d1);
+    d1.batch = ((statements) => (asked++, batch(statements))) as typeof d1.batch;
+    expect(await titles(300)).toBe("A,B,C,D");
+    expect(asked).toBeLessThan(5); // they look together
+    d1.batch = batch;
+
+    const { version, quiz: was } = await quizzes.get(ids.A!);
+    await quizzes.update(ids.A!, version, { ...was, title: t("Altfel") });
+    expect(await titles()).toBe("Altfel,B,C,D");
+    await quizzes.publish(ids.B!, false);
+    expect(await titles()).toBe("Altfel,C,D");
+    await db.query("DELETE FROM quiz WHERE id = ?").run(ids.C!); // as with the account of whoever made it
+    expect(await titles()).toBe("Altfel,D");
+    await quizzes.publish(ids.B!, true);
+    expect(await titles()).toBe("Altfel,B,D");
   });
 
   test("a sorted search keeps to the quizzes about what was typed, and goes into the questions only when there are none", async () => {
