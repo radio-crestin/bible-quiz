@@ -192,7 +192,8 @@ describe("what a quiz is about", () => {
   test("a ready quiz has its picture with its name beside it, on the home page and in its window; one that somebody made keeps its cover", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(SITE);
-    const card = page.locator(".covers .cover").first(), picture = card.locator("img.picture");
+    // Not one of the general quizzes: those are drawn anew for each game, so there is nothing to copy.
+    const card = page.locator(".covers .cover", { hasNotText: "Random" }).first(), picture = card.locator("img.picture");
     await picture.waitFor();
     const name = await card.locator("strong").innerText(), src = (await picture.getAttribute("src"))!;
     const file = await fetch(new URL(src, SITE));
