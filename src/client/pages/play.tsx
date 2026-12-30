@@ -67,11 +67,13 @@ export function Play({ code }: { code: string }) {
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined, explanation: undefined } } : view, link === "gone");
   // Alone nobody else waits, so the game waits for whoever writes a report, reads a verse in its chapter, or is asked whether to leave, with the answer in front of them.
   const reads = useStore(reading) !== null;
-  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving || reads), holds = useRef(false);
+  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving || reads), holds = useRef(false), wasReading = useRef(false);
   useEffect(() => {
     if (busy ? view.held : !holds.current) return; // paused already, and not by a window
     holds.current = busy;
-    game.say({ t: "auto", on: !busy, anew: Boolean(view?.slide?.explanation) }); // the window was no time to read the explanation
+    // The window was no time to read the explanation; and whoever closes a verse finds the answer as they left it, and not the next question.
+    game.say({ t: "auto", on: !busy, anew: wasReading.current || Boolean(view?.slide?.explanation) });
+    wasReading.current = reads;
   }, [busy]);
   const never = missing && !view && !reports.some;
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle} corner={reports.some && reports.buttonAfter}><p>{never ? t.noGame : t.goneBody}</p><a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
