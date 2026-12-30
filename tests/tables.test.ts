@@ -57,21 +57,45 @@ test("a migration only adds, or says why the version before goes on without what
   }
 });
 
-/** Where SQL is not Drizzle's own: what each of these files needs it for. */
-const PLAIN: Record<string, string> = {
-  "src/host/db.ts": "how a write begins and ends", "src/host/migrate.ts": "the migrations themselves", "src/host/copy.ts": "moves the old site's data, table by table", "src/host/live.ts": "who has the games, and the kinds of its columns",
-  "src/server.ts": "whether the database answers", "src/prepare.ts": "that only one runs", "src/db/schema.ts": "columns that the database makes itself", "src/host/testing.ts": "only for tests",
+/** Where SQL is not Drizzle's own: what each of these files needs it for, and each text of theirs that is put together. Any other is written out whole, its values apart. */
+const PLAIN: Record<string, { why: string; made?: string[] }> = {
+  "src/host/db.ts": { why: "how a write begins and ends", made: ["begin"] },
+  "src/host/migrate.ts": { why: "the migrations themselves", made: ["`SET LOCAL search_path TO ${part === null ?", "`SET LOCAL lock_timeout = ${Math.trunc(wait)}", "`CREATE SCHEMA IF NOT EXISTS ${escapeIdentifier(part)}`", "await readFile(join(folder, name)"] },
+  "src/host/copy.ts": { why: "moves the old site's data, table by table", made: ["`SELECT ${columns.map(", "`TRUNCATE ${[...all.map(", "`INSERT INTO ${quoted(table.name)} (${names})", "`SELECT setval(pg_get_serial_sequence($1, $2), coalesce((SELECT max(${quoted("] },
+  "src/host/live.ts": { why: "who has the games, and the kinds of its columns", made: ["ALIVE", 'types[i] ?? "text"'] },
+  "src/server.ts": { why: "whether the database answers" }, "src/prepare.ts": { why: "that only one runs" }, "src/db/schema.ts": { why: "columns that the database makes itself", made: ["how"] },
+  "src/host/testing.ts": { why: "only for tests", made: ["{ text: sql.replace(", "`CREATE DATABASE", "`DROP DATABASE"] },
 };
+/** What in this file asks the database in words of its own. */
+function byItself(name: string, code: string): string[] {
+  const known = PLAIN[name], found: string[] = [];
+  const say = (at: number) => found.push(`${name}: ${code.slice(at, at + 90).split("\n")[0]}`);
+  for (const { index, 0: call } of code.matchAll(/(?<!\breq)\.(query|raw|unsafe)\s*(<[^()]*>)?\(\s*|\.execute\s*\(\s*(?!sql`)/g)) {
+    const text = code.slice(index + call.length), whole = /^("[^"\n]*"|`(?:(?!\$\{)[^`])*`)\s*[,)]/.test(text) && !call.startsWith(".raw");
+    if (call.startsWith(".execute") ? name !== "src/host/db.ts" : !known || !(whole || known.made?.some((made) => text.startsWith(made)))) say(index);
+  }
+  // A way in by another name, or to a connection where anything may be asked.
+  if (!known) for (const { index } of code.matchAll(/(?<!\b(?:req|ctx))\.query\b(?!\s*[<(])|\[\s*["'`](query|execute|raw|pool)["'`]|\b(const|let|var)\s*\{[^}]*\b(query|execute|raw|pool)\b[^}]*\}\s*=|\bpool\b|\.(transaction|over)\s*\(\s*[^)\s]|\bfrom "pg\b|\bnew SQL\b|\bStringChunk\b/g)) say(index);
+  return found;
+}
 test("nothing asks the database but Drizzle, and no text is put into SQL as it is", async () => {
-  const found = [];
+  const found = [], around = [];
   for (const name of new Bun.Glob("src/**/*.{ts,tsx}").scanSync(".")) {
-    if (name in PLAIN || name.endsWith(".test.ts")) continue;
+    if (name.endsWith(".test.ts") || name.startsWith("src/client/")) continue;
     const code = await Bun.file(name).text();
-    for (const [what] of code.matchAll(/\bsql\.raw\b|\bpool\b|\.query\(\s*[`"']\s*\w+ \w+|\bfrom "pg"|\bnew SQL\b/g)) if (!/^\.query\(/.test(what) || /select|insert|update|delete/i.test(what)) found.push(`${name}: ${what}`);
+    found.push(...byItself(name, code));
+    // Better Auth has a way in of its own, which waits for nobody: the site's changes would pass its limits there.
+    if (!name.startsWith("src/host/") && /\.orm\b/.test(code)) around.push(name);
   }
   expect(found).toEqual([]);
-  // Better Auth has a way in of its own, which waits for nobody: the site's changes would pass its limits there.
-  const around = [];
-  for (const name of new Bun.Glob("src/**/*.ts").scanSync(".")) if (!/^src\/host\//.test(name) && /\.orm\b/.test(await Bun.file(name).text())) around.push(name);
   expect(around).toEqual(["src/worker/auth.ts"]);
+});
+test("such a thing is found, however it is written", () => {
+  const text = "`DELETE FROM quiz WHERE id = '${id}'`";
+  for (const wrong of [
+    `db.transaction((c) => c.query("SELECT * FROM quiz WHERE id = '" + id + "'"))`, "db.transaction((c) => c.query(text))", `c.query({ text: ${text} })`, `c.query<Row>(${text})`, `db.write((o) => o.execute(${text}))`, "o.execute(text)",
+    `sql.raw(id)`, `db.pool.connect()`, "const { query } = client;", `client["query"](text)`, "const ask = client.query.bind(client);", 'import { Client } from "pg";', "new SQL([new StringChunk(id)])", "db.over(client)",
+  ]) expect([wrong, byItself("src/worker/new.ts", wrong).length > 0]).toEqual([wrong, true]);
+  for (const wrong of [`client.query(${text})`, "client.query(text)", `client.query("SELECT " + name)`, "sql.raw(name)"]) expect([wrong, byItself("src/host/live.ts", wrong).length]).toEqual([wrong, 1]);
+  for (const right of ["orm.execute(sql`DELETE FROM ${quiz} WHERE ${quiz.id} = ${id}`)", "z.object({}).parse(c.req.query())", "db.read.select().from(quiz)", "this.over()"]) expect(byItself("src/worker/new.ts", right)).toEqual([]);
 });
