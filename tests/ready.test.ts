@@ -107,6 +107,13 @@ describe("the quizzes with the questions of ebiblia.pro", () => {
       for (const words of [quiz.title.ro!, quiz.title.en!]) { expect([words, title.has(words)]).toEqual([words, false]); if (quiz.title.ro !== quiz.title.en || words === quiz.title.ro) title.add(words); }
     }
   });
+
+  test("are found by the words that the site's other quizzes and filters use", async () => {
+    const { d1, quizzes } = await table();
+    await putReady(d1, await ebiblia());
+    for (const [typed, id] of [["profeți isaia ezechiel osea", "eb-wise-words-and-visions"], ["împărații", "eb-solomon-to-exile-and-back"], ["samariteanul milostiv", "eb-words-and-parables-of-jesus"], ["Nașterea Domnului", "eb-from-the-manger-to-the-trial"], ["kings", "eb-solomon-to-exile-and-back"]])
+      expect([typed, (await quizzes.search(typed!))[0]?.id]).toEqual([typed!, id]);
+  });
 });
 
 describe("the quizzes made from them", () => {
