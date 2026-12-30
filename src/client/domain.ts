@@ -7,21 +7,29 @@ import { store } from "./store";
  * so that a link opened in another tab shows the same. Nobody else has more than their own, whatever this tab or a link says: `shown`, and the server (src/worker/index.ts).
  */
 const KEY = "bq:domain";
-const named = () => (/\/admin(\/|$)/.test(location.pathname) ? new URLSearchParams(location.search).get("site") : null);
+const onAdmin = () => /\/admin(\/|$)/.test(location.pathname);
+const named = () => (onAdmin() ? new URLSearchParams(location.search).get("site") : null);
 export const domain = store<string | null>(named() ?? sessionStorage.getItem(KEY));
-if (domain.value) sessionStorage.setItem(KEY, domain.value);
+const keep = () => (domain.value ? sessionStorage.setItem(KEY, domain.value) : sessionStorage.removeItem(KEY));
+keep();
+// A step back leads to the domain that was shown there: its address says which.
+addEventListener("popstate", () => void (onAdmin() && (domain.set(named()), keep())));
 export const shown = () => (me.value?.all ? domain.value : null);
 /** Every domain, once it was asked for. */
 export const domains = store<AdminSite[] | null>(null);
 
 export function lookAt(site: AdminSite) {
-  if (site.main) sessionStorage.removeItem(KEY);
-  else sessionStorage.setItem(KEY, site.site);
-  const asked = new URLSearchParams(location.search);
-  asked.delete("site");
-  if (!site.main) asked.set("site", site.site);
-  history.replaceState(history.state, "", `${location.pathname}${asked.size ? `?${asked}` : ""}`);
   domain.set(site.main ? null : site.site);
+  keep();
+  sayWhich();
+}
+/** The address of the page that is open names the domain it shows: also after another was chosen, and where a link without one led here. */
+export function sayWhich() {
+  const asked = new URLSearchParams(location.search), site = shown();
+  if (!onAdmin() || asked.get("site") === site) return;
+  asked.delete("site");
+  if (site) asked.set("site", site);
+  history.replaceState(history.state, "", `${location.pathname}${asked.size ? `?${asked}` : ""}`);
 }
 export async function loadDomains() {
   const all = await call<AdminSite[]>("GET", "/api/admin/sites");

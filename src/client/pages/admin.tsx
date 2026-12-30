@@ -7,7 +7,7 @@ import { LIMITS } from "../../shared/limits";
 import type { Slide } from "../../shared/quiz";
 import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
-import { domain, domains, ofDomain, pageOn, shown } from "../domain";
+import { domain, domains, ofDomain, pageOn, sayWhich, shown } from "../domain";
 import { Source } from "../find";
 import { useAct } from "../online";
 import { address, go } from "../route";
@@ -31,7 +31,8 @@ export function Admin({ part = "" }: { part?: string }) {
   useStore(lang);
   useStore(domain);
   const all = useStore(me)?.all, site = shown();
-  if (part.startsWith("quizzes/")) return <Read key={part} id={part.slice("quizzes/".length)} />;
+  useEffect(sayWhich);
+  if (part.startsWith("quizzes/")) return <Read key={`${part} ${site}`} id={part.slice("quizzes/".length)} />;
   if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
   return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, people: <People />, games: <Games /> }[part]}</Desk>;
 }

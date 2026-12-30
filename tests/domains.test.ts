@@ -241,6 +241,14 @@ describe("who looks after a domain", () => {
     expect(await me(person)).toMatchObject({ owner: true });
     expect((await name("POST")).body.told).toBeNull(); // they have what they need
 
+    // Who proved the email in another way first has no use for the link any more, and an old email must not open their account.
+    const other = at("altfel");
+    await boss.send("POST", `/api/admin/owners?site=${EBIBLIA}`, { email: other });
+    const [unused] = await came(other, 1);
+    const owner = await proves(other, EB);
+    expect([await works(EB, keyIn(unused!)), await choose(EB, keyIn(unused!), "a-hotului")]).toEqual([false, 400]);
+    expect(await me(owner)).toMatchObject({ owner: true });
+
     // Taken off before they opened it, or named anew: the older link is dead.
     const late = at("tarziu"), send = (method: string) => boss.send(method, `/api/admin/owners?site=${RESURSE}`, { email: late, lang: "en" });
     await send("POST");
