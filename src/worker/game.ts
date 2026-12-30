@@ -3,7 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
-import { likeRobot, sameName } from "../shared/names";
+import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
@@ -160,8 +160,15 @@ export class Game {
     return (phase === "ready" && opensAt) || movesAt || null;
   }
 
+  /** The players' names in small letters: made anew for each of them whenever somebody joins, they would take most of the time of a full room's rush. */
+  private readonly small = new WeakMap<Player, string>();
   hasName(name: string): boolean {
-    for (const p of this.players.values()) if (sameName(p.name, name)) return true;
+    const asked = small(name);
+    for (const p of this.players.values()) {
+      let known = this.small.get(p);
+      if (known === undefined) this.small.set(p, (known = small(p.name)));
+      if (known === asked) return true;
+    }
     return false;
   }
 

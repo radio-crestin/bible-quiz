@@ -106,6 +106,26 @@ test("when hundreds come, go and come back at once the host is told a few times,
   await second.live.stop();
 });
 
+test("while the whole site is late, a small room too tells of its newcomers together; each of them has their own place at once", async () => {
+  const { live, rooms } = await start();
+  Object.defineProperty(live, "late", { get: () => 200, set() {} });
+  const code = "250000";
+  await rooms.getByName(code).create(code, quiz, secretHash("host"), "");
+  const host = await connect(rooms, code, { role: "host", token: "host" });
+  const phones = await Promise.all(Array.from({ length: 15 }, () => connect(rooms, code, { role: "player" })));
+  const from = Date.now();
+  for (const [i, phone] of phones.entries()) phone.say({ t: "join", name: `Ana ${i}` });
+  await until(() => phones.every((p) => p.views.at(-1)?.me));
+  expect(Date.now() - from).toBeLessThan(400); // the others are told only then
+  expect(host.views.at(-1)?.names ?? []).toEqual([]);
+  await until(() => [host, ...phones].every((p) => p.views.at(-1)!.players === 15));
+  expect(host.views.length).toBeLessThan(6);
+  // The game itself waits for nothing.
+  host.say({ t: "next", phase: "lobby", index: -1 });
+  await until(() => phones.every((p) => p.views.at(-1)!.phase === "ready"));
+  await live.stop();
+});
+
 test("whoever joins and leaves without end, or says the same again and again, does not make the room tell everyone each time; the others see how it is in the end", async () => {
   const { live, rooms } = await start();
   let code = 300_000;

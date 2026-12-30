@@ -24,6 +24,8 @@ const MAX_MESSAGE = 1000;
 const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
 const AT_ONCE = 20; // with fewer, so many comings and goings are told at once, and then so many a second: one person could else keep the room telling everyone without end
 const A_SECOND = 10;
+const LATE_MS = 50; // once the whole site runs so late, comings and goings are told together in every room, and up to MOST_LATE times more seldom: what people do themselves goes first
+const MOST_LATE = 4;
 const COUNT_MS = 200; // and who came or went is told to the host and the big screens so often at most: each time it is the names of all
 const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
@@ -458,13 +460,13 @@ export class GameRoom extends LiveObject<Env> {
       this.telling ??= setTimeout(() => {
         this.telling = null;
         if (this.game && this.untold) this.showAll(Date.now()); // or else they were told with the game's next step already
-      }, Math.max(2 * this.game!.players.size, 1000 / A_SECOND));
+      }, Math.max(2 * this.game!.players.size, 1000 / A_SECOND) * Math.min(MOST_LATE, 1 + this.ctx.late / LATE_MS));
     }
   }
 
   /** Whether so few are here, and so little happened lately, that each thing can be told by itself. */
   private isCalm(now: number): boolean {
-    if (this.game!.players.size > CALM) return false;
+    if (this.game!.players.size > CALM || this.ctx.late > LATE_MS) return false;
     const { left, at } = this.calm;
     this.calm = { left: Math.min(AT_ONCE, left + (Math.max(0, now - at) * A_SECOND) / 1000), at: now };
     if (this.calm.left < 1) return false;

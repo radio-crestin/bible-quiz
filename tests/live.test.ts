@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, ownWay } from "../src/shared/protocol";
-import { Person, SITE, Seat, stepsSince } from "./support";
+import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -551,6 +551,28 @@ describe.concurrent("quizzes", () => {
     expect((await guest.send("GET", `/api/quizzes?ids=${next}`)).body.map((q: { id: string }) => q.id)).toEqual(next);
     expect((await order("sort=played&count=24")).ids.toSorted()).toEqual(one.ids.toSorted());
     expect((await guest.send("GET", "/api/order?sort=newest")).status).toBe(422);
+  });
+
+  test("when very many open the home page at once, each still gets every public quiz once, in one of many orders", async () => {
+    const guest = new Person();
+    const all: { ids: string[]; some: { id: string; mine: boolean }[] }[] = await Promise.all(Array.from({ length: 100 }, async () => (await guest.send("GET", "/api/order?sort=mixed&count=24")).body));
+    const every = all[0]!.ids.toSorted();
+    for (const { ids, some } of all) {
+      expect(ids.toSorted()).toEqual(every);
+      expect(some.map((q) => q.id)).toEqual(ids.slice(0, 24));
+    }
+    expect(new Set(all.map(({ ids }) => ids.join())).size).toBeGreaterThanOrEqual(40);
+    expect((await ana.send("GET", "/api/order?sort=mixed&count=24")).body.ids.toSorted()).toEqual(every); // signed in, too
+  });
+
+  test("a page names its picture by the address it was asked at, also once it is known, and a browser that has it is told so", async () => {
+    const at = [`${SITE}/`, `${OLD_SITE}/login?client_id=a`, `${SITE}/123456`]; // the old address keeps this one page: tests/moved.test.ts
+    for (const url of [...at, ...at]) {
+      const page = await fetch(url, { redirect: "manual" });
+      expect([url, page.status, /property="og:image" content="([^"]*)"/.exec(await page.text())?.[1]]).toEqual([url, 200, `${new URL(url).origin}/share.png`]);
+      const tag = page.headers.get("etag")!, again = await fetch(url, { headers: { "if-none-match": tag }, redirect: "manual" }), head = await fetch(url, { method: "HEAD", redirect: "manual" });
+      expect([again.status, await again.text(), head.status, head.headers.get("etag")]).toEqual([304, "", 200, tag]);
+    }
   });
 
   test("signing up makes nobody the site's owner, who alone fills the public list", async () => {

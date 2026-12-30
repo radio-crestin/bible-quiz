@@ -67,6 +67,30 @@ describe("the database", () => {
     expect(saves.filter(([, raised]) => raised!.meta.changes).length).toBe(1);
   });
 
+  test("those who wait to write keep no connection, so whoever reads still gets one; none of the writes is lost", async () => {
+    const { db: other, url } = await freshDatabase();
+    const db = new Database(url, { max: 3, connectionTimeoutMillis: 1000 });
+    await db.pool.query("CREATE TABLE t (id INT)");
+    let free = () => {};
+    const busy = other.transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(7015001)"); // another program writes
+      await new Promise<void>((ok) => (free = ok));
+    });
+    await until(() => other.pool.idleCount === 0 && other.pool.totalCount === 1);
+    await Bun.sleep(100);
+    const writes = Array.from({ length: 20 }, (_, i) => db.prepare("INSERT INTO t VALUES (?)").bind(i).run());
+    await Bun.sleep(100);
+    expect(await db.prepare("SELECT count(*) AS n FROM t").first<{ n: number }>()).toEqual({ n: 0 });
+    free();
+    await Promise.all([busy, ...writes]);
+    expect((await db.prepare("SELECT id FROM t ORDER BY ctid").all<{ id: number }>()).results.map((r) => r.id)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    // One that fails stops none of those behind it.
+    const [bad, good] = [db.prepare("INSERT INTO nowhere VALUES (1)").run(), db.prepare("INSERT INTO t VALUES (99)").run()];
+    await expect(bad).rejects.toThrow();
+    expect((await good).meta.changes).toBe(1);
+    await Promise.all([db.close(), other.close()]);
+  });
+
   test("a connection that the database ends is an error for its query, and the next one works", async () => {
     const { db } = await freshDatabase();
     const quiet = spyOn(console, "error").mockImplementation(() => {});

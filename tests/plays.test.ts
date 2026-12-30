@@ -178,6 +178,20 @@ describe("the list that a page gets", () => {
     expect(await row()).toEqual({ games: 2, ended: 0, score: 0 });
   });
 
+  test("many games that begin and end at the same moment are written together, and each one counts", async () => {
+    const { d1, db, ids } = await shelf();
+    const row = (title: string) => db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(ids[title]!);
+    const before = Object.fromEntries(await Promise.all(["A", "B"].map(async (title) => [title, { games: 0, ended: 0, score: 0, ...(await row(title)) }] as const)));
+    let writes = 0;
+    const batch = d1.batch.bind(d1);
+    d1.batch = ((statements) => (writes++, batch(statements))) as typeof d1.batch;
+    await Promise.all(Array.from({ length: 300 }, (_, i) => countPlay(d1, i % 3 ? ids.A! : i % 2 ? ids.B! : "gone", i % 2 ? { games: 1, score: null } : { games: 0, score: 500 })));
+    expect(writes).toBeLessThan(5);
+    d1.batch = batch;
+    expect(await row("A")).toEqual({ games: before.A!.games + 100, ended: before.A!.ended + 100, score: before.A!.score + 50_000 });
+    expect(await row("B")).toEqual({ games: before.B!.games + 50, ended: before.B!.ended, score: before.B!.score });
+  });
+
   test("a game of a quiz deleted meanwhile counts for nothing, and is no error", async () => {
     const { d1, db } = await shelf();
     await countPlay(d1, "gone", { games: 1, score: 3 });

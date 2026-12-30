@@ -5,12 +5,28 @@ import type { Order, Sort } from "../shared/protocol";
 /** What a game adds to its quiz: that it is played, and once its last question is over, its average in thousandths of right answers. */
 export interface Counted { games: 0 | 1; score: number | null }
 
-export async function countPlay(db: Database, quizId: string, { games, score }: Counted) {
-  await db.prepare(
-    `INSERT INTO play (quiz_id, games, ended, score) SELECT id, ?2::int, ?3::int, ?4::int FROM quiz WHERE id = ?1
-     ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
-  ).bind(quizId, games, score === null ? 0 : 1, score ?? 0).run();
+interface Waiting { quizzes: Map<string, { games: number; ended: number; score: number }>; done: Promise<void> }
+const waiting = new WeakMap<Database, Waiting>();
+let last: Promise<unknown> = Promise.resolve();
+
+/** Games that begin or end while others are being written go together, after them: when a thousand people start to play, that is some writes and not hundreds. */
+export function countPlay(db: Database, quizId: string, { games, score }: Counted): Promise<void> {
+  let next = waiting.get(db);
+  if (!next) {
+    const quizzes: Waiting["quizzes"] = new Map();
+    const done = last.then(() => (waiting.delete(db), write(db, quizzes)));
+    last = done.catch(() => {});
+    waiting.set(db, (next = { quizzes, done }));
+  }
+  const sum = next.quizzes.get(quizId) ?? { games: 0, ended: 0, score: 0 };
+  next.quizzes.set(quizId, { games: sum.games + games, ended: sum.ended + Number(score !== null), score: sum.score + (score ?? 0) });
+  return next.done;
 }
+
+const write = async (db: Database, quizzes: Waiting["quizzes"]) => void (await db.prepare(
+  `INSERT INTO play (quiz_id, games, ended, score) SELECT id, (n ->> 'games')::int, (n ->> 'ended')::int, (n ->> 'score')::int FROM json_each(?1::json) AS new (quiz_id, n) JOIN quiz ON quiz.id = new.quiz_id
+   ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
+).bind(JSON.stringify(Object.fromEntries(quizzes))).run());
 
 /** A public quiz as the lists are put in order by, with none of its questions. */
 export interface OnShelf { id: string; theme: string | null; about: string | null; games: number; ended: number; score: number }

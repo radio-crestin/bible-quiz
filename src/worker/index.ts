@@ -209,12 +209,31 @@ const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
   return shelf.read;
 };
 const readAgain = () => void (shelf = null);
-app.get("/api/subjects", async (c) => c.json(await new Quizzes(c.env.DB, null).subjects(await shelfOf(c)), 200, { "cache-control": "no-store" }));
+/** What so many visitors ask for in the same words, written once for each reading of the shelf. */
+const FRONTS = 40, FRONT = 24; // quizzes at first: src/client/find.tsx
+const saidOf = new WeakMap<OnShelf[], { subjects?: Promise<string>; fronts: Promise<string>[]; turn: number }>();
+const said = (shelf: OnShelf[]) => saidOf.get(shelf) ?? (saidOf.set(shelf, { fronts: [], turn: 0 }), saidOf.get(shelf)!);
+const ready = (c: Context<App>, json: string) => c.body(json, 200, { "content-type": "application/json", "cache-control": "no-store" });
+app.get("/api/subjects", async (c) => {
+  const shelf = await shelfOf(c);
+  return ready(c, await (said(shelf).subjects ??= new Quizzes(c.env.DB, null).subjects(shelf).then((all) => JSON.stringify(all))));
+});
+/** The list as the home page opens: each visitor has an order of their own, until in one minute there are more of them than FRONTS. From then on these orders go round. */
+function front(c: Context<App>, shelf: OnShelf[]): Promise<string> {
+  const all = said(shelf);
+  if (all.fronts.length >= FRONTS) return all.fronts[all.turn++ % FRONTS]!;
+  const next = new Quizzes(c.env.DB, null).order(shelf, { sort: "mixed", count: FRONT }).then((order) => JSON.stringify(order));
+  all.fronts.push(next);
+  next.catch(() => void (all.fronts = all.fronts.filter((one) => one !== next))); // the next one to ask tries again
+  return next;
+}
 app.get("/api/order", async (c) => {
   const { sort, search, theme, about, count } = ASKS.ORDER.parse(c.req.query());
   if (search !== undefined) await mayLook(c);
-  const [quizzes, shelf] = await Promise.all([quizzesFor(c), shelfOf(c)]);
-  return c.json(await quizzes.order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
+  const [viewer, shelf] = await Promise.all([meOf(c), shelfOf(c)]);
+  // Not for whoever is signed in: the list says which quizzes are theirs.
+  if (!viewer && sort === "mixed" && count === FRONT && search === undefined && !theme && !about) return ready(c, await front(c, shelf));
+  return c.json(await new Quizzes(c.env.DB, viewer).order(shelf, { sort, search, theme, about, count }), 200, { "cache-control": "no-store" });
 });
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
 // Before a file is imported: the same check as saving it, with nothing saved.
@@ -226,7 +245,9 @@ app.post("/api/quizzes/check", async (c) => {
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = ASKS.CHANGE.parse(await body(c));
-  return c.json(await (await quizzesFor(c)).update(c.req.param("id"), version, quiz));
+  const saved = await (await quizzesFor(c)).update(c.req.param("id"), version, quiz);
+  if (saved.public) readAgain();
+  return c.json(saved);
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
@@ -406,6 +427,7 @@ async function body(c: Context<App>): Promise<unknown> {
 }
 
 app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+const drawnOnce = new Map<string, { tag: string; html: string }>();
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
@@ -422,9 +444,20 @@ app.get("*", async (c) => {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
+  // The page that the script draws is the same for all who come by one address, so it is written once for each version of it.
+  const tag = c.req.method === "GET" && page.status === 200 && !isPaper(c.req.path) ? page.headers.get("etag") : null;
+  const known = tag && drawnOnce.get(originOf(c));
+  if (known && known.tag === tag) return new Response(known.html, page);
   // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
   const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
-  if (!isPaper(c.req.path)) return drawn.transform(page);
+  if (!isPaper(c.req.path)) {
+    const whole = drawn.transform(page);
+    if (!tag) return whole;
+    const html = await whole.text();
+    if (drawnOnce.size >= 10) drawnOnce.clear(); // a site has a few addresses
+    drawnOnce.set(originOf(c), { tag, html });
+    return new Response(html, whole);
+  }
   // A page that is only text can be read without running the script: see shared/papers.ts.
   const paper = PAPERS[c.req.path];
   const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
