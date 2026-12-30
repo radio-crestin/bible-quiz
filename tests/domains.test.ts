@@ -3,6 +3,7 @@ import { mailbox } from "../scripts/mailbox";
 import { Database } from "../src/host/db";
 import { migrate } from "../src/host/migrate";
 import { freshDatabase } from "../src/host/testing";
+import { INVITED } from "../src/shared/protocol";
 import { makeRoomFor, secretOf, sitesIn } from "../src/sites";
 import { tellOwner } from "../src/worker/waiting";
 import { table } from "./database";
@@ -227,6 +228,7 @@ describe("who looks after a domain", () => {
     // Nothing is made before it is used, and nobody finds the key in the database.
     expect(await sql(`SELECT 1 FROM "${EBIBLIA}"."user" WHERE email = '${email}'`)).toEqual([]);
     const key = keyIn(first!);
+    expect(key).toStartWith(INVITED); // by this the page says, once it is over, whom to ask for another
     expect(JSON.stringify(await sql(`SELECT * FROM "${EBIBLIA}".verification WHERE value = '${email}'`))).not.toContain(key);
     expect([await works(EB, key), await works(SITE, key), await works(RC, key)]).toEqual([true, false, false]);
     for (const site of [SITE, RC]) expect(await choose(site, key)).toBe(400);

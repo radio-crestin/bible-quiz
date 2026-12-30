@@ -628,3 +628,12 @@ describe("the admin area, with more than one domain", () => {
     }
   }));
 });
+
+test("the link of somebody named to look after a domain says, once it is over, to ask whoever named them", () => visit(async (page) => {
+  await page.goto(`${SITE}/en/new-password#o-nothingofthekind`);
+  await page.getByText("ask whoever added you").waitFor();
+  expect(await page.locator('main a[href="/en/forgot"]').count()).toBe(0); // no email would come from there
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/en/new-password#nothingofthekind`);
+  await page.locator('main a[href="/en/forgot"]').waitFor();
+}));

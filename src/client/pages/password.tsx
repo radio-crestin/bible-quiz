@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Failed, call, loadMe, wordsOf } from "../api";
+import { INVITED } from "../../shared/protocol";
 import { store } from "../store";
 import { Centre, Loading, Sheet } from "../ui";
 import { lang, t } from "../words";
@@ -76,6 +77,7 @@ function Choose({ token }: { token: string }) {
     await loadMe(); // this browser is signed out as well
   });
   if (state === "opens") return <Centre><Loading /></Centre>;
+  if (state === "over" && token.startsWith(INVITED)) return <Sheet key="over" title={t.linkOver}><p>{t.inviteOverWhy}</p><a class="btn big" href="/login">{t.signIn}</a></Sheet>;
   if (state === "over") return <Sheet key="over" title={t.linkOver}><p>{t.linkOverWhy}</p><a class="btn big" href="/forgot">{t.linkAgain}</a></Sheet>;
   if (state === "done") return <Sheet key="done" title={t.newPasswordDone}><p role="status">{t.newPasswordNow}</p><a class="btn big" href="/login">{t.signIn}</a></Sheet>;
   return (

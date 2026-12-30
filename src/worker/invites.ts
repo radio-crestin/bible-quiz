@@ -5,6 +5,7 @@
 import { PROVEN, type authFor } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, inviteMail, send, takeFor } from "./mail";
+import { INVITED } from "../shared/protocol";
 import type { Lang } from "../shared/text";
 
 const DAYS = 7;
@@ -14,7 +15,7 @@ type Context = Awaited<ReturnType<typeof authFor>["$context"]>;
 /** False when no email could go out: there is no sender, the day's are used up, or it was not taken. */
 export async function invite(env: Env, email: string, lang: Lang, google: boolean, now = Date.now()): Promise<boolean> {
   if (!hasMail(env) || !(await takeFor(env, email, now))) return false;
-  const token = newSecret();
+  const token = `${INVITED}${newSecret()}`;
   await env.DB.prepare(`INSERT INTO verification (id, identifier, value, "expiresAt") VALUES (?, ?, ?, ?::timestamptz)`).bind(crypto.randomUUID(), keyOf(token), email, new Date(now + DAYS * 86_400_000).toISOString()).run();
   return send(env, inviteMail(email, lang, env.MOVED_TO, token, google));
 }
