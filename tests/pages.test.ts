@@ -118,3 +118,40 @@ describe("before a game", () => {
     }
   }));
 });
+
+describe("in a game", () => {
+  test("a question is reported from an icon at the top, and a report begun before waits there", () => visit(async (page) => {
+    const quizId = "easy-start"; // one right answer to each question
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const bug = page.locator("header .report-open"), box = page.locator("#report-answer"), dialog = page.locator("dialog");
+    const close = async () => (await dialog.getByRole("button", { name: "Close", exact: true }).click(), await dialog.waitFor({ state: "detached" }));
+    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+    const answered = async () => {
+      await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
+      await page.locator(".go").waitFor({ timeout: 10_000 });
+    };
+    await number(1);
+    await answered();
+    expect([await bug.getAttribute("aria-label"), (await bug.innerText()).trim()]).toEqual(["Report a mistake", ""]);
+    await bug.click();
+    await box.fill("Noah");
+    await close();
+    await number(2); // the game waited for the window, and goes on once it is closed
+    await answered();
+    expect(await bug.getAttribute("aria-label")).toBe("Finish your report");
+    await bug.click();
+    const choices = dialog.locator(".report-list button");
+    expect(await choices.count()).toBe(2);
+    await choices.filter({ hasText: "You started writing" }).click();
+    expect(await box.inputValue()).toBe("Noah");
+    await dialog.getByRole("button", { name: "Send", exact: true }).click();
+    await dialog.getByText("Thank you, it's sent!").waitFor();
+    await close();
+    await number(3);
+    await answered();
+    expect(await bug.getAttribute("aria-label")).toBe("Report a mistake");
+  }));
+});
