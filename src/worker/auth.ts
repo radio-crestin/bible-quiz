@@ -42,8 +42,8 @@ function create(env: Env, origin: string) {
       minPasswordLength: 8,
       // Asked for at /api/forgot (index.ts), which counts the day's emails and says the page's language. The link holds its key
       // after a #, which a browser sends to nobody. An address the site had before leads to the new one, so the link does too.
-      sendResetPassword: ({ user, token }, request) =>
-        send(env, resetMail(user.email, request?.headers.get("accept-language") === "en" ? "en" : "ro", `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}/new-password#${token}`)),
+      sendResetPassword: async ({ user, token }, request) =>
+        void (await send(env, resetMail(user.email, request?.headers.get("accept-language") === "en" ? "en" : "ro", `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}/new-password#${token}`))),
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: ({ user }) => lockOut(env.DB, user.id),
@@ -116,15 +116,23 @@ export interface Viewer {
   email: string;
   /** Signs in with a password, and not only with Google. */
   password: boolean;
-  /** The site's owner alone fills the public list. No account becomes it by itself: `bun run owner`. */
+  /** The site's owner alone fills the public list and sees /admin. No account becomes it by signing up: see OWNER. */
   owner: boolean;
 }
 
+/**
+ * Whether the account `u` is the site's owner. ?1 is OWNER_EMAIL: once it is set it alone decides, and only for an account whose email is proven.
+ * Anybody can sign up with an address that is not theirs. What proves it is Google, or a new password through a link sent there: that also closes
+ * whatever was opened before (lockOut in people.ts), so whoever made the account first is out by then.
+ */
+export const OWNER = `CASE WHEN ?1::text <> '' THEN lower(u.email) = lower(?1::text) AND (u."emailVerified" OR EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND "providerId" = 'google'))
+  ELSE EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) END`;
+
 export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
   const row = await env.DB.prepare(
-    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) AS owner FROM "user" u WHERE u.id = ?`,
+    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, ${OWNER} AS owner FROM "user" u WHERE u.id = ?2`,
   )
-    .bind(id)
+    .bind(env.OWNER_EMAIL.trim(), id)
     .first<Viewer>();
   return row;
 }

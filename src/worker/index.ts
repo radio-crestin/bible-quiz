@@ -17,6 +17,9 @@ import { newRoom } from "./online";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
+import { Admin, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
+import { playingNow } from "./playing";
+import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
@@ -97,7 +100,7 @@ app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, s
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
-  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB).waiting() }) });
 });
 /** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
 app.post("/api/forgot", async (c) => {
@@ -194,6 +197,17 @@ app.put("/api/quizzes/:id", async (c) => {
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
   readAgain();
+  return c.json(quiz);
+});
+/** Their yes or no to sharing it with everyone. A yes waits for the site's owner. */
+app.put("/api/quizzes/:id/share", async (c) => {
+  const quizzes = await quizzesFor(c), on = z.boolean().parse(await body(c));
+  const quiz = await quizzes.share(c.req.param("id"), on);
+  if (on) {
+    clock(c);
+    await keepHome(c.env, homeOf(c));
+  }
+  if (quiz.public) readAgain(); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
@@ -364,7 +378,38 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+// The site's owner alone. To everyone else these addresses answer as any other that is not there.
+const missing = (c: Context<App>) => c.json({ error: "missing" }, 404);
+app.use("/api/admin/*", async (c, next) => {
+  if (!(await meOf(c))?.owner) return missing(c);
+  await next();
+  c.header("cache-control", "no-store");
+});
+const admin = (c: Context<App>) => new Admin(c.env.DB);
+const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
+app.get("/api/admin/now", async (c) => c.json({ ...playingNow(), totals: await admin(c).totals() }));
+app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
+app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ from }).parse(c.req.query()))));
+app.get("/api/admin/people", async (c) => {
+  const { now, ...asked } = z.object({ from, search, sort: z.enum(PEOPLE_SORTS).optional(), now: z.string().optional() }).parse(c.req.query());
+  return c.json(await admin(c).people({ ...asked, signedIn: now !== undefined }));
+});
+app.get("/api/admin/quizzes", async (c) => c.json(await admin(c).quizzes(z.object({ from, search, show: z.enum(SHOW).optional(), sort: z.enum(QUIZ_SORTS).optional(), lang: z.enum(["ro", "en"]).optional() }).parse(c.req.query()))));
+app.get("/api/admin/quizzes/:id", async (c) => c.json(await admin(c).quiz(c.req.param("id"))));
+app.post("/api/admin/quizzes/:id/approve", async (c) => {
+  const { version } = z.object({ version: z.number().int() }).parse(await body(c));
+  const quiz = await admin(c).approve(c.req.param("id"), version);
+  readAgain();
+  return c.json(quiz);
+});
+app.post("/api/admin/quizzes/:id/refuse", async (c) => {
+  const { version, why } = z.object({ version: z.number().int(), why: z.string().max(LIMITS.why).trim().default("") }).parse(await body(c));
+  const quiz = await admin(c).refuse(c.req.param("id"), version, why);
+  readAgain();
+  return c.json(quiz);
+});
+
+app.all("/api/*", missing);
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
   const file = await c.env.ASSETS.fetch(c.req.raw);
