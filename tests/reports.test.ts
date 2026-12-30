@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Report, Reportable } from "../src/shared/protocol";
 import type { Question, Quiz } from "../src/shared/quiz";
-import { first as ready } from "../scripts/quizzes/load";
+import { everyReady } from "../scripts/quizzes/load";
 import { Quizzes } from "../src/worker/quizzes";
 import { Reports, keepReport } from "../src/worker/reports";
 import { putReady } from "../src/worker/shelf";
@@ -14,10 +14,10 @@ const t = (ro: string, en = ro) => ({ ro, en });
 const ask = (text: string, more: object = {}) => ({ type: "question", text: t(text), options: [{ text: t("da"), correct: true }, { text: t("nu") }], seconds: 5, ...more });
 const quiz = (...slides: object[]) => ({ format: "bible-quiz/1", title: t("Probă", "Trial"), autoAdvance: false, leaderboardEvery: 1, slides });
 
-/** The site's database with the first ready quizzes. */
+/** The site's database with some of the ready quizzes. */
 async function database() {
   const { db, d1 } = await table();
-  await putReady(d1, await ready());
+  await putReady(d1, (await everyReady()).filter((r) => /^rc-people-(moses|joseph)-/.test(r.id)));
   const as = (id: string, owner = false) => {
     const who = { id, name: id, owner, email: "", onTop: null, password: true };
     return { quizzes: new Quizzes(d1, who), reports: new Reports(d1, who) };
@@ -38,7 +38,7 @@ describe("the reports of a quiz", () => {
     for (const own of quizzes) expect(new Set(own.map((q) => q.id)).size).toBe(own.length);
     const asked = new Map(all.map((q) => [q.id, JSON.stringify([q.text, q.options])]));
     for (const q of all) expect(asked.get(q.id)).toBe(JSON.stringify([q.text, q.options])); // the same id in two quizzes is the same question
-    const ready = (await ana.quizzes.get("exodus")).quiz;
+    const ready = (await ana.quizzes.get("rc-people-moses-1")).quiz;
     expect(first((await ana.quizzes.create(ready)).quiz).id).toBe(first(ready).id!);
   });
 
@@ -75,9 +75,9 @@ describe("the reports of a quiz", () => {
     const { d1, ana, dan, olga } = await database();
     const { id, quiz: made } = await ana.quizzes.create(quiz(ask("A")));
     await keepReport(d1, id, first(made), "Noe");
-    await keepReport(d1, "exodus", first((await ana.quizzes.get("exodus")).quiz), "Moise");
+    await keepReport(d1, "rc-people-moses-1", first((await ana.quizzes.get("rc-people-moses-1")).quiz), "Moise");
     expect(await dan.reports.list()).toEqual([]);
-    expect((await olga.reports.list()).map((r) => r.quizzes[0]!.id)).toEqual(["exodus"]);
+    expect((await olga.reports.list()).map((r) => r.quizzes[0]!.id)).toEqual(["rc-people-moses-1"]);
     const [report] = await ana.reports.list();
     expect(report!.quizzes.map((q) => q.id)).toEqual([id]);
     await dan.reports.dismiss(report!.ids);
@@ -116,16 +116,16 @@ describe("the reports of a quiz", () => {
 
   test("the site's owner corrects a ready question also in people's copies, but not where they changed it", async () => {
     const { d1, ana, dan, olga } = await database();
-    const ready = (await ana.quizzes.get("exodus")).quiz;
+    const ready = (await ana.quizzes.get("rc-people-moses-1")).quiz;
     const was = first(ready);
     const copy = await ana.quizzes.create(ready);
     const own = await dan.quizzes.create(quiz({ ...was, options: [...was.options.slice(0, -1), { text: t("al meu"), correct: false }] }));
     const others = [{ reference: t("Versetul meu") }, { explanation: t("Pe scurt") }, { options: was.options.toReversed() }, { text: t("Altfel") }];
     const changed = await Promise.all(others.map((part) => dan.quizzes.create(quiz({ ...was, ...part }))));
-    await keepReport(d1, "exodus", was, "x");
+    await keepReport(d1, "rc-people-moses-1", was, "x");
     await keepReport(d1, copy.id, was, "y");
     for (const q of changed) await keepReport(d1, q.id, first(q.quiz), "z");
-    expect(await olga.reports.correct("exodus", was, fixed(was, "Noe"))).toEqual({ quizzes: 2 });
+    expect(await olga.reports.correct("rc-people-moses-1", was, fixed(was, "Noe"))).toEqual({ quizzes: 2 });
     expect(first((await ana.quizzes.get(copy.id)).quiz).options).toEqual(fixed(was, "Noe").options);
     for (const q of [own, ...changed]) expect((await dan.quizzes.get(q.id)).quiz).toEqual(q.quiz);
     expect(await ana.reports.count()).toBe(0);

@@ -6,7 +6,7 @@ export const inApp = matchMedia("(display-mode: standalone)").matches || (naviga
 
 const here = () => location.pathname.replace(/\/+$/, "") || "/";
 /** The page over this one: where Back goes for who came straight here. */
-const above = (page: string) => (/^\/panel\/./.test(page) ? "/panel" : "/");
+const above = (page: string) => (/^\/(panel|admin\/quizzes)\/./.test(page) ? page.slice(0, page.lastIndexOf("/")) : /^\/admin\/./.test(page) ? "/admin" : "/");
 export const path = store(here());
 
 /**

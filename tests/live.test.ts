@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, ownWay } from "../src/shared/protocol";
+import { everyReady } from "../scripts/quizzes/load";
+import { GONE } from "../src/worker/shelf";
 import { Person, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
@@ -514,6 +516,28 @@ describe.concurrent("a live game", () => {
 });
 
 describe.concurrent("quizzes", () => {
+  test("a site that has just started offers the ready ones from both sources, Resurse Creștine and ebiblia.pro", async () => {
+    const ready = await everyReady();
+    for (const [from, name] of [["rc-", "Resurse Creștine"], ["eb-", "ebiblia.pro"]] as const) {
+      const theirs = ready.filter((r) => r.id.startsWith(from)).slice(0, 5);
+      expect([name, theirs.length]).toEqual([name, 5]);
+      for (const { id } of theirs) expect([id, (await (await fetch(`${SITE}/api/quizzes/${id}`)).json()).quiz?.source?.name]).toEqual([id, name]);
+      expect([name, theirs.every((r) => r.quiz.source?.name === name)]).toEqual([name, true]);
+    }
+  });
+
+  test("a link to a quiz that is gone, such as one of the first twelve, leads to a ready quiz that is there", async () => {
+    const names = ["easy-start", "beginnings", "patriarchs", "exodus", "judges-ruth", "david-solomon", "prophets", "christmas", "miracles-parables", "easter", "acts-paul", "books"];
+    expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
+    for (const [was, now] of Object.entries(GONE)) {
+      const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
+      expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
+      expect([now, (await fetch(`${SITE}/api/quizzes/${now}/top`)).status]).toEqual([now, 200]);
+      expect([was, (await fetch(`${SITE}/api/quizzes/${was}/top`)).status]).toEqual([was, 404]);
+    }
+    expect((await fetch(`${SITE}/top/toString`, { redirect: "manual" })).status).toBe(200);
+  });
+
   test("anyone sees and starts the public ones; only their owner sees or changes a private one", async () => {
     const guest = new Person();
     const list = (await guest.send("GET", "/api/quizzes")).body;
@@ -521,7 +545,7 @@ describe.concurrent("quizzes", () => {
     expect(list.every((q: any) => q.public && q.title.ro && q.title.en)).toBe(true);
     expect((await guest.send("POST", "/api/games", { quizId: list[0].id })).status).toBe(201);
     // Its right answers are for those who sign in to copy it, not for whoever plays it.
-    expect(list.find((q: any) => q.id === "easy-start").sources[0].name).toBeTruthy();
+    expect(list[0].sources[0].name).toBe("Resurse Creștine");
     expect(JSON.stringify([list, await guest.send("GET", `/api/quizzes/${list[0].id}`)])).not.toMatch(/correct|options/);
     expect((await dan.send("GET", `/api/quizzes/${list[0].id}`)).body.quiz.slides.length).toBeGreaterThan(0);
 

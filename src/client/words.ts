@@ -2,6 +2,7 @@ import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
 import { ONLINE } from "./words-online";
+import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
 /** Every word on the site: [Romanian, English]. */
@@ -10,6 +11,7 @@ const WORDS = {
   ...LOOK,
   ...ONLINE,
   ...TEAMS,
+  ...SHARE,
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
@@ -77,7 +79,8 @@ const WORDS = {
   searchAll: ["Caută în toate temele", "Search all the themes"],
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Încarcă mai multe concursuri", "Load more quizzes"],
-  credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],
+  credit: ["Întrebările concursurilor noastre sunt de la", "The questions of our own quizzes are from"],
+  and: ["și", "and"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   source: ["Sursa întrebărilor:", "Questions from:"],
@@ -443,6 +446,8 @@ dress();
 const COUNTED = {
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
+  person: [["persoană", "persoane"], ["person", "people"]],
+  device: [["dispozitiv", "dispozitive"], ["device", "devices"]],
   answer: [["răspuns", "răspunsuri"], ["answer", "answers"]],
   question: [["întrebare", "întrebări"], ["question", "questions"]],
   second: [["secundă", "secunde"], ["second", "seconds"]],

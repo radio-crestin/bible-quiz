@@ -1,10 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Failed, call, loadMe, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
+import { Failed, call, loadMe, me, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { go } from "../route";
 import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
+import { useStore } from "../store";
 import { t } from "../words";
 import { useOnTop } from "../mine";
 import { MyAccount, OnTop } from "./me";
@@ -18,6 +19,10 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
     for (const name of ["error", "error_description"]) query.delete(name);
     return { asked: query.has("sig") ? query.toString() : undefined, error };
   });
+  // From the email about quizzes that wait: whoever is the site's owner goes on to them, and nobody else learns what the link was for.
+  const [toWaiting] = useState(() => !stay && new URLSearchParams(location.search).has("waiting"));
+  const owns = useStore(me)?.owner;
+  useEffect(() => void (toWaiting && owns && go("/admin/quizzes?show=waiting", { replace: true })), [owns]);
   const joins = error === "account_not_linked";
   const [site, setSite] = useState<Partial<Site> | null>(null);
   const google = site?.google;
@@ -28,7 +33,7 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
-    const back = stay ? location.pathname : "/panel";
+    const back = stay ? location.pathname : toWaiting ? "/login?waiting" : "/panel";
     const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
       provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `/login${asked ? `?${asked}` : ""}`, ...(asked && { oauth_query: asked }),
     });
@@ -46,7 +51,7 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
       if (joins && google && !isNew) return await toGoogle("link-social");
       await loadMe();
       setBusy(false);
-      if (!stay) go("/panel", { replace: true });
+      if (!stay && !(toWaiting && me.value?.owner)) go("/panel", { replace: true });
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";
       setFailed(fault === "INVALID_EMAIL_OR_PASSWORD" ? t.badSignIn : fault.startsWith("USER_ALREADY_EXISTS") ? t.emailTaken : wordsOf(e));

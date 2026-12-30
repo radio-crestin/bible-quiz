@@ -7,6 +7,7 @@ docker run --env-file settings -p 8080:8080 quiz
 ```
 It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
 - `DATABASE_URL`, and `BETTER_AUTH_SECRET`: a long random text that signs the sign-in cookies. Another one signs everyone out.
+- `OWNER_EMAIL`: whose the site is, see below.
 - `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
 - `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
@@ -22,4 +23,8 @@ To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_
 
 **Forgotten passwords:** `TELNYX_API_KEY` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart), or through what `TELNYX_URL` names and takes the same requests. The key is the one for that address. They come from `MAIL_FROM`, on a domain that Telnyx has checked. Without the key `src/prepare.ts` stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.local/secrets` it sends them.
 
-Then make your account on the site, and make it the owner's: `bun src/owner.ts you@example.com`, where the site runs. **The owner is the only one who can put quizzes in the public list.**
+**Whose the site is:** set `OWNER_EMAIL` to your address where the site runs (never in this repository, which is public), and sign in with it. The account counts as the owner's only once the mailbox is proven to be yours: sign in with Google, or choose a new password once through **Forgot your password?** and the link in the email; that also signs out whoever may have made an account with your address before. Without `OWNER_EMAIL`, `bun src/owner.ts you@example.com` names the owner, where the site runs.
+
+The owner has **Admin** beside the other pages, at `/admin`: who plays right now and how that went by day and by week, every quiz, the accounts, and the history of games for a year. To everyone else there is nothing at that address, nor at `/api/admin/`. It never has passwords, sign-in codes, codes of games or players' names.
+
+**The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, the owner gets one email a day at most, after 8 in the morning in Romania, among the site's 100.

@@ -81,4 +81,6 @@ docs/          everything below
 
 ## Where the questions come from
 
-The questions of the ready quizzes are from [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them, sell nothing made from them, and share it under the same licence. The English Bible text is the [Berean Standard Bible](https://berean.bible), in the public domain.
+- [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic): most of the ready quizzes. Their questions are under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them, sell nothing made from them, and share it under the same licence.
+- [ebiblia.pro](https://ebiblia.pro/#quiz): used on this site with the approval of its makers. For anything else, ask them.
+- The English Bible text is the [Berean Standard Bible](https://berean.bible), in the public domain.
