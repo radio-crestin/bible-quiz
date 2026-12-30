@@ -14,7 +14,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
-import { fileAbout, rename, stillAllowed } from "./people";
+import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
 import type { OnShelf } from "./plays";

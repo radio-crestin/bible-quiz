@@ -3,6 +3,7 @@ import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../share
 import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
+import { likeRobot, sameName } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
