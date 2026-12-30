@@ -241,7 +241,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 .contents > b { color: var(--soft); } .contents ul { display: grid; } .contents a { display: block; padding: 8px 0; color: var(--blue6); font-weight: 700; text-decoration: none; } .contents a:hover { text-decoration: underline; } .contents ul ul { display: none; }
 @media (min-width: 1000px) {
   .leaflet:has(.parts) { width: 100%; padding-inline: var(--side); } .parts { grid-template-columns: 290px minmax(0, 740px); gap: 44px 40px; } .part { grid-column: 2; }
-  .contents { grid-row: 1 / span 4 /* its four parts */; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; } .contents a { padding: 4px 0; } .contents > ul { gap: 10px; } .contents ul ul { display: grid; font-size: .92rem; } .contents ul ul a { color: var(--ink); font-weight: 500; }
+  .contents { grid-row: 1 / span 4 /* its four parts */; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-gutter: stable; } .contents a { padding: 4px 0; } .contents > ul { gap: 10px; } .contents ul ul { display: grid; font-size: .92rem; } .contents ul ul a { color: var(--ink); font-weight: 500; }
 }
 @media (max-width: 620px) { .part .card { padding: 20px; } }
 .command { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .command code { flex: 1 1 260px; } :is(.command, .leaflet) code { min-width: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 14px; font: 500 .85rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; } .leaflet p > code { display: block; }
