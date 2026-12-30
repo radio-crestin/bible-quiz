@@ -186,6 +186,37 @@ describe("in a game", () => {
     await page.locator("main.notice").waitFor();
     expect(await language.count()).toBe(1);
   }));
+
+  test("the leaderboard opened while the big screen holds its breath waits for the answer as the screen does, and then has the new points", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana"), text = (en: string) => ({ ro: en, en });
+    const slides = [{ type: "question", text: text("Who built the ark?"), options: [{ text: text("Lot") }, { text: text("Noah"), correct: true }], seconds: 60 }];
+    const { id } = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: text("Trial"), slides })).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
+    await Seat.open(code, { role: "screen" });
+    const starter = await Seat.player(code, { host: token });
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Dan");
+    await goIn(page);
+    await starter.until((s) => s.view!.players === 2 && s.view!.screens! > 0);
+    starter.next();
+    await page.locator(".tiles button").first().click(); // the page has the question
+    // What stands there each time it changes: the leaderboard, and whether the answer was told by then.
+    await page.evaluate(() => {
+      const seen: [boolean, string][] = ((globalThis as any).seen = []);
+      setInterval(() => {
+        const board = document.querySelector(".live-board .rows"), now: [boolean, string] = [Boolean(document.querySelector(".turn.told")), board?.textContent ?? ""];
+        if (String(seen.at(-1)) !== String(now)) seen.push(now);
+      }, 10);
+    });
+    starter.answer(1);
+    await starter.phase("reveal");
+    await page.locator(".my-place").click();
+    const read = () => page.evaluate(() => (globalThis as any).seen as [boolean, string][]), points = /[1-9]\d\d/;
+    let seen = await read();
+    for (const end = Date.now() + 6000; !points.test(seen.at(-1)?.[1] ?? "") && Date.now() < end; seen = await read()) await Bun.sleep(50); // Playwright's own wait sleeps through it here
+    expect(points.test(seen.at(-1)![1])).toBe(true);
+    expect(seen.filter(([told, board]) => !told && points.test(board))).toEqual([]);
+  }));
 });
 
 describe("what a quiz is about", () => {
