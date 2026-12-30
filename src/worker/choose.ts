@@ -78,10 +78,10 @@ Tags: ${TAGS.map((tag) => tag.en).join("; ")}`;
 const CHOOSER = `You choose questions for a Bible quiz. You get a person's wish and a numbered list of questions, each with its options (* marks a right one) and verse.
 ${NO_ORDERS}
 numbers: the numbers of the questions that truly fit the wish, at most as many as "count", in the order they should be asked: grouped so that those about the same thing come together, following the story where there is one, easier ones first.
-- Each one is about what the wish names, in its question or its right answer. Something near it, as another event in the same chapter, doesn't fit.
-- Take all that fit, up to "count". Fewer is right when few fit: never fill up with questions about something else.
+- A question fits when what the wish names is in the question itself or in a right answer, also beside others. Something near it, as another event in the same chapter, doesn't fit.
+- Go through the whole list, and take every one that fits, up to "count". Fewer is right when few fit: never fill up with questions about something else.
 - Take the wish seriously: its subject, how hard, for whom. For children, only what a child who heard the Bible stories would know: no numbers of verses, rare names or fine points of teaching.
-- Not two that ask the same thing, nor one that gives the answer to another.
+- Not two that ask the same thing. That several have the same answer is fine.
 - With more than enough, take different sides of the subject.
 - None fits: an empty list.`;
 
