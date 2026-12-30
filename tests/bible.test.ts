@@ -79,6 +79,20 @@ describe("a chapter to read", () => {
     }
   });
 
+  test("one visitor can't have the whole Bible brought at once: only new chapters count, and only so many are on their way", async () => {
+    let now = 0, most = 0, brought = 0, left = 40;
+    const read = chapters(async () => { most = Math.max(most, ++now); brought++; await Bun.sleep(1); now--; return text([1, "da"]); });
+    const may = async () => left-- > 0;
+    const flood = async () => (await Promise.allSettled(Array.from({ length: 150 }, (_, n) => read("ro", 18, n + 1, FROM, may)))).flatMap((r) => (r.status === "rejected" ? [r.reason.fault] : []));
+    expect(new Set(await flood())).toEqual(new Set(["slow"]));
+    expect(most).toBeLessThanOrEqual(12);
+    for (let i = 0; i < 5; i++) await flood();
+    expect(brought).toBeLessThanOrEqual(40);
+    left = 1;
+    expect(await Promise.all(Array.from({ length: 500 }, () => read("ro", 42, 3, FROM, may)))).toHaveLength(500); // a hall, on one address
+    expect((await read("ro", 42, 3, FROM, may)).verses).toEqual([[1, "da"]]);
+  });
+
   test("English is here: every chapter of every book, and every verse of the ready questions, also one that the translation leaves out", async () => {
     const read = chapters(() => { throw new Error("English asks nobody"); });
     const verses = new Map<string, Set<number>>();
