@@ -1,4 +1,4 @@
-/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of a player who is not in one room with the others (alone.ts) make one: what they play is in cues.ts and music.ts. */
+/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of a player, or of a host, who is not in one room with the others (alone.ts) make one: what they play is in cues.ts and music.ts. */
 
 let audio: AudioContext | null = null;
 let out: GainNode;
@@ -15,9 +15,29 @@ const watchers = new Set<() => void>();
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
 /** A video is on, with a sound of its own: the music and the tension under a question are silent meanwhile. */
 let film = false;
+/** A phone cuts a page's sound off when another app comes in front, or it is locked. Back again it may say that it runs, with a clock that stands still, or refuse to go on: only a new one, made in a touch, is heard then for certain. */
+let stuck = false, ran = false;
+let vain = 0; // touches that started nothing: here no touch helps
+const renewed = new Set<() => void>();
+const runs = () => audio?.state === "running" && !stuck;
+const LIVES_MS = 350; // until then its clock must have moved
+/** Whether it is really heard, a moment from now. */
+let looks = 0;
+function look(then?: (lives: boolean) => void, again = 9) {
+  const mine = audio!, from = mine.currentTime, turn = ++looks;
+  setTimeout(() => {
+    if (turn !== looks || mine !== audio) return;
+    const lives = mine.state === "running" && mine.currentTime > from, before = runs();
+    stuck = mine.state === "running" && !lives;
+    then?.(lives);
+    if (before !== runs()) tell();
+    if (stuck && again > 0) look(undefined, again - 1); // a slow one may only need longer
+  }, LIVES_MS);
+}
 /** Browsers allow sound only after a touch or a key in the same window. */
 function wake(): Promise<void> {
   if (!audio) {
+    [stuck, ran] = [false, false];
     audio = new AudioContext();
     out = audio.createGain();
     out.gain.value = silent() ? 0 : LOUD;
@@ -31,9 +51,17 @@ function wake(): Promise<void> {
     tension = audio.createGain();
     tension.gain.value = film ? 0 : level * TENSE;
     tension.connect(out);
-    audio.onstatechange = tell;
+    audio.onstatechange = () => ((ran ||= audio?.state === "running"), tell());
   }
-  return audio.state === "running" ? Promise.resolve() : audio.resume().catch(() => {}); // an iPhone also calls it "interrupted", after a call or a lock: the next touch tries again
+  return audio.state === "running" ? Promise.resolve() : audio.resume().catch(() => {}); // an iPhone also calls it "interrupted", after a call or a lock
+}
+function renew() {
+  if (!audio) return;
+  const old = audio;
+  old.onstatechange = null;
+  void old.close?.().catch(() => {});
+  audio = null;
+  for (const forget of renewed) forget();
 }
 const tell = () => watchers.forEach((w) => w());
 /** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
@@ -60,7 +88,11 @@ export const sound = {
     return muted;
   },
   get awake() {
-    return audio?.state === "running";
+    return runs();
+  },
+  /** The browser holds it back until a touch. */
+  get waits() {
+    return !runs() && vain < 2;
   },
   /** Nothing is to be heard in this window. */
   get silent() {
@@ -72,13 +104,31 @@ export const sound = {
     setBand();
   },
   wake,
+  /** Nobody looks at the page any more. It lets go of the sound by itself, before the phone cuts it off. */
+  rest: () => void (audio?.state === "running" && audio.suspend().catch(() => {})),
+  /** They look at it again: by itself where the browser lets it, or else at the first touch. */
+  back() {
+    if (!audio) return;
+    void wake();
+    look();
+  },
+  renew,
+  /** What was going on in the old one is gone with it, when a new one takes its place. */
+  onNew: (forget: () => void) => void renewed.add(forget),
   /**
    * The first touch or key anywhere in this window wakes the sound, for as long as the page that makes it is open. `then` runs in each, while it still counts as one.
    * Nobody is told of a touch that changes nothing: the page would be drawn again in the middle of a click, and undo it.
    */
   wakeOnTouch(then: () => void) {
-    const events = ["pointerdown", "click", "keydown"]; // Safari counts the click
-    const touched = () => (void wake(), then());
+    const events = ["pointerdown", "touchend", "click", "keydown"]; // a press of the finger counts only as it ends, and Safari has no click where nothing can be pressed
+    const touched = () => {
+      if (!runs()) {
+        if (audio && (stuck || (ran && audio.state !== "running"))) renew();
+        void wake();
+        look((lives) => (vain = lives ? 0 : vain + 1));
+      }
+      then();
+    };
     for (const event of events) addEventListener(event, touched, { capture: true });
     return () => events.forEach((event) => removeEventListener(event, touched, { capture: true }));
   },

@@ -141,4 +141,7 @@ export class Seat {
   }
 }
 
+/** A ready quiz whose questions have one right answer each. */
+export const READY = "rc-people-joseph-1";
+
 export type { Role };

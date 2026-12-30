@@ -237,7 +237,7 @@ describe("a file on its way through the site", () => {
     await host.until((s) => s.view?.screens === 1 && s.view.players === 1);
     host.next();
     await phone.phase("watch", 0);
-    expect(phone.view!.sounds).toBeUndefined();
+    expect([phone.view!.sounds, phone.view!.spread]).toEqual([undefined, undefined]);
     phone.say({ t: "watched", index: 0 });
     await Bun.sleep(300);
     expect(wall.view!.phase).toBe("watch");

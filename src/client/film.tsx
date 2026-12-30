@@ -42,17 +42,17 @@ export function useSoon(view: View | null) {
 const silent = { get value() { return sound.silent; }, watch: sound.watch };
 
 /** Whether this page plays the game's videos: each player's own, but in one room with a big screen only that one. */
-const playsFilm = (view: View) => view.role === "screen" || Boolean(view.sounds) || !view.screens;
+const playsFilm = (view: View) => view.role === "screen" || Boolean(view.spread) || !view.screens;
 
 /**
  * A video, from its start to its end, and then the word that it is over here. One that cannot be loaded, or stands still, is over too: the game waits for nobody's line.
- * In one room the phones play it without its sound, where there is no big screen, until someone wants it on theirs.
+ * A page that does not make the game's sound plays it without its own, until someone wants it there.
  */
 export function Film({ view, say }: { view: View; say: Live["say"] }) {
   const film = view.slide!.media, here = Boolean(film) && playsFilm(view), wall = view.role === "screen";
   const off = useStore(silent);
   const [stage, setStage] = useState<"loads" | "plays" | "over" | "off">("loads");
-  const [wants, setWants] = useState(wall || Boolean(view.sounds)); // its sound
+  const [asked, setAsked] = useState(false), wants = wall || Boolean(view.sounds) || asked; // its sound
   const [refused, setRefused] = useState(false); // by the browser, until a touch
   const [part, setPart] = useState(0);
   const box = useRef<HTMLDivElement>(null), stopped = useRef(view.stopped);
@@ -137,10 +137,10 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
         {!here && <img src={film.poster} alt="" />}
         {here && stage === "loads" && <p class="film-says" role="status">{t.filmLoads}</p>}
         {(!here || ends) && <p class="film-says" role="status">{!here ? t.onWall : stage === "off" ? t.filmOff : wall ? "" : t.filmWaits}</p>}
-        {quiet && <button type="button" class="film-sound" aria-label={t.filmSound} title={t.filmSound} onClick={() => (setWants(true), setRefused(false))}><Icon name="sound" /><span>{t.filmSound}</span></button>}
+        {quiet && <button type="button" class="film-sound" aria-label={t.filmSound} title={t.filmSound} onClick={() => (setAsked(true), setRefused(false))}><Icon name="sound" /><span>{t.filmSound}</span></button>}
         {here && <i class="film-line" style={{ "--part": ends ? 1 : part }} />}
       </div>
-      {here && !wall && view.sounds && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => over("over")}>{t.filmSkip}</button>}
+      {here && !wall && view.spread && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => over("over")}>{t.filmSkip}</button>}
     </div>
   );
 }

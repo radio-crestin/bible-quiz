@@ -196,8 +196,7 @@ test("until a question closes, no view says which option is right, nor why, not 
   expect(game.view("player", at, all, "Ana").me!.result).toBeNull();
   game.close(at + 50);
   expect(game.view("player", at, all, "Ana").slide!.correct).toEqual([0]);
-  expect(game.view("player", at, all, "Ana").slide).not.toHaveProperty("counts");
-  expect(game.view("screen", at, all).slide!.counts).toEqual([1, 0, 0]);
+  for (const role of ["player", "screen"] as const) expect(game.view(role, at, all, "Ana").slide!.counts).toEqual([1, 0, 0]);
   expect(game.view("host", at, all).slide).toMatchObject({ correct: [0], counts: [1, 0, 0], reference: t("Genesis 6") });
   for (const role of ["player", "screen", "host"] as const) expect(game.view(role, at, all, "Ana").slide!.explanation).toEqual(t("God told him to"));
 });
@@ -607,6 +606,29 @@ describe("pictures and videos", () => {
     expect([soon(), soon("screen"), soon("host")]).toEqual([film, film, undefined]);
     game.next("reveal", 0, 9000);
     expect([game.state.phase, soon()]).toEqual(["watch", undefined]);
+  });
+
+  test("each page plays the video where people are in different places, muted or not; in one room only the big screen, if there is one", () => {
+    const spread = (way: "alone" | "online" | "friends" | "hall", more: (game: Game) => void = () => {}) => {
+      const game = Game.create("123456", { title: t("Test"), slides: [ask(), withFilm], files, auto: false }, 0, way);
+      game.join("Ana", "Ana", "h", all, 0);
+      more(game);
+      game.next("lobby", -1, 0);
+      const seen = [game.view("player", 0, all, "Ana").spread];
+      game.tick(game.state.opensAt);
+      game.close(9000);
+      seen.push(game.view("player", 0, all, "Ana").spread); // as it is loaded, before it is shown
+      for (let n = 0; n < 3 && game.state.phase !== "watch"; n++) game.next(game.state.phase, 0, 9000);
+      return [...seen, game.state.phase, game.view("player", 0, all, "Ana").spread];
+    };
+    const yes: ReturnType<typeof spread> = [undefined, true, "watch", true], no: typeof yes = [undefined, undefined, "watch", undefined];
+    for (const way of ["friends", "hall"] as const) {
+      expect([way, spread(way)]).toEqual([way, no]);
+      expect([way, spread(way, (game) => game.mute(false))]).toEqual([way, no]); // so many pages never play it together in one room
+      expect([way, spread(way, (game) => game.setApart(true))]).toEqual([way, yes]);
+      expect([way, spread(way, (game) => (game.setApart(true), game.mute(true)))]).toEqual([way, yes]);
+    }
+    expect(spread("online")).toEqual(yes);
   });
 
   test("a page with a video needs one, and no title", () => {
