@@ -16,8 +16,9 @@ const slides: Slide[] = [1, 2].map((n) => ({
 }) as unknown as Slide);
 const quiz = { quizId: "none", title: text("T"), slides, auto: false, leaderboardEvery: 1 };
 
-let room: any;
-class Open extends GameRoom { constructor(...given: ConstructorParameters<typeof GameRoom>) { super(...given); room = this; } }
+/** The rooms by their codes: one of an earlier test may wake at any time. */
+const open = new Map<string, any>();
+class Open extends GameRoom { constructor(...given: ConstructorParameters<typeof GameRoom>) { super(...given); open.set(this.ctx.id.name, this); } }
 async function start() {
   const live = new LiveHost(db);
   const env = { DB: db, ONLINE: { idFromName: () => "all", get: () => ({ tell: async () => {} }) } };
@@ -58,7 +59,7 @@ test("in every way to play and at every step, each screen is told the same as if
       await until(() => Boolean(players[i]!.pass));
     }
     phones.push(...players);
-    const { game } = room;
+    const room = open.get(name), { game } = room;
     if (teams) game.setTeams(teams);
     const steps: string[] = [];
     let now = Date.now();
@@ -149,7 +150,7 @@ test("whoever joins and leaves without end, or says the same again and again, do
     }
     for (let i = 0, { pass, ws } = phones[2]!; i < 100; i++) { // and one of the players, who closes the page and opens it again
       ws.heard(JSON.stringify({ t: "gone" }));
-      await until(() => room.game.players.get(pass!.id).gone !== undefined);
+      await until(() => open.get(name).game.players.get(pass!.id).gone !== undefined);
       ws.closed(1001);
       const back = await connect(rooms, name, { role: "player", ...pass });
       await until(() => Boolean(back.views.at(-1)?.me));
