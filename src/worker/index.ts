@@ -10,6 +10,7 @@ import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
+import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
@@ -78,9 +79,20 @@ app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next()
 let ticking = false; // once is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
-app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
+/**
+ * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
+ * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
+ * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
+ */
+const signingIn = new Alone();
+app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
-  return authFor(c.env, originOf(c)).handler(c.req.raw);
+  const { pathname } = new URL(c.req.url), asked = c.req.raw;
+  // Read to its end first, so that nobody holds the others up by sending slowly.
+  const request = asked.body ? new Request(asked, { body: await asked.arrayBuffer() }) : asked;
+  const work = () => authFor(c.env, originOf(c)).handler(request);
+  if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return work();
+  return pathname.replace(/\/+$/, "") === "/api/auth/reset-password" ? signingIn.alone(work) : signingIn.among(work);
 });
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.

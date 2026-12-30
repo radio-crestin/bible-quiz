@@ -128,11 +128,12 @@ export interface Viewer {
 export const OWNER = `CASE WHEN ?1::text <> '' THEN lower(u.email) = lower(?1::text) AND (u."emailVerified" OR EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND "providerId" = 'google'))
   ELSE EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) END`;
 
-export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
+/** `session`: the one they come with. The owner is the owner only while it still stands: it may have been closed since it was looked at. */
+export async function viewerById(env: Env, id: string, session?: string): Promise<Viewer | null> {
   const row = await env.DB.prepare(
-    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, ${OWNER} AS owner FROM "user" u WHERE u.id = ?2`,
+    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, (${OWNER}) AND (?3::text IS NULL OR EXISTS (SELECT 1 FROM session WHERE id = ?3::text)) AS owner FROM "user" u WHERE u.id = ?2`,
   )
-    .bind(env.OWNER_EMAIL.trim(), id)
+    .bind(env.OWNER_EMAIL.trim(), id, session ?? null)
     .first<Viewer>();
   return row;
 }
@@ -140,5 +141,5 @@ export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
 export async function viewerOf(env: Env, request: Request, origin: string): Promise<Viewer | null> {
   if (!request.headers.has("cookie")) return null;
   const session = await authFor(env, origin).api.getSession({ headers: request.headers });
-  return session && viewerById(env, session.user.id);
+  return session && viewerById(env, session.user.id, session.session.id);
 }

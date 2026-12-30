@@ -29,6 +29,6 @@ export async function tellOwner(env: Env, now: number) {
     env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?1, ?2, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ?3 RETURNING n").bind(dayOf(now), what, most).first();
   if (!(await one("waiting", 1)) || !(await one("all", A_DAY.all))) return;
   const home = (await env.DB.prepare("SELECT value FROM site WHERE key = 'home'").first<{ value: string }>())?.value ?? env.MOVED_TO;
-  if (await send(env, waitingMail(owner.email, fresh.map((q) => q.title), results.length, `${home}/admin/quizzes?show=waiting`)))
+  if (await send(env, waitingMail(owner.email, fresh.map((q) => q.title), results.length, `${home}/login?waiting`)))
     await env.DB.prepare(keep).bind("told", String(Math.max(...fresh.map((q) => q.at)))).run();
 }

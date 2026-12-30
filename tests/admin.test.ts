@@ -61,6 +61,30 @@ describe("whose the admin area is", () => {
     await refused(await proves(mail));
   });
 
+  test("whoever made the account can't get back in by asking again and again while the real person sets a new password", async () => {
+    const mail = `cursa-${crypto.randomUUID()}@example.com`;
+    const first = await Person.signedUp("hotul", mail);
+    await new Person().send("POST", "/api/forgot", { email: mail, lang: "ro" });
+    const [link] = await came(mail, 1);
+    const from = () => ({ "cf-connecting-ip": new Person().address });
+    const tries: Promise<{ person: Person; status: number }>[] = [];
+    // The old password was looked at before the new one is kept, and what it opens is written after.
+    const timer = setInterval(() => {
+      const other = new Person();
+      tries.push(other.send("POST", "/api/auth/sign-in/email", { email: mail, password: "o-parola-buna" }).then(({ status }) => ({ person: other, status })));
+      tries.push(first.send("POST", "/api/auth/change-password", { currentPassword: "o-parola-buna", newPassword: "o-parola-buna" }, from()).then(({ status }) => ({ person: first, status })));
+    }, 15);
+    await Bun.sleep(150);
+    expect((await new Person().send("POST", "/api/auth/reset-password", { token: keyIn(link!), newPassword: "numai-a-mea" })).status).toBe(200);
+    await Bun.sleep(150);
+    clearInterval(timer);
+    const all = await Promise.all(tries);
+    expect(all.some((x) => x.status === 200)).toBe(true); // some were in time, and are out all the same
+    for (const { person } of all) expect((await person.send("GET", "/api/me")).body).toBeNull();
+    const signIn = async (password: string) => (await new Person().send("POST", "/api/auth/sign-in/email", { email: mail, password })).status;
+    expect([await signIn("o-parola-buna"), await signIn("numai-a-mea")]).toEqual([401, 200]);
+  });
+
   test("with the setting, whoever the old command named is the owner no more; without it, they are", async () => {
     const { d1, db } = await table(["ana", "dan"]);
     await db.run("INSERT INTO site (key, value) VALUES ('owner', 'dan')");
@@ -298,7 +322,7 @@ describe("the email about quizzes that wait", () => {
       expect(first).toMatchObject({ to: ["ana@example.com"], subject: "Un concurs nou așteaptă aprobarea ta" });
       expect(first!.text_body).toContain("- Ioan & <b>Marcu</b> Bcc: x\n");
       expect(first!.html_body).not.toContain("<b>Marcu");
-      expect(first!.text_body).toContain("https://quiz.example.org/admin/quizzes?show=waiting");
+      expect(first!.text_body).toContain("https://quiz.example.org/login?waiting");
 
       await share("b", "Al doilea", at(2, 10));
       expect(await tick(at(2, 23))).toBe(1); // there was one today
