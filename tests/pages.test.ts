@@ -706,6 +706,7 @@ test("the link of somebody named to look after a domain says, once it is over, t
   await page.goto("about:blank");
   await page.goto(`${SITE}/en/new-password#nothingofthekind`);
   await page.locator('main a[href="/en/forgot"]').waitFor();
+}));
 
 /** All that these pages ask of the sign-in library, of which only the named addresses are open: SIGN_IN in src/worker/index.ts. */
 test("somebody makes an account, leaves it, comes back to let an assistant in, and deletes it", () => visit(async (page) => {
