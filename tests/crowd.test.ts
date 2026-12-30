@@ -149,6 +149,7 @@ test("whoever joins and leaves without end, or says the same again and again, do
     }
     for (let i = 0, { pass, ws } = phones[2]!; i < 100; i++) { // and one of the players, who closes the page and opens it again
       ws.heard(JSON.stringify({ t: "gone" }));
+      await until(() => room.game.players.get(pass!.id).gone !== undefined);
       ws.closed(1001);
       const back = await connect(rooms, name, { role: "player", ...pass });
       await until(() => Boolean(back.views.at(-1)?.me));
