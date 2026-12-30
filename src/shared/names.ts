@@ -10,7 +10,7 @@ const HEAPED = /(\p{M}{2})\p{M}+/gu;
 /** A name as it is kept, or null where nothing that can be read was typed. The pages and the server both ask here. */
 export function nameOf(typed: unknown): string | null {
   if (typeof typed !== "string") return null;
-  const clean = typed.slice(0, 200).normalize("NFC").replace(/\s+/gu, " ").replace(UNSEEN, "").replace(HEAPED, "$1").trim();
+  const clean = typed.slice(0, 200).normalize("NFC").replace(/\s+/gu, " ").replace(UNSEEN, "").replace(HEAPED, "$1").replace(/ +/g, " ").trim();
   const name = [...clean].slice(0, NAME_MOST).join("").trim();
   return /[\p{L}\p{N}]/u.test(name) ? name : null;
 }

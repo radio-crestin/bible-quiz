@@ -233,7 +233,7 @@ describe.concurrent("a live game", () => {
     expect(screen.view!.music).toEqual({ choice: "none", loud: 10, off: true });
   }, 30_000);
 
-  test("the site gives every name: a typed one is ignored, and no two are alike", async () => {
+  test("everyone types their name: it is cleaned, an empty one is none, and no two are alike", async () => {
     const { code, token } = await game(ana);
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.open(code, { role: "player" });

@@ -361,9 +361,9 @@ describe("names", () => {
   });
 
   test("a typed one keeps its letters and marks; what can't be seen, or heaps up, goes, and nothing readable is no name", () => {
-    for (const [typed, name] of [["  Ștefan   cel\tMic ", "Ștefan cel Mic"], ["Ana\u200b\u202e", "Ana"], ["S\u0326tefan", "Ștefan"], ["Ana 🐪", "Ana 🐪"], [`Z${"\u0301".repeat(50)}o`, `Ź\u0301\u0301o`], ["a".repeat(500), "a".repeat(NAME_MOST)], [`${"a".repeat(19)} b`, "a".repeat(19)], ["<b>Ana</b>", "<b>Ana</b>"], ["דוד", "דוד"]] as const) expect(nameOf(typed)).toBe(name);
+    for (const [typed, name] of [["  Ștefan   cel\tMic ", "Ștefan cel Mic"], ["Ana\u200b\u202e", "Ana"], ["S\u0326tefan", "Ștefan"], ["Ion \u202e  Popescu\n", "Ion Popescu"], ["Ana\u200b \u200bMaria", "Ana Maria"], ["Ana 🐪", "Ana 🐪"], [`Z${"\u0301".repeat(50)}o`, `Ź\u0301\u0301o`], ["a".repeat(500), "a".repeat(NAME_MOST)], [`${"a".repeat(19)} b`, "a".repeat(19)], ["<b>Ana</b>", "<b>Ana</b>"], ["דוד", "דוד"]] as const) expect(nameOf(typed)).toBe(name);
     for (const nothing of ["", "   ", "\u200b", "\u3164", "...", "🐪", null, undefined, 7, {}]) expect(nameOf(nothing)).toBeNull();
-    for (const typed of ["  x ", `Z${"\u0301".repeat(50)}`, "a".repeat(19) + " bc", "é".repeat(30), "👩‍👧 Ana"]) expect(nameOf(nameOf(typed))).toBe(nameOf(typed)!); // cleaned once, it stays so
+    for (const typed of ["  x ", "a \u200b b", "a\n\u202e\tb", `Z${"\u0301".repeat(50)}`, "a".repeat(19) + " bc", "é".repeat(30), "👩‍👧 Ana"]) expect(nameOf(nameOf(typed))).toBe(nameOf(typed)!); // cleaned once, it stays so
   });
 
   test("one of each in a game", () => {
