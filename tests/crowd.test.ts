@@ -25,11 +25,11 @@ async function start() {
   await live.start();
   return { live, rooms };
 }
-interface Phone { ws: LiveSocket; views: View[]; said: string[]; say(m: ToServer): void; pass?: { id: string; token: string } }
+interface Phone { ws: LiveSocket; views: View[]; said: string[]; say(m: ToServer): void; pass?: { id: string; token: string }; out?: boolean }
 async function connect(rooms: Awaited<ReturnType<typeof start>>["rooms"], code: string, hello: object): Promise<Phone> {
   const ws = socketOf(await rooms.getByName(code).fetch(new Request("http://x/", { headers: { upgrade: "websocket" } })))!;
   const phone: Phone = { ws, views: [], said: [], say: (m) => ws.heard(JSON.stringify(m)) };
-  ws.opened({ close: () => {}, send: (data) => {
+  ws.opened({ close: () => void (phone.out = true), send: (data) => {
     const m = JSON.parse(String(data));
     phone.said.push(m.t);
     if (m.t === "view") phone.views.push(m);
@@ -104,4 +104,33 @@ test("when hundreds come, go and come back at once the host is told a few times,
   await until(() => back.every((p) => p.views.length > 0));
   expect(back.map((p) => p.views[0]!.me!.name)).toEqual(phones.map((_, i) => `Ana ${i}`));
   await second.live.stop();
+});
+
+test("whoever joins and leaves without end, or says the same again and again, does not make the room tell everyone each time; the others see how it is in the end", async () => {
+  const { live, rooms } = await start();
+  let code = 300_000;
+  for (const [players, most] of [[8, 60], [60, 15]] as const) {
+    const name = String(++code);
+    await rooms.getByName(name).create(name, quiz, secretHash("host"), "");
+    const host = await connect(rooms, name, { role: "host", token: "host" });
+    const phones = await Promise.all(Array.from({ length: players }, () => connect(rooms, name, { role: "player" })));
+    for (const [i, phone] of phones.entries()) phone.say({ t: "join", name: `Ana ${i}` });
+    await until(() => host.views.at(-1)?.players === players && phones.every((p) => p.pass));
+    host.say({ t: "next", phase: "lobby", index: -1 });
+    await until(() => phones.every((p) => p.views.at(-1)!.phase === "ready"));
+    const before = phones[0]!.views.length, from = Date.now();
+    for (let i = 0; i < 200; i++) {
+      const stranger = await connect(rooms, name, { role: "player" });
+      stranger.say({ t: "join", name: `x${i}` });
+      await until(() => Boolean(stranger.pass));
+      stranger.say({ t: "leave" });
+      await until(() => Boolean(stranger.out));
+      stranger.ws.closed(4003);
+    }
+    const seconds = (Date.now() - from) / 1000;
+    expect(phones[0]!.views.length - before).toBeLessThan(most + 10 * seconds);
+    host.say({ t: "kick", id: phones[1]!.pass!.id });
+    await until(() => phones[0]!.views.at(-1)!.players === players - 1 && host.views.at(-1)!.names!.length === players - 1);
+  }
+  await live.stop();
 });

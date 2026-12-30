@@ -1,5 +1,5 @@
 /**
- * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>] [--image <one>]
+ * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--image <one>] [--profile <folder>] [--limit <seconds>] [--image <one>]
  * They come in, answer, and see the end; then all of them lose their connection at once, and the site starts again under them; then others only look through the list
  * and search. --more: with so many people, one after another, to see where it ends. Each answer, point and place is checked. --questions: in each game, 0 for whole quizzes.
  * It takes some minutes, needs Docker, and writes a table and a JSON file. It never asks any other site: it starts its own copy (copy.ts). For a real site, a hall that behaves well: scripts/hall.ts.
@@ -50,13 +50,13 @@ let asked = 0;
 /** Another home for each small game; all the halls are in one building, on one Wi-Fi. */
 const BUILDING = "10.99.0.1";
 const address = () => `10.${100 + ((++asked >> 16) & 63)}.${(asked >> 8) & 255}.${asked & 255}`;
-let turn = 0;
+let turn = 0, hall = ""; // the code of the last large one
 const nextQuiz = () => quizzes[(turn = (turn + 7) % quizzes.length)]!;
 
 /** So many people: halls of 500, and the rest at home and in small groups, in each way that a game can be played. */
-function groups(count: number, halls: number): { way: Way; seats: number; screens: number }[] {
-  const all: { way: Way; seats: number; screens: number }[] = Array.from({ length: halls }, () => ({ way: "hall", seats: HALL, screens: 1 }));
-  for (let left = count - halls * HALL, i = 0; left > 0; i++) {
+function groups(count: number, halls: number, size: number): { way: Way; seats: number; screens: number }[] {
+  const all: { way: Way; seats: number; screens: number }[] = Array.from({ length: halls }, () => ({ way: "hall", seats: size, screens: 1 }));
+  for (let left = count - halls * size, i = 0; left > 0; i++) {
     const [way, seats] = ([["hall", 12], ["friends", 5], ["online", 4], ["alone", 1], ["friends", 8], ["hall", 25]] as const)[i % 6]!;
     all.push({ way, seats: Math.min(seats, left), screens: Number(way === "hall") });
     left -= seats;
@@ -64,14 +64,14 @@ function groups(count: number, halls: number): { way: Way; seats: number; screen
   return all;
 }
 
-async function stage(name: string, count: number, halls: number, during?: (joined: () => number) => Promise<number | void>, visits = 3) {
-  const watch = copy.watch(), began = now(), many = groups(count, halls);
+async function stage(name: string, count: number, halls: number, during?: (joined: () => number) => Promise<number | void>, visits = 3, size = HALL) {
+  const watch = copy.watch(), began = now(), many = groups(count, halls, size);
   console.log(`\n${name}: ${count} people in ${many.length} games…`);
   const wrong: Record<string, number> = {}, opened: number[] = [];
   const parts: Part[][] = children.map(() => []);
   let to = 0;
   await Promise.all(many.map(async ({ way, seats, screens }) => {
-    const from = seats === HALL && count <= 2 * HALL ? BUILDING : address(), quizId = nextQuiz();
+    const from = seats === size && count <= 2 * HALL ? BUILDING : address(), quizId = nextQuiz();
     let game: { code?: string; token?: string } = {};
     if (way !== "online") {
       const asks = now();
@@ -79,6 +79,7 @@ async function stage(name: string, count: number, halls: number, during?: (joine
       if (made.status !== 201) return void (wrong[`no game: ${made.status}`] = (wrong[`no game: ${made.status}`] ?? 0) + 1);
       opened.push(now() - asks);
       game = made.body;
+      if (seats === size) hall = game.code!;
     }
     const split = seats > 50 ? children.length : 1;
     for (let i = 0; i < split; i++) parts[to++ % parts.length]!.push({ way, ...game, quizId, seats: Math.floor(seats / split) + Number(i < seats % split), of: seats, lead: !i, from, screens });
@@ -107,6 +108,7 @@ async function finish(name: string, count: number, games: number, began: number,
   }
   const ends = times["reached the end"]?.length ?? 0;
   delete times["reached the end"];
+  if (times["came and left"]) console.log(`The stranger came and left ${times["came and left"].length} times.`);
   const rows = ORDER.filter((what) => times[what]?.length).map((what): Row => {
     const all = times[what]!.sort((a, b) => a - b), at = (share: number) => Math.round(all[Math.ceil((all.length - 1) * share)]!);
     return { stage: name, what, n: all.length, half: at(0.5), slow: at(0.99), worst: at(1) };
@@ -171,6 +173,11 @@ try {
       tellAll();
       return away;
     });
+  if (wants("noise"))
+    await stage("a stranger joins and leaves without end", people, 1, async (joined) => {
+      await settled(joined);
+      children[0]!.tell({ t: "noise", code: hall, sockets: 20 });
+    }, 3, HALL - 30); // with room for them
   if (wants("list")) for (const each of [20, 60]) {
     const watch = copy.watch(), began = now();
     console.log(`\n${each} people a second open the home page, half of them search…`);

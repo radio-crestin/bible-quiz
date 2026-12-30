@@ -22,6 +22,8 @@ const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
 const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
+const AT_ONCE = 20; // with fewer, so many comings and goings are told at once, and then so many a second: one person could else keep the room telling everyone without end
+const A_SECOND = 10;
 const COUNT_MS = 200; // and who came or went is told to the host and the big screens so often at most: each time it is the names of all
 const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
@@ -56,6 +58,9 @@ export class GameRoom extends LiveObject<Env> {
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
+  /** Something happened that not everyone was told of yet. */
+  private untold = false;
+  private calm = { left: AT_ONCE, at: 0 };
   private counting: ReturnType<typeof setTimeout> | null = null;
   private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
 
@@ -335,7 +340,9 @@ export class GameRoom extends LiveObject<Env> {
         return this.changed(now);
       }
       case "kick":
-        return seat.host && typeof m.id === "string" && this.remove(m.id, now);
+        if (!seat.host || typeof m.id !== "string") return;
+        this.remove(m.id, now);
+        return this.show(ws, now); // who pressed it sees it at once, also among hundreds
       case "leave":
         return seat.id && this.remove(seat.id, now);
       case "end":
@@ -409,7 +416,7 @@ export class GameRoom extends LiveObject<Env> {
     for (const [ws, s] of this.seats) if (s.id === id) this.drop(ws, CLOSED.removed, "removed");
     if (this.closeIfDone(now)) return;
     this.gather(now); // a lobby may have waited for them alone
-    this.changed(now); // everyone's place may be another now
+    this.news(now); // everyone's place may be another now
   }
 
   private closeIfDone(now: number): boolean {
@@ -438,22 +445,43 @@ export class GameRoom extends LiveObject<Env> {
     if (!seat.id || !this.game!.choose(seat.id, what)) return false;
     this.save();
     for (const [ws, s] of this.seats) if (s.id === seat.id) this.show(ws, now);
-    this.tell(now, () => true);
+    this.tell(now);
     return true;
   }
 
-  /** While people gather: at once to those `whom` picks or, among many, in a moment to everyone, so that what others do meanwhile goes out with it. */
-  private tell(now: number, whom: (seat: Seat) => boolean) {
-    const many = this.game!.players.size;
+  /** Somebody came, went or did something, and the game stays where it is: told at once to those `whom` picks or, among many, in a moment to everyone, so that what others do meanwhile goes out with it. */
+  private tell(now: number, whom: (seat: Seat) => boolean = () => true) {
     const once: Once = {};
-    if (many <= CALM) for (const [ws, seat] of this.seats) whom(seat) && this.show(ws, now, once);
-    else this.telling ??= setTimeout(() => {
-      this.telling = null;
-      if (this.game?.state.phase === "lobby") this.showAll(Date.now()); // or else they were told of the start already
-    }, 2 * many);
+    if (this.isCalm(now)) for (const [ws, seat] of this.seats) whom(seat) && this.show(ws, now, once);
+    else {
+      this.untold = true;
+      this.telling ??= setTimeout(() => {
+        this.telling = null;
+        if (this.game && this.untold) this.showAll(Date.now()); // or else they were told with the game's next step already
+      }, Math.max(2 * this.game!.players.size, 1000 / A_SECOND));
+    }
+  }
+
+  /** Whether so few are here, and so little happened lately, that each thing can be told by itself. */
+  private isCalm(now: number): boolean {
+    if (this.game!.players.size > CALM) return false;
+    const { left, at } = this.calm;
+    this.calm = { left: Math.min(AT_ONCE, left + (Math.max(0, now - at) * A_SECOND) / 1000), at: now };
+    if (this.calm.left < 1) return false;
+    this.calm.left--;
+    return true;
+  }
+
+  /** What a single player did changed something for everyone. Never `changed` for that: they may do it again and again. */
+  private news(now: number) {
+    this.count(now);
+    this.save();
+    this.announce();
+    this.tell(now);
   }
 
   private showAll(now: number) {
+    this.untold = false;
     const once: Once = {};
     for (const ws of this.seats.keys()) this.show(ws, now, once);
   }
@@ -534,14 +562,12 @@ export class GameRoom extends LiveObject<Env> {
       this.save();
       this.announce();
     }
-    if (game.players.size <= CALM) this.showBig(now);
+    if (together) this.tell(now, (seat) => seat.id !== null || seat.role === "host" || seat.role === "screen");
+    else if (this.isCalm(now)) this.showBig(now);
     else this.counting ??= setTimeout(() => {
       this.counting = null;
       if (this.game) this.showBig(Date.now());
     }, COUNT_MS);
-    const once: Once = {};
-    if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
-    else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, once);
   }
 
   /** To the host and the big screens. */

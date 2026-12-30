@@ -1,12 +1,12 @@
 /** Some of the people of the load test, in a process of their own: run.ts starts as many as it needs and tells each what to do. */
 import type { Lang } from "../../src/shared/text";
 import type { View, Way } from "../../src/shared/protocol";
-import { Notes, Phone, type Where, ask, now } from "./phone";
+import { Notes, Phone, type Where, ask, headersOf, now } from "./phone";
 
 /** A game, or the part of a large one that this process has. `lead`: whoever opened it is here. */
 export interface Part { way: Way; code?: string; token?: string; quizId: string; seats: number; of: number; lead: boolean; from: string; screens: number }
 export interface Orders { join: number; think: [number, number]; pace: number; /** Of the players, how many open the lists of a step, all as soon as they see it. */ ask: number }
-export type Told = { t: "site"; at: string; origin: string } | { t: "play"; parts: Part[]; orders: Orders } | { t: "drop" } | { t: "enough" } | { t: "visit"; each: number; seconds: number; searches: number; cookies: string[]; words: string[] } | { t: "report" };
+export type Told = { t: "site"; at: string; origin: string } | { t: "play"; parts: Part[]; orders: Orders } | { t: "drop" } | { t: "noise"; code: string; sockets: number } | { t: "enough" } | { t: "visit"; each: number; seconds: number; searches: number; cookies: string[]; words: string[] } | { t: "report" };
 export type Said = { t: "ready" } | { t: "joined"; n: number } | { t: "ended"; what: "play" | "visit" } | { t: "report"; times: Notes["times"]; wrong: Notes["wrong"]; stories: Notes["stories"]; steps: [string, number][]; pressed: [string, number][]; lag: number };
 
 let site = { at: "", origin: "" }, notes = new Notes(), phones: Phone[] = [], lag = 0;
@@ -20,7 +20,7 @@ const until = async (done: () => boolean, ms: number) => { for (const end = now(
 setInterval(((last) => () => { const t = now(); lag = Math.max(lag, t - last - 100); last = t; })(now()), 100);
 
 /** A person opens the link of a game: the page, then its place. */
-async function arrive(part: Part, lang: Lang, joined: () => void): Promise<Phone | null> {
+async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean): Promise<Phone | null> {
   const at = where(part.from), began = now();
   let { code } = part, key: string | undefined;
   try {
@@ -45,10 +45,9 @@ async function arrive(part: Part, lang: Lang, joined: () => void): Promise<Phone
   } catch (error) {
     return notes.bad(`arriving: ${(error as Error).name}`), null;
   }
-  const alone = part.way === "alone", leads = alone || (part.way === "friends" && part.lead && part.token !== undefined);
+  const alone = part.way === "alone", leads = alone || (part.way === "friends" && first); // whoever opened it is one of them
   const phone = new Phone(at, code!, "player", notes, leads ? part.token : undefined, lang);
   phones.push(phone);
-  if (part.way === "friends") part.token = undefined; // whoever opened it is one of them
   let asked = false, here = false, ready = false, planned = -1;
   phone.onView = (view, before) => {
     if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e6)}`, key });
@@ -99,7 +98,7 @@ async function play(part: Part, joined: () => void) {
   const people = await Promise.all(Array.from({ length: part.seats }, async (_, i) => {
     // Whoever opened a game among friends is there before the others.
     await Bun.sleep(part.way === "friends" && !i ? 0 : between(0, orders.join));
-    return arrive(part, Math.random() < 0.9 ? "ro" : "en", joined);
+    return arrive(part, Math.random() < 0.9 ? "ro" : "en", joined, !i);
   }));
   for (const p of people) if (p) mine.push(p);
   const leader = host ?? (part.way === "friends" ? mine[0]! : null);
@@ -153,6 +152,28 @@ async function visit(cookie: string | undefined, searches: number, words: string
   for (const typed of [word.slice(0, 3), word]) await Bun.sleep(between(200, 600)), await get("search", `/-/order?sort=${Math.random() < 0.8 ? "mixed" : "played"}&count=24&search=${encodeURIComponent(typed)}`);
 }
 
+/** A stranger who has a game's code: from one address, they join it, leave and join again without end, by so many sockets at once. */
+let noisy = false;
+async function noise(code: string) {
+  const at = where("10.66.6.6")(), headers = headersOf(at) as unknown as string[];
+  while (noisy) {
+    const ws = new WebSocket(`${at.at.replace("http", "ws")}/-/games/${code}/ws`, { headers } as unknown as string[]);
+    const done = await new Promise<string>((ok) => {
+      const say = (m: object) => ws.send(JSON.stringify(m));
+      let asked = false;
+      ws.onopen = () => say({ t: "hello", role: "player" });
+      ws.onmessage = ({ data }) => {
+        const m = JSON.parse(String(data));
+        if (m.t === "view" && !asked) (asked = true), say({ t: "join", name: `x${Math.floor(Math.random() * 1e9)}` });
+        if (m.t === "joined") say({ t: "leave" });
+      };
+      ws.onclose = ({ code: why }) => ok(why === 4003 ? "came and left" : "turned away");
+    });
+    if (done === "came and left") notes.time(done, 1);
+    else await Bun.sleep(200);
+  }
+}
+
 process.on("message", async (m: Told) => {
   if (m.t === "site") site = m;
   if (m.t === "play") {
@@ -161,9 +182,11 @@ process.on("message", async (m: Told) => {
     const joined = () => tell({ t: "joined", n: ++n });
     await Promise.all(m.parts.map((part) => play(part, joined)));
     phones = [];
+    noisy = false;
     tell({ t: "ended", what: "play" });
   }
   if (m.t === "enough") for (const phone of phones) phone.give();
+  if (m.t === "noise") (noisy = true), Array.from({ length: m.sockets }, () => void noise(m.code));
   if (m.t === "drop") for (const phone of phones) phone.drop();
   if (m.t === "visit") {
     const all: Promise<void>[] = [];
