@@ -674,7 +674,7 @@ describe("the place among the others", () => {
     game.next("lobby", -1, 1000);
     const solo = (now: number) => game.view("player", now, new Set(["ana"]), "ana").solo;
     game.players.get("dan")!.gone = 2000;
-    expect(solo(2001)).toBe(true);
+    expect([solo(2000), solo(2001)]).toEqual([true, true]); // from that very moment
     game.players.get("dan")!.gone = undefined;
     expect(solo(2002)).toBeUndefined();
     game.finish(5000);

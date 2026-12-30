@@ -67,7 +67,7 @@ export function SoundButton({ alone = false }: { alone?: boolean }) {
   );
 }
 
-/** The browser holds the sound of this page back: a touch anywhere starts it, also through these words. Not said of a wait that is over before anyone could read it. */
+/** The browser holds the sound of this page back: a touch anywhere starts it, also on these words. Not said of a wait that is over before anyone could read it. */
 export function SoundWaits() {
   const waits = useStore(soundWaits);
   const [long, setLong] = useState(false);

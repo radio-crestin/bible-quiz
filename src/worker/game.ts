@@ -548,7 +548,7 @@ export class Game {
   private solo(now: number, me?: Player): boolean {
     if (this.alone) return true;
     const { phase, since } = this.state, end = phase === "podium" ? Math.min(now, since) : now;
-    const there = [...this.players.values()].filter((p) => p.robot !== undefined || (!(p.gone! < end) && (!p.left || end - p.left < KEPT_MS)));
+    const there = [...this.players.values()].filter((p) => p.robot !== undefined || (!(p.gone! <= end) && (!p.left || end - p.left < KEPT_MS)));
     if (this.state.teams) return new Set(there.concat(me ?? []).map((p) => p.team)).size < 2;
     return me ? !there.some((p) => p !== me && !p.hidden) : there.filter((p) => !p.hidden).length < 2;
   }
