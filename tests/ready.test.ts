@@ -1,3 +1,4 @@
+import { Glob } from "bun";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
 import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
@@ -112,6 +113,40 @@ test("a question about a chapter says of which book, unless it does already or a
   expect(ask("Ce se întâmplă în 1 Samuel, capitolul 6?", ["a", "b"])).toBe("Ce se întâmplă în 1 Samuel, capitolul 6?");
   expect(ask("În ce capitol pleacă?", ["1 Samuel 6", "Rut 1"])).toBe("În ce capitol pleacă?");
   expect(ask("Cine pleacă?", ["a", "b"])).toBe("Cine pleacă?");
+});
+
+describe("Nașterea Domnului Isus", () => {
+  const old = (quiz: unknown) => JSON.stringify(quiz).replaceAll("Nașterea Domnului Isus", "Crăciun");
+
+  test("is what the site says, never the other name for it", async () => {
+    const ready = await everyReady();
+    expect(JSON.stringify(ready)).toContain("Nașterea Domnului Isus");
+    const said = [...ready.map((r) => JSON.stringify(r)), ...(await Promise.all([...new Glob("src/{client,shared}/**/*.{ts,tsx}").scanSync()].map((f) => Bun.file(f).text())))];
+    expect(said.filter((s) => /cr[aă]ciun/i.test(s.normalize("NFC")))).toEqual([]);
+  });
+
+  test("comes to the quizzes already online too: their links and leaderboards stay, and so does what people wrote", async () => {
+    const { db, d1, quizzes } = await table();
+    const ready = (await everyReady()).filter((r) => ["christmas", "easy-start", "rc-events-nativity-1", "rc-events-nativity-2"].includes(r.id));
+    expect(ready.length).toBe(4);
+    await putReady(d1, ready.map((r) => ({ ...r, quiz: JSON.parse(old(r.quiz)) })));
+    const changed = ready.at(-1)!.id; // by the site's owner: the next version leaves it as it is, but for this name
+    await db.query("UPDATE quiz SET data = replace(data, '(2)', '(al meu)'), version = 2 WHERE id = ?").run(changed);
+    const { id: mine } = await quizzes.create({ title: { ro: "De Crăciun" }, keywords: [{ ro: "Crăciun", en: "Christmas" }], slides: [] });
+    const written = async (id: string) => (await db.query("SELECT data FROM quiz WHERE id = ?").get(id)).data as string;
+    const before = await written(mine);
+    for (const { id } of ready) await db.query("INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES (?, 'p', 'n', 1, 1, 1)").run(id);
+
+    await db.run(await Bun.file("migrations/0005_birth_of_the_lord.sql").text());
+    expect(await putReady(d1, ready)).toBe(true);
+
+    for (const { id, quiz } of ready.slice(0, -1)) expect(JSON.parse(await written(id))).toEqual(JSON.parse(JSON.stringify(quiz)));
+    expect(await written(changed)).toContain("(al meu)");
+    for (const { id } of ready) expect([id, (await written(id)).includes("Crăciun")]).toEqual([id, false]);
+    expect(await written(mine)).toBe(before);
+    expect(await db.query("SELECT count(*) AS n FROM result").get()).toEqual({ n: 4 });
+    for (const typed of ["Crăciun", "craciu", "Crăciunul", "nasterea domnului isus"]) expect([typed, (await quizzes.search(typed)).map((q) => q.id)]).toEqual([typed, expect.arrayContaining(["christmas", changed])]);
+  });
 });
 
 describe("the database", () => {

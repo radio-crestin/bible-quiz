@@ -198,7 +198,7 @@ export function compose(all: Ready[]): Made[] {
         if (some.length < LEAST || !fresh(some)) continue;
         number++;
         const title = kept > 1 ? bilingual(`${name.ro} (${number})`, `${name.en} (${number})`) : name;
-        make(`${theme}-${key}${kept > 1 ? `-${number}` : ""}`, theme, title, name, some, theme === "events" && FEASTS[key] ? [name, FEASTS[key]] : [name], [`${letter}:${key}`]);
+        make(`${theme}-${key}${kept > 1 ? `-${number}` : ""}`, theme, title, name, some, theme === "events" && FEASTS[key] ? (key === "nativity" ? [FEASTS[key]] : [name, FEASTS[key]]) : [name] /* the feast's name says that event's again */, [`${letter}:${key}`]);
       }
     }
   };

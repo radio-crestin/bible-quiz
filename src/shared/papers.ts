@@ -6,8 +6,10 @@ import type { Lang } from "./text";
  * The words may hold HTML; {site}, {mail} and {controller} are filled in.
  */
 type Pair = [ro: string, en: string];
-interface Card { title: Pair; text?: Pair[]; steps?: Pair[]; list?: Pair[]; soft?: Pair }
-export interface Paper { title: Pair; lead: Pair; cards: Card[] }
+interface Card { /** Its address in the page: /privacy#ip. */ id?: string; title: Pair; text?: Pair[]; steps?: Pair[]; list?: Pair[]; soft?: Pair }
+interface Part { title: Pair; cards: Card[] }
+/** A long one is in parts, with a list of them first. */
+export type Paper = { title: Pair; lead: Pair } & ({ cards: Card[] } | { parts: Part[] });
 export interface Facts { site: string; controller: string; contact: string }
 
 const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>How long:</b> ${en}`];
@@ -16,67 +18,135 @@ const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>H
 const privacy: Paper = {
   title: ["Ce date păstrăm", "What we keep about you"],
   lead: ["Cât mai puține. Iată toate, pe scurt.", "As little as we can. Here is all of it, in short."],
-  cards: [
+  parts: [
     {
-      title: ["Când joci", "When you play"],
-      text: [["Numele cu care joci, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament. Numele și punctele le văd ceilalți jucători și oricine deschide ecranul mare cu codul jocului. Online le văd ceilalți numai dacă vrei. Când joci doar tu, nu îți cerem un nume și nimeni altcineva nu vede nimic. Numele îl alegi tu și nu trebuie să fie cel adevărat: un buton îți dă și unul amuzant. Nu ai nevoie de cont. La fiecare concurs numărăm jocurile și câte răspunsuri au fost corecte, toate la un loc, fără să scriem cine a jucat sau când.", "The name you play with, your answers, how fast you gave them and your points, for the scores. The other players see the name and the points, and so does anyone who opens the big screen with the game's code. Online the others see them only if you want. When you play alone, we ask for no name and nobody else sees anything. You choose the name, and it doesn't have to be your real one: a button gives you a funny one, too. You don't need an account. For each quiz we count its games and how many answers were right, all together, without writing who played or when."]],
-      soft: long("Se șterg când cel care conduce închide jocul, sau singure: la cel mult o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat (o zi, când joci doar tu). Numărătoarea rămâne cât există concursul.", "Deleted when the host closes the game, or by themselves: at most one hour after the podium, or after 6 hours in which the game has not moved (a day, when you play alone). The count stays for as long as the quiz does."),
-    },
-    {
-      title: ["Clasamentul online", "The online leaderboard"],
-      text: [["Doar dacă ai răspuns „Da” când te-am întrebat: numele cu care ai jucat, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data. Nu scriem lângă ele contul, emailul sau adresa ta. Că sunt ale tale o arată doar un cookie din browserul tău, pe care îl păstrăm doar într-o formă protejată.", "Only if you said “Yes” when we asked: the name you played with, your points and how many answers you got right, which anyone can see, and the date. We write no account, email or address next to them. Only a cookie in your browser shows that they are yours, which we keep only in a protected form."]],
-      soft: long("Cel mult 30 de zile. Îți schimbi răspunsul la <a href=\"/account\">Cont</a>, iar rezultatele le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. Change your answer under <a href=\"/account\">Account</a>, and see your results and delete them under <a href=\"/results\">My results</a>."),
-    },
-    {
-      title: ["Dacă îți faci cont", "If you make an account"],
-      text: [["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Cât ești conectat, și când ai intrat. Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii. Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza. Porecla o alegi tu și nu trebuie să fie numele tău adevărat. Păstrăm și dacă vrei să apari în clasamentul online.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so. We keep the password only in a protected form, never as you type it. With Google we keep only the email and your account's number there, not your name or picture. You choose the nickname, and it doesn't have to be your real name. We also keep whether you want to be on the online leaderboard."]],
-      soft: long("Până îți ștergi contul.", "Until you delete your account."),
-    },
-    {
-      title: ["Concursurile pe care le faci", "The quizzes you make"],
-      text: [["Ca să le poți juca și schimba. Pe cele din lista publică le vede oricine. Pe celelalte le vezi doar tu și, în timpul jocului, cei cu care joci.", "So that you can play and change them. Anyone sees those in the public list. Only you see the others and, during a game, the people you play with."]],
-      soft: long("Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."),
-    },
-    {
-      title: ["Când raportezi o greșeală", "When you report a mistake"],
-      text: [["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare. Nu păstrăm cine l-a scris, din ce joc sau când.", "The answer you wrote, for whoever looks after the question to see. We don't keep who wrote it, in which game or when."]],
-      soft: long("Până când întrebarea este corectată, raportul este respins sau concursul este șters.", "Until the question is corrected, the report is dismissed or the quiz is deleted."),
-    },
-    {
-      title: ["Conectarea cu ChatGPT, Claude sau alt asistent", "The connection to ChatGPT, Claude or another assistant"],
-      text: [["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră. Asistentul vede concursurile tale, dar nu și emailul, porecla sau parola.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with. The assistant sees your quizzes, but not your email, nickname or password."]],
-      soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
-    },
-    {
-      title: ["Când îți uiți parola", "When you forget your password"],
-      text: [["Îți trimitem un email cu un link. Până la sfârșitul zilei numărăm de câte ori s-a cerut unul pentru acea adresă de email și de la acea adresă de internet, ca nimeni să nu trimită prea multe. Pe amândouă le păstrăm doar într-o formă protejată.", "We send you an email with a link. Until the day ends we count how many times one was asked for, for that email address and from that internet address, so that nobody can send too many. We keep both only in a protected form."]],
-      soft: long("Numărătoarea se șterge a doua zi, iar linkul nu mai merge după o oră.", "The count is deleted the next day, and the link stops working after an hour."),
-    },
-    {
-      title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
-      text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
-      soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
-    },
-    {
-      title: ["În browserul tău", "In your browser"],
-      text: [["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația. Numele cu care ai jucat ultima dată, dacă vrei să apari în clasamentul online și ce concursuri ai jucat, ca să-ți propunem altele: lista lor nu pleacă din browser. Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser. Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale. Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "The language, the game you are in or running, and whether we offered you the app. The name you last played with, whether you want to be on the online leaderboard, and which quizzes you have played, so that we can offer you others: that list never leaves the browser. The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser. With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours. Nothing follows you around, which is why we don't ask about cookies."]],
-      soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul joc online pentru clasament. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last online game for the leaderboard. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
-    },
-    {
-      title: ["Unde ajung datele", "Where the data goes"],
-      text: [
-        ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
-        ["Site-ul rulează pe serverele noastre. Paginile și răspunsurile trec prin rețeaua Cloudflare, care lucrează pentru noi și ferește site-ul de atacuri. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană. Copiile de siguranță stau la Hetzner, în Germania, și se șterg singure în cel mult 40 de zile.", "The site runs on our own servers. Pages and answers pass through the network of Cloudflare, who work for us and shield the site from attacks. The contract with them holds the European rules for data that leaves the European Union. The safety copies are kept at Hetzner, in Germany, and are deleted by themselves within 40 days."],
-        ["Emailul cu linkul pentru o parolă nouă trece prin serviciul nostru de trimitere, care nu îi păstrează nicio copie. Îl livrează Telnyx, din Statele Unite, care lucrează pentru noi: primește adresa ta de email și textul mesajului.", "The email with the link for a new password goes through our own sending service, which keeps no copy of it. It is delivered by Telnyx, in the United States, who work for us: they get your email address and the text of the message."],
-        ["De ce avem voie: contul și jocul ți le dăm la cererea ta, adică pe baza unui contract cu tine. Adresa IP o folosim pentru siguranța site-ului, un interes legitim. Îți poți face cont de la 16 ani; ca să joci, nu contează vârsta.", "Why we may: we give you the account and the game because you ask for them, which counts as a contract with you. We use the IP address for the site's safety, a legitimate interest. You must be at least 16 to make an account; to play, age doesn't matter."],
+      title: ["Jocul", "The game"],
+      cards: [
+        {
+          id: "play", title: ["Când joci", "When you play"],
+          list: [
+            ["Numele cu care joci, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament.", "The name you play with, your answers, how fast you gave them and your points, for the scores."],
+            ["Numele și punctele le văd ceilalți jucători și oricine deschide ecranul mare cu codul jocului. Online le văd ceilalți numai dacă vrei.", "The other players see the name and the points, and so does anyone who opens the big screen with the game's code. Online the others see them only if you want."],
+            ["Când joci doar tu, nu îți cerem un nume și nimeni altcineva nu vede nimic.", "When you play alone, we ask for no name and nobody else sees anything."],
+            ["Numele îl alegi tu și nu trebuie să fie cel adevărat: un buton îți dă și unul amuzant. Nu ai nevoie de cont.", "You choose the name, and it doesn't have to be your real one: a button gives you a funny one, too. You don't need an account."],
+            ["La fiecare concurs numărăm jocurile și câte răspunsuri au fost corecte, toate la un loc, fără să scriem cine a jucat sau când.", "For each quiz we count its games and how many answers were right, all together, without writing who played or when."],
+          ],
+          soft: long("Se șterg când cel care conduce închide jocul, sau singure: la cel mult o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat (o zi, când joci doar tu). Numărătoarea rămâne cât există concursul.", "Deleted when the host closes the game, or by themselves: at most one hour after the podium, or after 6 hours in which the game has not moved (a day, when you play alone). The count stays for as long as the quiz does."),
+        },
+        {
+          id: "leaderboard", title: ["Clasamentul online", "The online leaderboard"],
+          list: [
+            ["Doar dacă ai răspuns „Da” când te-am întrebat: numele cu care ai jucat, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data.", "Only if you said “Yes” when we asked: the name you played with, your points and how many answers you got right, which anyone can see, and the date."],
+            ["Nu scriem lângă ele contul, emailul sau adresa ta.", "We write no account, email or address next to them."],
+            ["Că sunt ale tale o arată doar un cookie din browserul tău, pe care îl păstrăm doar într-o formă protejată.", "Only a cookie in your browser shows that they are yours, which we keep only in a protected form."],
+          ],
+          soft: long("Cel mult 30 de zile. Îți schimbi răspunsul la <a href=\"/account\">Cont</a>, iar rezultatele le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. Change your answer under <a href=\"/account\">Account</a>, and see your results and delete them under <a href=\"/results\">My results</a>."),
+        },
+        {
+          id: "mistakes", title: ["Când raportezi o greșeală", "When you report a mistake"],
+          list: [
+            ["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare.", "The answer you wrote, for whoever looks after the question to see."],
+            ["Nu păstrăm cine l-a scris, din ce joc sau când.", "We don't keep who wrote it, in which game or when."],
+          ],
+          soft: long("Până când întrebarea este corectată, raportul este respins sau concursul este șters.", "Until the question is corrected, the report is dismissed or the quiz is deleted."),
+        },
       ],
     },
     {
-      title: ["Drepturile tale", "Your rights"],
-      text: [
-        ["Îți poți vedea, descărca și șterge singur datele, din <a href=\"/account\">Contul meu</a>.", "You can see, download and delete your data yourself, in <a href=\"/account\">My account</a>."],
-        ["Ne poți cere și să corectăm datele, să le mutăm în altă parte sau să nu le mai folosim o vreme, și te poți opune folosirii adresei IP. Scrie-ne la {mail}. Poți depune oricând o plângere la autoritatea pentru protecția datelor, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>.", "You can also ask us to correct your data, to move it elsewhere or to stop using it for a while, and you can object to our use of your IP address. Write to us at {mail}. At any time you can complain to Romania's data protection authority, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>."],
-        ["De date răspunde <b>{controller}</b>, {mail}.", "Responsible for the data: <b>{controller}</b>, {mail}."],
+      title: ["Contul tău", "Your account"],
+      cards: [
+        {
+          id: "account", title: ["Dacă îți faci cont", "If you make an account"],
+          list: [
+            ["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Cât ești conectat, și când ai intrat.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so."],
+            ["Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii.", "We keep the password only in a protected form, never as you type it."],
+            ["Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza.", "With Google we keep only the email and your account's number there, not your name or picture."],
+            ["Porecla o alegi tu și nu trebuie să fie numele tău adevărat. Păstrăm și dacă vrei să apari în clasamentul online.", "You choose the nickname, and it doesn't have to be your real name. We also keep whether you want to be on the online leaderboard."],
+          ],
+          soft: long("Până îți ștergi contul.", "Until you delete your account."),
+        },
+        {
+          id: "quizzes", title: ["Concursurile pe care le faci", "The quizzes you make"],
+          list: [
+            ["Ca să le poți juca și schimba.", "So that you can play and change them."],
+            ["Pe cele din lista publică le vede oricine.", "Anyone sees those in the public list."],
+            ["Pe celelalte le vezi doar tu și, în timpul jocului, cei cu care joci.", "Only you see the others and, during a game, the people you play with."],
+          ],
+          soft: long("Până le ștergi sau îți ștergi contul. Copia dintr-un joc pornit se șterge odată cu jocul.", "Until you delete them, or your account. The copy in a running game is deleted with the game."),
+        },
+        {
+          id: "assistant", title: ["Conectarea cu ChatGPT, Claude sau alt asistent", "The connection to ChatGPT, Claude or another assistant"],
+          list: [
+            ["Doar dacă o permiți: numele asistentului, de când are voie să lucreze la concursurile tale și cheile cu care intră.", "Only if you allow it: the assistant's name, since when it may work on your quizzes, and the keys it comes in with."],
+            ["Asistentul vede concursurile tale, dar nu și emailul, porecla sau parola.", "The assistant sees your quizzes, but not your email, nickname or password."],
+          ],
+          soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
+        },
+        {
+          id: "password", title: ["Când îți uiți parola", "When you forget your password"],
+          list: [
+            ["Îți trimitem un email cu un link.", "We send you an email with a link."],
+            ["Până la sfârșitul zilei numărăm de câte ori s-a cerut unul pentru acea adresă de email și de la acea adresă de internet, ca nimeni să nu trimită prea multe. Pe amândouă le păstrăm doar într-o formă protejată.", "Until the day ends we count how many times one was asked for, for that email address and from that internet address, so that nobody can send too many. We keep both only in a protected form."],
+          ],
+          soft: long("Numărătoarea se șterge a doua zi, iar linkul nu mai merge după o oră.", "The count is deleted the next day, and the link stops working after an hour."),
+        },
+      ],
+    },
+    {
+      title: ["Dispozitivul tău", "Your device"],
+      cards: [
+        {
+          id: "ip", title: ["Adresa ta de internet (IP)", "Your internet address (IP)"],
+          text: [["Ca să oprim pe cine încearcă multe parole la rând, pornește prea multe jocuri sau trimite prea multe rapoarte.", "To stop anyone who tries many passwords in a row, starts too many games or sends too many reports."]],
+          soft: long("Cel mult două ore de la ultima încercare.", "Two hours at most from the last try."),
+        },
+        {
+          id: "browser", title: ["În browserul tău", "In your browser"],
+          list: [
+            ["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația.", "The language, the game you are in or running, and whether we offered you the app."],
+            ["Numele cu care ai jucat ultima dată și dacă vrei să apari în clasamentul online.", "The name you last played with, and whether you want to be on the online leaderboard."],
+            ["Ce concursuri ai jucat, ca să-ți propunem altele: lista lor nu pleacă din browser.", "Which quizzes you have played, so that we can offer you others: that list never leaves the browser."],
+            ["Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser.", "The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser."],
+            ["Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale.", "With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours."],
+            ["Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "Nothing follows you around, which is why we don't ask about cookies."],
+          ],
+          soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul joc online pentru clasament. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last online game for the leaderboard. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
+        },
+      ],
+    },
+    {
+      title: ["Datele și drepturile tale", "Your data and your rights"],
+      cards: [
+        {
+          id: "where", title: ["Unde ajung datele", "Where the data goes"],
+          list: [
+            ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
+            ["Site-ul rulează pe serverele noastre.", "The site runs on our own servers."],
+            ["Paginile și răspunsurile trec prin rețeaua Cloudflare, care lucrează pentru noi și ferește site-ul de atacuri. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană.", "Pages and answers pass through the network of Cloudflare, who work for us and shield the site from attacks. The contract with them holds the European rules for data that leaves the European Union."],
+            ["Copiile de siguranță stau la Hetzner, în Germania, și se șterg singure în cel mult 40 de zile.", "The safety copies are kept at Hetzner, in Germany, and are deleted by themselves within 40 days."],
+            ["Emailul cu linkul pentru o parolă nouă trece prin serviciul nostru de trimitere, care nu îi păstrează nicio copie. Îl livrează Telnyx, din Statele Unite, care lucrează pentru noi: primește adresa ta de email și textul mesajului.", "The email with the link for a new password goes through our own sending service, which keeps no copy of it. It is delivered by Telnyx, in the United States, who work for us: they get your email address and the text of the message."],
+          ],
+        },
+        {
+          id: "why", title: ["De ce avem voie", "Why we may"],
+          list: [
+            ["Contul și jocul ți le dăm la cererea ta, adică pe baza unui contract cu tine.", "We give you the account and the game because you ask for them, which counts as a contract with you."],
+            ["Adresa IP o folosim pentru siguranța site-ului, un interes legitim.", "We use the IP address for the site's safety, a legitimate interest."],
+            ["Îți poți face cont de la 16 ani; ca să joci, nu contează vârsta.", "You must be at least 16 to make an account; to play, age doesn't matter."],
+          ],
+        },
+        {
+          id: "rights", title: ["Drepturile tale", "Your rights"],
+          list: [
+            ["Îți poți vedea, descărca și șterge singur datele, din <a href=\"/account\">Contul meu</a>.", "You can see, download and delete your data yourself, in <a href=\"/account\">My account</a>."],
+            ["Ne poți cere și să corectăm datele, să le mutăm în altă parte sau să nu le mai folosim o vreme, și te poți opune folosirii adresei IP. Scrie-ne la {mail}.", "You can also ask us to correct your data, to move it elsewhere or to stop using it for a while, and you can object to our use of your IP address. Write to us at {mail}."],
+            ["Poți depune oricând o plângere la autoritatea pentru protecția datelor, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>.", "At any time you can complain to Romania's data protection authority, <a href=\"https://www.dataprotection.ro\" target=\"_blank\" rel=\"noopener noreferrer\">ANSPDCP</a>."],
+          ],
+        },
+        {
+          id: "who", title: ["Cine răspunde de date", "Who is responsible for the data"],
+          text: [["<b>{controller}</b>, {mail}.", "<b>{controller}</b>, {mail}."]],
+        },
       ],
     },
   ],
@@ -149,15 +219,20 @@ export const isPaper = (path: string): path is keyof typeof PAPERS => Object.has
 
 const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The cards of a paper as HTML, in one language. */
-export function cardsOf({ cards }: Paper, lang: Lang, { site, controller, contact }: Facts): string {
+/** What a paper says, as HTML, in one language. */
+export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }: Facts): string {
   const say = (pair: Pair) =>
     pair[lang === "ro" ? 0 : 1]
       .replaceAll("{site}", safe(site))
       .replaceAll("{controller}", safe(controller))
       .replaceAll("{mail}", contact && `<a href="mailto:${safe(contact)}">${safe(contact)}</a>`);
   const items = (of: Pair[] = [], tag: string) => (of.length ? `<${tag}>${of.map((p) => `<li>${say(p)}</li>`).join("")}</${tag}>` : "");
-  return cards
-    .map((c) => `<section class="card"><h2>${say(c.title)}</h2>${(c.text ?? []).map((p) => `<p>${say(p)}</p>`).join("")}${items(c.steps, "ol")}${items(c.list, "ul")}${c.soft ? `<p class="note-soft">${say(c.soft)}</p>` : ""}</section>`)
+  const cards = (some: Card[], h: "h2" | "h3") => some
+    .map((c) => `<section class="card"${c.id ? ` id="${c.id}" tabindex="-1"` : ""}><${h}>${say(c.title)}</${h}>${(c.text ?? []).map((p) => `<p>${say(p)}</p>`).join("")}${items(c.steps, "ol")}${items(c.list, "ul")}${c.soft ? `<p class="note-soft">${say(c.soft)}</p>` : ""}</section>`)
     .join("");
+  if ("cards" in paper) return `<div class="cards">${cards(paper.cards, "h2")}</div>`;
+  const link = ({ id, title }: Card) => `<li><a href="#${id}">${say(title)}</a></li>`;
+  const contents = paper.parts.map((p, i) => `<li><a href="#part-${i + 1}">${say(p.title)}</a><ul>${p.cards.map(link).join("")}</ul></li>`).join("");
+  const parts = paper.parts.map((p, i) => `<section class="part" id="part-${i + 1}" tabindex="-1"><h2>${say(p.title)}</h2><div class="cards">${cards(p.cards, "h3")}</div></section>`).join("");
+  return `<div class="parts"><nav class="contents card" aria-labelledby="contents"><b id="contents">${lang === "ro" ? "Pe această pagină" : "On this page"}</b><ul>${contents}</ul></nav>${parts}</div>`;
 }
