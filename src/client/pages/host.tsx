@@ -1,3 +1,4 @@
+import { Look } from "../film";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import type { View } from "../../shared/protocol";
@@ -20,7 +21,7 @@ import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>) =>
-  ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
+  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: t.nextPodium })[next];
 
 /** The big screens may be on another computer: they are told of the music chosen here. */
 function useTune(say: Live["say"], live: boolean) {
@@ -305,6 +306,8 @@ function Now({ view }: { view: View }) {
         {slide.many && !slide.correct?.length && <span class="tag">{t.pickAll}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
+      {phase === "watch" && <p class="tag">{t.filmPlays}</p>}
+      {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}
       {slide.options && (

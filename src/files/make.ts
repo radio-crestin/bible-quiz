@@ -103,8 +103,8 @@ export function fitted(width: number, height: number, side: number): [number, nu
 async function film(file: string, folder: string, box: string, done: (part: number) => void, limits: Limits): Promise<Made> {
   const { streams = [], format = {} } = JSON.parse(await run("ffprobe", ["-v", "error", "-max_pixels", String(FRAME), ...only(box), "-show_streams", "-show_format", "-of", "json", file], { ...limits, minutes: 1 })) as { streams?: Stream[]; format?: { duration?: string; size?: string } };
   const video = streams.find((s) => s.codec_type === "video" && !s.disposition?.attached_pic), sound = streams.some((s) => s.codec_type === "audio");
-  const seconds = Number(format.duration ?? video?.duration);
-  if (!video?.width || !video.height || !(seconds > 0) || video.width * video.height > FRAME) throw new Unfit("kind");
+  const seconds = Number(format.duration ?? video?.duration) || 0; // one recorded in a browser does not say
+  if (!video?.width || !video.height || video.width * video.height > FRAME) throw new Unfit("kind");
   if (seconds > LONGEST_VIDEO) throw new Unfit("long");
 
   // As it is meant to be seen: a phone held upright writes a lying picture and "turn it"; some cameras write narrow dots.
@@ -121,12 +121,12 @@ async function film(file: string, folder: string, box: string, done: (part: numb
     ...(HDR.test(video.color_transfer ?? "") ? ["zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv"] : []),
     "format=yuv420p", "setsar=1",
   ];
-  const source = (Number(format.size ?? 0) * 8) / 1000 / seconds; // kilobits a second: it never gets much larger than it was
+  const source = seconds ? (Number(format.size ?? 0) * 8) / 1000 / seconds : Infinity; // kilobits a second: it never gets much larger than it was
   const out = (size: keyof typeof FILM) => {
     const { crf, most } = FILM[size], rate = Math.round(Math.min(most, Math.max(150, source * 1.2)));
     return ["-map", `[${size}]`, ...(sound ? ["-map", "0:a:0", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", `${SOUND[size]}k`] : []),
       "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-crf", String(crf), "-maxrate", `${rate}k`, "-bufsize", `${rate * 2}k`, "-g", "60", "-threads", String(limits.threads),
-      "-map_metadata", "-1", "-map_chapters", "-1", "-metadata:s", "handler_name=", "-movflags", "+faststart", join(folder, `${size}.mp4`)];
+      "-t", String(LONGEST_VIDEO + 5), "-map_metadata", "-1", "-map_chapters", "-1", "-metadata:s", "handler_name=", "-movflags", "+faststart", join(folder, `${size}.mp4`)];
   };
   let text = "";
   await run("ffmpeg", [
@@ -135,13 +135,14 @@ async function film(file: string, folder: string, box: string, done: (part: numb
     ...out("large"), ...out("small"),
   ], limits, (said) => {
     const at = (text = (text + said).slice(-500)).match(/out_time_us=(\d+)/g)?.at(-1)?.split("=")[1];
-    if (at) done(Math.min(0.99, Number(at) / 1e6 / seconds));
+    if (at && seconds) done(Math.min(0.99, Number(at) / 1e6 / seconds));
   });
 
   // What was made is what counts, not what the file said of itself. One that breaks off in the middle is taken as far as it goes.
   const made = JSON.parse(await run("ffprobe", ["-v", "error", ...only("mov"), "-show_format", "-of", "json", join(folder, "large.mp4")], { ...limits, minutes: 1 })) as { format?: { duration?: string } };
   const long = Number(made.format?.duration);
   if (!(long > 0.1)) throw new Unfit("kind");
+  if (long > LONGEST_VIDEO) throw new Unfit("long");
   const still = join(folder, "still.png");
   await run("ffmpeg", ["-nostdin", "-v", "error", ...only("mov"), "-ss", String(Math.min(1, long / 3)), "-i", join(folder, "large.mp4"), "-frames:v", "1", still], { ...limits, minutes: 1 });
   await Bun.write(join(folder, "poster.webp"), await new Bun.Image(still).resize(SMALL, SMALL, { fit: "inside", withoutEnlargement: true }).webp({ quality: 74 }).bytes());

@@ -1,0 +1,144 @@
+/** The pictures and videos of a game, on a phone and on the big screen. */
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Shown } from "../shared/media";
+import type { View } from "../shared/protocol";
+import { type Live, serverNow } from "./live";
+import { sound } from "./sound";
+import { useStore } from "./store";
+import { Dialog, Icon, Words } from "./ui";
+import { t } from "./words";
+
+const STUCK_MS = 15_000; // a video that stands still for so long is not waited for
+const LATE_S = 3; // whoever comes later than this into a video, as after a reload, goes on where the others are
+
+/** One player for every video: Safari lets a page start one with its sound only in a player that a touch has opened. */
+let player: HTMLVideoElement | null = null;
+const opened = () => {
+  if (!player) {
+    player = document.createElement("video");
+    player.playsInline = true;
+    player.preload = "auto";
+    player.disablePictureInPicture = true;
+    player.setAttribute("disableremoteplayback", "");
+  }
+  return player;
+};
+for (const touch of ["pointerdown", "touchend", "click", "keydown"]) addEventListener(touch, () => void (opened().hasAttribute("src") || player!.load()), { capture: true, passive: true });
+
+const silent = { get value() { return sound.silent; }, watch: sound.watch };
+
+/** Whether this page plays the game's videos: each player's own, but in one room with a big screen only that one. */
+const playsFilm = (view: View) => view.role === "screen" || Boolean(view.sounds) || !view.screens;
+
+/**
+ * A video, from its start to its end, and then the word that it is over here. One that cannot be loaded, or stands still, is over too: the game waits for nobody's line.
+ * In one room the phones play it without its sound, where there is no big screen, until someone wants it on theirs.
+ */
+export function Film({ view, say }: { view: View; say: Live["say"] }) {
+  const film = view.slide!.media, here = Boolean(film) && playsFilm(view), wall = view.role === "screen";
+  const off = useStore(silent);
+  const [stage, setStage] = useState<"loads" | "plays" | "over" | "off">("loads");
+  const [wants, setWants] = useState(wall || Boolean(view.sounds)); // its sound
+  const [refused, setRefused] = useState(false); // by the browser, until a touch
+  const [part, setPart] = useState(0);
+  const box = useRef<HTMLDivElement>(null), stopped = useRef(view.stopped);
+  stopped.current = view.stopped;
+  const over = (how: "over" | "off") => (setStage(how), say({ t: "watched", index: view.index }));
+  const start = (video: HTMLVideoElement) => void video.play().catch((e: Error) => {
+    if (e.name !== "NotAllowedError" || video.muted) return; // an error of the file itself is told by its own event
+    setRefused(true);
+    video.muted = true;
+    void video.play().catch(() => {});
+  });
+
+  useLayoutEffect(() => {
+    if (!here) return;
+    const video = opened(), at = new AbortController(), on = (name: string, then: () => void) => video.addEventListener(name, then, { signal: at.signal });
+    let moved = Date.now(), last = -1, tries = 0;
+    const load = (src: string) => ((video.src = src), stopped.current || start(video));
+    on("loadedmetadata", () => {
+      const late = (serverNow() - view.since) / 1000;
+      if (late > LATE_S && late < video.duration - 1 && !tries) video.currentTime = late;
+    });
+    on("playing", () => setStage("plays"));
+    on("ended", () => over("over"));
+    on("error", () => {
+      if (!video.hasAttribute("src")) return;
+      if (++tries > 1) return over("off");
+      load(film!.small); // once more, and then the light one
+    });
+    const look = setInterval(() => {
+      if (video.currentTime !== last || stopped.current) (moved = Date.now()), (last = video.currentTime);
+      setPart(video.duration ? video.currentTime / video.duration : 0);
+      if (Date.now() - moved > STUCK_MS) over("off"), clearInterval(look);
+      else if (video.paused && !video.ended && !stopped.current && document.visibilityState === "visible") start(video); // the phone stopped it, as for a call
+    }, 250);
+    video.poster = film!.poster!;
+    video.muted = true;
+    load(wall ? film!.large : film!.small);
+    box.current!.prepend(video);
+    return () => {
+      at.abort();
+      clearInterval(look);
+      video.pause();
+      video.removeAttribute("src");
+      video.removeAttribute("poster");
+      video.load();
+      video.remove();
+      sound.film(false);
+    };
+  }, [here, view.index]);
+  const loud = here && wants && !off && Boolean(film?.sound);
+  useLayoutEffect(() => {
+    if (!here || stage === "over" || stage === "off") return sound.film(false);
+    player!.muted = !loud || refused;
+    sound.film(loud);
+    if (loud && !refused && !stopped.current && player!.paused) start(player!);
+  }, [here, loud, refused, stage]);
+  useEffect(() => {
+    if (!here || stage === "over" || stage === "off") return;
+    if (view.stopped) player!.pause();
+    else if (player!.paused) start(player!);
+  }, [view.stopped]);
+
+  if (!film) return null;
+  const ends = stage === "over" || stage === "off";
+  const quiet = film.sound && !ends && here && !off && (refused || !wants);
+  return (
+    <div class="film" style={{ "--wide": film.width, "--high": film.height }}>
+      <div class={`film-box ${ends ? "ended" : ""}`} ref={box}>
+        {!here && <img src={film.poster} alt="" />}
+        {here && stage === "loads" && <p class="film-says" role="status">{t.filmLoads}</p>}
+        {(!here || ends) && <p class="film-says" role="status">{!here ? t.onWall : stage === "off" ? t.filmOff : wall ? "" : t.filmWaits}</p>}
+        {here && <i class="film-line" style={{ "--part": ends ? 1 : part }} />}
+      </div>
+      {quiet && <button type="button" class="btn film-sound" onClick={() => (setWants(true), setRefused(false))}><Icon name="sound" />{t.filmSound}</button>}
+      {here && !wall && view.sounds && !ends && view.way !== "alone" && <button type="button" class="link" onClick={() => (player!.pause(), over("over"))}>{t.filmSkip}</button>}
+    </div>
+  );
+}
+
+/** A question's picture. One that does not load leaves its place to the question. On a phone a press shows it as large as the screen. */
+export function Look({ of, large = false }: { of: Shown; large?: boolean }) {
+  const [gone, setGone] = useState(false), [open, setOpen] = useState(false);
+  if (gone) return null;
+  const image = (src: string) => <img src={src} alt={t.picture} width={of.width} height={of.height} decoding="async" onError={() => setGone(true)} />;
+  if (large) return <div class="look">{image(of.large)}</div>;
+  return (
+    <>
+      <button type="button" class="look" aria-label={t.pictureLarge} title={t.pictureLarge} onClick={() => setOpen(true)}>{image(of.small)}</button>
+      {open && <Dialog label={t.picture} onClose={() => setOpen(false)}><div class="look-large">{image(of.large)}</div></Dialog>}
+    </>
+  );
+}
+
+/** A video on a page of its own, or before its question. */
+export function Watch({ view, say }: { view: View; say: Live["say"] }) {
+  const { text, type } = view.slide!;
+  return (
+    <main class="watch">
+      {text ? (text.ro || text.en) && <h1><Words of={text} /></h1> : type === "question" && <h1><Icon name="ear" />{t.listen}</h1>}
+      <Film key={view.index} view={view} say={say} />
+    </main>
+  );
+}

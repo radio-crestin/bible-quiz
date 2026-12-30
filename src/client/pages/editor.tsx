@@ -5,20 +5,22 @@ import { secondsFor } from "../../shared/reading";
 import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
-import { Failed, type QuizFull, me, quizzes, wordsOf } from "../api";
+import { Failed, type QuizFull, me, quizzes, siteFacts, wordsOf } from "../api";
 import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
-import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
+import { type FileWindows, fileWindows, newInfo, newQuestion, newVideo } from "../files";
+import { MediaBox } from "../media";
+import { COMING, type Upload, uploadOf } from "../uploads";
 import { Ways } from "../online";
-import { go, useHold } from "../route";
+import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
-import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
+import { Ask, Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
 import { fill } from "../words-look";
 import { Login } from "./account";
 
-export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
+export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo })[p];
 /** On a phone, upright or on its side, there is room for one thing at a time: the list of slides, or one of them. The same as in panel.css. */
 const phone = media("(max-width: 760px), (max-height: 480px)");
 /** A finger can't drag the slides themselves, as that moves the page: they get a handle. */
@@ -221,6 +223,19 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
     setFresh(false);
     setOpen(false);
   };
+  // Pictures and videos: an upload goes with its slide, and what was made of it takes its place there.
+  const [takes, setTakes] = useState(false);
+  useEffect(() => void siteFacts().then((site) => setTakes(site.files), () => {}), []);
+  const now = useRef({ quiz, change });
+  now.current = { quiz, change };
+  const mediaDone: MediaDone = (upload, media) => {
+    const { quiz, change } = now.current;
+    change({ ...quiz, slides: quiz.slides.map((s) => (uploadOf(s) === upload ? ({ ...s, media, [COMING]: undefined } as unknown as Slide) : s)) });
+  };
+  const uploading = quiz.slides.some((s) => uploadOf(s)?.going);
+  useEffect(() => () => now.current.quiz.slides.forEach((s) => uploadOf(s)?.stop()), []);
+  const [leaving, setLeaving] = useState(false);
+  useHold(uploading && !leaving, () => setLeaving(true));
   const act = async (what: () => Promise<unknown>) => {
     setFailed("");
     try {
@@ -231,6 +246,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   };
   const [starting, setStarting] = useState(false);
   const start = () => act(async () => {
+    if (uploading) return setFailed(t.uploadGoing);
     if (problems.length) return setShowProblems(true);
     await save();
     setStarting(true);
@@ -272,8 +288,9 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
             <li key={i} draggable={!finger} class={dragged === i ? "dragged" : ""} onDragStart={(e) => (e.dataTransfer!.setData("text/plain", ""), setDragged(i))} onDragEnd={() => setDragged(null)}
               onDragOver={(e) => dragged !== null && e.preventDefault()} onDrop={(e) => (e.preventDefault(), dragged !== null && dragged !== i && move(dragged, i), setDragged(null))}>
               <button type="button" class="strip-item" aria-current={at === i} onClick={() => show(i)}>
-                <b>{i + 1}</b><span>{pick(s.text, lang.value) || (s.type === "info" ? t.addInfo : t.addQuestion)}</span>
+                <b>{i + 1}</b><span>{pick(s.text, lang.value) || ({ info: t.addInfo, question: t.addQuestion, video: t.videoPage }[s.type])}</span>
                 {s.type === "question" && <span class="minis" aria-hidden="true">{TILES.map(({ name }, n) => <i key={n} class={`${name} ${s.options[n]?.correct ? "on" : ""}`} />)}</span>}
+                {s.type !== "info" && (s.media || s.type === "video") && <i><Icon name={s.type === "video" || s.media?.kind === "video" ? "film" : "image"} /></i>}
                 {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{slideProblems(s).length > 0 && <Mark />}
               </button>
               {finger && <button type="button" class="grip" aria-label={`${i + 1}. ${t.grip}`} onPointerDown={(e) => grab(e, i)} onKeyDown={(e) => nudge(e, i)}><Icon name="grip" /></button>}
@@ -283,6 +300,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         <div class="strip-add">
           <button type="button" disabled={full} onClick={() => add(newQuestion())}><Icon name="plus" />{t.addQuestion}</button>
           <button type="button" disabled={full} onClick={() => add(newInfo())}><Icon name="plus" />{t.addInfo}</button>
+          {takes && <button type="button" class="wide" disabled={full} onClick={() => add(newVideo())}><Icon name="plus" />{t.addVideoPage}</button>}
         </div>
         {small && <div class="strip-files">{fileButtons}</div>}
       </nav>
@@ -310,7 +328,8 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
           </About>
         ) : slide.type === "info"
           ? <InfoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
-          : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
+          : slide.type === "video" ? <VideoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} done={mediaDone} />
+          : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh} media={takes || slide.media ? mediaDone : undefined}>{problemsHere}</QuestionForm>}
         {small && slide && at !== null && (
           <div class="slide-acts">
             <button type="button" class="btn small quiet" disabled={full} onClick={() => add(copyOf(slide))}><Icon name="copy" />{t.double2}</button>
@@ -333,6 +352,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(false)}><h2>{pick(quiz.title, lang.value) || t.untitled}</h2><Ways quiz={first} onProblems={() => (setStarting(false), setShowProblems(true))} /></Dialog>}
+      {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
           <h2>{t.fixFirst}</h2>
@@ -351,13 +371,13 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
 /** Nothing was written in it yet. */
 /** Another question, so with an id of its own. */
 const copyOf = (s: Slide): Slide => (s.type === "question" ? { ...structuredClone(s), id: crypto.randomUUID() } : structuredClone(s));
-const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.options.some((o) => filled(o.text) || o.correct);
+const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.media && !uploadOf(s) && !s.options.some((o) => filled(o.text) || o.correct);
 
 const Mark = () => <span class="mark" aria-hidden="true">!</span>;
 
 /** Something is written in the other language, but not in this one. */
 function lacks(of: Slide | Quiz, l: Lang): boolean {
-  const texts: Text[] = "slides" in of ? [of.title, of.description] : of.type === "info" ? [of.text, of.body] : [of.text, of.reference, ...(of.explanation ? [of.explanation] : []), ...of.options.map((o) => o.text)];
+  const texts: Text[] = "slides" in of ? [of.title, of.description] : of.type === "video" ? [of.text] : of.type === "info" ? [of.text, of.body] : [of.text, of.reference, ...(of.explanation ? [of.explanation] : []), ...of.options.map((o) => o.text)];
   return texts.some((x) => filled(x) && !x[l]);
 }
 
@@ -441,6 +461,19 @@ function InfoForm({ slide, lg, put, fresh, children }: { slide: Extract<Slide, {
   );
 }
 
+/** A page of its own with only a video on it. */
+function VideoForm({ slide, lg, put, done }: { slide: Extract<Slide, { type: "video" }>; lg: Lang; put: (part: Partial<Slide>) => void; done: MediaDone }) {
+  return (
+    <>
+      <div class="ed-stage"><div class="card paper">
+        <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.overVideo} label={t.overVideo} lines="one" onChange={(text) => put({ text })} />
+        <MediaBox slide={slide} only="video" put={put} done={done} />
+      </div></div>
+      <p class="fine">{t.videoPageHint}</p>
+    </>
+  );
+}
+
 const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
 export function LanguageTabs({ lg, of, onPick, short = false }: { lg: Lang; of: Quiz | Slide; onPick: (lg: Lang) => void; short?: boolean }) {
@@ -503,8 +536,9 @@ const Room = ({ used, max }: { used: number; max: number }) => (
   <small role="status" class={used >= max ? "error" : ""}>{used >= max ? fill(t.roomFull, { max }) : used > max / 2 && fill(t.placeOf, { n: used, all: max })}</small>
 );
 
-/** `wordsOnly`: what a question is wherever it is asked, without how one quiz asks it. */
-export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false, children }: { slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh?: boolean; wordsOnly?: boolean; children?: ComponentChildren }) {
+type MediaDone = (upload: Upload, media: { id: string; kind: "picture" | "video" }) => void;
+/** `media`: files can be added, and what to do once one is there. `wordsOnly`: what a question is wherever it is asked, without how one quiz asks it. */
+export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false, media, children }: { media?: MediaDone; slide: Question; lg: Lang; put: (part: Partial<Question>) => void; fresh?: boolean; wordsOnly?: boolean; children?: ComponentChildren }) {
   const set = (n: number, part: Partial<Question["options"][number]>) => {
     const options = [0, 1, 2, 3].map((i) => slide.options[i] ?? { text: { ro: "", en: "" }, correct: false });
     put({ options: options.map((o, i) => (i === n ? { ...o, ...part } : o)) });
@@ -515,6 +549,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
       <div class="ed-stage">
       <div class={`card paper ${slide.showText || wordsOnly ? "" : "unseen"}`}>
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
+        {media && <MediaBox slide={slide} put={put as (part: Partial<Slide>) => void} done={media} />}
       </div>
       <div class="options">
         {TILES.map(({ name }, n) => {
@@ -531,6 +566,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
       </div>
       </div>
       {children}
+      {slide.media?.kind === "video" && !wordsOnly && <p class="fine">{t.videoFirst}</p>}
       {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
       <div class="settings">
         {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {secondsFor({ ...slide, seconds: undefined })}{"\u00a0"}s</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>

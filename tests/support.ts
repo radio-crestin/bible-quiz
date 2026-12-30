@@ -28,8 +28,9 @@ export class Person {
 
   async send(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: any; location: string | null }> {
     const headers: Record<string, string> = { origin: this.site, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "), ...more };
-    if (body !== undefined) headers["content-type"] = "application/json";
-    const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
+    const bytes = body instanceof Uint8Array;
+    if (body !== undefined) headers["content-type"] = bytes ? "application/octet-stream" : "application/json";
+    const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : bytes ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) });
     for (const line of response.headers.getSetCookie()) {
       const [name, ...value] = line.split(";")[0]!.split("=");
       this.cookies.set(name!, value.join("="));

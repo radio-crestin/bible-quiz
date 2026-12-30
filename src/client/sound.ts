@@ -13,6 +13,8 @@ const silent = () => own ?? muted;
 const watchers = new Set<() => void>();
 
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
+/** A video is on, with a sound of its own: the music and the tension under a question are silent meanwhile. */
+let film = false;
 /** Browsers allow sound only after a touch or a key in the same window. */
 function wake(): Promise<void> {
   if (!audio) {
@@ -21,13 +23,13 @@ function wake(): Promise<void> {
     out.gain.value = silent() ? 0 : LOUD;
     out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
     band = audio.createGain();
-    band.gain.value = level;
+    band.gain.value = film ? 0 : level;
     band.connect(out);
     hits = audio.createGain();
     hits.gain.value = hit;
     hits.connect(out);
     tension = audio.createGain();
-    tension.gain.value = level * TENSE;
+    tension.gain.value = film ? 0 : level * TENSE;
     tension.connect(out);
     audio.onstatechange = tell;
   }
@@ -39,6 +41,9 @@ function setBand() {
   if (!audio) return;
   const now = audio.currentTime;
   band.gain.cancelScheduledValues(now);
+  tension.gain.cancelScheduledValues(now);
+  tension.gain.setTargetAtTime(film ? 0 : level * TENSE, now, 0.05);
+  if (film) return void band.gain.setTargetAtTime(0, now, 0.15);
   if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
   else band.gain.setTargetAtTime(level, now, 0.05);
 }
@@ -57,6 +62,15 @@ export const sound = {
   get awake() {
     return audio?.state === "running";
   },
+  /** Nothing is to be heard in this window. */
+  get silent() {
+    return silent();
+  },
+  film(on: boolean) {
+    if (film === on) return;
+    film = on;
+    setBand();
+  },
   wake,
   /**
    * The first touch or key anywhere in this window wakes the sound, for as long as the page that makes it is open. `then` runs in each, while it still counts as one.
@@ -74,7 +88,6 @@ export const sound = {
   },
   set music(loud: number) {
     level = loud;
-    if (audio) tension.gain.setTargetAtTime(loud * TENSE, audio.currentTime, 0.05);
     setBand();
   },
   set effects(loud: number) {

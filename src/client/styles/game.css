@@ -181,3 +181,22 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
   .wall { --u: min(1.75vw, 1.1vh); } .join-bar { grid-template-columns: 1fr auto; gap: calc(var(--u) * 1.6); } .join-bar .qr { grid-area: 1 / 2 / 3 / 3; } .join-bar .join-code { font-size: calc(var(--u) * 7); } .ask-top { flex: 0 1 calc(var(--u) * 58); } .ask-scene .scene-in { justify-content: center; }
   .board ol { width: 100%; } .stand { width: 31vw; } .scene .sheet { padding-inline: calc(var(--u) * 3); } .wall .tiles { height: calc(var(--u) * 26); } .foot { height: auto; min-height: calc(var(--u) * 4.2); flex-wrap: wrap; }
 }
+
+/* A question's picture: with its words in one place, so that the answers stay where they are. Its shape is always whole. */
+.look { display: grid; place-items: center; min-width: 0; min-height: 0; width: 100%; height: 100%; padding: 0; border-radius: 10px; } .look img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; min-height: 0; border-radius: inherit; object-fit: contain; }
+.look-large { display: grid; place-items: center; } .look-large img { display: block; max-width: 100%; max-height: calc(100dvh - 120px); width: auto; height: auto; border-radius: 8px; } dialog:has(.look-large) { width: min(1100px, calc(100vw - 20px)); } dialog:has(.look-large) .dialog-in { padding: 58px 10px 10px; }
+.turn .sheet.pictured { display: grid; grid-template-rows: minmax(0, 1fr) fit-content(42%); place-content: stretch; gap: 6px; padding: 8px 10px 11px; font-size: clamp(1.15rem, 3.4dvh, 1.9rem); } .turn .pictured .asks { display: grid; align-content: center; min-height: 0; overflow: hidden; }
+.host-card .look { height: auto; } .host-card .look img, .look-film { max-height: 200px; max-width: 100%; margin: 0 auto; border-radius: 8px; }
+@media (orientation: landscape) and (max-height: 520px) { .turn .sheet.pictured { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; } .turn .sheet.pictured:not(:has(.look)) { grid-template-columns: 1fr; } }
+.turn .sheet.pictured:not(:has(.look)) { grid-template-rows: minmax(0, 1fr); }
+.scene .sheet.pictured { grid-template: minmax(0, 1fr) / minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 1.4) calc(var(--u) * 3); --big: 4.4; } .scene .pictured.size-1 { --big: 3.8; } .scene .pictured.size-2 { --big: 3.2; } .scene .pictured.size-3 { --big: 2.7; } .scene .pictured.size-4 { --big: 2.2; } .scene .sheet.pictured:not(:has(.look)) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+@media (max-aspect-ratio: 1/1) { .scene .sheet.pictured { grid-template: minmax(0, 1.5fr) auto / minmax(0, 1fr); gap: calc(var(--u) * 1.4); } }
+
+/* A video, as large as there is room for it in its own shape */
+.watch { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: min(1120px, 100%); margin: 0 auto; padding: 6px 12px 14px; text-align: center; } .watch h1 { max-width: 30em; font: 700 clamp(1.15rem, 3.2dvh, 1.8rem)/1.2 var(--calm); }
+.film { container-type: size; flex: 1 1 0; align-self: stretch; min-height: 0; display: grid; place-content: center; justify-items: center; gap: 10px; }
+.film-box { --side: calc(100cqh - var(--under-film, 0px)); position: relative; width: min(100cqw, calc(var(--side) * var(--wide) / var(--high))); aspect-ratio: var(--wide) / var(--high); border-radius: 12px; background: #060d33; overflow: hidden; } .film:has(.btn, .link) { --under-film: 62px; } .film:has(.btn):has(.link) { --under-film: 116px; }
+.film-box :is(video, img) { display: block; width: 100%; height: 100%; object-fit: contain; } .film-box.ended :is(video, img), .film-box:not(:has(video)) img { opacity: .35; }
+.film-says { position: absolute; inset: 0; display: grid; place-content: center; padding: 14px; color: #fff; font-weight: 800; font-size: 1.15rem; line-height: 1.25; text-shadow: 0 1px 6px #000a; } .film-line { position: absolute; inset: auto 0 0; height: 6px; background: var(--gold); transform: scaleX(var(--part)); transform-origin: left; transition: transform .3s linear; }
+.film .link { min-height: 44px; color: #fff; }
+.film-scene .scene-in { gap: calc(var(--u) * 1.4); } .film-scene h1 { flex: none; font: 700 calc(var(--u) * 3.8)/1.15 var(--calm); text-align: center; } .film-scene h1:is(.size-2, .size-3) { font-size: calc(var(--u) * 2.8); } .film-scene .film-box { border-radius: calc(var(--u) * 1.2); } .film-scene .film-says { font-size: calc(var(--u) * 2.6); }

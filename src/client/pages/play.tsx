@@ -5,6 +5,7 @@ import type { Text } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { call, takePlace } from "../api";
 import { Logo } from "../art";
+import { Watch } from "../film";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
@@ -12,7 +13,7 @@ import { keepName, useName } from "../mine";
 import { useReports } from "../report";
 import { back, useHold } from "../route";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { Ask, Back, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
 import { streak, t } from "../words";
 import { fill } from "../words-look";
@@ -79,7 +80,7 @@ export function Play({ code }: { code: string }) {
   const { me, slide } = view;
   const alone = view.way === "alone";
   const closed = view.phase === "reveal" || view.phase === "board";
-  const asked = me && slide?.type === "question" && (!closed || me.result) ? me : null;
+  const asked = me && slide?.type === "question" && view.phase !== "watch" && (!closed || me.result) ? me : null;
   const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
   const waiting = !inside || view.phase === "lobby";
   return (
@@ -96,6 +97,7 @@ export function Play({ code }: { code: string }) {
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
+        : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && scores(view, me))} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
@@ -108,11 +110,14 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} action={me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={me.leads && view.phase === "watch" ? (alone || !view.sounds) && <SkipFilm view={view} say={game.say} /> : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
     </div>
   );
 }
+
+/** For everyone at once: alone, or in one room, where whoever leads sees that it is enough. In different places each one has a way past it of their own. */
+const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button type="button" class="btn go" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><span>{t.filmSkip}</span><Icon name="next" /></button>;
 
 /** What stands beside the answer: the own place, or the team's; and the leaderboard, when it is time for it. */
 function scores(view: View, me: NonNullable<View["me"]>) {

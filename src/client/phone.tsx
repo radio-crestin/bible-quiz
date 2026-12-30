@@ -7,6 +7,7 @@ import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
 import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
+import { Look } from "./film";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { Icon, Medal, Tile, Words, useCount } from "./ui";
@@ -96,7 +97,7 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
       if (line) words(line, note!);
       const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
-      if (sheet) words(sheet.querySelector("h1")!, sheet);
+      if (sheet) { const asks = sheet.querySelector("h1")!; words(asks, asks.parentElement!); }
       const why = box.querySelector<HTMLElement>(".why-sheet");
       if (why) {
         why.style.fontSize = "";
@@ -139,7 +140,8 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   };
   const pick = (n: number) => (!slide.many ? give([n]) : !mine && setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]));
   const letters = (text?: Text | null) => (text ? inLang(text, lang.value).length : 0);
-  const ask = slide.explains ? 0.52 : Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
+  const { media } = slide;
+  const ask = slide.explains || media ? 0.52 : Math.min(0.52, 0.3 + letters(slide.text) / 900); // how much of the height is the question's: known before its answers come
   const right = (n: number) => Boolean(slide.correct?.includes(n));
 
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -195,7 +197,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           </div>
           {why}
         </>) : (
-          <div key="sheet" class="sheet"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div>
+          <div key="sheet" class={`sheet ${media ? "pictured" : ""}`}>{media && <Look of={media} />}<div class="asks"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>

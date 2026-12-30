@@ -83,6 +83,11 @@ describe("a video", () => {
     const web = join(at, "web.webm");
     ffmpeg("-i", file, "-c:v", "libvpx", web);
     expect(await make(web, out())).toMatchObject({ kind: "video", width: 640, height: 360 });
+    // Recorded in a browser, it does not say how long it is.
+    const live = join(at, "live.webm");
+    await Bun.write(live, Bun.spawnSync(["ffmpeg", "-v", "error", "-i", web, "-c", "copy", "-f", "webm", "-live", "1", "pipe:1"]).stdout);
+    expect(probe(live).format.duration).toBeUndefined();
+    expect((await make(live, out())).seconds).toBeCloseTo(1, 0);
   }, 60_000);
 
   test("keeps within its box at any size", () => {

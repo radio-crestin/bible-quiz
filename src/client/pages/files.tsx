@@ -25,6 +25,7 @@ export function Download({ quiz, onClose }: { quiz: Quiz; onClose: () => void })
           <button key={format} type="button" onClick={() => (save(fileOf(quiz, format, lang.value), `${fileName(quiz)}.${format}`), onClose())}><Icon name="download" /><span><strong>{FORMATS[format]}</strong><small>{about(format)}</small></span></button>
         ))}
       </div>
+      {quiz.slides.some((s) => s.type !== "info" && s.media) && <p class="fine">{t.tablesNoMedia}</p>}
     </Dialog>
   );
 }
@@ -59,7 +60,7 @@ const noteWords = ({ why, what }: Note): string =>
     link: () => say(`„${what}” nu este o adresă de internet completă, așa că nu am importat-o.`, `“${what}” isn't a full web address, so we left it out.`),
     which: () => say(`am luat „${what}” drept locul variantei în listă. Verifică răspunsul corect.`, `we took “${what}” as the option's place in the list. Check the right answer.`),
   })[why]();
-const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect })[p];
+const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo })[p];
 
 interface Ready extends Read { quiz: Quiz; problems: QuizFull["problems"] }
 
@@ -185,7 +186,7 @@ function Found({ of: { quiz, problems, found, lost } }: { of: Ready }) {
         {quiz.slides.map((s, i) => (
           <li key={i}>
             <strong>{pick(s.text, lang.value) || "…"}</strong>
-            <span>{s.type === "info" ? pick(s.body, lang.value) : s.options.map((o, n) => <span key={n} class={o.correct ? "right" : ""}>{o.correct && <Icon name="check" />}{pick(o.text, lang.value)}</span>)}</span>
+            <span>{s.type === "video" ? t.textFilm : s.type === "info" ? pick(s.body, lang.value) : s.options.map((o, n) => <span key={n} class={o.correct ? "right" : ""}>{o.correct && <Icon name="check" />}{pick(o.text, lang.value)}</span>)}</span>
           </li>
         ))}
       </ol>
