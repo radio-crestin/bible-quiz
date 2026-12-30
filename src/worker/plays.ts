@@ -24,7 +24,7 @@ export function countPlay(db: Database, quizId: string, { games, score }: Counte
 }
 
 const write = async (db: Database, quizzes: Waiting["quizzes"]) => void (await db.prepare(
-  `INSERT INTO play (quiz_id, games, ended, score) SELECT id, (n ->> 'games')::int, (n ->> 'ended')::int, (n ->> 'score')::int FROM json_each(?1::json) AS new (quiz_id, n) JOIN quiz ON quiz.id = new.quiz_id
+  `INSERT INTO play (quiz_id, games, ended, score) SELECT id, (sums ->> 'games')::int, (sums ->> 'ended')::int, (sums ->> 'score')::int FROM json_each(?1::json) AS new (quiz_id, sums) JOIN quiz ON quiz.id = new.quiz_id
    ON CONFLICT (quiz_id) DO UPDATE SET games = play.games + excluded.games, ended = play.ended + excluded.ended, score = play.score + excluded.score`,
 ).bind(JSON.stringify(Object.fromEntries(quizzes))).run());
 
