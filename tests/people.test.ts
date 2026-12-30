@@ -13,20 +13,15 @@ const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
 const quiz = (title: string) => ({ format: "bible-quiz/1", title: { ro: title, en: title }, slides: [{ type: "info", text: "Salut" }] });
 
 describe.concurrent("an account", () => {
-  test("asks for no name: one that is sent is not kept, and the site gives a random one", async () => {
+  test("keeps no name that comes with the sign-up, only the one its person then chooses", async () => {
     const email = at("nume");
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
-    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", email, password: true, owner: false, reports: 0 });
-    for (const [lang, kind] of [["ro", "man"], ["en", "woman"]] as const) {
-      const offered = (await person.send("GET", `/api/names?lang=${lang}`)).body;
-      expect((await person.send("POST", "/api/me/name", { name: offered[kind] })).status).toBe(200);
-      expect((await person.send("GET", "/api/me")).body.name).toBe(offered[kind]);
-    }
-    const { name } = (await person.send("GET", "/api/me")).body;
+    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", onTop: null, email, password: true, owner: false, reports: 0 });
+    expect((await person.send("POST", "/api/me/name", { name: "  Cămila\u200b   Grăbită " })).body).toEqual({ name: "Cămila Grăbită" });
     expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
-    for (const typed of ["Ion Popescu", "Ion7", "Miriam 27", "Miriam", "Miriam0", "Miriam999", "constructor1", ""]) expect((await person.send("POST", "/api/me/name", { name: typed })).status).toBe(422);
-    expect((await person.send("GET", "/api/me")).body.name).toBe(name);
+    for (const nothing of ["", " \n", "\u200b", "…", 7]) expect((await person.send("POST", "/api/me/name", { name: nothing })).status).toBe(422);
+    expect((await person.send("GET", "/api/me")).body.name).toBe("Cămila Grăbită");
     const all = JSON.stringify((await person.send("GET", "/api/me/data")).body);
     expect(all).not.toMatch(/Popescu|me\.jpg/);
   });
@@ -44,11 +39,23 @@ describe.concurrent("an account", () => {
     const { id } = (await ana.send("GET", "/api/me")).body;
     expect((await dan.send("GET", `/api/me/data?of=${id}`)).status).toBe(409);
     expect(await dan.send("POST", `/api/auth/delete-user?of=${id}`, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: "OTHER_ACCOUNT" } });
-    const { woman } = (await dan.send("GET", "/api/names?lang=ro")).body;
-    expect((await dan.send("POST", `/api/me/name?of=${id}`, { name: woman })).status).toBe(409);
-    expect((await dan.send("GET", "/api/me")).body).toMatchObject({ email: other, name: "" });
+    expect((await dan.send("POST", `/api/me/name?of=${id}`, { name: "Ana" })).status).toBe(409);
+    expect((await dan.send("POST", `/api/me/top?of=${id}`, { onTop: true })).status).toBe(409);
+    expect((await dan.send("GET", "/api/me")).body).toMatchObject({ email: other, name: "", onTop: null });
     expect((await ana.send("GET", `/api/me/data?of=${id}`)).body.account.email).toBe(email);
     for (const [method, path] of [["GET", "data"], ["POST", "name"]] as const) expect((await new Person().send(method, `/api/me/${path}`, method === "POST" ? { lang: "ro" } : undefined)).status).toBe(401);
+  });
+
+  test("remembers whether its person wants to be on the leaderboard, in every browser, and says so in their data", async () => {
+    const email = at("clasament"), person = await Person.signedUp("clasament", email), elsewhere = new Person();
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    for (const onTop of [true, false]) {
+      expect((await person.send("POST", "/api/me/top", { onTop })).status).toBe(204);
+      expect((await elsewhere.send("GET", "/api/me")).body.onTop).toBe(onTop);
+      expect((await person.send("GET", "/api/me/data")).body.account.onlineLeaderboard).toBe(onTop);
+    }
+    for (const odd of ["yes", null, 1]) expect((await person.send("POST", "/api/me/top", { onTop: odd })).status).toBe(422);
+    expect((await new Person().send("POST", "/api/me/top", { onTop: true })).status).toBe(401);
   });
 
   test("is signed out where its person asks for it, for good, and stays signed in elsewhere", async () => {

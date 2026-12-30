@@ -54,12 +54,12 @@ async function play({ code, token }: { code: string; token: string }, seats: Sea
   await Promise.all(seats.map((s) => s.phase("podium")));
   return host;
 }
-/** Sockets that never join, each asking for names as often as the site lets it. */
+/** Sockets that never join, each asking for the time as often as the site lets it. */
 async function noise(code: string) {
   const seats: Seat[] = [];
   while (seats.length < 590) seats.push(...(await Promise.all(Array.from({ length: 59 }, () => Seat.open(code, { role: "player" }, site)))));
   while (!ended) {
-    for (const seat of seats) if (seat.closed === null) seat.say({ t: "names", lang: "ro" });
+    for (const seat of seats) if (seat.closed === null) seat.say({ t: "clock", c: 0 });
     await Bun.sleep(205);
   }
 }

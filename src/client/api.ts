@@ -3,7 +3,7 @@ import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Viewer } from "../worker/auth";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
-import { dropPass, keepPass, passOf, passes } from "./live";
+import { dropGame, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { store, useStore } from "./store";
 import { notRight, t } from "./words";
@@ -17,7 +17,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, "mail-often": t.mailOften, "mail-full": t.mailFull,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -53,7 +53,7 @@ export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me")
 /** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
 export function useWho() {
   useEffect(() => {
-    const look = () => call<Me | null>("GET", "/api/me").then((now) => now?.id !== me.value?.id && me.set(now), () => {});
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => (now?.id !== me.value?.id || now?.onTop !== me.value?.onTop) && me.set(now), () => {});
     addEventListener("focus", look);
     return () => removeEventListener("focus", look);
   }, []);
@@ -61,9 +61,12 @@ export function useWho() {
 }
 
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them. */
+/** Where the browser keeps the name last played with: see mine.ts. */
+export const LAST_NAME = "bq:name";
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees the name it played with. */
 export function signedOut() {
-  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropPass(code, "host"), dropPass(code, "player");
+  localStorage.removeItem(LAST_NAME);
+  for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);
 }
 
@@ -103,8 +106,8 @@ export function takePlace(code: string, plays: boolean) {
 }
 
 /** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
-export async function startGame(quizId: string, { replace = false, hosts = false, alone = false } = {}) {
-  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone });
+export async function startGame(quizId: string, { replace = false, hosts = false, alone = false, apart = false } = {}) {
+  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone, apart });
   const plays = !game.hosts;
   keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
   go(plays ? `/${code}` : `/host/${code}`, { replace });

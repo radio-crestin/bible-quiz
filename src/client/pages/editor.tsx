@@ -5,10 +5,11 @@ import { secondsFor } from "../../shared/reading";
 import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
-import { Failed, type QuizFull, me, quizzes, startGame, wordsOf } from "../api";
+import { Failed, type QuizFull, me, quizzes, wordsOf } from "../api";
 import { OptionIcon, TILES, icons } from "../art";
 import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion } from "../files";
+import { Ways } from "../online";
 import { go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
@@ -228,10 +229,11 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
       setFailed(wordsOf(e));
     }
   };
+  const [starting, setStarting] = useState(false);
   const start = () => act(async () => {
     if (problems.length) return setShowProblems(true);
     await save();
-    await startGame(first.id);
+    setStarting(true);
   });
   const full = quiz.slides.length >= LIMITS.slides;
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
@@ -330,6 +332,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
       {files && (files.bring
         ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
+      {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(false)}><h2>{pick(quiz.title, lang.value) || t.untitled}</h2><Ways quiz={first} onProblems={() => (setStarting(false), setShowProblems(true))} /></Dialog>}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
           <h2>{t.fixFirst}</h2>

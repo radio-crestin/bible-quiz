@@ -1,18 +1,21 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Names, type Ranked, type View, isRobot } from "../../shared/protocol";
+import { nameOf } from "../../shared/names";
+import { type Ranked, type View, isRobot } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
+import { type QuizCard, changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keyFor, myResults } from "../mine";
+import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Invite, Late, Row, WaitingNow, playOnline, useAct } from "../online";
-import { Icon, LeaderboardEvery, Loading, NamePick, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
-import { counted, lang, num, place, t } from "../words";
-import { PickQuiz, WallButton } from "./host";
+import { counted, num, place, t } from "../words";
+import { NextOnes } from "../next";
+import { QuizDialog } from "./home";
+import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
 type Me = NonNullable<View["me"]>;
@@ -30,30 +33,58 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Before an online lobby: a name, and whether the others may see it. Nothing is chosen for anybody. */
+/** Before an online lobby: a name. The first time, a window then asks whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
   const { act, busy, failed } = useAct();
-  const [who, setWho] = useState<keyof Names | null>(null);
-  const name = live && who ? game.names?.[who] : undefined;
-  const another = () => game.say({ t: "names", lang: lang.value });
-  useEffect(() => void (live && another()), [live, lang.value]);
-  const facts = [t.topSees, t.topKeeps, t.topRemove];
+  const [typed, setTyped] = useName();
+  const [tried, setTried] = useState("");
+  const [asks, setAsks] = useState<"join" | "change" | null>(null); // on their way in, or only for another answer
+  useWho(); // the answer may be changed in another window meanwhile
+  const onTop = useOnTop();
+  const name = nameOf(typed), ready = live && Boolean(name) && !busy && onTop !== undefined;
+  useEffect(() => void (game.refused && setAsks(null)), [game.refused]); // what is wrong with the name is said behind the window
+  const join = async (shown: boolean) => {
+    const key = shown ? await keyFor(view.quizId!) : undefined;
+    keepName(name!);
+    setTried(name!);
+    game.say({ t: "join", name: name!, key });
+  };
+  const enter = () => ready && (onTop === null ? setAsks("join") : void act(async () => {
+    const now = onTop && (await onTopNow()); // a yes from before is only used while it still stands
+    return now === null ? setAsks("join") : join(now);
+  }));
+  const answer = (yes: boolean) => act(async () => {
+    await setOnTop(yes);
+    return asks === "join" ? join(yes) : setAsks(null);
+  });
+  const sent = asks === "join" && Boolean(name) && tried === name; // the lobby comes at once: no second answer meanwhile
   return (
     <main class="play-mid">
       <Late code={view.code} />
-      <div class="card entry pop">
+      <form class="card entry pop" onSubmit={(e) => (e.preventDefault(), enter())}>
         <p class="tag"><Words of={view.title} /></p>
-        <div class="entry-name"><NamePick names={live ? game.names : null} who={who} onWho={setWho} onOther={another} /></div>
-        <h1>{t.askTop}</h1>
-        <ul class="kept">{facts.map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
-        <div class="pair">
-          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => act(async () => game.say({ t: "join", name: name!, key: await keyFor(view.quizId!) }))}>{t.topYes}</button>
-          <button type="button" class="btn quiet big" disabled={!name || busy} onClick={() => game.say({ t: "join", name: name! })}>{t.topNo}</button>
-        </div>
-        {failed && <p class="error" role="alert">{failed}</p>}
-        <p class="fine">{t.topNoHint} <a href="/privacy" target="_blank">{t.privacy}</a></p>
-      </div>
+        <h1><label for="name">{t.yourName}</label></h1>
+        <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : ""} />
+        <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
+        {typeof onTop === "boolean" && asks !== "join" && <p class="fine">{onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks("change")}>{t.change}</button></p>}
+        {failed && !asks && <p class="error" role="alert">{failed}</p>}
+        <p class="fine"><a href="/privacy" target="_blank">{t.privacy}</a></p>
+      </form>
+      {asks && (
+        <Dialog onClose={() => setAsks(null)} label={t.askTop}>
+          <div class="join">
+            <h1>{t.askTop}</h1>
+            <ul class="kept">{[t.topSees, t.topKeeps, t.topRemove].map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+            <div class="pair">
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(true)}>{t.topYes}</button>
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(false)}>{t.topNo}</button>
+            </div>
+            {failed && <p class="error" role="alert">{failed}</p>}
+            <p class="fine">{t.topNoHint}</p>
+          </div>
+        </Dialog>
+      )}
     </main>
   );
 }
@@ -74,7 +105,7 @@ function OnlineLobby({ view, me, say }: Props) {
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
         : <><p>{t.youAreIn}</p><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
-      <Invite code={view.code} onSend={(sent) => say({ t: "invited", sent })} />
+      <Invite code={view.code} onSend={() => say({ t: "invited", sent: true })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
         : <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
@@ -101,7 +132,8 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
       {!inviting && <Invite code={view.code} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
-      {opened && <div class="opener"><WallButton view={view} say={say} /><PlayOrHost plays onChange={onHost!} /></div>}
+      {opened && <div class="card team-card"><RoomCard view={view} say={say} /></div>}
+      {opened && <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
         <div class="card team-card">
           <h2>{t.inTeams}</h2>
@@ -158,10 +190,26 @@ function Scores({ view, me }: { view: View; me: Me }) {
   return <ol class="rows">{ahead.map((p) => row(p))}{row(me, t.onlyYou)}{behind.map((p) => row({ ...p, rank: p.rank + 1 }))}</ol>;
 }
 
+const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
+/** What to play next, for everyone who is there at the end. */
+export function Suggested({ view, me }: { view: View; me: Me }) {
+  const [open, setOpen] = useState<QuizCard | null>(null);
+  const leads = opened(view, me);
+  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
+  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
+  return (
+    <>
+      <NextOnes quizId={view.quizId} hint={leads && view.way !== "alone" ? t.pickAnotherHint : undefined} onPick={next} />
+      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 /** The end: your place, the winners, and what comes next. */
-export function End({ view, me, say, live, report }: Props & { live: boolean; report: ComponentChildren }) {
+export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
+  const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useLeft(view.screens ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
@@ -180,10 +228,10 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
       ) : me.leads ? (
         <>
           <button type="button" class="btn big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
-          {passOf(view.code, "host") && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
+          {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      {report}
+      <Suggested view={view} me={me} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}
