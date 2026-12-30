@@ -50,7 +50,7 @@ async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean
   phones.push(phone);
   let asked = false, here = false, ready = false, planned = -1;
   phone.onView = (view, before) => {
-    if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e6)}`, key });
+    if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e9)}`, key });
     if (view.me && !here) (here = true), notes.time("join", now() - began), joined();
     if (!view.me) return;
     step(part, view, before);
