@@ -8,7 +8,7 @@ import { draw, drawn } from "../src/worker/random";
 import { keepReport } from "../src/worker/reports";
 import { type Ready, putReady } from "../src/worker/shelf";
 import { table } from "./database";
-import { Person, Seat } from "./support";
+import { Person, Seat, sql } from "./support";
 
 setDefaultTimeout(60_000); // all the ready quizzes go into a database of its own, and the machine may be busy
 
@@ -170,5 +170,57 @@ describe("a random game", () => {
     expect([one.status, two.body.code]).toEqual([200, one.body.code]);
     for (const id of ["random-15", "rc-general-quick"]) expect((await new Person().send("GET", `/api/quizzes/${id}/top`)).status).toBe(404);
     for (const quizId of ["random-99", "random-15-people-nobody", "random-15-people-david' OR 1=1"]) expect((await post("/api/games", { quizId })).status).toBe(404);
+  });
+
+  test("a wrong question is reported from it, also once other questions came, and is written down for a ready quiz that has it", async () => {
+    const { body } = await post("/api/games", { quizId: "rc-general-quick", friends: true });
+    const ana = await Seat.player(body.code, { host: body.token });
+    const ask = (what: string, more = {}) => post(`/api/games/${body.code}/${what}`, { ...ana.joined, ...more });
+    const report = async (question: string, answer: string) => {
+      expect((await ask("reports", { question, answer })).status).toBe(204);
+      expect(await sql(`SELECT q.owner_id, r.quiz_id LIKE 'rc-%' AND r.quiz_id NOT LIKE 'rc-general-%' AS ready, strpos(q.data, '"${question}"') > 0 AS has FROM report r JOIN quiz q ON q.id = r.quiz_id WHERE r.answer = '${answer}'`)).toEqual([{ owner_id: null, ready: true, has: true }]);
+    };
+    ana.next();
+    await ana.phase("open", 0);
+    await Bun.sleep(Math.max(0, ana.view!.opensAt - Date.now()) + 60);
+    ana.answer(0);
+    await ana.phase("reveal", 0);
+    const [first] = (await ask("shown")).body;
+    const word = crypto.randomUUID();
+    await report(first.id, `now ${word}`);
+    ana.say({ t: "end" });
+    await ana.phase("podium");
+    ana.say({ t: "again" });
+    await ana.phase("lobby");
+    const other = await Seat.player(body.code); // nobody reports the same question twice: they were not in that game
+    expect((await post(`/api/games/${body.code}/reports`, { ...other.joined, question: first.id, answer: `never ${word}` })).status).not.toBe(204);
+    expect((await ask("shown")).body.map((q: { id: string }) => q.id)).toEqual([first.id]);
+    ana.leave(), other.leave();
+  });
+
+  test("online, played to the end by somebody who may be on leaderboards: nothing of it is kept, but that it was played", async () => {
+    const run = crypto.randomUUID().slice(0, 8), quizId = `rc-general-test-${run}`; // two questions, so that it is soon over
+    await sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) SELECT '${quizId}', 1, position, 2, jsonb_set(data::jsonb, '{slides}', jsonb_path_query_array(data::jsonb, '$.slides[0 to 1]'))::text, 0, 1 FROM quiz WHERE id = 'rc-general-quick'`);
+    try {
+      const [ana, dan] = [new Person(), new Person()];
+      const { code } = (await ana.send("POST", "/api/online", { quizId })).body;
+      const seats = await Promise.all([ana, dan].map(async (who) => Seat.player(code, { key: (await who.send("POST", "/api/results/key", { quizId })).body.key })));
+      for (const s of seats) s.say({ t: "ready" });
+      for (const index of [0, 1]) {
+        await Promise.all(seats.map(async (s) => {
+          await s.until((x) => x.view?.phase === "open" && x.view.index === index, 20_000);
+          await Bun.sleep(Math.max(0, s.view!.opensAt - Date.now()) + 60);
+          s.answer(0);
+        }));
+      }
+      await Promise.all(seats.map((s) => s.until((x) => x.view?.phase === "podium", 20_000)));
+      let played: any[] = [];
+      for (const end = Date.now() + 5000; !played[0]?.ended && Date.now() < end; await Bun.sleep(50)) played = await sql(`SELECT games, ended FROM play WHERE quiz_id = '${quizId}'`);
+      expect(played).toEqual([{ games: 1, ended: 1 }]);
+      expect(await sql(`SELECT name FROM result WHERE quiz_id = '${quizId}'`)).toEqual([]);
+      expect((await ana.send("GET", "/api/results")).body).toEqual([]);
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${quizId}'`);
+    }
   });
 });
