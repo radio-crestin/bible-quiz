@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { CDPServer } from "@lightpanda/browser";
+import { type Browser, type Page, chromium } from "playwright-core";
+import { Person, SITE } from "./support";
+
+/** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
+setDefaultTimeout(30_000);
+process.env.LIGHTPANDA_DISABLE_TELEMETRY = "true";
+let server: Awaited<ReturnType<typeof CDPServer.launch>>, browser: Browser, quizzes: string[];
+beforeAll(async () => {
+  server = await CDPServer.launch({ loadResources: ["stylesheet"] });
+  browser = await chromium.connectOverCDP(server.wsEndpoint);
+  quizzes = (await (await fetch(`${SITE}/api/order?sort=mixed&count=24`)).json()).ids;
+});
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+/** Somebody at a browser of their own, from an address of their own: the site counts the sign-ups from each. */
+async function visit(run: (page: Page) => Promise<void>) {
+  const context = await browser.newContext({ locale: "en-US", extraHTTPHeaders: { "cf-connecting-ip": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
+  context.setDefaultTimeout(8000);
+  try {
+    await run(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+/** The page before an online game, each time of another quiz: this browser has no place in that lobby yet. */
+async function online(page: Page) {
+  const { code } = (await new Person().send("POST", "/api/online", { quizId: quizzes.pop() })).body;
+  await page.goto(`${SITE}/${code}`);
+  await page.locator("form.entry button[type=submit], form.entry .pair").first().waitFor();
+}
+const asks = (page: Page) => page.getByText("Show your result on the leaderboard?").isVisible();
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+async function signUp(page: Page, name: string) {
+  await page.goto(`${SITE}/panel`);
+  await button(page, "Create a new account").click();
+  await page.fill("[name=email]", `${name}-${crypto.randomUUID()}@example.com`);
+  await page.fill("[name=password]", "o-parola-buna");
+  await page.locator("button[type=submit]").click();
+  await page.locator("#name").waitFor();
+  await page.fill("#name", name);
+  await button(page, "Save").click();
+  await page.locator("#name").waitFor({ state: "detached" });
+}
+
+describe("before a game", () => {
+  test("a name is typed or rolled, another at each press, and none is no name", () => visit(async (page) => {
+    await online(page);
+    const yes = button(page, "Yes, show it"), box = page.locator("#name");
+    expect([await box.inputValue(), await yes.isDisabled()]).toEqual(["", true]);
+    await box.fill("   ");
+    expect(await yes.isDisabled()).toBe(true);
+    const rolled: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      await button(page, "Funny name").click();
+      rolled.push(await box.inputValue());
+    }
+    rolled.forEach((name, i) => expect(name).not.toBe(rolled[i - 1] ?? ""));
+    expect(await yes.isDisabled()).toBe(false);
+    expect(await page.getByText(/\b(fe)?male\b/i).count()).toBe(0);
+  }));
+
+  test("the leaderboard is asked about once, and nobody is shown by the yes of whoever used this computer before", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await online(page);
+    expect(await asks(page)).toBe(true);
+    await button(page, "Yes, show it").click();
+    await page.locator(".invites").waitFor();
+    await online(page);
+    expect([await asks(page), await page.getByText("You'll be on the leaderboard with this name.").isVisible()]).toEqual([false, true]);
+    await page.goto(`${SITE}/account`);
+    await button(page, "Sign out").click();
+    await page.waitForFunction("location.pathname === '/'");
+    await signUp(page, "Dan");
+    await online(page);
+    expect([await asks(page), await page.inputValue("#name")]).toEqual([true, "Dan"]);
+    await button(page, "No, don't show it").click();
+    await page.locator(".invites").waitFor();
+    await online(page);
+    expect([await asks(page), await page.getByText("You won't be on the leaderboard.").isVisible()]).toEqual([false, true]);
+  }));
+
+  test("whoever starts one with friends is asked whether all are in one room, and the page then says so", () => visit(async (page) => {
+    for (const [answer, chosen] of [["Yes, we're together", "Yes, together"], ["No, in different places", "No, apart"]] as const) {
+      await page.goto(`${SITE}/`);
+      await page.locator("main button").filter({ hasText: /\d questions/ }).first().click();
+      await page.locator(".ways button").filter({ hasText: "With friends" }).click();
+      expect(await page.locator(".ways h3").innerText()).toBe("Is everyone in the same room?");
+      await page.locator(".ways button").filter({ hasText: answer }).click();
+      await page.locator("#name").waitFor();
+      await page.fill("#name", "Ana");
+      await button(page, "I'm in!").click();
+      expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
+    }
+  }));
+});
