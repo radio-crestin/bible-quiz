@@ -49,6 +49,13 @@ async function goInUnasked(page: Page) {
   await page.locator(".invites, dialog").first().waitFor();
   expect([await asks(page), await page.locator(".invites").count()]).toEqual([false, 1]);
 }
+/** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
+const at = (page: Page, path: string) => page.waitForFunction((path) => location.pathname === path && document.querySelector("#app > *") !== null, path);
+async function speakOn(page: Page, id: "ro" | "en") {
+  await page.locator("header .language").click();
+  await page.locator(`dialog[open] #language-${id}`).dispatchEvent("click"); // this browser has no top layer: it takes what is under the window to cover it
+  await page.locator("dialog").waitFor({ state: "detached" });
+}
 async function signUp(page: Page, name: string) {
   await page.goto(`${SITE}/panel`);
   await button(page, "Create a new account").click();
@@ -94,7 +101,7 @@ describe("before a game", () => {
     await goInUnasked(page);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
-    await page.waitForFunction("location.pathname === '/'");
+    await page.waitForFunction("location.pathname === '/en/'");
     await signUp(page, dan);
     await online(page);
     await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
@@ -120,6 +127,100 @@ describe("before a game", () => {
       await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
+  }));
+});
+
+describe("the address says the language", () => {
+  test("in English each page opened is under /en/; another language keeps the page, and Back and a reload keep the language", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await at(page, "/en/"); // this browser asks for English
+    expect(await page.locator("a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!).filter((to) => to.startsWith("/") && !to.startsWith("/en/")))).toEqual([]);
+    await page.locator('a[href="/en/assistants"]').first().click();
+    await at(page, "/en/assistants");
+    await page.locator('.leaflet a[href="/en/terms"]').click(); // a link inside a text
+    await at(page, "/en/terms");
+    await speakOn(page, "ro");
+    await at(page, "/terms");
+    await page.getByRole("heading", { name: "Termeni de folosire" }).waitFor();
+    await page.evaluate("history.back()"); // to a page that was open in English
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+    await page.reload();
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+  }));
+
+  test("an address with /en/ is in English for who chose Romanian too, and their choice stays; the installed app goes by the choice", () => visit(async (page) => {
+    const lang = () => page.evaluate("document.documentElement.lang");
+    await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
+    await at(page, "/");
+    expect([await lang(), await page.evaluate("location.search")]).toEqual(["ro", ""]);
+    await page.reload(); // as the app does by itself for a new version
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+    await speakOn(page, "en");
+    await at(page, "/en/");
+    await speakOn(page, "ro");
+    await page.goto(`${SITE}/en/terms`);
+    await at(page, "/en/terms");
+    expect(await lang()).toBe("en");
+    await page.reload();
+    expect(await lang()).toBe("en");
+    await page.goto(`${SITE}/terms`);
+    await at(page, "/terms");
+    expect(await lang()).toBe("ro");
+    await page.goto(`${SITE}/en/?app=en`);
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+  }));
+
+  test("an invitation carries the language it is sent in, and the code to scan none", () => visit(async (page) => {
+    await online(page);
+    const code = (await page.evaluate("location.pathname") as string).slice(-6);
+    await page.fill("#name", "Ana");
+    await goInAsked(page);
+    await button(page, "No, don't show it").click();
+    const send = page.locator('.invites a[href^="https://wa.me/"]');
+    await send.waitFor();
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/en/${code}`);
+    await speakOn(page, "ro");
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/${code}`);
+    const hall = (await new Person().send("POST", "/api/games", { quizId: "easy-start" })).body.code; // an online game has no big screen
+    await page.goto(`${SITE}/en/screen/${hall}`);
+    expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
+  }));
+
+  test("an invitation to a team carries the language too, and lets in whoever changes it on the way", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: "easy-start" })).body;
+    const host = await Seat.open(code, { role: "host", token });
+    host.say({ t: "limit", players: 4 });
+    const ana = await Seat.player(code);
+    ana.say({ t: "create" });
+    await ana.until((s) => Boolean(s.view?.me?.own));
+    const { own } = ana.view!.me!;
+    await page.goto(`${SITE}/en/${code}?team=${own!.key}`);
+    await page.fill("#name", "Dan");
+    await speakOn(page, "ro");
+    await at(page, `/${code}`);
+    expect([await page.inputValue("#name"), await page.evaluate("location.search")]).toEqual(["Dan", `?team=${own!.key}`]);
+    await page.locator("form button[type=submit]").click();
+    const send = page.locator('.team-invite a[href^="https://wa.me/"]');
+    await send.waitFor();
+    for (const [id, home] of [["en", `${SITE}/en/`], ["ro", `${SITE}/`]] as const) {
+      await speakOn(page, id);
+      expect(decodeURIComponent((await send.getAttribute("href"))!)).toContain(` ${home}${code}?team=`);
+    }
+    ana.leave(), host.leave();
+  }));
+
+  test("the installed app keeps its language when it loads again", () => visit(async (page) => {
+    await page.goto(`${SITE}/?app=ro`); // this browser asks for English, and nothing was chosen in it
+    await at(page, "/");
+    await page.goto(`${SITE}/panel`); // as after signing in with Google
+    await at(page, "/panel");
+    await page.reload();
+    await at(page, "/panel");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
 });
 
@@ -219,15 +320,18 @@ describe("in a game", () => {
     await page.goto(`${SITE}/`);
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
     await page.goto(`${SITE}/${code}`);
+    await at(page, `/en/${code}`);
     await page.locator("button.tile", { hasText: "Shem" }).click({ timeout: 10_000 });
     await speak("ro");
     expect([await page.locator(".sheet").innerText(), await chosen.count(), (await chosen.innerText()).trim()]).toEqual(["Cine a fost pe corabie?", 1, "Sem"]);
+    await at(page, `/${code}`);
 
     const pass = JSON.parse((await page.evaluate((code) => localStorage.getItem(`bq:player:${code}`), code))!);
     const seat = await Seat.open(code, { role: "player", id: pass.id, token: pass.token });
     await page.getByRole("heading", { name: "Joci în altă fereastră" }).waitFor();
     await speak("en");
     await page.getByRole("heading", { name: "You're playing in another window" }).waitFor();
+    await at(page, `/en/${code}`);
     seat.leave();
 
     await page.goto(`${SITE}/000001`);
@@ -483,7 +587,53 @@ test("the end of the first page has the two smaller links on a line of their own
   await links.first().waitFor();
   expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
   for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
-    expect(await page.locator(`footer a[href="${path}"]`).count()).toBe(1);
+    expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
+}));
+
+describe("the admin area, with more than one domain", () => {
+  test("whoever looks after them all chooses one; after them, in the same tab, another owner of the main one finds their own", () => visit(async (page) => {
+    const boss = process.env.OWNER_EMAIL ?? "stapan@example.com", second = `${crypto.randomUUID()}@example.com`, other = new URL(SITE).host.replace("127.0.0.1", "ebiblia.localhost");
+    await sql(`DELETE FROM "user" WHERE email = '${boss}'`);
+    for (const email of [boss, second]) await Person.signedUp("stapan", email);
+    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email IN ('${boss}', '${second}')`); // as an emailed link does: tests/admin.test.ts
+    await sql(`INSERT INTO owner (email, added_at) VALUES ('${second}', 0)`);
+    const asked: string[] = [];
+    page.on("request", (r) => void (/\/admin\/(now|quizzes)/.test(r.url()) && asked.push(r.url())));
+    const signIn = async (email: string) => {
+      await page.goto(`${SITE}/en/login`);
+      await page.fill("[name=email]", email);
+      await page.fill("[name=password]", "o-parola-buna");
+      await page.locator("button[type=submit]").click();
+      await page.waitForFunction(() => !location.pathname.endsWith("/login"));
+      await page.goto(`${SITE}/en/admin`);
+    };
+    const figures = page.locator(".figures").first(), choice = page.locator(".domain-choice select");
+    try {
+      await signIn(boss);
+      await choice.waitFor();
+      await choice.selectOption(other);
+      await figures.waitFor();
+      expect(asked.at(-1)).toContain(encodeURIComponent(other));
+      await page.goto(`${SITE}/en/account`);
+      await button(page, "Sign out").click();
+      await page.waitForFunction(() => !location.pathname.endsWith("/account"));
+      asked.length = 0;
+      await signIn(second);
+      await figures.waitFor(); // and not "This page or quiz was not found."
+      expect([asked.length > 0, asked.filter((url) => url.includes("site=")), await choice.count()]).toEqual([true, [], 0]);
+    } finally {
+      await sql(`DELETE FROM owner WHERE email = '${second}'`);
+    }
+  }));
+});
+
+test("the link of somebody named to look after a domain says, once it is over, to ask whoever named them", () => visit(async (page) => {
+  await page.goto(`${SITE}/en/new-password#o-nothingofthekind`);
+  await page.getByText("ask whoever added you").waitFor();
+  expect(await page.locator('main a[href="/en/forgot"]').count()).toBe(0); // no email would come from there
+  await page.goto("about:blank");
+  await page.goto(`${SITE}/en/new-password#nothingofthekind`);
+  await page.locator('main a[href="/en/forgot"]').waitFor();
 }));

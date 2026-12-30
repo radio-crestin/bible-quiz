@@ -36,3 +36,10 @@ test("the biggest game can come in from one address, home page and all, within t
   const [, limit, period] = (await Bun.file("src/server.ts").text()).match(/REQUESTS: limiter\(\{ limit: (\d+), period: (\d+) \}/)!;
   expect([Number(limit) >= MAX_PLAYERS * 10, period]).toEqual([true, "60"]); // a phone asks eight times
 });
+
+test("each domain counts for itself, so that whoever holds one can use up nobody's limit at another", async () => {
+  open = true;
+  Object.assign(env, { SITE: "quiz.example.net" });
+  expect((await ask("/-/site", "198.51.100.7")).counted).toEqual(["quiz.example.net 198.51.100.7"]);
+  Object.assign(env, { SITE: "" });
+});

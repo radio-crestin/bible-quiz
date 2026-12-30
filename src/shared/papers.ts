@@ -1,3 +1,4 @@
+import { addressIn } from "./address";
 import type { Lang } from "./text";
 
 /**
@@ -59,6 +60,7 @@ const privacy: Paper = {
           id: "account", title: ["Dacă îți faci cont", "If you make an account"],
           list: [
             ["Emailul și parola, ca să intri în cont, și data creării contului. Cât ești conectat, păstrăm și când ai intrat.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so."],
+            ["Contul este doar al domeniului pe care l-ai făcut: pe alt domeniu al site-ului îți faci altul.", "The account belongs only to the domain where you made it: on another domain of the site you make another one."],
             ["Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii.", "We keep the password only in a protected form, never as you type it."],
             ["Dacă intri cu Google, păstrăm doar emailul și numărul contului Google, fără nume sau poză.", "With Google we keep only the email and your account's number there, not your name or picture."],
             ["Porecla o alegi tu și nu trebuie să fie numele tău adevărat. Ținem minte și dacă vrei să apari în clasamentul online.", "You choose the nickname, and it doesn't have to be your real name. We also keep whether you want to be on the online leaderboard."],
@@ -142,19 +144,19 @@ const privacy: Paper = {
         },
         {
           id: "owner", title: ["Ce vede cine se ocupă de site", "What whoever looks after the site can see"],
-          text: [["Un singur cont, al proprietarului site-ului, are o pagină de administrare. Acolo vede:", "A single account, the site owner's, has an admin page. There they see:"]],
+          text: [["Au o pagină de administrare doar persoanele care se ocupă de acest domeniu și proprietarul site-ului, care se ocupă de toate domeniile lui. Pentru domeniul de care se ocupă, văd:", "Only the people who look after this domain have an admin page, and the site's owner, who looks after all of its domains. For the domain they look after, they see:"]],
           list: [
             ["conturile: emailul, porecla, când a fost făcut contul, dacă intri cu parolă sau cu Google, câte concursuri ai și dacă ești conectat acum, de când și pe câte dispozitive;", "the accounts: the email, the nickname, when the account was made, whether you sign in with a password or Google, how many quizzes you have, and whether you are signed in now, since when and on how many devices;"],
             ["toate concursurile, și pe cele care nu sunt publice, cu întrebările lor și cine le-a făcut;", "all the quizzes, also those that are not public, with their questions and who made them;"],
             ["câți joacă acum, la ce concursuri, și istoricul jocurilor, fără numele jucătorilor.", "how many are playing now, on which quizzes, and the history of the games, without the players' names."],
           ],
-          soft: ["Nu vede nicio parolă, niciun cod de intrare în cont, codul niciunui joc și nici cine joacă. Folosește ce vede doar ca să aibă grijă de site și să hotărască ce intră în lista publică.", "They see no password, no sign-in code, no game's code, and not who is playing. They use what they see only to look after the site and to decide what goes in the public list."],
+          soft: ["Nu văd nicio parolă, niciun cod de intrare în cont, codul niciunui joc și nici cine joacă. Folosesc ce văd doar ca să aibă grijă de site și să hotărască ce intră în lista publică. Păstrăm emailul fiecăreia cât timp se ocupă de domeniu.", "They see no password, no sign-in code, no game's code, and not who is playing. They use what they see only to look after the site and to decide what goes in the public list. We keep the email of each of them for as long as they look after the domain."],
         },
         {
           id: "why", title: ["De ce putem folosi datele", "Why we can use your data"],
           list: [
             ["Îți oferim contul și jocul la cererea ta, pe baza unui contract cu tine.", "We give you the account and the game because you ask for them, which counts as a contract with you."],
-            ["Ce vede proprietarul site-ului și istoricul jocurilor ne ajută să avem grijă de site și de lista publică, un interes legitim.", "What the site's owner sees, and the history of games, help us look after the site and the public list, a legitimate interest."],
+            ["Ce văd cei care se ocupă de site și istoricul jocurilor ne ajută să avem grijă de site și de lista publică, un interes legitim.", "What those who look after the site see, and the history of games, help us look after the site and the public list, a legitimate interest."],
             ["Adresa IP o folosim pentru siguranța site-ului, un interes legitim.", "We use the IP address for the site's safety, a legitimate interest."],
             ["Numărăm pașii de pe site ca să-l facem mai bun, tot un interes legitim.", "We count the steps on the site to make it better, also a legitimate interest."],
             ["Îți poți face cont de la 16 ani. Poți juca la orice vârstă.", "You must be at least 16 to make an account; to play, age doesn't matter."],
@@ -248,6 +250,7 @@ const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(
 export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }: Facts): string {
   const say = (pair: Pair) =>
     pair[lang === "ro" ? 0 : 1]
+      .replace(/href="(\/[^"]*)"/g, (_, page: string) => `href="${addressIn(lang, page)}"`)
       .replaceAll("{site}", safe(site))
       .replaceAll("{controller}", safe(controller))
       .replaceAll("{mail}", contact && `<a href="mailto:${safe(contact)}">${safe(contact)}</a>`);

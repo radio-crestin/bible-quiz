@@ -1,3 +1,4 @@
+import { isEnglish, languageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
@@ -260,6 +261,7 @@ const WORDS = {
   newPasswordNow: ["Intră cu noua parolă.", "Now sign in with it."],
   linkOver: ["Linkul nu mai merge", "This link no longer works"],
   linkOverWhy: ["A fost folosit deja, a trecut o oră sau parola s-a schimbat între timp. Cere altul.", "It was used already, an hour has passed, or the password was changed since. Ask for another one."],
+  inviteOverWhy: ["Ai deja acces? Intră în cont. Altfel, cere-i celui care te-a adăugat să îți trimită emailul din nou.", "Do you have access already? Sign in. If not, ask whoever added you to send you the email again."],
   linkAgain: ["Cere alt link", "Ask for another link"],
   emailTaken: ["Există deja un cont cu acest email.", "There is already an account with this email."],
   install: ["Instalează aplicația", "Install the app"],
@@ -425,9 +427,14 @@ const WORDS = {
 
 type Word = keyof typeof WORDS;
 
-const stored = localStorage.getItem("bq:lang");
-export const lang = store<Lang>(stored === "ro" || stored === "en" ? stored : navigator.languages.some((l) => l.startsWith("ro")) ? "ro" : "en");
-lang.watch(() => localStorage.setItem("bq:lang", lang.value));
+const known = (what?: string | null) => (what === "ro" || what === "en" ? what : null);
+/** The installed app opens at "?app=en": the language it was installed in. That is a choice too, kept until another is made. */
+const installed = known(/^\?app=(\w+)$/.exec(location.search)?.[1]);
+if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("bq:lang", installed);
+/** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
+export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
+/** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
+export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
@@ -443,6 +450,7 @@ dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
+  account: [["cont", "conturi"], ["account", "accounts"]],
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
   person: [["persoană", "persoane"], ["person", "people"]],
