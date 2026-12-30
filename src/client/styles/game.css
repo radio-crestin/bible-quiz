@@ -19,10 +19,13 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 
 /* A player's phone: joining, waiting, and what is told between questions */
 .play { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; }
-.play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) var(--side) 8px; } .play-top:has(.language) { min-height: var(--top); padding-block: max(10px, env(safe-area-inset-top)) 10px; } /* before the game, all in it lies where the other pages have it */
+.play-top { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) var(--side) 8px; } .play-top:not(.on) { min-height: var(--top); padding-block: max(10px, env(safe-area-inset-top)) 10px; } /* before the game, all in it lies where the other pages have it */
 .play-corner { margin-left: auto; display: flex; align-items: center; gap: 8px; } .play-top .pill { white-space: nowrap; } .in-a-row { background: var(--gold); color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px 0 #d68f00; }
+@media (max-width: 480px) { .play-top.on .language { padding: 0; } .play-top.on .language span { display: none; } } /* beside the question's number, the row and the sound only its globe has room */
 @media (max-width: 389px) { .play-top { gap: 6px; padding-inline: 10px; } }
-@media (max-width: 374px) { .play-corner { gap: 6px; } .play-top:has(.sound):has(.in-a-row) .pill { padding-inline: 8px; font-size: .84rem; letter-spacing: -.01em; } }
+@media (max-width: 440px) { .play-top.on:has(.in-a-row) .pill { padding-inline: 8px; font-size: .84rem; letter-spacing: -.01em; } }
+@media (max-width: 374px) { .play-corner { gap: 6px; } }
+@media (max-width: 343px) { .play-top.on:has(.in-a-row), .play-top.on:has(.in-a-row) .play-corner { gap: 4px; } .play-top.on:has(.in-a-row) .pill { padding-inline: 5px; } }
 .play-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: min(560px, 100%); margin: 0 auto; padding: 8px 18px 40px; text-align: center; }
 .play-mid h1 { font-size: 2.3rem; } .play-mid > p { max-width: 26em; font-size: 1.1rem; } .play-mid .card { width: min(460px, 100%); } .play-mid .card h1 { font-size: 1.6rem; } .play-mid > p:not([class]) { color: var(--pale); font-weight: 700; }
 .play-mid .who-am-i { font-size: clamp(2.5rem, 12.5vw, 4rem); text-shadow: 0 .08em 0 #06135e; font-weight: 900; line-height: 1; }

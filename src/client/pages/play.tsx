@@ -71,7 +71,7 @@ export function Play({ code }: { code: string }) {
   if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.playHere}</button></Notice>;
-  if (!view) return <main class="play"><header class="play-top"><Back /></header><Loading /></main>;
+  if (!view) return <main class="play"><header class="play-top"><Back /><span class="play-corner"><LanguageButton /></span></header><Loading /></main>;
 
   const { me, slide } = view;
   const alone = view.way === "alone";
@@ -81,10 +81,10 @@ export function Play({ code }: { code: string }) {
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
       <Walls view={view} />
-      <header class="play-top">
+      <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
         {slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{alone && <SoundButton alone />}{waiting && <LanguageButton />}</span>
+        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{alone && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
