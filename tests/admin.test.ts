@@ -8,7 +8,7 @@ import { noteGame } from "../src/worker/plays";
 import { Reports } from "../src/worker/reports";
 import { tellOwner } from "../src/worker/waiting";
 import { table, viewer } from "./database";
-import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
+import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -21,7 +21,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "quizzes/easy-start"];
+const ADMIN = ["now", "days", "games", "people", "quizzes", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -45,7 +45,7 @@ describe("whose the admin area is", () => {
     const nowhere = await new Person().send("GET", "/api/nothing-here");
     const refused = async (person: Person) => {
       for (const way of ["/api/", "/-/"]) for (const path of ADMIN) expect(await person.send("GET", `${way}admin/${path}`)).toEqual(nowhere);
-      for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/easy-start/${act}`, { version: 1 })).toEqual(nowhere);
+      for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/${READY}/${act}`, { version: 1 })).toEqual(nowhere);
     };
     expect(nowhere).toMatchObject({ status: 404, body: { error: "missing" } });
     for (const person of [new Person(), ana, thief]) await refused(person);
@@ -308,8 +308,8 @@ describe("sharing a quiz", () => {
     const changed = (await owner.send("GET", `/api/quizzes/${id}`)).body;
     expect((await owner.send("PUT", `/api/quizzes/${id}`, { version: changed.version, quiz: quiz("Schimbat") })).body.public).toBe(true);
     expect((await owner.send("PUT", `/api/quizzes/${id}/share`, false)).body).toMatchObject({ public: false, shared: { standing: "private", asked: true } });
-    const { version } = (await owner.send("GET", "/api/admin/quizzes/easy-start")).body;
-    expect((await owner.send("POST", "/api/admin/quizzes/easy-start/refuse", { version })).status).toBe(409);
+    const { version } = (await owner.send("GET", `/api/admin/quizzes/${READY}`)).body;
+    expect((await owner.send("POST", `/api/admin/quizzes/${READY}/refuse`, { version })).status).toBe(409);
   });
 
   /** In a database of its own, with one public quiz of Dan's. */
