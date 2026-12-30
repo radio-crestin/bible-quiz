@@ -14,15 +14,15 @@ export const ONLINE = {
   manyPlaces: ["Nu, separat", "No, apart"],
   controls: ["Comenzile gazdei", "Host controls"],
   wayOnline: ["Online", "Online"],
-  wayOnlineHint: ["Cu alți jucători online", "With other players online"],
+  wayOnlineHint: ["Cu cine e online acum", "With whoever is online now"],
   wayAlone: ["Doar eu", "Just me"],
   wayAloneHint: ["Începi imediat", "Start right away"],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
   // Before an online game
   askTop: ["Vrei să apari în clasament?", "Show your result on the leaderboard?"],
-  topSees: ["Oricine poate vedea numele ales, punctajul și câte răspunsuri corecte ai dat. Evită numele complet.", "Anyone can see your chosen name, score and number of correct answers. Avoid using your full name."],
-  topKeeps: ["Păstrăm doar aceste date și data jocului cel mult 30 de zile.", "We keep only these and the date, for 30 days at most."],
+  topSees: ["Oricine vede numele ales, punctajul și câte răspunsuri corecte ai dat. Nu folosi numele complet.", "Anyone can see your chosen name, score and number of correct answers. Don't use your full name."],
+  topKeeps: ["Păstrăm doar aceste informații și data jocului, cel mult 30 de zile.", "We keep only these and the date, for 30 days at most."],
   topRemove: ["Le poți șterge oricând din acest browser, la „Rezultatele mele”.", "Remove them anytime in this browser, under “My results”."],
   topYes: ["Da, în clasament", "Yes, show it"],
   topNo: ["Nu, fără clasament", "No, don't show it"],
@@ -30,11 +30,11 @@ export const ONLINE = {
   topOn: ["Apari în clasament cu numele acesta.", "You'll be on the leaderboard with this name."],
   topOff: ["Nu apari în clasament.", "You won't be on the leaderboard."],
   topSet: ["Apar în clasamentul online", "Show me on the online leaderboard"],
-  topSetOn: ["Oricine îți vede numele din joc, punctajul și câte ai nimerit.", "Anyone can see your name in the game, score and number of correct answers."],
+  topSetOn: ["Oricine vede numele din joc, punctajul și câte ai știut.", "Anyone can see your name in the game, score and number of correct answers."],
   topSetOff: ["Rezultatele noi nu se văd. Cele vechi rămân în clasament până le ștergi din „Rezultatele mele”.", "New results are hidden. Previous results stay on the leaderboard until you remove them under “My results”."],
   topSetNone: ["Te întrebăm înainte de primul joc online.", "We'll ask you before your first online game."],
   nextLobby: ["Jocul a început deja. Te ducem la următorul…", "This game has started. Taking you to the next one…"],
-  cameLate: ["Jocul a început deja. Îl așteptăm aici pe următorul.", "That game has started. We're waiting for the next one here."],
+  cameLate: ["Jocul a început deja. Aici așteptăm următorul joc.", "That game has started. We're waiting for the next one here."],
 
   // Whoever opened the game
   playAsk: ["Joci și tu?", "Are you playing too?"],

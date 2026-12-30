@@ -11,7 +11,7 @@ export const LOOK = {
   gameCode: ["Codul jocului", "Game code"],
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un concurs", "Pick a quiz"],
-  musicLoudHint: ["Include și sunetul din timpul întrebărilor", "Also the sound during questions"],
+  musicLoudHint: ["Și sunetul din timpul întrebărilor", "Also the sound during questions"],
   effectsLoud: ["Volumul efectelor", "Effects volume"],
   effectsLoudHint: ["Răspunsuri, clasament, câștigători", "Answers, leaderboard, winners"],
   aloneMusicHint: ["Cât te gândești și la final", "While you think, and at the end"],

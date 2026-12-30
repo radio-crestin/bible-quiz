@@ -121,6 +121,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
   const [at, setAt] = useState<number | null>(first.quiz.slides.length && !nameless ? 0 : null); // null: about the quiz
   const [open, setOpen] = useState(nameless); // on a phone: one slide, instead of the list
   const [fresh, setFresh] = useState(nameless); // just added: the writing starts at once
+  const [wasEmpty] = useState(isEmpty(first.quiz)); // what is offered above the first field stays there, or the field would jump at its first letter
   const small = useStore(phone);
   const finger = useStore(byFinger);
   const [lg, setLg] = useState<Lang>(lang.value);
@@ -302,7 +303,7 @@ function Desk({ first, reload, replaced }: { first: QuizFull; reload: () => void
         </div>}
         {!slide ? (
           <>
-          {small && isEmpty(quiz) && <p class="card file-first"><span>{t.importFirst}</span><button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button></p>}
+          {small && wasEmpty && <p class="card file-first"><span>{t.importFirst}</span><button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button></p>}
           <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
             {who.owner && (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
