@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
+import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropGame, keepPass, passOf, passes } from "./live";
@@ -17,7 +18,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-full": t.aiFull,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -40,8 +41,11 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
+/** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
+export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }
+export interface Chosen { title: Text; wanted: number; questions: Picked[]; sources: NonNullable<Quiz["source"]>[] }
 /** Where the site's code can be read, once everyone can. */
 export const source = store<string | null>(null);
 export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});

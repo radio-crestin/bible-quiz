@@ -83,6 +83,16 @@ const privacy: Paper = {
           soft: long("Până îți ștergi contul. Dacă îl deconectezi din asistent, cheile lui expiră singure în cel mult 30 de zile.", "Until you delete your account. If you disconnect it in the assistant, its keys run out by themselves within 30 days."),
         },
         {
+          id: "wish", title: ["Când descrii concursul pe care îl vrei", "When you describe the quiz you want"],
+          list: [
+            ["Textul scris de tine ajunge la un AI, care alege întrebări potrivite dintre ale noastre. Trece prin OpenRouter, din Statele Unite, la modelul Gemini, făcut de Google.", "The text you write goes to an AI, which chooses fitting questions from ours. It goes through OpenRouter, in the United States, to the Gemini model, made by Google."],
+            ["Nu trimitem contul, emailul sau adresa ta. Nu scrie nici tu date personale în text.", "We don't send your account, email or address. Don't write personal details in the text yourself, either."],
+            ["Le cerem să nu păstreze textul și să nu învețe din el. Nici noi nu îl păstrăm.", "We ask them not to keep the text or learn from it. We don't keep it either."],
+            ["Până la sfârșitul zilei numărăm câte cereri s-au făcut din contul tău și de la adresa ta de internet, ca să ajungă pentru toți. Pe amândouă le păstrăm doar într-o formă protejată.", "Until the day ends we count the requests from your account and from your internet address, so that there are enough for everyone. We keep both only in a protected form."],
+          ],
+          soft: long("Numărătoarea se șterge a doua zi. Concursul rămâne doar dacă îl joci sau îl păstrezi.", "The count is deleted the next day. The quiz stays only if you play it or keep it."),
+        },
+        {
           id: "password", title: ["Când îți uiți parola", "When you forget your password"],
           list: [
             ["Îți trimitem un email cu un link.", "We send you an email with a link."],
@@ -120,7 +130,7 @@ const privacy: Paper = {
         {
           id: "where", title: ["Unde ajung datele", "Where the data goes"],
           list: [
-            ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, și la asistentul căruia îi dai voie.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
+            ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Ele ajung în altă parte doar dacă alegi tu: la Google, dacă intri cu el în cont, la asistentul căruia îi dai voie și, când descrii un concurs, la <a href=\"/privacy#wish\">AI-ul care alege întrebările</a>.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, to the assistant that you allow and, when you describe a quiz, to <a href=\"/privacy#wish\">the AI that chooses the questions</a>."],
             ["Site-ul rulează pe serverele noastre.", "The site runs on our own servers."],
             ["Paginile și răspunsurile trec prin rețeaua Cloudflare, care lucrează pentru noi și ferește site-ul de atacuri. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană.", "Pages and answers pass through the network of Cloudflare, who work for us and shield the site from attacks. The contract with them holds the European rules for data that leaves the European Union."],
             ["Copiile de siguranță stau la Hetzner, în Germania, și se șterg singure în cel mult 40 de zile.", "The safety copies are kept at Hetzner, in Germany, and are deleted by themselves within 40 days."],

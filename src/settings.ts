@@ -11,6 +11,12 @@ export const SETTINGS = {
    */
   MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
+  /**
+   * People can say in their own words what quiz they want, once the site has OPENROUTER_API_KEY: src/worker/choose.ts. The model must take a JSON schema;
+   * with this one a quiz costs about 1.3 cents (2026-12-30: $0.75 for a million tokens in, $3.75 out). An empty AI_MODEL switches it off.
+   */
+  OPENROUTER_URL: "https://openrouter.ai/api/v1",
+  AI_MODEL: "google/gemini-3.8-flash",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",

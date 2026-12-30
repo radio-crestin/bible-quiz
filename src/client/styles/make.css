@@ -1,0 +1,11 @@
+/* A quiz from our questions: what they want, what was chosen, and the search by hand */
+.make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(760px, 100%); margin-inline: auto; }
+.make > .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .make h2 { font-size: 1.3rem; scroll-margin-top: 16px; } .make h2:focus { outline: none; }
+.wish label { font: 800 1.3rem/1.2 var(--loud); } .wish textarea { min-height: 5.2em; padding: .6em .8em; line-height: 1.35; resize: vertical; }
+.wish-ideas { display: flex; flex-wrap: wrap; gap: 8px; } .wish-ideas button { min-height: 44px; padding: .3em .9em; border-radius: 12px; background: var(--mist); color: var(--blue6); font-size: .95rem; font-weight: 700; line-height: 1.2; text-align: left; } .wish-ideas button:hover { background: #dbe6fd; }
+.wish-works { display: flex; align-items: center; gap: .6em; font-weight: 700; } .wish-works i { flex: none; width: 1.3em; height: 1.3em; border: 3px solid var(--line); border-top-color: var(--blue5); border-radius: 50%; animation: turn .9s linear infinite; }
+.picked, .to-pick { display: grid; } .picked { counter-reset: nth; } :is(.picked, .to-pick) li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; } :is(.picked, .to-pick) li + li { border-top: 2px solid var(--line); }
+.picked li::before { counter-increment: nth; content: counter(nth); flex: none; min-width: 1.5em; font: 800 1rem/1.35 var(--loud); color: var(--soft); }
+.asked { flex: 1; min-width: 0; overflow-wrap: anywhere; } .asked strong { display: block; line-height: 1.3; } .asked small { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: .92rem; color: var(--soft); } .asked b { display: flex; gap: .3em; color: var(--good); } .asked b .icon { flex: none; margin-top: .15em; }
+.make-end { display: flex; flex-wrap: wrap; gap: 12px; } .make-end .btn { flex: 1 1 200px; } .took-out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+@media (prefers-reduced-motion: reduce) { .wish-works i { animation-duration: 4s; } }

@@ -1,6 +1,7 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
+import { MAKE } from "./words-make";
 import { ONLINE } from "./words-online";
 import { TEAMS } from "./words-teams";
 
@@ -8,6 +9,7 @@ import { TEAMS } from "./words-teams";
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...LOOK,
+  ...MAKE,
   ...ONLINE,
   ...TEAMS,
   back: ["Înapoi", "Back"],

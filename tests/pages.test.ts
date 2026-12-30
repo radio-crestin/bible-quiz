@@ -209,3 +209,40 @@ describe("what a quiz is about", () => {
     expect([await own.locator("strong").innerText(), await own.locator(".face").count(), await own.locator("img").count()]).toEqual([name, 1, 0]);
   }));
 });
+
+describe("a quiz from our questions", () => {
+  const rows = (page: Page) => page.locator(".picked li").count();
+  test("described in words: some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.goto(`${SITE}/make`);
+    await page.fill("#wish", "8 questions about Moses");
+    await button(page, "Choose the questions").click();
+    await page.locator(".picked li").first().waitFor();
+    expect(await rows(page)).toBe(8);
+    const [first, second] = await page.locator(".picked strong").allTextContents();
+    for (const _ of [1, 2]) await page.locator(".picked button").first().click();
+    await button(page, "Put it back").click();
+    expect([await rows(page), await page.locator(".picked strong").first().textContent()]).toEqual([7, second!]);
+    await page.fill("section .find-box input", "Goliath");
+    await page.locator(".to-pick button:not([disabled])").first().click();
+    expect(await rows(page)).toBe(8);
+    const left = await page.locator(".picked strong").allTextContents();
+    expect(left).not.toContain(first!);
+    await button(page, "Keep it").click();
+    await page.locator(".quiz-list li").first().waitFor();
+    const kept = await page.evaluate(async () => { const [q] = await (await fetch("/api/quizzes?mine")).json(); return (await (await fetch(`/api/quizzes/${q.id}`)).json()).quiz.slides.map((s: { text: { en: string } }) => s.text.en); });
+    expect(kept).toEqual(left);
+  }));
+
+  test("when the AI doesn't answer, the page says so, keeps what they wrote, and the search still works", () => visit(async (page) => {
+    await signUp(page, "Dan");
+    await page.goto(`${SITE}/make`);
+    await page.fill("#wish", "broken, please");
+    await button(page, "Choose the questions").click();
+    await page.getByText("We couldn't choose the questions just now.").waitFor();
+    expect(await page.inputValue("#wish")).toBe("broken, please");
+    await page.fill("section .find-box input", "Goliath");
+    await page.locator(".to-pick button").first().click();
+    expect(await rows(page)).toBe(1);
+  }));
+});

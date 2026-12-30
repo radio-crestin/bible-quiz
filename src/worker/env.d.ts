@@ -23,10 +23,11 @@ declare global {
     GAMES_WIDE: Limit;
     SEARCHES_WIDE: Limit;
     FILES: Limit;
-    // Secrets. Without Google's two there is no Google sign-in, and without Telnyx's no "Forgot your password?".
+    // Secrets. Without Google's two there is no Google sign-in, without Telnyx's no "Forgot your password?", and without OpenRouter's nobody can say in words what quiz they want.
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     TELNYX_API_KEY?: string;
+    OPENROUTER_API_KEY?: string;
   }
 }

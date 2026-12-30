@@ -12,8 +12,8 @@ import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {

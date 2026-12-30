@@ -11,6 +11,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Call others in:** while a game waits to start, each player can send its link on WhatsApp, or copy it.
 - **Names:** everyone types the name they play with, or presses a button for a funny one, like Sleepy Camel. The browser remembers it for the next game.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
+- **Describe a quiz:** whoever has an account writes what they want ("20 easy questions about Moses, for children"), and an AI chooses fitting questions from those on the site. It never writes one, and can only name questions that are here. They take out what they don't want, add others by searching, then play the quiz or keep it.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
 
@@ -44,6 +45,8 @@ To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_
 **The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
 
 **Forgotten passwords:** `TELNYX_API_KEY` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart), or through what `TELNYX_URL` names and takes the same requests. The key is the one for that address. They come from `MAIL_FROM`, on a domain that Telnyx has checked. Without the key `src/prepare.ts` stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.local/secrets` it sends them.
+
+**Quizzes described in words:** `OPENROUTER_API_KEY` turns them on, through [OpenRouter](https://openrouter.ai) and the model in `AI_MODEL`. One quiz costs about 1.3 US cents. A day has at most 200 for everyone, 10 for a person and 40 for a network (`WISHES` in `src/worker/choose.ts`), so about 3 dollars at most; set a limit for the key at OpenRouter too. Without the key the page only has the search by hand. On your machine `bun run dev` asks nobody: a few lines of its own choose the questions (`scripts/pretend-ai.ts`), unless `.local/secrets` has the key.
 
 Then make your account on the site, and make it the owner's: `bun src/owner.ts you@example.com`, where the site runs. **The owner is the only one who can put quizzes in the public list.**
 

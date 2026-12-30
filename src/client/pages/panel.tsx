@@ -54,6 +54,7 @@ export function Panel() {
       <Page title={t.panel} lead={t.panelLead} look="panel" more={
         <div class="row">
           <button type="button" class="btn quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows() }))}><Icon name="upload" />{t.import}</button>
+          <a class="btn quiet" href="/make"><Icon name="search" />{t.make}</a>
           <button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button>
         </div>
       }>

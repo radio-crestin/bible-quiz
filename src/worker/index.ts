@@ -14,6 +14,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
+import { WISH, choose, giveBack, hasAI, takeWish } from "./choose";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
@@ -88,8 +89,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
@@ -185,6 +186,21 @@ app.post("/api/quizzes/check", async (c) => {
   need(await viewerOf(c.env, c.req.raw, originOf(c)));
   const quiz = parseQuiz(await body(c));
   return c.json({ quiz, problems: quizProblems(quiz) });
+});
+/** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
+app.post("/api/wish", async (c) => {
+  const who = need(await meOf(c));
+  if (!hasAI(c.env)) throw new Refused("ai");
+  const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
+  clock(c);
+  const now = Date.now();
+  await takeWish(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", now);
+  try {
+    return c.json(await choose(c.env, wish, not));
+  } catch (error) {
+    await giveBack(c.env, who.id, now).catch(console.error);
+    throw error;
+  }
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
