@@ -33,6 +33,12 @@ test("the buttons that add to a quiz have a row each beside the slides, where tw
   expect(small).toMatch(/\.strip-add \{ grid-template-columns: 1fr 1fr;/); // a phone is wide enough
 });
 
+test("the button that passes over a video never shrinks below its words, and on a phone what stands beside it makes room", async () => {
+  const game = await css("game");
+  expect(game).toContain(".go.skip { flex: none; }");
+  expect(game).toMatch(/@media \(max-width: \d+px\) \{ [^@]*\.go\.skip \.long, \.mine-foot:has\(\.skip\) \.team-tag \{ display: none; \}/);
+});
+
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
 const seen = (hex: string, m = ALL) => {
