@@ -32,5 +32,7 @@ declare global {
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     TELNYX_API_KEY?: string;
+    /** The ready quizzes from ebiblia.pro, which may not be in the public code: scripts/ready/ebiblia.ts. */
+    EBIBLIA_QUIZZES?: string;
   }
 }

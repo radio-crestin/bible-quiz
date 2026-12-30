@@ -34,7 +34,10 @@ const PUT = [
    WHERE ${UNTOUCHED} AND (quiz.data <> excluded.data OR quiz.position <> excluded.position)`,
 ];
 
-/** False when the database has just these already. In the list they stand in this order. */
+/**
+ * False when the database has just these already. In the list they stand in this order.
+ * A ready quiz that is no longer made goes away, but for those of ebiblia.pro when none came: the setting that holds them (scripts/ready/ebiblia.ts) was forgotten.
+ */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
   const all = ready.map(({ id, quiz }, i) => ({ id, quiz, position: 100 + i, at: now }));
   const mark = new Bun.CryptoHasher("sha256").update(all.map((r) => `${r.id} ${r.position} ${written(r.quiz)}`).join("\n")).digest("hex").slice(0, 16);
@@ -43,8 +46,9 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
     const part = `[${all.slice(from, from + PART).map(({ quiz, ...r }) => `${JSON.stringify(r).slice(0, -1)},"quiz":${written(quiz)}}`).join(",")}]`;
     await db.batch(PUT.map((sql) => db.prepare(sql).bind(part)));
   }
+  const forgotten = !ready.some(({ id }) => id.startsWith("eb-"));
   await db.batch([
-    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND NOT (id = ANY(?::text[]))`).bind(all.map((r) => r.id)), // no longer made
+    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND NOT (id = ANY(?::text[]))${forgotten ? " AND id NOT LIKE 'eb-%'" : ""}`).bind(all.map((r) => r.id)), // no longer made
     db.prepare("INSERT INTO site (key, value) VALUES ('ready', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(mark),
   ]);
   return true;

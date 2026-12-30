@@ -41,7 +41,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; controller: string; contact: string; /** Whether it has the quizzes from ebiblia.pro. */ ebiblia: boolean }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 /** Where the site's code can be read, once everyone can. */
 export const source = store<string | null>(null);
