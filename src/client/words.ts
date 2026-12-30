@@ -313,6 +313,7 @@ const WORDS = {
   edit: ["Modifică", "Edit"],
   copy: ["Fă o copie", "Make a copy"],
   remove2: ["Șterge", "Delete"],
+  forYou: ["Te așteaptă", "Waiting for you"],
   reports: ["Întrebări raportate", "Reported questions"],
   reportsHint: ["Jucătorii cred că răspunsul e altul. Verifică, apoi corectează întrebarea sau respinge raportul.", "Players think the answer is another one. Check, then correct the question or dismiss the report."],
   inQuizzes: ["În:", "In:"],

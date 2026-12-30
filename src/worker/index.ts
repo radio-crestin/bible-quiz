@@ -473,7 +473,7 @@ const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.env.DB, await view
 const questionId = z.string().max(64);
 app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));
 app.post("/api/admin/doubts/decide", async (c) => {
-  const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown() }).parse(await body(c));
+  const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown().optional() }).parse(await body(c));
   const done = await (await doubtsFor(c)).decide(id, decision, was, own);
   readAgain();
   return c.json(done);
