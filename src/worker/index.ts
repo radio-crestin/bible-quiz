@@ -17,6 +17,7 @@ import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
+import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
@@ -73,6 +74,18 @@ app.use("*", async (c, next) => {
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
+
+/** A step somebody took, for PostHog. Before the limit below, so that it takes no place of theirs in it; and with no word of whether it was counted. */
+app.post("/api/steps", async (c) => {
+  const site = originOf(c);
+  if (c.env.STEPS.takes(site) && c.req.header("origin") === site && mayCount(c.req.raw.headers) && isVisitor(c.req.raw.headers) && (await inPace(c, c.env.TOLD))) {
+    const { visit, ...step } = told.parse(await body(c));
+    c.env.STEPS.add(step, visit);
+  }
+  return c.body(null, 204);
+});
+/** A quiz that an assistant made: no page tells of it. Its requests may well say that they are a robot's, as ChatGPT's do. */
+const madeByAssistant = (c: Context<App>, tool: string) => void (tool === "create_quiz" && c.env.STEPS.takes(originOf(c)) && mayCount(c.req.raw.headers) && c.env.STEPS.add({ step: "quiz made" }, Bun.randomUUIDv7()));
 
 // Everything a page asks for counts here, before all else: Cloudflare's own limit for this domain leaves out what comes by OWN_WAY.
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
@@ -371,7 +384,9 @@ app.post("/api/tools/:name", async (c) => {
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
   if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
-  return c.json(await tool.run(await quizzesFor(c), input.data, homeOf(c)));
+  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c));
+  madeByAssistant(c, tool.name);
+  return c.json(answer);
 });
 
 app.all("/mcp", (c) => {
@@ -384,14 +399,14 @@ app.all("/mcp", (c) => {
       // Everyone's assistant comes from a few addresses, so here it is the person who may ask only so often.
       if (!(await env.SEARCHES.limit({ key: `of ${claims.sub}` })).success) return Response.json({ error: "slow" }, { status: 429, headers: { "retry-after": "60" } });
       const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
-      return createMcpHandler(() => mcpServer(quizzes, homeOf(c))).fetch(request);
+      return createMcpHandler(() => mcpServer(quizzes, homeOf(c), (tool) => madeByAssistant(c, tool))).fetch(request);
     },
     { resource: `${origin}/mcp` },
   );
   return door(c.req.raw);
 });
 
-function mcpServer(quizzes: Quizzes, home: string) {
+function mcpServer(quizzes: Quizzes, home: string, onDone: (tool: string) => void) {
   const server = new McpServer(
     { name: "bible-quiz", title: "Bible Quiz", version, websiteUrl: `${home}/assistants`, icons: [{ src: `${home}/icon-512.png`, mimeType: "image/png", sizes: ["512x512"] }] },
     { instructions: GUIDE },
@@ -403,7 +418,9 @@ function mcpServer(quizzes: Quizzes, home: string) {
       { title: tool.title, description: tool.description, inputSchema: tool.input, annotations: { readOnlyHint: Boolean(tool.readOnly), destructiveHint: Boolean(tool.destructive), openWorldHint: false } },
       async (input) => {
         try {
-          return { content: [{ type: "text", text: JSON.stringify(await tool.run(quizzes, input, home)) }] };
+          const answer = await tool.run(quizzes, input, home);
+          onDone(tool.name);
+          return { content: [{ type: "text", text: JSON.stringify(answer) }] };
         } catch (error) {
           return { isError: true, content: [{ type: "text", text: whyNot(error) }] };
         }

@@ -5,6 +5,7 @@ import type { Viewer } from "../worker/auth";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropGame, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
+import { tell, tellSaved } from "./steps";
 import { store, useStore } from "./store";
 import { notRight, t } from "./words";
 
@@ -77,10 +78,10 @@ export const quizzes = {
   some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
-  create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz),
+  create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),
   /** The quiz as it would be saved, and what is still to be finished in it. */
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
-  save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }),
+  save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }).then((kept) => (tellSaved(id), kept)),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   share: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/share`, on),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),

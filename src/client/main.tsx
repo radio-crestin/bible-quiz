@@ -8,6 +8,7 @@ import "./styles/teams.css";
 import "./styles/why.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { pageOf } from "../shared/steps";
 import { loadMe, me } from "./api";
 import { AdminPages } from "./admin";
 import { Account, Consent, Login } from "./pages/account";
@@ -21,6 +22,7 @@ import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
+import { tell } from "./steps";
 import { useStore } from "./store";
 import { Nowhere, onStage } from "./ui";
 import { offerTools } from "./webmcp";
@@ -52,6 +54,7 @@ function App() {
   const owns = useStore(me)?.owner;
   const look = useStore(onStage) || (here.startsWith("/admin") && !owns) ? "stage" : (page?.[2] ?? "stage");
   useEffect(() => void (document.body.className = look), [look]);
+  useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
   if (!page) return <Nowhere />;
   return page[1](here.match(page[0])![1] ?? "");
 }
