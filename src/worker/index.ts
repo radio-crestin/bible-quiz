@@ -15,7 +15,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
-import { WISH, choose, hasAI, takeWish } from "./choose";
+import { WISH, grant, hasAI } from "./choose";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
@@ -195,8 +195,7 @@ app.post("/api/wish", async (c) => {
   if (!hasAI(c.env)) throw new Refused("ai");
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
-  await takeWish(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", Date.now());
-  return c.json(await choose(c.env, wish, not));
+  return c.json(await grant(c.env, who.id, c.req.header("cf-connecting-ip") ?? "local", wish, not));
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {

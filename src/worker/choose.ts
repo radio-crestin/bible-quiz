@@ -28,7 +28,8 @@ const USUAL = 15;
 /** How many questions it chooses from. */
 const SHOWN = 160;
 const EACH = 60;
-const WAIT_MS = 28_000; // twice this is still less than the server lets a request wait
+/** What to search for is said in 1 to 5 seconds; 40 hard questions were seen to take 27. Together less than the 60 that the server lets a request wait. */
+const WAIT_MS = { searches: 12_000, questions: 45_000 };
 /** The dearest a model may be, in dollars for a million tokens: a price that goes up stops this, and not the owner's money. */
 const PRICE = { prompt: 0.3, completion: 1.5 };
 
@@ -86,7 +87,7 @@ numbers: the numbers of the questions that truly fit the wish, at most as many a
 - None fits: an empty list.`;
 
 /** What the model answers, in the shape it was asked for. Whatever goes wrong is only "ai" to the person; the log gets the reason, never what they wrote. */
-async function ask<T>(env: Env, what: string, system: string, said: object, schema: object, shape: z.ZodType<T>, effort: "low" | "medium", most: number): Promise<T> {
+async function ask<T>(env: Env, what: keyof typeof WAIT_MS, system: string, said: object, schema: object, shape: z.ZodType<T>, effort: "low" | "medium", most: number): Promise<T> {
   const failed = (why: string): never => {
     console.error(`The AI did not answer (${what}): ${why}`);
     throw new Refused("ai");
@@ -105,7 +106,7 @@ async function ask<T>(env: Env, what: string, system: string, said: object, sche
         provider: { require_parameters: true, data_collection: "deny", only: ["anthropic"], max_price: PRICE },
       }),
       redirect: "manual", // the key goes to that address only
-      signal: AbortSignal.timeout(WAIT_MS),
+      signal: AbortSignal.timeout(WAIT_MS[what]),
     });
     body = await answer.json();
   } catch (error) {
@@ -140,13 +141,28 @@ function bookOf(bible: string): Text[] {
   return at.books.map((ro) => ({ ro: ro + chapters, en: BOOKS.find((b) => b[0] === ro)![1] + chapters }));
 }
 
-/** Answers wait for each other here, so that a slow model does not gather hundreds of them. */
-const asking = line(8, 40);
+/** Answers wait for each other here, so that a slow model does not gather hundreds of them. No more wait than are at work: each may take half a minute. */
+const asking = line(16, 16);
+/** Whose are at work or wait: one of each person, and only so many of one network, so that a few people there don't hold up everybody else. */
+export const AT_ONCE = 8;
+const underWay = new Map<string, number>();
+
+/** A quiz for somebody's wish. Whoever is told to try later has used up none of the day's. */
+export async function grant(env: Env, person: string, ip: string, wish: string, not: string[]): Promise<Chosen> {
+  const theirs = [[`by ${person}`, 1], [`from ${netOf(ip)}`, AT_ONCE]] as const;
+  if (theirs.some(([who, most]) => (underWay.get(who) ?? 0) >= most)) throw new Refused("slow");
+  const add = (n: number) => theirs.forEach(([who]) => { const now = (underWay.get(who) ?? 0) + n; now ? underWay.set(who, now) : underWay.delete(who); });
+  add(1);
+  try {
+    return await asking(async () => (await takeWish(env, person, ip, Date.now()), choose(env, wish, not)));
+  } finally {
+    add(-1);
+  }
+}
 
 /** `not`: questions they took out already, which don't come back. */
-export const choose = (env: Env, wish: string, not: string[] = []): Promise<Chosen> => asking(() => chooseNow(env, wish, new Set(not)));
-
-async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chosen> {
+export async function choose(env: Env, wish: string, out: string[] = []): Promise<Chosen> {
+  const not = new Set(out);
   const { count, searches } = await ask(env, "searches", SEARCHER, { wish }, PLAN, plan, "low", 4000);
   const wanted = Math.min(1000, Math.max(1, Math.trunc(count) || USUAL)), most = Math.min(wanted, MOST_CHOSEN);
 
@@ -166,8 +182,7 @@ async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chos
     const rest = { tags: tags.map((tag) => tag.en), ...(bible && { bible }), ...(category && { category }) };
     const inVain = words && !byWord.some((f) => f.words === words) && (tags.length || bible); // no question has it at all
     const { questions, sources } = await search({ ...rest, ...(words && !inVain && { words }) });
-    // With a word, the wish is about that word: a name from what it was tied to would be another quiz's.
-    return questions.length ? { questions, sources, about: words && !inVain ? [] : [...tags, ...(tags.length ? [] : bookOf(bible))] } : null;
+    return questions.length ? { questions, sources, about: [...tags, ...(tags.length ? [] : bookOf(bible))] } : null;
   }));
   const lists = [...bySearch.filter((f) => f !== null), ...byWord].map((l) => ({ ...l, questions: l.questions as Known[] }));
   // A little from each search in turn, so that a big one leaves room for the others.
@@ -177,7 +192,8 @@ async function chooseNow(env: Env, wish: string, not: Set<string>): Promise<Chos
     if (q && !not.has(q.id) && all.size < SHOWN) all.set(q.id, q);
   }
   const shown = [...all.values()];
-  const title = nameFrom(lists.flatMap((l) => l.about));
+  // A word was needed for what none of our tags says: a name from the tags beside it would be another quiz's.
+  const title = byWord.some((f) => single.has(f.words)) ? NAMELESS : nameFrom(lists.flatMap((l) => l.about));
   if (!shown.length) return { title, wanted, questions: [], sources: [] };
 
   const say = (t: unknown) => { const { ro, en } = t as Text; return en || ro; };
