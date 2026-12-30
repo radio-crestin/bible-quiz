@@ -14,7 +14,7 @@ export interface Facts { site: string; controller: string; contact: string }
 
 const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>How long:</b> ${en}`];
 
-/** What is kept, why, and for how long. It must stay true: src/worker (people.ts, room.ts, results.ts, auth.ts) does what is written here. */
+/** What is kept, why, and for how long. It must stay true: src/worker (people.ts, room.ts, results.ts, auth.ts, posthog.ts) does what is written here. */
 const privacy: Paper = {
   title: ["Politica de confidențialitate", "Privacy policy"],
   lead: ["Păstrăm cât mai puține date. Iată care sunt.", "We keep as little data as possible. Here's what we keep."],
@@ -108,9 +108,20 @@ const privacy: Paper = {
             ["Ce concursuri ai jucat, ca să-ți propunem altele: lista rămâne în browser.", "Which quizzes you have played, so that we can offer you others: that list never leaves the browser."],
             ["Setările de sunet și muzică pentru ecranul mare. Dacă ai adăugat o melodie a ta, ea și numele ei rămân în browser.", "The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser."],
             ["Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale.", "With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours."],
-            ["Nimic de pe site nu te urmărește. De aceea nu te întrebăm despre cookie-uri.", "Nothing follows you around, which is why we don't ask about cookies."],
+            ["Niciun cookie nu te urmărește. De aceea nu te întrebăm despre cookie-uri.", "No cookie follows you around, which is why we don't ask about them."],
           ],
           soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul joc online pentru clasament. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last online game for the leaderboard. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
+        },
+        {
+          id: "use", title: ["Cum este folosit site-ul", "How the site is used"],
+          text: [["Ca să știm ce merge și ce nu, numărăm ce fel de pagini se deschid, când cineva deschide, face, salvează sau trimite un concurs și când intră într-un joc, îl începe și îl termină. Le numără pentru noi PostHog, pe servere din Germania.", "To know what works and what doesn't, we count which kinds of pages are opened, when somebody opens, makes, saves or shares a quiz, and when they join, start and finish a game. PostHog counts them for us, on servers in Germany."]],
+          list: [
+            ["PostHog primește pasul, ora, felul jocului (de exemplu, singur sau cu prietenii) și un număr la întâmplare, care leagă pașii unei vizite.", "PostHog gets the step, the time, the kind of game (alone or with friends, for example) and a random number that ties the steps of one visit together."],
+            ["Numărul nu se scrie pe dispozitivul tău și dispare când închizi pagina. Data viitoare primești altul.", "The number is not written on your device, and is gone when you close the page. Next time you get another."],
+            ["Nu trimitem numele, emailul, contul, adresa IP, codul jocului, ce concurs este sau ce scrii și ce răspunzi. Ecranul nu este înregistrat.", "We don't send your name, email, account, IP address, the game's code, which quiz it is, or what you type and answer. The screen is not recorded."],
+            ["Nu vrei să fii numărat? Pornește în browser „Nu urmări” (Do Not Track) sau Global Privacy Control, iar noi ținem cont.", "Don't want to be counted? Turn on Do Not Track or Global Privacy Control in your browser, and we respect it."],
+          ],
+          soft: long("PostHog păstrează pașii cel mult 7 ani. Nu arată ale cui sunt.", "PostHog keeps the steps for 7 years at most. They don't show whose they are."),
         },
       ],
     },
@@ -120,7 +131,8 @@ const privacy: Paper = {
         {
           id: "where", title: ["Unde ajung datele", "Where the data goes"],
           list: [
-            ["Nu avem reclame, nu urmărim ce faci și nu vindem date. Datele ajung în altă parte doar dacă alegi tu: la Google, dacă te conectezi prin Google, și la asistentul căruia îi dai acces.", "There are no ads, we don't track you and we sell no data. It goes elsewhere only if you choose so: to Google, if you sign in with it, and to the assistant that you allow."],
+            ["Nu avem reclame și nu vindem date. Când alegi tu, ele ajung și la Google, dacă te conectezi prin Google, și la asistentul căruia îi dai acces.", "There are no ads and we sell no data. When you choose so, it also goes to Google, if you sign in with it, and to the assistant that you allow."],
+            ["Pașii făcuți pe site, fără nimic despre cine ești, ajung la PostHog, care lucrează pentru noi: vezi <a href=\"#use\">Cum este folosit site-ul</a>.", "The steps taken on the site, with nothing about who you are, go to PostHog, who work for us: see <a href=\"#use\">How the site is used</a>."],
             ["Site-ul rulează pe serverele noastre.", "The site runs on our own servers."],
             ["Paginile și răspunsurile trec prin rețeaua Cloudflare, care lucrează pentru noi și ferește site-ul de atacuri. Contractul cu ei cuprinde regulile europene pentru datele care ies din Uniunea Europeană.", "Pages and answers pass through the network of Cloudflare, who work for us and shield the site from attacks. The contract with them holds the European rules for data that leaves the European Union."],
             ["Păstrăm copiile de siguranță la Hetzner, în Germania. Se șterg automat în cel mult 40 de zile.", "The safety copies are kept at Hetzner, in Germany, and are deleted by themselves within 40 days."],
@@ -132,6 +144,7 @@ const privacy: Paper = {
           list: [
             ["Îți oferim contul și jocul la cererea ta, pe baza unui contract cu tine.", "We give you the account and the game because you ask for them, which counts as a contract with you."],
             ["Adresa IP o folosim pentru siguranța site-ului, un interes legitim.", "We use the IP address for the site's safety, a legitimate interest."],
+            ["Numărăm pașii de pe site ca să-l facem mai bun, tot un interes legitim.", "We count the steps on the site to make it better, also a legitimate interest."],
             ["Îți poți face cont de la 16 ani. Poți juca la orice vârstă.", "You must be at least 16 to make an account; to play, age doesn't matter."],
           ],
         },

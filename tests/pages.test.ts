@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Page, chromium } from "playwright-core";
-import { Person, SITE, Seat } from "./support";
+import { Person, SITE, Seat, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
 setDefaultTimeout(30_000);
@@ -251,6 +251,83 @@ describe("what a quiz is about", () => {
     const own = page.locator(".quiz-open").first();
     await own.waitFor();
     expect([await own.locator("strong").innerText(), await own.locator(".face").count(), await own.locator("img").count()]).toEqual([name, 1, 0]);
+  }));
+});
+
+describe("what PostHog would be told", () => {
+  test("each step of a visit once, tied together, with nothing about who it is, and nothing kept in the browser", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), began = new Date().toISOString();
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Corabia", en: "The ark" }, slides: [{ type: "question", text: "Who was on the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(SITE);
+    await page.locator(".covers .cover").first().click();
+    await page.locator(".quiz-dialog").waitFor();
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    // Within the page, as a press on a link does: loaded anew it would be another visit.
+    await page.evaluate((code) => { const a = document.createElement("a"); a.href = `/${code}`; document.body.append(a); a.click(); }, code);
+    await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
+    await page.locator(".go").click({ timeout: 10_000 });
+    const mine = await stepsSince(began, (s) => s.event === "game finished");
+    expect(mine.map((s) => [s.event, s.properties.$pathname ?? s.properties.way])).toEqual([["$pageview", "/"], ["quiz opened", undefined], ["$pageview", "/game"], ["game joined", "alone"], ["game started", "alone"], ["game finished", "alone"]]);
+    expect(new Set(mine.flatMap((s) => [s.distinct_id, s.properties.$session_id])).size).toBe(1);
+    for (const secret of [code, quizId, token, "ark", "Corabia"]) expect(JSON.stringify(mine)).not.toContain(secret);
+    const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
+    expect(kept).not.toContain(mine[0]!.distinct_id);
+  }));
+
+  test("a quiz made is told once, and saved once however often it is changed", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    const began = new Date().toISOString();
+    await page.goto(SITE);
+    await page.locator(".covers .cover").first().click();
+    await button(page, "Copy to my quizzes").click();
+    await page.waitForURL(/\/panel\/.+/);
+    const title = page.locator("main input").first();
+    for (const name of ["The first name", "Another name"]) {
+      const saved = page.waitForResponse((r) => r.request().method() === "PUT");
+      await title.fill(name);
+      await saved;
+    }
+    await page.goto(`${SITE}/terms`); // the last step: all before it have come by then
+    const mine = await stepsSince(began, (s) => s.properties.$pathname === "/terms");
+    expect(mine.map((s) => s.properties.$pathname ?? s.event)).toEqual(["/", "quiz opened", "quiz made", "/panel/quiz", "quiz saved", "/terms"]);
+    expect(JSON.stringify(mine)).not.toMatch(/first name|another name|Ana/);
+  }));
+
+  test("a call sent to friends is told once each time, by who plays and by who only hosts, without the link that was sent", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), began = new Date().toISOString();
+    const quizId = quizzes.pop()!;
+    await page.goto(SITE);
+    // WhatsApp itself stays closed.
+    await page.evaluate(() => document.addEventListener("click", (e) => void ((e.target as Element).closest("a[target=_blank]") && e.preventDefault())));
+    const codes: string[] = [];
+    for (const hosts of [false, true]) {
+      const { code, token } = (await maker.send("POST", "/api/games", { quizId, friends: !hosts })).body;
+      codes.push(code);
+      await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: !hosts, alone: false })]);
+      await page.evaluate((to) => { const a = document.createElement("a"); a.href = to; document.body.append(a); a.click(); }, hosts ? `/host/${code}` : `/${code}`);
+      if (!hosts) {
+        await page.locator("form.entry input, form input").first().fill("Ana");
+        await page.locator("form button[type=submit]").click();
+      }
+      await page.locator(`.invites a[href*="${code}"]`).click();
+    }
+    await page.evaluate(() => { const a = document.createElement("a"); a.href = "/terms"; document.body.append(a); a.click(); });
+    const mine = await stepsSince(began, (s) => s.properties.$pathname === "/terms");
+    expect(mine.map((s) => s.properties.$pathname ?? s.event)).toEqual(["/", "/game", "game joined", "quiz shared", "/host", "quiz shared", "/terms"]);
+    for (const secret of [...codes, quizId, "Ana"]) expect(JSON.stringify(mine)).not.toContain(secret);
+  }));
+
+  test("a page whose steps are blocked, as by an ad blocker, works the same", () => visit(async (page) => {
+    let blocked = 0;
+    const broke: Error[] = [];
+    page.on("pageerror", (error) => broke.push(error));
+    await page.route(/\/steps$/, (route) => (blocked++, route.abort()));
+    await page.goto(SITE);
+    await page.locator(".covers .cover").first().click();
+    await page.locator(".quiz-dialog").waitFor();
+    expect(blocked).toBeGreaterThan(0);
+    expect(broke).toEqual([]);
   }));
 });
 

@@ -40,6 +40,8 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
 
+It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
+
 To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
 
 **The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
@@ -57,6 +59,13 @@ The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assi
 [DIRECTORIES.md](DIRECTORIES.md) has each step and each answer for ChatGPT's and Claude's. For a new version, put a new number in `plugin/plugin.json`, `plugin/.claude-plugin/plugin.json` and `server.json`, and deploy first.
 
 The open MCP registry, which other directories copy from, takes `server.json`: `mcp-publisher login http --domain concurs.versete-biblice.ro --private-key <the key>`, then `mcp-publisher publish`. The open half of the key is `MCP_REGISTRY_PROOF` in `src/settings.ts`; if the key is lost, make a new pair and deploy.
+
+## What PostHog is told
+Which steps people take: a page visited, a quiz opened, made, saved and shared, a game joined, started and finished. `src/shared/steps.ts` is the whole list, and nothing outside it is let through: no name, email, game code, quiz, or anything typed. A page tells the site, and the site tells [PostHog](https://eu.posthog.com), so no visitor's internet address goes there, no script of theirs runs, and a page never waits for it. The steps of one visit share a random number that lives only while the page is open: whoever comes back is a new visit. Who has Do Not Track or Global Privacy Control on is not counted.
+
+Each player and the host count as one: ten who play a game are ten "game joined". "quiz saved" counts once for each time the quiz is opened to be changed.
+
+Only what is told at `MOVED_TO` is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
 
 ## What online games keep
 Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.

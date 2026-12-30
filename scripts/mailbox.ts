@@ -1,10 +1,14 @@
 /**
  * Stands in on this machine for Telnyx, which sends the site's emails: takes them, sends them nowhere and shows them, the newest first.
+ * And for PostHog, which counts the steps people take on it: /steps shows what would be sent there.
  * `bun run dev` starts it, unless .local/secrets has a TELNYX_API_KEY; the tests read its /mails.
  */
 export interface Taken { key: string; from: string; from_name: string; to: string[]; subject: string; text_body: string; html_body: string; at: number }
 
+export interface Counted { event: string; distinct_id: string; timestamp: string; properties: Record<string, unknown> }
+
 export function mailbox(port: number) {
+  const steps: Counted[] = [];
   const mails: Taken[] = [];
   const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   return Bun.serve({
@@ -22,6 +26,13 @@ export function mailbox(port: number) {
         },
       },
       "/mails": () => Response.json(mails),
+      "/batch/": {
+        POST: async (request) => {
+          steps.push(...(await request.json() as { batch: Counted[] }).batch);
+          return Response.json({ status: "Ok" });
+        },
+      },
+      "/steps": () => Response.json(steps),
       "/": () => new Response(
         `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5"><title>Emails</title>
 <body style="max-width:640px;margin:0 auto;padding:16px;font:16px/1.5 system-ui"><h1 style="font-size:20px">Emails sent by this copy of the site</h1>${mails.length ? "" : "<p>None yet.</p>"}${mails

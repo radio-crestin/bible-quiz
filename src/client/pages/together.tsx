@@ -105,7 +105,7 @@ function OnlineLobby({ view, me, say }: Props) {
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
         : <><p>{t.youAreIn}</p><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
-      <Invite code={view.code} onSend={() => say({ t: "invited", sent: true })} />
+      <Invite url={joinAddress(view.code)} onSend={() => say({ t: "invited", sent: true })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
         : <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "ready" })}><Icon name={here > 1 ? "check" : "play"} />{here > 1 ? t.imReady : t.startAlone}</button></div>}
@@ -130,7 +130,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
         </>
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
-      {!inviting && <Invite code={view.code} look={me.leads ? "btn small" : undefined} />}
+      {!inviting && <Invite url={url} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
       {opened && <div class="card team-card"><RoomCard view={view} say={say} /></div>}
       {opened && <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>}
