@@ -19,6 +19,8 @@ setTimeout(() => {
   console.error("Not done after 12 minutes: it stops here. The version before goes on, and what was not finished is as it was.");
   process.exit(1);
 }, 12 * 60_000).unref();
+// The servers start it anew: this one goes at once, and leaves nothing half done. Without a word here it would work on for half a minute beside the next one.
+for (const end of ["SIGTERM", "SIGINT"] as const) process.on(end, () => process.exit(1));
 const db = new Database(process.env.DATABASE_URL);
 // One at a time, from the first table to the last quiz: a second one, as when the servers start the job again, waits until the first has ended, however it ends.
 const only = await db.pool.connect();

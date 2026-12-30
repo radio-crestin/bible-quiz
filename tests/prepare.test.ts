@@ -28,6 +28,16 @@ test("without a key for its emails a new version does not start, and says what t
   expect(await prepare({ MAIL_FROM: "" })).toMatchObject({ code: 0, said: expect.stringContaining("are there already") });
 });
 
+test("told to stop, it stops by itself at once: as the first program in its container it would else work on for half a minute, while the next one waits for it", async () => {
+  const other = await db.pool.connect();
+  await other.query("SELECT pg_advisory_lock(7015004)"); // somebody is at work
+  const job = Bun.spawn(["bun", "src/prepare.ts"], { env: { ...process.env, DATABASE_URL: url, MAIL_FROM: "" }, stdout: "pipe" });
+  for await (const said of job.stdout.pipeThrough(new TextDecoderStream())) if (said.includes("Another one is at work")) job.kill("SIGTERM");
+  await job.exited;
+  expect([job.exitCode, job.signalCode]).toEqual([1, null]);
+  other.release(true);
+});
+
 const made: string[] = [];
 afterAll(() => Promise.all(made.map((at) => rm(at, { recursive: true, force: true }))));
 /** A version of the site with two ready quizzes, so that three domains are filled at once: this one, or a next one with a migration more. */
