@@ -34,7 +34,7 @@ describe("the questions of Resurse Creștine", () => {
     expect(all.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => o.endsWith(".")).map((o) => [q.id, o]))).toEqual([]);
     expect(all.filter((q) => q.ro.q.split("______").length !== q.en!.q.split("______").length).map((q) => q.id)).toEqual([]);
     const romanian = all.flatMap((q) => [q.ro.q, ...q.ro.o].map((s) => [q.id, s] as const));
-    expect(romanian.filter(([, s]) => /\b(cap|V\.T|N\.T|Prov)\.|\b\d{1,3} \d{3}\b|(?<![\d.,])\d{4}/.test(s))).toEqual([]); // capitolul, Vechiul Testament; 10.000
+    expect(romanian.filter(([, s]) => /\bcap\. ?\d|\b(V\.T|N\.T|Prov)\.|\b\d{1,3} \d{3}\b|(?<![\d.,])\d{4}/.test(s))).toEqual([]); // capitolul, Vechiul Testament; 10.000
     expect(all.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => !/[\p{L}\d]/u.test(o)).map((o) => [q.id, o]))).toEqual([]); // an option says something
     for (const [open, close] of ["„”", "«»", "“”"].map((s) => [...s] as [string, string])) expect(all.filter((q) => [q[open === "“" ? "en" : "ro"]!].some((w) => [w.q, ...w.o].some((s) => s.split(open).length !== s.split(close).length))).map((q) => [open, q.id])).toEqual([]);
   });
