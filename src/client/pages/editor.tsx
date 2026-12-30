@@ -176,7 +176,8 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
       if (!fresh) main.current?.focus({ preventScroll: true });
     } else if (dragged === null) {
       const now = nav.current?.querySelector<HTMLElement>("[aria-current=true]");
-      now?.scrollIntoView({ block: small ? "center" : "nearest" });
+      const first = small && !seen.current && shared.standing === "refused"; // it opens at the top, where the reason is
+      if (!first) now?.scrollIntoView({ block: small ? "center" : "nearest" });
       if (small && seen.current && !nav.current!.contains(document.activeElement)) now?.focus({ preventScroll: true });
     }
     seen.current = true;
