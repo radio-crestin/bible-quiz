@@ -27,3 +27,8 @@ export function quizProblems(quiz: Quiz): { slide: number | null; problem: Probl
 /** The slides as they are played: without the options left empty. */
 export const playable = (quiz: Quiz): Slide[] =>
   quiz.slides.map((s) => (s.type === "question" ? { ...s, options: s.options.filter((o) => filled(o.text)) } : s));
+
+/** A question as it is added: only its time or points may have been set. */
+export const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.options.some((o) => filled(o.text) || o.correct);
+/** Nothing is written in the quiz yet: a file that comes in replaces nothing. */
+export const isEmpty = (q: Quiz) => !filled(q.title) && !filled(q.description) && !q.source && q.slides.every(isBlank);

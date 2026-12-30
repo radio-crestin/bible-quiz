@@ -63,7 +63,7 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar. */
+/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
@@ -76,6 +76,11 @@ const PLACES = [
 export function TopBar({ children, onBack }: { children?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
+  const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
+  const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
+    const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
+    return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
+  };
   return (
     <header class="top">
       {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
@@ -83,10 +88,8 @@ export function TopBar({ children, onBack }: { children?: ComponentChildren; acc
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          {PLACES.filter((p) => !("owner" in p) || who?.owner).map(({ to, icon, name, of }) => {
-            const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
-            return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
-          })}
+          <div class="menu-track">{places.slice(0, -1).map(link)}</div>
+          {places.slice(-1).map(link)}
         </nav>
       )}
       <LanguageButton />

@@ -16,6 +16,8 @@ export const SETTINGS = {
    */
   MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
+  /** Where the Romanian text of the Bible is asked for, a chapter at a time: the interface at versete-biblice.ro, with the translation's name. */
+  BIBLE_RO: "https://versete-biblice.ro/api/v1/bible/vdcc",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type Problem, quizProblems, slideProblems } from "../../shared/check";
+import { type Problem, isBlank, isEmpty, quizProblems, slideProblems } from "../../shared/check";
 import { secondsFor } from "../../shared/reading";
 import { LIMITS, USUAL_POINTS, whole } from "../../shared/limits";
 import type { Question, Quiz, Slide } from "../../shared/quiz";
@@ -133,6 +133,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
   const [at, setAt] = useState<number | null>(first.quiz.slides.length && !nameless ? 0 : null); // null: about the quiz
   const [open, setOpen] = useState(nameless); // on a phone: one slide, instead of the list
   const [fresh, setFresh] = useState(nameless); // just added: the writing starts at once
+  const [wasEmpty] = useState(isEmpty(first.quiz)); // what is offered above the first field stays there, or the field would jump at its first letter
   const small = useStore(phone);
   const finger = useStore(byFinger);
   const [lg, setLg] = useState<Lang>(lang.value);
@@ -263,10 +264,11 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
 
   const tabs = <LanguageTabs lg={lg} of={slide ?? quiz} onPick={setLg} short={small} />;
+  const bringFile = () => act(async () => setFiles({ windows: await fileWindows(), bring: true }));
   const fileButtons = (
     <>
       <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: false }))}><Icon name="download" />{t.download}</button>
-      <button type="button" class="btn small quiet" onClick={() => act(async () => setFiles({ windows: await fileWindows(), bring: true }))}><Icon name="upload" />{t.import}</button>
+      <button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button>
     </>
   );
   // On a phone it scrolls away with the list: over an open slide, a long reason would hide what has to be changed.
@@ -330,6 +332,8 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
           )}
         </div>}
         {!slide ? (
+          <>
+          {small && wasEmpty && <p class="card file-first"><span>{t.importFirst}</span><button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button></p>}
           <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
             {who.owner ? (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
@@ -340,6 +344,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
               <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={share}><Icon name="share" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
             )}
           </About>
+          </>
         ) : slide.type === "info"
           ? <InfoForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</InfoForm>
           : <QuestionForm key={`${turn}-${at}-${lg}`} slide={slide} lg={lg} put={put} fresh={fresh}>{problemsHere}</QuestionForm>}
@@ -362,7 +367,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {files && (files.bring
-        ? <files.windows.Import replaces onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
+        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(false)}><h2>{pick(quiz.title, lang.value) || t.untitled}</h2><Ways quiz={first} onProblems={() => (setStarting(false), setShowProblems(true))} /></Dialog>}
       {sharing && <Share quiz={{ id: first.id, title: quiz.title, shared }} onClose={() => setSharing(false)} onChange={(q) => setShared(q.shared!)} onProblems={() => (setSharing(false), setShowProblems(true))} />}
@@ -384,7 +389,6 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 /** Nothing was written in it yet. */
 /** Another question, so with an id of its own. */
 const copyOf = (s: Slide): Slide => (s.type === "question" ? { ...structuredClone(s), id: crypto.randomUUID() } : structuredClone(s));
-const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.options.some((o) => filled(o.text) || o.correct);
 
 const Mark = () => <span class="mark" aria-hidden="true">!</span>;
 
