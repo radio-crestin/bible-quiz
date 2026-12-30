@@ -22,6 +22,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | Address | Who | What it gives | What it changes |
 |---|---|---|---|
 | `GET /*` | anyone | The pages and their files | |
+| `GET /healthz` | anyone | "ok": the site runs | |
+| `GET /readyz` | anyone | "ok" or "not ready": whether the site can answer now | |
 | `GET /top/:id` | anyone | The page of a leaderboard; for a quiz that is gone, the way to the one in its place | |
 | `GET /.well-known/openai-apps-challenge` | anyone | The proof for ChatGPT's directory that the address is ours | |
 | `GET /.well-known/mcp-registry-auth` | anyone | The same, for the MCP registry | |
@@ -92,6 +94,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/auth/oauth2/token` | anyone | An assistant's keys, for the code that the person's yes gave it | |
 | `POST /api/auth/oauth2/revoke` | anyone | | An assistant's own key |
 | `POST /api/auth/oauth2/introspect` | anyone | Whether an assistant's own key is still good | |
+
+The numbers for Prometheus (`/metrics`: memory, speed, how many games) are on a port of their own, which the internet does not reach. To anyone who asks for it at the site, `/metrics` is a page like any other.
 
 The sign-in library has other addresses. They are closed: `SIGN_IN` in `src/worker/index.ts` names the open ones.
 
