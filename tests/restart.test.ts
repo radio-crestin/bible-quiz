@@ -1,8 +1,8 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { freshDatabase } from "../src/host/testing";
-import { first } from "../scripts/ready/load";
+import { everyReady } from "../scripts/ready/load";
 import { putReady } from "../src/worker/shelf";
-import { Person, Seat } from "./support";
+import { Person, READY, Seat } from "./support";
 
 setDefaultTimeout(60_000);
 const running: Bun.Subprocess[] = [];
@@ -20,9 +20,9 @@ async function start(url: string, port = "0") {
 
 test("a hall's game goes on after a new version of the site: everyone keeps their place, answers and points, and the question its time", async () => {
   const { db, url } = await freshDatabase("migrations");
-  await putReady(db, await first());
+  await putReady(db, (await everyReady()).filter((r) => r.id === READY));
   const before = await start(url);
-  const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: "easy-start" })).body;
+  const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: READY })).body;
   const host = await Seat.open(code, { role: "host", token }, before.at);
   const seats = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
     const seat = await Seat.open(code, { role: "player" }, before.at);
@@ -60,9 +60,9 @@ test("a hall's game goes on after a new version of the site: everyone keeps thei
 
 test("a game also goes on after the site dies in the middle of a question, with no moment to save anything", async () => {
   const { db, url } = await freshDatabase("migrations");
-  await putReady(db, await first());
+  await putReady(db, (await everyReady()).filter((r) => r.id === READY));
   const before = await start(url);
-  const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: "easy-start" })).body;
+  const { code, token } = (await new Person(before.at).send("POST", "/api/games", { quizId: READY })).body;
   const host = await Seat.open(code, { role: "host", token }, before.at);
   const seat = await Seat.open(code, { role: "player" }, before.at);
   seat.say({ t: "join", name: "Dan" });

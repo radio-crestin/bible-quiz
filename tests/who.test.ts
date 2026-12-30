@@ -4,7 +4,7 @@ import type { Slide } from "../src/shared/quiz";
 import type { ToClient, ToServer, View } from "../src/shared/protocol";
 import { addresses } from "../src/worker/index";
 import { TOOLS } from "../src/worker/tools";
-import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
+import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -73,6 +73,7 @@ type Ask = [path: string, body?: unknown, visitor?: number];
 const wrongSeat = () => ({ id: guest.joined!.id, token: "nu-e-a-lui" });
 const TRY: Record<string, () => Ask> = {
   "GET /*": () => ["/", undefined, 200],
+  "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
   "GET /.well-known/mcp-registry-auth": () => ["/.well-known/mcp-registry-auth", undefined, 200],
   "GET /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", undefined, 200],
@@ -104,7 +105,7 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
-  "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: "easy-start", token: "nu-e-al-lui" }],
+  "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
   "GET /api/online": () => ["/api/online", undefined, 200],
