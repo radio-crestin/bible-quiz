@@ -1,12 +1,12 @@
 import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
-import { CLOSED, type Names, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
+import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
+import { nameOf } from "../shared/names";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
 import { RESULT_KEY } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
-import { twoNames } from "./names";
 import { countPlay } from "./plays";
 import { Results } from "./results";
 import { matches, newSecret, secretHash } from "./hashes";
@@ -26,7 +26,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; names?: Names; since?: number } // `names`: offered, and not joined with yet; `since`: online, when they came to choose one
+interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number } // `since`: online, when they came to choose one
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
@@ -43,7 +43,6 @@ export class GameRoom extends LiveObject<Env> {
   private after: After | null = null;
   private music: Tune | undefined;
   private seats = new Map<LiveSocket, Seat>();
-  private offered = new Set<string>(); // the names that those who are choosing see now
   private screens = 0;
   /** How many of those who said who they are have the site in each language. */
   private readonly langs = new Map<Lang | undefined, number>();
@@ -73,10 +72,10 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall"): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
-    this.game = Game.create(code, quiz, Date.now(), way);
+    this.game = Game.create(code, quiz, Date.now(), way, apart);
     this.hostHash = hostHash;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
@@ -251,21 +250,16 @@ export class GameRoom extends LiveObject<Env> {
       case "lang":
         if (seat.role && isLang(m.lang)) this.sit(ws, { ...seat, lang: m.lang });
         return;
-      case "names": {
-        if (seat.role !== "player" || seat.id) return;
-        const names = twoNames(m.lang, (n) => this.offered.has(n) || game.hasName(n));
-        this.sit(ws, { ...seat, names });
-        return send(ws, { t: "names", ...names });
-      }
       case "join": {
-        if (seat.role !== "player" || seat.id || !seat.names || !Object.values(seat.names).includes(m.name)) return;
+        const name = nameOf(m.name);
+        if (seat.role !== "player" || seat.id || !name) return;
         const token = newSecret();
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
         const key = typeof m.key === "string" && RESULT_KEY.test(m.key) ? secretHash(m.key) : undefined;
-        const player = game.join(id, m.name, secretHash(token), this.here(), now, key);
+        const player = game.join(id, name, secretHash(token), this.here(), now, key);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id, names: undefined, since: undefined });
+        this.sit(ws, { ...seat, id: player.id, since: undefined });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
@@ -289,6 +283,9 @@ export class GameRoom extends LiveObject<Env> {
         return;
       case "lead":
         if (seat.host && game.setLed(m.plays === false)) this.changed(now);
+        return;
+      case "room":
+        if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart)) this.changed(now);
         return;
       case "music": {
         const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
@@ -555,8 +552,6 @@ export class GameRoom extends LiveObject<Env> {
   /** Every change of who sits where, null for nobody any more. What is known of all of them is counted here, one at a time: in a full room a walk past everyone for each message would take all the site's time. */
   private place(ws: LiveSocket, seat: Seat | null) {
     const was = this.seats.get(ws);
-    for (const name of Object.values(was?.names ?? {})) this.offered.delete(name);
-    for (const name of Object.values(seat?.names ?? {})) this.offered.add(name);
     this.screens += Number(seat?.role === "screen") - Number(was?.role === "screen");
     if (was?.role) this.langs.set(was.lang, this.langs.get(was.lang)! - 1);
     if (seat?.role) this.langs.set(seat.lang, (this.langs.get(seat.lang) ?? 0) + 1);

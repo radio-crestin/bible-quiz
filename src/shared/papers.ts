@@ -25,11 +25,10 @@ const privacy: Paper = {
         {
           id: "play", title: ["Când joci", "When you play"],
           list: [
-            ["Numele dat la întâmplare, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament.", "The random name you got, your answers, how fast you gave them and your points, for the scores."],
+            ["Numele cu care joci, răspunsurile, cât de repede ai răspuns și punctele tale, pentru clasament.", "The name you play with, your answers, how fast you gave them and your points, for the scores."],
             ["Numele și punctele le văd ceilalți jucători și oricine deschide ecranul mare cu codul jocului. Online le văd ceilalți numai dacă vrei.", "The other players see the name and the points, and so does anyone who opens the big screen with the game's code. Online the others see them only if you want."],
-            ["Când joci doar tu, nu primești un nume și nimeni altcineva nu vede nimic.", "When you play alone, you get no name and nobody else sees anything."],
-            ["Nu te întrebăm cum te cheamă și nu ai nevoie de cont.", "We don't ask who you are, and you don't need an account."],
-            ["Te întrebăm dacă ești de gen masculin sau feminin doar ca să primești un nume potrivit: de pe telefon pleacă numai numele ales, nu și răspunsul.", "We ask whether you are male or female only to give you a name that fits: your phone sends just the name you take, not the answer."],
+            ["Când joci doar tu, nu îți cerem un nume și nimeni altcineva nu vede nimic.", "When you play alone, we ask for no name and nobody else sees anything."],
+            ["Numele îl alegi tu și nu trebuie să fie cel adevărat: un buton îți dă și unul amuzant. Nu ai nevoie de cont.", "You choose the name, and it doesn't have to be your real one: a button gives you a funny one, too. You don't need an account."],
             ["La fiecare concurs numărăm jocurile și câte răspunsuri au fost corecte, toate la un loc, fără să scriem cine a jucat sau când.", "For each quiz we count its games and how many answers were right, all together, without writing who played or when."],
           ],
           soft: long("Se șterg când cel care conduce închide jocul, sau singure: la cel mult o oră după podium ori după 6 ore în care jocul nu s-a mai mișcat (o zi, când joci doar tu). Numărătoarea rămâne cât există concursul.", "Deleted when the host closes the game, or by themselves: at most one hour after the podium, or after 6 hours in which the game has not moved (a day, when you play alone). The count stays for as long as the quiz does."),
@@ -37,11 +36,11 @@ const privacy: Paper = {
         {
           id: "leaderboard", title: ["Clasamentul online", "The online leaderboard"],
           list: [
-            ["Doar dacă răspunzi „Da” înainte de joc: numele dat la întâmplare, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data.", "Only if you say “Yes” before the game: the random name, your points and how many answers you got right, which anyone can see, and the date."],
+            ["Doar dacă ai răspuns „Da” când te-am întrebat: numele cu care ai jucat, punctele și câte răspunsuri corecte ai dat, pe care le poate vedea oricine, și data.", "Only if you said “Yes” when we asked: the name you played with, your points and how many answers you got right, which anyone can see, and the date."],
             ["Nu scriem lângă ele contul, emailul sau adresa ta.", "We write no account, email or address next to them."],
             ["Că sunt ale tale o arată doar un cookie din browserul tău, pe care îl păstrăm doar într-o formă protejată.", "Only a cookie in your browser shows that they are yours, which we keep only in a protected form."],
           ],
-          soft: long("Cel mult 30 de zile. Te poți răzgândi oricând: le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. You can change your mind at any time: see them and delete them under <a href=\"/results\">My results</a>."),
+          soft: long("Cel mult 30 de zile. Îți schimbi răspunsul la <a href=\"/account\">Cont</a>, iar rezultatele le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. Change your answer under <a href=\"/account\">Account</a>, and see your results and delete them under <a href=\"/results\">My results</a>."),
         },
         {
           id: "mistakes", title: ["Când raportezi o greșeală", "When you report a mistake"],
@@ -62,7 +61,7 @@ const privacy: Paper = {
             ["Emailul și parola, ca să intri în cont, și când ți l-ai făcut. Cât ești conectat, și când ai intrat.", "Your email and password, so that you can sign in, and when you made the account. While you are signed in, also when you did so."],
             ["Parola o păstrăm doar într-o formă protejată, niciodată așa cum o scrii.", "We keep the password only in a protected form, never as you type it."],
             ["Cu Google păstrăm doar emailul și numărul contului tău de acolo, nu numele sau poza.", "With Google we keep only the email and your account's number there, not your name or picture."],
-            ["Porecla este dată la întâmplare. Te întrebăm dacă ești de gen masculin sau feminin doar ca să ți se potrivească: se trimite și se păstrează numai porecla aleasă, nu și răspunsul.", "The nickname is random. We ask whether you are male or female only so that it fits: just the nickname you take is sent and kept, not the answer."],
+            ["Porecla o alegi tu și nu trebuie să fie numele tău adevărat. Păstrăm și dacă vrei să apari în clasamentul online.", "You choose the nickname, and it doesn't have to be your real name. We also keep whether you want to be on the online leaderboard."],
           ],
           soft: long("Până îți ștergi contul.", "Until you delete your account."),
         },
@@ -105,11 +104,13 @@ const privacy: Paper = {
           id: "browser", title: ["În browserul tău", "In your browser"],
           list: [
             ["Limba, jocul în care ești sau pe care îl conduci și dacă ți-am propus aplicația.", "The language, the game you are in or running, and whether we offered you the app."],
+            ["Numele cu care ai jucat ultima dată și dacă vrei să apari în clasamentul online.", "The name you last played with, and whether you want to be on the online leaderboard."],
+            ["Ce concursuri ai jucat, ca să-ți propunem altele: lista lor nu pleacă din browser.", "Which quizzes you have played, so that we can offer you others: that list never leaves the browser."],
             ["Sunetul și muzica alese pentru ecranul mare, iar dacă ai adăugat o melodie a ta, și melodia cu numele ei: nu pleacă din browser.", "The sound and the music chosen for the big screen, and if you added a song of your own, that song and its name: it never leaves the browser."],
             ["Dacă ai cont, și un cookie care te ține conectat, iar dacă ești în clasamentul online, unul care arată că rezultatele sunt ale tale.", "With an account, also a cookie that keeps you signed in and, if you are on the online leaderboard, one that shows the results are yours."],
             ["Nimic nu te urmărește, de aceea nu te întrebăm despre cookie-uri.", "Nothing follows you around, which is why we don't ask about cookies."],
           ],
-          soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul tău „Da”. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last “Yes”. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
+          soft: long("Cookie-ul contului: cel mult 7 zile de la ultima vizită. Cel al clasamentului: 31 de zile de la ultimul joc online pentru clasament. Restul: până ștergi datele site-ului din browser. Melodia o poți scoate și din fereastra cu muzica.", "The account's cookie: 7 days at most from your last visit. The leaderboard's: 31 days from your last online game for the leaderboard. The rest: until you clear the site's data in your browser. You can also remove the song in the music window."),
         },
       ],
     },

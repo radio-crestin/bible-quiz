@@ -64,7 +64,7 @@ function create(env: Env, origin: string) {
     } : {},
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
-      // The nickname is a random one, given in the panel: nobody's own name is kept, whatever is sent here.
+      // The nickname is chosen in the panel, right after this: no name is taken from here or from Google.
       user: { create: { before: async (user) => ({ data: { ...user, name: "", image: null } }) } },
       session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
       // Only who they are is asked of Google, so the keys it gives to their account there are not kept.
@@ -109,8 +109,10 @@ function create(env: Env, origin: string) {
 
 export interface Viewer {
   id: string;
-  /** The random nickname, empty until the panel gives one. */
+  /** The nickname, empty until the person chooses one in the panel. */
   name: string;
+  /** Whether they want to be on the online leaderboards; null: not asked yet. */
+  onTop: boolean | null;
   email: string;
   /** Signs in with a password, and not only with Google. */
   password: boolean;
@@ -120,7 +122,7 @@ export interface Viewer {
 
 export async function viewerById(env: Env, id: string): Promise<Viewer | null> {
   const row = await env.DB.prepare(
-    `SELECT u.id, name, email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) AS owner FROM "user" u WHERE u.id = ?`,
+    `SELECT u.id, name, "onTop", email, EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND password IS NOT NULL) AS password, EXISTS (SELECT 1 FROM site WHERE key = 'owner' AND value = u.id) AS owner FROM "user" u WHERE u.id = ?`,
   )
     .bind(id)
     .first<Viewer>();

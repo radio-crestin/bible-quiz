@@ -256,15 +256,15 @@ test("the sound under a question goes on like music and has the music's volume, 
 });
 
 /** A game played alone, as its player's page sees it. */
-const aloneAt = (phase: View["phase"], index: number, more: object = {}) => ({ way: "alone", phase, index, opensAt: 0, closesAt: 0, me: { score: 0, result: null }, ...more }) as unknown as View;
+const aloneAt = (phase: View["phase"], index: number, more: object = {}) => ({ way: "alone", sounds: true, phase, index, opensAt: 0, closesAt: 0, me: { score: 0, result: null }, ...more }) as unknown as View;
 const names = () => sources.map((s) => s.buffer.name), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map((s) => s.buffer.name);
 const page = { visibilityState: "visible", listeners: new Set<() => void>(), addEventListener: (_: string, act: () => void) => void page.listeners.add(act), removeEventListener: (_: string, act: () => void) => void page.listeners.delete(act) };
-async function playsAlone(run: (show: (view: View | null) => Promise<void>) => Promise<void>) {
+async function playsAlone(run: (show: (view: View | null, held?: boolean) => Promise<void>) => Promise<void>) {
   const usual = (globalThis as any).document;
   (globalThis as any).document = page;
   const sounds = aloneSound(() => 0);
   try {
-    await run(async (view) => { sounds.show(view); await settle(); });
+    await run(async (view, held) => { sounds.show(view, held); await settle(); });
   } finally {
     sounds.show(null);
     (globalThis as any).document = usual;
@@ -320,9 +320,29 @@ test("alone, nothing is heard with the sound off, behind another tab, or once th
   expect([sources.length, page.listeners.size]).toEqual([0, 0]);
 }));
 
-test("a player's page makes no sound in any other game, also when it was heard before", () => playsAlone(async (show) => {
+test("whoever plays with others from somewhere else hears the same as alone; with a big screen open, the answer only after its breath", () => playsAlone(async (show) => {
   touch(); await settle();
-  for (const way of ["hall", "friends", "online"]) for (const phase of ["ready", "open", "reveal", "board", "podium"] as const) await show(aloneAt(phase, 0, { way, closesAt: 20_000, me: { score: 900, result: { right: true, answered: true } } }));
+  for (const way of ["hall", "friends", "online"]) {
+    await show(aloneAt("ready", 0, { way }));
+    sources.length = 0;
+    await show(aloneAt("open", 0, { way, closesAt: 20_000 }));
+    expect(names()).toEqual(["answers", "think", "last"]);
+    sources.length = 0;
+    const answer = aloneAt("reveal", 0, { way, me: { score: 900, result: { right: true, answered: true } } });
+    await show(answer, true);
+    expect(sources).toEqual([]);
+    await show(answer, false);
+    expect(names()).toEqual(["right"]);
+    await show(aloneAt("podium", 0, { way, me: { score: 900 } }));
+    expect(going()).toEqual(["win", "lobby"]);
+    await show(aloneAt("lobby", -1, { way, sounds: false })); // now they are all in one room
+    expect(going()).toEqual([]);
+  }
+}));
+
+test("a player's page makes no sound where everyone is in one room, also when it was heard before", () => playsAlone(async (show) => {
+  touch(); await settle();
+  for (const way of ["hall", "friends"]) for (const phase of ["ready", "open", "reveal", "board", "podium"] as const) await show(aloneAt(phase, 0, { way, sounds: undefined, closesAt: 20_000, me: { score: 900, result: { right: true, answered: true } } }));
   expect(sources).toEqual([]);
 }));
 

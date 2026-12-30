@@ -21,7 +21,7 @@ import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
 import { useStore } from "./store";
-import { Notice } from "./ui";
+import { Notice, onStage } from "./ui";
 import { offerTools } from "./webmcp";
 import { lang, t } from "./words";
 
@@ -47,7 +47,7 @@ function App() {
   const here = useStore(path);
   useStore(lang);
   const page = PAGES.find(([pattern]) => pattern.test(here));
-  const look = page?.[2] ?? "stage";
+  const look = useStore(onStage) ? "stage" : (page?.[2] ?? "stage");
   useEffect(() => void (document.body.className = look), [look]);
   if (!page) return <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
   return page[1](here.match(page[0])![1] ?? "");

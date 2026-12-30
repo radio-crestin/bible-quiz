@@ -5,7 +5,7 @@ export const KEPT_DAYS = 30;
 /** What the site gives a browser for one quiz, for a result there to be its own: see `keyFor` in src/worker/index.ts. */
 export const RESULT_KEY = /^[0-9a-f]{64}$/;
 
-/** A row of a quiz's public leaderboard: a nickname the site made, the points, and how many right answers brought them. */
+/** A row of a quiz's public leaderboard: the name its player chose, the points, and how many right answers brought them. */
 export interface Place { name: string; score: number; hits: number }
 
 /** A result as its own player sees it. */

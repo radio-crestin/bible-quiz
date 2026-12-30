@@ -1,29 +1,34 @@
 import type { Database } from "../host/db";
 import type { Viewer } from "./auth";
 import { dayOf } from "./mail";
-import { isOurs } from "./names";
+import { nameOf } from "../shared/names";
 import { Refused } from "./quizzes";
 
-/** Another nickname for an account, one of those that names.ts offers: like a player's, nobody types one. */
-export async function rename(db: Database, who: Viewer, name: string): Promise<string> {
-  if (!isOurs(name)) throw new Refused("invalid", "not a name that the site gives");
+/** The name that the person chose for their account. */
+export async function rename(db: Database, who: Viewer, typed: string): Promise<string> {
+  const name = nameOf(typed);
+  if (!name) throw new Refused("invalid", "no name");
   await db.prepare('UPDATE "user" SET name = ?, "updatedAt" = ? WHERE id = ?').bind(name, new Date().toISOString(), who.id).run();
   return name;
 }
+
+/** Whether they want to be on the online leaderboards. What is there already stays until they remove it: src/worker/results.ts. */
+export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
+  db.prepare('UPDATE "user" SET "onTop" = ?, "updatedAt" = ? WHERE id = ?').bind(onTop, new Date().toISOString(), who.id).run();
 
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const of = <T>(sql: string) => db.prepare(sql).bind(who.id);
   const [user, accounts, sessions, assistants] = await db.batch<Record<string, any>>([
-    of('SELECT email, name, "createdAt" FROM "user" WHERE id = ?'),
+    of('SELECT email, name, "onTop", "createdAt" FROM "user" WHERE id = ?'),
     of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
     of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
     of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
   ]);
-  const { email, name, createdAt } = user!.results[0]!;
+  const { email, name, onTop, createdAt } = user!.results[0]!;
   return {
     account: {
-      email, nickname: name, createdAt,
+      email, nickname: name, onlineLeaderboard: onTop, createdAt,
       signInWith: accounts!.results.map((a) => (a.providerId === "credential" ? { way: "password", since: a.createdAt } : { way: a.providerId, id: a.accountId, since: a.createdAt })),
     },
     signedIn: sessions!.results.map((s) => ({ since: s.createdAt, until: s.expiresAt })),

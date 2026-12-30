@@ -7,7 +7,7 @@ import { Window } from "../art";
 import { played } from "../install";
 import { type Live, dropPass, passOf, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
-import { WhatsApp } from "../online";
+import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { back, go, useHold } from "../route";
@@ -99,6 +99,7 @@ export function Host({ code }: { code: string }) {
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
+          {view.phase !== "podium" && <div class="card play-or-host"><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} />{view.sounds && <p class="fine">{t.roomApartHint}</p>}</div>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -116,7 +117,7 @@ export function Host({ code }: { code: string }) {
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
-          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
+          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.sounds }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
       </main>
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
@@ -197,38 +198,67 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
   );
 }
 
-export function CopyLink({ text, label = t.copyLink, said = t.copied }: { text: string; label?: string; said?: string }) {
-  const [state, setState] = useState<"" | "done" | "failed">("");
-  useEffect(() => {
-    if (state !== "done") return;
-    const timer = setTimeout(() => setState(""), 4000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  const copy = async () => setState(await navigator.clipboard.writeText(text).then(() => "done" as const, () => "failed" as const));
+/** Whether everyone is in one room: asked before a game with friends, and whoever opened it may change it at any time. */
+function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
+  const pick = (apart: boolean) => apart !== Boolean(view.sounds) && say({ t: "room", apart });
   return (
-    <>
-      <button type="button" class={`btn small ${state === "done" ? "" : "quiet"}`} onClick={copy}><Icon name={state === "done" ? "check" : "copy"} /><span aria-live="polite">{state === "done" ? said : label}</span></button>
-      {state === "failed" && <label class="by-hand">{t.copyByHand}<input readOnly value={text} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} /></label>}
-    </>
+    <div class="team-choice two" role="group" aria-label={t.roomAsk}>
+      <button type="button" aria-pressed={!view.sounds} onClick={() => pick(false)}>{t.oneRoom}</button>
+      <button type="button" aria-pressed={Boolean(view.sounds)} onClick={() => pick(true)}>{t.manyPlaces}</button>
+    </div>
   );
 }
 
-/** For whoever opened the game and plays too: the big screen, as an extra, and its music. */
-export function WallButton({ view, say }: { view: View; say: Live["say"] }) {
+/** The same for who plays too, with what follows from it: a room may have a TV, now or later; elsewhere each one hears the game. */
+export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
   const [open, setOpen] = useState(false);
+  return (
+    <section class="room-card">
+      <h2>{t.roomAsk}</h2>
+      <RoomChoice view={view} say={say} />
+      {view.sounds && <p>{t.roomApartHint}</p>}
+      {view.sounds && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
+        : <div class="wall-window"><ScreenButton view={view} code={view.code} /><MusicButton /></div>}
+    </section>
+  );
+}
+
+/** For whoever opened the game and plays in it: all its controls, from the lobby to the end, with a big screen or without. */
+export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
+  const [open, setOpen] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const { me, phase } = view, on = phase !== "lobby" && phase !== "podium";
   useTune(say, true);
   return (
     <>
-      <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name={view.screens ? "check" : "screen"} />{view.screens ? t.screenOpen : t.wallIfYouLike}</button>
+      <button type="button" class="round controls" aria-haspopup="dialog" aria-label={t.controls} title={t.controls} onClick={() => setOpen(true)}><Icon name="gear" /></button>
       {open && (
-        <Dialog onClose={() => setOpen(false)} label={t.wall}>
-          <div class="wall-window">
-            <h2>{t.wall}</h2>
-            <ScreenButton view={view} code={view.code} />
-            <MusicButton />
+        <Dialog onClose={() => setOpen(false)} label={t.controls}>
+          <div class="host-window">
+            <h2>{t.controls}</h2>
+            {on && (
+              <div class="row">
+                {phase !== "open" && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
+                <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
+              </div>
+            )}
+            <RoomCard view={view} say={say} />
+            <section class="people">
+              <h2>{counted(view.players, "player")}</h2>
+              <ul>
+                {view.names!.map((p) => (
+                  <li key={p.id} class={p.here ? "" : "away"}>
+                    <span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                    {phase !== "lobby" && <b>{num(p.score)}</b>}
+                    {p.id === me!.id ? <small>{t.you}</small> : <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         </Dialog>
       )}
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setOpen(false), say({ t: "end" }))} onClose={() => setEnding(false)} />}
     </>
   );
 }

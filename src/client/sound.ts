@@ -1,4 +1,4 @@
-/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of somebody who plays alone make one: what they play is in cues.ts and music.ts. */
+/** The way out of every sound, and how loud it is. Only the big screen, the window where its music is chosen, and the page of a player who is not in one room with the others (alone.ts) make one: what they play is in cues.ts and music.ts. */
 
 let audio: AudioContext | null = null;
 let out: GainNode;
