@@ -3,7 +3,7 @@
  * One game with so many phones and, at the same time, smaller ones with 8 each (--in), all played to the end. It says how long after
  * the host's press each phone showed the next step, and who lost their connection. --flood: so many games full of sockets that only make noise.
  */
-import { Seat } from "../tests/support";
+import { READY, Seat } from "../tests/support";
 
 const site = Bun.argv[2]!;
 const option = (name: string, usual: number) => (Bun.argv.includes(`--${name}`) ? Number(Bun.argv[Bun.argv.indexOf(`--${name}`) + 1]) : usual);
@@ -15,7 +15,7 @@ async function game(): Promise<{ code: string; token: string }> {
   // From one address a site gives 20 games a minute. On this machine each may say that it comes from another.
   const headers = { origin: site, "content-type": "application/json", ...(local && { "cf-connecting-ip": `10.9.8.${++asked}` }) };
   for (;;) {
-    const answer = await fetch(`${site}/-/games`, { method: "POST", headers, body: JSON.stringify({ quizId: "easy-start" }) });
+    const answer = await fetch(`${site}/-/games`, { method: "POST", headers, body: JSON.stringify({ quizId: READY }) });
     if (answer.ok) return answer.json() as Promise<{ code: string; token: string }>;
     if (answer.status !== 429) throw new Error(`no game: ${answer.status}`);
     await Bun.sleep(5000);
