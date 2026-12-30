@@ -7,7 +7,7 @@ export const LIMITS = { site: { cpus: 2, memory: "1536m" }, database: { cpus: 1,
 export const ORIGIN = "https://quiz.test"; // a name that leads nowhere: what asks for it goes to the copy, or fails
 const POSTGRES = "postgres:18-alpine";
 const NAME = `quiz-load-${process.pid}`, FILLED = "quiz-load-filled";
-const [SITE, DATABASE] = [`${NAME}-site`, `${NAME}-database`];
+const [SITE, DATABASE, PREPARE] = [`${NAME}-site`, `${NAME}-database`, `${NAME}-prepare`];
 
 async function docker(...args: string[]): Promise<string> {
   const run = Bun.spawn(["docker", ...args], { stdout: "pipe", stderr: "pipe" });
@@ -35,46 +35,41 @@ export class Copy {
       await docker("network", "create", NAME);
       const settings = { DATABASE_URL: `postgres://postgres:local@${DATABASE}:5432/postgres`, BETTER_AUTH_SECRET: "only-for-the-load-test-0123456789abcdef", HOSTS: new URL(ORIGIN).host, BEHIND_PROXY: "1", PORT: "8080", METRICS_PORT: "9090", MAIL_FROM: "", SOURCE: "", MOVED_FROM: "" };
       const site = ["--network", NAME, "--read-only", "--tmpfs", "/tmp", ...Object.entries(settings).flatMap(([k, v]) => ["-e", `${k}=${v}`]), image];
-      const kept = `${FILLED}-${questions}-${(await docker("inspect", "-f", "{{.Id}}", image)).replace("sha256:", "").slice(0, 12)}`;
-      if (!(await docker("volume", "ls", "-q", "-f", `name=^${kept}$`))) await copy.fill(kept, site, questions);
-      await docker("run", "--rm", "-v", `${kept}:/from:ro`, "-v", `${DATABASE}:/to`, POSTGRES, "cp", "-a", "/from/.", "/to/");
+      const kept = `${FILLED}:${questions}-${(await docker("inspect", "-f", "{{.Id}}", image)).replace("sha256:", "").slice(0, 12)}`;
+      if (!(await docker("images", "-q", kept))) await copy.fill(kept, site, questions);
+      await docker("run", "--rm", "-v", `${DATABASE}:/to`, kept, "cp", "-a", "/filled/.", "/to/");
       const limits = ({ cpus, memory }: { cpus: number; memory: string }) => ["--cpus", String(cpus), "--memory", memory, "--memory-swap", memory];
-      await copy.database(DATABASE, limits(LIMITS.database));
+      await copy.database(["-v", `${DATABASE}:/var/lib/postgresql`, ...limits(LIMITS.database)]);
       await docker("run", "-d", "--name", SITE, ...limits(LIMITS.site), ...(profile ? ["-v", `${resolve(profile)}:/profile`, "--user", `${process.getuid!()}`] : []), ...site, ...(profile ? ["--cpu-prof", "--cpu-prof-md", "--cpu-prof-dir=/profile", "src/server.ts"] : []));
       await copy.up();
       return copy;
     } catch (error) {
-      await copy.remove();
+      await Copy.remove();
       throw error;
     }
   }
 
-  private async database(volume: string, limits: string[] = []) {
-    await docker("run", "-d", "--name", DATABASE, "--network", NAME, ...limits, "-v", `${volume}:/var/lib/postgresql`, "-e", "POSTGRES_PASSWORD=local", "-e", "POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C", POSTGRES);
+  private async database(more: string[]) {
+    await docker("run", "-d", "--name", DATABASE, "--network", NAME, ...more, "-e", "POSTGRES_PASSWORD=local", "-e", "POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C", POSTGRES);
     for (const end = Date.now() + 60_000; !(await docker("exec", DATABASE, "pg_isready", "-h", DATABASE, "-U", "postgres").then(() => true, () => false)); await Bun.sleep(200))
       if (Date.now() > end) throw new Error("PostgreSQL did not start");
   }
 
-  /** The database with all the ready quizzes, made once for each image and kept: that is the slow part, and not what is measured. */
+  /** The database with all the ready quizzes, made once for each version and kept as an image: that is the slow part, and not what is measured. The image is there only once it is whole. */
   private async fill(kept: string, site: string[], questions: number) {
     console.log("Filling the database, once for this version…");
-    for (const old of (await docker("volume", "ls", "-q", "-f", `name=^${FILLED}-${questions}-`)).split("\n").filter(Boolean).slice(0, -2)) await docker("volume", "rm", old).catch(() => {});
-    await docker("volume", "create", kept);
-    try {
-      await this.database(kept);
-      console.log(await docker("run", "--rm", ...site, "src/prepare.ts"));
-      // Shorter ones beside the real ones, so that a game is over in a minute or so: src/worker/shelf.ts has the columns.
-      if (questions) await this.sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at)
-        SELECT 'load-' || id, 1, 9000, ${questions}, (data::jsonb || jsonb_build_object('slides', (SELECT jsonb_agg(slide) FROM (SELECT slide FROM jsonb_array_elements(data::jsonb -> 'slides') slide WHERE slide ->> 'type' = 'question' LIMIT ${questions}) few)))::text, 1, 1
-        FROM (SELECT * FROM quiz WHERE questions >= 10 ORDER BY position LIMIT 150) whole`);
-      await this.sql("VACUUM ANALYZE"); // as a database that has been up for a while
-      await docker("stop", "-t", "30", DATABASE);
-      await docker("rm", DATABASE);
-    } catch (error) {
-      await docker("rm", "-f", DATABASE).catch(() => {});
-      await docker("volume", "rm", kept).catch(() => {});
-      throw error;
-    }
+    const old = (await docker("images", "--format", "{{.Repository}}:{{.Tag}}", FILLED)).split("\n").filter((name) => name.startsWith(`${FILLED}:${questions}-`));
+    for (const name of old.slice(2)) await docker("rmi", name).catch(() => {}); // the newest come first
+    await this.database(["-e", "PGDATA=/filled/18/docker"]);
+    console.log(await docker("run", "--rm", "--name", PREPARE, ...site, "src/prepare.ts"));
+    // Shorter ones beside the real ones, so that a game is over in a minute or so: src/worker/shelf.ts has the columns.
+    if (questions) await this.sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at)
+      SELECT 'load-' || id, 1, 9000, ${questions}, (data::jsonb || jsonb_build_object('slides', (SELECT jsonb_agg(slide) FROM (SELECT slide FROM jsonb_array_elements(data::jsonb -> 'slides') slide WHERE slide ->> 'type' = 'question' LIMIT ${questions}) few)))::text, 1, 1
+      FROM (SELECT * FROM quiz WHERE questions >= 10 ORDER BY position LIMIT 150) whole`);
+    await this.sql("VACUUM ANALYZE"); // as a database that has been up for a while
+    await docker("stop", "-t", "30", DATABASE);
+    await docker("commit", DATABASE, kept);
+    await docker("rm", "-v", DATABASE);
   }
 
   /** Until it answers. A container that starts again may have another address. */
@@ -164,8 +159,9 @@ export class Copy {
     return (await new Response(run.stderr).text()).trim();
   }
 
-  async remove() {
-    await docker("rm", "-f", "-v", SITE, DATABASE).catch(() => {});
+  /** All that this run started, however far it came. */
+  static async remove() {
+    await docker("rm", "-f", "-v", SITE, PREPARE, DATABASE).catch(() => {});
     await docker("volume", "rm", DATABASE).catch(() => {});
     await docker("network", "rm", NAME).catch(() => {});
   }

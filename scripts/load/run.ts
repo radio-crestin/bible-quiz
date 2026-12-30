@@ -133,15 +133,16 @@ function show({ rows, use, seconds, ends, people, wrong, stories, own, away, unh
 
 // ---------------------------------------------------------------- the whole of it
 const stages: Stage[] = [];
+let children: Child[] = [];
+const clean = async () => { for (const c of children) c.proc.kill("SIGKILL"); await Copy.remove(); };
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void clean().then(() => process.exit(1)));
 const copy = await Copy.start(said("image"), questions, said("profile"));
 /** What people look for: the subjects, and words of the questions, some of which are in nearly every quiz. */
 const words = (await copy.sql(`SELECT DISTINCT word FROM (SELECT about::json ->> 'ro' AS word FROM quiz WHERE public = 1 UNION ALL
   (SELECT regexp_split_to_table(slide -> 'text' ->> 'ro', '[^[:alpha:]]+') FROM (SELECT data FROM quiz WHERE public = 1 ORDER BY id LIMIT 100) some_of, json_array_elements(data::json -> 'slides') slide)) said WHERE length(word) BETWEEN 4 AND 30 ORDER BY word`)).split("\n");
 const quizzes = (await copy.sql(questions ? "SELECT id FROM quiz WHERE id LIKE 'load-%' ORDER BY id" : "SELECT id FROM quiz WHERE questions BETWEEN 8 AND 12 ORDER BY id")).split("\n");
-const children = Array.from({ length: PROCESSES }, crowd);
+children = Array.from({ length: PROCESSES }, crowd);
 let failed = true;
-const clean = async () => { for (const c of children) c.proc.kill("SIGKILL"); await copy.remove(); };
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void clean().then(() => process.exit(1)));
 const cookies: string[] = [];
 const tellAll = () => { for (const c of children) c.tell({ t: "site", at: copy.at, origin: ORIGIN }); };
 try {
