@@ -78,6 +78,7 @@ const WORDS = {
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Mai multe", "More"],
   credit: ["Întrebările concursurilor noastre sunt de la", "The questions of our own quizzes are from"],
+  and: ["și", "and"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   source: ["Sursa întrebărilor:", "Questions from:"],

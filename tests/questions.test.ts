@@ -1,5 +1,6 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { collection, compose } from "../scripts/ready/compose";
+import { ebiblia } from "../scripts/ready/ebiblia";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
@@ -144,7 +145,7 @@ describe("the ready quizzes", () => {
     const listed = await run("list_question_tags", {});
     const names = new Set([...listed.people, ...listed.events, ...listed.topics].map((tag) => JSON.stringify(tag)));
     expect(names.size).toBe(listed.people.length + listed.events.length + listed.topics.length);
-    for (const { slides } of compose(await collection()).map((m) => m.quiz)) for (const s of slides) {
+    for (const { slides } of [...compose(await collection()), ...(await ebiblia())].map((m) => m.quiz)) for (const s of slides) {
       if (s.type !== "question") continue;
       const about = JSON.stringify([s.category, s.tags]);
       expect([s.id, s.category === undefined || s.tags === undefined]).toEqual([s.id, false]);
@@ -153,7 +154,7 @@ describe("the ready quizzes", () => {
       said.set(s.id!, about);
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
-    expect(said.size).toBe(11_708);
+    expect(said.size).toBe(11_708 + 95);
   });
 });
 
