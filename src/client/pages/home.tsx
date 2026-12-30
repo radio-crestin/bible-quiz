@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
-import { Cover, Picture } from "../art";
+import { Cover, Logo, Picture } from "../art";
 import { Find, Source } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, passes } from "../live";
@@ -22,7 +22,10 @@ export function Home() {
       <main>
         <div class="band home-band">
           <section class="hero">
-            <div class="hero-says"><p>{t.heroTitle}</p><p>{t.heroLead}</p></div>
+            <div class="hero-says">
+              <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
+              <p>{t.heroLead}</p>
+            </div>
             <JoinForm />
           </section>
           <MyGames />
@@ -49,9 +52,13 @@ export function Home() {
               </ul>
             )}
           </Find>
-          <footer class="home-foot"><InstallButton /><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a><a class="link" href="/terms">{t.terms}</a><OpenSource /></footer>
         </div>
       </main>
+      <footer class="band home-foot">
+        <div class="foot-top"><div><Logo /><p>{t.heroLead}</p></div><InstallButton /></div>
+        <p class="foot-links"><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
+        <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
+      </footer>
       <InstallOffer />
       {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
@@ -62,7 +69,7 @@ export function Home() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <p class="open-source"><a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a></p>;
+  return url && <a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a>;
 }
 
 interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }

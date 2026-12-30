@@ -5,12 +5,14 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
+import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
@@ -106,6 +108,14 @@ app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.e
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
+
+/** A chapter of the Bible, to read a verse where it stands: /api/bible/ro/43/3 is John 3. The same for everyone. */
+const chapterOf = chapters();
+app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async (c) => {
+  const book = Number(c.req.param("book")) - 1, chapter = Number(c.req.param("chapter"));
+  if (!chapter || chapter > chaptersIn(book)) throw new Refused("missing");
+  return c.json(await chapterOf(c.req.param("lang") as "ro" | "en", book, chapter, c.env.BIBLE_RO, () => inWidePace(c, c.env.CHAPTERS)), 200, { "cache-control": "public, max-age=86400" });
+});
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
