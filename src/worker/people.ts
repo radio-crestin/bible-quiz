@@ -19,11 +19,12 @@ export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const of = <T>(sql: string) => db.prepare(sql).bind(who.id);
-  const [user, accounts, sessions, assistants] = await db.batch<Record<string, any>>([
+  const [user, accounts, sessions, assistants, looksAfter] = await db.batch<Record<string, any>>([
     of('SELECT email, name, "onTop", "createdAt" FROM "user" WHERE id = ?'),
     of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
     of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
     of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
+    of('SELECT added_at AS at FROM owner WHERE email = (SELECT lower(email) FROM "user" WHERE id = ?)'),
   ]);
   const { email, name, onTop, createdAt } = user!.results[0]!;
   return {
@@ -31,6 +32,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
       email, nickname: name, onlineLeaderboard: onTop, createdAt,
       signInWith: accounts!.results.map((a) => (a.providerId === "credential" ? { way: "password", since: a.createdAt } : { way: a.providerId, id: a.accountId, since: a.createdAt })),
     },
+    ...(looksAfter!.results[0] && { looksAfterThisDomainSince: new Date(looksAfter!.results[0].at) }),
     signedIn: sessions!.results.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants!.results.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
   };

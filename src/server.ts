@@ -6,7 +6,7 @@
  */
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
-import { type Handler, files, limiter, serve } from "./host/serve";
+import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
@@ -37,8 +37,8 @@ const env: Env = {
   SITE: "",
   OTHERS: new Map(),
   DB: db,
-  // On the machine of whoever works on the pages, they change while the site runs.
-  ASSETS: process.env.PAGES_FRESH ? { fetch: async (asked) => (await files(pages)).fetch(asked) } : await files(pages),
+  // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
+  ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ...roomsOf("", () => env),
   STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.

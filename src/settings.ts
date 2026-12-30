@@ -19,7 +19,7 @@ export const SETTINGS = {
   TELNYX_URL: "https://api.telnyx.com/v2",
   /**
    * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
-   * Only what is told at MOVED_TO is passed on, so a copy of the site sends nothing. Empty: never.
+   * Only what is told at MOVED_TO, or at a domain in SITES, is passed on, so a copy of the site sends nothing. Empty: never.
    */
   POSTHOG_URL: "https://eu.i.posthog.com",
   POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",

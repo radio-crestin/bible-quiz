@@ -204,6 +204,13 @@ describe("who looks after a domain", () => {
       expect(await me(person)).toMatchObject({ owner: false });
       expect(await person.send("GET", "/api/admin/people")).toMatchObject(nowhere);
     }
+    // Who deletes the account goes off the list too, but not by deleting one that only claims the email.
+    for (const [email, person, left] of [[MARIA + "x", await Person.signedUp("x", MARIA + "x", RC), true], [second, await proves(second, RC), false]] as const) {
+      await send("POST", { email });
+      expect((await person.send("GET", "/api/me/data")).body.looksAfterThisDomainSince).toBeTruthy();
+      expect((await person.send("POST", "/api/auth/delete-user", { password: left ? "o-parola-buna" : "numai-a-mea" })).status).toBe(200);
+      expect((await boss.send("GET", "/api/admin/sites")).body.find((s: any) => s.site === RESURSE).owners.some((o: any) => o.email === email)).toBe(left);
+    }
     for (const wrong of [{ email: "nu-e-email" }, {}, []]) expect((await send("POST", wrong)).status).toBe(422);
   });
 

@@ -38,6 +38,8 @@ function create(env: Env, origin: string) {
     user: {
       deleteUser: {
         enabled: true,
+        // Their email leaves the list of who looks after this domain too, if it was theirs: whoever only typed it takes nobody off.
+        beforeDelete: async ({ id }) => void (await env.DB.prepare(`DELETE FROM owner WHERE email = (SELECT lower(u.email) FROM "user" u WHERE u.id = ? AND ${PROVEN})`).bind(id).run()),
         // The rest goes with the account's row: every table that points to it says "on delete cascade".
         afterDelete: async ({ id }) => void (await env.DB.prepare("DELETE FROM site WHERE key = 'owner' AND value = ?").bind(id).run()),
       },

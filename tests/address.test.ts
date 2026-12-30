@@ -49,9 +49,9 @@ test("each page says what it is in the language of its address, and where the ot
 
 test("a page that is only text is in the language of its address, with links that stay in it", async () => {
   const en = await read("/en/privacy", { "accept-language": "ro" });
-  expect(en.says.slice(0, 3)).toEqual(["en", "What we keep about you · Bible Quiz", "What we keep about you · Bible Quiz"]);
+  expect(en.says.slice(0, 3)).toEqual(["en", "Privacy policy · Bible Quiz", "Privacy policy · Bible Quiz"]);
   const ro = await read("/privacy", { "accept-language": "en-US", "user-agent": "Googlebot/2.1" });
-  expect(ro.says.slice(0, 3)).toEqual(["ro", "Ce date păstrăm · Concurs Biblic", "Ce date păstrăm · Concurs Biblic"]);
+  expect(ro.says.slice(0, 3)).toEqual(["ro", "Politica de confidențialitate · Concurs Biblic", "Politica de confidențialitate · Concurs Biblic"]);
   const own = (text: string) => [...text.slice(text.indexOf("<main")).matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]!);
   expect(own(en.text).length).toBeGreaterThan(2);
   expect(own(en.text)).toEqual(own(ro.text).map((page) => `/en${page}`));
