@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { chmod, link, mkdtemp } from "node:fs/promises";
+import { chmod, link, mkdtemp, rename, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { watchPages } from "../../scripts/pages";
@@ -575,6 +575,26 @@ describe("the server", () => {
       await until(async () => (seen.add(await open()), seen.has(`200,200,version ${n}`)));
     }
     expect([[...seen], [...changed]]).toEqual([[1, 2, 3, 4].map((n) => `200,200,version ${n}`), [page]]);
+  });
+
+  test("a page opened just before the folder became another one still gets its files, and everyone after gets the new ones", async () => {
+    const root = await folder(), now = join(root, "now");
+    const lead = async (n: number) => {
+      await Bun.write(join(root, `${n}/index.html`), `page ${n}`);
+      await Bun.write(join(root, `${n}/only-${n}.js`), `script ${n}`);
+      await symlink(String(n), `${now}.next`);
+      await rename(`${now}.next`, now);
+    };
+    await lead(1);
+    const { fetch } = await newest(now);
+    const got = async (path: string) => { const answer = await fetch(`https://x${path}`); return answer.status === 200 ? answer.text() : answer.status; };
+    expect(await Promise.all(["/", "/only-1.js", "/only-2.js"].map(got))).toEqual(["page 1", "script 1", 404]);
+    await lead(2);
+    // Many at once, just as it changes: nobody is sent back to the page before.
+    expect(new Set(await Promise.all(Array.from({ length: 50 }, () => got("/"))))).toEqual(new Set(["page 2"]));
+    expect(await Promise.all(["/only-1.js", "/only-2.js", "/none.js"].map(got))).toEqual(["script 1", "script 2", 404]);
+    await lead(3);
+    expect(await Promise.all(["/", "/only-2.js", "/only-1.js"].map(got))).toEqual(["page 3", "script 2", 404]);
   });
 
   test("a limit is for each key, and starts again after its time", async () => {
