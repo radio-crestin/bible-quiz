@@ -44,7 +44,8 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
     await db.batch(PUT.map((sql) => db.prepare(sql).bind(part)));
   }
   await db.batch([
-    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND NOT (id = ANY(?::text[]))`).bind(all.map((r) => r.id)), // no longer made
+    // No longer made. Only by the ids that are ours: one that a former owner of the site made has no owner either, and may be as untouched.
+    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND (id LIKE 'rc-%' OR id = ANY(?::text[])) AND NOT (id = ANY(?::text[]))`).bind(Object.keys(GONE), all.map((r) => r.id)),
     db.prepare("INSERT INTO site (key, value) VALUES ('ready', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(mark),
   ]);
   return true;
