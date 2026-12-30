@@ -5,7 +5,7 @@ import type { Reportable, View } from "../shared/protocol";
 import { pick } from "../shared/text";
 import { Failed, call, wordsOf } from "./api";
 import { dropPass, passOf } from "./live";
-import { Dialog, Icon, Loading, TimeLeft, Words } from "./ui";
+import { Dialog, Icon, type IconName, Loading, TimeLeft, Words } from "./ui";
 import { lang, t } from "./words";
 
 /** The question on the phone right now: while it is open, then with its right answer. */
@@ -14,6 +14,11 @@ function onScreen(view: View | null): Reportable | null {
   if ((phase !== "open" && phase !== "reveal" && phase !== "board") || slide?.type !== "question" || !slide.id) return null;
   return { id: slide.id, number: 0, text: slide.text, answer: (slide.correct ?? []).map((n) => slide.options![n]!), reference: slide.reference ?? { ro: "", en: "" }, sent: false };
 }
+
+/** The button to report, beside the sound and the language: only its icon, so that below there is nothing but the game. */
+const Bug = ({ icon = "bug", name, begun, onClick }: { icon?: IconName; name: string; begun?: boolean; onClick: () => void }) => (
+  <button type="button" class={`round report-open ${begun ? "begun" : ""}`} aria-haspopup="dialog" aria-label={name} title={name} onClick={onClick}><Icon name={icon} /></button>
+);
 
 /**
  * A player says that a question is wrong and what the answer should be: while it is open, under its right answer, and
@@ -54,7 +59,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
     if (wordsAbout(about!).trim() && !done(about!)) setKept(true);
     setAbout(null);
   }, [late]);
-  useEffect(() => void (!over && setListing(false)), [over]);
+  useEffect(() => setListing(false), [over, now?.id]);
   useEffect(() => {
     if (!kept) return;
     const timer = setTimeout(() => setKept(false), 5000);
@@ -64,22 +69,18 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   const close = () => (setAbout(null), setListing(false));
   const done = (q: Reportable) => sent.includes(q.id) || q.sent;
   const unsent = drafts.findLast((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id)?.q;
-  const resume = unsent && <button type="button" class="low-link" onClick={() => setAbout(unsent)}><Icon name="pencil" />{t.reportResume}</button>;
+  const which = Boolean(unsent) && !busy;
   // What was written in the game before this one, and not sent, is still there too.
-  const all = list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
+  const all = !over ? [...(now ? [now] : []), ...drafts.filter((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id).map((d) => d.q)] : list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
     /** Whether somebody is writing now. */
-    open: about !== null && !late,
+    open: (about !== null && !late) || (listing && !over),
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
-    /** While a question is on the screen: small, under everything else, and always in the same place. */
-    button: <>{now && (done(now)
-      ? <p class="reported" role="status"><Icon name="check" />{t.reportThanks}</p>
-      : <button type="button" class="low-link" onClick={() => setAbout(now)}><Icon name="flag" />{t.report}</button>)}{resume}</>,
-    /** After the game. */
-    buttonAfter: (
-      <button type="button" class="btn small quiet" onClick={() => (setListing(true), void load())}><Icon name="flag" />{t.reportAfter}</button>
-    ),
+    /** At the top, while a question is on the screen. With another report begun and not sent it has a dot and, once this question is answered, asks which of them. */
+    button: now && <Bug icon={done(now) && !unsent ? "check" : "bug"} name={which ? t.reportResume : done(now) ? t.reportThanks : t.report} begun={Boolean(unsent)} onClick={() => (which ? setListing(true) : setAbout(now))} />,
+    /** At the top, after the game: for any of its questions. */
+    buttonAfter: <Bug name={t.reportAfter} onClick={() => (setListing(true), void load())} />,
     window: (
       <>
         {kept && <p class="report-kept" role="status">{t.reportKept}</p>}
@@ -89,8 +90,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
               onWords={(words) => setDrafts((was) => [...was.filter((d) => d.q.id !== about.id), { q: about, words }])} onSent={() => setSent((was) => [...was, about.id])}
               onBack={listing ? () => setAbout(null) : undefined} onClose={close} />
           </Dialog>
-        ) : listing && over ? (
-          <Dialog key="list" onClose={close} label={t.reportAfter}>
+        ) : listing ? (
+          <Dialog key="list" onClose={close} label={t.reportWhich}>
             <h2>{t.reportWhich}</h2>
             {failed ? <p class="error" role="alert">{failed}</p> : !all ? <Loading /> : !all.length ? <p>{t.reportNone}</p> : (
               <ol class="report-list">

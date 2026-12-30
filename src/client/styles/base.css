@@ -104,7 +104,7 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 /* Beside the site's name, the way back lies where the logo's picture is on other pages, which is as large: so the name, the menu and all else in the bar stay in place. */
 .back:has(+ :is(.top-logo, .logo)) { position: absolute; } .back + :is(.top-logo, .logo) img { visibility: hidden; } .back + .top-logo:focus-visible { outline: none; } .back + .top-logo:focus-visible .logo > span { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 4px; }
 .top-logo { display: flex; text-decoration: none; border-radius: 8px; } .top-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
-.top > .language { margin-left: auto; }
+.top > .report-open { margin-left: auto; } .top > .language { margin-left: auto; } .top > .report-open + .language { margin-left: 0; }
 .language { width: auto; font-family: var(--loud); min-width: 44px; display: flex; justify-content: center; gap: .35em; padding: 0 .8em 0 .65em; border-radius: 99px; }
 .menu a { text-decoration: none; font-weight: 700; white-space: nowrap; } .menu .count { position: absolute; top: -6px; right: 2px; }
 @media (min-width: 760px) {
@@ -264,7 +264,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 }
 
 /* Saying that a question is wrong: a quiet button on the stage, then one small window. */
-.reported { display: inline-flex; align-items: center; gap: .4em; font-weight: 700; } .play-corner .btn { min-height: 40px; }
+.report-open.begun::after { content: ""; position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #0003; } .play-corner .btn { min-height: 40px; }
 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--danger); color: #fff; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .menu a > span { position: relative; }
 .report { display: grid; gap: 10px; text-align: left; } .report h2 { padding-right: 52px; } .report label { font-weight: 800; } :is(.report, .report-done) .time { background: var(--mist); } :is(.report, .report-done) .time { height: 14px; margin-block: 8px; } :is(.report, .report-done) .time i, :is(.report, .report-done) .time i > b { background: var(--blue6); color: #fff; } :is(.report, .report-done) .time i > b { width: 34px; height: 34px; margin: -17px; font-size: 1rem; box-shadow: none; }
 .report-now { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--page); } .report-now p { line-height: 1.25; } .report-now small, .report-now strong { display: block; } .report-now small { color: var(--soft); }

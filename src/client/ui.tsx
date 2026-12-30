@@ -215,8 +215,8 @@ export function LeaderboardEvery({ every, questions, onChange }: { every?: numbe
 }
 
 /** A message in the middle of the page, for when there is nothing else to show. */
-export function Notice({ title, children }: { title: string; children?: ComponentChildren }) {
-  return <><header class="top"><Back /><LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
+export function Notice({ title, corner, children }: { title: string; /** What stands beside the language. */ corner?: ComponentChildren; children?: ComponentChildren }) {
+  return <><header class="top"><Back />{corner}<LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
 
 export const Loading = () => <p class="loading" role="status">{t.loading}</p>;

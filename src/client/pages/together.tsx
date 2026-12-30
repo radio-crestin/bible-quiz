@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
 import { type Ranked, type View, isRobot } from "../../shared/protocol";
@@ -207,7 +206,7 @@ export function Suggested({ view, me }: { view: View; me: Me }) {
 }
 
 /** The end: your place, the winners, and what comes next. */
-export function End({ view, me, say, live, report }: Props & { live: boolean; report: ComponentChildren }) {
+export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
@@ -233,7 +232,6 @@ export function End({ view, me, say, live, report }: Props & { live: boolean; re
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
       <Suggested view={view} me={me} />
-      {report}
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}

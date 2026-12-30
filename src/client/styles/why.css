@@ -16,9 +16,8 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .turn-top.explained:has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .explained .says { flex-flow: column; align-items: center; align-content: center; } .explained .standing { flex-basis: auto; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }
 }
-/* Where the report stands in the bar, beside the way on: alone the pause is before it, and with friends it has the place of the way on. */
 @media (orientation: landscape) and (max-height: 380px) {
-  .play:has(.tiles) .mine-foot:has(.hold-on:not(.wordy))::before { margin-left: 0; } .play:has(.tiles) .hold-on { min-height: 38px; } .play:has(.tiles) .hold-on.wordy { order: 2; width: 188px; padding-inline: .4em; font-size: 1rem; }
+  .play:has(.tiles) .hold-on { min-height: 38px; } .play:has(.tiles) .hold-on.wordy { width: 188px; padding-inline: .4em; font-size: 1rem; }
   @media (max-width: 640px) { .play:has(.tiles) .mine-foot:has(.hold-on) { gap: 5px; } .play:has(.tiles) .hold-on:not(.wordy) { width: 42px; } }
 }
 

@@ -71,7 +71,7 @@ export function Play({ code }: { code: string }) {
     game.say({ t: "auto", on: !busy, anew: Boolean(view?.slide?.explanation) }); // the window was no time to read the explanation
   }, [busy]);
   const never = missing && !view && !reports.some;
-  if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle}><p>{never ? t.noGame : t.goneBody}</p>{reports.some && reports.buttonAfter}<a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
+  if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle} corner={reports.some && reports.buttonAfter}><p>{never ? t.noGame : t.goneBody}</p><a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><header class="play-top"><Back /><span class="play-corner"><LanguageButton /></span></header><Loading /></main>;
@@ -80,21 +80,22 @@ export function Play({ code }: { code: string }) {
   const alone = view.way === "alone";
   const closed = view.phase === "reveal" || view.phase === "board";
   const asked = me && slide?.type === "question" && (!closed || me.result) ? me : null;
+  const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
   const waiting = !inside || view.phase === "lobby";
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
       <Walls view={view} />
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
-        {slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
+        {slide ? <span class="pill"><span class="short" aria-hidden="true">{view.index + 1}/{view.total}</span><span>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span> : !me && <Logo />}
+        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
-        : view.phase === "podium" && (me.result || me.leads || view.way === "online") ? <End view={view} me={me} say={game.say} live={link === "live"} report={reports.buttonAfter} />
+        : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && scores(view, me))} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
@@ -108,7 +109,6 @@ export function Play({ code }: { code: string }) {
           </main>
         )}
       {me && slide && !asked && <Mine view={view} me={me} action={me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
-      {me && slide && <div class="play-low">{asked && reports.button}</div>}
       {reports.window}
     </div>
   );

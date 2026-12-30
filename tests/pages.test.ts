@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Page, chromium } from "playwright-core";
-import { Person, SITE } from "./support";
+import { Person, SITE, Seat } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
 setDefaultTimeout(30_000);
@@ -116,5 +116,74 @@ describe("before a game", () => {
       await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
+  }));
+});
+
+describe("in a game", () => {
+  test("a question is reported from an icon at the top, and a report begun before waits there", () => visit(async (page) => {
+    const quizId = "easy-start"; // one right answer to each question
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const bug = page.locator("header .report-open"), box = page.locator("#report-answer"), dialog = page.locator("dialog");
+    const close = async () => (await dialog.getByRole("button", { name: "Close", exact: true }).click(), await dialog.waitFor({ state: "detached" }));
+    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+    const answered = async () => {
+      await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
+      await page.locator(".go").waitFor({ timeout: 10_000 });
+    };
+    await number(1);
+    await answered();
+    expect([await bug.getAttribute("aria-label"), (await bug.innerText()).trim()]).toEqual(["Report a mistake", ""]);
+    await bug.click();
+    await box.fill("Noah");
+    await close();
+    await number(2); // the game waited for the window, and goes on once it is closed
+    await answered();
+    expect(await bug.getAttribute("aria-label")).toBe("Finish your report");
+    await bug.click();
+    const choices = dialog.locator(".report-list button");
+    expect(await choices.count()).toBe(2);
+    await choices.filter({ hasText: "You started writing" }).click();
+    expect(await box.inputValue()).toBe("Noah");
+    await dialog.getByRole("button", { name: "Send", exact: true }).click();
+    await dialog.getByText("Thank you, it's sent!").waitFor();
+    await close();
+    await number(3);
+    await answered();
+    expect(await bug.getAttribute("aria-label")).toBe("Report a mistake");
+  }));
+
+  test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), text = (ro: string, en: string) => ({ ro, en });
+    const quizId = (await maker.send("POST", "/api/quizzes", {
+      format: "bible-quiz/1", title: text("Corabia", "The ark"),
+      slides: [{ type: "question", text: text("Cine a fost pe corabie?", "Who was on the ark?"), seconds: 60, options: [{ text: text("Noe", "Noah"), correct: true }, { text: text("Sem", "Shem"), correct: true }, { text: text("Avraam", "Abraham") }] }],
+    })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    const language = page.locator("header .language"), chosen = page.locator("button.tile[aria-pressed=true]");
+    const speak = async (id: "ro" | "en") => {
+      await language.click();
+      await page.locator(`#language-${id}`).click();
+      await page.locator("dialog").waitFor({ state: "detached" });
+    };
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    await page.locator("button.tile", { hasText: "Shem" }).click({ timeout: 10_000 });
+    await speak("ro");
+    expect([await page.locator(".sheet").innerText(), await chosen.count(), (await chosen.innerText()).trim()]).toEqual(["Cine a fost pe corabie?", 1, "Sem"]);
+
+    const pass = JSON.parse((await page.evaluate((code) => localStorage.getItem(`bq:player:${code}`), code))!);
+    const seat = await Seat.open(code, { role: "player", id: pass.id, token: pass.token });
+    await page.getByRole("heading", { name: "Joci în altă fereastră" }).waitFor();
+    await speak("en");
+    await page.getByRole("heading", { name: "You're playing in another window" }).waitFor();
+    seat.leave();
+
+    await page.goto(`${SITE}/000001`);
+    await page.locator("main.notice").waitFor();
+    expect(await language.count()).toBe(1);
   }));
 });
