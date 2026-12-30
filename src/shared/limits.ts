@@ -10,12 +10,14 @@ export const TELLING = 5;
 export const MOST_CHOSEN = 40;
 /** What kind of thing a question asks for. */
 export const CATEGORIES = ["people", "places", "events", "things", "numbers", "words", "teaching", "prophecy", "worship", "books"] as const;
-/** Where most of the ready questions come from, and the licence they are under. */
+/** Where the ready questions come from, and the licence they are under. */
 export const RESURSE_CRESTINE = {
   name: "Resurse Creștine",
   url: "https://biblia.resursecrestine.ro/intrebari-concurs-biblic",
   license: { name: "CC BY-NC-SA 3.0", url: "https://creativecommons.org/licenses/by-nc-sa/3.0/" },
 };
+/** The second place they come from. It names no licence. */
+export const EBIBLIA = { name: "ebiblia.pro", url: "https://ebiblia.pro/#quiz" };
 /** The most a right answer earns, where the quiz does not say. */
 export const USUAL_POINTS = 1000;
 /** How files from before said it. */

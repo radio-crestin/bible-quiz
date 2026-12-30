@@ -10,7 +10,7 @@ sarah|Sara|Sarah
 lot|Lot|Lot
 isaac|Isaac|Isaac
 rebekah|Rebeca|Rebekah
-jacob|Iacov, patriarhul|Jacob
+jacob|Iacov, patriarhul|Jacob the patriarch
 esau|Esau|Esau
 laban|Laban|Laban
 leah-rachel|Lea și Rahela|Leah and Rachel
@@ -124,19 +124,19 @@ passover|Paștele|The Passover
 exodus|Ieșirea din Egipt|The exodus
 sinai|Legea dată pe Sinai|The law at Sinai
 golden-calf|Vițelul de aur|The golden calf
-wilderness|Drumul prin pustie|The years in the wilderness
+wilderness|Drumul prin pustie|The journey through the wilderness
 twelve-spies|Iscoadele trimise în Canaan|The spies in Canaan
 jordan-crossing|Trecerea Iordanului|Crossing the Jordan
 jericho|Cucerirea Ierihonului|The fall of Jericho
 conquest|Cucerirea și împărțirea Canaanului|Taking and dividing Canaan
 david-flight|David fugar din calea lui Saul|David on the run from Saul
-absalom-revolt|Răscoala lui Absalom|Absalom's revolt
+absalom-revolt|Răscoala lui Absalom|Absalom’s revolt
 temple-building|Zidirea Templului|Building the temple
 kingdom-divided|Împărțirea împărăției|The kingdom divided
 carmel|Ilie pe muntele Carmel|Elijah on Mount Carmel
 fall-of-jerusalem|Căderea Ierusalimului și robia|The fall of Jerusalem and the exile
 fiery-furnace|Cuptorul aprins|The fiery furnace
-lions-den|Groapa cu lei|The lions' den
+lions-den|Groapa cu lei|The lions’ den
 return-from-exile|Întoarcerea din robie|The return from exile
 walls-rebuilt|Rezidirea zidurilor Ierusalimului|Rebuilding the walls of Jerusalem
 nativity|Nașterea lui Isus|The birth of Jesus
@@ -148,18 +148,18 @@ feeding-crowds|Înmulțirea pâinilor|Feeding the crowds
 transfiguration|Schimbarea la față|The transfiguration
 triumphal-entry|Intrarea în Ierusalim|The entry into Jerusalem
 last-supper|Cina cea de taină|The Last Supper
-gethsemane|Ghetsimani și prinderea lui Isus|Gethsemane and the arrest
+gethsemane|Ghetsimani și prinderea lui Isus|Gethsemane and the arrest of Jesus
 trial-of-jesus|Judecarea lui Isus|The trial of Jesus
 crucifixion|Răstignirea|The crucifixion
 resurrection|Învierea lui Isus|The resurrection of Jesus
 ascension|Înălțarea la cer|The ascension
 pentecost|Rusaliile|Pentecost
 early-church|Biserica din Ierusalim|The church in Jerusalem
-pauls-conversion|Convertirea lui Pavel|Paul's conversion
-pauls-journeys|Călătoriile lui Pavel|Paul's journeys
+pauls-conversion|Convertirea lui Pavel|Paul’s conversion
+pauls-journeys|Călătoriile lui Pavel|Paul’s journeys
 jerusalem-council|Adunarea din Ierusalim|The council in Jerusalem
 pauls-arrest|Pavel arestat și judecat|Paul arrested and tried
-shipwreck|Naufragiul lui Pavel|Paul's shipwreck
+shipwreck|Naufragiul lui Pavel|Paul’s shipwreck
 end-times|Vremurile din urmă|The end times
 seven-churches|Cele șapte biserici|The seven churches
 `);
@@ -196,7 +196,7 @@ demons|Diavolul și duhurile rele|The devil and evil spirits
 dreams-visions|Visele și vedeniile|Dreams and visions
 prophecies|Profețiile|Prophecies
 messianic-prophecies|Profeții despre Mesia|Prophecies about the Messiah
-wars|Războaiele|Battles and wars
+wars|Lupte și războaie|Battles and wars
 kings|Împărații|Kings
 prophets|Profeții|Prophets
 apostles|Apostolii|The apostles
@@ -221,7 +221,7 @@ clothes-jewels|Haine și podoabe|Clothes and jewels
 music|Muzica și cântarea|Music and song
 heaven|Cerul și veșnicia|Heaven and eternity
 last-judgment|Judecata|Judgment
-virtues|Roada și trăirea creștină|Christian living
+virtues|Roada și trăirea creștină|Good fruit and Christian living
 sins|Păcate și urmările lor|Sins and their results
 jobs|Meseriile Bibliei|Jobs in the Bible
 `);

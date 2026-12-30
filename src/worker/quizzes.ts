@@ -1,6 +1,7 @@
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
-import { MADE } from "../shared/limits";
+import { EBIBLIA, MADE } from "../shared/limits";
+import { isGeneral } from "../shared/random";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
@@ -235,7 +236,7 @@ export class Quizzes {
 
   private card(r: CardRow): QuizCard {
     const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
-    const from = [...new Map([source, ...(sources ?? [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
+    const from = [...new Map([source, ...(sources ?? []), ...(isGeneral(r.id) ? [EBIBLIA] : [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
     return {
       id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at, ...(owns(this.viewer, r) && { shared: sharedOf(r) }),
       ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,

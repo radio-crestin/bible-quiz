@@ -50,7 +50,7 @@ export function mix(some: Drawn[], count: number, seen: ReadonlySet<string> = ne
 
 const drawing = line(4, 200);
 /** Which of the ready quizzes it draws from: never the general ones, whose sample may hold a question that was removed everywhere else. `about` has only small letters, digits and dashes: see drawOf. */
-const within = (about: string | null) => (!about ? "^rc-(?!general-)" : (THEMES as readonly string[]).includes(about) ? `^rc-${about}-` : `^rc-${about}(-[0-9]+)?$`);
+const within = (about: string | null) => (!about ? "^(rc-(?!general-)|eb-)" : (THEMES as readonly string[]).includes(about) ? `^rc-${about}-` : `^rc-${about}(-[0-9]+)?$`);
 
 export function draw(db: Database, { count, about }: Draw, seen: Iterable<string> = []): Promise<Question[]> {
   const before = [...seen];

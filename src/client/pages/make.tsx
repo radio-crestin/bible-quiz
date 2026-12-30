@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
+import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
 import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf } from "../api";
@@ -126,7 +126,7 @@ export function Made({ id }: { id: string }) {
   if (id !== "random") return <Kept id={id} />;
   return (
     <Page title={pick(drawTitle(SURPRISE.count, null), lang.value)} lead={`${t.othersEachTime}.`}>
-      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} /><p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /></p></section></div>
+      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} /><p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p></section></div>
     </Page>
   );
 }

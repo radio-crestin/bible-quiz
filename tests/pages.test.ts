@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Page, chromium } from "playwright-core";
-import { Person, SITE, Seat, sql, stepsSince } from "./support";
+import { Person, READY, SITE, Seat, sql, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
 setDefaultTimeout(30_000);
@@ -125,7 +125,7 @@ describe("before a game", () => {
 
 describe("in a game", () => {
   test("a question is reported from an icon at the top, and a report begun before waits there", () => visit(async (page) => {
-    const quizId = "easy-start"; // one right answer to each question
+    const quizId = READY;
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId, alone: true })).body;
     await page.goto(`${SITE}/`);
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
