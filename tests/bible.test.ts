@@ -12,6 +12,7 @@ test.each([
   ["Iov 42:17 – Psalmii 1:1", ["Job 42:17", "Psalms 1:1"]], ["Tit 3:15 – Filimon 1:1", ["Titus 3:15", "Philemon 1:1"]],
   ["2 Împărați 4", ["2 Kings 4"]], ["1 Samuel 16-18", ["1 Samuel 16-18"]], ["Psalmul 23", ["Psalms 23"]], ["Ps. 23:1", ["Psalms 23:1"]], ["Iuda 5", ["Jude 1:5"]], ["2 Ioan 9-11", ["2 John 1:9-11"]],
   ["I Corinteni 13:4", ["1 Corinthians 13:4"]], ["1Cor. 13:4", ["1 Corinthians 13:4"]], ["Faptele Apostolilor 2:4", ["Acts 2:4"]], ["Fapte 2:4", ["Acts 2:4"]], ["Song of Solomon 2:1", ["Song of Songs 2:1"]], ["Plângerile 3:22", ["Lamentations 3:22"]],
+  ["Mt 5:3", ["Matthew 5:3"]], ["Mt. 5:3-10", ["Matthew 5:3-10"]], ["Lc 2:10", ["Luke 2:10"]], ["Jn 3:16", ["John 3:16"]], ["Is. 53:5", ["Isaiah 53:5"]], ["1 Pt 2:9", ["1 Peter 2:9"]], ["2 Tm 3:16", ["2 Timothy 3:16"]],
   ["Marcu", []], ["", []], ["Ioan 22:1", []], ["Corinteni 3:5", []], ["Ioan 3:18-16", ["John 3:18"]], ["Enoh 3:4", []],
 ])("%p is opened at %p", (words, places) => expect(named(words)).toEqual(places));
 
@@ -39,7 +40,9 @@ test("an explanation is a verse when it names one, or quotes the question's own;
   expect(why("În 1 Ioan 4:9 și Romani 5:8 scrie de ce.")).toEqual(["1 John 4:9", "Romans 5:8"]);
   expect(why("Psalmul 23")).toEqual(["Psalms 23"]);
   expect(why("„Domnul este Păstorul meu: nu voi duce lipsă de nimic.”", "Psalmii 23:1")).toEqual(["Psalms 23:1"]);
-  for (const own of ["Numărul 40 apare des în Biblie.", "S-au strâns la 10:30, 3 oameni.", "Daniel a stat 3 zile acolo.", "Iona 3 zile a stat în pește.", "În Geneza 3, 16 oameni nu apar.", "Matei era vameș.", "„Betel” înseamnă casa lui Dumnezeu.", "The score was 3:16 in the end."]) expect([own, why(own, "Geneza 7:12")]).toEqual([own, []]);
+  expect(why("„Ferice de cei săraci în duh…” (Mt 5:3)")).toEqual(["Matthew 5:3"]);
+  for (const psalm of ["„Domnul este Păstorul meu: nu voi duce lipsă de nimic.” (Psalmul 23)", "„Domnul este Păstorul meu: nu voi duce lipsă de nimic.” – Psalmul 23", "Domnul este Păstorul meu (Psalmul 23)."]) expect(why(psalm)).toEqual(["Psalms 23"]);
+  for (const own of ["The answer is 3:16.", "Scorul a fost in 3:16.", "Daniel 3 (trei) zile.", "Numărul 40 apare des în Biblie.", "S-au strâns la 10:30, 3 oameni.", "Daniel a stat 3 zile acolo.", "Iona 3 zile a stat în pește.", "În Geneza 3, 16 oameni nu apar.", "Matei era vameș.", "„Betel” înseamnă casa lui Dumnezeu.", "The score was 3:16 in the end."]) expect([own, why(own, "Geneza 7:12")]).toEqual([own, []]);
 });
 
 test("the verses that are meant are marked, also over the end of a chapter", () => {

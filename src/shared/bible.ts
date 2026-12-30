@@ -2,7 +2,11 @@
 export const BOOKS = `Geneza|Genesis,Exodul|Exodus,Leviticul|Leviticus,Numeri|Numbers,Deuteronomul|Deuteronomy,Iosua|Joshua,Judecătorii|Judges,Rut|Ruth,1 Samuel|1 Samuel,2 Samuel|2 Samuel,1 Împărați|1 Kings,2 Împărați|2 Kings,1 Cronici|1 Chronicles,2 Cronici|2 Chronicles,Ezra|Ezra,Neemia|Nehemiah,Estera|Esther,Iov|Job,Psalmii|Psalms,Proverbele|Proverbs,Eclesiastul|Ecclesiastes,Cântarea Cântărilor|Song of Songs,Isaia|Isaiah,Ieremia|Jeremiah,Plângerile lui Ieremia|Lamentations,Ezechiel|Ezekiel,Daniel|Daniel,Osea|Hosea,Ioel|Joel,Amos|Amos,Obadia|Obadiah,Iona|Jonah,Mica|Micah,Naum|Nahum,Habacuc|Habakkuk,Țefania|Zephaniah,Hagai|Haggai,Zaharia|Zechariah,Maleahi|Malachi,Matei|Matthew,Marcu|Mark,Luca|Luke,Ioan|John,Faptele Apostolilor|Acts,Romani|Romans,1 Corinteni|1 Corinthians,2 Corinteni|2 Corinthians,Galateni|Galatians,Efeseni|Ephesians,Filipeni|Philippians,Coloseni|Colossians,1 Tesaloniceni|1 Thessalonians,2 Tesaloniceni|2 Thessalonians,1 Timotei|1 Timothy,2 Timotei|2 Timothy,Tit|Titus,Filimon|Philemon,Evrei|Hebrews,Iacov|James,1 Petru|1 Peter,2 Petru|2 Peter,1 Ioan|1 John,2 Ioan|2 John,3 Ioan|3 John,Iuda|Jude,Apocalipsa|Revelation`
   .split(",").map((pair) => pair.split("|") as [string, string]);
 /** Other names people use, where the beginning of the book's own name is not enough. */
-const ALSO: Record<string, string> = { "1 regi": "1 kings", "2 regi": "2 kings", regi: "kings", psalmul: "psalms", "song of solomon": "song of songs", canticles: "song of songs", plangerile: "lamentations", "acts of the apostles": "acts", revelations: "revelation", ps: "psalms", "songs of solomon": "song of songs" };
+const ALSO: Record<string, string> = { "1 regi": "1 kings", "2 regi": "2 kings", regi: "kings", psalmul: "psalms", "song of solomon": "song of songs", canticles: "song of songs", plangerile: "lamentations", "acts of the apostles": "acts", revelations: "revelation", "songs of solomon": "song of songs" };
+
+/** The short names of two letters that people write. "In" for John is left out, and "Is" counts only with its dot: both are words. */
+const SHORT = "ps psalms,gn genesis,ex exodus,lv leviticus,nm numbers,dt deuteronomy,is isaiah,mt matthew,mc mark,mk mark,lc luke,lk luke,jn john,fp acts,rm romans,ap revelation,rv revelation,1 co 1 corinthians,2 co 2 corinthians,1 ts 1 thessalonians,2 ts 2 thessalonians,1 tm 1 timothy,2 tm 2 timothy,1 pt 1 peter,2 pt 2 peter,1 jn 1 john,2 jn 2 john,3 jn 3 john";
+for (const [, short, name] of SHORT.matchAll(/((?:\d )?[a-z]{2}) ([^,]+)/g)) ALSO[short!] = name!;
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 const NAMES = BOOKS.map(([ro, en]) => ({ ro, names: [plain(ro), plain(en)] }));
@@ -72,11 +76,12 @@ const WITH_VERSES = new RegExp(NAMED + FIRST, "gu"), ONLY_VERSES = new RegExp(NA
 /** After "John 3:16": ",18" is one more verse, but in ", 1 John 4:9" the number is a book's. Then "; 5:8" is another place in the same book. */
 const MORE = new RegExp(String.raw` ?, ?(\d{1,3})${UNTIL}(?![\d:]| ?:| (?!si |and )\p{L})`, "uy"), THEN = new RegExp(String.raw` ?[;,] ?${FIRST}`, "uy");
 
-/** Short names are for a book only from three letters on, or "la 10:30" would be in Lamentations. */
-function bookOf(name: string): number {
+/** Any beginning of a name is enough from three letters on; of two letters only the usual short ones are, or "la 10:30" would be in Lamentations. */
+function bookOf(name: string, dot = true): number {
   const nth = name.match(/^([1-3])[ .]*|^(i{1,3})[ .]+/), word = name.slice(nth?.[0].length ?? 0);
-  if (word.length < 3 && word !== "ps") return -1;
-  const found = books(nth ? `${nth[1] ?? nth[2]!.length} ${word}` : word);
+  const whole = nth ? `${nth[1] ?? nth[2]!.length} ${word}` : word;
+  if (word.length < 3 && !(whole in ALSO && (whole !== "is" || dot))) return -1;
+  const found = books(whole);
   return found.length === 1 ? BOOKS.findIndex(([ro]) => ro === found[0]) : -1;
 }
 
@@ -98,7 +103,7 @@ export function placesIn(words: string, chapters = false): { places: Place[]; le
     if (places.length) break;
     pattern.lastIndex = 0;
     for (let m; (m = pattern.exec(text)); ) {
-      const [all, name, first, second, until, then] = m, book = bookOf(name!);
+      const [all, name, first, second, until, then] = m, book = bookOf(name!, text[m.index + name!.length] === ".");
       const chapter = Number(first), from = m.index;
       let end = from + all.length, ok = false;
       if (book >= 0 && pattern !== WITH_CHAPTER) {
@@ -121,14 +126,15 @@ export function placesIn(words: string, chapters = false): { places: Place[]; le
 
 /** The places of a question's verse, as its maker wrote it. */
 export const placesOf = (reference: string) => placesIn(reference, true).places;
+const QUOTED = /^[„“"«‘'].{12,}[”“"»’'][\s.,;!?…()–—-]*$/su;
 /**
- * The places of an explanation that is a Bible verse: it names the verse, or is nothing but a chapter's name; or all of it is in quotes, and then the question's verse says where they are from.
- * Nothing for one in somebody's own words.
+ * The places of an explanation that is a Bible verse. It names its verses; or it is a quote, whose place is the chapter named after it, or else the question's own verse.
+ * A chapter alone counts also where nothing else is said, or in brackets: "Daniel 3" in the middle of somebody's own words may be three of something.
  */
 export function placesInWhy(explanation: string, reference: string): Place[] {
   const named = placesIn(explanation).places;
   if (named.length) return named;
   const { places, left } = placesIn(explanation, true);
-  if (places.length && !/[\p{L}\d]/u.test(left)) return places;
-  return /^[„“"«‘'].{12,}[”“"»’'][.!?…]?$/su.test(explanation.trim()) ? placesOf(reference) : [];
+  if (places.length && (!/[\p{L}\d]/u.test(left) || /\(\s*\)/.test(left) || QUOTED.test(left.trim()))) return places;
+  return QUOTED.test(explanation.trim()) ? placesOf(reference) : [];
 }
