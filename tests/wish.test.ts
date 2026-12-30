@@ -124,6 +124,7 @@ describe("questions for a wish", () => {
     let shown: string[] = [];
     says.questions = ({ questions }) => ((shown = questions), { numbers: [] });
     for (const [wish, one] of [["un prieten bun", { tags: ["Moses"], words: "Tihic" }], ["un prieten bun", { tags: ["Tychicus"] }], ["20 de întrebări despre Tihic", { tags: ["Moses"] }]] as const) {
+      shown = [];
       says.searches = () => ({ count: 20, searches: [search(one)] });
       await choose(env, wish);
       expect(shown.filter((q) => q.includes("Tychicus")).length).toBe(1);
