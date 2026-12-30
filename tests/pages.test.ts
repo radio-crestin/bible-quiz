@@ -235,6 +235,36 @@ describe("in a game", () => {
     host.say({ t: "end" });
   }));
 
+  test("the big screen shows the graph with the same scale, and a phone whose player has nobody beside them shows none", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), { code, token } = (await maker.send("POST", "/api/games", { quizId: READY })).body;
+    const host = await Seat.open(code, { role: "host", token });
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Rut");
+    await page.locator("form.join button[type=submit]").click();
+    await page.locator("form.join").waitFor({ state: "detached" });
+    host.next();
+    await page.locator("button.tile:not([disabled])").first().click();
+    await page.locator(".turn.told").waitFor();
+    expect(await page.locator(".graph, .who-key").count()).toBe(0);
+    host.say({ t: "end" });
+
+    const hall = (await maker.send("POST", "/api/games", { quizId: READY })).body, leads = await Seat.open(hall.code, { role: "host", token: hall.token });
+    const seats = await Promise.all(Array.from({ length: 5 }, () => Seat.player(hall.code)));
+    await page.goto(`${SITE}/screen/${hall.code}`);
+    leads.next();
+    await leads.phase("open", 0);
+    await page.locator(".tile").first().waitFor();
+    seats.slice(1).forEach((seat) => seat.answer(0));
+    await leads.until((s) => s.heard.at(-1)!.includes('"answered":4'));
+    expect(await page.locator(".graph, .bar").count()).toBe(0);
+    seats[0]!.answer(1);
+    await page.locator(".bars .graph").waitFor();
+    expect((await page.locator(".bar b").allInnerTexts()).slice(0, 2)).toEqual(["4", "1"]);
+    expect(await page.locator(".graph-line").allInnerTexts()).toEqual(["0", "2", "4"]);
+    expect(await page.locator(".graph-feet .tick").count()).toBe(1);
+    leads.say({ t: "end" });
+  }));
+
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), text = (ro: string, en: string) => ({ ro, en });
     const quizId = (await maker.send("POST", "/api/quizzes", {
