@@ -8,7 +8,7 @@ export const MAKE = {
   wish: ["Ce concurs vrei?", "What quiz do you want?"],
   ideas: ["Idei", "Ideas"],
   surprise: ["Surprinde-mă", "Surprise me"],
-  wishHint: ["20 de întrebări despre Moise", "20 questions about Moses"],
+  wishHint: ["15 întrebări despre Moise", "15 questions about Moses"],
   wishOne: ["Noe, pentru copii", "Noah, for children"],
   wishTwo: ["Nașterea Domnului Isus", "The birth of Jesus"],
   wishThree: ["Călătoriile lui Pavel", "Paul's journeys"],
