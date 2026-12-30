@@ -9,6 +9,7 @@ import { dropGame, dropPass, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
+import { tell } from "../steps";
 import { useStore } from "../store";
 import { Ask, Dialog, Icon, TopBar, Words, spaced } from "../ui";
 import { counted, lang, t } from "../words";
@@ -142,6 +143,7 @@ function JoinForm() {
 
 export function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
   const who = useStore(me);
+  useEffect(() => tell({ step: "quiz opened" }), []);
   const src = pictureOf(quiz.id);
   const says = <><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></>;
   const [failed, setFailed] = useState("");

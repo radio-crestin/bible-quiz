@@ -11,6 +11,12 @@ export const SETTINGS = {
    */
   MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
+  /**
+   * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
+   * Only what is told at MOVED_TO is passed on, so a copy of the site sends nothing. Empty: never.
+   */
+  POSTHOG_URL: "https://eu.i.posthog.com",
+  POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",
