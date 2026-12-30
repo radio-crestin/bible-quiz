@@ -235,8 +235,8 @@ describe.concurrent("with friends", () => {
     expect(starter.view!.solo).toBeUndefined();
     const points = starter.view!.top!.find((p) => p.id === pass.id)!.score;
     friend.say({ t: "gone" });
-    friend.leave();
     await starter.until((s) => s.view!.solo === true);
+    friend.leave(); // the page hangs up only a moment later
     const back = await Seat.open(code, { role: "player", ...pass });
     await back.until((s) => s.view?.me !== undefined);
     expect([back.view!.solo, back.view!.me!.score]).toEqual([undefined, points]);

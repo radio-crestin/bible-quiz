@@ -46,7 +46,7 @@ export function useLive(code: string, role: Role): Live {
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
   const [round, setRound] = useState(0);
-  const socket = useRef<WebSocket | null>(null);
+  const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
 
   useEffect(() => {
     let over = false;
@@ -141,8 +141,12 @@ export function useLive(code: string, role: Role): Live {
       if (ws?.readyState === WebSocket.OPEN && seen?.me && seen.phase === "lobby") {
         ws.send(JSON.stringify({ t: "leave" } satisfies ToServer));
         dropPass(code, as);
+        goodbye.current = true;
       }
-      ws?.close();
+      // The server takes no word any more from whoever has hung up, not even one that came just before: the last one is given its time.
+      if (goodbye.current) setTimeout(() => ws?.close(), 250);
+      else ws?.close();
+      goodbye.current = false;
     };
   }, [code, role, round]);
 
@@ -158,6 +162,7 @@ export function useLive(code: string, role: Role): Live {
     view, link, refused, chosen, places,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
+      if (m.t === "gone") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
