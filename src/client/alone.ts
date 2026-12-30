@@ -1,4 +1,4 @@
-/** The sound of a game on a player's own page: alone, online, and among friends who are in different places, there also on the page of whoever only hosts. In one room their pages stay silent. */
+/** The sound of a game on a player's own page: alone, online, and among friends who are in different places; and on that of whoever opened the game. Whom it silences is the server's to say (`sounds`). */
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";

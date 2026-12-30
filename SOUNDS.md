@@ -1,6 +1,6 @@
 # The sounds of the game
 
-Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tune, the tension while people think, the right answer, the podium, the fireworks. The big screen plays them, and the page of each player who is not in one room with the others: alone, online, and among friends in different places, there also the page of whoever only hosts (`src/client/alone.ts`). In one room the phones make no sound, and no button ever does.
+Every sound of a game, but for the hymns ([HYMNS.md](HYMNS.md)): the waiting tune, the tension while people think, the right answer, the podium, the fireworks. The big screen plays them, and the page of each player who is not in one room with the others: alone, online, and among friends in different places (`src/client/alone.ts`). In one room only the page of whoever opened the game does, or the big screen in its place. They can silence the players, or let them hear it, at any time. No button ever makes a sound.
 
 **Composed for this game** on 2026-12-28 (`wrong` on 2026-12-29) by `scripts/sounds.py`, all in D, so that they go with the hymns. They are ours and nobody else's.
 

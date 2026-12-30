@@ -45,8 +45,7 @@ export function Host({ code }: { code: string }) {
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
   useTune(game.say, link === "live");
-  // In different places this page is heard like a player's, unless a big screen makes the sound of the game.
-  const hears = Boolean(view?.sounds && !view.screens && view.way !== "friends");
+  const hears = Boolean(view?.sounds && view.way !== "friends"); // unless a big screen makes the sound of the game
   const [sounds] = useState(() => aloneSound(serverNow));
   useEffect(() => sounds.show(hears && (link === "live" || link === "lost") ? view : null), [view, link, hears]);
   useEffect(() => () => sounds.show(null), []);
@@ -108,7 +107,7 @@ export function Host({ code }: { code: string }) {
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
           {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
-          {view.phase !== "podium" && <div class="card play-or-host"><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} />{view.sounds && <p class="fine">{t.roomApartHint}</p>}</div>}
+          {view.phase !== "podium" && <div class="card play-or-host"><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} /></div>}
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
             {!view.players && <p>{t.noPlayers}</p>}
@@ -126,7 +125,7 @@ export function Host({ code }: { code: string }) {
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
-          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.sounds }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
+          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
       </main>
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
@@ -209,14 +208,17 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
   );
 }
 
-/** Whether everyone is in one room: asked before a game with friends, and whoever opened it may change it at any time. */
+/** Whether everyone is in one room, asked before a game with friends, and whether the players hear it, which follows from that until it is changed. Whoever opened the game may change both at any time. */
 function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
-  const pick = (apart: boolean) => apart !== Boolean(view.sounds) && say({ t: "room", apart });
+  const pick = (apart: boolean) => apart !== view.apart && say({ t: "room", apart });
   return (
-    <div class="team-choice two" role="group" aria-label={t.roomAsk}>
-      <button type="button" aria-pressed={!view.sounds} onClick={() => pick(false)}>{t.oneRoom}</button>
-      <button type="button" aria-pressed={Boolean(view.sounds)} onClick={() => pick(true)}>{t.manyPlaces}</button>
-    </div>
+    <>
+      <div class="team-choice two" role="group" aria-label={t.roomAsk}>
+        <button type="button" aria-pressed={!view.apart} onClick={() => pick(false)}>{t.oneRoom}</button>
+        <button type="button" aria-pressed={Boolean(view.apart)} onClick={() => pick(true)}>{t.manyPlaces}</button>
+      </div>
+      <Switch on={Boolean(view.muted)} title={t.mutePlayers} hint={!view.muted ? t.roomApartHint : view.screens ? t.mutedWall : t.mutedHint} onChange={(on) => say({ t: "mute", on })} />
+    </>
   );
 }
 
@@ -227,8 +229,7 @@ export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
     <section class="room-card">
       <h2>{t.roomAsk}</h2>
       <RoomChoice view={view} say={say} />
-      {view.sounds && <p>{t.roomApartHint}</p>}
-      {view.sounds && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
+      {view.apart && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
         : <div class="wall-window"><ScreenButton view={view} code={view.code} /><MusicButton /></div>}
     </section>
   );

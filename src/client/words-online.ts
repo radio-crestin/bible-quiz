@@ -7,9 +7,12 @@ export const ONLINE = {
   // With friends: in one room, or not
   roomAsk: ["Sunteți toți în aceeași încăpere?", "Is everyone in the same room?"],
   roomSame: ["Da, suntem împreună", "Yes, we're together"],
-  roomSameHint: ["Jocul nu se aude pe telefoane. Îl puteți pune și pe TV.", "The phones stay silent. You can put the game on a TV, too."],
+  roomSameHint: ["Doar tu auzi jocul, iar telefoanele celorlalți rămân pe tăcute. Îl puteți pune și pe TV.", "Only you hear the game, and the other phones stay silent. You can put it on a TV, too."],
   roomApart: ["Nu, suntem la distanță", "No, in different places"],
   roomApartHint: ["Fiecare aude jocul pe telefonul sau calculatorul lui.", "Each player hears the game on their own phone or computer."],
+  mutePlayers: ["Oprește sunetul la jucători", "Mute the players"],
+  mutedHint: ["Doar tu auzi jocul.", "Only you hear the game."],
+  mutedWall: ["Jocul se aude doar pe ecranul mare.", "Only the big screen plays the sound."],
   oneRoom: ["Da, împreună", "Yes, together"],
   manyPlaces: ["Nu, separat", "No, apart"],
   controls: ["Comenzile gazdei", "Host controls"],

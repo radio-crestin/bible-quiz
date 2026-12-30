@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isRobot } from "../src/shared/protocol";
+import { type Way, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { BOARD_AFTER_MS, sameChoice } from "../src/shared/score";
 import { ALONE_MS, ALONE_RIGHT_MS, ALONE_WRONG_MS, CHOOSE_MS, Game, GATHER_MS, INVITED_MS, LEAD_MS, MAX_IN, NAMES, type Player, READY_MS } from "../src/worker/game";
@@ -549,15 +549,37 @@ describe("a big screen is an extra", () => {
   });
 });
 
-test("each player's page makes the sound alone, online and in different places, and never in one room or to a big screen", () => {
-  const here = new Set(["a"]), sounds = (game: Game, role: "player" | "host" | "screen" = "player") => Boolean(game.view(role, 0, here, role === "player" ? "a" : undefined).sounds);
-  for (const [way, apart, heard] of [["alone", false, true], ["online", false, true], ["friends", false, false], ["friends", true, true], ["hall", false, false], ["hall", true, true]] as const) {
+test("who hears the game: every player alone, online and in different places; in one room whoever opened it; and they may silence the players, or not", () => {
+  const here = new Set(["a", "b"]);
+  const start = (way: Way, apart = false) => {
     const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, way, apart);
-    game.join("a", "Ana", "h", here, 0);
-    expect({ way, apart, heard: sounds(game), screen: sounds(game, "screen") }).toEqual({ way, apart, heard, screen: false });
-    const mayChange = way === "friends" || way === "hall";
-    expect([game.setApart(!apart), sounds(game)]).toEqual([mayChange, mayChange ? !heard : heard]);
-    expect(game.setApart(!apart)).toBe(false); // it is so already
+    for (const id of here) game.join(id, id, "h", here, 0);
+    return game;
+  };
+  /** Another player, whoever opened the game as they play or host, and a big screen. */
+  const heard = (game: Game) => {
+    const opener = game.led ? game.view("host", 0, here, undefined, true) : game.view("player", 0, here, "a", true), player = game.view("player", 0, here, "b");
+    expect([player.muted, player.apart, opener.muted, opener.apart]).toEqual([undefined, undefined, game.muted, Boolean(game.state.apart)]);
+    return [player.sounds, opener.sounds, game.view("screen", 0, here).sounds].map(Boolean);
+  };
+  for (const way of ["alone", "online"] as const) {
+    const game = start(way);
+    expect(game.view("player", 0, here, "a").sounds).toBe(true);
+    expect([game.mute(true), game.setApart(true), game.view("player", 0, here, "a").sounds]).toEqual([false, false, true]);
+  }
+  for (const way of ["friends", "hall"] as const) {
+    const game = start(way);
+    expect([game.muted, heard(game)]).toEqual([true, [false, true, false]]); // in one room, nothing said: only whoever opened it
+    game.screens = 1;
+    expect(heard(game)).toEqual([false, false, false]); // the big screen sounds in their place
+    game.screens = 0;
+    expect([game.mute(true), game.mute(false), heard(game)]).toEqual([false, true, [true, true, false]]);
+    expect([game.setApart(true), game.muted, heard(game)]).toEqual([true, false, [true, true, false]]);
+    expect([game.mute(true), heard(game)]).toEqual([true, [false, true, false]]); // in different places too
+    expect([game.setApart(true), game.muted]).toEqual([false, true]); // the same answer again changes nothing
+    expect([game.setApart(false), game.muted, game.setApart(true), game.muted]).toEqual([true, true, true, false]); // another answer: as that asks for
+    game.screens = 1;
+    expect(heard(game)).toEqual([true, way === "friends", false]);
   }
 });
 

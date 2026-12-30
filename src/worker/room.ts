@@ -295,6 +295,9 @@ export class GameRoom extends LiveObject<Env> {
       case "room":
         if (seat.host && typeof m.apart === "boolean" && game.setApart(m.apart)) this.changed(now);
         return;
+      case "mute":
+        if (seat.host && typeof m.on === "boolean" && game.mute(m.on)) this.changed(now);
+        return;
       case "music": {
         const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
         if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !volume(loud) || !(effects === undefined || volume(effects)) || typeof off !== "boolean") return;
@@ -539,7 +542,7 @@ export class GameRoom extends LiveObject<Env> {
       this.announce();
     }
     const here = this.here();
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen") this.show(ws, now, here);
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (seat.host && !together)) this.show(ws, now, here); // a big screen takes the sound from whoever opened the game
     if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
     else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, here);
   }
