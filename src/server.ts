@@ -37,7 +37,7 @@ const env: Env = {
   VAULT: live.namespace("vault", Vault, () => env),
   ONLINE: live.namespace("online", Online, () => env),
   // All that one address asks for. The biggest game has 500 players, a building may have two such halls on one Wi-Fi, and a phone that comes by the home page asks eight times to join.
-  REQUESTS: limiter({ limit: 12_000, period: 60 }),
+  REQUESTS: limiter({ limit: 12000, period: 60 }),
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
   GAMES_WIDE: limiter({ limit: 120, period: 60 }),
   SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),
