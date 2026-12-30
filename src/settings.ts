@@ -3,6 +3,11 @@ export const SETTINGS = {
   /** Whoever puts the site online: the privacy page names them, and where to write to them. */
   CONTROLLER: "Radio Creștin",
   CONTACT: "contact@radiocrestin.ro",
+  /**
+   * The email of the site's owner, who alone sees /admin and says what goes in the public list. Set it where the site runs, never here: this file is public.
+   * An account with this email becomes the owner's once it is proven to be theirs: by Google, or by a new password through an emailed link (src/worker/auth.ts). Empty: whoever `bun src/owner.ts` named.
+   */
+  OWNER_EMAIL: "",
   /** Where the site's code is. The home page links to it only while everyone can open it: see src/worker/source.ts. Empty: never. */
   SOURCE: "https://github.com/radio-crestin/bible-quiz",
   /**

@@ -11,6 +11,7 @@ import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
+import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
@@ -20,6 +21,9 @@ import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
 import { Reports } from "./reports";
+import { Admin, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
+import { playingNow } from "./playing";
+import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
 import { remembered } from "./remembered";
@@ -91,9 +95,41 @@ app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next()
 let ticking = false; // once is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
-app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], (c) => {
+/**
+ * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
+ * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
+ * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
+ * Only a reset that can do something is alone. One with a made-up link changes nothing, and anybody can send any number of them.
+ */
+const signingIn = new Alone();
+/** Whether an email's link still works. Its key is far too long to guess. */
+async function linkWorks(c: Context<App>, token: string) {
+  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
+  return Boolean(link && link.expiresAt > new Date());
+}
+const newPassword = z.object({ token: z.string().max(100), newPassword: z.string() });
+/** A reset, written again with only what was read here, so that Better Auth reads the same in it; and whether it can do something. */
+async function resetOf(c: Context<App>, asked: Request): Promise<{ request: Request; works: boolean }> {
+  const { data } = newPassword.safeParse(await asked.json().catch(() => null));
+  const headers = new Headers(asked.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json");
+  const request = new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ?? {}) });
+  const { minPasswordLength: least, maxPasswordLength: most } = (await authFor(c.env, originOf(c)).$context).password.config;
+  return { request, works: Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token))) };
+}
+app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
-  return authFor(c.env, originOf(c)).handler(c.req.raw);
+  const { pathname } = new URL(c.req.url), asked = c.req.raw;
+  // Read to its end first, so that nobody holds the others up by sending slowly.
+  const request = asked.body ? new Request(asked, { body: await asked.arrayBuffer() }) : asked;
+  const answer = (to: Request) => authFor(c.env, originOf(c)).handler(to);
+  if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return answer(request);
+  if (c.req.method === "POST" && pathname.replace(/\/+$/, "") === "/api/auth/reset-password") {
+    const reset = await resetOf(c, request);
+    return reset.works ? signingIn.alone(() => answer(reset.request)) : answer(reset.request);
+  }
+  return signingIn.among(() => answer(request));
 });
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.
@@ -121,7 +157,7 @@ app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
-  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count() });
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB).waiting() }) });
 });
 /** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
 app.post("/api/forgot", async (c) => {
@@ -134,11 +170,10 @@ app.post("/api/forgot", async (c) => {
   c.executionCtx.waitUntil(Bun.sleep(1000).then(async () => void (known && (await mailIt()))).catch(console.error));
   return c.body(null, 204);
 });
-/** Whether an email's link still works, so that nobody thinks up a password for nothing. Its key is far too long to guess. */
+/** Asked before the page is shown, so that nobody thinks up a password for nothing. */
 app.post("/api/forgot/link", async (c) => {
   const { token } = z.object({ token: z.string().max(100) }).parse(await body(c));
-  const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
-  return c.json({ works: Boolean(link && link.expiresAt > new Date()) });
+  return c.json({ works: await linkWorks(c, token) });
 });
 /** `of` says whose account the page shows: another one may have signed in since it was drawn. */
 const whoseThis = (c: Context<App>, who: Viewer) => {
@@ -218,6 +253,17 @@ app.put("/api/quizzes/:id", async (c) => {
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
   readAgain();
+  return c.json(quiz);
+});
+/** Their yes or no to sharing it with everyone. A yes waits for the site's owner. */
+app.put("/api/quizzes/:id/share", async (c) => {
+  const quizzes = await quizzesFor(c), on = z.boolean().parse(await body(c));
+  const quiz = await quizzes.share(c.req.param("id"), on);
+  if (on) {
+    clock(c);
+    await keepHome(c.env, homeOf(c));
+  }
+  if (quiz.public) readAgain(); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
@@ -392,7 +438,38 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-app.all("/api/*", (c) => c.json({ error: "missing" }, 404));
+// The site's owner alone. To everyone else these addresses answer as any other that is not there.
+const missing = (c: Context<App>) => c.json({ error: "missing" }, 404);
+app.use("/api/admin/*", async (c, next) => {
+  if (!(await meOf(c))?.owner) return missing(c);
+  await next();
+  c.header("cache-control", "no-store");
+});
+const admin = (c: Context<App>) => new Admin(c.env.DB);
+const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
+app.get("/api/admin/now", async (c) => c.json({ ...playingNow(), totals: await admin(c).totals() }));
+app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
+app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ from }).parse(c.req.query()))));
+app.get("/api/admin/people", async (c) => {
+  const { now, ...asked } = z.object({ from, search, sort: z.enum(PEOPLE_SORTS).optional(), now: z.string().optional() }).parse(c.req.query());
+  return c.json(await admin(c).people({ ...asked, signedIn: now !== undefined }));
+});
+app.get("/api/admin/quizzes", async (c) => c.json(await admin(c).quizzes(z.object({ from, search, show: z.enum(SHOW).optional(), sort: z.enum(QUIZ_SORTS).optional(), lang: z.enum(["ro", "en"]).optional() }).parse(c.req.query()))));
+app.get("/api/admin/quizzes/:id", async (c) => c.json(await admin(c).quiz(c.req.param("id"))));
+app.post("/api/admin/quizzes/:id/approve", async (c) => {
+  const { version } = z.object({ version: z.number().int() }).parse(await body(c));
+  const quiz = await admin(c).approve(c.req.param("id"), version);
+  readAgain();
+  return c.json(quiz);
+});
+app.post("/api/admin/quizzes/:id/refuse", async (c) => {
+  const { version, why } = z.object({ version: z.number().int(), why: z.string().max(LIMITS.why).trim().default("") }).parse(await body(c));
+  const quiz = await admin(c).refuse(c.req.param("id"), version, why);
+  readAgain();
+  return c.json(quiz);
+});
+
+app.all("/api/*", missing);
 app.get("/top/:id", (c, next) => {
   const now = Object.hasOwn(GONE, c.req.param("id")) && GONE[c.req.param("id")];
   return now ? Promise.resolve(c.redirect(`/top/${now}`)) : next();

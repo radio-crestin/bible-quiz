@@ -1,8 +1,9 @@
 import { LiveObject } from "../host/live";
 import { HOUR, forget } from "./people";
 import { Results } from "./results";
+import { tellOwner } from "./waiting";
 
-/** The hourly clock: what has served its purpose goes. It keeps nothing itself. */
+/** The hourly clock: what has served its purpose goes, and the owner hears of new quizzes that wait. It keeps nothing itself. */
 export class Vault extends LiveObject<Env> {
   /** Starts the clock, unless it is going. */
   async tick() {
@@ -12,6 +13,6 @@ export class Vault extends LiveObject<Env> {
   override async alarm() {
     await this.ctx.storage.setAlarm(Date.now() + HOUR); // first, so that one bad hour does not stop the clock
     const now = Date.now();
-    for (const job of [() => forget(this.env.DB, now), () => new Results(this.env.DB).sweep(now)]) await job().catch((error) => console.error(error));
+    for (const job of [() => forget(this.env.DB, now), () => new Results(this.env.DB).sweep(now), () => tellOwner(this.env, now)]) await job().catch((error) => console.error(error));
   }
 }
