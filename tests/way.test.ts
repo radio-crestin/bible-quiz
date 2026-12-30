@@ -6,7 +6,7 @@ import site from "../src/worker/index";
 
 const counted: string[] = [];
 let open = true;
-const env = { REQUESTS: { limit: async ({ key }: { key: string }) => (counted.push(key), { success: open }) }, CONTROLLER: "", CONTACT: "" } as unknown as Env;
+const env = { REQUESTS: { limit: async ({ key }: { key: string }) => (counted.push(key), { success: open }) }, MEDIA: { on: false }, CONTROLLER: "", CONTACT: "" } as unknown as Env;
 const ask = async (path: string, from: string, method = "GET") => {
   counted.length = 0;
   const { status } = await site.fetch(new Request(`https://quiz.test${path}`, { method, headers: { "cf-connecting-ip": from, origin: "https://quiz.test" } }), env);
