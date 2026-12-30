@@ -85,6 +85,7 @@ describe("the owner's decisions", () => {
     const holds = async () => {
       expect((await now(taken)).filter((q) => !sameQuestion(q.is!, four[0]!.proposal))).toEqual([]);
       expect((await now(written)).filter((q) => !sameQuestion(q.is!, own))).toEqual([]);
+      expect((await now(written)).map((q) => q.is!.options.length)).toEqual((await now(written)).map(() => 2));
       expect((await now(kept)).filter((q) => !sameQuestion(q.is!, was))).toEqual([]);
       const without = await now(out);
       expect(without.map((q) => [q.is, q.questions, asks(q.quiz).length])).toEqual(long.map((n) => [undefined, n - 1, n - 1]));
