@@ -200,6 +200,10 @@ describe("a random game", () => {
 
   test("online, played to the end by somebody who may be on leaderboards: nothing of it is kept, but that it was played", async () => {
     const run = crypto.randomUUID().slice(0, 8), quizId = `rc-general-test-${run}`; // two questions, so that it is soon over
+    const right = async (id: string): Promise<number[]> => {
+      const [{ options }] = await sql(`SELECT (q.data::json -> 'slides' -> s.nth -> 'options') AS options FROM question_search s JOIN quiz q ON q.id = s.quiz_id WHERE s.id = '${id}'`);
+      return options.flatMap((o: { correct?: boolean }, i: number) => (o.correct ? [i] : []));
+    };
     await sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) SELECT '${quizId}', 1, position, 2, jsonb_set(data::jsonb, '{slides}', jsonb_path_query_array(data::jsonb, '$.slides[0 to 1]'))::text, 0, 1 FROM quiz WHERE id = 'rc-general-quick'`);
     try {
       const [ana, dan] = [new Person(), new Person()];
@@ -210,10 +214,11 @@ describe("a random game", () => {
         await Promise.all(seats.map(async (s) => {
           await s.until((x) => x.view?.phase === "open" && x.view.index === index, 20_000);
           await Bun.sleep(Math.max(0, s.view!.opensAt - Date.now()) + 60);
-          s.answer(0);
+          s.answer(...(await right(s.view!.slide!.id!)));
         }));
       }
       await Promise.all(seats.map((s) => s.until((x) => x.view?.phase === "podium", 20_000)));
+      for (const s of seats) expect(s.view!.me).toMatchObject({ hits: 2, shown: true }); // with no points nothing would be kept of any quiz
       let played: any[] = [];
       for (const end = Date.now() + 5000; !played[0]?.ended && Date.now() < end; await Bun.sleep(50)) played = await sql(`SELECT games, ended FROM play WHERE quiz_id = '${quizId}'`);
       expect(played).toEqual([{ games: 1, ended: 1 }]);
