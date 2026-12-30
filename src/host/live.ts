@@ -125,16 +125,22 @@ export class LiveStorage {
 
   readonly kv = {
     get: <T = unknown>(key: string): T | undefined => {
+      this.cell.make(key);
       const json = this.cell.values.get(key);
       return json === undefined ? undefined : (JSON.parse(json) as T);
     },
     put: <T = unknown>(key: string, value: T): void => {
-      const json = toJson(value);
-      this.cell.weigh(json.length - (this.cell.values.get(key)?.length ?? 0));
-      this.cell.values.set(key, json);
+      this.cell.later.delete(key);
+      this.cell.set(key, toJson(value));
+      this.cell.changed(key);
+    },
+    /** For what changes far more often than it is saved, and is large: it is asked for only when it is written or read, and is then as it is at that moment. */
+    putLater: (key: string, value: () => unknown): void => {
+      this.cell.later.set(key, value);
       this.cell.changed(key);
     },
     delete: (key: string): boolean => {
+      this.cell.make(key);
       const was = this.cell.values.get(key);
       if (was === undefined) return false;
       this.cell.weigh(-was.length);
@@ -143,6 +149,7 @@ export class LiveStorage {
       return true;
     },
     list: <T = unknown>({ prefix = "", start, startAfter, end, reverse, limit }: ListOptions = {}): [string, T][] => {
+      for (const key of [...this.cell.later.keys()]) if (key.startsWith(prefix)) this.cell.make(key);
       const keys = [...this.cell.values.keys()].filter((k) => k.startsWith(prefix) && (start === undefined || k >= start) && (startAfter === undefined || k > startAfter) && (end === undefined || k < end)).sort();
       return (reverse ? keys.reverse() : keys).slice(0, limit).map((k) => [k, JSON.parse(this.cell.values.get(k)!) as T]);
     },
@@ -152,6 +159,7 @@ export class LiveStorage {
   async get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
   async get(key: string | string[]) {
     if (typeof key === "string") return this.kv.get(key);
+    this.cell.makeAll();
     return new Map(key.filter((k) => this.cell.values.has(k)).map((k) => [k, this.kv.get(k)]));
   }
 
@@ -173,6 +181,7 @@ export class LiveStorage {
 
   /** The alarm too. */
   async deleteAll() {
+    this.cell.makeAll();
     for (const key of [...this.cell.values.keys()]) this.kv.delete(key);
     this.cell.setAlarm(null);
   }
@@ -225,6 +234,8 @@ export class Crowded extends Error {
 class Cell {
   readonly values = new Map<string, string>();
   readonly unsaved = new Set<string>();
+  /** What `putLater` was given and nobody has asked for yet. */
+  readonly later = new Map<string, () => unknown>();
   readonly storage = new LiveStorage(this);
   readonly sockets = new Set<LiveSocket>();
   alarm: number | null = null;
@@ -340,6 +351,33 @@ class Cell {
   }
 
   // ---- what its storage uses
+
+  set(key: string, json: string) {
+    this.weigh(json.length - (this.values.get(key)?.length ?? 0));
+    this.values.set(key, json);
+  }
+
+  make(key: string) {
+    const value = this.later.get(key);
+    if (!value) return;
+    this.later.delete(key);
+    this.set(key, toJson(value()));
+  }
+
+  makeAll() {
+    for (const key of [...this.later.keys()]) this.make(key);
+  }
+
+  /** Before a save, where one object's mistake must not keep all the others from being saved: it stays there as it was. */
+  makeToSave() {
+    for (const key of [...this.later.keys()]) {
+      try {
+        this.make(key);
+      } catch (error) {
+        console.error(`${this.kind} ${this.id.name}, ${key} is not saved:`, error);
+      }
+    }
+  }
 
   changed(key: string) {
     this.unsaved.add(key);
@@ -566,6 +604,7 @@ export class LiveHost {
         let letters = 0;
         for (const cell of this.writing) {
           cells.push(cell);
+          cell.makeToSave();
           for (const key of cell.unsaved) letters += cell.values.get(key)?.length ?? 0;
           if (letters > PORTION) break;
         }

@@ -193,6 +193,40 @@ describe("live objects", () => {
     expect(await second.counters.getByName("a").keys({ prefix: "va" })).toEqual(["value"]);
   });
 
+  test("what is large is made only when it is saved or read, as it is then; one that cannot be made keeps nothing else from being saved", async () => {
+    const { url } = await freshDatabase();
+    const first = await run(url);
+    const a = first.counters.getByName("a");
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    let made = 0;
+    const now = { n: 0 };
+    const cell = (first.live as any).cell("counter", { name: "a" });
+    await first.counters.getByName("a").add(1);
+    for (let i = 0; i < 100; i++) (now.n = i), cell.storage.kv.putLater("value", () => (made++, now));
+    expect(made).toBe(0);
+    await a.keys({ prefix: "n" });
+    expect(made).toBe(0); // another key was asked for
+    now.n = 100;
+    await first.live.save();
+    expect(made).toBe(1);
+    cell.storage.kv.putLater("value", () => ({ n: 101 }));
+    expect(await a.kept()).toEqual({ n: 101 });
+    cell.storage.kv.putLater("gone", () => 1);
+    expect(cell.storage.kv.delete("gone")).toBe(true);
+    cell.storage.kv.putLater("over", () => 1);
+    cell.storage.kv.put("over", 2);
+    cell.storage.kv.putLater("broken", () => { throw new Error("on purpose"); });
+    await first.counters.getByName("b").add(5);
+    await first.stop();
+    expect(quiet).toHaveBeenCalled();
+    quiet.mockRestore();
+    const second = await run(url);
+    expect(await second.counters.getByName("a").kept()).toEqual({ n: 101 });
+    expect((await second.counters.getByName("a").keys()).sort()).toEqual(["n", "over", "value"]);
+    expect((second.live as any).cell("counter", { name: "a" }).storage.kv.get("over")).toBe(2);
+    expect(await second.counters.getByName("b").add(0)).toBe(5);
+  });
+
   test("an object that keeps nothing leaves the memory soon, however many are asked for; one that keeps something stays longer, and one with a socket for good", async () => {
     const { live, counters, at } = await run((await freshDatabase()).url);
     await counters.getByName("game").add(7);

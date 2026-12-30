@@ -25,6 +25,7 @@ class Kept {
     storage: {
       kv: {
         get: (k: string) => structuredClone(this.kv.get(k)), put: (k: string, v: unknown) => void this.kv.set(k, structuredClone(v)), delete: (k: string) => this.kv.delete(k),
+        putLater: (k: string, v: () => unknown) => void this.kv.set(k, structuredClone(v())),
         list: ({ prefix }: { prefix: string }) => structuredClone([...this.kv].filter(([k]) => k.startsWith(prefix))),
       },
       setAlarm: async (at: number) => void (this.alarm = at), deleteAlarm: async () => void (this.alarm = null), deleteAll: async () => this.kv.clear(),

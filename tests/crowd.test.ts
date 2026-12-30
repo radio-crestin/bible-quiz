@@ -1,0 +1,105 @@
+/** A room with very many people: what is told and kept once for all of them is just what each would have been told alone. */
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { LiveHost, type LiveSocket, socketOf } from "../src/host/live";
+import { freshDatabase } from "../src/host/testing";
+import type { ToServer, View, Way } from "../src/shared/protocol";
+import type { Slide } from "../src/shared/quiz";
+import { secretHash } from "../src/worker/hashes";
+import { GameRoom } from "../src/worker/room";
+
+setDefaultTimeout(20_000);
+const { db } = await freshDatabase("migrations");
+afterAll(() => db.close());
+const text = (s: string) => ({ ro: s, en: s });
+const slides: Slide[] = [1, 2].map((n) => ({
+  type: "question", id: `q${n}`, text: text(`Q${n}`), showText: true, options: ["a", "b", "c"].map((o, i) => ({ text: text(o), correct: !i })), points: 1000, seconds: 20, reference: text(""), explanation: text("Because"),
+}) as unknown as Slide);
+const quiz = { quizId: "none", title: text("T"), slides, auto: false, leaderboardEvery: 1 };
+
+let room: any;
+class Open extends GameRoom { constructor(...given: ConstructorParameters<typeof GameRoom>) { super(...given); room = this; } }
+async function start() {
+  const live = new LiveHost(db);
+  const env = { DB: db, ONLINE: { idFromName: () => "all", get: () => ({ tell: async () => {} }) } };
+  const rooms = live.namespace("room", Open, () => env);
+  await live.start();
+  return { live, rooms };
+}
+interface Phone { ws: LiveSocket; views: View[]; said: string[]; say(m: ToServer): void; pass?: { id: string; token: string } }
+async function connect(rooms: Awaited<ReturnType<typeof start>>["rooms"], code: string, hello: object): Promise<Phone> {
+  const ws = socketOf(await rooms.getByName(code).fetch(new Request("http://x/", { headers: { upgrade: "websocket" } })))!;
+  const phone: Phone = { ws, views: [], said: [], say: (m) => ws.heard(JSON.stringify(m)) };
+  ws.opened({ close: () => {}, send: (data) => {
+    const m = JSON.parse(String(data));
+    phone.said.push(m.t);
+    if (m.t === "view") phone.views.push(m);
+    if (m.t === "joined") phone.pass = m;
+  } });
+  phone.say({ ...hello, t: "hello" } as ToServer);
+  return phone;
+}
+const until = async (done: () => boolean) => { for (const end = Date.now() + 10_000; !done(); await Bun.sleep(5)) if (Date.now() > end) throw new Error(`waited for ${done}`); };
+
+test("in every way to play and at every step, each screen is told the same as if it were alone", async () => {
+  const { live, rooms } = await start();
+  let code = 100_000;
+  for (const [way, teams] of [["hall", 0], ["hall", 3], ["friends", 0], ["friends", 2], ["online", 0]] as [Way, number][]) {
+    const name = String(++code);
+    await rooms.getByName(name).create(name, quiz, secretHash("host"), "", way);
+    const phones: Phone[] = [];
+    if (way === "hall") phones.push(await connect(rooms, name, { role: "host", token: "host" }), await connect(rooms, name, { role: "screen" }));
+    phones.push(await connect(rooms, name, { role: "player" })); // is still choosing a name
+    const players: Phone[] = [];
+    for (let i = 0; i < 8; i++) {
+      players.push(await connect(rooms, name, { role: "player", ...(way === "friends" && !i && { host: "host" }) }));
+      players[i]!.say({ t: "join", name: `Ana ${i}`, ...(i % 2 && { key: secretHash(`${i}`) }) });
+      await until(() => Boolean(players[i]!.pass));
+    }
+    phones.push(...players);
+    const { game } = room;
+    if (teams) game.setTeams(teams);
+    const steps: string[] = [];
+    let now = Date.now();
+    const same = () => {
+      const last = () => phones.map((p) => p.views.at(-1)!);
+      room.showAll(now);
+      const together = last();
+      for (const { ws } of phones) room.show(ws, now);
+      expect(together).toEqual(last());
+      expect(together.at(-1)!.me!.name).toBe("Ana 7");
+      steps.push(game.state.phase);
+    };
+    same();
+    while (game.state.phase !== "podium") {
+      now += 3000;
+      game.next(game.state.phase, game.state.index, now);
+      if (game.state.phase === "open") for (const [i, { pass }] of players.entries()) if (i !== 3) game.answer(pass!.id, game.state.index, [i % 3], now + 500 + i * 100);
+      same();
+    }
+    expect(steps).toEqual(expect.arrayContaining(["lobby", "ready", "open", "reveal", "podium"]));
+    if (way === "hall") expect(steps).toContain("board");
+  }
+  await live.stop();
+});
+
+test("when hundreds come, go and come back at once the host is told a few times, at last of them all, and all of it is there after a restart", async () => {
+  const code = "200000", first = await start();
+  await first.rooms.getByName(code).create(code, quiz, secretHash("host"), "");
+  const host = await connect(first.rooms, code, { role: "host", token: "host" });
+  await until(() => host.views.length === 1);
+  const phones = await Promise.all(Array.from({ length: 200 }, () => connect(first.rooms, code, { role: "player" })));
+  for (const [i, phone] of phones.entries()) phone.say({ t: "join", name: `Ana ${i}` });
+  await until(() => host.views.at(-1)!.players === 200 && host.views.at(-1)!.names!.length === 200);
+  expect(host.views.length).toBeLessThan(80); // up to 40 people each is told at once
+  const seen = host.views.length;
+  for (const { ws } of phones.slice(0, 150)) ws.closed(1006);
+  await until(() => host.views.at(-1)!.names!.filter((n) => n.here).length === 50);
+  expect(host.views.length - seen).toBeLessThan(10);
+  await first.live.stop();
+
+  const second = await start();
+  const back = await Promise.all(phones.map(({ pass }) => connect(second.rooms, code, { role: "player", ...pass })));
+  await until(() => back.every((p) => p.views.length > 0));
+  expect(back.map((p) => p.views[0]!.me!.name)).toEqual(phones.map((_, i) => `Ana ${i}`));
+  await second.live.stop();
+});
