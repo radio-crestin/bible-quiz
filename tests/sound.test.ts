@@ -19,8 +19,8 @@ class Context {
   onstatechange: (() => void) | null = null;
   constructor() { context = this; }
   /** Without a touch it stays silent (`held`), as after a reload; or it says that it runs and does not (`dead`), as on an iPhone after another app. */
-  held = browser.held; dead = false; closed = false;
-  resume() { if (this.held && !touching) return new Promise<void>(() => {}); return this.become("running"); }
+  held = browser.held; dead = false; closed = false; slow = 0;
+  resume() { if (this.held && !touching) return new Promise<void>(() => {}); return this.slow ? new Promise<void>((r) => timer(() => r(this.become("running")), this.slow)) : this.become("running"); }
   suspend() { return this.become("suspended"); }
   close() { this.closed = true; return this.become("closed"); }
   become(state: string) { this.state = state; queueMicrotask(() => this.onstatechange?.()); return Promise.resolve(); }
@@ -399,6 +399,29 @@ test("back from another app the sound goes on by itself, in step with the game; 
   }
 }));
 
+test("a sound that takes its time to start again is waited for, and asks for no touch once it plays", () => playsAlone(async (show) => {
+  touch(); await settle();
+  await show(aloneAt("open", 0, { closesAt: 20_000 }));
+  await turn("hidden");
+  context.slow = 500;
+  sources.length = 0;
+  await turn("visible");
+  await checked();
+  expect(going()).toEqual([]);
+  await checked();
+  expect([going(), soundWaits.value]).toEqual([["think", "last"], false]);
+  // The same where it says that it runs, but its clock starts only later.
+  await turn("hidden");
+  [context.slow, context.dead] = [0, true];
+  await turn("visible");
+  await checked();
+  expect(soundWaits.value).toBe(true);
+  context.dead = false;
+  sources.length = 0;
+  await checked();
+  expect([going(), soundWaits.value]).toEqual([["think", "last"], false]);
+}));
+
 test("whoever comes back later finds the game where it is now: no stroke of a moment that has passed, and none for what they missed", () => playsAlone(async (show) => {
   touch(); await settle();
   await show(aloneAt("open", 0, { closesAt: 20_000 }));
@@ -471,12 +494,24 @@ test("whoever only hosts a game in different places hears it too, on the host's 
   }
 }));
 
+test("a volume that somebody sets from now on stays, also the one that was usual before", async () => {
+  const [set, own] = [kept.get("bq:music"), kept.get("bq:alone")];
+  setMusic({ loud: 50, effects: 70 }); setLone({ loud: 50, effects: 70 });
+  const opened = await import(`../src/client/music?${"set"}`);
+  expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud: 50, effects: 70 }, { loud: 50, effects: 70 }]);
+  setLone({ loud: 100, effects: 100 });
+  for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was);
+});
+
 test("who never set the volume starts at 40 for the music and 55 for the effects; a volume that was set stays", async () => {
   const [set, own] = [kept.get("bq:music"), kept.get("bq:alone")];
   try {
-    for (const [saved, loud, effects] of [[undefined, 40, 55], [{ loud: 50, effects: 70 }, 50, 70], [{ loud: 0, effects: 100 }, 0, 100]] as const) {
+    for (const [saved, loud, effects] of [
+      [undefined, 40, 55], [{ choice: "none", off: true, loud: 50, effects: 70 }, 40, 55], // the old usual ones, kept with another choice
+      [{ loud: 50, effects: 30 }, 50, 30], [{ loud: 0, effects: 100 }, 0, 100], [{ loud: 50, effects: 70, v: 2 }, 50, 70],
+    ] as const) {
       for (const key of ["bq:music", "bq:alone"]) saved ? kept.set(key, JSON.stringify(saved)) : kept.delete(key);
-      const opened = await import(`../src/client/music?usual=${loud}`);
+      const opened = await import(`../src/client/music?usual=${loud}-${effects}-${saved ? Object.keys(saved).length : 0}`);
       expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud, effects }, { loud, effects }]);
     }
   } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }

@@ -21,14 +21,15 @@ const runs = () => audio?.state === "running" && !stuck;
 const LIVES_MS = 350; // until then its clock must have moved
 /** Whether it is really heard, a moment from now. */
 let looks = 0;
-function look(then?: (lives: boolean) => void) {
+function look(then?: (lives: boolean) => void, again = 9) {
   const mine = audio!, from = mine.currentTime, turn = ++looks;
   setTimeout(() => {
     if (turn !== looks || mine !== audio) return;
     const lives = mine.state === "running" && mine.currentTime > from, before = runs();
-    stuck = !lives && (ran || vain > 0);
+    stuck = mine.state === "running" && !lives;
     then?.(lives);
     if (before !== runs()) tell();
+    if (stuck && again > 0) look(undefined, again - 1); // a slow one may only need longer
   }, LIVES_MS);
 }
 /** Browsers allow sound only after a touch or a key in the same window. */

@@ -38,15 +38,15 @@ export function MyPlace({ view, game }: { view: View; game: Pick<Live, "say" | "
       <button type="button" class="my-place" aria-haspopup="dialog" aria-label={`${said}. ${t.boardNow}`} title={t.boardNow} onClick={() => setOpen(true)}>
         <Icon name="cup" /><span class="long">{typeof rank === "number" ? said : rank}</span><span class="brief">{rank}</span>
       </button>
-      {open && now && me && <LiveBoard view={now} me={me} game={game} onClose={() => setOpen(false)} />}
+      {open && now && me && <LiveBoard view={now} me={me} held={held} game={game} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 /** It lies over the game, which goes on: while a question waits for an answer, its time is on top. */
-function LiveBoard({ view, me, game, onClose }: { view: View; me: Me; game: Pick<Live, "say" | "places">; onClose: () => void }) {
+function LiveBoard({ view, me, held, game, onClose }: { view: View; me: Me; held: boolean; game: Pick<Live, "say" | "places">; onClose: () => void }) {
   const { phase, index, players } = view;
-  useEffect(() => { if (!view.teams) game.say({ t: "places" }); }, [phase, index, players]);
+  useEffect(() => { if (!view.teams && !held) game.say({ t: "places" }); }, [phase, index, players, held]); // in that breath the server has the new points already
   const asks = phase === "open" && !me.choice;
   return (
     <Dialog onClose={onClose} label={t.boardNow}>
