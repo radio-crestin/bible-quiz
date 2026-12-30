@@ -15,7 +15,7 @@ export const GONE: Record<string, string> = {
   "rc-people-uzziah-2": "rc-people-uzziah-1", // since the verses were corrected, there are too few different questions for a second one
 };
 
-const PART = 200;
+const PART = 20; // more at a time are no faster, and whoever saves something on the site meanwhile waits for a whole part
 /** A part of them as rows, out of one JSON text: a quiz stays letter for letter as it is written there. */
 const rowsOf = (part: string) => sql`(SELECT v ->> 'id' AS id, (v ->> 'position')::int AS position, (v ->> 'at')::bigint AS at, v -> 'quiz' AS quiz FROM json_array_elements(${part}::json) v) AS new`;
 /** One that the site's owner has changed since stays as they left it (updated_at = 0: the first twelve, whose version went up with each change of ours). */
@@ -23,7 +23,7 @@ const UNTOUCHED = sql`(${quizzes.ownerId} IS NULL AND (${quizzes.version} = 1 OR
 /** Which questions a quiz asks, and which of their options are right. A corrected letter doesn't make it another quiz, nor does another order: the points don't depend on it. */
 const asked = (quiz: SQL) => sql`(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY s ->> 'id')::text FROM json_array_elements(${quiz} -> 'slides') s)`;
 
-/** All of a part or none of it. Between two parts others may write: a part takes a second or so, and nobody waits longer. */
+/** All of a part or none of it. Between two parts others may write, so nobody waits longer than one part takes. */
 const putPart = (db: Database, part: string) => db.write(async (db) => {
   const askOthers = db.select({ id: quizzes.id }).from(rowsOf(part)).innerJoin(quizzes, sql`${quizzes.id} = new.id`)
     .where(sql`${UNTOUCHED} AND ${quizzes.data} <> new.quiz::text AND ${asked(sql`${quizzes.data}::json`)} IS DISTINCT FROM ${asked(sql`new.quiz`)}`);
