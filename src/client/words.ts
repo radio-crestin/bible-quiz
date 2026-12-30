@@ -1,3 +1,4 @@
+import { isEnglish, languageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
@@ -417,9 +418,13 @@ const WORDS = {
 
 type Word = keyof typeof WORDS;
 
-const stored = localStorage.getItem("bq:lang");
-export const lang = store<Lang>(stored === "ro" || stored === "en" ? stored : navigator.languages.some((l) => l.startsWith("ro")) ? "ro" : "en");
-lang.watch(() => localStorage.setItem("bq:lang", lang.value));
+const known = (what?: string | null) => (what === "ro" || what === "en" ? what : null);
+/** The installed app opens at "?app=en": the language it was installed in, which counts until another is chosen in it. */
+const installed = known(/^\?app=(\w+)$/.exec(location.search)?.[1]);
+/** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
+export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? installed ?? languageOf(navigator.languages, navigator.userAgent)));
+/** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
+export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 

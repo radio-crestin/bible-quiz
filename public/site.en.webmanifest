@@ -5,7 +5,7 @@
   "short_name": "Bible Quiz",
   "description": "A live Bible quiz: with the whole room on a big screen, with friends or online.",
   "categories": ["games", "education"],
-  "start_url": "/",
+  "start_url": "/en/?app=en",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1020a1",

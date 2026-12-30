@@ -10,7 +10,7 @@ import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../liv
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
-import { back, useHold } from "../route";
+import { address, back, useHold } from "../route";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
@@ -29,7 +29,7 @@ export function Play({ code }: { code: string }) {
   useEffect(() => {
     // The socket says it too, but only this can tell a wrong code from a game that has ended.
     // Somebody else's game alone is no game for whoever comes by its link.
-    call<{ at?: string; alone?: boolean }>("GET", `/api/games/${code}`).then(({ at, alone }) => (at ? location.replace(`${at}/${code}`) : alone && !passOf(code, "host") && setMissing(true)), (e) => e.fault === "missing" && setMissing(true));
+    call<{ at?: string; alone?: boolean }>("GET", `/api/games/${code}`).then(({ at, alone }) => (at ? location.replace(at + address(`/${code}`)) : alone && !passOf(code, "host") && setMissing(true)), (e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);

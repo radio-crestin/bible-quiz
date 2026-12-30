@@ -5,7 +5,7 @@
   "short_name": "Concurs Biblic",
   "description": "Concurs biblic în direct: cu toată sala pe un ecran mare, cu prietenii sau online.",
   "categories": ["games", "education"],
-  "start_url": "/",
+  "start_url": "/?app=ro",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1020a1",

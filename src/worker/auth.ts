@@ -3,6 +3,7 @@ import { mcp } from "@better-auth/mcp";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
+import { addressIn } from "../shared/address";
 import { resetMail, send } from "./mail";
 import { lockOut } from "./people";
 
@@ -42,8 +43,10 @@ function create(env: Env, origin: string) {
       minPasswordLength: 8,
       // Asked for at /api/forgot (index.ts), which counts the day's emails and says the page's language. The link holds its key
       // after a #, which a browser sends to nobody. An address the site had before leads to the new one, so the link does too.
-      sendResetPassword: ({ user, token }, request) =>
-        send(env, resetMail(user.email, request?.headers.get("accept-language") === "en" ? "en" : "ro", `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}/new-password#${token}`)),
+      sendResetPassword: ({ user, token }, request) => {
+        const lang = request?.headers.get("accept-language") === "en" ? "en" : "ro";
+        return send(env, resetMail(user.email, lang, `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}${addressIn(lang, "/new-password")}#${token}`));
+      },
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
       onPasswordReset: ({ user }) => lockOut(env.DB, user.id),

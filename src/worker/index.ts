@@ -5,6 +5,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
+import { isEnglish, languageOf, pageOf } from "../shared/address";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
@@ -12,6 +13,7 @@ import { LIMITS, question } from "../shared/quiz";
 import { KEPT_DAYS } from "../shared/results";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { newSecret, secretHash } from "./hashes";
+import { headIn } from "./head";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
@@ -375,26 +377,23 @@ app.get("*", async (c) => {
   // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
   // A game begun there too, to its end: who hosts it and who plays is known only to their browsers, under that address.
   const { pathname, search, searchParams } = new URL(c.req.url);
-  const asks = /^\/(login|consent)$/.test(pathname) && searchParams.has("client_id");
-  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(pathname)?.[1];
+  const here = pageOf(pathname);
+  const asks = /^\/(login|consent)$/.test(here) && searchParams.has("client_id");
+  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(here)?.[1];
   if (isOldAddress(c) && !asks && [null, c.env.MOVED_TO].includes(code ? await roomOf(c.env, code).madeAt() : null)) {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
-  // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
-  const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
-  if (!isPaper(c.req.path)) return drawn.transform(page);
+  if (!isPaper(here)) return headIn(isEnglish(pathname) ? "en" : "ro", homeOf(c), here).transform(page);
   // A page that is only text can be read without running the script: see shared/papers.ts.
-  const paper = PAPERS[c.req.path];
-  const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
-  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]);
+  const paper = PAPERS[here];
+  const lang = isEnglish(pathname) ? "en" : languageOf([(c.req.header("accept-language") ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]) as [string, string];
   const words = paperWords(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
-  const answer = drawn
-    .on("html", { element: (e) => void e.setAttribute("lang", lang) })
-    .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
+  const answer = headIn(lang, homeOf(c), here, { title, lead })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
     .transform(page);
-  answer.headers.append("vary", "accept-language");
+  if (!isEnglish(pathname)) answer.headers.append("vary", "accept-language, user-agent");
   return answer;
 });
 /** What a page asks for by the site's own way is the same as at /api/, under the same rules. */

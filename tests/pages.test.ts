@@ -49,6 +49,13 @@ async function goInUnasked(page: Page) {
   await page.locator(".invites, dialog").first().waitFor();
   expect([await asks(page), await page.locator(".invites").count()]).toEqual([false, 1]);
 }
+/** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
+const at = (page: Page, path: string) => page.waitForFunction((path) => location.pathname === path && document.querySelector("#app > *") !== null, path);
+async function speakOn(page: Page, id: "ro" | "en") {
+  await page.locator("header .language").click();
+  await page.locator(`dialog[open] #language-${id}`).dispatchEvent("click"); // this browser has no top layer: it takes what is under the window to cover it
+  await page.locator("dialog").waitFor({ state: "detached" });
+}
 async function signUp(page: Page, name: string) {
   await page.goto(`${SITE}/panel`);
   await button(page, "Create a new account").click();
@@ -92,7 +99,7 @@ describe("before a game", () => {
     await goInUnasked(page);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
-    await page.waitForFunction("location.pathname === '/'");
+    await page.waitForFunction("location.pathname === '/en/'");
     await signUp(page, "Dan");
     await online(page);
     expect(await page.inputValue("#name")).toBe("Dan");
@@ -116,6 +123,63 @@ describe("before a game", () => {
       await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
+  }));
+});
+
+describe("the address says the language", () => {
+  test("in English each page opened is under /en/; another language keeps the page, and Back and a reload keep the language", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await at(page, "/en/"); // this browser asks for English
+    expect(await page.locator("a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!).filter((to) => to.startsWith("/") && !to.startsWith("/en/")))).toEqual([]);
+    await page.locator('a[href="/en/assistants"]').first().click();
+    await at(page, "/en/assistants");
+    await page.locator('.leaflet a[href="/en/terms"]').click(); // a link inside a text
+    await at(page, "/en/terms");
+    await speakOn(page, "ro");
+    await at(page, "/terms");
+    await page.getByRole("heading", { name: "Termeni de folosire" }).waitFor();
+    await page.evaluate("history.back()"); // to a page that was open in English
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+    await page.reload();
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+  }));
+
+  test("an address with /en/ is in English for who chose Romanian too, and their choice stays; the installed app goes by the choice", () => visit(async (page) => {
+    const lang = () => page.evaluate("document.documentElement.lang");
+    await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
+    await at(page, "/");
+    expect([await lang(), await page.evaluate("location.search")]).toEqual(["ro", ""]);
+    await page.goto(`${SITE}/`);
+    await at(page, "/en/");
+    await speakOn(page, "ro");
+    await page.goto(`${SITE}/en/terms`);
+    await at(page, "/en/terms");
+    expect(await lang()).toBe("en");
+    await page.reload();
+    expect(await lang()).toBe("en");
+    await page.goto(`${SITE}/terms`);
+    await at(page, "/terms");
+    expect(await lang()).toBe("ro");
+    await page.goto(`${SITE}/en/?app=en`);
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+  }));
+
+  test("an invitation carries the language it is sent in, and the code to scan none", () => visit(async (page) => {
+    await online(page);
+    const code = (await page.evaluate("location.pathname") as string).slice(-6);
+    await page.fill("#name", "Ana");
+    await goInAsked(page);
+    await button(page, "No, don't show it").click();
+    const send = page.locator('.invites a[href^="https://wa.me/"]');
+    await send.waitFor();
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/en/${code}`);
+    await speakOn(page, "ro");
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/${code}`);
+    await page.goto(`${SITE}/en/screen/${code}`);
+    expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${code}`);
   }));
 });
 
@@ -171,15 +235,18 @@ describe("in a game", () => {
     await page.goto(`${SITE}/`);
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
     await page.goto(`${SITE}/${code}`);
+    await at(page, `/en/${code}`);
     await page.locator("button.tile", { hasText: "Shem" }).click({ timeout: 10_000 });
     await speak("ro");
     expect([await page.locator(".sheet").innerText(), await chosen.count(), (await chosen.innerText()).trim()]).toEqual(["Cine a fost pe corabie?", 1, "Sem"]);
+    await at(page, `/${code}`);
 
     const pass = JSON.parse((await page.evaluate((code) => localStorage.getItem(`bq:player:${code}`), code))!);
     const seat = await Seat.open(code, { role: "player", id: pass.id, token: pass.token });
     await page.getByRole("heading", { name: "Joci în altă fereastră" }).waitFor();
     await speak("en");
     await page.getByRole("heading", { name: "You're playing in another window" }).waitFor();
+    await at(page, `/en/${code}`);
     seat.leave();
 
     await page.goto(`${SITE}/000001`);

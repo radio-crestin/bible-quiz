@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Failed, call, loadMe, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
-import { go } from "../route";
+import { address, go } from "../route";
 import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
 import { t } from "../words";
@@ -28,9 +28,9 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
-    const back = stay ? location.pathname : "/panel";
+    const back = address(stay ? location.pathname : "/panel");
     const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
-      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `/login${asked ? `?${asked}` : ""}`, ...(asked && { oauth_query: asked }),
+      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}${asked ? `?${asked}` : ""}`, ...(asked && { oauth_query: asked }),
     });
     location.assign(url);
     setBusy(false); // the browser's Back brings this page as it was left
