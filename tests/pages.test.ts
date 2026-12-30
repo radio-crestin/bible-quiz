@@ -151,7 +151,10 @@ describe("the address says the language", () => {
     await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
     await at(page, "/");
     expect([await lang(), await page.evaluate("location.search")]).toEqual(["ro", ""]);
-    await page.goto(`${SITE}/`);
+    await page.reload(); // as the app does by itself for a new version
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+    await speakOn(page, "en");
     await at(page, "/en/");
     await speakOn(page, "ro");
     await page.goto(`${SITE}/en/terms`);
@@ -181,6 +184,38 @@ describe("the address says the language", () => {
     const hall = (await new Person().send("POST", "/api/games", { quizId: "easy-start" })).body.code; // an online game has no big screen
     await page.goto(`${SITE}/en/screen/${hall}`);
     expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
+  }));
+
+  test("an invitation to a team carries the language too, and lets in whoever changes it on the way", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: "easy-start" })).body;
+    const host = await Seat.open(code, { role: "host", token });
+    host.say({ t: "limit", players: 4 });
+    const ana = await Seat.player(code);
+    ana.say({ t: "create" });
+    const { own } = (await ana.until((v) => Boolean(v.me?.own))).me!;
+    await page.goto(`${SITE}/en/${code}?team=${own!.key}`);
+    await page.fill("#name", "Dan");
+    await speakOn(page, "ro");
+    await at(page, `/${code}`);
+    expect([await page.inputValue("#name"), await page.evaluate("location.search")]).toEqual(["Dan", `?team=${own!.key}`]);
+    await page.locator("form button[type=submit]").click();
+    const send = page.locator('.team-invite a[href^="https://wa.me/"]');
+    await send.waitFor();
+    for (const [id, home] of [["en", `${SITE}/en/`], ["ro", `${SITE}/`]] as const) {
+      await speakOn(page, id);
+      expect(decodeURIComponent((await send.getAttribute("href"))!)).toContain(` ${home}${code}?team=`);
+    }
+    ana.leave(), host.leave();
+  }));
+
+  test("the installed app keeps its language when it loads again", () => visit(async (page) => {
+    await page.goto(`${SITE}/?app=ro`); // this browser asks for English, and nothing was chosen in it
+    await at(page, "/");
+    await page.goto(`${SITE}/panel`); // as after signing in with Google
+    await at(page, "/panel");
+    await page.reload();
+    await at(page, "/panel");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
 });
 

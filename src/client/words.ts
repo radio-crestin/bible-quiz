@@ -419,10 +419,11 @@ const WORDS = {
 type Word = keyof typeof WORDS;
 
 const known = (what?: string | null) => (what === "ro" || what === "en" ? what : null);
-/** The installed app opens at "?app=en": the language it was installed in, which counts until another is chosen in it. */
+/** The installed app opens at "?app=en": the language it was installed in. That is a choice too, kept until another is made. */
 const installed = known(/^\?app=(\w+)$/.exec(location.search)?.[1]);
+if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("bq:lang", installed);
 /** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
-export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? installed ?? languageOf(navigator.languages, navigator.userAgent)));
+export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
 /** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
 export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
 
