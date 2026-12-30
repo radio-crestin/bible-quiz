@@ -278,6 +278,10 @@ export class GameRoom extends LiveObject<Env> {
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
         return this.closeIfDone(now) || this.tally();
+      case "whoChose": {
+        const chosen = seat.id && game.chosen(seat.id, this.here());
+        return chosen ? send(ws, chosen) : undefined;
+      }
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;

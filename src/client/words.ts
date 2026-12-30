@@ -444,6 +444,7 @@ const COUNTED = {
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
   team: [["echipă", "echipe"], ["team", "teams"]],
+  chose: [["jucător a ales asta", "jucători au ales asta"], ["player chose this", "players chose this"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   game: [["joc", "jocuri"], ["game", "games"]],
   robot: [["robot", "roboți"], ["robot", "robots"]],

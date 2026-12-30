@@ -32,7 +32,7 @@ export interface SlideView {
   body?: Text;
   options?: Text[]; // from the moment the question opens
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
-  counts?: number[]; // once it closed, never on phones
+  counts?: number[]; // how many chose each option, once it closed; not to somebody who plays alone
   reference?: Text;
   explanation?: Text; // why, where the quiz's maker wrote it
   explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
@@ -42,6 +42,11 @@ export interface SlideView {
 }
 
 export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
+
+/** Some of the players: whoever asks first, then the best placed. `more` have a name too, `unnamed` did not agree to be shown. */
+export interface Some { names: { id: string; name: string }[]; more: number; unnamed: number }
+/** Who chose what, for a player who asks once the question is over: at each of its options, and whoever gave no answer. */
+export interface Chosen { t: "chosen"; index: number; options: Some[]; none: Some }
 
 export interface View {
   t: "view";
@@ -115,6 +120,7 @@ export type ToServer =
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
+  | { t: "whoChose" } // a player, once the question is over
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "room"; apart: boolean } // whoever opened the game: whether people are in different places
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
@@ -143,6 +149,7 @@ export type Refusal = "taken" | "full" | "host" | "started" | "team";
 export type ToClient =
   | View
   | { t: "joined"; id: string; token: string }
+  | Chosen
   | { t: "tally"; players: number; answered: number }
   | { t: "refused"; why: Refusal }
   | { t: "clock"; c: number; s: number };

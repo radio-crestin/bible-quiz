@@ -1,5 +1,5 @@
 import type { Slide } from "../shared/quiz";
-import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
+import type { Chosen, Phase, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
 import type { Counted } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
@@ -535,11 +535,23 @@ export class Game {
     } else if (host) view.correct = []; // none told yet: a host's page that was open before this rule came reads it all the same
     if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
-    if (closed && role !== "player") {
+    if (closed && !(role === "player" && this.alone)) {
       view.counts = slide.options.map(() => 0);
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
     }
     return view;
+  }
+
+  /** Who chose what, once the question is over: to `id`, one of the players, who comes first wherever they are. With hundreds of them each option names only some. */
+  chosen(id: string, here: ReadonlySet<string>): Chosen | null {
+    const { phase, index } = this.state, slide = this.slide;
+    if ((phase !== "reveal" && phase !== "board") || slide?.type !== "question" || this.alone || !this.players.has(id)) return null;
+    const order = this.order().filter((p) => p.result && (p.result.answered || here.has(p.id) || p.robot !== undefined));
+    const some = (all: Player[]): Some => {
+      const mine = all.filter((p) => p.id === id), others = all.filter((p) => p.id !== id && !p.hidden), told = others.slice(0, NAMES);
+      return { names: [...mine, ...told].map(({ id, name }) => ({ id, name })), more: others.length - told.length, unnamed: all.length - mine.length - others.length };
+    };
+    return { t: "chosen", index, options: slide.options.map((_, n) => some(order.filter((p) => this.answers.get(p.id)?.choice.includes(n)))), none: some(order.filter((p) => !p.result!.answered)) };
   }
 
   private show(index: number, now: number) {

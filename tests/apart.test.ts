@@ -560,3 +560,63 @@ test("each player's page makes the sound alone, online and in different places, 
     expect(game.setApart(!apart)).toBe(false); // it is so already
   }
 });
+
+describe("what the others answered", () => {
+  const game = make("online", [ask("One"), { type: "info", text: t("Rest"), body: t("A while") }]);
+  const here = join(game, ["ana", "dan", "EVA", "ION", "gone", "silent"]);
+  const seen = () => ["ana", "dan", "EVA", "silent"].flatMap((id) => [JSON.stringify(game.view("player", 0, here, id).slide), JSON.stringify(game.chosen(id, here))]).join();
+
+  test("is told to nobody before the question is over, whoever asks and however many have answered", () => {
+    for (const phase of ["lobby", "ready", "open"]) {
+      until(game, phase, game.state.index < 0 && phase !== "lobby" ? 0 : undefined);
+      if (phase === "open") answers(game, { ana: [true, 1000], dan: [false, 1500], EVA: [false, 2000], ION: [true, 1200] });
+      expect(seen()).not.toMatch(/counts|names|"dan"/);
+      expect(game.chosen("ana", here)).toBeNull();
+      if (phase === "lobby") game.next("lobby", -1, 1000);
+    }
+  });
+
+  test("then every phone has the numbers, and whoever asks the names, their own first; who did not agree to be shown is only a number", () => {
+    here.delete("gone");
+    until(game, "reveal", 0);
+    for (const id of ["ana", "EVA", "silent"]) expect(game.view("player", 0, here, id).slide!.counts).toEqual([2, 2]);
+    const none = { names: [{ id: "silent", name: "silent" }], more: 0, unnamed: 0 }; // and not whoever has left
+    expect(game.chosen("dan", here)).toEqual({ t: "chosen", index: 0, options: [{ names: [{ id: "ana", name: "ana" }], more: 0, unnamed: 1 }, { names: [{ id: "dan", name: "dan" }], more: 0, unnamed: 1 }], none });
+    expect(game.chosen("EVA", here)!.options[1]).toEqual({ names: [{ id: "EVA", name: "EVA" }, { id: "dan", name: "dan" }], more: 0, unnamed: 0 });
+    expect(game.chosen("nobody", here)).toBeNull();
+  });
+
+  test("a slide with text has nothing of the question before it", () => {
+    until(game, "info", 1);
+    expect(game.chosen("ana", here)).toBeNull();
+    expect(seen()).not.toMatch(/counts/);
+  });
+
+  test("the numbers and the names always agree, also with hundreds of players, of whom some are named", () => {
+    const big = make("friends"), names = Array.from({ length: 200 }, (_, i) => (i % 7 ? `p${i}` : `P${i}`)), all = join(big, names);
+    for (const p of big.players.values()) p.hidden = p.name.startsWith("P");
+    big.next("lobby", -1, 1000);
+    until(big, "open", 0);
+    names.forEach((n, i) => i % 5 && answers(big, { [n]: [i % 3 > 0, 500 + i * 10] }));
+    until(big, "reveal", 0);
+    const size = ({ names, more, unnamed }: { names: unknown[]; more: number; unnamed: number }) => names.length + more + unnamed;
+    for (const id of ["p1", "P0", "p199"]) {
+      const { options, none } = big.chosen(id, all)!;
+      expect(options.map(size)).toEqual(big.view("player", 0, all, id).slide!.counts!);
+      expect(size(none)).toBe(40);
+      for (const some of [...options, none]) expect(some.names.length).toBeWithin(1, NAMES + 2);
+      expect([...options, none].flatMap((o) => o.names).filter((p) => p.name.startsWith("P") && p.id !== id)).toEqual([]);
+    }
+  });
+
+  test("alone there are no others", () => {
+    const one = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
+    const me = join(one, ["ana"]);
+    one.next("lobby", -1, 1000);
+    until(one, "open", 0);
+    answers(one, { ana: [true, 1000] });
+    one.close(one.state.opensAt + 1500);
+    expect(one.view("player", 0, me, "ana").slide).not.toHaveProperty("counts");
+    expect(one.chosen("ana", me)).toBeNull();
+  });
+});
