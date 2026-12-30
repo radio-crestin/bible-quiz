@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { mkdtemp } from "node:fs/promises";
+import { chmod, link, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { watchPages } from "../../scripts/pages";
 import { Database, placed } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate } from "./migrate";
-import { files, limiter, serve } from "./serve";
+import { files, limiter, newest, serve } from "./serve";
 import { freshDatabase } from "./testing";
 
 setDefaultTimeout(30_000);
@@ -546,6 +547,34 @@ describe("the server", () => {
       for (const range of [`${size}-`, "-0"]) { const { a, bytes } = await ask(path, { range: `bytes=${range}` }); expect([range, a.status, a.headers.get("content-range"), bytes.length]).toEqual([range, 416, `bytes */${size}`, 0]); }
       expect([(await ask(path, {}, "HEAD")).a.status, (await ask(path, { "if-none-match": tag })).a.status]).toEqual([200, 304]);
     }
+  });
+
+  test("while the pages are built again, whoever opens one gets it whole; a package that another copy of the project touches is no change", async () => {
+    const root = await folder(), page = join(root, "main.js"), part = join(root, "node_modules/part/index.js"), write = (n: number) => Bun.write(page, `import { part } from "part"; document.title = part + "version ${n}";`);
+    await Bun.write(join(root, "index.html"), '<script type="module" src="/main.js"></script>');
+    await Bun.write(join(root, "node_modules/part/package.json"), '{ "name": "part", "type": "module", "main": "index.js" }');
+    await Bun.write(part, 'export const part = "a part, ";');
+    await write(1);
+    const pages = await watchPages(join(root, "pages"), { root, configFile: false, logLevel: "silent" });
+    stops.push(() => pages.watcher.close());
+    const changed = new Set<string>();
+    pages.watcher.on("change", (file) => void changed.add(file));
+    const { fetch } = await newest(pages.now);
+    /** Opens the page as a browser does, then the script it names; says which version came. */
+    const open = async () => {
+      const home = await fetch("https://x/"), script = await fetch(new URL((await home.text()).match(/src="([^"]+)"/)?.[1] ?? "/none", "https://x"));
+      return [home.status, script.status, (await script.text()).match(/version \d+/)?.[0]].join();
+    };
+    expect(await open()).toBe("200,200,version 1");
+
+    await chmod(part, 0o644);
+    await link(part, join(root, "another-copy.js"));
+    const seen = new Set<string>();
+    for (const n of [2, 3, 4]) {
+      await write(n);
+      await until(async () => (seen.add(await open()), seen.has(`200,200,version ${n}`)));
+    }
+    expect([[...seen], [...changed]]).toEqual([[1, 2, 3, 4].map((n) => `200,200,version ${n}`), [page]]);
   });
 
   test("a limit is for each key, and starts again after its time", async () => {

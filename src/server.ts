@@ -6,7 +6,7 @@
  */
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
-import { type Handler, files, limiter, serve } from "./host/serve";
+import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { LIMITS } from "./shared/limits";
 import { closed } from "./worker/closed";
@@ -31,8 +31,8 @@ const pages = process.env.PAGES ?? "dist";
 const env: Env = {
   ...settings,
   DB: db,
-  // On the machine of whoever works on the pages, they change while the site runs.
-  ASSETS: process.env.PAGES_FRESH ? { fetch: async (asked) => (await files(pages)).fetch(asked) } : await files(pages),
+  // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
+  ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ROOMS: live.namespace("room", GameRoom, () => env),
   VAULT: live.namespace("vault", Vault, () => env),
   ONLINE: live.namespace("online", Online, () => env),

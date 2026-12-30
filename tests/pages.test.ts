@@ -52,7 +52,7 @@ async function goInUnasked(page: Page) {
 async function signUp(page: Page, name: string) {
   await page.goto(`${SITE}/panel`);
   await button(page, "Create a new account").click();
-  await page.fill("[name=email]", `${name}-${crypto.randomUUID()}@example.com`);
+  await page.fill("[name=email]", `${crypto.randomUUID()}@example.com`);
   await page.fill("[name=password]", "o-parola-buna");
   await page.locator("button[type=submit]").click();
   await page.locator("#name").waitFor();
@@ -79,7 +79,8 @@ describe("before a game", () => {
   }));
 
   test("the leaderboard is asked about once, and nobody is shown by the yes of whoever used this computer before", () => visit(async (page) => {
-    await signUp(page, "Ana");
+    const [ana, dan] = ["Ana", "Dan"].map((name) => `${name} ${1000 + Math.floor(Math.random() * 9000)}`) as [string, string]; // another run on this site may be in the same lobby, where a name is taken once
+    await signUp(page, ana);
     await online(page);
     await goInAsked(page);
     await page.locator("dialog").getByRole("button", { name: "Close", exact: true }).click(); // no answer: still asked, and not in the lobby
@@ -88,19 +89,22 @@ describe("before a game", () => {
     await button(page, "Yes, show it").click();
     await page.locator(".invites").waitFor();
     await online(page);
-    expect([await asks(page), await page.getByText("You'll be on the leaderboard with this name.").isVisible()]).toEqual([false, true]);
+    await page.getByText("You'll be on the leaderboard with this name.").waitFor();
+    expect(await asks(page)).toBe(false);
     await goInUnasked(page);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
     await page.waitForFunction("location.pathname === '/'");
-    await signUp(page, "Dan");
+    await signUp(page, dan);
     await online(page);
-    expect(await page.inputValue("#name")).toBe("Dan");
+    await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
+    expect(await page.inputValue("#name")).toBe(dan);
     await goInAsked(page);
     await button(page, "No, don't show it").click();
     await page.locator(".invites").waitFor();
     await online(page);
-    expect([await asks(page), await page.getByText("You won't be on the leaderboard.").isVisible()]).toEqual([false, true]);
+    await page.getByText("You won't be on the leaderboard.").waitFor();
+    expect(await asks(page)).toBe(false);
     await goInUnasked(page);
   }));
 
