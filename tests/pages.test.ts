@@ -345,6 +345,52 @@ describe("sharing a quiz", () => {
   }));
 });
 
+describe("the questions with problems", () => {
+  const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
+  test("the owner goes through them one by one, writes their own, and takes it back", () => visit(async (page) => {
+    // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
+    if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
+    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
+    const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+    const lent = await Person.signedUp("lent");
+    await signUp(page, "Eva");
+    // Whoever is signed in here becomes the owner for a while: their password is another test's.
+    const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
+    await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
+    await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
+    try {
+      const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
+      const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
+      const asked = () => page.locator(".doubtful h3").first().innerText();
+      await page.goto(`${SITE}/admin/questions`);
+      await page.locator(".doubtful").waitFor();
+      const [all, first] = [await count(), await asked()];
+      await press("Later");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent !== was, first);
+      expect(await count()).toBe(all);
+      const second = await asked();
+      await press("Keep it");
+      await page.getByText("The question stays as it was.").waitFor();
+      expect(await count()).toBe(all - 1);
+      expect(await asked()).not.toBe(second);
+      await press("Undo");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent === was, second);
+      await press("Write my own");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Is this my own question?");
+      await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+      await page.getByText(/^Your correction is saved/).waitFor();
+      await page.goto(`${SITE}/admin/questions?show=settled`);
+      await page.getByText("Is this my own question?").waitFor();
+      await page.locator(".ad-rows button").first().click();
+      await page.getByText("The decision is undone.").waitFor();
+      expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
+    } finally {
+      await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
+      await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
+    }
+  }));
+});
+
 describe("what PostHog would be told", () => {
   test("each step of a visit once, tied together, with nothing about who it is, and nothing kept in the browser", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), began = new Date().toISOString();
