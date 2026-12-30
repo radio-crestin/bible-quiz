@@ -5,14 +5,14 @@ import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
 import { likeRobot, sameName } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
-import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
+import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
 import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
+export { LEAD_MS };
 export const READY_MS = 4000; // the question alone, before its options
 export const ALONE_READY_MS = 2000; // and when one person plays alone: nobody looks up from another screen
-export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself

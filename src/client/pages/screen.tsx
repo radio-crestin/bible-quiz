@@ -13,7 +13,7 @@ import { sound } from "../sound";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
-import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, Words, joinAddress, sizeOf, spaced, useCount, useMoment } from "../ui";
+import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -254,7 +254,9 @@ function Info({ view }: { view: View }) {
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
-  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow());
+  useLeft(view.opensAt, 250);
+  const wait = useWait(view);
+  const open = isShown(view, serverNow());
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
@@ -285,9 +287,9 @@ function Question({ view }: { view: View }) {
             </div>
           )}
         </div>
-        <div class={`time ${goes ? "goes" : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" style={{ "--part": !open ? phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since) : Math.max(0, seconds - 1) / (all / 1000) }}>
-          <i>{goes && <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>}</i>
-        </div>
+        <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
+          <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
+        </TimeBar>
         <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0}`}>
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>

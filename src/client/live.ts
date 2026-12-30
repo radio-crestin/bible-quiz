@@ -177,7 +177,8 @@ export function useLeft(until: number, every = 100): number {
       draw((n) => n + 1);
       if (until <= serverNow()) clearInterval(timer);
     }, every);
-    return () => clearInterval(timer);
+    const end = setTimeout(() => draw((n) => n + 1), until - serverNow() + 1); // that moment itself is not missed, however seldom it draws
+    return () => (clearInterval(timer), clearTimeout(end));
   }, [until, every]);
   return left;
 }

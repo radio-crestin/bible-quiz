@@ -10,7 +10,7 @@ import { isNext } from "./keys";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
-import { Dialog, Icon, Loading, Medal, Tile, Words, useCount } from "./ui";
+import { Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
 import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -34,7 +34,8 @@ export function Mine({ view, me, children, action }: { view: View; me: Me; child
 export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
   const [pressed, setPressed] = useState(0); // the moment it was pressed for
   const came = useRef([0, 0]); // for which moment it is there, and since when
-  const { movesAt = 0, since } = view, left = useLeft(movesAt, 100);
+  const { movesAt = 0, since } = view, bar = useRef<HTMLElement>(null);
+  useGlide(bar, since, movesAt, { on: movesAt > 0 });
   if (came.current[0] !== since) came.current = [since, Date.now()];
   const on = () => {
     if (pressed === since || Date.now() - came.current[1]! < HURRY_MS) return;
@@ -46,7 +47,7 @@ export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  return <button type="button" class="btn go" style={{ "--part": movesAt ? 1 - left / Math.max(1, movesAt - since) : 0 }} onClick={on}><span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
+  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
 }
 
 /** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
@@ -156,7 +157,8 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
-  const soon = useLeft(view.opensAt, 40), open = isShown(view, serverNow()), goes = open && phase === "open";
+  useLeft(view.opensAt, 250);
+  const open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
@@ -210,7 +212,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const verdict = told && (result!.right ? t.right : result!.answered ? t.wrong : t.late);
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
-  const time = goes ? Math.max(0, seconds - 1) / (all / 1000) : told ? 1 - next / Math.max(1, view.movesAt! - view.since) : phase === "open" ? 1 : 1 - soon / Math.max(1, view.opensAt - view.since);
+  // The clock of the question, the wait for its answers before it, and for what comes next after it.
+  const wait = useWait(view);
+  const bar = goes ? { way: "goes" as const, since: view.opensAt, until: view.closesAt } : told ? { way: timed ? "fills" as const : "off" as const, since: view.since, until: view.movesAt! } : open ? { ...wait, way: "off" as const } : wait;
   const verse = slide.reference && (slide.reference.ro || slide.reference.en) && <Words of={slide.reference} />;
   const note = told ? verse
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
@@ -238,9 +242,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <div class={`time ${goes ? "goes" : told ? (timed ? "fills" : "off") : !open && view.opensAt > 0 ? "fills" : "off"}`} role="timer" aria-label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined} style={{ "--part": time }}>
-          <i>{goes && <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>}</i>
-        </div>}
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+          <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
+        </TimeBar>}
         {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}
       </div>
       {seen ? <div class="turn-after">{after}</div> : (
