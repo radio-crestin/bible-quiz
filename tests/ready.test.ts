@@ -220,7 +220,7 @@ describe("the database", () => {
     expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(first.id)).toEqual({ games: 4, ended: 3, score: 1500 });
   });
 
-  test("keeps the leaderboard of one whose words were only corrected, and starts it again where another option is right now", async () => {
+  test("keeps the leaderboard of one whose words were only corrected or whose questions only changed places, and starts it again where another option is right now", async () => {
     const { db, d1 } = await table();
     const [first, second, third] = made as [Made, Made, Made];
     await putReady(d1, ready([first, second, third]));
@@ -234,8 +234,8 @@ describe("the database", () => {
     const order = { ...third, quiz: { ...third.quiz, slides: third.quiz.slides.toReversed() } };
     expect(await putReady(d1, ready([words, right, order]))).toBe(true);
     expect((await db.query("SELECT data::json #>> '{slides,0,text,ro}' AS ro FROM quiz WHERE id = ?").get(first.id))).toEqual({ ro: "Altă literă?" });
-    expect((await db.query("SELECT quiz_id AS id FROM result").all()).map((r) => r.id)).toEqual([first.id]);
-    expect((await db.query("SELECT quiz_id AS id FROM play WHERE ended = 3").all()).map((r) => r.id)).toEqual([first.id]);
+    expect((await db.query("SELECT quiz_id AS id FROM result ORDER BY quiz_id").all()).map((r) => r.id)).toEqual([first.id, third.id].sort());
+    expect((await db.query("SELECT quiz_id AS id FROM play WHERE ended = 3 ORDER BY quiz_id").all()).map((r) => r.id)).toEqual([first.id, third.id].sort());
   });
 
   test("has all of them, each question once in the search, in the order of the list", async () => {

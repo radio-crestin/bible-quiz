@@ -17,8 +17,8 @@ const PART = 200;
 const NEW = "SELECT v ->> 'id' AS id, (v ->> 'position')::int AS position, (v ->> 'at')::bigint AS at, v -> 'quiz' AS quiz FROM json_array_elements(?1::json) v";
 /** One that the site's owner has changed since stays as they left it (updated_at = 0: the first twelve, whose version went up with each change of ours). */
 const UNTOUCHED = "quiz.owner_id IS NULL AND (quiz.version = 1 OR quiz.updated_at = 0)";
-/** Which questions a quiz asks, in which order, and which of their options are right. A corrected letter doesn't make it another quiz. */
-const ASKED = (quiz: string) => `(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY n)::text FROM json_array_elements(${quiz} -> 'slides') WITH ORDINALITY a(s, n))`;
+/** Which questions a quiz asks, and which of their options are right. A corrected letter doesn't make it another quiz, nor does another order: the points don't depend on it. */
+const ASKED = (quiz: string) => `(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY s ->> 'id')::text FROM json_array_elements(${quiz} -> 'slides') s)`;
 const ASKS_OTHERS = `SELECT quiz.id FROM (${NEW}) new JOIN quiz ON quiz.id = new.id WHERE ${UNTOUCHED} AND quiz.data <> (new.quiz)::text AND ${ASKED("quiz.data::json")} IS DISTINCT FROM ${ASKED("new.quiz")}`;
 const PUT = [
   // Results of other questions are not to be compared with new ones.
