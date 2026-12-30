@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { pictureOf } from "./pictures";
 import { store, useStore } from "./store";
 import { t } from "./words";
 
@@ -47,7 +48,12 @@ export function Cover({ seed, children }: { seed: string; children?: ComponentCh
   const roll = dice(seed);
   return <span class={`face c${Math.floor(roll() * 6)} p${Math.floor(roll() * 4)}`} aria-hidden={children ? undefined : "true"}>{children}</span>;
 }
-/** The same, small and without a name. */
-export const Window = ({ seed }: { seed: string; wide?: boolean }) => <span class="window"><Cover seed={seed} /></span>;
+/** What a ready quiz is about, drawn. It says nothing that the quiz's name beside it doesn't. */
+export const Picture = ({ src }: { src: string }) => <img class="picture" src={src} alt="" width="768" height="512" loading="lazy" decoding="async" />;
+/** A quiz's picture, or else its cover without a name: small, beside its name. */
+export function Window({ seed }: { seed: string; wide?: boolean }) {
+  const src = pictureOf(seed);
+  return <span class="window">{src ? <Picture src={src} /> : <Cover seed={seed} />}</span>;
+}
 
 export const Logo = () => <span class="logo"><img src="/logo.svg" alt="" width="40" height="40" /><span>{t.appName}</span></span>;

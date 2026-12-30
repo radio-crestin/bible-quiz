@@ -187,3 +187,25 @@ describe("in a game", () => {
     expect(await language.count()).toBe(1);
   }));
 });
+
+describe("what a quiz is about", () => {
+  test("a ready quiz has its picture with its name beside it, on the home page and in its window; one that somebody made keeps its cover", () => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.goto(SITE);
+    const card = page.locator(".covers .cover").first(), picture = card.locator("img.picture");
+    await picture.waitFor();
+    const name = await card.locator("strong").innerText(), src = (await picture.getAttribute("src"))!;
+    const file = await fetch(new URL(src, SITE));
+    expect([name.length > 0, file.status, file.headers.get("content-type")]).toEqual([true, 200, "image/webp"]);
+    await card.click();
+    expect([await page.locator(".quiz-dialog h2").innerText(), await page.locator(".quiz-dialog img.picture").getAttribute("src")]).toEqual([name, src]);
+
+    // The very same quiz, copied to their own: it is theirs now, whatever they make of it.
+    await button(page, "Copy to my quizzes").click();
+    await page.waitForURL(/\/panel\/.+/);
+    await page.goto(`${SITE}/panel`);
+    const own = page.locator(".quiz-open").first();
+    await own.waitFor();
+    expect([await own.locator("strong").innerText(), await own.locator(".face").count(), await own.locator("img").count()]).toEqual([name, 1, 0]);
+  }));
+});
