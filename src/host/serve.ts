@@ -31,6 +31,12 @@ export interface Serving<E> {
 const LAG_MS = 500;
 const STOP_MS = 15_000; // for what is under way; Kubernetes gives 30 seconds in all
 
+/** What the server itself answers, to anyone and at any address: Kubernetes asks. All else goes to the handler. Each is in docs/who-sees-what.md. */
+export const CHECKS = {
+  "/healthz": async () => new Response("ok"),
+  "/readyz": async (well: () => Promise<boolean>) => ((await well()) ? new Response("ok") : new Response("not ready", { status: 503 })),
+};
+
 export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
   const kept = held<E>((request, env, ctx) => handler(asSeen(request), env, ctx), limits, {
     ended: (request) => !server.requestIP(request),
@@ -58,11 +64,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
     maxRequestBodySize: typeof limits.body === "number" ? limits.body + REST : 100 * 1024 * 1024, // Bun's own, past which it answers without a word; held.ts has the site's
     async fetch(request, bun) {
       const { pathname, host } = new URL(request.url);
-      if (pathname === "/healthz") return new Response("ok");
-      if (pathname === "/readyz") {
-        const well = !stopping && (await (async () => ready?.())().then(() => true, (error) => (console.error("not ready:", error.message), false)));
-        return new Response(well ? "ok" : "not ready", { status: well ? 200 : 503 });
-      }
+      if (Object.hasOwn(CHECKS, pathname)) return CHECKS[pathname as keyof typeof CHECKS](async () => !stopping && (await (async () => ready?.())().then(() => true, (error) => (console.error("not ready:", error.message), false))));
       if (hosts && !hosts.includes(host)) return new Response("Not here", { status: 421 });
       const began = performance.now();
       const answer = await underWay(answerTo(request, bun.requestIP(request)?.address));
