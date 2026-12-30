@@ -49,6 +49,7 @@ Run only one at a time for a database: the games live in its memory. A second on
 - A domain may have its own `MAIL_FROM`, `CONTACT` (where answers go) and `CONTROLLER` (who the privacy page names). Without its own `MAIL_FROM` its emails come from the main one's, with its own name and links in them. The 100 emails a day are for all domains together, and the last 20 for the main one.
 - Google sign-in needs `https://<domain>/api/auth/callback/google` among the client's redirect addresses.
 - The proxy in front must set `CF-Connecting-IP` for each domain by itself. Whoever holds a domain's DNS could stand in the way there: so nothing that signs somebody in at one domain is good at another.
+- Its owner may keep every usual setting of their Cloudflare. The pages of these domains ask it not to change them (`no-transform`): it would hide email addresses, hold scripts back and add its own count of visitors.
 - To take a domain off, take its name out. Its part of the database stays until you drop it.
 
 It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.

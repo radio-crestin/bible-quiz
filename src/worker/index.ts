@@ -76,6 +76,12 @@ app.use("*", async (c, next) => {
   return c.redirect(url.href, 308);
 });
 
+// Another domain comes through its owner's Cloudflare, with whatever is set there: it may hide the emails in a page, hold its scripts back or add its own. Not where the page says this.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.SITE && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("cache-control", "no-transform");
+});
+
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));

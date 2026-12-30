@@ -90,7 +90,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
 
   /** With the address that the browser asked for: the proxy takes its https away. */
   function asSeen(request: Request) {
-    const secure = behindProxy && request.headers.get("x-forwarded-proto") === "https" && request.url.startsWith("http:");
+    const secure = behindProxy && /^(https|wss)$/.test(request.headers.get("x-forwarded-proto") ?? "") && request.url.startsWith("http:"); // wss: what Traefik says of a game's socket, where it says it itself
     return secure ? new Request(`https:${request.url.slice("http:".length)}`, request) : request;
   }
   async function answerTo(request: Request, address = ""): Promise<Response> {
