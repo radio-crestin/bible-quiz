@@ -1,13 +1,18 @@
 /**
- * Cloudflare's Durable Objects in one process, over PostgreSQL: one object for each name, with its own storage, alarm and sockets.
+ * Cloudflare's Durable Objects over PostgreSQL: one object for each name, with its own storage, alarm and sockets.
  * What an object stores is in memory, and in the database at most SAVE_MS later. After a restart it is read back, and alarms go on.
- * So there may be only one such process for a database: a second one waits until the first has stopped. Whoever holds the lock is the
- * one, and saves go over the very connection that holds it: a process that lost the lock cannot write over what the next one keeps.
+ * So an object may be in only one process at a time. Alone, a process has them all: a second one waits until the first has stopped.
+ * With a Link to other copies of the site they are dealt out in shares (shares.ts), and what somebody wants of an object that another copy has goes there and back.
+ * Either way PostgreSQL's locks say who has what, and saves go over the very connection that holds them: a process that lost its lock cannot write over what the next one keeps.
  */
 import { and, eq, sql } from "drizzle-orm";
 import type { Client, PoolClient } from "pg";
 import { live, liveAlarm } from "../db/schema";
 import { type Database, list } from "./db";
+import { netOf } from "./held";
+import { Away, type Link, Unheard } from "./link";
+import { type Look, comeIn, lock, look, mayServe, noticeDeath, takeNoMore, unlock } from "./locks";
+import { SHARES, deal, shareOf } from "./shares";
 
 export const SAVE_MS = 250;
 const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
@@ -20,10 +25,12 @@ const TURN_MS = 10; // then the process looks at its timers and requests again
 const PULSE_MS = 50;
 const LONGEST_LINE = 5000; // of what browsers said to one object and it has not heard yet
 const LONGEST_OWN = 60; // of it by one browser: whoever only makes noise is the one to go, before the line is full for the others
-const ONLY_ONE = 7_015_003;
 const LAST_MS = 5000; // when it stops, for alarms under way
-/** A machine that died says no goodbye: the database asks after 10 quiet seconds, and lets go of its lock 15 later. As it is set usually, that takes two hours. */
-const ALIVE = "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3";
+const LOOK_MS = 1000; // between two looks at who has what
+const PATIENCE_MS = 6000; // for an object whose copy stopped, until another one has it
+const GRACE_MS = 5000; // for a copy that runs and lost its connection to the database: it comes back to its own objects, as when the database moves
+const STEADY_MS = 60_000; // since a copy last came or went: only then do some of the quiet objects move, so that each has as many. A new version, which replaces one after another, is over by then
+const HELD = "has"; // the key under which a share's last copy is written down
 
 // ---------------------------------------------------------------- sockets
 
@@ -115,6 +122,31 @@ export function toJson(value: unknown): string {
     return short;
   });
   return json;
+}
+
+/**
+ * What goes to an object of another copy, or comes from it: as toJson, but a field that is there and undefined stays so, as within one process. Of a quiz without pictures that takes the place of one with them, just that has to arrive.
+ * It is written as a text that begins with a zero; one of somebody's own that begins so gets one more, so nobody can write it for us.
+ */
+export function pack(value: unknown): string {
+  return JSON.stringify({ value }, function (this: any, key, short) {
+    const real = this[key];
+    if (real === undefined) return "\0";
+    if (typeof real === "string") return real.startsWith("\0") ? `\0${real}` : real;
+    if (real === null || typeof real === "boolean" || (typeof real === "number" && Number.isFinite(real)) || Array.isArray(real) || Object.getPrototypeOf(real) === Object.prototype) return short;
+    throw new TypeError(`Not for another copy: "${key}" is ${real?.constructor?.name ?? typeof real}`);
+  });
+}
+export function unpack(text: string): any {
+  const all = JSON.parse(text) as { value: unknown };
+  const put = (of: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(of)) {
+      if (typeof value === "string" && value.startsWith("\0")) of[key] = value.length === 1 ? undefined : value.slice(1);
+      else if (typeof value === "object" && value !== null) put(value as Record<string, unknown>);
+    }
+  };
+  if (text.includes('"\\u0000')) put(all);
+  return all.value;
 }
 
 export interface ListOptions { prefix?: string; start?: string; startAfter?: string; end?: string; reverse?: boolean; limit?: number }
@@ -245,6 +277,8 @@ class Cell {
   letters = 0;
   /** False once the memory has let go of it. */
   here = true;
+  /** Another copy has it now: what this one still remembers of it is kept nowhere any more. */
+  moved = false;
   /** What browsers said, in order, until the object's turn comes; and how much of the process's time it took lately. */
   readonly line: ((object: Made) => unknown)[] = [];
   spent = 0;
@@ -293,7 +327,7 @@ class Cell {
 
   /** For an object that is read back just after a restart: how many milliseconds nobody was there, so that it can give them back. Else 0. */
   get away() {
-    return this.host.away;
+    return this.host.awayOf(this);
   }
 
   /** How many milliseconds later than asked the whole process does things now: what need not be told at once may then wait. */
@@ -328,7 +362,7 @@ class Cell {
     ws.tags = tags;
     ws.owner = {
       heard: (_, data) => {
-        if (this.host.stopped) return;
+        if (this.host.stopped || this.moved) return;
         if (this.reply && data === this.reply.request) return ws.send(this.reply.response);
         if (ws.unheard >= LONGEST_OWN || this.line.length >= LONGEST_LINE) return ws.close(1013, "too much at once");
         ws.unheard++;
@@ -336,7 +370,7 @@ class Cell {
       },
       closed: (_, code, reason, clean) => {
         this.sockets.delete(ws);
-        if (!this.host.stopped) this.host.inTurn(this, (object) => object.webSocketClose?.(ws, code, reason, clean));
+        if (!this.host.stopped && !this.moved) this.host.inTurn(this, (object) => object.webSocketClose?.(ws, code, reason, clean));
       },
     };
     this.sockets.add(ws);
@@ -353,6 +387,9 @@ class Cell {
   /** Answered here, so it costs the object nothing. */
   setWebSocketAutoResponse(pair?: WebSocketRequestResponsePair) {
     this.reply = pair ?? null;
+  }
+  get answersItself() {
+    return this.reply;
   }
 
   // ---- what its storage uses
@@ -385,11 +422,13 @@ class Cell {
   }
 
   changed(key: string) {
+    if (this.moved) return;
     this.unsaved.add(key);
     this.host.unsaved(this);
   }
 
   setAlarm(at: number | null) {
+    if (this.moved) return;
     this.alarm = at;
     this.host.setAlarm(this, at);
   }
@@ -400,6 +439,10 @@ class Cell {
 }
 
 const keyOf = (kind: string, name: string) => `${kind}\n${name}`;
+
+/** How another copy answers: with something, that it went wrong, or that the object is not there any more. */
+const [SAID, FAILED, GONE] = [1, 2, 3];
+const MOVED = Symbol("moved");
 
 export class LiveHost {
   stopped = false;
@@ -426,8 +469,38 @@ export class LiveHost {
   private left = 0;
   private gap = 0;
 
-  /** `most`: letters that all objects in memory may keep, 50 million being about 500 MB. */
-  constructor(private readonly db: Database, private readonly most = 50_000_000) {}
+  // ---- with other copies of the site
+  /** The shares that are here, since when, and how long nobody had them before. */
+  private readonly mine = new Map<number, { from: number; gap: number }>();
+  private seen: Look = { holders: [], parts: new Map(), there: new Set() };
+  /** Of each share: who had it last and when that was seen, since when nobody has, and whether it was let go on purpose. */
+  private readonly lately = Array.from({ length: SHARES }, () => ({ who: "", at: 0, free: 0, given: false }));
+  /** Copies that are not to be seen any more, and since when. */
+  private readonly missing = new Map<string, number>();
+  private looking: Promise<void> | null = null;
+  private again = false;
+  /** Only the tests change these two. */
+  steadyFor = STEADY_MS;
+  graceFor = GRACE_MS;
+  private steady = Date.now();
+  private looker: ReturnType<typeof setInterval> | null = null;
+  private news = Promise.withResolvers<void>();
+  private turn: Promise<unknown> = Promise.resolve();
+  private retired = false;
+  private given: Promise<void> | null = null;
+  /** The browsers that are connected here, and whose object another copy has. */
+  private readonly fronts = new Map<number, { ws: LiveSocket; at: string }>();
+  /** The other way round: here is their object, and at another copy the browser. */
+  private readonly afar = new Map<string, LiveSocket>();
+  private made = 0;
+  private readonly answers = new Map<string, (...asked: any[]) => unknown>();
+  /** Errors that mean the same at whichever copy they happened, by their class's name. */
+  readonly errors: Record<string, (said: any) => Error> = { Crowded: () => new Crowded(), Away: () => new Away() };
+
+  /** `most`: letters that all objects in memory may keep, 50 million being about 500 MB. `link`: to the other copies of the site; without one there may be none. */
+  constructor(private readonly db: Database, private readonly most = 50_000_000, readonly link?: Link) {
+    if (link) this.listen(link);
+  }
 
   /** Objects of one kind. `env` is asked for when an object is made, so that it can hold the namespaces themselves. */
   namespace<T extends Made>(kind: string, Class: new (ctx: LiveState, env: any) => T, env: () => unknown): Namespace<T> {
@@ -436,29 +509,66 @@ export class LiveHost {
     const get = (id: LiveId): Stub<T> => new Proxy({} as Stub<T>, {
       get: (_, method) => {
         if (typeof method !== "string" || method === "then") return undefined; // or `await stub` would call it
-        // What is handed over is a copy, as between two programs: neither side can change the other's.
-        const own = method === "fetch" ? <V>(value: V) => value : <V>(value: V) => (typeof value === "object" && value !== null ? structuredClone(value) : value);
-        return (...given: unknown[]) => {
-          const copies = given.map(own);
-          return this.cell(kind, id).enter(async (object) => {
-            const call = (object as unknown as Record<string, unknown>)[method];
-            if (typeof call !== "function") throw new TypeError(`${kind} has no ${method}()`);
-            return own(await call.apply(object, copies));
-          });
-        };
+        return (...given: unknown[]) => this.reach(kind, id, method, given);
       },
     });
     return { idFromName, get, getByName: (name) => get(idFromName(name)) };
   }
 
-  /** Waits until no other process has these objects, then goes on with their alarms. */
+  /** Whether this object is in this process, or would be if somebody asked for it. */
+  has(kind: string, name: string) {
+    return !this.link || this.mine.has(shareOf(keyOf(kind, name)));
+  }
+
+  /** What somebody wants of an object, wherever it is. While it moves from one copy to another, they wait a little. */
+  private async reach(kind: string, id: LiveId, method: string, given: unknown[]): Promise<unknown> {
+    const { link } = this;
+    if (!link) return this.call(kind, id, method, given);
+    const share = shareOf(keyOf(kind, id.name));
+    for (const until = Date.now() + PATIENCE_MS; ; ) {
+      if (this.mine.has(share)) return this.call(kind, id, method, given);
+      const at = this.seen.holders[share];
+      if (at && at !== link.me) {
+        if (!link.up) throw new Away(); // at once: their next try may come to that copy itself
+        const said = await (method === "fetch" ? this.openThere(at, kind, id.name, given[0] as Request) : this.callThere(at, kind, id.name, method, given)).catch((error) => {
+          if (error instanceof Unheard) return MOVED;
+          throw error;
+        });
+        if (said !== MOVED) return said;
+        if (this.seen.holders[share] === at) this.seen.holders[share] = undefined;
+      }
+      if (Date.now() > until) throw new Away("no copy of the site has it yet");
+      void this.look();
+      await Promise.race([this.news.promise, new Promise((ok) => setTimeout(ok, 100))]);
+    }
+  }
+
+  /** One of an object's methods, here. What is handed over is a copy: neither side can change the other's. With other copies of the site it is only what `pack` takes, wherever the object is. */
+  private call(kind: string, id: LiveId, method: string, given: unknown[]): Promise<unknown> {
+    const copy = <V>(value: V): V => (this.link ? unpack(pack(value)) : structuredClone(value));
+    const own = method === "fetch" ? <V>(value: V) => value : <V>(value: V) => (typeof value === "object" && value !== null ? copy(value) : value);
+    const copies = given.map(own);
+    return this.cell(kind, id).enter(async (object) => {
+      const call = (object as unknown as Record<string, unknown>)[method];
+      if (typeof call !== "function") throw new TypeError(`${kind} has no ${method}()`);
+      return own(await call.apply(object, copies));
+    });
+  }
+
+  /** Waits until no other process has these objects, then goes on with their alarms. With other copies it takes its part of them: those that nobody has, and more as others stop. */
   async start() {
     await this.guardIt();
-    const [stop] = await this.db.write((db) => db.delete(liveAlarm).where(eq(liveAlarm.kind, "")).returning({ at: liveAlarm.at })); // when the process before this one stopped
+    const first = !this.link || (await look(this.held())).there.size === 1;
+    const stops = !first ? [] : await this.db.write((db) => db.delete(liveAlarm).where(and(eq(liveAlarm.kind, ""), this.link && eq(liveAlarm.name, ""))).returning({ at: liveAlarm.at })); // when the process before this one stopped
     this.started = Date.now();
-    this.gap = stop ? Math.max(0, this.started - stop.at) : 0;
-    const rows = await this.db.read.select().from(liveAlarm);
-    for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
+    this.gap = stops.length ? Math.max(0, this.started - Math.max(...stops.map(({ at }) => at))) : 0;
+    if (this.link) {
+      await this.look();
+      this.looker = setInterval(() => void this.look(), LOOK_MS);
+    } else {
+      const rows = await this.db.read.select().from(liveAlarm);
+      for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
+    }
     this.sweeper = setInterval(() => this.sweep(), 5000);
     let last = performance.now();
     this.pulse = setInterval(() => {
@@ -469,27 +579,57 @@ export class LiveHost {
     this.forgiver = setInterval(() => { for (const cell of this.cells.values()) cell.spent /= 2; }, 1000);
   }
 
-  /** Closes every socket, so that the browsers connect again, to the next process, and rings no more. Requests under way still reach the objects. */
+  /** With other copies: takes no more objects from now on, as this one is about to stop. It works on as before until `leave`. */
+  async retire() {
+    if (!this.link || this.retired) return;
+    this.retired = true;
+    await this.onGuard((client) => takeNoMore(client)).catch(() => {});
+  }
+
+  /** Closes every socket, so that the browsers connect again, to the next process, and rings no more. Requests under way still reach the objects: here, or at the copies that have them from now on. */
   leave() {
     if (this.stopped) return;
     this.stopped = true;
     this.left = Date.now();
-    for (const timer of [this.sweeper, this.forgiver, this.pulse]) if (timer) clearInterval(timer);
+    for (const timer of [this.sweeper, this.forgiver, this.pulse, this.looker]) if (timer) clearInterval(timer);
     for (const { timer } of this.alarms.values()) clearTimeout(timer);
     for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
+    for (const { ws } of this.fronts.values()) ws.close(1012, "restarting");
+    if (this.link) this.given = this.giveAll();
+    this.given?.catch(() => {}); // `stop` tells
   }
 
   /** Saves all, then lets the next process begin. Only once no request is under way: what an object is told later is not kept. */
   async stop() {
     this.leave();
-    await Promise.race([Promise.allSettled([...this.waiting]), new Promise((ok) => setTimeout(ok, LAST_MS))]);
+    await this.lastWork();
     try {
+      if (this.given) return await this.given;
       await this.save();
       await this.db.over(this.held()).insert(liveAlarm).values({ kind: "", name: "", at: this.left }).onConflictDoUpdate({ target: [liveAlarm.kind, liveAlarm.name], set: { at: this.left } });
     } finally {
+      await this.link?.close(); // first, or the others would take it for dead before its last answers are with them
       this.guard?.release(true);
       this.guard = null;
     }
+  }
+
+  private lastWork() {
+    return Promise.race([Promise.allSettled([...this.waiting]), new Promise((ok) => setTimeout(ok, LAST_MS))]);
+  }
+
+  /** The other copies get all that is here, as soon as it is saved: they don't wait for whatever else this one still has to do. */
+  private async giveAll() {
+    const all = [...this.mine.keys()];
+    this.mine.clear(); // from now on whoever asks for one of them waits for its next copy
+    await this.lastWork();
+    for (const end = Date.now() + LAST_MS; Date.now() < end && [...this.cells.values()].some((cell) => cell.busy); ) await new Promise((ok) => setTimeout(ok, 10));
+    await this.save();
+    await this.onGuard(async (client) => {
+      await this.db.over(client).execute(sql`INSERT INTO ${liveAlarm} (kind, name, at) SELECT '', n, ${this.left}::bigint FROM unnest(${list(all.map(String))}::text[]) AS n ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at`);
+      await unlock(client, all);
+    });
+    this.link!.sayAll("free", "", all);
   }
 
   /** Puts in the database what an object is to begin with. Refused once it is in use here. */
@@ -505,7 +645,8 @@ export class LiveHost {
   stats() {
     let open = 0;
     for (const cell of this.cells.values()) open += cell.sockets.size;
-    return { live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_letters: this.letters, live_unsaved_objects: this.dirty.size + this.writing.size };
+    const copies = this.link && { live_shares: this.mine.size, live_copies: this.seen.there.size, live_sockets_of_other_copies: this.afar.size, live_sockets_at_other_copies: this.fronts.size, live_link_up: Number(this.link.up) };
+    return { ...copies, live_objects: this.cells.size, live_sockets: open, live_alarms: this.alarms.size, live_letters: this.letters, live_unsaved_objects: this.dirty.size + this.writing.size };
   }
 
   // ---------------------------------------------------------------- for the objects
@@ -535,8 +676,9 @@ export class LiveHost {
     if (this.turning) setImmediate(() => this.takeTurns());
   }
 
-  get away() {
-    return Date.now() - this.started < 60_000 ? this.gap : 0;
+  awayOf(cell: Cell) {
+    const { from, gap } = (this.link ? this.mine.get(shareOf(keyOf(cell.kind, cell.id.name))) : { from: this.started, gap: this.gap }) ?? { from: 0, gap: 0 };
+    return Date.now() - from < 60_000 ? gap : 0;
   }
 
   make(kind: string, cell: Cell) {
@@ -577,7 +719,7 @@ export class LiveHost {
   async save(): Promise<void> {
     while (this.saving) await this.saving.catch(() => {}); // whoever asked for that one hears of it
     if (!this.dirty.size && !this.dirtyAlarms.size) return;
-    this.saving = this.writeAll().finally(() => (this.saving = null));
+    this.saving = this.onGuard(() => this.writeAll()).finally(() => (this.saving = null));
     return this.saving;
   }
 
@@ -605,6 +747,13 @@ export class LiveHost {
     return this.guard;
   }
 
+  /** One after the other: a look, or a lock, never comes into the middle of a save. */
+  private onGuard<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const done = this.turn.then(() => work(this.held()));
+    this.turn = done.catch(() => {});
+    return done;
+  }
+
   /** A portion after the other, each whole or not at all. An object is always in one alone, with its alarm. What fails stays for the next time. */
   private async writeAll() {
     this.held();
@@ -627,7 +776,7 @@ export class LiveHost {
         for (const key of times.keys()) alarms.delete(key);
       }
     } finally {
-      for (const cell of this.writing) this.dirty.add(cell);
+      for (const cell of this.writing) if (!cell.moved) this.dirty.add(cell);
       for (const [key, alarm] of alarms) this.dirtyAlarms.set(key, alarm);
       this.writing = new Set();
     }
@@ -658,7 +807,7 @@ export class LiveHost {
         if (set.length) await db.execute(sql`INSERT INTO ${liveAlarm} (kind, name, at) SELECT * FROM ${rows([set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)], "text", "text", "bigint")} ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at`);
       }, guard);
     } catch (error) {
-      for (const { cell, keys } of taken) for (const key of keys) cell.unsaved.add(key);
+      for (const { cell, keys } of taken) if (!cell.moved) for (const key of keys) cell.unsaved.add(key);
       throw error;
     }
   }
@@ -748,16 +897,17 @@ export class LiveHost {
     }
   }
 
-  /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them; it goes with its connection. */
+  /** Two processes with the same objects would each play half of a game. Whoever holds this lock has them, alone or with other copies; it goes with its connection. */
   private async guardIt() {
     const client = await this.db.pool.connect();
     client.on("error", () => {}); // the query that waits hears of it, or "end" follows
     try {
-      await client.query(ALIVE);
-      for (let told = false; !(await client.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [ONLY_ONE])).rows[0]!.got; await new Promise((ok) => setTimeout(ok, 500))) {
+      await noticeDeath(client);
+      for (let told = false; !(await mayServe(client, Boolean(this.link))); await new Promise((ok) => setTimeout(ok, 500))) {
         if (!told) console.log("Another process has the live objects: waiting until it stops");
         told = true;
       }
+      if (this.link) await this.comeBack(client, this.link);
     } catch (error) {
       client.release(true);
       throw error;
@@ -775,9 +925,241 @@ export class LiveHost {
   private async guardAgain() {
     while (!this.stopped) {
       const failed = await this.guardIt().then(() => null, (error: Error) => error);
-      if (!failed) return;
+      if (!failed) return this.link && void this.look();
       console.error("The live objects' lock:", failed.message);
       await new Promise((ok) => setTimeout(ok, 1000));
     }
+  }
+
+  // ---------------------------------------------------------------- who has what, with other copies of the site
+
+  /** Takes part, again after a lost connection. What was here stays, unless another copy had it meanwhile. */
+  private async comeBack(client: PoolClient, link: Link) {
+    await comeIn(client, link.me);
+    if (this.retired) await takeNoMore(client);
+    const had = [...this.mine.keys()];
+    if (!had.length) return;
+    const got = await lock(client, had);
+    const still = new Set((await this.db.over(client).select({ name: live.name }).from(live).where(and(eq(live.kind, ""), eq(live.key, HELD), eq(live.value, link.me)))).map(({ name }) => Number(name)));
+    const others = got.filter((n) => !still.has(n));
+    if (others.length) await unlock(client, others);
+    this.moved(had.filter((n) => !got.includes(n) || !still.has(n)));
+  }
+
+  /** Who has what now. What nobody has any more is dealt out to those who take part. */
+  private look(): Promise<void> {
+    if (this.looking) return (this.again = true), this.looking;
+    return (this.looking = (async () => {
+      do {
+        this.again = false;
+        await this.onGuard((client) => this.lookOnce(client, this.link!));
+      } while (this.again && !this.stopped);
+      this.tellNews(); // not when it failed: whoever waits would ask again at once, without end
+    })().catch((error) => { if (!this.stopped && this.guard) console.error("Who has which live objects:", error.message); }).finally(() => (this.looking = null)));
+  }
+
+  private tellNews() {
+    const { news } = this;
+    this.news = Promise.withResolvers();
+    news.resolve();
+  }
+
+  private async lookOnce(client: PoolClient, link: Link) {
+    const before = this.seen, seen = await look(client), now = Date.now(), lives = new Map<string, boolean>();
+    const isThere = async (copy: string) => {
+      if (!lives.has(copy)) lives.set(copy, await link.lives(copy));
+      return lives.get(copy)!;
+    };
+    this.seen = seen;
+    if (before.parts.size !== seen.parts.size || [...before.parts.keys()].some((copy) => !seen.parts.has(copy))) this.steady = now;
+    for (const copy of before.there) if (!seen.there.has(copy) && copy !== link.me) this.missing.set(copy, now);
+    // One whose whole server is gone may seem to listen for minutes. The browsers that are led on to it would hear nothing and not know why.
+    for (const [copy, since] of this.missing) {
+      if (seen.there.has(copy)) this.missing.delete(copy);
+      else if (now - since > this.graceFor || !(await isThere(copy))) this.missing.delete(copy), link.gone(copy);
+    }
+    const free: number[] = [], odd: number[] = [];
+    for (let n = 0; n < SHARES; n++) {
+      const who = seen.holders[n], was = this.lately[n]!;
+      if (who === link.me && !this.mine.has(n) && !this.stopped) odd.push(n); // it was locked, and what comes after that failed
+      if (who) {
+        this.lately[n] = { who, at: now, free: 0, given: false };
+        continue;
+      }
+      was.free ||= now;
+      if (was.given || !was.who || now - was.free > this.graceFor || !(await isThere(was.who))) free.push(n);
+    }
+    if (odd.length) await unlock(client, odd), (this.again = true);
+    const own = this.stopped ? [] : (deal(free, seen.parts).get(link.me) ?? []);
+    if (own.length) await this.take(client, link, own);
+    const most = Math.ceil(SHARES / Math.max(1, seen.parts.size));
+    if (this.mine.size > most && seen.parts.has(link.me) && now - this.steady > this.steadyFor) await this.giveQuiet(client, link, this.mine.size - most);
+  }
+
+  private async take(client: PoolClient, link: Link, own: number[]) {
+    const got = await lock(client, own), db = this.db.over(client), names = list(got.map(String));
+    if (!got.length) return;
+    try {
+      const left = new Map((await db.delete(liveAlarm).where(and(eq(liveAlarm.kind, ""), sql`${liveAlarm.name} = ANY(${names}::text[])`)).returning()).map(({ name, at }) => [Number(name), at]));
+      await db.execute(sql`INSERT INTO ${live} (kind, name, key, value) SELECT '', n, ${HELD}, ${link.me} FROM unnest(${names}::text[]) AS n ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value`);
+      const alarms = await db.select().from(liveAlarm).where(sql`${liveAlarm.kind} <> ''`);
+      const now = Date.now(), here = new Set(got);
+      if (this.stopped) return void (await unlock(client, got)); // told to stop meanwhile: what this copy had is given away already, without these
+      for (const n of got) {
+        const since = left.get(n) ?? this.lately[n]!.at;
+        this.mine.set(n, { from: now, gap: since ? Math.max(0, now - since) : this.gap });
+        this.seen.holders[n] = link.me;
+      }
+      for (const { kind, name, at } of alarms) if (this.makers.has(kind) && here.has(shareOf(keyOf(kind, name)))) this.plan(kind, name, at, 0);
+    } catch (error) {
+      await unlock(client, got).catch(() => {});
+      throw error;
+    }
+    link.sayAll("have", "", got);
+    this.tellNews();
+  }
+
+  /** Some shares where nobody is connected and all is saved, for a copy that has fewer. A game that goes on is never moved for that. */
+  private async giveQuiet(client: PoolClient, link: Link, most: number) {
+    const busy = new Set<number>();
+    for (const cell of this.cells.values()) if (!this.idle(cell)) busy.add(shareOf(keyOf(cell.kind, cell.id.name)));
+    for (const key of this.dirtyAlarms.keys()) busy.add(shareOf(key));
+    const quiet = [...this.mine.keys()].filter((n) => !busy.has(n)).slice(0, most);
+    if (!quiet.length) return;
+    this.moved(quiet);
+    await unlock(client, quiet);
+    link.sayAll("free", "", quiet);
+  }
+
+  /** Another copy has these now, or is about to: they leave the memory as they are. */
+  private moved(shares: number[]) {
+    const gone = new Set(shares);
+    if (!gone.size) return;
+    for (const n of gone) this.mine.delete(n), this.seen.holders[n] === this.link!.me && (this.seen.holders[n] = undefined);
+    for (const [key, cell] of this.cells) {
+      if (!gone.has(shareOf(key))) continue;
+      cell.moved = true;
+      cell.line.length = 0;
+      for (const set of [this.dirty, this.writing, this.lines]) set.delete(cell);
+      for (const ws of cell.sockets) ws.close(1012, "moved");
+      this.letGo(cell);
+    }
+    for (const [key, { timer }] of this.alarms) if (gone.has(shareOf(key))) clearTimeout(timer), this.alarms.delete(key);
+    for (const key of this.dirtyAlarms.keys()) if (gone.has(shareOf(key))) this.dirtyAlarms.delete(key);
+  }
+
+  /** What went on with this copy is over, null for all of them: it stopped, or messages may be missing. The browsers connect again. */
+  private parted(who: string | null) {
+    for (const { ws, at } of this.fronts.values()) if (!who || at === who) ws.close(1012, "restarting");
+    for (const [key, ws] of this.afar) if (!who || key.startsWith(`${who} `)) this.afar.delete(key), ws.closed(1006);
+    void this.look();
+  }
+
+  // ---------------------------------------------------------------- what the copies say to each other
+
+  private listen(link: Link) {
+    const { on } = link;
+    link.lost = (who) => this.parted(who);
+    on.free = (from, _, shares: number[]) => {
+      for (const n of shares) Object.assign(this.lately[n]!, { who: from, at: Date.now(), given: true }), (this.seen.holders[n] = undefined);
+      void this.look();
+    };
+    on.have = (from, _, shares: number[]) => {
+      if (!this.guard) this.moved(shares.filter((n) => this.mine.has(n))); // this copy lost its connection to the database, and another one took them. As long as it has it, its locks say what is its own
+      for (const n of shares) this.seen.holders[n] = from;
+      this.tellNews();
+    };
+    on.call = (from, text, n: number, kind: string, name: string, method: string) => void this.forAnother(from, n, kind, name, async () => link.answer(from, n, SAID, pack(await this.call(kind, { name }, method, unpack(text)))));
+    on.open = (from, text, n: number, id: number, kind: string, name: string) => void this.forAnother(from, n, kind, name, async () => {
+      const { url, headers, net } = JSON.parse(text) as { url: string; headers: [string, string][]; net: string };
+      const answer = (await this.call(kind, { name }, "fetch", [new Request(url, { headers })])) as Response, socket = socketOf(answer);
+      if (!socket) return link.answer(from, n, SAID, pack({ status: answer.status }));
+      const key = `${from} ${id}`, { answersItself: reply } = this.cell(kind, { name });
+      socket.from = net;
+      this.afar.set(key, socket);
+      link.answer(from, n, SAID, pack({ status: 101, reply: reply && { ...reply } }));
+      socket.opened({
+        send: (data) => {
+          if (typeof data !== "string") throw new TypeError("Between copies of the site a socket says text only");
+          link.say(from, "hears", data, id);
+        },
+        close: (code, reason) => link.say(from, "closes", reason, id, code),
+      });
+    });
+    // What a socket here says and hears whose browser, or whose object, is at the other copy.
+    on.says = (from, text, id: number) => this.afar.get(`${from} ${id}`)?.heard(text);
+    on.leaves = (from, reason, id: number, code: number) => {
+      const socket = this.afar.get(`${from} ${id}`);
+      this.afar.delete(`${from} ${id}`);
+      socket?.closed(code, reason);
+    };
+    on.hears = (_, text, ...ids: number[]) => { for (const id of ids) try { this.fronts.get(id)?.ws.send(text); } catch { /* it is closing */ } };
+    on.closes = (_, reason, id: number, code: number | null) => this.fronts.get(id)?.ws.close(code ?? undefined, reason);
+    on.all = (from, text, n: number, name: string) => void (async () => pack(await this.answers.get(name)?.(...(unpack(text) as unknown[]))))()
+      .then((said) => link.answer(from, n, SAID, said), (error) => (console.error(`${name}, for another copy:`, error), link.answer(from, n, FAILED, pack({}))));
+  }
+
+  /** Something that another copy asks of an object which is here, as far as that copy knows. */
+  private async forAnother(from: string, n: number, kind: string, name: string, work: () => Promise<unknown>) {
+    const link = this.link!;
+    if (!this.has(kind, name) || !this.makers.has(kind)) return link.answer(from, n, GONE);
+    try {
+      await work();
+    } catch (error) {
+      const { name: _, message, stack: __, ...more } = error as Error;
+      link.answer(from, n, FAILED, JSON.stringify({ value: { ...more, message, is: (error as Error).constructor?.name } })); // whatever else such an error has, it must not fail here too
+    }
+  }
+
+  private said({ how, text }: { how: number; text: string }) {
+    if (how === FAILED) {
+      const { is, ...error } = unpack(text) as { is: string; message: string };
+      throw Object.hasOwn(this.errors, is) ? this.errors[is]!(error) : new Error(error.message ?? "it failed at another copy of the site");
+    }
+    return how === GONE ? MOVED : unpack(text);
+  }
+
+  private async callThere(at: string, kind: string, name: string, method: string, given: unknown[]) {
+    return this.said(await this.link!.ask(at, "call", pack(given), [kind, name, method]));
+  }
+
+  /** A browser's socket whose object is at another copy. What each side says goes on to the other, and pings are answered here. */
+  private async openThere(at: string, kind: string, name: string, request: Request): Promise<Response | typeof MOVED> {
+    const link = this.link!, id = ++this.made, ws = new LiveSocket();
+    let reply: WebSocketRequestResponsePair | null = null;
+    ws.owner = {
+      heard: (_, data) => {
+        if (reply && data === reply.request) return ws.send(reply.response);
+        if (typeof data === "string") link.say(at, "says", data, id);
+        else ws.close(1003, "only text");
+      },
+      closed: (_, code, reason) => {
+        if (this.fronts.delete(id)) link.say(at, "leaves", reason, id, code);
+      },
+    };
+    this.fronts.set(id, { ws, at }); // before the answer: what the object says first may come together with it
+    const net = netOf(request.headers.get("cf-connecting-ip") ?? "local");
+    try {
+      const said = this.said(await link.ask(at, "open", JSON.stringify({ url: request.url, headers: [...request.headers], net }), [id, kind, name]));
+      if (said !== MOVED && said.status === 101) return (reply = said.reply), upgrade(ws);
+      this.fronts.delete(id);
+      return said === MOVED ? MOVED : new Response(null, { status: said.status });
+    } catch (error) {
+      ws.closed(1006);
+      throw error;
+    }
+  }
+
+  /** Something that every copy answers for itself, such as who is connected there. */
+  onAll(name: string, answer: (...asked: any[]) => unknown) {
+    this.answers.set(name, answer);
+  }
+
+  /** Asks all copies, this one too. One that does not answer soon is left out. */
+  async askAll<T>(name: string, ...asked: unknown[]): Promise<T[]> {
+    const { link } = this, text = pack(asked);
+    const others = link ? [...this.seen.there].filter((copy) => copy !== link.me) : [];
+    const said = await Promise.allSettled([(async () => this.answers.get(name)?.(...asked))(), ...others.map(async (copy) => this.said(await link!.ask(copy, "all", text, [name], 1000)))]);
+    return said.flatMap((one) => (one.status === "fulfilled" && one.value != null ? [one.value as T] : []));
   }
 }

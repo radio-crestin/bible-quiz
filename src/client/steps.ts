@@ -6,14 +6,14 @@ import type { Step } from "../shared/steps";
  * The steps of one visit are tied together by a random number, kept only while the page is open: nothing is stored in the browser.
  */
 export function tell(step: Step) {
-  try {
-    void fetch(ownWay("/api/steps"), {
-      method: "POST", body: JSON.stringify({ ...step, visit: visitNow() }),
-      credentials: "omit", // not even our own server is told whose account or result this is
-      keepalive: true, priority: "low", // also when the page is left at once; and after all that the page itself needs
-    }).catch(() => {});
-  } catch {} // a browser that knows none of this
+  before = before.then(() => fetch(ownWay("/api/steps"), {
+    method: "POST", body: JSON.stringify({ ...step, visit: visitNow() }),
+    credentials: "omit", // not even our own server is told whose account or result this is
+    keepalive: true, priority: "low", // also when the page is left at once; and after all that the page itself needs
+  })).catch(() => {}); // also a browser that knows none of this
 }
+/** One after another: each may reach another copy of the site, and two at once could come in the wrong order. */
+let before: Promise<unknown> = Promise.resolve();
 
 const REST_MS = 30 * 60_000, MINUTE = 60_000;
 let visit = "", last = 0;

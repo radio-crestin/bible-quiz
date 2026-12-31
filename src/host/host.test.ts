@@ -544,10 +544,10 @@ describe("live objects", () => {
     for (const spy of quiet) spy.mockRestore();
   });
 
-  test("the lock of a machine that died is let go within half a minute, not after the system's two hours", async () => {
+  test("the lock of a machine that died is let go within half a minute, not after the system's two hours, nor its quarter of an hour where an answer was on its way", async () => {
     const { live } = await run((await freshDatabase("migrations")).url);
-    const asked = await (live as unknown as { guard: { query(sql: string): Promise<{ rows: { s: string }[] }> } }).guard.query("SELECT current_setting('tcp_keepalives_idle')::int + current_setting('tcp_keepalives_interval')::int * current_setting('tcp_keepalives_count')::int AS s");
-    expect(Number(asked.rows[0]!.s)).toBe(25);
+    const asked = await (live as unknown as { guard: { query(sql: string): Promise<{ rows: unknown[] }> } }).guard.query("SELECT current_setting('tcp_keepalives_idle')::int + current_setting('tcp_keepalives_interval')::int * current_setting('tcp_keepalives_count')::int AS s, current_setting('tcp_user_timeout')::int / 1000 AS answer");
+    expect(asked.rows).toEqual([{ s: 25, answer: 25 }]);
   });
 
   test("while the database is away an object goes on, and is saved when it is back", async () => {

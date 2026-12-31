@@ -4,6 +4,7 @@ import { type Context, type ExecutionContext, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { netOf } from "../host/held";
+import { Away } from "../host/link";
 import { Crowded } from "../host/live";
 import { addressIn, isEnglish, languageOf, pageOf } from "../shared/address";
 import { chaptersIn } from "../shared/bible";
@@ -17,7 +18,6 @@ import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { nameOf } from "../shared/names";
 import { warmUpSchema } from "../shared/warm-up";
-import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import type { Played } from "./game";
@@ -96,6 +96,7 @@ const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: 
 
 app.onError((error, c) => {
   if (error instanceof Crowded) return c.json({ error: "slow" }, 429);
+  if (error instanceof Away) return c.json({ error: "server" }, 503); // the game is at another copy of the site, which cannot be asked for a moment: a page tries again by itself
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
   if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
   console.error(error);
@@ -158,7 +159,6 @@ const clock = (c: Context<App>) => void (!ticking.has(c.env) && c.executionCtx.w
  * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
  * Only a reset that can do something is alone. One with a made-up link changes nothing, and anybody can send any number of them.
  */
-const signingIn = new Alone();
 /** Whether an email's link still works. Its key is far too long to guess. */
 async function linkWorks(c: Context<App>, token: string) {
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
@@ -197,9 +197,9 @@ app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   if (c.req.method === "POST" && pathname.replace(/\/+$/, "") === "/api/auth/reset-password") {
     const reset = await resetOf(c, request);
     const go = async () => answer(await reset.request());
-    return reset.works ? signingIn.alone(go) : go();
+    return reset.works ? c.env.SIGNING_IN.alone(go) : go();
   }
-  return signingIn.among(() => answer(request));
+  return c.env.SIGNING_IN.among(() => answer(request));
 });
 
 // Sign-in is a cookie: only this site's own pages may change anything with it.
@@ -303,7 +303,9 @@ const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
   }
   return shelf.read;
 };
-const readAgain = (env: Env) => void shelves.delete(env);
+/** The shelf of this copy of the site is read again, and that of all copies. */
+export const shelfChanged = (env: Env) => void shelves.delete(env);
+const readAgain = (env: Env) => env.COPIES.askAll("shelf changed", env.SITE);
 /** What everyone asks for in the same words, written once for each reading of the shelf. */
 const subjects = new WeakMap<OnShelf[], Promise<string>>();
 const ready = (c: Context<App>, json: string) => c.body(json, 200, { "content-type": "application/json", "cache-control": "no-store" });
@@ -412,7 +414,7 @@ app.put("/api/quizzes/:id", async (c) => {
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
-  readAgain(c.env);
+  await readAgain(c.env);
   return c.json(quiz);
 });
 /** Their yes or no to sharing it with everyone. A yes waits for the site's owner. */
@@ -423,11 +425,11 @@ app.put("/api/quizzes/:id/share", async (c) => {
     clock(c);
     await keepHome(c.env, homeOf(c));
   }
-  if (quiz.public) readAgain(c.env); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
+  if (quiz.public) await readAgain(c.env); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
-  if (await (await quizzesFor(c)).remove(c.req.param("id"))) readAgain(c.env);
+  if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c.env);
   return c.body(null, 204);
 });
 
@@ -680,7 +682,7 @@ app.post("/api/admin/owners", async (c) => {
 });
 app.delete("/api/admin/owners", async (c) => (await admin(c).removeOwner(someone.parse(await body(c)).email), c.json({ owners: await admin(c).owners(), told: null })));
 const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
-app.get("/api/admin/now", async (c) => c.json({ ...playingNow(c.get("at")), totals: await admin(c).totals() }));
+app.get("/api/admin/now", async (c) => c.json({ ...(await playingNow(c.get("at"))), totals: await admin(c).totals() }));
 app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
 app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ from }).parse(c.req.query()))));
 app.get("/api/admin/people", async (c) => {
@@ -701,13 +703,13 @@ app.put("/api/admin/quizzes/:id", async (c) => {
 app.post("/api/admin/quizzes/:id/approve", async (c) => {
   const { version } = z.object({ version: z.number().int() }).parse(await body(c));
   const quiz = await admin(c).approve(c.req.param("id"), version);
-  readAgain(c.get("at"));
+  await readAgain(c.get("at"));
   return c.json(quiz);
 });
 app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   const { version, why } = z.object({ version: z.number().int(), why: z.string().max(LIMITS.why).trim().default("") }).parse(await body(c));
   const quiz = await admin(c).refuse(c.req.param("id"), version, why);
-  readAgain(c.get("at"));
+  await readAgain(c.get("at"));
   return c.json(quiz);
 });
 app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
@@ -718,12 +720,12 @@ app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list
 app.post("/api/admin/doubts/decide", async (c) => {
   const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown().optional() }).parse(await body(c));
   const done = await (await doubtsFor(c)).decide(id, decision, was, own);
-  readAgain(c.get("at"));
+  await readAgain(c.get("at"));
   return c.json(done);
 });
 app.post("/api/admin/doubts/undo", async (c) => {
   await (await doubtsFor(c)).undo(z.object({ id: questionId }).parse(await body(c)).id);
-  readAgain(c.get("at"));
+  await readAgain(c.get("at"));
   return c.json(null);
 });
 const notes = (c: Context<App>) => new OwnerNotes(c.get("at").DB);

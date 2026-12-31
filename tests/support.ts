@@ -19,12 +19,15 @@ export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "l
 /** What `bun run dev` starts in Telnyx's place, next to the site: scripts/local/mailbox.ts. */
 export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
-/** The steps taken from then on that would have gone to PostHog, once the last of them is one that `ends` it: they go out some seconds later, together. */
+/**
+ * The steps taken from then on that would have gone to PostHog, in the order of their times as it has them, once the last of them is one that `ends` it: they go out some seconds later, together.
+ * With several copies of the site (COPIES) each sends its own, so what the others were told before may come up to so many seconds after.
+ */
 export async function stepsSince(began: string, ends: (step: Counted) => boolean) {
-  for (const end = Date.now() + 15_000; ; await Bun.sleep(100)) {
-    const steps = ((await (await fetch(`${BOX}/steps`)).json()) as Counted[]).filter((s) => s.timestamp >= began);
-    if (steps.some(ends) || Date.now() > end) return steps;
-  }
+  const steps = async () => ((await (await fetch(`${BOX}/steps`)).json()) as Counted[]).filter((s) => s.timestamp >= began).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  for (const end = Date.now() + 15_000; !(await steps()).some(ends) && Date.now() < end; ) await Bun.sleep(100);
+  if (Number(process.env.COPIES ?? 1) > 1) await Bun.sleep(5500); // EVERY_MS in src/worker/posthog.ts
+  return steps();
 }
 /** Until so many emails came: they go out after the answer. */
 export async function came(part: string, count: number) {

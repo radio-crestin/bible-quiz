@@ -6,15 +6,16 @@ import { Notes, Phone, type Where, ask, headersOf, now } from "./phone";
 /** A game, or the part of a large one that this process has. `lead`: whoever opened it is here. */
 export interface Part { way: Way; code?: string; token?: string; quizId: string; seats: number; of: number; lead: boolean; from: string; screens: number }
 export interface Orders { join: number; think: [number, number]; pace: number; /** Of the players, how many open the lists of a step, all as soon as they see it. */ ask: number }
-export type Told = { t: "site"; at: string; origin: string } | { t: "play"; parts: Part[]; orders: Orders } | { t: "drop" } | { t: "noise"; code: string; sockets: number } | { t: "enough" } | { t: "visit"; each: number; seconds: number; searches: number; cookies: string[]; words: string[] } | { t: "report" };
+export type Told = { t: "site"; at: string[]; origin: string } | { t: "lose" } | { t: "play"; parts: Part[]; orders: Orders } | { t: "drop" } | { t: "noise"; code: string; sockets: number } | { t: "enough" } | { t: "visit"; each: number; seconds: number; searches: number; cookies: string[]; words: string[] } | { t: "report" };
 export type Said = { t: "ready" } | { t: "joined"; n: number } | { t: "ended"; what: "play" | "visit" } | { t: "report"; times: Notes["times"]; wrong: Notes["wrong"]; stories: Notes["stories"]; steps: [string, number][]; pressed: [string, number][]; lag: number };
 
-let site = { at: "", origin: "" }, notes = new Notes(), phones: Phone[] = [], lag = 0;
+let site = { at: [] as string[], origin: "" }, notes = new Notes(), phones: Phone[] = [], lag = 0;
 let steps: [string, number][] = [], pressed: [string, number][] = [];
 const tell = (m: Said) => process.send!(m);
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 const one = <T>(some: readonly T[]) => some[Math.floor(Math.random() * some.length)]!;
-const where = (from: string) => (): Where => ({ ...site, from });
+/** Each time it is another copy of the site, where there are several: as whoever leads people to them online does it. */
+const where = (from: string) => (): Where => ({ at: one(site.at), origin: site.origin, from });
 const until = async (done: () => boolean, ms: number) => { for (const end = now() + ms; !done(); await Bun.sleep(20)) if (now() > end) return false; return true; };
 
 setInterval(((last) => () => { const t = now(); lag = Math.max(lag, t - last - 100); last = t; })(now()), 100);
@@ -114,6 +115,7 @@ async function play(part: Part, joined: () => void) {
       const { view } = leader;
       if (leader.over || view?.phase === "podium") break; // over: also when the time of the test is
       const at = `${view?.phase} ${view?.index}`;
+      if (at !== last) last = ""; // after a copy was killed the game may be a moment earlier than it was, and come to the same step again
       // A question shows by itself and closes when all have answered, or at its end.
       if (view && at !== last && (host ? ["lobby", "info", "reveal", "board"].includes(view.phase) || (view.phase === "ready" && !view.opensAt) : view.phase === "lobby")) {
         await Bun.sleep(orders.pace);
@@ -174,7 +176,9 @@ async function noise(code: string) {
 
 process.on("message", async (m: Told) => {
   if (m.t === "site") site = m;
+  if (m.t === "lose") Phone.mayLose = true;
   if (m.t === "play") {
+    Phone.mayLose = false;
     ({ orders } = m);
     let n = 0;
     const joined = () => tell({ t: "joined", n: ++n });

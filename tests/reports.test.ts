@@ -174,6 +174,7 @@ describe.concurrent("a player's report, on the site", () => {
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
     const host = await Seat.open(code, { role: "host", token });
     const phone = await Seat.player(code);
+    await host.until((s) => s.view !== null); // it may be connected to another copy of the site than the phone
     const as = phone.joined!;
     return {
       made, id: made.id, code, token, host, phone, as,
