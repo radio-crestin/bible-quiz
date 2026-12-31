@@ -24,20 +24,22 @@ export function Scores({ top, me, solo, more = 0 }: { top: Ranked[]; me: Me; sol
   );
 }
 
-/** The own place, or the team's, along the lower edge for the whole game, and a press away the leaderboard, which follows the points. While a big screen holds its breath both stay as they were: a place that moves would tell the answer. */
-export function MyPlace({ view, game }: { view: View; game: Pick<Live, "say" | "places"> }) {
+/** The own place, or the team's, under the points for the whole game, and a press away the leaderboard, which follows the points. While a big screen holds its breath both stay as they were: a place that moves would tell the answer. `waits`: the new points are still on their way up, and the place changes with them. */
+export function MyPlace({ view, game, waits }: { view: View; game: Pick<Live, "say" | "places">; waits: boolean }) {
   const [open, setOpen] = useState(false);
-  const held = useHeld(view), last = useRef<View | null>(null);
+  const held = useHeld(view), last = useRef<View | null>(null), shown = useRef<View | null>(null);
   if (!held) last.current = view;
+  if (!waits) shown.current = last.current;
   const now = last.current, me = now?.me; // none: the page was opened in that very breath
+  const then = shown.current ?? now;
   if (isSolo(view)) return null; // the others left, or did not agree to be shown: there is nobody to compare with
-  const own = now?.teams?.find((team) => team.n === me?.team);
-  const rank = own ? placeOf(now!, own) : me && (me.score > 0 || me.rank > 1) ? me.rank : "–";
-  const said = typeof rank === "number" ? place(rank) : t.noPlaceYet;
+  const mine = then?.me, own = then?.teams?.find((team) => team.n === mine?.team);
+  const rank = own ? placeOf(then!, own) : mine && (mine.score > 0 || mine.rank > 1) ? mine.rank : "–";
+  const said = `${own ? `${t.yourTeam}: ` : ""}${typeof rank === "number" ? place(rank) : t.noPlaceYet}`;
   return (
     <>
       <button type="button" class="my-place" aria-haspopup="dialog" aria-label={`${said}. ${t.boardNow}`} title={t.boardNow} onClick={() => setOpen(true)}>
-        <Icon name="cup" /><span class="long">{typeof rank === "number" ? said : rank}</span><span class="brief">{rank}</span>
+        <Icon name="cup" />{own && <span>{t.yourTeam}: </span>}<span key={rank} class="its-place">{typeof rank === "number" ? <><span class="long">{place(rank)}</span><span class="brief">{rank}</span></> : rank}</span>
       </button>
       {open && now && me && <LiveBoard view={now} me={me} held={held} game={game} onClose={() => setOpen(false)} />}
     </>

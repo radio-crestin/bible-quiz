@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
+import type { Live } from "./live";
 import { PAID_MS, useTold } from "./phone";
+import { MyPlace } from "./place";
 import { useCount } from "./ui";
 import { num, streak, t, unit } from "./words";
 import { fill } from "./words-look";
@@ -13,10 +15,10 @@ const FLY_MS = 650, COINS = 8, COIN_MS = 40; // each coin starts so much after t
 const COUNT_MS = 550; // all of it is over before the leaderboard comes, BOARD_AFTER_MS before the next question
 
 /**
- * The player's points, in the middle of the top bar for the whole game. Once the answer is told: how many right ones there are in a row, then the points as they were, and the new ones fly up into them.
+ * The player's points, in the middle of the top bar for the whole game, and with others (`game`) their place under them. Once the answer is told: how many right ones there are in a row, then the points as they were, and the new ones fly up into them.
  * All that belongs to one question, whatever else changes meanwhile: a pause, or the clock after somebody was away. Whoever opens the page after the answer finds the new points there.
  */
-export function Score({ view, me }: { view: View; me: Me }) {
+export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live, "say" | "places"> }) {
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const { points, streak: row } = (closed && me.result) || { points: 0, streak: 0 };
   const [stage, setStage] = useState<"row" | "before" | "in">(told ? "in" : "before");
@@ -39,12 +41,14 @@ export function Score({ view, me }: { view: View; me: Me }) {
   useEffect(() => {
     if (landed && !matchMedia("(prefers-reduced-motion: reduce)").matches) pill.current?.animate([{ scale: "1" }, { scale: "1.28", offset: 0.25 }, { scale: ".96", offset: 0.6 }, { scale: "1" }], { duration: 480, easing: "ease-out" });
   }, [landed]);
+  const rows = told && stage === "row";
   return (
-    <span class="my-score">
-      {told && stage === "row" ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
-        : <b key="points" ref={pill} class={landed ? "landed" : ""}>{num(score)}<span class="spoken"> {unit(score, "point")}</span></b>}
+    <div class={`my-score ${rows ? "rows-now" : landed ? "landed" : ""}`}>
+      {rows ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
+        : <b key="points" ref={pill}>{num(score)}<span class="spoken"> {unit(score, "point")}</span></b>}
       <span ref={sky} class="flight" aria-hidden="true" />
-    </span>
+      {game && <MyPlace view={view} game={game} waits={closed && Boolean(me.result) && stage !== "in"} />}
+    </div>
   );
 }
 

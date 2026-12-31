@@ -12,7 +12,6 @@ import { Graph } from "./graph";
 import { isNext } from "./keys";
 import { Look } from "./film";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
-import { MyPlace } from "./place";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
 import { Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
@@ -28,9 +27,9 @@ const HURRY_MS = 700; // two presses closer than this are one
 const ROOM_MS = 350; // the answers make room for the graph, before its first column rises
 export const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
 
-/** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. `others`: their place among them, too. */
-export function Mine({ view, me, children, action, others }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren; others?: Others }) {
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}{others && <MyPlace view={view} game={others} />}<span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
+/** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. */
+export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
@@ -300,7 +299,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
       {!told && line}
       <canvas ref={canvas} class="sky over" />
     </main>
-    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)} others={others}>{team}</Mine>
+    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)}>{team}</Mine>
     {asks && votes && <WhoChose view={view} me={me} {...others} left={next} onClose={() => setAsks(false)} />}
     </>
   );

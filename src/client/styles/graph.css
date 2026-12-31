@@ -13,7 +13,7 @@
 /* On the big screen: under the question, or beside the explanation (why.css). */
 .bars { position: absolute; inset: calc(var(--u) * 10) 0 calc(var(--u) * -5.6); /* down to the answers: the clock between them is gone */ margin-inline: auto; width: calc(var(--u) * 62); font-size: calc(var(--u) * 2.5); animation: arrive .3s backwards; --lines: #ffffff66; }
 /* With an explanation under it: the graph has what that leaves, and what is said of the own place goes where it is short: it is at the foot of the page, too. */
-.reasoned .turn-top.graphed { grid-template-rows: auto minmax(clamp(112px, 19dvh, 190px), 1fr); } @media (max-height: 700px) { .reasoned .graphed .standing { display: none; } }
+.reasoned .turn-top.graphed { grid-template-rows: auto minmax(clamp(112px, 19dvh, 190px), 1fr); } @media (max-height: 700px) { .reasoned .graphed :is(.standing, .rank) { display: none; } }
 @media (max-height: 600px) {
   .reasoned .turn-top.graphed { grid-template-rows: auto minmax(88px, 1fr); }
   .graphed :is(.standing, .rank) { display: none; } .graph-sheet { padding: 5px 8px 3px; font-size: .92rem; } .graph { padding-top: 1.15em; } .graph .graph-feet > span { height: 1.3em; }
