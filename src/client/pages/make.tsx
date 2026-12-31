@@ -30,7 +30,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const [undo, setUndo] = useState<{ item: Item; at: number } | null>(null);
   const [came, setCame] = useState(0); // how many times questions were chosen
   const [signs, setSigns] = useState(false);
-  const [step, setStep] = useState<Step | "sent">("sent"); // what is being done for the wish
+  const [steps, setSteps] = useState<Step[]>([]); // what was done for the wish so far, and last what is being done now
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
@@ -49,9 +49,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const { wish, title, list, said } = draft;
   const send = (wish: string) => wishes.act(async () => {
     setUndo(null);
-    setStep("sent");
+    setSteps([]);
     put({ wish, said: {} }); // what was said is about the wish before
-    const { title, wanted, questions } = await choose(wish.trim(), draft.out.slice(-300), setStep);
+    const { title, wanted, questions } = await choose(wish.trim(), draft.out.slice(-300), (step) => setSteps((now) => [...now, step]));
     put((now) => {
       if (!questions.length) return { asked: true, said: { none: true } }; // what they had stays
       const own = now.list.filter((q) => q.own), mine = new Set(own.map((q) => q.id));
@@ -94,7 +94,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
       <div class="make">
         {ai && (
           <section class="create">
-            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} works={works ? step : null} />
+            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} works={works ? steps : null} />
             <div role="status">{!works && said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
             <WishFailed fault={wishes.fault} words={wishes.failed} onSign={() => (put({ next: "choose" }), setSigns(true), scrollTo(0, 0))} />
             {!works && !list.length && !undo && <Ideas onSend={(wish) => void send(wish)} />}
