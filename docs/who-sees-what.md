@@ -82,6 +82,9 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
+| `POST /api/admin/doubts/decide` | owner | How many quizzes changed | Corrects that question, keeps it, or takes it out of the ready quizzes |
+| `POST /api/admin/doubts/undo` | owner | | Takes such a decision back |
 | `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
 | `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
 | `POST /api/auth/sign-in/social` | anyone | The way to Google | |

@@ -78,7 +78,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
-    const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
+    const [news, what] = to === "/panel" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
     return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
   };
   return (

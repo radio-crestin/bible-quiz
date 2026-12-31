@@ -139,6 +139,9 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/doubts": () => ["/api/admin/doubts"],
+  "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
+  "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts

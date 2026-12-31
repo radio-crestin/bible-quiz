@@ -2,7 +2,7 @@ import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
 import { EBIBLIA, MADE } from "../shared/limits";
 import { isGeneral } from "../shared/random";
-import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import { LIMITS, type Question, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
@@ -56,7 +56,7 @@ const CARD = "quiz.id, owner_id, public, share, share_why, quiz.questions, updat
 /** A general quiz is found by what it says of itself, never by the questions it is kept with: a game of it has others. */
 const TOLD = "(theme IS DISTINCT FROM 'general' OR ts_filter(words, '{a,b,c}') @@ ?1::tsquery)";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
-export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
+export const written = (quiz: Quiz | Question) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 
 /** A quiz's title or what someone typed, as a name and chapters: "Ioan 3:16", "1 Samuel 16–17 (2)". Without Romanian letters and capitals. */
 function asName(text: string): { name: string; stem: string; chapter?: number; to?: number } | null {
