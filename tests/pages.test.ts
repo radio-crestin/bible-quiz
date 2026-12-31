@@ -1139,6 +1139,56 @@ describe("the warm-up questions", () => {
     }
     expect(await kept()).toEqual([false, []]);
   }));
+
+  const t = (s: string) => ({ ro: s, en: s }), ask = (s: string) => ({ type: "question", text: t(s), options: [{ text: t("Yes"), correct: true }, { text: t("No") }], reference: t("Genesis 1:1") });
+  test("whoever makes a quiz writes some of its own, or turns its warm-up off", () => visit(async (page) => {
+    await signUp(page, "Mia");
+    const id = await page.evaluate((quiz) => fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(quiz) }).then((r) => r.json()).then((q) => q.id), { title: t("Mine"), slides: [ask("One?")] });
+    const kept = () => page.evaluate((id) => fetch(`/api/quizzes/${id}`).then((r) => r.json()).then((q) => q.quiz.warmUp ?? null), id);
+    /** What is written on the page is saved by itself a moment later. */
+    const becomes = async (right: (warmUp: { on: boolean; questions: { text: { en: string } }[] } | null) => boolean) => { for (let i = 0; i < 60 && !right(await kept()); i++) await Bun.sleep(100); expect(right(await kept())).toBe(true); };
+    await page.goto(`${SITE}/panel/${id}`);
+    await page.locator(".strip button").first().dispatchEvent("click");
+    await page.getByText("You haven't written any.").waitFor();
+    expect(await kept()).toBeNull();
+    await page.locator(".own-warm-up").getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Warm?");
+    for (const [i, words] of ["Yes", "No"].entries()) await page.locator("dialog .tile textarea, dialog .tile input").nth(i).fill(words);
+    await page.locator("dialog .tick").first().dispatchEvent("click");
+    await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+    await page.getByText("Only these come up").waitFor();
+    await becomes((w) => w?.on === true && w.questions[0]?.text.en === "Warm?");
+    await page.locator(".own-warm-up [role=switch]").dispatchEvent("click");
+    await page.getByText("This quiz has no warm-up.").waitFor();
+    await becomes((w) => w?.on === false && w.questions.length === 1); // and what was written stays
+  }));
+
+  test("on a phone in the lobby: opened by its player or by whoever leads, told right from wrong there, and gone when the game starts", () => visit(async (page) => {
+    const maker = await Person.signedUp("cald"), { id } = (await maker.send("POST", "/api/quizzes", { title: t("Hot"), slides: [ask("One?")], warmUp: { on: true, questions: [ask("Warm?"), ask("Hot?")] } })).body;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId: id })).body, host = await Seat.open(code, { role: "host", token });
+    const press = (name: string) => page.getByRole("button", { name }).dispatchEvent("click"), warming = page.locator(".warming");
+    await page.goto(`${SITE}/${code}`);
+    await page.locator("#name").fill("Pia");
+    await page.locator("form button[type=submit]").click();
+    await press("Warm up while you wait");
+    await warming.getByText("Warm?").waitFor();
+    await warming.locator("button.tile").nth(1).dispatchEvent("click");
+    await warming.getByText("Not this time").waitFor();
+    expect(await warming.locator(".tile.right").innerText()).toContain("Yes");
+    await press("Next question");
+    await warming.getByText("Hot?").waitFor();
+    await warming.locator("button.tile").first().dispatchEvent("click");
+    await warming.getByText("Correct!").waitFor();
+    await press("Close the warm-up");
+    await warming.waitFor({ state: "detached" });
+    host.say({ t: "warmAll", on: true });
+    await warming.waitFor();
+    host.next();
+    await warming.waitFor({ state: "detached" });
+    await page.getByText("One?").waitFor();
+    await host.phase("ready");
+    expect(host.view).toMatchObject({ index: 0, answered: 0, names: [{ name: "Pia", score: 0 }] });
+  }));
 });
 
 describe("what PostHog would be told", () => {

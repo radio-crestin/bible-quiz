@@ -103,7 +103,7 @@ export function Lobby(props: Props) {
   return props.view.way === "online" ? <OnlineLobby {...props} /> : <LinkLobby {...props} />;
 }
 
-const ToWarmUp = ({ onOpen }: { onOpen?: () => void }) => onOpen ? <button type="button" class="btn small to-warm-up" onClick={onOpen}><Icon name="play" />{t.warmUpPlay}</button> : null;
+const ToWarmUp = ({ onOpen, quiet }: { onOpen?: () => void; quiet?: boolean }) => onOpen ? <button type="button" class={`btn small to-warm-up ${quiet ? "quiet" : ""}`} onClick={onOpen}><Icon name="play" />{t.warmUpPlay}</button> : null;
 
 function OnlineLobby({ view, me, say, onWarmUp }: Props) {
   const here = view.names!.length + view.unnamed!;
@@ -142,10 +142,10 @@ function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
         </>
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
-      <ToWarmUp onOpen={onWarmUp} />
-      {me.leads && <WarmAll view={view} say={say} />}
+      {!me.leads && <ToWarmUp onOpen={onWarmUp} />}
       {!inviting && <Invite url={url} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
+      {me.leads && <><WarmAll view={view} say={say} /><ToWarmUp onOpen={onWarmUp} quiet /></>}
       {opened && <div class="card team-card"><RoomCard view={view} say={say} /></div>}
       {opened && <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
