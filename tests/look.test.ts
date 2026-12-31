@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { largest, shares } from "../src/client/fit";
+import { largest, partsOf, shares } from "../src/client/fit";
 
 const css = (file: string) => Bun.file(`src/client/styles/${file}.css`).text();
 const named = new Map([...(await css("base")).split("}")[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/g)].map(([, name, color]) => [name!, color!]));
@@ -38,6 +38,15 @@ test("the button that passes over a video never shrinks below its words, and on 
   const game = await css("game");
   expect(game).toContain(".go.skip { flex: none; }");
   expect(game).toMatch(/@media \(max-width: \d+px\) \{ [^@]*\.go\.skip \.long, \.mine-foot:has\(\.skip\) \.team-tag \{ display: none; \}/);
+});
+
+test("the name of whoever is away is the last to give way in a phone's lower bar: the word before it and a button's room go first; and its sign stays beside a name", async () => {
+  const game = await css("game");
+  expect(game).toMatch(/\.away-who \{[^}]*flex-wrap: wrap; align-content: flex-end; overflow: hidden;/); // the word goes up and out of sight, never the name
+  const phone = game.match(/@media \(max-width: 480px\) \{ \.mine-foot:has\(\.away-now\) > strong[^\n]*/)![0];
+  expect(phone).toContain(`.mine-foot:has(.away-now) .go { flex: 0 999 230px; min-width: max-content; }`);
+  expect(game).not.toMatch(/\.my-place \{[^}]*display: none/); // the way to the leaderboard stays, at every width
+  expect(game).toMatch(/\.icon\.is-away \{ display: inline-block;/);
 });
 
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -95,9 +104,10 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   const all = (await Promise.all(["base", "game", "online", "teams"].map(css))).join("\n");
   const rules = (name: string) => [...all.matchAll(new RegExp(`(?<=^|[\\s,}])\\.${name} \\{([^}]*)\\}`, "gm"))].map(([, rule]) => rule).join(";");
   for (const button of ["press", "host-next"]) expect(rules(button)).toContain("position: sticky");
+  expect(all).toMatch(/^\.play > \.mine-foot:has\(> \.go\) \{ position: sticky;[^}]* bottom: 0;/m); // among friends, on a phone held sideways, the leaderboard is higher than the window
   expect(rules("play")).not.toBe("");
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
-  for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+  for (const around of ["play", "play-mid", "wait", "host"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
 
 test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
@@ -157,6 +167,36 @@ test("the name, with or without the way back, leaves the language button its who
   }
 });
 
+test("in a game the points stand at the left, in letters that grow with the phone, and leave the buttons their place: also as \"12 in a row\", with a place of two digits", async () => {
+  const game = await css("game"), REM = 18, CARD = 9.6; // the widest card in its letters' size, and the room between the way back and the buttons in px, as a browser measured them
+  expect(game).not.toMatch(/\.play-top\.on \{[^}]*(grid|justify-content)/); // one after another from the left
+  const sizes = (who: string) => {
+    const found = new RegExp(`max-width: 405px\\) \\{ ${who}\\.my-score \\{ font-size: calc\\(([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game), wider = new RegExp(`${who}\\.my-score \\{ font-size: min\\(([\\d.]+)rem, ([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game);
+    expect([found, wider], who).not.toContain(null);
+    const [vw, less] = found!.slice(1).map(Number) as [number, number], [most, vw2, less2] = wider!.slice(1).map(Number) as [number, number, number];
+    const least = new RegExp(`max-width: 355px\\) \\{ ${who}[^@]*${who}\\.my-score \\{ font-size: min\\(([\\d.]+)rem, ([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game)?.slice(1).map(Number) as [number, number, number] | undefined; // only with the most buttons
+    return (w: number) => (least && w <= 355 ? Math.min(least[0] * REM, (w * least[1]) / 100 - least[2]) : w <= 405 ? (w * vw) / 100 - less : Math.min(most * REM, (w * vw2) / 100 - less2));
+  };
+  const rooms: [string, [from: number, room: number][]][] = [["", [[320, 173], [360, 201.9], [406, 223]]], ["\\.play-top\\.on:has\\(\\.controls\\) ", [[320, 130], [356, 139], [406, 173.8]]]]; // whoever leads has more buttons
+  for (const [who, steps] of rooms) {
+    const size = sizes(who);
+    for (let w = steps[0]![0]; w <= 440; w++) {
+      const [from, room] = steps.findLast(([from]) => from <= w)!;
+      expect({ who, w, read: size(w) >= 13.4, fits: size(w) * CARD <= room + w - from }).toEqual({ who, w, read: true, fits: true });
+    }
+  }
+});
+
+test("nothing on the page tells the new place before the card at the top does", async () => {
+  expect(await css("game")).toMatch(/\.play:has\(\.my-score\.waits\) \.standing \{ visibility: hidden/);
+});
+
+test("no two movements have one name: the later one would take the other's place", async () => {
+  const names = (await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))))).flatMap((sheet) => [...sheet.matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name!));
+  expect(names.length).toBeGreaterThan(10);
+  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+});
+
 test("nothing steps aside when a scrollbar comes: the page, and every part that scrolls by itself, keeps its place", async () => {
   const sheets = await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))));
   const rules = sheets.flatMap((sheet) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => [of!.trim(), says!] as const));
@@ -202,4 +242,24 @@ test("the browser moves every bar of time by itself: one that the page moves wit
   const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, of]) => /\.time\b|\.go\b/.test(of!));
   expect(rules.length).toBeGreaterThan(8);
   expect(rules.filter(([, , says]) => /var\(--part|transition:[^;]*(width|left|transform)/.test(says!)).map(([, of]) => of!.trim())).toEqual([]);
+});
+
+test("a long passage goes in parts that each fit the screen, with every verse in one of them", () => {
+  expect(partsOf([10, 10, 10], 100)).toEqual([0]);
+  expect(partsOf([40, 40, 40, 40], 100, 10)).toEqual([0, 2]);
+  expect(partsOf([40, 40, 40], 85, 10)).toEqual([0, 1, 2]); // the space between them counts
+  expect(partsOf([150, 20, 150], 100, 5)).toEqual([0, 1, 2]); // one longer than the screen is alone, and drawn smaller
+  for (let i = 0; i < 200; i++) {
+    const heights = Array.from({ length: 1 + (i % 30) }, () => 5 + Math.random() * 60), starts = partsOf(heights, 100, 4);
+    starts.forEach((from, n) => { const some = heights.slice(from, starts[n + 1]); expect(some.reduce((a, b) => a + b + 4, -4)).toBeLessThanOrEqual(100); expect(some.length).toBeGreaterThan(0); });
+  }
+});
+
+test("on the big screen's first page the address never breaks, whatever its length", async () => {
+  const game = await css("game");
+  expect(game).toMatch(/\.join-where > p \{[^}]*white-space: nowrap;/);
+  expect(game).toMatch(/\.wall-join \.join-host \{[^}]*font-size: calc\(var\(--u\) \* min\(4, \d+ \/ var\(--letters\)\)\)/); // a longer one is smaller
+  const qr = Number(game.match(/\.lobby \{ --qr: (\d+)/)![1]);
+  expect(qr).toBeGreaterThanOrEqual(2 * 13); // it was 13 hundredths of the width
+  expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right
 });

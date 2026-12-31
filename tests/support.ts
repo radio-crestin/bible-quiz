@@ -4,6 +4,15 @@ import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
 /** The site under test: `TEST_URL`, or the one `bun run dev` serves. */
 export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
+/**
+ * Nobody started what these tests need: one sentence that says how, in place of a failure from each of them.
+ * Only before the first answer, and never in a run whose site was seen to answer (TEST_STARTED, scripts/test-full.ts): one that goes away later fails the tests, as it should.
+ */
+function notStarted(what: string): never {
+  console.error(`\nThese tests need ${what}, and none answers: run them as \`bun run test:full ${Bun.main.match(/[^/]+\/[^/]+\.test\.ts$/)?.[0] ?? "tests/live.test.ts"}\`, with as many files as you like, which starts a site and a database of its own.\n`);
+  process.exit(1);
+}
+if (!process.env.TEST_STARTED && !(await fetch(`${SITE}/api/site`, { signal: AbortSignal.timeout(10_000) }).then(() => true, (error) => error.name === "TimeoutError"))) notStarted(`a site at ${SITE}`);
 /** The address it had before it moved: see MOVED_FROM in src/settings.ts, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
@@ -61,8 +70,18 @@ export class Person {
 }
 
 /** One SQL statement for the database of the site under test, on this machine only: `bun run test:full` says where it is. */
-let database: Database | null = null;
-export const sql = async (statement: string): Promise<any[]> => (await (database ??= new Database(process.env.TEST_DATABASE_URL ?? "postgres://postgres:local@127.0.0.1:5432/postgres")).pool.query(statement)).rows;
+export const database = new Database(process.env.TEST_DATABASE_URL ?? "postgres://postgres:local@127.0.0.1:5432/postgres");
+let answered = Boolean(process.env.TEST_STARTED);
+export async function sql(statement: string): Promise<any[]> {
+  try {
+    const { rows } = await database.pool.query(statement);
+    answered = true;
+    return rows;
+  } catch (error) {
+    if (!answered && (error as { code?: string }).code === "ECONNREFUSED") notStarted("the site's database at 127.0.0.1:5432, or at TEST_DATABASE_URL");
+    throw error;
+  }
+}
 
 /** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. */
 type Asked = { way?: string; from?: Record<string, string> };

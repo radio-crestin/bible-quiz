@@ -7,30 +7,41 @@ import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
 import { addressIn, isEnglish, languageOf, pageOf } from "../shared/address";
 import { chaptersIn } from "../shared/bible";
-import { quizProblems, playable } from "../shared/check";
+import { quizProblems, playable, slideProblems } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
+import { titled } from "../shared/listed";
 import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
+import { warmUpSchema } from "../shared/warm-up";
 import { Alone } from "./alone";
-import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
+import type { Played } from "./game";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
+import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
+import { pictureFile } from "./pictures";
+import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
+import { OwnerNotes } from "./notes";
 import { newRoom } from "./online";
-import { WISH, grant, hasAI } from "./choose";
+import { withoutAnswer } from "./questions";
+import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
+import { AS_EVENTS, events } from "./events";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
+import { setWarmUp, warmUpOf, warmUpToPlay } from "./warm-up";
 import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
-import { Admin, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
+import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
 import { playingNow } from "./playing";
+import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
@@ -40,9 +51,10 @@ import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
+import { chapterIn } from "./verses";
 import { version } from "../../server.json";
 
-type App = { Bindings: Env };
+type App = { Bindings: Env; Variables: { /** In the admin area: the domain that is looked at, and whether they may look at every one. */ at: Env; all: boolean } };
 const app = new Hono<App>();
 const CODE = "/api/games/:code{[0-9]{6}}";
 
@@ -73,10 +85,12 @@ const networkOf = (c: Context<App>) => {
   const [before = [], after = []] = address.split("::").map((part) => part.split(":"));
   return [...before, ...Array<string>(Math.max(0, 8 - before.length - after.length)).fill("0"), ...after].slice(0, 4).join(":");
 };
+/** Each domain counts for itself: whoever holds one could say there that a visitor comes from any address. */
+const here = (c: Context<App>, who: string) => (c.env.SITE ? `${c.env.SITE} ${who}` : who);
 /** False when this address asks too often. The address is counted for a minute, and kept nowhere. */
-const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: networkOf(c) })).success;
+const inPace = async (c: Context<App>, by: Limit) => (await by.limit({ key: here(c, networkOf(c)) })).success;
 /** The same for the /48 around it: one line at home may have 256 networks or more, and what is dear is counted for all of them together too. */
-const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: netOf(c.req.header("cf-connecting-ip") ?? "local") })).success;
+const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: here(c, netOf(c.req.header("cf-connecting-ip") ?? "local")) })).success;
 
 app.onError((error, c) => {
   if (error instanceof Crowded) return c.json({ error: "slow" }, 429);
@@ -89,10 +103,22 @@ app.onError((error, c) => {
 // Nothing here goes over plain http, where a hall's Wi-Fi could read a password. This machine's own address has no https.
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
-  if (url.protocol !== "http:" || ["127.0.0.1", "localhost"].includes(url.hostname)) return next();
+  if (url.protocol !== "http:" || ["127.0.0.1", "localhost"].includes(url.hostname) || url.hostname.endsWith(".localhost")) return next();
   url.protocol = "https:";
   url.port = "";
   return c.redirect(url.href, 308);
+});
+
+// Another domain comes through its owner's Cloudflare, with whatever is set there: it may hide the emails in a page, hold its scripts back or add its own. Not where the page says this.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.SITE && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("cache-control", "no-transform");
+});
+
+// Chrome gives web MCP to a page that shows a token of its trial. One for another domain does nothing.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.WEBMCP_TRIAL && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("origin-trial", c.env.WEBMCP_TRIAL);
 });
 
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
@@ -121,9 +147,9 @@ app.use("/api/*", async (c, next) => {
   if (c.res.status !== 101 && !c.res.headers.has("cache-control")) c.header("cache-control", "no-store"); // a socket's answer has to stay the very same one: src/host/live.ts
 });
 
-let ticking = false; // once is enough: the clock then goes on by itself
+const ticking = new WeakSet<Env>(); // once for each domain is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
-const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
+const clock = (c: Context<App>) => void (!ticking.has(c.env) && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void ticking.add(c.env))));
 /**
  * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
  * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
@@ -134,18 +160,20 @@ const signingIn = new Alone();
 /** Whether an email's link still works. Its key is far too long to guess. */
 async function linkWorks(c: Context<App>, token: string) {
   const link = await (await authFor(c.env, originOf(c)).$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
-  return Boolean(link && link.expiresAt > new Date());
+  return Boolean(link && link.expiresAt > new Date()) || isInvite(c.env, token);
 }
 const newPassword = z.object({ token: z.string().max(100), newPassword: z.string() });
 /** A reset, written again with only what was read here, so that Better Auth reads the same in it; and whether it can do something. */
-async function resetOf(c: Context<App>, asked: Request): Promise<{ request: Request; works: boolean }> {
+async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () => Promise<Request>; works: boolean }> {
   const { data } = newPassword.safeParse(await asked.json().catch(() => null));
   const headers = new Headers(asked.headers);
   headers.delete("content-length");
   headers.set("content-type", "application/json");
-  const request = new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ?? {}) });
-  const { minPasswordLength: least, maxPasswordLength: most } = (await authFor(c.env, originOf(c)).$context).password.config;
-  return { request, works: Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token))) };
+  const context = await authFor(c.env, originOf(c)).$context, { minPasswordLength: least, maxPasswordLength: most } = context.password.config;
+  // The link of somebody who was named to look after this domain gives the key of a reset: invites.ts. Asked for only once it is alone, and with a password that will be taken.
+  const request = async () => new Request(`${originOf(c)}/api/auth/reset-password`, { method: "POST", headers, body: JSON.stringify(data ? { ...data, token: (works && (await takeInvite(c.env, context, data.token))) || data.token } : {}) });
+  const works = Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token)));
+  return { request, works };
 }
 /**
  * All of the sign-in library that is open here: what our pages ask it, Google's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
@@ -166,7 +194,8 @@ app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   if (/^\/api\/auth\/(callback\/|sign-in\/social$|link-social$)/.test(pathname)) return answer(request);
   if (c.req.method === "POST" && pathname.replace(/\/+$/, "") === "/api/auth/reset-password") {
     const reset = await resetOf(c, request);
-    return reset.works ? signingIn.alone(() => answer(reset.request)) : answer(reset.request);
+    const go = async () => answer(await reset.request());
+    return reset.works ? signingIn.alone(go) : go();
   }
   return signingIn.among(() => answer(request));
 });
@@ -185,12 +214,13 @@ app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMa
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
 
-/** A chapter of the Bible, to read a verse where it stands: /api/bible/ro/43/3 is John 3. The same for everyone. */
+/** A chapter of the Bible, to read a verse where it stands: /api/bible/ro/43/3 is John 3. The same for everyone. From the database; until all of it is there, in a new site's first minutes, from where that has it. */
 const chapterOf = chapters();
 app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async (c) => {
   const book = Number(c.req.param("book")) - 1, chapter = Number(c.req.param("chapter"));
   if (!chapter || chapter > chaptersIn(book)) throw new Refused("missing");
-  return c.json(await chapterOf(c.req.param("lang") as "ro" | "en", book, chapter, c.env.BIBLE_RO, () => inWidePace(c, c.env.CHAPTERS)), 200, { "cache-control": "public, max-age=86400" });
+  const lang = c.req.param("lang") as "ro" | "en";
+  return c.json((await chapterIn(c.env.DB, lang, book, chapter)) ?? (await chapterOf(lang, book, chapter, c.env.BIBLE_RO, () => inWidePace(c, c.env.CHAPTERS))), 200, { "cache-control": "public, max-age=86400" });
 });
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
@@ -260,16 +290,17 @@ app.get("/api/quizzes", async (c) => {
 });
 /** What puts the public quizzes in order. Everyone who opens the site needs it, so all who come within a minute share one reading. */
 const SHELF_MS = 60_000;
-let shelf: { read: Promise<OnShelf[]>; until: number } | null = null;
+const shelves = new WeakMap<Env, { read: Promise<OnShelf[]>; until: number }>(); // each domain has its own
 const shelfOf = (c: Context<App>): Promise<OnShelf[]> => {
+  let shelf = shelves.get(c.env);
   if (!shelf || shelf.until < Date.now()) {
     const next = { read: new Quizzes(c.env.DB, null).shelf(), until: Date.now() + SHELF_MS };
-    next.read.catch(() => void (shelf === next && (shelf = null))); // the next one to ask tries again
-    shelf = next;
+    next.read.catch(() => void (shelves.get(c.env) === next && shelves.delete(c.env))); // the next one to ask tries again
+    shelves.set(c.env, (shelf = next));
   }
   return shelf.read;
 };
-const readAgain = () => void (shelf = null);
+const readAgain = (env: Env) => void shelves.delete(env);
 /** What everyone asks for in the same words, written once for each reading of the shelf. */
 const subjects = new WeakMap<OnShelf[], Promise<string>>();
 const ready = (c: Context<App>, json: string) => c.body(json, 200, { "content-type": "application/json", "cache-control": "no-store" });
@@ -310,25 +341,66 @@ app.on(["GET", "HEAD"], "/media/:id{[0-9a-f]{32}}/:name", async (c) => {
   return url ? c.body(null, 302, { location: url, "cache-control": "private, max-age=1800", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }) : c.notFound();
 });
 
-/** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
+/** Marks a browser without an account, so that its wishes are counted apart from others' on the same network. Gone in a day, as the count is. */
+const GUEST = "wishes";
+/**
+ * Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first.
+ * To a page that asks for events, each step is told as it begins, and then the questions; to anyone else, the questions alone.
+ */
 app.post("/api/wish", async (c) => {
   const who = await meOf(c);
   if (!hasAI(c.env)) throw new Refused("ai");
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
-  const chosen = await grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
+  const known = who ? "" : getCookie(c, GUEST, "host"), browser = known || newSecret();
+  if (!who && !known) setCookie(c, GUEST, browser, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: 24 * 3600 });
   // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
-  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+  const shown = (chosen: Chosen) => (who ? chosen : { ...chosen, questions: chosen.questions.map(withoutAnswer) });
+  const choose = (tell?: (step: Step) => void) => {
+    const choosing = grant(c.env, who ? { person: who.id } : { browser }, c.req.header("cf-connecting-ip") ?? "local", wish, not, tell);
+    c.executionCtx.waitUntil(choosing.catch(() => null).then(() => tellNearlyAll(c.env, Date.now())).catch(console.error)); // nobody waits for it
+    return choosing.then(shown);
+  };
+  if (!c.req.header("accept")?.includes("text/event-stream")) return c.json(await choose());
+  return c.body(await events(choose), 200, AS_EVENTS);
 });
-/** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
+/** The questions with some words, to choose from one by one. */
+app.post("/api/questions", async (c) => {
+  await mayLook(c);
+  const { words, from, count } = z.object({ words: z.string().trim().min(1).max(100), from: z.number().int().min(0).max(20_000).default(0), count: z.number().int().min(1).max(50).default(10) }).parse(await body(c));
+  return c.json(await (await quizzesFor(c)).toPick(words, from, count), 200, { "cache-control": "no-store" });
+});
+/** What somebody writes of a question while they put a quiz together. All else about it, such as where it is from, is not theirs to say here. */
+const { text, options, reference, explanation } = question.shape;
+const written = z.strictObject({ text, options, reference, explanation });
+/**
+ * A quiz put together on the page, kept as the person's own, and waiting for the owner's yes to be for everyone: our questions by their ids, each word for word as it is here,
+ * and those the person wrote, whole. Nobody without an account keeps any.
+ */
 app.post("/api/made", async (c) => {
-  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.string().max(64)).min(1).max(LIMITS.slides) }).parse(await body(c));
   const quizzes = await quizzesFor(c);
-  const quiz = { title, theme: MADE, slides: questions.map((id) => ({ type: "public", id })) };
-  const made = await quizzes.create(await quizzes.whole(quiz), { waits: true });
+  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.union([z.string().max(64), written])).min(1).max(LIMITS.slides) }).parse(await body(c));
+  const quiz = { title, theme: MADE, slides: questions.map((q) => (typeof q === "string" ? { type: "public", id: q } : { type: "question", ...q })) }, whole = await quizzes.whole(quiz);
+  if (whole.slides.some((s) => slideProblems(s).length)) throw new Refused("problems");
+  const made = await quizzes.create(whole, { waits: true });
   clock(c);
   await keepHome(c.env, homeOf(c));
   return c.json(made);
+});
+/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. */
+app.get("/api/quizzes/:id/page", async (c) => {
+  const quiz = await factsOf(c.env.DB, c.req.param("id"));
+  if (!quiz) throw new Refused("missing");
+  const { updatedAt: _, ...facts } = quiz;
+  return c.json(facts);
+});
+/** The names of the public quizzes: how many each theme has and what they are about, or one theme's by what they are about. */
+app.get("/api/listed", async (c) => c.json(await subjectsOf(c.env.DB)));
+app.get("/api/listed/:theme", async (c) => {
+  await mayLook(c);
+  const some = await groups(c.env.DB, c.req.param("theme"));
+  if (!some) throw new Refused("missing");
+  return c.json(some);
 });
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
@@ -337,7 +409,7 @@ app.put("/api/quizzes/:id", async (c) => {
 });
 app.put("/api/quizzes/:id/public", async (c) => {
   const quiz = await (await quizzesFor(c)).publish(c.req.param("id"), (await body(c)) === true);
-  readAgain();
+  readAgain(c.env);
   return c.json(quiz);
 });
 /** Their yes or no to sharing it with everyone. A yes waits for the site's owner. */
@@ -348,17 +420,17 @@ app.put("/api/quizzes/:id/share", async (c) => {
     clock(c);
     await keepHome(c.env, homeOf(c));
   }
-  if (quiz.public) readAgain(); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
+  if (quiz.public) readAgain(c.env); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
 app.delete("/api/quizzes/:id", async (c) => {
-  if (await (await quizzesFor(c)).remove(c.req.param("id"))) readAgain();
+  if (await (await quizzesFor(c)).remove(c.req.param("id"))) readAgain(c.env);
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
-  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files };
+  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
   const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
   const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
@@ -366,23 +438,33 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
   if (mine && bad) throw new Refused("problems");
   if (mine && waits) throw new Refused("preparing");
   const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
-  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
+  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
   if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) throw new Refused("slow");
-  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
-  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) throw new Refused("slow");
-  return viewer;
+  const by = await signedIn(c.env, c.req.raw, originOf(c));
+  if (by && !(await c.env.GAMES.limit({ key: `of ${by.who.id}` })).success) throw new Refused("slow");
+  return by;
 }
 app.post("/api/games", async (c) => {
-  const viewer = await opener(c);
+  const came = await opener(c), viewer = came?.who ?? null;
   const { quizId, friends, alone, apart } = ASKS.GAME.parse(await body(c));
   const quiz = await toPlay(c, viewer, quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart), token, hosts }, 201);
+  const by = alone ? undefined : viewer; // alone there is one place, and nobody to run it for
+  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id, by ? came?.from : undefined);
+  if (by) await keepHosting(c.env, code, by).catch(console.error); // the game goes on, on this device at least
+  return c.json({ code, token, hosts }, 201);
+});
+/** The games this account runs, for its other devices. */
+app.get("/api/games", async (c) => c.json(await hostedBy(c.env, need(await viewerOf(c.env, c.req.raw, originOf(c))))));
+app.post(`${CODE}/host`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const lent = await lendKey(c.env, c.req.param("code"), need(await signedIn(c.env, c.req.raw, originOf(c))));
+  return lent ? c.json(lent) : c.json({ error: "missing" }, 404);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
@@ -392,7 +474,7 @@ app.get(CODE, async (c) => {
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
-  const viewer = await opener(c);
+  const viewer = (await opener(c))?.who ?? null;
   const { quizId, token } = ASKS.OTHER_QUIZ.parse(await body(c));
   const quiz = await toPlay(c, viewer, quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
@@ -478,7 +560,8 @@ app.post("/api/tools/:name", async (c) => {
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
   if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
-  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c));
+  // With words that an assistant can act on.
+  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c)).catch((error) => { throw error instanceof Refused ? new Refused(error.fault, whyNot(error), error.at) : error; });
   madeByAssistant(c, tool.name);
   return c.json(answer);
 });
@@ -531,56 +614,118 @@ async function body(c: Context<App>): Promise<unknown> {
   }
 }
 
-// The site's owner alone. To everyone else these addresses answer as any other that is not there.
+// The owners of this domain alone. To everyone else these addresses answer as any other that is not there.
 const missing = (c: Context<App>) => c.json({ error: "missing" }, 404);
+/** The main site's own name among the domains. */
+const mainOf = (env: Env) => new URL(env.MOVED_TO).host;
 app.use("/api/admin/*", async (c, next) => {
-  if (!(await meOf(c))?.owner) return missing(c);
+  const viewer = await meOf(c), site = c.req.query("site");
+  if (!viewer?.owner) return missing(c);
+  // Another domain is looked after from here by one person only, and nobody else learns that there are others.
+  const at = site === undefined || !viewer.all ? c.env : site === mainOf(c.env) ? c.env : c.env.OTHERS.get(site);
+  if (!at || (site !== undefined && !viewer.all)) return missing(c);
+  c.set("at", at);
+  c.set("all", Boolean(viewer.all));
   await next();
   c.header("cache-control", "no-store");
 });
-const admin = (c: Context<App>) => new Admin(c.env.DB, c.env.MEDIA);
+/** Of the domain that is looked at. */
+const admin = (c: Context<App>) => new Admin(c.get("at").DB, c.get("at").MEDIA);
+app.use("/api/admin/sites", async (c, next) => (c.get("all") ? next() : missing(c)));
+app.use("/api/admin/owners", async (c, next) => (c.get("all") ? next() : missing(c)));
+app.get("/api/admin/sites", async (c) => c.json(await Promise.all(([[mainOf(c.env), c.env], ...c.env.OTHERS] as [string, Env][]).map(async ([site, env]): Promise<AdminSite> => {
+  const its = new Admin(env.DB, env.MEDIA);
+  const [owners, totals] = await Promise.all([its.owners(), its.totals()]);
+  return { site, main: env === c.env, sender: hasMail(env) ? env.MAIL_FROM : "", owners, totals };
+}))));
+const someone = z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]).default("ro") });
+/** `told`: whether an email went to them. Null: they need none, as they can look after it already. Asked again for the same one, it goes out again. */
+app.post("/api/admin/owners", async (c) => {
+  const { email, lang } = someone.parse(await body(c)), env = c.get("at");
+  await admin(c).addOwner(email);
+  const owners = await admin(c).owners(), proven = owners.find((o) => o.email === email)?.state === "proven";
+  return c.json({ owners, told: proven ? null : await invite(env, email, lang, hasGoogle(env)) });
+});
+app.delete("/api/admin/owners", async (c) => (await admin(c).removeOwner(someone.parse(await body(c)).email), c.json({ owners: await admin(c).owners(), told: null })));
 const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
-app.get("/api/admin/now", async (c) => c.json({ ...playingNow(), totals: await admin(c).totals() }));
+app.get("/api/admin/now", async (c) => c.json({ ...playingNow(c.get("at")), totals: await admin(c).totals() }));
 app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
 app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ from }).parse(c.req.query()))));
 app.get("/api/admin/people", async (c) => {
   const { now, ...asked } = z.object({ from, search, sort: z.enum(PEOPLE_SORTS).optional(), now: z.string().optional() }).parse(c.req.query());
   return c.json(await admin(c).people({ ...asked, signedIn: now !== undefined }));
 });
+app.put("/api/admin/people/searches", async (c) => {
+  const { email, searches } = z.object({ email: z.string().max(254), searches: z.number().int().min(1).max(WISHES.most) }).parse(await body(c));
+  return c.json(await admin(c).setSearches(email, searches));
+});
 app.get("/api/admin/quizzes", async (c) => c.json(await admin(c).quizzes(z.object({ from, search, show: z.enum(SHOW).optional(), sort: z.enum(QUIZ_SORTS).optional(), lang: z.enum(["ro", "en"]).optional() }).parse(c.req.query()))));
 app.get("/api/admin/quizzes/:id", async (c) => c.json(await admin(c).quiz(c.req.param("id"))));
 app.post("/api/admin/quizzes/:id/approve", async (c) => {
   const { version } = z.object({ version: z.number().int() }).parse(await body(c));
   const quiz = await admin(c).approve(c.req.param("id"), version);
-  readAgain();
+  readAgain(c.get("at"));
   return c.json(quiz);
 });
 app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   const { version, why } = z.object({ version: z.number().int(), why: z.string().max(LIMITS.why).trim().default("") }).parse(await body(c));
   const quiz = await admin(c).refuse(c.req.param("id"), version, why);
-  readAgain();
+  readAgain(c.get("at"));
   return c.json(quiz);
 });
-const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
+app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
+const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const questionId = z.string().max(64);
 app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));
 app.post("/api/admin/doubts/decide", async (c) => {
   const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown().optional() }).parse(await body(c));
   const done = await (await doubtsFor(c)).decide(id, decision, was, own);
-  readAgain();
+  readAgain(c.get("at"));
   return c.json(done);
 });
 app.post("/api/admin/doubts/undo", async (c) => {
   await (await doubtsFor(c)).undo(z.object({ id: questionId }).parse(await body(c)).id);
-  readAgain();
+  readAgain(c.get("at"));
   return c.json(null);
 });
+const notes = (c: Context<App>) => new OwnerNotes(c.get("at").DB);
+app.get("/api/admin/notes", async (c) => c.json(await notes(c).all()));
+app.get("/api/admin/notes/list", async (c) => c.json(await notes(c).list(z.object({ from }).parse(c.req.query()))));
+const words = z.string().max(LIMITS.note).transform((said) => said.replaceAll("\0", "").trim());
+app.put("/api/admin/notes", async (c) => c.json(await notes(c).write(z.object({ id: questionId.min(1), quiz: z.string().max(64).optional(), said: words, was: words }).parse(await body(c)))));
 
 app.all("/api/*", missing);
 app.on("GET", ["/top/:id", "/en/top/:id"], (c, next) => {
   const now = Object.hasOwn(GONE, c.req.param("id")) && GONE[c.req.param("id")];
   return now ? Promise.resolve(c.redirect(addressIn(isEnglish(c.req.path) ? "en" : "ro", `/top/${now}`))) : next();
 });
+/** For a search and for an assistant. Nothing on the way keeps one: it is asked for again each time, and answered with nothing while it is the same. */
+const readable = (c: Context<App>, text: string, type: string, more: Record<string, string> = {}) => {
+  const etag = `"${Bun.hash(text).toString(36)}"`, headers = { "cache-control": "no-cache", etag, ...more };
+  if (c.req.header("if-none-match")?.split(/\s*,\s*/).some((tag) => tag.replace(/^W\//, "") === etag)) return c.body(null, 304, headers);
+  return c.body(text, 200, { "content-type": `${type}; charset=utf-8`, ...headers });
+};
+const placeOf = (c: Context<App>) => ({ env: c.env, home: homeOf(c) });
+app.get("/robots.txt", (c) => readable(c, robotsTxt(homeOf(c)), "text/plain"));
+app.get("/llms.txt", async (c) => (await mayLook(c), readable(c, await llmsTxt(placeOf(c)), "text/plain")));
+app.get("/sitemap.xml", async (c) => (await mayLook(c), readable(c, await sitemap(placeOf(c)), "application/xml")));
+/** What a phone or a computer calls the app once it is installed. In English every domain's is the same file. */
+app.get("/site.webmanifest", async (c) => {
+  const app = (await (await c.env.ASSETS.fetch(new URL("/site.webmanifest", c.req.url))).json()) as object;
+  return readable(c, JSON.stringify({ ...app, name: c.env.APP_NAME, short_name: c.env.APP_NAME }), "application/manifest+json");
+});
+app.get("/pictures/:name", (c) => {
+  const file = pictureFile(c.req.param("name"));
+  return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
+});
+/** A page as Markdown, at its own address with ".md" after it: /quiz/rc-people-david-1.md, /en/privacy.md, and /index.md for the first one. */
+const asMarkdown = async (c: Context<App>, address: string) => {
+  await mayLook(c);
+  const page = pageOf(address), text = await markdownFor(placeOf(c), page === "/index" ? "/" : page, isEnglish(address) ? "en" : "ro");
+  return text && readable(c, text.text, "text/markdown", { link: `<${text.main}>; rel="canonical"`, vary: "accept" });
+};
+app.get("/:page{.+\\.md}", async (c) => (await asMarkdown(c, new URL(c.req.url).pathname.slice(0, -".md".length))) ?? c.notFound());
 const drawnOnce = new Map<string, { tag: string; html: string }>();
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
@@ -599,27 +744,54 @@ app.get("*", async (c) => {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
+  // An address without a language is in Romanian for a search and a chat; whoever opens it reads their own from the start.
+  const lang = isEnglish(pathname) ? "en" : "ro", languages = c.req.header("accept-language"), home = homeOf(c);
+  const listed = /^\/quiz(zes)?(\/|$)/.test(here);
+  // A program that names no language reads the address for what it is; but the pages that are only text have always been in English for one, as the directories of assistants read them.
+  const reads = isEnglish(pathname) || (!languages && !isPaper(here)) ? lang : languageOf([(languages ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
+  if ((listed || here === "/" || isPaper(here)) && c.req.header("accept")?.includes("text/markdown")) {
+    const text = await asMarkdown(c, pathname);
+    if (text) return text;
+  }
+  if (listed) {
+    if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
+    const tag = page.headers.get("etag");
+    const write = async () => {
+      const about = await pageFor(placeOf(c), here, lang, reads);
+      return about && headIn(lang, c.env.APP_NAME, home, here, about).transform(page).text();
+    };
+    const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
+    const answer = html === null ? headIn(lang, c.env.APP_NAME, home, here).transform(page) : new Response(html, page);
+    const headers = new Headers(answer.headers);
+    headers.delete("etag"); // the file's own: what is in this one changes with the quiz
+    headers.set("cache-control", "no-cache");
+    headers.set("vary", "accept, accept-language, user-agent");
+    if (html === null) headers.set("x-robots-tag", "noindex");
+    return new Response(answer.body, { status: html === null ? 404 : 200, headers });
+  }
   if (!isPaper(here)) {
-    const lang = isEnglish(pathname) ? "en" : "ro", home = homeOf(c), head = headIn(lang, home, here);
     // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
-    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null;
-    if (!tag) return head.transform(page);
-    const key = `${lang} ${home} ${here}`, known = drawnOnce.get(key);
-    if (known?.tag === tag) return new Response(known.html, page);
-    const whole = head.transform(page), html = await whole.text();
+    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null, first = here === "/";
+    // Games, accounts and the leaderboards with people's names are nobody's to find in a search.
+    const kept = (answer: Response) => (first ? answer.headers.set("vary", "accept, accept-language, user-agent") : answer.headers.set("x-robots-tag", "noindex"), answer);
+    const key = `${lang} ${first ? reads : ""} ${home} ${here}`, known = drawnOnce.get(key);
+    if (tag && known?.tag === tag) return kept(new Response(known.html, page));
+    const whole = headIn(lang, c.env.APP_NAME, home, here, first ? (await pageFor(placeOf(c), here, lang, reads))! : undefined).transform(page);
+    if (!tag) return kept(new Response(whole.body, whole));
+    const html = await whole.text();
     if (drawnOnce.size >= 200) drawnOnce.clear(); // each room has an address of its own, and anybody can make one up
     drawnOnce.set(key, { tag, html });
-    return new Response(html, whole);
+    return kept(new Response(html, whole));
   }
   // A page that is only text can be read without running the script: see shared/papers.ts.
   const paper = PAPERS[here];
-  const lang = isEnglish(pathname) ? "en" : languageOf([(c.req.header("accept-language") ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
-  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]) as [string, string];
-  const words = paperWords(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
-  const answer = headIn(lang, homeOf(c), here, { title, lead })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
-    .transform(page);
-  if (!isEnglish(pathname)) answer.headers.append("vary", "accept-language, user-agent");
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[reads === "ro" ? 0 : 1]) as [string, string];
+  const words = paperWords(paper, reads, { name: c.env.APP_NAME, site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const answer = headIn(reads, c.env.APP_NAME, home, here, {
+    title: titled(title, reads, c.env.APP_NAME), lead,
+    words: `<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`,
+  }, lang).transform(page);
+  if (!isEnglish(pathname)) answer.headers.append("vary", "accept, accept-language, user-agent");
   return answer;
 });
 /** What a page asks for by the site's own way is the same as at /api/, under the same rules. */

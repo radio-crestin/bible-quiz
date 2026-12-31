@@ -31,3 +31,11 @@ test("the README opens with a picture and a button to the site", async () => {
   expect(top).toMatch(/<a href="https:\/\/concurs\.versete-biblice\.ro"><img src="docs\/images\/play\.png"/);
   expect(top).toContain('<img src="docs/images/game.webp"');
 });
+
+test("every picture that the script takes is in the README, with words for who doesn't see it, and nothing else is kept beside them", async () => {
+  const taken = [...(await read("scripts/make/pictures.ts")).matchAll(/\bdraw\("(\w+)"/g)].map((m) => `docs/images/${m[1]}.webp`);
+  const shown = [...(await read("README.md")).matchAll(/<img src="(docs\/images\/\w+\.webp)"[^>]* alt="[^"]{20,}"/g)].map((m) => m[1]!);
+  expect(taken.length).toBeGreaterThan(3); // the projector, the host's page, a phone and the end
+  expect(shown.toSorted()).toEqual(taken.toSorted());
+  expect([...new Bun.Glob("docs/images/*.webp").scanSync()].toSorted()).toEqual(taken.toSorted());
+});

@@ -1,15 +1,21 @@
-import type { Database } from "../host/db";
+import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, like as looksLike, or, sql } from "drizzle-orm";
+import { account, game, owner, play, quiz as quizzes, session, user, verification, wishLimit } from "../db/schema";
+import { type Database, list } from "../host/db";
 import { quizProblems } from "../shared/check";
 import type { Shown } from "../shared/media";
 import { type Quiz, quizSchema } from "../shared/quiz";
 import type { Text } from "../shared/text";
+import { PROVEN } from "./auth";
+import { WISHES } from "./choose";
 import { wordsOf } from "./find";
 import { Media } from "./media";
 import type { Note } from "./plays";
 import { Refused, type Standing, quizOf, standingOf } from "./quizzes";
 
 /** How many of a list come at a time. */
-const PAGE = 40;
+export const PAGE = 40;
+/** So many may look after one domain. */
+const OWNERS = 20;
 /** How far back the charts go: 12 whole weeks. */
 const DAYS = 84;
 
@@ -17,21 +23,36 @@ const DAYS = 84;
 export interface Maker { name: string; email: string }
 export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
 export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
-export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null }
+export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
 export interface Some<T> { some: T[]; total: number }
 export interface Totals { people: number; signedIn: number; quizzes: number; public: number; waiting: number; games: number }
 
+/** Who was named to look after a domain. "proven": they can; "unproven": there is an account with this email, and nothing shows yet that it is theirs; "none": no account there yet. */
+export interface AdminOwner { email: string; name: string; state: "proven" | "unproven" | "none" }
+/** One of the domains, for the one who sees them all. */
+export interface AdminSite { site: string; main: boolean; sender: string; owners: AdminOwner[]; totals: Totals }
+
 export const SHOW = ["all", "waiting", "public", "private", "refused"] as const;
 export const QUIZ_SORTS = ["newest", "played", "title"] as const;
 export const PEOPLE_SORTS = ["newest", "name", "quizzes"] as const;
 
-const IS: Record<(typeof SHOW)[number], string> = { all: "true", public: "q.public = 1", waiting: "q.public = 0 AND q.share = 'waiting'", refused: "q.public = 0 AND q.share = 'refused'", private: "q.public = 0 AND q.share IS DISTINCT FROM 'waiting' AND q.share IS DISTINCT FROM 'refused'" };
+const hidden = eq(quizzes.public, 0);
+const IS: Record<(typeof SHOW)[number], SQL | undefined> = {
+  all: undefined, public: eq(quizzes.public, 1), waiting: and(hidden, eq(quizzes.share, "waiting")), refused: and(hidden, eq(quizzes.share, "refused")),
+  private: and(hidden, sql`coalesce(${quizzes.share}, 'no') NOT IN ('waiting', 'refused')`),
+};
 /** Each word that was typed, for LIKE ALL: wordsOf leaves letters and digits alone, so none of them is a wildcard. */
 const like = (typed: string) => wordsOf(typed.slice(0, 100)).slice(0, 8).map((w) => `%${w}%`);
-const quizColumns = `q.id, card::json ->> 'title' AS title, q.questions, q.public, q.share, q.created_at, q.shared_at, u.name, u.email, coalesce(p.games, 0) AS games`;
-const QUIZ = `quiz q LEFT JOIN "user" u ON u.id = q.owner_id LEFT JOIN play p ON p.quiz_id = q.id`;
+/** That all of these words are in what it says somewhere: plain() (migrations/0003_search.sql) takes capitals and marks off. */
+const has = (words: string[], ...where: SQLWrapper[]) => (words.length ? sql`plain(concat_ws(' ', ${sql.join(where, sql`, `)})) LIKE ALL (${list(words)}::text[])` : undefined);
+const titleIn = (lang: "ro" | "en") => sql`(${quizzes.card}::json -> 'title' ->> ${lang}::text)`;
+const games = sql<number>`coalesce(${play.games}, 0)`;
+const quizColumns = {
+  id: quizzes.id, title: sql<string>`${quizzes.card}::json ->> 'title'`, questions: quizzes.questions, public: quizzes.public, share: quizzes.share, created_at: quizzes.createdAt, shared_at: quizzes.sharedAt,
+  name: user.name, email: user.email, games,
+};
 interface QuizRow { id: string; title: string; questions: number; public: number; share: string | null; created_at: number; shared_at: number | null; name: string | null; email: string | null; games: number }
 const quizFrom = (r: QuizRow): AdminQuiz => ({
   id: r.id, title: JSON.parse(r.title), questions: r.questions, standing: standingOf(r), maker: r.email === null ? null : { name: r.name ?? "", email: r.email },
@@ -46,32 +67,62 @@ export class Admin {
   constructor(private readonly db: Database, private readonly media = new Media(db, "", "")) {}
 
   async totals(now = Date.now()): Promise<Totals> {
-    return (await this.db.prepare(
-      `SELECT (SELECT count(*) FROM "user") AS people, (SELECT count(DISTINCT "userId") FROM session WHERE "expiresAt" > ?1::timestamptz) AS "signedIn",
-         (SELECT count(*) FROM quiz) AS quizzes, (SELECT count(*) FROM quiz WHERE public = 1) AS public, (SELECT count(*) FROM quiz q WHERE ${IS.waiting}) AS waiting,
-         (SELECT coalesce(sum(games), 0) FROM play) AS games`,
-    ).bind(new Date(now).toISOString()).first<Totals>())!;
+    const { read } = this.db;
+    const [[people], [signedIn], [all], [played]] = await Promise.all([
+      read.select({ n: count() }).from(user),
+      read.select({ n: sql<number>`count(DISTINCT ${session.userId})` }).from(session).where(gt(session.expiresAt, new Date(now))),
+      read.select({ quizzes: count(), public: sql<number>`count(*) FILTER (WHERE ${IS.public})`, waiting: sql<number>`count(*) FILTER (WHERE ${IS.waiting})` }).from(quizzes),
+      read.select({ n: sql<number>`coalesce(sum(${play.games}), 0)` }).from(play),
+    ]);
+    return { people: people!.n, signedIn: signedIn!.n, ...all!, games: played!.n };
+  }
+
+  async owners(): Promise<AdminOwner[]> {
+    return this.db.read.select({
+      email: owner.email, name: sql<string>`coalesce(${user.name}, '')`, state: sql<AdminOwner["state"]>`CASE WHEN ${user.id} IS NULL THEN 'none' WHEN ${PROVEN} THEN 'proven' ELSE 'unproven' END`,
+    }).from(owner).leftJoin(user, eq(sql`lower(${user.email})`, owner.email)).orderBy(owner.addedAt, owner.email);
+  }
+
+  /** From then on, whoever proves this email at this domain looks after it. Once more changes nothing. */
+  async addOwner(email: string, now = Date.now()) {
+    await this.db.write(async (db) => {
+      const there = await db.select({ email: owner.email }).from(owner);
+      if (there.some((o) => o.email === email)) return;
+      if (there.length >= OWNERS) throw new Refused("full");
+      await db.insert(owner).values({ email, addedAt: now });
+    });
+  }
+
+  /** At once: who they are is asked again with each thing they do. Their account and their quizzes stay theirs. */
+  async removeOwner(email: string) {
+    await this.db.write(async (db) => {
+      await db.delete(owner).where(eq(owner.email, email));
+      await db.delete(verification).where(and(looksLike(verification.identifier, "look-after:%"), eq(verification.value, email))); // nor does an older link work, should they be named again
+    });
   }
 
   async waiting(): Promise<number> {
-    return (await this.db.prepare(`SELECT count(*) AS n FROM quiz q WHERE ${IS.waiting}`).first<{ n: number }>())!.n;
+    return (await this.db.read.select({ n: count() }).from(quizzes).where(IS.waiting))[0]!.n;
   }
 
   async quizzes({ search = "", show = "all", sort = "newest", lang = "ro", from = 0 }: { search?: string; show?: (typeof SHOW)[number]; sort?: (typeof QUIZ_SORTS)[number]; lang?: "ro" | "en"; from?: number }): Promise<Some<AdminQuiz>> {
     // The one that waits longest comes first, whatever else is chosen.
-    const order = show === "waiting" ? "q.shared_at" : { newest: "q.created_at DESC", played: "games DESC", title: `plain(coalesce(nullif(card::json #>> '{title,${lang}}', ''), card::json #>> '{title,${lang === "ro" ? "en" : "ro"}}', ''))` }[sort];
-    const typed = like(search);
-    const where = `${IS[show]}${typed.length ? ` AND plain(concat_ws(' ', card::json #>> '{title,ro}', card::json #>> '{title,en}', u.name, u.email)) LIKE ALL (?1::text[])` : ""}`;
-    const [found, total] = await this.db.batch<QuizRow & { n: number }>([
-      this.db.prepare(`SELECT ${quizColumns} FROM ${QUIZ} WHERE ${where} ORDER BY ${order}, q.n DESC LIMIT ${PAGE} OFFSET ?2`).bind(typed, from),
-      this.db.prepare(`SELECT count(*) AS n FROM ${QUIZ} WHERE ${where}`).bind(typed),
+    const order = show === "waiting" ? quizzes.sharedAt : { newest: desc(quizzes.createdAt), played: desc(games), title: sql`plain(coalesce(nullif(${titleIn(lang)}, ''), ${titleIn(lang === "ro" ? "en" : "ro")}, ''))` }[sort];
+    const where = and(IS[show], has(like(search), titleIn("ro"), titleIn("en"), user.name, user.email));
+    const [found, [total]] = await Promise.all([
+      this.all().where(where).orderBy(order, desc(quizzes.n)).limit(PAGE).offset(from),
+      this.db.read.select({ n: count() }).from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).where(where),
     ]);
-    return { some: found!.results.map(quizFrom), total: total!.results[0]!.n };
+    return { some: found.map(quizFrom), total: total!.n };
+  }
+
+  private all() {
+    return this.db.read.select(quizColumns).from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).leftJoin(play, eq(play.quizId, quizzes.id));
   }
 
   async quiz(id: string): Promise<AdminQuizFull> {
-    const row = await this.db.prepare(`SELECT ${quizColumns}, q.version, q.data, q.owner_id, q.share_why FROM ${QUIZ} WHERE q.id = ?`).bind(id)
-      .first<QuizRow & { version: number; data: string; owner_id: string | null; share_why: string | null }>();
+    const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy })
+      .from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).leftJoin(play, eq(play.quizId, quizzes.id)).where(eq(quizzes.id, id));
     if (!row) throw new Refused("missing");
     const quiz = quizSchema.parse(quizOf(row)), { files, waits } = await this.media.toPlay(quiz.slides);
     return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, files, waits };
@@ -83,64 +134,71 @@ export class Admin {
     if (quiz.version !== version || quiz.standing !== "waiting") throw new Refused("changed");
     if (quiz.problems.length) throw new Refused("problems");
     if (quiz.waits) throw new Refused("preparing");
-    return this.decide(id, version, "public = 1, share = NULL, share_why = NULL", "share = 'waiting'");
+    return this.decide(id, version, { public: 1, share: null, shareWhy: null }, eq(quizzes.share, "waiting"));
   }
 
   /** Not into the public list, or out of it again. The site's own quizzes have a switch of their own, where they are edited. */
   async refuse(id: string, version: number, why: string): Promise<AdminQuizFull> {
-    return this.decide(id, version, "public = 0, share = 'refused', share_why = ?3", "owner_id IS NOT NULL AND (public = 1 OR share = 'waiting')", why || null);
+    return this.decide(id, version, { public: 0, share: "refused", shareWhy: why || null }, and(isNotNull(quizzes.ownerId), or(eq(quizzes.public, 1), eq(quizzes.share, "waiting"))));
   }
 
-  private async decide(id: string, version: number, set: string, where: string, ...values: (string | null)[]) {
-    const { meta } = await this.db.prepare(`UPDATE quiz SET ${set}, shared_at = NULL WHERE id = ?1 AND version = ?2 AND ${where}`).bind(id, version, ...values).run();
-    if (!meta.changes) throw new Refused("changed");
+  private async decide(id: string, version: number, set: Partial<typeof quizzes.$inferInsert>, where: SQL | undefined) {
+    const done = await this.db.write((db) => db.update(quizzes).set({ ...set, sharedAt: null }).where(and(eq(quizzes.id, id), eq(quizzes.version, version), where)).returning({ id: quizzes.id }));
+    if (!done.length) throw new Refused("changed");
     return this.quiz(id);
   }
 
   async people({ search = "", sort = "newest", signedIn = false, from = 0 }: { search?: string; sort?: (typeof PEOPLE_SORTS)[number]; signedIn?: boolean; from?: number }, now = Date.now()): Promise<Some<AdminPerson>> {
-    const typed = like(search), at = new Date(now).toISOString();
-    const order = { newest: `u."createdAt" DESC`, name: "plain(u.name) = '', plain(u.name)", quizzes: "quizzes DESC" }[sort];
-    const FROM = `"user" u LEFT JOIN (SELECT "userId", count(*) AS n, max("createdAt") AS since FROM session WHERE "expiresAt" > ?2::timestamptz GROUP BY "userId") s ON s."userId" = u.id`;
-    const where = `?2::text <> ''${signedIn ? " AND s.n > 0" : ""}${typed.length ? " AND plain(concat_ws(' ', u.name, u.email)) LIKE ALL (?1::text[])" : ""}`;
-    const has = (what: string) => `EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND ${what})`;
-    const [found, total] = await this.db.batch<Record<string, any>>([
-      this.db.prepare(
-        `SELECT u.name, u.email, u."createdAt", ${has(`a."providerId" = 'google'`)} AS google, ${has("a.password IS NOT NULL")} AS password,
-           (SELECT count(*) FROM quiz WHERE owner_id = u.id) AS quizzes, coalesce(s.n, 0) AS "signedIn", s.since
-         FROM ${FROM} WHERE ${where} ORDER BY ${order}, u.id LIMIT ${PAGE} OFFSET ?3`,
-      ).bind(typed, at, from),
-      this.db.prepare(`SELECT count(*) AS n FROM ${FROM} WHERE ${where}`).bind(typed, at),
+    const { read } = this.db;
+    const open = read.select({ userId: session.userId, n: count().as("n"), since: sql<Date>`max(${session.createdAt})`.as("since") }).from(session).where(gt(session.expiresAt, new Date(now))).groupBy(session.userId).as("open");
+    const way = (what: SQL | undefined) => sql<boolean>`EXISTS (SELECT 1 FROM ${account} WHERE ${and(eq(account.userId, user.id), what)})`;
+    const made = sql<number>`(SELECT count(*) FROM ${quizzes} WHERE ${quizzes.ownerId} = ${user.id})`;
+    const name = sql`plain(${user.name})`;
+    const order = { newest: [desc(user.createdAt)], name: [sql`${name} = ''`, name], quizzes: [desc(made)] }[sort];
+    const where = and(signedIn ? gt(open.n, 0) : undefined, has(like(search), user.name, user.email));
+    const [found, [total]] = await Promise.all([
+      read.select({
+        name: user.name, email: user.email, createdAt: user.createdAt, google: way(eq(account.providerId, "google")), password: way(isNotNull(account.password)),
+        quizzes: made, signedIn: sql<number>`coalesce(${open.n}, 0)`, since: open.since, searches: sql<number>`coalesce(${wishLimit.searches}, ${WISHES.each}::int)`,
+      }).from(user).leftJoin(open, eq(open.userId, user.id)).leftJoin(wishLimit, eq(wishLimit.userId, user.id)).where(where).orderBy(...order, user.id).limit(PAGE).offset(from),
+      read.select({ n: count() }).from(user).leftJoin(open, eq(open.userId, user.id)).where(where),
     ]);
-    return {
-      some: found!.results.map((r) => ({ ...r, createdAt: new Date(r.createdAt).getTime(), since: r.since && new Date(r.since).getTime() }) as AdminPerson),
-      total: total!.results[0]!.n,
-    };
+    return { some: found.map((r) => ({ ...r, createdAt: r.createdAt.getTime(), since: r.since && r.since.getTime() })), total: total!.n };
+  }
+
+  /** How many quizzes a day this person may describe from now on, also today. */
+  async setSearches(email: string, n: number): Promise<{ searches: number }> {
+    await this.db.write(async (db) => {
+      const [who] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+      if (!who) throw new Refused("missing");
+      if (n === WISHES.each) await db.delete(wishLimit).where(eq(wishLimit.userId, who.id));
+      else await db.insert(wishLimit).values({ userId: who.id, searches: n }).onConflictDoUpdate({ target: wishLimit.userId, set: { searches: n } });
+    });
+    return { searches: n };
   }
 
   /** The history, the newest first. */
   async games({ from = 0 }: { from?: number } = {}): Promise<Some<AdminGame>> {
-    const [found, total] = await this.db.batch<Record<string, any>>([
-      this.db.prepare(
-        `SELECT g.id, q.card::json ->> 'title' AS title, g.way, g.began, g.ended, g.how, g.players, g.seen, g.questions, g.score
-         FROM game g LEFT JOIN quiz q ON q.id = g.quiz_id ORDER BY g.began DESC, g.id LIMIT ${PAGE} OFFSET ?1`,
-      ).bind(from),
-      this.db.prepare("SELECT count(*) AS n FROM game"),
+    const [found, [total]] = await Promise.all([
+      this.db.read.select({
+        id: game.id, title: sql<string | null>`${quizzes.card}::json ->> 'title'`, way: sql<AdminGame["way"]>`${game.way}`, began: game.began, ended: game.ended, how: game.how, players: game.players, seen: game.seen,
+        questions: game.questions, score: game.score,
+      }).from(game).leftJoin(quizzes, eq(quizzes.id, game.quizId)).orderBy(desc(game.began), game.id).limit(PAGE).offset(from),
+      this.db.read.select({ n: count() }).from(game),
     ]);
-    return { some: found!.results.map((r) => ({ ...r, title: r.title && JSON.parse(r.title) }) as AdminGame), total: total!.results[0]!.n };
+    return { some: found.map((r) => ({ ...r, title: r.title && JSON.parse(r.title) })), total: total!.n };
   }
 
   /** How many games began on each of the last days, as they are counted in Romania, and how many played in them. Every day is there, also an empty one. */
   async days(now = Date.now()): Promise<{ days: AdminDay[]; /** The first game in the history. */ first: number | null }> {
-    const [days, first] = await this.db.batch<Record<string, any>>([
-      this.db.prepare(
-        `WITH today AS (SELECT (to_timestamp(?1::bigint / 1000.0) AT TIME ZONE 'Europe/Bucharest')::date AS day)
-         SELECT to_char(d, 'YYYY-MM-DD') AS day, count(g.id) AS games, coalesce(sum(g.players), 0) AS players
-         FROM today, generate_series(today.day - ${DAYS - 1}, today.day, interval '1 day') d
-         LEFT JOIN game g ON g.began >= ?1::bigint - ${(DAYS + 1) * 86_400_000}::bigint AND (to_timestamp(g.began / 1000.0) AT TIME ZONE 'Europe/Bucharest')::date = d::date
-         GROUP BY d ORDER BY d`,
-      ).bind(now),
-      this.db.prepare("SELECT min(began) AS first FROM game"),
+    const here = (at: SQLWrapper) => sql`(to_timestamp(${at} / 1000.0) AT TIME ZONE 'Europe/Bucharest')::date`;
+    const today = here(sql`${now}::bigint`), day = sql`day::date`;
+    const [days, [first]] = await Promise.all([
+      this.db.read.select({ day: sql<string>`to_char(day, 'YYYY-MM-DD')`, games: count(game.id), players: sql<number>`coalesce(sum(${game.players}), 0)` })
+        .from(sql`generate_series(${today} - ${DAYS - 1}::int, ${today}, interval '1 day') AS day`)
+        .leftJoin(game, and(gt(game.began, now - (DAYS + 1) * 86_400_000), sql`${here(game.began)} = ${day}`)).groupBy(sql`day`).orderBy(sql`day`),
+      this.db.read.select({ first: sql<number | null>`min(${game.began})` }).from(game),
     ]);
-    return { days: days!.results as AdminDay[], first: first!.results[0]!.first };
+    return { days, first: first!.first };
   }
 }

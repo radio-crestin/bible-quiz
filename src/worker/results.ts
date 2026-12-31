@@ -1,4 +1,7 @@
-import type { Database } from "../host/db";
+import { and, desc, eq, gt, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { quiz as quizzes, result } from "../db/schema";
+import { type Database, list } from "../host/db";
 import { playable } from "../shared/check";
 import { type Slide, quizSchema } from "../shared/quiz";
 import { quizOf } from "./quizzes";
@@ -13,56 +16,57 @@ export interface NewResult extends Place { player: string }
 /** A quiz, and the hash of a browser's key for it. */
 export type Mine = [quizId: string, player: string];
 
+const these = (mine: Mine[]) => sql`(${result.quizId}, ${result.player}) IN (SELECT * FROM unnest(${list(mine.map(([quiz]) => quiz))}::text[], ${list(mine.map(([, player]) => player))}::text[]))`;
+
 /** What the leaderboards keep: see migrations/0005_results.sql. Nothing older than KEPT_DAYS is ever read, and `sweep` deletes it. */
 export class Results {
   constructor(private readonly db: Database) {}
 
-  /** Each player has one row for a quiz: their best game. `results`: in the game's order, which a tie keeps. Nothing is kept if the quiz changed since the game began with `slides`. */
+  /** Each player has one row for a quiz: their best game, also of two at once. `results`: in the game's order, which a tie keeps. Nothing is kept if the quiz changed since the game began with `slides`. */
   async save(quizId: string, slides: Slide[], results: NewResult[], now: number) {
     if (!results.length) return;
-    const quiz = await this.db.prepare("SELECT owner_id, version, data FROM quiz WHERE id = ?").bind(quizId).first<{ owner_id: string | null; version: number; data: string }>();
+    const [quiz] = await this.db.read.select({ owner_id: quizzes.ownerId, version: quizzes.version, data: quizzes.data }).from(quizzes).where(eq(quizzes.id, quizId));
     if (!quiz || rulesOf(playable(quizSchema.parse(quizOf(quiz)))) !== rulesOf(slides)) return;
-    const put = this.db.prepare(
-      `INSERT INTO result (quiz_id, player, name, score, hits, at) SELECT id, ?2, ?3, ?4::int, ?5::int, ?6::bigint FROM quiz WHERE id = ?1 AND version = ?7 AND public = 1
-       ON CONFLICT (quiz_id, player) DO UPDATE SET name = excluded.name, score = excluded.score, hits = excluded.hits, at = excluded.at WHERE excluded.score > result.score OR result.at <= ?8`,
-    );
-    await this.db.batch(results.map((r, i) => put.bind(quizId, r.player, r.name, r.score, r.hits, now + i, quiz.version, now - KEPT_MS)));
+    const best = new Map<string, NewResult & { at: number }>();
+    results.forEach((r, i) => { if (r.score > (best.get(r.player)?.score ?? -1)) best.set(r.player, { ...r, at: now + i }); });
+    await this.db.write(async (db) => {
+      const same = await db.select({ id: quizzes.id }).from(quizzes).where(and(eq(quizzes.id, quizId), eq(quizzes.version, quiz.version), eq(quizzes.public, 1))).for("key share"); // it cannot be deleted meanwhile
+      if (!same.length) return;
+      await db.insert(result).values([...best.values()].map(({ player, name, score, hits, at }) => ({ quizId, player, name, score, hits, at }))).onConflictDoUpdate({
+        target: [result.quizId, result.player], set: { name: sql`excluded.name`, score: sql`excluded.score`, hits: sql`excluded.hits`, at: sql`excluded.at` },
+        setWhere: or(sql`excluded.score > ${result.score}`, lte(result.at, now - KEPT_MS)),
+      });
+    });
   }
 
   async top(quizId: string, now: number): Promise<Place[]> {
-    const { results } = await this.db
-      .prepare("SELECT name, score, hits FROM result WHERE quiz_id = ?1 AND at > ?2 ORDER BY score DESC, at LIMIT ?3")
-      .bind(quizId, now - KEPT_MS, SHOWN)
-      .all<Place>();
-    return results;
+    const { placeholder: place } = sql;
+    return this.db.often("top", (read) => read.select({ name: result.name, score: result.score, hits: result.hits }).from(result)
+      .where(and(eq(result.quizId, place("quizId")), gt(result.at, place("since")))).orderBy(desc(result.score), result.at).limit(place("most")), { quizId, since: now - KEPT_MS, most: SHOWN });
   }
 
   /** The quizzes that have results. */
   async quizzes(): Promise<string[]> {
-    const { results } = await this.db.prepare("SELECT DISTINCT quiz_id AS id FROM result").all<{ id: string }>();
-    return results.map((r) => r.id);
+    return (await this.db.read.selectDistinct({ id: result.quizId }).from(result)).map((r) => r.id);
   }
 
   /** The results of one browser, and their places. */
   async mine(mine: Mine[], now: number): Promise<OwnResult[]> {
-    const { results } = await this.db
-      .prepare(
-        `SELECT r.quiz_id AS "quizId", r.name, r.score, r.hits, r.at, (q.data::json -> 'title')::text AS title,
-           (SELECT count(*) + 1 FROM result o WHERE o.quiz_id = r.quiz_id AND o.at > ?2 AND (o.score > r.score OR (o.score = r.score AND o.at < r.at))) AS place
-         FROM json_array_elements(?1::json) k JOIN result r ON r.quiz_id = k ->> 0 AND r.player = k ->> 1 JOIN quiz q ON q.id = r.quiz_id
-         WHERE r.at > ?2 ORDER BY r.at DESC`,
-      )
-      .bind(JSON.stringify(mine), now - KEPT_MS)
-      .all<Omit<OwnResult, "title" | "until"> & { title: string; at: number }>();
-    return results.map(({ at, title, ...r }) => ({ ...r, title: JSON.parse(title), until: at + KEPT_MS }));
+    if (!mine.length) return [];
+    const kept = now - KEPT_MS, other = alias(result, "other");
+    const rows = await this.db.read.select({
+      quizId: result.quizId, name: result.name, score: result.score, hits: result.hits, at: result.at, title: sql<string>`${quizzes.card}::json ->> 'title'`,
+      place: sql<number>`(SELECT count(*) + 1 FROM ${result} ${other} WHERE ${other.quizId} = ${result.quizId} AND ${other.at} > ${kept} AND (${other.score} > ${result.score} OR (${other.score} = ${result.score} AND ${other.at} < ${result.at})))`,
+    }).from(result).innerJoin(quizzes, eq(quizzes.id, result.quizId)).where(and(these(mine), gt(result.at, kept))).orderBy(desc(result.at));
+    return rows.map(({ at, title, ...r }) => ({ ...r, title: JSON.parse(title), until: at + KEPT_MS }));
   }
 
   async remove(mine: Mine[]) {
-    await this.db.prepare("DELETE FROM result WHERE (quiz_id, player) IN (SELECT k ->> 0, k ->> 1 FROM json_array_elements(?1::json) k)").bind(JSON.stringify(mine)).run();
+    if (mine.length) await this.db.write((db) => db.delete(result).where(these(mine)));
   }
 
   /** Every hour: deletes what would be kept for too long before the next time. */
   async sweep(now: number) {
-    await this.db.prepare("DELETE FROM result WHERE at <= ?1").bind(now - KEPT_MS + HOUR).run();
+    await this.db.write((db) => db.delete(result).where(lte(result.at, now - KEPT_MS + HOUR)));
   }
 }

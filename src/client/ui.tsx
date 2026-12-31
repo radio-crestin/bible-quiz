@@ -13,11 +13,11 @@ import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
-import { everyFew, lang, leaderboardIn, t } from "./words";
+import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
-export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+export const Icon = ({ name, look = "" }: { name: IconName; look?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
@@ -73,8 +73,8 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
-/** `corner`: beside the language. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
-export function TopBar({ children, corner, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+/** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
+export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
@@ -85,7 +85,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
   return (
     <header class="top">
       {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
-      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
+      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && inGame && (e.preventDefault(), onBack())}><Logo /></a>
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
@@ -93,7 +93,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
           {places.slice(-1).map(link)}
         </nav>
       )}
-      {corner}<LanguageButton />
+      {corner}<LanguageButton />{last}
     </header>
   );
 }
@@ -111,16 +111,19 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
   );
 }
 
+/** The page's own title in the browser, while it is open; null: the site's name. */
+export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTitle.set(title), () => pageTitle.set(null)), [title]);
+
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);
 /** One thing to do or a few to set, in the middle of the stage. */
-export function Centre({ children }: { children: ComponentChildren }) {
+export function Centre({ onBack, children }: { onBack?: () => void; children: ComponentChildren }) {
   useLayoutEffect(() => (onStage.set(true), () => onStage.set(false)), []);
-  return <><TopBar /><main class="centre">{children}</main></>;
+  return <><TopBar onBack={onBack} /><main class="centre">{children}</main></>;
 }
 /** A card there with its name, and what it asks for. */
-export const Sheet = ({ title, lead, children, onSend, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; after?: ComponentChildren }) => (
-  <Centre>
+export const Sheet = ({ title, lead, children, onSend, onBack, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; onBack?: () => void; after?: ComponentChildren }) => (
+  <Centre onBack={onBack}>
     <form class="card account sign-in pop" onSubmit={(e) => (e.preventDefault(), onSend?.(e.currentTarget))}><header><h1>{title}</h1>{lead && <p>{lead}</p>}</header>{children}</form>
     {after}
   </Centre>
@@ -141,7 +144,7 @@ export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
 /** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
 export const Medal = ({ place }: { place: number | string }) => <span class={`medal ${place === 1 || place === 2 || place === 3 ? `m${place}` : "plain"}`}>{place || "–"}</span>;
 
-/** A code is for whoever is in the room, so its address says no language: each phone opens the page in its own. */
+/** A code is for whoever is in the room, so its address says no language: each phone opens the page in the game's own, or in the one it was set to. */
 export function QR({ text: link, label }: { text: string; label: string }) {
   const text = location.origin + pageOf(link.slice(location.origin.length));
   const { d, size } = useMemo(() => {
@@ -158,7 +161,7 @@ export function QR({ text: link, label }: { text: string; label: string }) {
   );
 }
 
-/** For a link that one person sends to another: it opens in the language they wrote in. */
+/** For a link that one person sends to another: it opens in the language they wrote in, until the game says its host's. */
 export const joinAddress = (code: string) => location.origin + address(`/${code}`);
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
@@ -240,6 +243,22 @@ export function LinkLost({ link }: { link: LinkState }) {
   return link === "lost" ? <p class="lost" role="status">{t.lost}</p> : null;
 }
 
+/** On the name of whoever is away: they looked at something else, or lost the line. */
+export const IsAway = () => <><Icon name="pause" look="is-away" /><span class="spoken">({t.paused})</span></>;
+
+/** The letters of the names that the big screen's lower line holds beside the rest: a name more is counted instead, as a line that is cut hides who else is away. */
+const LETTERS = 28;
+/** Who is away while the game goes on for the others: so many by name, and how many more. It stands where nothing else moves for it. */
+export function AwayNow({ view, most }: { view: View; most: number }) {
+  const { names = [], more = 0 } = view.paused ?? {};
+  const others = names.filter((p) => p.id !== view.me?.id);
+  if (!others.length && !more) return null;
+  let shown = 0;
+  for (let letters = 0; shown < Math.min(most, others.length) && (letters += others[shown]!.name.length + 2) && (!shown || letters <= LETTERS); ) shown++;
+  const rest = more + others.length - shown;
+  return <p class="away-now" role="status"><Icon name="pause" /><span class="away-who"><span>{t.onPause}&nbsp;</span><span>{others.slice(0, shown).map((p) => p.name).join(", ") || counted(more, "player")}</span></span>{others.length > 0 && rest > 0 && <span class="away-more">+{num(rest)}</span>}</p>;
+}
+
 /** Runs `then` when the game reaches a new moment; not for the one it is in when the page opens. */
 export function useMoment(view: View | null, then: (view: View, before: View) => void) {
   const before = useRef<View | null>(null);
@@ -258,7 +277,7 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
     const start = performance.now() + delay;
     let frame = requestAnimationFrame(function step(at) {
       const part = Math.min(1, Math.max(0, (at - start) / ms));
-      set(Math.round(from + (to - from) * (1 - (1 - part) ** 3)));
+      set(part < 1 ? Math.round(from + (to - from) * (1 - (1 - part) ** 3)) : to); // a team's may end in a part of a point
       if (part < 1) frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
@@ -308,4 +327,20 @@ export function TimeBar({ way, since, until, label, children }: { way: "fills" |
   useGlide(bar, since, until, { back: goes, short: goes ? "1.1em" : "0px", on });
   useGlide(ride, since, until, { back: true, on: goes });
   return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
+}
+
+const FITS_MS = 320;
+
+/** A box as wide as its one line of words, which grows or shrinks smoothly to the new ones when `words` change, and takes what stands beside it along. */
+export function useFits(words: string | number) {
+  const box = useRef<HTMLSpanElement>(null), wide = useRef(0), grows = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const line = box.current?.firstElementChild as HTMLElement | null;
+    if (!line) return;
+    const from = grows.current?.playState === "running" ? box.current!.offsetWidth : wide.current, to = (wide.current = line.offsetWidth);
+    if (!from || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grows.current?.cancel();
+    grows.current = box.current!.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: FITS_MS, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+  }, [words]);
+  return box;
 }

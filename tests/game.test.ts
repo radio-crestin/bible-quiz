@@ -643,3 +643,178 @@ describe("pictures and videos", () => {
     for (const wrong of [{ type: "video", media: { id: "../../etc", kind: "video" } }, { type: "video", media: { id: id(1), kind: "page" } }]) expect(() => problems([wrong])).toThrow();
   });
 });
+
+describe("the warm-up", () => {
+  const warm = (warmUp?: Question[]) => { const game = start(); game.state.warmUp = warmUp; return game; };
+  const told = (game: Game) => (["player", "host", "screen"] as const).map((role) => game.view(role, 0, all, role === "player" ? "Ana" : undefined).warmUp);
+
+  test("everybody can be sent there and called back, only in the lobby and where there are questions; the start ends it, and nothing of the game changes", () => {
+    const game = warm([ask({ text: t("Warm?") })]);
+    expect(told(game)).toEqual([false, false, false]);
+    expect([game.setWarmAll(true), game.setWarmAll(true)]).toEqual([true, false]);
+    expect(told(game)).toEqual([true, true, true]);
+    expect([game.setWarmAll(false), ...told(game)]).toEqual([true, false, false, false]);
+    game.setWarmAll(true);
+    game.next("lobby", -1, 1000);
+    expect(told(game)).toEqual([undefined, undefined, undefined]);
+    expect(game.setWarmAll(true)).toBe(false);
+    expect(game.view("player", 1000, all, "Ana")).toMatchObject({ index: 0, total: 2, questions: 2, slide: { text: t("Who built the ark?") }, me: { score: 0, hits: 0, result: null } });
+    game.finish(2000);
+    game.again(3000);
+    expect(told(game)).toEqual([false, false, false]); // the same people wait again: they can warm up, and nobody is sent there yet
+    for (const none of [undefined, []]) expect([warm(none).setWarmAll(true), ...told(warm(none))]).toEqual([false, undefined, undefined, undefined]);
+  });
+
+  test("a quiz can have its own questions, complete and with only words, or none", () => {
+    const quiz = (warmUp?: unknown) => quizSchema.safeParse({ title: "Q", slides: [], warmUp });
+    expect(quiz().data!.warmUp).toBeUndefined();
+    expect(quiz({ on: false }).data!.warmUp).toEqual({ on: false, questions: [] });
+    expect(quiz({ questions: [ask()] }).data!.warmUp).toMatchObject({ on: true, questions: [{ text: t("Who built the ark?") }] });
+    const many = (n: number) => ({ questions: Array.from({ length: n }, () => ask()) });
+    expect([quiz(many(20)).success, quiz(many(21)).success]).toEqual([true, false]);
+    for (const bad of [ask({ text: t("") }), ask({ options: [{ text: t("a"), correct: false }, { text: t("b"), correct: false }] }), ask({ media: { id: "a".repeat(32), kind: "picture" } }), { type: "info", text: t("Hi") }]) expect(quiz({ questions: [bad] }).success).toBe(false);
+  });
+});
+
+describe("a game that doesn't move on by itself", () => {
+  const info: Slide = { type: "info", text: t("Rest"), body: t("") };
+  const all = new Set(["ana", "dan"]);
+  const play = (way: "friends" | "alone" | "online" | "hall", auto: boolean) => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask(), info, ask()], auto, leaderboardEvery: 1 }, 0, way), names = way === "alone" ? ["ana"] : [...all];
+    for (const id of names) game.join(id, id, "hash", new Set(), 0);
+    let at = 0;
+    const seen: string[] = [], points: number[] = [];
+    game.next("lobby", -1, at);
+    for (let n = 0; n < 40 && game.state.phase !== "podium"; n++) {
+      const { phase, index, opensAt, closesAt } = game.state;
+      if (phase === "open") {
+        expect([way, closesAt > opensAt]).toEqual([way, true]); // every question has its clock
+        names.forEach((id, i) => game.answer(id, index, [0], opensAt + 1000 + 8000 * i));
+      }
+      const by = game.due === null ? "press" : "itself";
+      seen.push(`${phase} ${by}`);
+      if (game.due === null) game.next(phase, index, (at += 3_600_000));
+      else game.tick((at = game.due));
+      if (phase === "open") points.push(...names.map((id) => game.players.get(id)!.result!.points));
+    }
+    return { game, seen: [...new Set(seen)], points };
+  };
+
+  test("the answer, the leaderboard and each slide wait for a press, and nothing else does; online all goes by itself", () => {
+    const waits = (way: Parameters<typeof play>[0], auto: boolean) => play(way, auto).seen.filter((s) => s.endsWith("press"));
+    for (const way of ["friends", "hall"] as const) expect([way, ...waits(way, false)]).toEqual([way, "reveal press", "board press", "info press"]);
+    expect(waits("alone", false)).toEqual(["reveal press", "info press"]);
+    for (const way of ["online", "friends", "alone", "hall"] as const) expect([way, waits(way, way !== "online")]).toEqual([way, []]);
+  });
+
+  test("the points are the same either way: whoever is faster gets more", () => {
+    for (const way of ["friends", "hall", "alone"] as const) {
+      const { points } = play(way, false);
+      expect(points).toEqual(play(way, true).points);
+      if (way !== "alone") expect(points[0]!).toBeGreaterThan(points[1]!);
+    }
+  });
+
+  test("among friends there is nothing to pause then, and the switch is for before the start", () => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask(), ask()], auto: true }, 0, "friends");
+    for (const id of all) game.join(id, id, "hash", new Set(), 0);
+    game.setAuto(false, 0);
+    game.next("lobby", -1, 0);
+    while (game.state.phase !== "reveal") game.tick(game.due!);
+    const at = game.state.since;
+    for (const on of [false, true]) {
+      game.setAuto(on, at);
+      expect([game.state.held, game.due, game.state.auto]).toEqual([false, null, false]);
+    }
+  });
+});
+
+describe("what the players would like next", () => {
+  const over = (count: number, way: "hall" | "friends" | "online" | "alone" = "hall") => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask()], auto: false }, 0, way);
+    for (let i = 0; i < count; i++) game.join(`p${i}`, `P${i}`, "hash", new Set(), 0);
+    game.finish(1000);
+    return game;
+  };
+  const quiz = (id: string) => ({ title: t(id), questions: 5 });
+  const told = (game: Game, role: "host" | "screen" | "player" = "host", id?: string) => { const { suggested = [], moreSuggested = 0 } = game.view(role, 2000, new Set(), id); return { ids: suggested.map((q) => q.id), votes: suggested.map((q) => q.votes), names: suggested[0]?.names, more: moreSuggested }; };
+
+  test("each wants one at a time; they stay in the order they came in, and one that nobody wants any more goes", () => {
+    const game = over(5);
+    expect([game.suggest("p0", "a", quiz("a")), game.suggest("p1", "b", quiz("b")), game.suggest("p2", "b"), game.suggest("p2", "b"), game.suggest("p3", "c"), game.suggest("nobody", "a")]).toEqual([true, true, true, false, false, false]);
+    expect(told(game)).toEqual({ ids: ["a", "b"], votes: [1, 2], names: ["P0"], more: 0 });
+    game.suggest("p0", null);
+    expect(told(game).ids).toEqual(["b"]);
+    game.remove("p1"); // out of the game, and so is what they wanted
+    expect(told(game)).toEqual({ ids: ["b"], votes: [1], names: ["P2"], more: 0 });
+    game.again(3000);
+    expect([game.state.suggested, game.players.get("p2")!.wants]).toEqual([undefined, undefined]);
+  });
+
+  test("with many, everyone is told of those that most want, and how many more there are; only a few by name", () => {
+    const game = over(60);
+    for (let i = 0; i < 60; i++) game.suggest(`p${i}`, `q${i < 40 ? i : 39}`, quiz(`q${i}`)); // the last one has 21
+    expect(told(game)).toMatchObject({ more: 0, votes: [...Array(39).fill(1), 21] });
+    for (const [role, most, id] of [["screen", 6, undefined], ["player", 8, "p20"]] as const) {
+      const { ids, votes, more } = told(game, role, id);
+      expect([ids.length, ids.at(-1), votes.at(-1), more]).toEqual([most, "q39", 21, 40 - most]);
+    }
+    expect(game.view("host", 2000, new Set()).suggested!.at(-1)!.names).toEqual(["P39", "P40", "P41"]);
+  });
+
+  test("only once a game that has a host is over", () => {
+    for (const way of ["online", "alone"] as const) expect(over(1, way).suggest("p0", "a", quiz("a")), way).toBe(false);
+    const game = over(1);
+    game.again(2000);
+    expect(game.suggest("p0", "a", quiz("a"))).toBe(false);
+  });
+});
+
+describe("while the host shows a verse on the big screen", () => {
+  const revealed = (auto: boolean, screens = 1) => {
+    const game = start([ask(), ask(), ask()], ["Ana"], auto);
+    game.screens = screens;
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at);
+    game.close(at + 1000);
+    return { game, now: at + 1000 };
+  };
+  test("a game that moves by itself waits, and goes on a moment after it is closed, however long it was open", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now + 2000);
+    expect([game.due, game.tick(now + 60_000), game.state.phase]).toEqual([null, false, "reveal"]);
+    game.showsVerse(false, now + 60_000);
+    expect(game.tick(now + 60_001)).toBe(false); // a last look at the answer
+    expect(game.due! - (now + 60_000)).toBeWithin(1000, 10_000);
+    game.tick(game.due!);
+    expect(game.state.phase).not.toBe("reveal");
+    expect(game.state.held).toBe(false);
+  });
+  test("going on with it open leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.next("reveal", 0, now + 1000);
+    game.showsVerse(false, now + 1100);
+    expect([game.state.held, game.state.reading, game.due !== null]).toEqual([false, undefined, true]);
+  });
+  test("a new version of the site that starts meanwhile leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.restarted(new Set(), now + 5000, 2000);
+    expect([game.state.held, game.state.reading, game.due! > now + 5000]).toEqual([false, undefined, true]);
+  });
+  test("a game that waits for its host, or that they paused, is not started by closing it; without a big screen nothing waits", () => {
+    const led = revealed(false);
+    led.game.showsVerse(true, led.now);
+    led.game.showsVerse(false, led.now + 1000);
+    expect(led.game.due).toBeNull();
+    const paused = revealed(true);
+    paused.game.setAuto(false, paused.now);
+    paused.game.showsVerse(true, paused.now);
+    paused.game.showsVerse(false, paused.now + 1000);
+    expect([paused.game.state.held, paused.game.due]).toEqual([true, null]);
+    const none = revealed(true, 0), due = none.game.due;
+    none.game.showsVerse(true, none.now);
+    expect(none.game.due).toBe(due);
+  });
+});

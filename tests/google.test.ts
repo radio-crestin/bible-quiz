@@ -48,6 +48,13 @@ test("the button is there only where the keys are", async () => {
   expect((await new Person().send("POST", "/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" })).status).toBe(404);
 });
 
+test("whoever was putting a quiz together and turns back at Google is sent to where it waits for them, with the reason", async () => {
+  const person = new Person(site), { body } = await person.send("POST", "/api/auth/sign-in/social", { provider: "google", callbackURL: "/en/make", errorCallbackURL: "/en/login?make" });
+  const state = new URL(body.url).searchParams.get("state")!;
+  const back = await person.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state, error: "access_denied" })}`, undefined, { "sec-fetch-mode": "navigate" });
+  expect([...new URL(back.location!, site).searchParams]).toEqual([["make", ""], ["error", "access_denied"]]);
+});
+
 test("somebody new signs in with Google, and finds the same quizzes on another machine", async () => {
   const who = googler(at("nou"));
   const ana = new Person(site);

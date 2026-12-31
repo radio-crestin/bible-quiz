@@ -3,25 +3,26 @@ import { nameOf } from "../../shared/names";
 import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
-import { type QuizCard, changeGame, useWho } from "../api";
+import { changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
-import { PLACES_MS } from "../pace";
+import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
+import { WarmAll } from "../warm-up";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
-import { StartDialog } from "../start";
+import { Suggestions, useMoved } from "../suggested";
 import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
 type Me = NonNullable<View["me"]>;
-type Props = { view: View; me: Me; say: Live["say"]; refused?: Live["refused"]; onHost?: () => void };
+type Props = { view: View; me: Me; say: Live["say"]; refused?: Live["refused"]; onHost?: () => void; onWarmUp?: () => void };
 
 /** Someone who came to an online game that has begun: on to the next one. */
 export function NextLobby({ quizId }: { quizId: string }) {
@@ -102,7 +103,9 @@ export function Lobby(props: Props) {
   return props.view.way === "online" ? <OnlineLobby {...props} /> : <LinkLobby {...props} />;
 }
 
-function OnlineLobby({ view, me, say }: Props) {
+const ToWarmUp = ({ onOpen, quiet }: { onOpen?: () => void; quiet?: boolean }) => onOpen ? <button type="button" class={`btn small to-warm-up ${quiet ? "quiet" : ""}`} onClick={onOpen}><Icon name="play" />{t.warmUpPlay}</button> : null;
+
+function OnlineLobby({ view, me, say, onWarmUp }: Props) {
   const here = view.names!.length + view.unnamed!;
   const robots = view.names!.some(isRobot);
   const left = Math.ceil(useLeft(view.movesAt || view.robotsAt || 0, 200) / 1000);
@@ -113,6 +116,7 @@ function OnlineLobby({ view, me, say }: Props) {
       {view.movesAt! > 0
         ? <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
         : <><p>{t.youAreIn}</p><h1>{view.expected ? t.onTheWay : t.firstHere}</h1><p>{view.expected ? t.onTheWayHint : me.invited ? t.invitedHint : t.firstHereHint}</p><p class="soon" role="timer">{t.robotsIn} {left}</p></>}
+      <ToWarmUp onOpen={onWarmUp} />
       <Invite url={joinAddress(view.code)} onSend={() => say({ t: "invited", sent: true })} />
       <People view={view} me={me} />
       {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p>
@@ -124,7 +128,7 @@ function OnlineLobby({ view, me, say }: Props) {
 }
 
 /** Everyone who came by the link. `onHost`: whoever opened the game goes on as its host only. */
-function LinkLobby({ view, me, say, refused, onHost }: Props) {
+function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
   const url = joinAddress(view.code);
   const own = view.teamLimit !== undefined;
   const inviting = own && view.teams!.some((team) => team.n === me.team && team.size < view.teamLimit!); // to their team: the other link would only confuse
@@ -138,8 +142,10 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
           <div class="card invite"><QR text={url} label={url} /><strong>{spaced(view.code)}</strong></div>
         </>
       ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
+      {!me.leads && <ToWarmUp onOpen={onWarmUp} />}
       {!inviting && <Invite url={url} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
+      {me.leads && <><WarmAll view={view} say={say} /><ToWarmUp onOpen={onWarmUp} quiet /></>}
       {opened && <div class="card team-card"><RoomCard view={view} say={say} /></div>}
       {opened && <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>}
       {opened && (
@@ -151,7 +157,6 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       )}
       {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
-      {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
   );
@@ -168,7 +173,7 @@ function People({ view, me }: { view: View; me: Me }) {
       <p><b>{counted(names.length - robots + unnamed + moreNames, "here")}{robots > 0 && ` + ${counted(robots, "robot")}`}</b></p>
       <ul>
         <li class="me">{me.name}{me.ready && <Tick />}</li>
-        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{p.ready && <Tick />}</li>)}
+        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{!p.here && !isRobot(p) ? <IsAway /> : p.ready && <Tick />}</li>)}
         {moreNames > 0 && <li>+{num(moreNames)}</li>}
         {hidden > 0 && <li>+{counted(hidden, "unnamed")}</li>}
       </ul>
@@ -189,15 +194,15 @@ export function Board({ view, me, always }: { view: View; me: Me; always?: boole
 
 const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
 /** What to play next, for everyone who is there at the end. */
-export function Suggested({ view, me }: { view: View; me: Me }) {
-  const [open, setOpen] = useState<QuizCard | null>(null);
-  const leads = opened(view, me);
-  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
-  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
+export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">) {
+  const leads = opened(view, me), moved = useMoved(view);
+  if (view.way === "online" || view.way === "alone") return <NextOnes quizId={view.quizId} onPick={(quiz) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : changeGame(view.code, quiz.id))} />;
+  // Whoever opened the game takes everyone along; the others say what they would like.
   return (
     <>
-      <NextOnes quizId={view.quizId} hint={leads && view.way !== "alone" ? t.pickAnotherHint : undefined} onPick={next} />
-      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
+      <Suggestions view={view} chooses={leads} say={say} />
+      {leads ? <NextOnes quizId={view.quizId} hint={t.pickAnotherHint} onPick={(quiz) => moved() || changeGame(view.code, quiz.id)} />
+        : <NextOnes quizId={view.quizId} title={t.suggestTitle} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />}
     </>
   );
 }
@@ -208,9 +213,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens && !isSolo(view) ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
+  const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
+  if (waiting) return <Suspense view={view} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}
@@ -228,7 +233,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      <Suggested view={view} me={me} />
+      <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}

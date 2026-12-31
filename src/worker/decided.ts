@@ -1,4 +1,6 @@
 /** What the site's owner decided about a question, put into a quiz: the same way where it stands now and in each new version of the ready quizzes. */
+import { inArray } from "drizzle-orm";
+import { doubt } from "../db/schema";
 import type { Database } from "../host/db";
 import type { Question, Quiz } from "../shared/quiz";
 
@@ -6,7 +8,7 @@ import type { Question, Quiz } from "../shared/quiz";
 export type Decided = Map<string, Question | null>;
 
 export async function decided(db: Database): Promise<Decided> {
-  const { results } = await db.prepare("SELECT question, became FROM doubt WHERE decision IN ('taken', 'written', 'out') ORDER BY question").all<{ question: string; became: string | null }>();
+  const results = await db.read.select({ question: doubt.question, became: doubt.became }).from(doubt).where(inArray(doubt.decision, ["taken", "written", "out"])).orderBy(doubt.question);
   return new Map(results.map((r) => [r.question, r.became ? (JSON.parse(r.became) as Question) : null]));
 }
 

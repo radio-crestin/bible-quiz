@@ -98,6 +98,18 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   // From questions that are there, and one of the assistant's own, to a game.
   const found = await call(token, "search_questions", { tags: ["Goliath"], bible: "1 Samuel 17", count: 2 });
   expect([found.value.next, found.value.questions.length, found.value.questions.every((q: any) => q.id && q.options.some((o: any) => o.correct))]).toEqual([2, 2, true]);
+  // The quickest way: what comes closest to a subject in one call, short, and a quiz of it in a second one.
+  const near = await call(token, "search_questions", { closest: { passages: ["1 Samuel 17:4-10"], tags: ["Goliath"], words: ["uriaș"] }, count: 6 });
+  expect([near.error, near.value.questions.length, near.value.sources.length > 0]).toEqual([false, 6, true]);
+  for (const q of near.value.questions) expect(q).toEqual({ id: expect.any(String), question: expect.stringMatching(/\S/), right: expect.stringMatching(/\S/), verse: expect.stringContaining("1 Samuel 17") });
+  const ofThem = await call(token, "create_quiz", { title: { ro: "Goliat", en: "Goliath" }, questions: near.value.questions.map((q: any) => q.id) });
+  expect(ofThem.value).toMatchObject({ slides: 6, problems: [], public: false });
+  expect((await ana.send("GET", `/api/quizzes/${ofThem.value.id}`)).body.quiz.slides.map((s: any) => s.id)).toEqual(near.value.questions.map((q: any) => q.id));
+  // A tag or a word with nothing in it finds nothing, and takes nothing from what stands beside it.
+  for (const tag of ["", ",", "!!!", ", David"]) expect([tag, await call(token, "search_questions", { closest: { tags: [tag], words: [tag] } })]).toEqual([tag, { error: false, value: expect.objectContaining({ questions: tag === ", David" ? expect.any(Array) : [] }) }]);
+  expect((await call(token, "search_questions", { closest: { tags: ["", "Goliath"] }, count: 3 })).value.questions.length).toBe(3);
+  expect(await call(token, "search_questions", { closest: { passages: ["Narnia 3"] } })).toEqual({ error: true, value: expect.stringContaining("not one place in the Bible") });
+  expect(await call(token, "create_quiz", { title: { ro: "Goliat", en: "Goliath" } })).toEqual({ error: true, value: expect.stringContaining("either quiz, or title and questions") });
   expect((await call(token, "list_question_tags", {})).value.people).toContainEqual({ ro: "Goliat", en: "Goliath" });
   expect(await call(token, "search_questions", { bible: "Narnia" })).toEqual({ error: true, value: expect.stringContaining("not one book") });
   const mixed = await call(token, "create_quiz", { quiz: { ...quiz, slides: [...found.value.questions.map((q: any) => ({ type: "public", id: q.id })), ...quiz.slides] } });
@@ -135,4 +147,12 @@ test.each(ASSISTANTS)("after a forgotten password, $name connected $where gets i
   expect((await back.send("POST", "/api/auth/sign-in/email", { email, password: "alta-parola-buna" })).status).toBe(200);
   await connect(back, assistant); // which tries its new keys
   expect((await rpc(assistant.site, token, "tools/list", {})).status).toBe(401); // the old one stays shut
+});
+
+test("an assistant works only at the domain where the person let it in: its key is nothing at the others", async () => {
+  const at = (domain: string) => SITE.replace("127.0.0.1", domain), other = at("ebiblia.localhost"); // each is a site of its own: scripts/dev.ts
+  const connected = async (site: string) => connect(await Person.signedUp("mcp-domeniu", undefined, site), { ...ASSISTANTS[0], site });
+  const [here, there] = await Promise.all([connected(SITE), connected(other)]);
+  for (const [token, sites] of [[here, [other, at("resurse.localhost")]], [there, [SITE, OLD_SITE, at("resurse.localhost")]]] as const)
+    for (const site of sites) expect([site, (await rpc(site, token, "tools/list", {})).status]).toEqual([site, 401]);
 });

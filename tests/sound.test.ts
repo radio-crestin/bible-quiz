@@ -178,6 +178,23 @@ test("the effects have a volume of their own; pulled down to nothing, the music 
   expect([music.value.loud, music.value.effects]).toEqual([60, 40]);
 });
 
+test("the host stops the music at any moment and starts it again: the hymn and the tension are silent, the effects go on, and it stays so until then", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  const [, band, hits] = gains.map((g) => g.gain);
+  const said = { choice: "amazing-grace", loud: 100, effects: 25, off: false };
+  follow(said); await settle();
+  follow({ ...said, stopped: true }, said);
+  expect([band!.last, hits!.last, sound.muted]).toEqual([0, 0.125, false]);
+  sound.duck(1); // an effect, for which the music steps back and comes again
+  setMusic({ loud: 80 });
+  expect(band!.last).toBe(0);
+  follow(said, { ...said, stopped: true });
+  setMusic({ loud: 100 });
+  expect(band!.last).toBe(1);
+  expect(playing()).toEqual(["amazing-grace.mp3"]);
+});
+
 const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
 test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
   touch(); await settle();
@@ -335,6 +352,22 @@ test("alone, nothing is heard with the sound off, behind another tab, or once th
   setLone({ off: true }); setLone({ off: false }); await settle();
   expect([sources.length, page.listeners.size]).toEqual([0, 0]);
 }));
+
+test("alone, back on the page nothing is heard until the server says that the game goes on, and then the tension ends with the time that was left", async () => {
+  touch(); await settle();
+  let stands = false;
+  const sounds = aloneSound(() => 0, () => stands), show = async (closesAt: number) => { sounds.show(aloneAt("open", 0, { closesAt })); await settle(); };
+  await show(20_000);
+  stands = true;
+  page.visibilityState = "hidden"; page.listeners.forEach((l) => l());
+  sources.length = 0;
+  page.visibilityState = "visible"; page.listeners.forEach((l) => l()); await settle();
+  expect(sources).toEqual([]);
+  stands = false;
+  await show(12_000);
+  expect(heard()).toEqual([["think", 0, 7.04], ["last", 7, 13.5]]);
+  sounds.show(null);
+});
 
 test("whoever plays with others from somewhere else hears the same as alone; with a big screen open, the answer only after its breath", () => playsAlone(async (show) => {
   touch(); await settle();
@@ -502,6 +535,30 @@ test("whoever only hosts a game in different places hears it too, on the host's 
   }
 }));
 
+test("at the end the drums are heard before the winner is told, on every page that sounds, and not by whoever turned the sound off", async () => {
+  touch(); await settle();
+  for (const off of [false, true]) {
+    let now = 3350; // the drums begin at 3400, and the winner is told at 6000
+    const sounds = aloneSound(() => now), top = [{ score: 900, rank: 1 }, { score: 500, rank: 2 }];
+    setLone({ off });
+    sources.length = 0;
+    sounds.show(aloneAt("podium", 1, { way: "friends", since: 0, top, me: { score: 900 } })); await settle();
+    expect(names()).toEqual([]);
+    await Bun.sleep(90);
+    expect(names()).toEqual(off ? [] : ["roll-long"]);
+    sounds.show(null);
+    now = 5950;
+    sources.length = 0;
+    const later = aloneSound(() => now);
+    later.show(aloneAt("podium", 1, { way: "friends", since: 0, top, me: { score: 900 } })); await settle();
+    now = 6000;
+    await Bun.sleep(90);
+    expect(names()).toEqual(off ? [] : ["win", "lobby"]);
+    later.show(null);
+  }
+  setLone({ off: false });
+});
+
 test("a volume that somebody sets from now on stays, also the one that was usual before", async () => {
   const [set, own] = [kept.get("bq:music"), kept.get("bq:alone")];
   setMusic({ loud: 50, effects: 70 }); setLone({ loud: 50, effects: 70 });
@@ -523,4 +580,14 @@ test("who never set the volume starts at 40 for the music and 55 for the effects
       expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud, effects }, { loud, effects }]);
     }
   } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }
+});
+
+test("another device of the host tells the room only what was changed on it, and keeps a song that is not there", async () => {
+  const { changed, heard: merged } = await import("../src/client/tune");
+  const room = { choice: "own", loud: 40, effects: 55, off: false, stopped: false, by: "one" }, agreed = { choice: "none", loud: 40, effects: 55, off: false, stopped: false };
+  expect(changed(agreed, agreed, room)).toBeNull();
+  expect(changed({ ...agreed, stopped: true }, agreed, room)).toEqual({ ...room, stopped: true });
+  expect(changed(agreed, agreed, undefined)).toEqual(agreed); // the first word is the device's that opened it
+  // A volume moved here this very moment is not taken back by what comes meanwhile.
+  expect(merged({ ...room, choice: "silent-night", loud: 20 }, { ...agreed, loud: 90 }, agreed)).toMatchObject({ choice: "silent-night", loud: 90 });
 });
