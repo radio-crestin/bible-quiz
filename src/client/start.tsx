@@ -4,9 +4,10 @@ import { uncounted, wordIn } from "../shared/listed";
 import { isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
-import { Failed, type QuizCard, me, quizzes, startGame } from "./api";
+import { Failed, type QuizCard, call, me, quizzes, startGame } from "./api";
 import { Cover, Picture } from "./art";
 import { Source, namesSources } from "./find";
+import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { go, useHold } from "./route";
@@ -14,6 +15,7 @@ import { tell } from "./steps";
 import { useStore } from "./store";
 import { Dialog, Icon, type IconName, Words } from "./ui";
 import { counted, lang, t } from "./words";
+import { fill } from "./words-look";
 
 /** How somebody plays: kept in this browser, so that the window opens with what they chose last. */
 interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
@@ -51,7 +53,10 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
   }, [asksRoom]);
 
   const tooSoon = () => performance.now() - since.current < TOO_SOON_MS;
-  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
+  // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
+  const who = useStore(me), onTop = useOnTop(), named = way === "alone" && quiz.public && !isRandom(quiz.id) && who && onTop ? who.topName ?? who.name : "";
+  const seen = () => named && !who!.topName && void call<{ name: string }>("POST", `/api/me/name?of=${who!.id}`, { name: named, top: true }).then(({ name }) => me.value?.id === who!.id && me.set({ ...me.value, topName: name }), () => {}); // the end of the game asks, then
+  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), seen(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
   // While it starts, nothing is disabled: whoever uses the keys would lose their place if it failed.
   const goOn = () => {
     if (busy || tooSoon()) return;
@@ -76,7 +81,7 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
       <div class="ways-top"><h3 id="ways">{t.howToPlay}</h3></div>
       {option("phone", t.wayFriends, t.wayFriendsHint, way === "friends", () => choose({ way: "friends" }))}
       {quiz.public && option("globe", t.wayOnline, t.wayOnlineHint, way === "online", () => choose({ way: "online" }), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
-      {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }))}
+      {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }), named && <small class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></small>)}
     </section>
   );
   const foot = (

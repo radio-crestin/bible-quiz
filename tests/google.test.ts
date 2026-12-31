@@ -59,7 +59,7 @@ test("somebody new signs in with Google, and finds the same quizzes on another m
   const who = googler(at("nou"));
   const ana = new Person(site);
   expect(await throughGoogle(ana, who)).toEndWith("/panel");
-  expect(await me(ana)).toEqual({ id: expect.any(String), name: "", onTop: null, email: who.email, password: false, owner: false, reports: 0 }); // no name taken from Google
+  expect(await me(ana)).toEqual({ id: expect.any(String), name: "", onTop: null, topName: null, email: who.email, password: false, owner: false, reports: 0 }); // no name taken from Google
   const made = await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Al meu", en: "Mine" }, slides: [] });
   expect(made.status).toBe(201);
   // What Google gave to reach their account there was not kept.

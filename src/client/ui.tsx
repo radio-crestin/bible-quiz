@@ -76,7 +76,7 @@ const PLACES = [
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
 export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
-  const inGame = at.startsWith("/host/");
+  const inGame = at.startsWith("/host/") || /^\/\d{6}$/.test(at);
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
     const [news, what] = to === "/panel" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
@@ -195,6 +195,9 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
     </Dialog>
   );
 }
+
+/** Beside every name that the leaderboard shows, where it is typed or changed: none is there that did not stand beside it. */
+export const NameOnTop = ({ children }: { children?: ComponentChildren }) => <p class="fine on-top"><Icon name="cup" /> {t.nameOnTop}{children}</p>;
 
 export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
   return (

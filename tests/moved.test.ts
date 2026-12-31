@@ -53,5 +53,5 @@ test("an online game is played at the new address alone, so a result is always w
   expect((await before.send("GET", `/api/games/${code}`)).body.at).toBe(SITE); // a page that was open already goes there by itself
   expect((await new Person().send("GET", `/api/games/${code}`)).body).toEqual({ title: expect.anything(), over: false }); // and no other does
   expect((await before.send("POST", "/api/results/key", { quizId: READY })).status).toBe(404);
-  expect((await new Person().send("POST", "/api/results/key", { quizId: READY })).status).toBe(200);
+  expect((await (await Person.signedUp("moved")).send("POST", "/api/results/key", { quizId: READY, name: "Ana" })).status).toBe(200);
 });

@@ -20,8 +20,8 @@ import { seek } from "./seek";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "taken" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, taken: 409, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {

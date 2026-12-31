@@ -2,22 +2,24 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
 import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
-import type { OwnResult } from "../../shared/results";
 import { changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
+import { keepName, keyFor, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, IsAway, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
-import { counted, num, place, t } from "../words";
+import { counted, num, t } from "../words";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
+import { useHold } from "../route";
+import { EndCard, useKept } from "../end-card";
+import { Login } from "./account";
 import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -36,38 +38,30 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
-/** Says only that this player may be seen by the others: nothing is kept under it. */
-const anyKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, "0")).join("");
-
-/** Before an online lobby: a name. The first time, a window then asks whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
+/** Before an online lobby: a name, and beside it who will see it, with a way to change that. With an account it goes on the quiz's leaderboard; without one, or with other questions in each game, only the others in the game see it. */
 export function Entry({ view, game }: { view: View; game: Live }) {
-  const live = game.link === "live";
+  const live = game.link === "live", who = useWho(); // who sees it may be changed in another window meanwhile
   const { act, busy, failed } = useAct();
   const [typed, setTyped] = useName();
   const [tried, setTried] = useState("");
-  const [asks, setAsks] = useState<"join" | "change" | null>(null); // on their way in, or only for another answer
-  useWho(); // the answer may be changed in another window meanwhile
-  // With other questions in each game there is no leaderboard: they are only asked whether those they play with may see them, for this game. Who said yes to the leaderboard said yes to more.
-  const random = isRandom(view.quizId ?? ""), [seen, setSeen] = useState<boolean | null>(null);
-  const always = useOnTop(), onTop = seen ?? always;
-  const name = nameOf(typed), ready = live && Boolean(name) && !busy && onTop !== undefined;
-  useEffect(() => void (game.refused && setAsks(null)), [game.refused]); // what is wrong with the name is said behind the window
-  const join = async (shown: boolean) => {
-    const key = !shown ? undefined : random ? anyKey() : await keyFor(view.quizId!);
+  const [asks, setAsks] = useState(false);
+  const random = isRandom(view.quizId ?? ""), ranked = Boolean(who) && !random, [seen, setSeen] = useState<boolean | null>(null); // `seen`: for this game alone
+  const always = useOnTop(), shown = seen ?? always;
+  const name = nameOf(typed), ready = live && Boolean(name) && !busy && shown !== undefined;
+  const enter = () => ready && act(async () => {
+    const now = seen ?? (shown && (await onTopNow())); // a yes from before is only used while it still stands
+    const key = now && ranked ? await keyFor(view.quizId!, name!) : undefined;
     keepName(name!);
     setTried(name!);
-    game.say({ t: "join", name: name!, key });
-  };
-  const enter = () => ready && (onTop === null ? setAsks("join") : void act(async () => {
-    const now = seen ?? (onTop && (await onTopNow())); // a yes from before is only used while it still stands
-    return now === null ? setAsks("join") : join(now);
-  }));
+    game.say({ t: "join", name: name!, key, shown: now });
+  });
   const answer = (yes: boolean) => act(async () => {
     if (random) setSeen(yes);
     else await setOnTop(yes);
-    return asks === "join" ? join(yes) : setAsks(null);
+    setAsks(false);
   });
-  const sent = asks === "join" && Boolean(name) && tried === name; // the lobby comes at once: no second answer meanwhile
+  const change = <> <button type="button" class="link" onClick={() => setAsks(true)}>{t.change}</button></>;
+  const title = ranked ? t.askTop : t.askSeen;
   return (
     <main class="play-mid">
       <Late code={view.code} />
@@ -75,22 +69,22 @@ export function Entry({ view, game }: { view: View; game: Live }) {
         <p class="tag"><Words of={view.title} /></p>
         <h1><label for="name">{t.yourName}</label></h1>
         <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : ""} />
+        {shown !== undefined && (ranked && shown ? <NameOnTop>{change}</NameOnTop> : <p class="fine">{ranked ? t.topOff : shown ? t.seenOn : t.seenOff}{change}</p>)}
         <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
-        {typeof onTop === "boolean" && asks !== "join" && <p class="fine">{random ? (onTop ? t.seenOn : t.seenOff) : onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks("change")}>{t.change}</button></p>}
         {failed && !asks && <p class="error" role="alert">{failed}</p>}
         <p class="fine"><a href="/privacy" target="_blank">{t.privacy}</a></p>
       </form>
       {asks && (
-        <Dialog onClose={() => setAsks(null)} label={random ? t.askSeen : t.askTop}>
+        <Dialog onClose={() => setAsks(false)} label={title}>
           <div class="join">
-            <h1>{random ? t.askSeen : t.askTop}</h1>
-            <ul class="kept">{(random ? [t.seenSees, t.seenKeeps] : [t.topSees, t.topKeeps, t.topRemove]).map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+            <h1>{title}</h1>
+            <ul class="kept">{(ranked ? [t.topSees, t.topKeeps, t.topRemove] : [t.seenSees, random ? t.seenKeeps : t.seenGuest]).map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
             <div class="pair">
-              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(true)}>{random ? t.seenYes : t.topYes}</button>
-              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(false)}>{random ? t.seenNo : t.topNo}</button>
+              <button type="button" class="btn quiet big" disabled={busy} onClick={() => answer(true)}>{ranked ? t.topYes : t.seenYes}</button>
+              <button type="button" class="btn quiet big" disabled={busy} onClick={() => answer(false)}>{ranked ? t.topNo : t.seenNo}</button>
             </div>
             {failed && <p class="error" role="alert">{failed}</p>}
-            <p class="fine">{random ? t.seenNoHint : t.topNoHint}</p>
+            <p class="fine">{ranked ? t.topNoHint : t.seenNoHint}</p>
           </div>
         </Dialog>
       )}
@@ -215,14 +209,15 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
+  const kept = useKept(view), [signs, setSigns] = useState(""); // with these words
+  useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
+  if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
-      {view.way === "alone" && <p class="fine">{t.notKept}</p>}
       {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
-          {me.shown && !isSolo(view) && !isRandom(view.quizId!) && <OnTheBoard quizId={view.quizId!} />}
           {failed && <p class="error" role="alert">{failed}</p>}
           <button type="button" class="btn big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
           {!isRandom(view.quizId!) && <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>}
@@ -233,17 +228,11 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
+      {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}
     </Finish>
   );
-}
-
-/** Where this browser's best game stands on the public leaderboard now. */
-function OnTheBoard({ quizId }: { quizId: string }) {
-  const [mine, setMine] = useState<OwnResult | null>(null);
-  useEffect(() => void myResults(quizId).then(([r]) => setMine(r ?? null), () => {}), []);
-  return mine && <p class="pill">{t.topTitle}: {place(mine.place)}</p>;
 }

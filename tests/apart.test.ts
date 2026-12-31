@@ -356,7 +356,7 @@ test("whoever did not agree is on no board, takes no place, and learns their own
     }
     expect(game.view("player", 0, here, "DAN").me).toMatchObject({ rank: 2, shown: false });
   }
-  expect(game.results().map((r) => r.player)).toEqual([`${KEY}ana`, `${KEY}eva`]);
+  expect(game.results().map((r) => r.userId)).toEqual([`${KEY}ana`, `${KEY}eva`]);
 });
 
 test("the same points are the same place, and whoever is hidden moves nobody's, also when they are level", () => {
