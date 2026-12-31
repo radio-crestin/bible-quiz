@@ -8,7 +8,7 @@ The two that you run every day are here, as `bun run dev` and `bun run test:full
 | `test-full.ts` | The types and every test, on a site that it starts and stops itself |
 | `local/` | What `dev.ts` needs: `mailbox.ts` shows the emails it would send. `pages.ts` builds the pages again as they change. `pretend-ai.ts` stands in for the AI that chooses questions, `bucket.ts` for the place where pictures and videos are kept |
 | `quizzes/` | Makes the ready quizzes from the questions in `content`. The site runs these too, before each new version (`src/prepare.ts`) |
-| `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`) and the sounds of the game (`sounds.py`) |
+| `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`), the sounds of the game (`sounds.py`) and the README's pictures (`pictures.ts`), which plays a real game and takes them. After a change to how the game looks, take them again |
 | `load/` | Many people at once: `hall.ts` plays a hall of 500 phones and 20 smaller games |
 | `database/` | `auth-schema.ts` prints the tables that sign-in needs, for a new migration |
 | `cloudflare/` | `move.ts` moves the data between Cloudflare, where the site was, and PostgreSQL |
