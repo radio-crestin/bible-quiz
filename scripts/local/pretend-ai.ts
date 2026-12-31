@@ -2,8 +2,8 @@
  * Stands in for OpenRouter on this machine, with no model behind it: it finds the names of our tags in what was written, and takes the first questions it is shown.
  * `bun run dev` starts it, unless .local/secrets has an OPENROUTER_API_KEY. A wish with "broken" in it gets an error.
  */
-import { plain } from "../src/worker/find";
-import { EVENTS, PEOPLE, TOPICS } from "../src/worker/tags";
+import { plain } from "../../src/worker/find";
+import { EVENTS, PEOPLE, TOPICS } from "../../src/worker/tags";
 
 export const pretendAI = (port = 0) => Bun.serve({
   port, hostname: "127.0.0.1",

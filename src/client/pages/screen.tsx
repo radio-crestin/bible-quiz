@@ -2,10 +2,11 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import { type Ranked, type Tune, type View, isSolo } from "../../shared/protocol";
-import { Logo, OptionIcon, TILES } from "../art";
+import { Logo } from "../art";
 import { cues } from "../cues";
 import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
+import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { PLACES_MS, isShown } from "../pace";
 import { back } from "../route";
@@ -275,7 +276,6 @@ function Question({ view }: { view: View }) {
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
   const goes = open && phase === "open", hurry = goes && seconds <= 5;
-  const most = Math.max(1, ...(slide.counts ?? []));
   const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -296,16 +296,12 @@ function Question({ view }: { view: View }) {
             <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
-          {told && (
-            <div class="bars">
-              {slide.counts!.map((n, i) => <div key={i} class={`bar ${TILES[i]!.name} ${right(i) ? "" : "dim"}`} style={{ "--part": n / most }}><b>{num(n)}</b><i /><OptionIcon n={i} /></div>)}
-            </div>
-          )}
+          {told && <div class="bars"><Graph counts={slide.counts!} correct={slide.correct!} /></div>}
         </div>
         <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
           <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
         </TimeBar>
-        <div ref={tiles} class={`tiles of-${slide.options?.length ?? 0}`}>
+        <div ref={tiles} class={`tiles ${told ? "voted" : ""} of-${slide.options?.length ?? 0}`}>
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}

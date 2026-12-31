@@ -23,7 +23,7 @@ COPY --from=build /site/node_modules ./node_modules
 COPY --from=build /site/dist ./dist
 COPY --from=build /site/migrations ./migrations
 COPY --from=build /site/content ./content
-COPY --from=build /site/scripts/ready ./scripts/ready
+COPY --from=build /site/scripts/quizzes ./scripts/quizzes
 COPY --from=build /site/src ./src
 USER 65532:65532
 EXPOSE 8080

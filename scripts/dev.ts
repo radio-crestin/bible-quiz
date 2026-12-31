@@ -5,10 +5,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startPostgres } from "../src/host/testing";
-import { KEYS, bucket } from "./bucket";
-import { mailbox } from "./mailbox";
-import { pretendAI } from "./pretend-ai";
-import { watchPages } from "./pages";
+import { KEYS, bucket } from "./local/bucket";
+import { mailbox } from "./local/mailbox";
+import { watchPages } from "./local/pages";
+import { pretendAI } from "./local/pretend-ai";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once");

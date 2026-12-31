@@ -10,5 +10,5 @@
 !plugin
 !content
 !migrations
-!scripts/ready
+!scripts/quizzes
 **/*.test.ts

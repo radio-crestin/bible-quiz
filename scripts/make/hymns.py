@@ -1,9 +1,9 @@
 """
-Makes the recordings of src/client/hymns from the scores of Open Hymnal: see HYMNS.md.
+Makes the recordings of src/client/hymns from the scores of Open Hymnal: see docs/hymns.md.
 One stanza played twice, softly, on a piano with strings behind it, in D.
 
   uv venv v && uv pip install --python v/bin/python mido numpy && uv pip install --python v/bin/python --no-deps tinysoundfont
-  v/bin/python scripts/hymns.py <folder with Open Hymnal's MIDI files> <MuseScore_General.sf3>
+  v/bin/python scripts/make/hymns.py <folder with Open Hymnal's MIDI files> <MuseScore_General.sf3>
 """
 import glob, subprocess, sys
 import mido, numpy as np, tinysoundfont

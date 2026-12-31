@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { count, eq, gt, sql } from "drizzle-orm";
 import { bigint, integer, pgTable, text } from "drizzle-orm/pg-core";
-import { watchPages } from "../../scripts/pages";
+import { watchPages } from "../../scripts/local/pages";
 import { Database, type Orm, list } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate, missing } from "./migrate";

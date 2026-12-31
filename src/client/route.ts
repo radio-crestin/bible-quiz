@@ -36,7 +36,9 @@ options.vnode = (node) => {
  */
 interface Place { depth: number; held: number }
 const place = (): Place => ({ depth: 0, held: 0, ...history.state });
-const holds: (() => void)[] = [];
+/** Each open window: what a step back does to it. `over`: it has closed by itself, and its step is still to be taken off. */
+interface Hold { then: () => void | false; over: boolean }
+const holds: Hold[] = [];
 
 // One step at a time: the browser goes back in its own time, and says when it has.
 let turn: Promise<void> = Promise.resolve();
@@ -54,7 +56,12 @@ addEventListener("popstate", () => {
   // The person went back, or forward: by the browser's button, the phone's, or a swipe.
   fit();
   const { held } = place();
-  while (holds.length > held) holds.pop()!();
+  let missed = false;
+  while (holds.length > held) {
+    const { then, over } = holds.pop()!;
+    missed = over || then() === false;
+  }
+  if (missed) return history.back(); // pressed just as a window closed: it took off that window's step, and the page is still to be left
   if (held > holds.length) inTurn(() => goBack(held - holds.length)); // forward, into a window that is closed
   path.set(here());
 });
@@ -85,20 +92,23 @@ export function back() {
   });
 }
 
-/** Until it is let go, the next step back does this instead of leaving the page. */
-export function hold(then: () => void): () => void {
-  const mine = () => then();
+/** Until it is let go, the next step back does this instead of leaving the page. `then` says false when there was nothing left to do. */
+export function hold(then: () => void | false): () => void {
+  const mine: Hold = { then, over: false };
   inTurn(() => {
     holds.push(mine);
     const { depth, held } = place();
     history.pushState({ depth, held: held + 1 }, "");
   });
-  return () => inTurn(() => {
-    const at = holds.indexOf(mine);
-    if (at < 0) return; // gone back over, or the page was left
-    holds.splice(at, 1);
-    return goBack(1);
-  });
+  return () => {
+    mine.over = true;
+    inTurn(() => {
+      const at = holds.indexOf(mine);
+      if (at < 0) return; // gone back over, or the page was left
+      holds.splice(at, 1);
+      return goBack(1);
+    });
+  };
 }
 export const useHold = (on: boolean, then: () => void) => useEffect(() => (on ? hold(then) : undefined), [on]);
 
