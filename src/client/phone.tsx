@@ -268,7 +268,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} correct={slide.correct!} mine={mine ?? undefined} /></div>}
           {why}
         </>) : (
-          <div key="sheet" class={`sheet ${media ? "pictured" : ""}`}>{media && <Look of={media} />}<div class="asked"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
+          <div key="sheet" class={`sheet ${media ? "pictured" : ""}`}>{media && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
