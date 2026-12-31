@@ -3,6 +3,7 @@ import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToS
 import { type Place, isPlace } from "../shared/bible";
 import { nameOf } from "../shared/names";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
+import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
 import { RESULT_KEY } from "../shared/results";
@@ -120,7 +121,7 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** Its largest parts are kept by themselves, as they never change during a game: see `save`. */
-  private keepQuiz({ slides, warmUp }: Played) {
+  private keepQuiz({ slides, warmUp }: Pick<Played, "slides" | "warmUp">) {
     const { kv } = this.ctx.storage;
     kv.put("slides", slides);
     if (warmUp) kv.put("warmUp", warmUp);
@@ -228,7 +229,7 @@ export class GameRoom extends LiveObject<Env> {
     if (this.drawing) return; // pressed twice
     this.drawing = true;
     const { kv } = this.ctx.storage;
-    let slides: Slide[] | undefined, files: Played["files"];
+    let slides: Slide[] | undefined, files: Played["files"], warmUp: Played["warmUp"];
     const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
     const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
     const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
@@ -247,10 +248,11 @@ export class GameRoom extends LiveObject<Env> {
     if (slides) {
       const again = slides.some((s) => s.type === "question" && had.includes(s.id!));
       kv.put("drawn", { quizId, ids: again ? now : had });
-      kv.put("slides", slides);
+      warmUp = game.state.warmUp && notAsked(game.state.warmUp, slides);
+      this.keepQuiz({ slides, warmUp });
     }
     const at = Date.now();
-    this.playAgain(at, slides && { slides, files });
+    this.playAgain(at, slides && { slides, files, warmUp });
     this.changed(at);
   }
 

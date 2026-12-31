@@ -492,6 +492,29 @@ describe("warm-up questions", () => {
     expect((await given(its, {}, ana)).asked).toEqual(["A mea?", "Și a mea?"]);
   });
 
+  test("a question that the game asks for points is never in its warm-up, the site's or the quiz's own, however it is written", async () => {
+    const real = ask("Cine a construit corabia?"), again = { ...ask("x"), text: { ro: "cine a construit  corabia", en: "Another" } };
+    await put({ on: true, questions: [real, again, ask("Caldă?")] as Question[] }, await now());
+    const make = async (warmUp?: object) => (await ana.send("POST", "/api/quizzes", { ...quiz(own(), [ask("Una?"), real]), warmUp })).body.id as string;
+    expect((await given(await make(), {}, ana)).asked).toEqual(["Caldă?"]);
+    expect((await given(await make({ on: true, questions: [again, ask("A mea?")] }), {}, ana)).asked).toEqual(["A mea?"]);
+    expect((await given(await make({ on: true, questions: [real] }), {}, ana)).asked).toBeNull(); // and not the site's instead
+  });
+
+  test("nor when the same people play again and other questions are drawn", async () => {
+    const all = await sql(`SELECT DISTINCT s.data::jsonb -> 'text' ->> 'ro' AS ro FROM quiz q, jsonb_array_elements(q.data::jsonb -> 'slides') s(data) WHERE q.id ~ '^rc-people-titus(-[0-9]+)?$'`) as { ro: string }[];
+    await put({ on: true, questions: [...all.map(({ ro }) => ask(ro)), ask("Caldă?")] as Question[] }, await now());
+    const { player, asked } = await given("random-10-people-titus", { friends: true });
+    expect([all.length, asked!.length]).toEqual([20, 11]); // the ten that this game doesn't ask, and the one of no game
+    player.next();
+    await player.until((s) => s.view!.phase !== "lobby");
+    player.say({ t: "end" });
+    await player.phase("podium");
+    player.say({ t: "again" });
+    await player.phase("lobby");
+    expect(await warmed(player)).toEqual(["Caldă?"]); // it asks those ten now
+  });
+
   test("whoever leads sends everybody there, also who comes later; once the game starts nobody is given them, and it counts as any other", async () => {
     const id = (await ana.send("POST", "/api/quizzes", { ...quiz(own(), [ask("Una?")]), warmUp: { on: true, questions: [ask("Caldă?")] } })).body.id;
     const { code, token, player } = await given(id, {}, ana), host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });

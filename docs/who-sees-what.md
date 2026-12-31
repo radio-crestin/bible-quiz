@@ -167,7 +167,7 @@ What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every f
 
 ## Left so on purpose
 
-- The warm-up questions reach the players with their right answers: they earn nothing, and are never a question of the game itself.
+- The warm-up questions reach the players with their right answers: they earn nothing, and one with the words of a question of the game itself is left out.
 - Signing up says when an email has an account already: without that, a person could not tell why they get no further. Signing in and "Forgot your password?" don't say it.
 - Anyone with an account can read a public quiz with its right answers, also while it is played somewhere: public quizzes are there to make others from.
 - The title of a game is told to whoever types its code, so that they know it is the right one.

@@ -18,7 +18,7 @@ export const WARM = {
   warmUpOfQuizOff: ["Acest concurs nu are încălzire.", "This quiz has no warm-up."],
   warmUpOwn: ["Întrebările tale de încălzire", "Your warm-up questions"],
   warmUpTheirs: ["Nu ai scris niciuna. Dacă site-ul are întrebări de încălzire, apar câteva dintre ele, alese la întâmplare.", "You haven't written any. If the site has warm-up questions, some of them come up, chosen at random."],
-  warmUpInstead: ["Apar doar acestea, în ordinea de aici, în locul celor de pe site.", "Only these come up, in this order, instead of the site's own."],
+  warmUpInstead: ["Apar doar acestea, în ordinea de aici, în locul celor de pe site. Dacă o întrebare este și în concurs, nu apare la încălzire.", "Only these come up, in this order, instead of the site's own. A question that is also in the quiz doesn't come up in the warm-up."],
 
   // The list of them, there and in the admin
   warmUpAdd: ["Adaugă o întrebare", "Add a question"],

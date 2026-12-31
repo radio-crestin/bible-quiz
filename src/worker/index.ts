@@ -414,7 +414,7 @@ app.delete("/api/quizzes/:id", async (c) => {
 
 const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
-  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB) };
+  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
   const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
   const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
@@ -422,7 +422,7 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promi
   if (mine && bad) throw new Refused("problems");
   if (mine && waits) throw new Refused("preparing");
   const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
-  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, quiz.warmUp) };
+  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {

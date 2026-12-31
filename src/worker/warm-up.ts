@@ -2,8 +2,8 @@ import { eq, sql } from "drizzle-orm";
 import { site } from "../db/schema";
 import type { Database } from "../host/db";
 import { playable } from "../shared/check";
-import { LIMITS, type Question, type Quiz, question } from "../shared/quiz";
-import type { WarmUp } from "../shared/warm-up";
+import { LIMITS, type Question, type Quiz, question, type Slide } from "../shared/quiz";
+import { notAsked, type WarmUp } from "../shared/warm-up";
 import { Refused } from "./quizzes";
 
 const KEY = "warm-up";
@@ -29,14 +29,14 @@ export async function setWarmUp(db: Database, { on, questions, version }: WarmUp
 
 /**
  * What people may play while they wait for a game with this quiz: its own questions, or some of the site's, drawn anew for each game. None where the quiz has its warm-up off.
- * They have no id, so nobody can report them.
+ * Never one that the game itself asks (`slides`). They have no id, so nobody can report them.
  */
-export async function warmUpToPlay(db: Database, own?: Quiz["warmUp"]): Promise<Question[] | undefined> {
+export async function warmUpToPlay(db: Database, slides: Slide[], own?: Quiz["warmUp"]): Promise<Question[] | undefined> {
   if (own?.on === false) return undefined;
-  let questions = own?.questions ?? [];
-  if (!questions.length) {
+  let questions = notAsked(own?.questions ?? [], slides);
+  if (!own?.questions.length) {
     const set = await warmUpOf(db);
-    questions = set.on ? some(set.questions, LIMITS.warmUp) : [];
+    questions = set.on ? some(notAsked(set.questions, slides), LIMITS.warmUp) : [];
   }
   return questions.length ? (playable({ slides: questions }) as Question[]).map(({ id: _, ...q }) => q) : undefined;
 }
