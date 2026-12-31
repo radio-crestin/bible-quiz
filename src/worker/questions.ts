@@ -9,7 +9,7 @@ import { Refused } from "./quizzes";
  * The questions of the public quizzes one by one, each only once: `question_search` (migrations/0007_search.sql) has them,
  * and the database itself takes them out when their last public quiz is gone. They come with their right answers, so only for whoever makes quizzes.
  */
-export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number }
+export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number; /** Any of them, in no order; with words, still the closest first. */ mixed?: boolean }
 type Known = Question & { id: string };
 
 /** Beyond this they are not counted, nor put in order. */
@@ -68,7 +68,7 @@ export async function findQuestions(db: Database, asked: Asked): Promise<Found> 
   const { results } = await db.prepare(
     `SELECT found.id, (quiz.data::json -> 'slides' -> found.nth)::text AS slide, (quiz.data::json -> 'source')::text AS source
      FROM (SELECT n, id, quiz_id, nth${near ? ", ts_rank('{0.67, 0.33, 1, 1}', words, ?1::tsquery, 1) AS near" : ""} FROM question_search
-       WHERE words @@ ?1::tsquery${only ? " AND n = ANY(?4::bigint[])" : ""} ORDER BY ${near ? "near DESC, n" : "n"} LIMIT ?2 OFFSET ?3) AS found
+       WHERE words @@ ?1::tsquery${only ? " AND n = ANY(?4::bigint[])" : ""} ORDER BY ${near ? "near DESC, n" : asked.mixed ? "random()" : "n"} LIMIT ?2 OFFSET ?3) AS found
      JOIN quiz ON quiz.id = found.quiz_id AND quiz.public = 1 ORDER BY ${near ? "near DESC, found.n" : "found.n"}`,
   ).bind(match, count, from, ...(only ? [only] : [])).all<Row>();
   const found = results.map(withSource);
