@@ -2,7 +2,7 @@
 
 ```sh
 docker build --platform linux/amd64 -t quiz .
-docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes
+docker run --env-file settings quiz src/prepare.ts   # before each new version: the tables and the ready quizzes. Go on only if it ends well
 docker run --env-file settings -p 8080:8080 quiz
 ```
 It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
@@ -15,6 +15,8 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `EBIBLIA_QUIZZES`: the quizzes of ebiblia.pro, which only our own site may use ([why](licences.md)). `src/prepare.ts` reads it. Without it, or when it can't be read, a line in the log says so and all else works; those that are online already stay.
 - `MEDIA_URL` and `MEDIA_SECRET` turn on pictures and videos: see below.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
+
+`src/prepare.ts` runs while the version before still answers. The tables of all domains change together or not at all, so if it fails, that version goes on with its data as it was. A change that has to wait for a busy table lets the visitors through and tries again. The new version looks for itself, too: until every migration has run it answers nobody.
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
 

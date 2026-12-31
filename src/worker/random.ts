@@ -1,5 +1,8 @@
 /** Draws the questions of a game that has others each time: from the ready quizzes as they are in the database now, so whatever is corrected or removed there is so here too. */
-import type { Database } from "../host/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { questionSearch, quiz as quizzes, quizSearch } from "../db/schema";
+import { type Database, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import { THEMES } from "../shared/limits";
 import { type Question, question } from "../shared/quiz";
@@ -56,13 +59,11 @@ export function draw(db: Database, { count, about }: Draw, seen: Iterable<string
   const before = [...seen];
   return drawing(async () => {
     // Some hundred at random are enough to choose a good mix from, and few enough to read quickly.
-    const { results } = await db.prepare(
-      `SELECT chosen.id, (quiz.data::json -> 'slides' -> chosen.nth)::text AS slide FROM (
-         SELECT found.id, found.quiz_id, found.nth FROM (SELECT DISTINCT unnest(asks) AS id FROM quiz_search WHERE id ~ ?1) ready
-         JOIN question_search found ON found.id = ready.id JOIN quiz holder ON holder.id = found.quiz_id AND holder.owner_id IS NULL
-         ORDER BY found.id = ANY(?2::text[]), random() LIMIT ?3
-       ) chosen JOIN quiz ON quiz.id = chosen.quiz_id`,
-    ).bind(within(about), before, Math.max(120, count * 6)).all<{ id: string; slide: string }>();
+    const { read } = db, holder = alias(quizzes, "holder"), sources = db.read.selectDistinct({ asked: sql<string>`unnest(${quizSearch.asks})`.as("asked") }).from(quizSearch).where(sql`${quizSearch.id} ~ ${within(about)}`).as("ready");
+    const chosen = read.select({ id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth }).from(sources)
+      .innerJoin(questionSearch, eq(questionSearch.id, sources.asked)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
+      .orderBy(sql`${questionSearch.id} = ANY(${list(before)}::text[])`, sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
+    const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text` }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId));
     const some = results.map(({ id, slide }) => ({ ...(JSON.parse(slide) as Question), id })).filter((q) => !slideProblems(q).length);
     if (!some.length) throw new Refused("missing");
     // How long a question stays open goes by its words, as in the ready quizzes.
@@ -76,6 +77,6 @@ export async function drawn(db: Database, quizId: string): Promise<(Played & { q
   if (!asked) return null;
   const { about } = asked;
   const slides = await draw(db, asked);
-  const subject = !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.prepare("SELECT about FROM quiz WHERE id ~ ? AND public = 1 AND owner_id IS NULL LIMIT 1").bind(within(about)).first<{ about: string }>())!.about) as Text;
+  const subject = !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
   return { quizId, title: drawTitle(slides.length, subject), slides, auto: true };
 }

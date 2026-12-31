@@ -1,4 +1,6 @@
 /** The list as the home page opens for whoever is not signed in: by far the most asked for, and in a rush by hundreds each second. */
+import { sql } from "drizzle-orm";
+import { quiz } from "../db/schema";
 import type { Database } from "../host/db";
 import { type OnShelf, inOrder } from "./plays";
 import { Quizzes } from "./quizzes";
@@ -44,7 +46,7 @@ function versionsOf(db: Database, ids: string[]): Promise<Map<string, number>> {
     const asked = new Set<string>();
     const read = at.last.then(async () => {
       at.next = null;
-      const { results } = await db.prepare("SELECT id, version FROM quiz WHERE public = 1 AND id = ANY(?1::text[])").bind([...asked]).all<{ id: string; version: number }>();
+      const results = await db.often("their versions", (read) => read.select({ id: quiz.id, version: quiz.version }).from(quiz).where(sql`${quiz.public} = 1 AND ${quiz.id} = ANY(${sql.placeholder("ids")}::text[])`), { ids: [...asked] });
       return new Map(results.map((q) => [q.id, q.version]));
     });
     at.last = read.catch(() => {});

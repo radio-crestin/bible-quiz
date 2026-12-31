@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import type { Database } from "../src/host/db";
+import type { TestDatabase } from "../src/host/testing";
 import { MOST_BYTES, PIECE, type Standing } from "../src/shared/media";
 import { Admin } from "../src/worker/admin";
 import { FOR_ALL, Media, PER_PERSON } from "../src/worker/media";
@@ -16,7 +16,7 @@ const question = (media?: object) => ({ type: "question", text: t("Cine?"), opti
 const quiz = (...slides: object[]) => ({ title: t("Cu poze"), slides });
 
 describe("whose the files are", () => {
-  let db: Database, media: Media, keeper: ReturnType<typeof Bun.serve>;
+  let db: TestDatabase, media: Media, keeper: ReturnType<typeof Bun.serve>;
   const stands = new Map<string, Stand>(), dropped: string[] = [], pieces: string[] = [];
   let away = false;
   const dan = { ...viewer, id: "dan", owner: false }, eva = { ...viewer, id: "eva", owner: false };

@@ -16,20 +16,31 @@ const freePort = () => new Promise<number>((ok) => {
 
 export interface Server { url: (database: string) => string; stop(): Promise<void> }
 
-/** `folder`: where its data stays; without one, it goes when the server stops. */
+/** `folder`: where its data stays; without one, it goes when the server stops. Never clear away another run's: a sandbox can't see whether that one still works. */
 export async function startPostgres({ folder, port }: { folder?: string; port?: number } = {}): Promise<Server> {
-  const at = port ?? (await freePort());
-  const data = folder ?? mkdtempSync(join(existsSync("/dev/shm") ? "/dev/shm" : tmpdir(), "postgres-"));
+  const memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+  const data = folder ?? mkdtempSync(join(memory, "postgres-"));
   const made = existsSync(join(data, "PG_VERSION"));
   if (folder) mkdirSync(folder, { recursive: true });
-  const server = new EmbeddedPostgres({
-    databaseDir: data, port: at, user: "postgres", password: "local", persistent: true, authMethod: "password",
+  const said: unknown[] = [], hear = (line: unknown) => void (said.push(line) > 5 && said.shift());
+  const make = (port: number) => new EmbeddedPostgres({
+    databaseDir: data, port, user: "postgres", password: "local", persistent: true, authMethod: "password",
     initdbFlags: ["--encoding=UTF8", "--locale=C"], // as CloudNativePG makes its databases
     postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", "max_connections=200", ...(folder ? [] : ["-c", "fsync=off", "-c", "full_page_writes=off"])],
-    onLog: () => {}, onError: () => {},
+    onLog: hear, onError: hear,
   });
+  let at = port ?? (await freePort()), server = make(at);
   if (!made) await server.initialise();
-  await server.start();
+  // Somebody else may have taken a free port since it was found: then another one.
+  for (let tries = 1; ; tries++) {
+    try {
+      await server.start();
+      break;
+    } catch (error) {
+      if (port || tries === 3) throw new Error(`PostgreSQL does not start: ${said.join(" ")}`, { cause: error });
+      server = make((at = await freePort()));
+    }
+  }
   const clean = () => folder || rmSync(data, { recursive: true, force: true, maxRetries: 5 });
   // `bun test` ends without a word to anyone. This small program waits for that, however it comes, and then stops the server.
   const pid = readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0]!;
@@ -44,6 +55,18 @@ export async function startPostgres({ folder, port }: { folder?: string; port?: 
   return { url: (database) => `postgres://postgres:local@127.0.0.1:${at}/${database}`, stop };
 }
 
+/** The tests' own way into the tables, in plain SQL with `?` for each value: `prepare(sql).bind(…).first() | all() | run()`. The site itself has no such way. */
+export class TestDatabase extends Database {
+  prepare(sql: string, values: readonly unknown[] = []) {
+    let n = 0;
+    const all = async <T = Record<string, unknown>>() => {
+      const { rows, rowCount } = await this.pool.query({ text: sql.replace(/'[^']*'|\?(\d*)/g, (whole, at?: string) => (at === undefined ? whole : `$${at || ++n}`)), values: [...values] });
+      return { results: rows as T[], changes: rowCount ?? 0 };
+    };
+    return { bind: (...values: unknown[]) => this.prepare(sql, values), all, run: all, first: async <T = Record<string, unknown>>() => (await all<T>()).results[0] ?? null };
+  }
+}
+
 let server: Promise<Server> | null = null;
 const templates = new Map<string, Promise<string>>();
 let made = 0;
@@ -54,7 +77,7 @@ async function admin(work: (db: Database) => Promise<unknown>) {
 }
 
 /** A new database for one test, with the tables of `folder`, copied from one that has them already. */
-export async function freshDatabase(folder?: string): Promise<{ db: Database; url: string }> {
+export async function freshDatabase(folder?: string): Promise<{ db: TestDatabase; url: string }> {
   const running = await (server ??= startPostgres());
   const name = `test_${process.pid}_${++made}`;
   if (folder && !templates.has(folder)) templates.set(folder, (async () => {
@@ -67,5 +90,5 @@ export async function freshDatabase(folder?: string): Promise<{ db: Database; ur
   const from = folder ? await templates.get(folder)! : "template1";
   await admin((db) => db.pool.query(`CREATE DATABASE ${name} TEMPLATE ${from}`));
   const url = running.url(name);
-  return { db: new Database(url), url };
+  return { db: new TestDatabase(url), url };
 }

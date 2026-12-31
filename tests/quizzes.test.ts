@@ -157,7 +157,7 @@ describe("the ready quizzes", () => {
   test("one that is not made any more goes, and nobody's own quiz goes with it", async () => {
     const { d1, quizzes } = await table();
     await putReady(d1, [made("easy-start"), made("rc-one")]);
-    await d1.prepare("UPDATE quiz SET updated_at = 0, version = 3 WHERE id = 'easy-start'").run(); // as the first twelve are on the site
+    await d1.pool.query("UPDATE quiz SET updated_at = 0, version = 3 WHERE id = 'easy-start'"); // as the first twelve are on the site
     const { id } = await quizzes.create(quiz("A mea"));
     const { id: left } = await quizzes.create(quiz("A celui dinainte"));
     await d1.prepare("UPDATE quiz SET public = 1, owner_id = NULL WHERE id = ?").bind(left).run(); // approved, then its maker owned the site and someone else after them (src/owner.ts)

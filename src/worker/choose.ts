@@ -3,6 +3,8 @@
  * and the model says which of the questions found fit. It gives back only names from our lists, search words and numbers of questions:
  * whatever it is made to say, nothing else of it is used, and none of its words is ever shown.
  */
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { wish } from "../db/schema";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { netOf } from "../host/held";
@@ -50,9 +52,10 @@ export async function takeWish(env: Around, person: string | null, ip: string, n
   const day = dayOf(now), taken: string[] = [];
   const own = person ? [[keyOf(env, "by", person), WISHES.each, "ai-often"]] as const : [[keyOf(env, "nobody", netOf(ip)), WISHES.each, "ai-nobody"], ["nobody", WISHES.nobody, "ai-nobody"]] as const;
   for (const [who, max, fault] of [...own, [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
-    if (await env.DB.prepare("INSERT INTO public.wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
+    const [has] = await env.DB.write((db) => db.insert(wish).values({ day, who, n: 1 }).onConflictDoUpdate({ target: [wish.day, wish.who], set: { n: sql`${wish.n} + 1` }, setWhere: lt(wish.n, max) }).returning({ n: wish.n }));
+    if (has) taken.push(who);
     else {
-      if (taken.length) await env.DB.prepare("UPDATE public.wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();
+      if (taken.length) await env.DB.write((db) => db.update(wish).set({ n: sql`${wish.n} - 1` }).where(and(eq(wish.day, day), inArray(wish.who, taken))));
       throw new Refused(fault);
     }
   }
@@ -65,7 +68,7 @@ export async function takeWish(env: Around, person: string | null, ip: string, n
 export async function tellNearlyAll(env: Env, now: number) {
   const main = { ...env, SITE: "", MAIL_FROM: settings.MAIL_FROM, CONTACT: settings.CONTACT }, to = env.OWNER_EMAIL.trim();
   if (!to || !hasMail(main)) return;
-  const asked = await env.DB.prepare("SELECT n FROM public.wish WHERE day = ? AND who = 'all' AND n >= ?").bind(dayOf(now), WISHES.tell).first<{ n: number }>();
+  const [asked] = await env.DB.read.select({ n: wish.n }).from(wish).where(and(eq(wish.day, dayOf(now)), eq(wish.who, "all"), gte(wish.n, WISHES.tell)));
   if (asked && (await oneMore(env, now, "wishes", 1)) && (await oneMore(env, now, "all", allOf(main)))) await send(main, nearlyMail(to, asked.n, WISHES.all, settings.MOVED_TO));
 }
 

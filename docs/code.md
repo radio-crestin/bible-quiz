@@ -5,7 +5,7 @@
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `admin.ts` what the site's owner sees and approves, `waiting.ts` their daily email, `playing.ts` who plays right now, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
 | `src/files.ts`, `src/files` | The program that keeps the pictures and videos of the quizzes |
-| `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has D1's calls over PostgreSQL, `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
+| `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has the two ways into PostgreSQL, through Drizzle: `read`, and `write`, one after another and whole or not at all; `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | What the ready quizzes and the Bible in a game are made from |
@@ -14,7 +14,7 @@
 | `EBIBLIA_QUIZZES` | A setting, kept with the site's keys, and no folder: 95 questions of [ebiblia.pro](https://ebiblia.pro/#quiz) that Resurse Creștine doesn't have. Its makers let our site use them, but not everybody, so they are not in this repository. Without it a new site has only the quizzes of Resurse Creștine. `scripts/quizzes/pack.ts` makes it from two files, and the files from it |
 | `scripts/quizzes` | Makes the themed quizzes from those questions. They go online with the next version |
 | `scripts` | The local site, and the tools: [what each one does](../scripts/README.md) |
-| `migrations` | The database |
+| `migrations`, `src/db/schema.ts` | The database: what makes its tables, and what Drizzle knows of them. For a change, write a new file in `migrations` that only adds, as the version before goes on meanwhile and may come back, and say it in `schema.ts`: the tests compare the two. A file that has run online keeps its name and its text |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |
 
