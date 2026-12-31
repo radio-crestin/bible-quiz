@@ -11,7 +11,7 @@ import { live, liveAlarm } from "../db/schema";
 import { type Database, list } from "./db";
 import { netOf } from "./held";
 import { Away, type Link, Unheard } from "./link";
-import { type Look, comeIn, lock, look, mayServe, takeNoMore, unlock } from "./locks";
+import { ALIVE, type Look, comeIn, lock, look, mayServe, takeNoMore, unlock } from "./locks";
 import { SHARES, deal, shareOf } from "./shares";
 
 export const SAVE_MS = 250;
@@ -31,8 +31,6 @@ const PATIENCE_MS = 6000; // for an object whose copy stopped, until another one
 const GRACE_MS = 5000; // for a copy that runs and lost its connection to the database: it comes back to its own objects, as when the database moves
 const STEADY_MS = 60_000; // since a copy last came or went: only then do some of the quiet objects move, so that each has as many. A new version, which replaces one after another, is over by then
 const HELD = "has"; // the key under which a share's last copy is written down
-/** A machine that died says no goodbye: the database asks after 10 quiet seconds, and lets go of its lock 15 later. As it is set usually, that takes two hours. */
-const ALIVE = "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3";
 
 // ---------------------------------------------------------------- sockets
 

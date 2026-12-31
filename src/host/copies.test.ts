@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { Link } from "./link";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
-import { files, limiter, serve } from "./serve";
+import { atOnce, files, limiter, serve } from "./serve";
 import { SHARES, deal, shareOf } from "./shares";
 import { TestDatabase, freshDatabase, startRedis } from "./testing";
 
@@ -300,15 +300,20 @@ describe("several copies", () => {
     const where = await place(), [a, b] = (await copies(2, where)) as [Copy, Copy];
     if (!where.redis) return;
     const few = limiter({ limit: 2, period: 60 }, { name: "few", link: a.link }), there = await listen(b, at(a));
+    const often = [a, b].map(({ link }) => limiter({ limit: 2, period: 1 }, { name: "often", link }));
     where.redis.freeze(true);
     const from = Date.now();
     expect(await few.limit({ key: "x" })).toEqual({ success: true });
+    await often[0]!.limit({ key: "x" }); // it is counted once Redis goes on, when whoever asked has long gone
     expect(Date.now() - from).toBeLessThan(1000);
     await until(() => there.closed);
     expect(there.closed).toBe(1012);
     where.redis.freeze(false);
     await until(() => [a, b].every((c) => c.has().live_link_up));
     expect(await b.counters.getByName(at(a)).add(1)).toBe(1);
+    for (let i = 0; i < 3; i++) await often[1]!.limit({ key: "x" });
+    await Bun.sleep(1100);
+    expect(await often[1]!.limit({ key: "x" })).toEqual({ success: true }); // and forgotten as any other
   });
 
   test("a limit is one for all copies, for each key and each limit by itself; while Redis is away each copy counts alone", async () => {
@@ -323,6 +328,26 @@ describe("several copies", () => {
     where.redis.stop();
     await until(() => links.every((link) => !link.up));
     expect(await ask("a")).toBe(30);
+  });
+
+  test("so many at the same moment are one number for all copies too: all places or none, free again when it is over or when whoever had them died; while Redis is away each copy counts alone", async () => {
+    const where = await place(), links = [new Link(where.at, where.name), new Link(where.at, where.name), new Link(where.at, where.name)];
+    for (const link of links) await link.start(), stops.push(() => link.close());
+    const gates = links.map((link) => atOnce(1, { name: "work", link })), ask = async (n: number, of: (i: number) => [string, number][]) => (await Promise.all(Array.from({ length: n }, (_, i) => gates[i % 3]!(of(i))))).filter((over) => over !== null);
+    const one = await ask(12, () => [["ana", 1], ["house", 8]]), many = await ask(30, (i) => [[`p${i}`, 1], ["house", 8]]);
+    expect([one.length, many.length, (await ask(3, () => [["dan", 1], ["other", 8]])).length]).toEqual([1, 7, 1]);
+    for (const over of [...one, ...many]) over();
+    await Bun.sleep(50);
+    // Those who were refused hold no place of their own either.
+    const again = await ask(8, (i) => [[`p${29 - i}`, 1], ["house", 8]]);
+    expect([again.length, (await ask(6, () => [["ana", 1], ["house", 8]])).length]).toEqual([8, 0]);
+    await Bun.sleep(1100); // these copies died
+    const after = links.map((link) => atOnce(1, { name: "work", link }));
+    expect((await Promise.all(Array.from({ length: 30 }, (_, i) => after[i % 3]!([[`p${i}`, 1], ["house", 8]])))).filter((over) => over).length).toBe(8);
+    if (!where.redis) return;
+    where.redis.stop();
+    await until(() => links.every((link) => !link.up));
+    expect((await ask(12, () => [["eva", 1]])).length).toBe(3);
   });
 
   test("a copy that comes later gets some of what is quiet, never an object where somebody is connected", async () => {

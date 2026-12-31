@@ -241,3 +241,23 @@ export function limiter({ limit, period }: { limit: number; period: number }, to
     },
   };
 }
+
+/**
+ * Only so many at the same moment for each key, all of them or none. It gives what to do once it is over; null when there is no place.
+ * `longest`: seconds that it can last at most: the places of a copy that died are free after these. `together`: as above.
+ */
+export function atOnce(longest: number, together?: { name: string; link: Link }) {
+  const here = new Map<string, number>();
+  return async (of: readonly (readonly [key: string, most: number])[]): Promise<(() => void) | null> => {
+    if (of.some(([key, most]) => (here.get(key) ?? 0) >= most)) return null;
+    const add = (n: number) => of.forEach(([key]) => { const now = (here.get(key) ?? 0) + n; now ? here.set(key, now) : here.delete(key); });
+    const places: string[] = [], over = () => { add(-1); for (const place of places) together!.link.free(place); };
+    add(1);
+    if (together?.link.up) for (const [key, most] of of) {
+      const place = await together.link.take(`${together.name} ${key}`, most, longest);
+      if (place === false) return over(), null;
+      if (place) places.push(place);
+    }
+    return over;
+  };
+}

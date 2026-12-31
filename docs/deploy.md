@@ -47,7 +47,7 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 ## Several copies
 `REDIS_URL=redis://:password@redis:6379` lets several copies of the site run beside each other, as one site. Whoever comes may be led to any of them, each time to another one: the proxy needs no "sticky" sessions.
 
-**How it works.** All games are dealt out in 128 shares, and each copy has some of them. PostgreSQL's locks say which: a copy has a share for as long as its connection holds that lock, and it saves over the same connection, so two copies can never save the same game (`src/host/shares.ts`, `locks.ts`). A phone at another copy than its game's is passed on through Redis, and nobody notices (`src/host/link.ts`). Redis also counts the limits, once for all copies, and lends the pages' files between two versions while a new one comes.
+**How it works.** All games are dealt out in 128 shares, and each copy has some of them. PostgreSQL's locks say which: a copy has a share for as long as its connection holds that lock, and it saves over the same connection, so two copies can never save the same game (`src/host/shares.ts`, `locks.ts`). A phone at another copy than its game's is passed on through Redis, and nobody notices (`src/host/link.ts`). Redis also counts the limits and whose wishes are at work, once for all copies, and lends the pages' files between two versions while a new one comes.
 
 **What stops, and what then happens**
 | | |
@@ -55,7 +55,8 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 | A copy is told to stop | It goes on for 3 seconds, while nobody new is sent to it any more. Then it saves its games, the others have them at once, and its browsers connect again by themselves |
 | A copy is killed | The others have its games within about 2 seconds, as they were at most a quarter of a second before. If its whole server is gone, PostgreSQL needs up to 25 seconds to notice; a phone that is still led to it gives up after 8 seconds and tries again |
 | Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one. Limits count for each copy by itself until Redis is back |
-| PostgreSQL | The games go on in memory, and are saved once it is back |
+| PostgreSQL | The games go on in memory, and are saved once it is back. Whoever signs in meanwhile is told that it failed, and can again as soon as it answers |
+| A copy's server, while somebody there signs in | PostgreSQL counts them as signing in for up to 25 seconds more. A new password waits for that; everybody else's sign-in waits 5 seconds at most |
 
 **Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60 --tcp-keepalive 10`, with a password, 128 MB of memory, version 7 or newer. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, it should start on another one within seconds, not minutes.
 

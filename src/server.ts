@@ -11,12 +11,13 @@ import { Link } from "./host/link";
 import { LiveHost } from "./host/live";
 import { Across } from "./host/locks";
 import { missing } from "./host/migrate";
-import { type Handler, files, limiter, newest, serve } from "./host/serve";
+import { type Handler, atOnce, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { PIECE } from "./shared/media";
 import { Alone } from "./worker/alone";
+import { LONGEST } from "./worker/choose";
 import { closed } from "./worker/closed";
 import app, { shelfChanged } from "./worker/index";
 import { Media } from "./worker/media";
@@ -87,6 +88,7 @@ const env: Env = {
   NEW_ANSWERS: limiter({ limit: 20, period: 60 }, as("NEW_ANSWERS")),
   PLAYERS: limiter({ limit: 400, period: 60 }, as("PLAYERS")),
   SEARCHES: limiter({ limit: 240, period: 60 }, as("SEARCHES")),
+  WISHING: atOnce(LONGEST, as("WISHING")),
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,

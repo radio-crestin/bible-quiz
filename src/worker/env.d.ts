@@ -1,5 +1,6 @@
 import type { Database } from "../host/db";
 import type { LiveHost, Namespace } from "../host/live";
+import type { atOnce } from "../host/serve";
 import type { SETTINGS } from "../settings";
 import type { Alone } from "./alone";
 import type { Online } from "./online";
@@ -43,6 +44,8 @@ declare global {
     SEARCHES_WIDE: Limit;
     FILES: Limit;
     CHAPTERS: Limit;
+    /** Whose wishes are at work: choose.ts. */
+    WISHING: ReturnType<typeof atOnce>;
     // Secrets. Without Google's two there is no Google sign-in, without Telnyx's no "Forgot your password?", and without OpenRouter's nobody can say in words what quiz they want.
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;

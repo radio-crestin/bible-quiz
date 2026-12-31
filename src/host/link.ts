@@ -204,8 +204,23 @@ export class Link {
   /** One more of this, and how many that makes for all copies together, until `seconds` after the first. Null when Redis does not say. */
   async count(what: string, seconds: number): Promise<number | null> {
     const key = `${this.name}:count:${what}`;
-    return this.soon((redis) => redis.incr(key).then((n) => (n === 1 && void redis.expire(key, seconds).catch(() => {}), n)));
+    return this.soon((redis) => {
+      const n = redis.incr(key);
+      // Said in the same moment, and with each: a connection that ends after the first alone would leave a count that is never forgotten.
+      void redis.send("EXPIRE", [key, `${seconds}`, "NX"]).catch(nothing);
+      return n;
+    });
   }
+
+  /** One of `most` places, for all copies together: its name, for `free`; false when all are taken. After `seconds` it is free by itself, as whoever had it may have died. Null when Redis does not say. */
+  async take(what: string, most: number, seconds: number): Promise<string | false | null> {
+    for (let n = 0; n < most; n++) {
+      const name = `${this.name}:place:${what} ${n}`, got = await this.soon((redis) => redis.set(name, this.me, "EX", seconds, "NX").then((said) => said === "OK"));
+      if (got !== false) return got && name;
+    }
+    return false;
+  }
+  free(name: string) { void this.soon((redis) => redis.del(name)); }
 
   /** Whether that copy listens. A program that died does not, from the first moment on; when Redis does not say, it may well live. */
   async lives(copy: string): Promise<boolean> {
