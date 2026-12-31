@@ -166,7 +166,7 @@ export function Dialog({ onClose, children, label }: { onClose: () => void; chil
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     box.current?.showModal();
-    return hold(() => box.current?.close());
+    return hold(() => (box.current?.open ? box.current.close() : false));
   }, []);
   return (
     <dialog ref={box} aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
