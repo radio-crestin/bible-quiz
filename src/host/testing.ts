@@ -1,5 +1,5 @@
 /** A real PostgreSQL for tests and for this machine: its programs come from npm, its data is in memory where the system has a folder for that. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,25 +16,9 @@ const freePort = () => new Promise<number>((ok) => {
 
 export interface Server { url: (database: string) => string; stop(): Promise<void> }
 
-/** What is left in memory of servers that were stopped together with everything around them, as at the end of a run that was cut short. One that is still being made has no options yet. */
-export function sweep(folder: string) {
-  for (const name of readdirSync(folder)) {
-    const data = join(folder, name);
-    if (!name.startsWith("postgres-") || !existsSync(join(data, "postmaster.opts"))) continue;
-    try {
-      process.kill(Number(readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0]), 0);
-      continue; // at work
-    } catch (error) {
-      if (!["ENOENT", "ESRCH"].includes((error as { code: string }).code)) continue; // somebody else's
-    }
-    rmSync(data, { recursive: true, force: true, maxRetries: 5 });
-  }
-}
-
-/** `folder`: where its data stays; without one, it goes when the server stops. */
+/** `folder`: where its data stays; without one, it goes when the server stops. Never clear away another run's: a sandbox can't see whether that one still works. */
 export async function startPostgres({ folder, port }: { folder?: string; port?: number } = {}): Promise<Server> {
   const memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
-  if (!folder) sweep(memory);
   const data = folder ?? mkdtempSync(join(memory, "postgres-"));
   const made = existsSync(join(data, "PG_VERSION"));
   if (folder) mkdirSync(folder, { recursive: true });

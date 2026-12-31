@@ -1,8 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { startPostgres, sweep } from "../src/host/testing";
+import { startPostgres } from "../src/host/testing";
 
 setDefaultTimeout(60_000);
 
@@ -28,19 +25,6 @@ test("a site that goes away in the middle of a run is not taken for one that was
   expect([asked, code]).toEqual([1, 1]);
   expect(said).toContain("(fail)");
   expect(said).not.toContain("test:full");
-});
-
-test("what a run that was cut short left in memory goes with the next one; a database at work, or still being made, stays", () => {
-  const memory = mkdtempSync(join(tmpdir(), "memory-"));
-  const left = (name: string, files: Record<string, string>) => { mkdirSync(join(memory, name)); for (const [file, text] of Object.entries(files)) writeFileSync(join(memory, name, file), text); };
-  left("postgres-stopped", { "postmaster.opts": "" });
-  left("postgres-killed", { "postmaster.opts": "", "postmaster.pid": `${2 ** 22 + 1}\n` }); // no process of Linux has such a number
-  left("postgres-atwork", { "postmaster.opts": "", "postmaster.pid": `${process.pid}\n` });
-  left("postgres-new", { PG_VERSION: "18" });
-  left("somebody-elses", { "postmaster.opts": "" });
-  sweep(memory);
-  expect(readdirSync(memory).sort()).toEqual(["postgres-atwork", "postgres-new", "somebody-elses"]);
-  rmSync(memory, { recursive: true });
 });
 
 test("a database that does not start says why", async () => {
