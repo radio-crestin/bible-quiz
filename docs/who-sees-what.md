@@ -44,7 +44,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/order` | anyone | The public quizzes in order | |
 | `POST /api/quizzes` | signed in | The new quiz | Makes a private quiz |
 | `POST /api/quizzes/check` | signed in | What is wrong with a file | |
-| `POST /api/wish` | anyone | Questions of the ready quizzes for what the person describes; their options and right answers only to whoever is signed in | One more of the day's wishes is counted |
+| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes; their options and right answers only to whoever is signed in | One more of the day's wishes is counted |
 | `POST /api/made` | signed in | The new quiz | Makes a private quiz of public questions, which then waits for the owner's approval |
 | `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
