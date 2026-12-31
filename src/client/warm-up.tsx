@@ -4,6 +4,7 @@ import type { View } from "../shared/protocol";
 import { sameChoice } from "../shared/score";
 import { filled } from "../shared/text";
 import { type Live, useLeft } from "./live";
+import { inRows } from "./phone";
 import { Icon, Switch, Tile, Words } from "./ui";
 import { t } from "./words";
 
@@ -28,14 +29,14 @@ export function WarmUp({ view, warm: { questions, at, setAt, close } }: { view: 
     <main class="play-mid warming">
       <p class="pill warm-up">{t.warmUpFree}</p>
       {view.way === "online" && view.movesAt! > 0 && <p class="soon" role="timer">{t.startsIn} {left}</p>}
-      {question && <One key={at} question={question} onNext={() => (setAt(at + 1), scrollTo(0, 0))} />}
+      {question && <One key={at} question={question} last={(at + 1) % questions!.length === 0} onNext={() => (setAt(at + 1), scrollTo(0, 0))} />}
       <p class="fine">{t.warmUpSoon}</p>
       <button type="button" class="btn small quiet" onClick={close}><Icon name="close" />{t.warmUpBack}</button>
     </main>
   );
 }
 
-function One({ question, onNext }: { question: Question; onNext: () => void }) {
+function One({ question, last, onNext }: { question: Question; last: boolean; onNext: () => void }) {
   const [chosen, setChosen] = useState<number[]>([]), [told, setTold] = useState(false);
   const right = question.options.flatMap((o, n) => (o.correct ? [n] : [])), many = right.length > 1;
   const pick = (n: number) => (many ? setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]) : (setChosen([n]), setTold(true)));
@@ -43,13 +44,13 @@ function One({ question, onNext }: { question: Question; onNext: () => void }) {
   return (
     <>
       <div class="card paper pop"><h1><Words of={question.text} /></h1></div>
-      <div class="tiles">
+      <div class={`tiles ${inRows(question.options.map((o) => o.text)) ? "stacked" : ""}`}>
         {question.options.map((o, n) => <Tile key={n} n={n} text={o.text} onPick={() => pick(n)} idle={told} pressed={chosen.includes(n)} own={told && !o.correct && chosen.includes(n)} state={!told ? (chosen.includes(n) ? "mine" : undefined) : o.correct ? "right" : "dim"} />)}
       </div>
       <div class="warm-told" role="status">
-        {told && <><h2>{good ? t.right : t.wrong}</h2>{filled(question.reference) && <p><Words of={question.reference} /></p>}{question.explanation && <p><Words of={question.explanation} /></p>}</>}
+        {told && <><h2>{good ? t.right : t.wrong}</h2>{filled(question.reference) && <p><Words of={question.reference} /></p>}{question.explanation && <p><Words of={question.explanation} /></p>}{last && <p class="fine">{t.warmUpAll}</p>}</>}
       </div>
-      {told ? <button type="button" class="btn big" onClick={onNext}>{t.warmUpNext}<Icon name="next" /></button>
+      {told ? <button type="button" class="btn big" onClick={onNext}>{last ? t.warmUpAgain : t.warmUpNext}<Icon name={last ? "again" : "next"} /></button>
         : many && <button type="button" class="btn big" disabled={!chosen.length} onClick={() => setTold(true)}>{t.warmUpSend}</button>}
     </>
   );

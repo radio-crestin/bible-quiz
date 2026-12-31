@@ -1389,6 +1389,23 @@ describe("the warm-up questions", () => {
     }
   }));
 
+  test("a window with something written in it asks before it goes, and keeps it for whoever writes on", () => asOwner(async (page) => {
+    await page.goto(`${SITE}/admin/warm-up`);
+    const text = page.locator("dialog .paper textarea, dialog .paper input").first(), press = (name: string) => page.locator("dialog").getByRole("button", { name }).dispatchEvent("click");
+    await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await text.waitFor();
+    await press("Close");
+    await page.waitForFunction(() => !document.querySelector("dialog")); // nothing written, nothing asked
+    await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await text.fill("Half a question");
+    await press("Close");
+    await press("Keep writing");
+    expect(await text.inputValue()).toBe("Half a question");
+    await press("Cancel");
+    await press("Close without saving");
+    await page.waitForFunction(() => !document.querySelector("dialog"));
+  }));
+
   const t = (s: string) => ({ ro: s, en: s }), ask = (s: string) => ({ type: "question", text: t(s), options: [{ text: t("Yes"), correct: true }, { text: t("No") }], reference: t("Genesis 1:1") });
   test("whoever makes a quiz writes some of its own, or turns its warm-up off", () => visit(async (page) => {
     await signUp(page, "Mia");
@@ -1424,10 +1441,14 @@ describe("the warm-up questions", () => {
     await warming.locator("button.tile").nth(1).dispatchEvent("click");
     await warming.getByText("Not this time").waitFor();
     expect(await warming.locator(".tile.right").innerText()).toContain("Yes");
+    expect(await warming.getByText("Those were all").count()).toBe(0);
     await press("Next question");
     await warming.getByText("Hot?").waitFor();
     await warming.locator("button.tile").first().dispatchEvent("click");
     await warming.getByText("Correct!").waitFor();
+    await warming.getByText("Those were all the warm-up questions.").waitFor();
+    await press("Start them again");
+    await warming.getByText("Warm?").waitFor();
     await press("Close the warm-up");
     await warming.waitFor({ state: "detached" });
     host.say({ t: "warmAll", on: true });

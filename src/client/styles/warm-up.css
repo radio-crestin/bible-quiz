@@ -1,10 +1,14 @@
 /* The warm-up in the lobby: on the phone, on the big screen, and for whoever leads */
 .pill.warm-up { background: var(--gold); color: var(--ink); font-weight: 800; }
-.warming { justify-content: flex-start; gap: 14px; padding-top: 4px; } .warming > .tiles { width: 100%; } .warming > .card { width: 100%; padding: 18px; }
+.warming { justify-content: flex-start; gap: 14px; padding-top: 4px; } .warming > .tiles { width: 100%; } .warming > .tiles.stacked { grid-template-columns: 1fr; }
+/* As large as in the game, and never under 16 px: this page scrolls, so long answers take the room they need. */
+.warming .tile { font-size: 1.35rem; padding-inline: 17px; } .warming .tile .symbol { position: absolute; top: 8px; left: 8px; width: 1em; height: 1em; } .warming .stacked .tile:has(> .symbol) { padding-inline: 40px 17px; } .warming .stacked .tile > .symbol { inset-block: 0 4px; margin-block: auto; }
+.warming .tile-text:is(.size-2, .size-3, .size-4) { font-size: .86em; } .warming .tile-text.size-5 { font-size: .78em; }
+.warming > .card { width: 100%; padding: 18px; }
 .warm-told { display: grid; gap: 6px; } .warm-told:empty { display: none; } .warm-told h2 { font-size: 1.6rem; } .warm-told p { font-weight: 600; overflow-wrap: anywhere; }
 /* The same marks as in the game: what was right is lit, what was chosen and wrong is ringed. */
 .warming .tile.own { background: #0000004d; color: #fff; box-shadow: inset 0 0 0 4px #ff8a9c; } .warming > .btn.big { width: 100%; min-height: 56px; font-size: 1.12rem; }
-@media (max-width: 359px) { .warming > .tiles { gap: 8px; } }
+@media (max-width: 480px) { .warming > .tiles { grid-template-columns: 1fr; gap: 10px; } .warming .tile:has(> .symbol) { padding-inline: 40px; } .warming .tile > .symbol { inset-block: 0 4px; margin-block: auto; } } /* one under another: a long word is never cut in two */
 .warm-all { padding: 12px 16px; } .play-mid .warm-all { width: min(460px, 100%); }
 .scene > .warm-now { margin-top: calc(var(--u) * 1.4); justify-self: center; align-self: center; font-size: calc(var(--u) * 2.2); }
 
