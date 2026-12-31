@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { uncounted } from "../shared/listed";
+import { uncounted, wordIn } from "../shared/listed";
 import { isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
@@ -94,6 +94,9 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
 /** Random questions are others each time: they have no leaderboard, and there is nothing to copy. */
 const listed = (quiz: Pick<QuizCard, "id" | "public">) => quiz.public && !isRandom(quiz.id);
 
+/** Whether the page of a quiz has its questions to read. Those drawn anew each time are not there, nor those of ebiblia.pro: src/worker/listed.ts. */
+const readable = (id: string) => !isRandom(id) && !id.startsWith("eb-");
+
 /** The same choices on a page that is about one quiz already. */
 export function Ways({ quiz }: { quiz: Pick<QuizCard, "id" | "public"> }) {
   const { sends, asks, foot } = useWays(quiz);
@@ -119,7 +122,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
             {told && <p><Words of={about} /></p>}
             {quiz.public && (
               <div class="row">
-                <a class="link" href={`/quiz/${quiz.id}`}>{t.quizPage}</a>
+                <a class="link" href={`/quiz/${quiz.id}`}>{readable(quiz.id) ? wordIn("seeAsks", lang.value) : t.quizPage}</a>
                 {listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
                 {who && listed(quiz) && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
               </div>

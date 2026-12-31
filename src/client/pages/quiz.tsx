@@ -6,7 +6,7 @@ import { Failed, call, wordsOf } from "../api";
 import { Cover, Picture } from "../art";
 import { Source } from "../find";
 import { pictureOf } from "../pictures";
-import { path, toPlace } from "../route";
+import { path, toPlace, toWhereLeft } from "../route";
 import { Ways } from "../start";
 import { Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
 import { lang, t } from "../words";
@@ -63,7 +63,7 @@ export function AllQuizzes({ theme }: { theme: string }) {
 function List({ of }: { of: Theme | "all" }) {
   const { got, failed, load } = useGiven<Subjects[] | Group[]>(of === "all" ? "/api/listed" : `/api/listed/${of}`), l = lang.value;
   useTitle(titled(inList(of, "title", l), l));
-  useEffect(() => void (got && toPlace(location.hash)), [got]); // a link to one of its subjects
+  useEffect(() => void (got && (toWhereLeft() || toPlace(location.hash))), [got]); // back from a quiz, or by a link to one of its subjects
   if (failed) return <Trouble why={failed} again={load} />;
   return (
     <Page look="listed" title={inList(of, "title", l)} lead={inList(of, "lead", l)}>

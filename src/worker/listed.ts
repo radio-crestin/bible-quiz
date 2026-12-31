@@ -44,10 +44,19 @@ async function everything(db: Database): Promise<All> {
 function once(all: All, name: string, make: () => string): string {
   const had = all.made.get(name);
   if (had !== undefined) return had;
-  if (all.made.size >= 60) all.made.clear();
-  const text = make();
+  return keep(all, name, make());
+}
+function keep(all: All, name: string, text: string): string {
+  if (all.made.size >= 120) all.made.clear(); // more than one site has of them, so that nobody can have them all written again and again
   all.made.set(name, text);
   return text;
+}
+/** A whole page made of all of them, kept in the same way: to write one takes the server long enough that many at once would hold up the games. */
+export async function pageOnce(db: Database, name: string, make: () => Promise<string | null>): Promise<string | null> {
+  const all = await everything(db), had = all.made.get(name);
+  if (had !== undefined) return had;
+  const text = await make(); // read after the mark: never older than it says
+  return text === null ? null : keep(all, name, text);
 }
 
 const themeOf = (theme: string | null): Theme => (theme && isTheme(theme) ? theme : MADE);
@@ -74,6 +83,18 @@ export async function groups(db: Database, theme: string): Promise<Group[] | nul
 
 /** ebiblia.pro lets only our site use its questions, so they stay in the game: whoever reads these pages may keep them. */
 const isEbiblia = (q: Question, quiz: Quiz) => [q.source, quiz.source].some((s) => s && (s.name === EBIBLIA.name || /(^|\/\/|\.)ebiblia\.pro\b/i.test(s.url))) || Boolean(q.id?.startsWith("eb-"));
+const bare = (text: string) => Bun.hash(text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+const theirs = new WeakMap<All, Promise<Set<number | bigint>>>();
+/** The words of all their questions. A question keeps no word of where it is from on its way through a table, so in a quiz that somebody made it is known by its own. */
+function ebibliaWords(db: Database, all: All) {
+  const had = theirs.get(all);
+  if (had) return had;
+  const words = db.often("ebiblia's words", (read) => read.select({ texts: sql<string>`jsonb_path_query_array(${quizzes.data}::jsonb, '$.slides[*].text')::text` }).from(quizzes).where(sql`${quizzes.id} >= 'eb-' AND ${quizzes.id} < 'eb.' AND ${quizzes.public} = 1`))
+    .then((rows) => new Set(rows.flatMap(({ texts }) => (JSON.parse(texts) as Text[]).flatMap((t) => LANGS.flatMap((l) => (t[l] ? [bare(t[l])] : []))))));
+  theirs.set(all, words);
+  words.catch(() => theirs.delete(all));
+  return words;
+}
 const NEXT = 12;
 /** A public quiz as anybody may read it; null for one that is not public, or not there, which look the same. */
 export async function factsOf(db: Database, id: string): Promise<(QuizFacts & { updatedAt: number }) | null> {
@@ -86,10 +107,12 @@ export async function factsOf(db: Database, id: string): Promise<(QuizFacts & { 
     theme ? desk.list({ theme, about: about?.ro }) : ([] as QuizCard[]),
   ]);
   if (!whole?.public) return null;
-  const drawn = isGeneral(id), asks = drawn ? [] : whole.quiz.slides.filter((s) => s.type === "question"), open = asks.filter((q) => !isEbiblia(q, whole.quiz));
+  const known = /^(rc|eb)-/.test(id) ? null : await ebibliaWords(db, await everything(db)), isTheirs = (q: Question) => isEbiblia(q, whole.quiz) || LANGS.some((l) => q.text[l] && known?.has(bare(q.text[l])));
+  const drawn = isGeneral(id), asks = drawn ? [] : whole.quiz.slides.filter((s) => s.type === "question"), open = asks.filter((q) => !isTheirs(q));
+  const sources = card.sources ?? [], kept = asks.length - open.length;
   const at = like.findIndex((q) => q.id === id), rest = like.filter((q) => q.id !== id), from = Math.max(0, Math.min(at - NEXT / 2, rest.length - NEXT));
   return {
-    id, title: card.title, description: card.description, questions: card.questions, theme, about, sources: card.sources ?? [], updatedAt: card.updatedAt, drawn, kept: asks.length - open.length,
+    id, title: card.title, description: card.description, questions: card.questions, theme, about, sources: kept && !sources.some((s) => s.name === EBIBLIA.name) ? [...sources, EBIBLIA] : sources, updatedAt: card.updatedAt, drawn, kept,
     asks: open.map(({ text, options }) => ({ text, options: options.map((o) => o.text) })),
     others: rest.slice(from, from + NEXT).map(({ id, title, questions }) => ({ id, title, questions })),
   };
@@ -102,6 +125,8 @@ const langsOf = (title: Text): Lang[] => { const some = LANGS.filter((l) => titl
 /** Where a page is asked for. `main`: the main site, where this is another domain: the ready quizzes are on all of them, and a search should know one address for each. */
 export interface Place { env: Env; home: string }
 const mainOf = ({ env }: Place) => (env.MAIN ? { db: env.MAIN.DB, home: env.MAIN.MOVED_TO } : null);
+/** A list of ready quizzes is the same on every domain; the one of those that people made is each domain's own. */
+const listHome = (place: Place, theme: Theme | "all") => (theme === MADE ? null : mainOf(place))?.home ?? place.home;
 async function homeFor(place: Place, id: string): Promise<string> {
   const main = mainOf(place);
   return main && (await new Quizzes(main.db, null).some([id])).length ? main.home : place.home;
@@ -132,7 +157,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     const list = theme as Theme | "all", [title, lead] = [inList(list, "title", lang), inList(list, "lead", lang)];
     const words = theme === "all" ? themesOf(given as Subjects[], reads) : groupsOf(given as Group[], reads);
     return {
-      title: titled(title, lang), lead, look: "page", home: mainOf(place)?.home, given: { page, what: given },
+      title: titled(title, lang), lead, look: "page", home: listHome(place, theme as Theme | "all"), given: { page, what: given },
       words: `${band(inList(list, "title", reads), inList(list, "lead", reads), reads)}<div class="page-in listed">${words}</div></main>`,
       facts: [crumbs(mainOf(place)?.home ?? home, lang, [[SITE_NAME[lang], "/"], [inList("all", "name", lang), "/quizzes"], ...(list === "all" ? [] : [[inList(list, "name", lang), page] as [string, string]])])],
     };
@@ -147,7 +172,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     facts: [
       {
         "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? `${at}/share.png`,
-        isAccessibleForFree: true, dateModified: new Date(updatedAt).toISOString(), ...(quiz.about && { about: { "@type": "Thing", name: pick(quiz.about, lang) } }),
+        isAccessibleForFree: true, ...(updatedAt && { dateModified: new Date(updatedAt).toISOString() }), ...(quiz.about && { about: { "@type": "Thing", name: pick(quiz.about, lang) } }),
         ...(quiz.sources.length && { isBasedOn: quiz.sources.filter((s) => s.url).map((s) => s.url) }), ...(quiz.sources.length === 1 && quiz.sources[0]!.license?.url && { license: quiz.sources[0]!.license.url }),
         publisher: { "@type": "Organization", name: env.CONTROLLER, url: home },
       },
@@ -196,7 +221,7 @@ export async function markdownFor(place: Place, page: string, lang: Lang): Promi
     const text = once(all, `md ${home} ${lang} ${page}`, () => `${head(inList(list, "title", lang), inList(list, "lead", lang))}\n${theme === "all"
       ? `${each.map((s) => `- ${link(inList(s.theme, "title", lang), md(home, lang, listAt(s.theme)))}: ${quizzesIn(s.quizzes, lang)}${s.about.length ? `. ${s.about.map((a) => plain(pick(a, lang))).join(", ")}` : ""}`).join("\n")}\n`
       : some.map(({ about, quizzes }) => `${about ? `## ${plain(pick(about, lang))}\n\n` : ""}${linkList(home, lang, quizzes)}\n`).join("\n")}`);
-    return { text, main: (mainOf(place)?.home ?? home) + addressIn(lang, page) };
+    return { text, main: listHome(place, list) + addressIn(lang, page) };
   }
   const id = /^\/quiz\/([\w-]+)$/.exec(page)?.[1], quiz = id && (await factsOf(env.DB, id));
   if (!quiz) return null;

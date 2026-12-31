@@ -21,7 +21,7 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
-import { factsOf, groups, llmsTxt, markdownFor, pageFor, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
+import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
@@ -689,13 +689,19 @@ app.get("*", async (c) => {
   }
   if (listed) {
     if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
-    const about = await pageFor(placeOf(c), here, lang, reads), answer = headIn(lang, home, here, about ?? undefined).transform(page);
+    const tag = page.headers.get("etag");
+    const write = async () => {
+      const about = await pageFor(placeOf(c), here, lang, reads);
+      return about && headIn(lang, home, here, about).transform(page).text();
+    };
+    const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
+    const answer = html === null ? headIn(lang, home, here).transform(page) : new Response(html, page);
     const headers = new Headers(answer.headers);
     headers.delete("etag"); // the file's own: what is in this one changes with the quiz
     headers.set("cache-control", "no-cache");
     headers.set("vary", "accept, accept-language, user-agent");
-    if (!about) headers.set("x-robots-tag", "noindex");
-    return new Response(answer.body, { status: about ? 200 : 404, headers });
+    if (html === null) headers.set("x-robots-tag", "noindex");
+    return new Response(answer.body, { status: html === null ? 404 : 200, headers });
   }
   if (!isPaper(here)) {
     // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
