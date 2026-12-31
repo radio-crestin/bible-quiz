@@ -36,7 +36,10 @@ const PUT = [
    WHERE ${UNTOUCHED} AND (quiz.data <> excluded.data OR quiz.position <> excluded.position)`,
 ];
 
-/** False when the database has just these already. In the list they stand in this order. */
+/**
+ * False when the database has just these already. In the list they stand in this order.
+ * A ready quiz that is no longer made goes away, but for those of ebiblia.pro when none came: the setting that holds them (scripts/quizzes/ebiblia.ts) was forgotten.
+ */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
   let changed = false;
   // It takes a minute, and the version before this one goes on meanwhile: what the owner decides in that minute counts too.
@@ -57,10 +60,14 @@ async function put(db: Database, ready: Ready[], known: Decided, now: number): P
     const part = `[${all.slice(from, from + PART).map(({ quiz, ...r }) => `${JSON.stringify(r).slice(0, -1)},"quiz":${written(quiz)}}`).join(",")}]`;
     await db.batch(PUT.map((sql) => db.prepare(sql).bind(part)));
   }
+  const forgotten = !ready.some(({ id }) => id.startsWith("eb-"));
   await db.batch([
     // No longer made. Only by the ids that are ours: one that a former owner of the site made has no owner either, and may be as untouched.
-    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND (id LIKE 'rc-%' OR id LIKE 'eb-%' OR id = ANY(?::text[])) AND NOT (id = ANY(?::text[]))`).bind(Object.keys(GONE), all.map((r) => r.id)),
+    db.prepare(`DELETE FROM quiz WHERE ${UNTOUCHED} AND (id LIKE 'rc-%'${forgotten ? "" : " OR id LIKE 'eb-%'"} OR id = ANY(?::text[])) AND NOT (id = ANY(?::text[]))`).bind(Object.keys(GONE), all.map((r) => r.id)),
     db.prepare("INSERT INTO site (key, value) VALUES ('ready', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(mark),
   ]);
   return true;
 }
+
+/** Whether any ready quiz here is from ebiblia.pro: then the page names them. By what is online, as a version that came without their setting leaves those. */
+export const hasEbiblia = async (db: Database) => Boolean(await db.prepare("SELECT id FROM quiz WHERE id >= 'eb-' AND id < 'eb.' LIMIT 1").first());

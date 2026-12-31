@@ -11,6 +11,7 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
 - `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
+- `EBIBLIA_QUIZZES`: the quizzes of ebiblia.pro, which only our own site may use ([why](licences.md)). `src/prepare.ts` reads it. Without it, or when it can't be read, a line in the log says so and all else works; those that are online already stay.
 - `MEDIA_URL` and `MEDIA_SECRET` turn on pictures and videos: see below.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 

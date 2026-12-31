@@ -43,8 +43,6 @@ test("every doubt is about a question of ours, says why with a verse, and propos
   const asked = new Map(ready.flatMap((r) => asks(r.quiz)).map((q) => [q.id!, q]));
   const report = await Bun.file("docs/doubtful-questions/intrebari-gresite.json").json();
   for (const { id } of report.questions) expect(list.some((d) => d.id === id)).toBe(true);
-  const theirs = Bun.file("docs/doubtful-questions/ebiblia.tsv"); // not in every copy of the code
-  if (await theirs.exists()) for (const line of (await theirs.text()).split("\n")) if (line.includes("theirs is right, ours stays")) expect(list.map((d) => d.id)).toContain(line.split("\t")[1]!);
   for (const { id, why, proposal } of list) {
     expect([id, slideProblems(proposal)]).toEqual([id, []]);
     expect([id, sameQuestion(asked.get(id)!, proposal)]).toEqual([id, false]);

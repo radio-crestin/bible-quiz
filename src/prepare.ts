@@ -15,6 +15,7 @@ const db = new Database(process.env.DATABASE_URL);
 const ran = await migrate(db, `${import.meta.dir}/../migrations`);
 console.log(ran.length ? `The database: ${ran.join(", ")}` : "The database is up to date");
 const ready = await everyReady();
+if (!process.env.EBIBLIA_QUIZZES?.trim()) console.log("No EBIBLIA_QUIZZES: no quizzes of ebiblia.pro come with this version, and those already here stay");
 console.log(`${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);
 await putDoubts(db, await doubts());
 await db.close();

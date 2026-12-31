@@ -9,7 +9,8 @@ const wanted = new Set((await everyReady()).map((q) => subjectOf(q.id)));
 
 test("every ready quiz has a picture of what it is about, and no picture is there for nothing", () => {
   expect([...wanted].filter((name) => !drawn.includes(name))).toEqual([]);
-  expect(drawn.filter((name) => !wanted.has(name))).toEqual([]);
+  // Those of ebiblia.pro's quizzes are ours and stay in the public code, also where the quizzes are not (EBIBLIA_QUIZZES).
+  expect(drawn.filter((name) => !wanted.has(name) && (process.env.EBIBLIA_QUIZZES || !name.startsWith("eb-")))).toEqual([]);
 });
 
 test("a quiz's number doesn't change its picture, a book's own number does, and a quiz that somebody made has none", () => {

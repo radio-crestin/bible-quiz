@@ -7,8 +7,8 @@ import { CONTENT, type Done, type Words, collection, slide } from "./compose";
 
 interface Listed { id: string; kind: Kind; why: Text; ro: Words; en: Words; right: number[]; refs: Text[] }
 
-/** The folders of content with questions. Each may have a list of its own, about its own questions; one that is not there, or has no list, has no doubts. */
-const SOURCES = ["resurse-crestine", "ebiblia"];
+/** The folders of content with questions. Each may have a list of its own, about its own questions; one without a list has no doubts. */
+const SOURCES = ["resurse-crestine"];
 const listIn = (source: string) => `${CONTENT}/${source}/doubts.json`;
 
 export async function doubts(): Promise<Doubt[]> {

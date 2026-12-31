@@ -43,7 +43,7 @@ bun install
 bun run dev
 ```
 
-Open http://127.0.0.1:8787. The site has all its ready quizzes, and builds itself again when you change a file. Its data stays in `.local`: delete that folder to start afresh. The emails it would send are shown at http://127.0.0.1:8788. For another port: `PORT=9000 bun run dev`.
+Open http://127.0.0.1:8787. The site has the quizzes of Resurse Creștine, and builds itself again when you change a file. Its data stays in `.local`: delete that folder to start afresh. The emails it would send are shown at http://127.0.0.1:8788. For another port: `PORT=9000 bun run dev`.
 
 ### Check a change
 
@@ -71,6 +71,10 @@ home/          the page at versete-biblice.ro
 docs/          everything below
 ```
 
+### Help make it better
+
+Everybody is welcome, in Romanian or in English: report a problem, bring an idea, or send a change. [How to help](CONTRIBUTING.md) says how to begin. A security problem goes [to us alone](SECURITY.md), not in an issue.
+
 ### Read more
 
 - [The game, in detail](docs/game.md), and what it keeps about players
@@ -82,5 +86,9 @@ docs/          everything below
 ## Where the questions come from
 
 - [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic): most of the ready quizzes. Their questions are under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them, sell nothing made from them, and share it under the same licence.
-- [ebiblia.pro](https://ebiblia.pro/#quiz): used on this site with the approval of its makers. For anything else, ask them.
+- [ebiblia.pro](https://ebiblia.pro/#quiz): used on our site with the approval of its makers. Its questions are not in this repository, so a site you start has none of them.
 - The English Bible text is the [Berean Standard Bible](https://berean.bible), in the public domain.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE): use it, change it and share it. The questions and a few other parts belong to others and keep their own licence: [what you may use, and how](docs/licences.md).
