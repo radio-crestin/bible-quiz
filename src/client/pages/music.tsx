@@ -12,15 +12,25 @@ const iPhone = /iPhone/.test(navigator.userAgent); // the switch on its side sil
 export const muted = { get value() { return sound.muted; }, watch: sound.watch };
 
 type Choice = Music["choice"];
-const nameOf = ({ choice, own }: Music) => (choice === "game" ? t.gameMusic : choice === "none" ? t.noMusic : choice === "own" ? own!.name : pick(HYMNS[choice], lang.value));
+const nameOf = ({ choice, own, elsewhere }: Music) => (elsewhere ? t.ownSong : choice === "game" ? t.gameMusic : choice === "none" ? t.noMusic : choice === "own" ? own!.name : pick(HYMNS[choice], lang.value));
 
-/** Opens the window where the host picks the music. `onWall`: from the big screen itself, where a choice is heard at once. */
-export function MusicButton({ onWall = false }: { onWall?: boolean }) {
-  const now = useStore(music), off = useStore(muted);
+/** Stops the big screen's music and starts it again, at any moment; the effects go on. */
+export function MusicStop() {
+  const { choice, elsewhere, stopped = false } = useStore(music), off = useStore(muted);
+  if (off || (choice === "none" && !elsewhere)) return null;
+  return <button type="button" class="btn small quiet music-stop" onClick={() => setMusic({ stopped: !stopped })}><Icon name={stopped ? "play" : "pause"} />{stopped ? t.startMusic : t.stopMusic}</button>;
+}
+
+/** Opens the window where the host picks the music. `onWall`: from the big screen itself, where a choice is heard at once. Beside it, what stops it; `stop`: false where that has a place of its own. */
+export function MusicButton({ onWall = false, stop = true }: { onWall?: boolean; stop?: boolean }) {
+  const its = useStore(music), off = useStore(muted), now = onWall ? { ...its, elsewhere: false } : its; // a big screen says what it plays itself
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : nameOf(now)}</span></button>
+      <div class="music-line">
+        <button type="button" class="btn small quiet music-now" onClick={() => setOpen(true)}><Icon name={off ? "mute" : "note"} /><span>{t.music}: {off ? t.soundIsOff : now.stopped && (now.choice !== "none" || now.elsewhere) ? t.musicStopped : nameOf(now)}</span></button>
+        {stop && (!onWall || now.choice !== "none") && <MusicStop />}
+      </div>
       {open && <MusicWindow onWall={onWall} onClose={() => setOpen(false)} />}
     </>
   );
@@ -83,14 +93,14 @@ export function SoundWaits() {
 }
 
 function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void }) {
-  const { choice, own } = useStore(music), off = useStore(muted);
+  const { choice: here, own, elsewhere } = useStore(music), off = useStore(muted), choice = elsewhere && !onWall ? "own" : here;
   const [heard, setHeard] = useState<Choice | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const hear = (what: Choice | null) => !onWall && (setHeard(what), listen(what));
   useEffect(() => () => void (!onWall && listen(null)), []);
-  const choose = (what: Choice) => (hear(null), setMusic({ choice: what }));
+  const choose = (what: Choice) => (hear(null), setMusic({ choice: what, stopped: false })); // who picks a song wants to hear it
   const take = async (chosen?: File) => {
     if (!chosen) return;
     hear(null);

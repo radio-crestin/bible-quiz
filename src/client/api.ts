@@ -114,8 +114,8 @@ export const quizzes = {
   some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
-  /** Of the questions that are here, by their ids. */
-  make: (title: Text, questions: string[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
+  /** Of the questions that are here, by their ids, and of those they wrote. */
+  make: (title: Text, questions: (string | Pick<Question, "text" | "options" | "reference" | "explanation">)[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),
   /** The quiz as it would be saved, and what is still to be finished in it. */
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
@@ -138,11 +138,34 @@ export async function changeGame(code: string, quizId: string) {
   keepPass(code, "host", { ...pass, quizId });
 }
 
+/** A running game of the account that is signed in: src/worker/hosting.ts. */
+export interface Hosted { code: string; title: Text; way: "hall" | "friends"; over: boolean }
+/** The games this account runs, on whichever device they were opened. */
+export const hosted = () => (me.value ? call<Hosted[]>("GET", "/api/games") : Promise.resolve([]));
+/** This browser may run the game from now on, too, if it is signed in to the account that opened it. */
+export async function runToo(code: string): Promise<boolean> {
+  try {
+    if (me.value === undefined) await loadMe();
+    if (!me.value) return false;
+    const { token, quizId } = await call<{ token: string; quizId?: string }>("POST", `/api/games/${code}/host`);
+    keepPass(code, "host", { token, quizId, plays: false, by: me.value.id });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whoever opened a game goes to their place in it, or to its controls. */
 export function takePlace(code: string, plays: boolean) {
   const pass = passOf(code, "host");
   if (pass) keepPass(code, "host", { ...pass, plays });
   go(plays ? `/${code}` : `/host/${code}`, { replace: true });
+}
+
+/** Whoever opened the game plays in it from this device: once the room knows, they go to their place. */
+export function willPlay(code: string) {
+  const pass = passOf(code, "host");
+  if (pass) keepPass(code, "host", { ...pass, plays: true });
 }
 
 /** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */

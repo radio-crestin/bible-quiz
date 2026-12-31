@@ -59,10 +59,10 @@ export function Play({ code }: { code: string }) {
   const leave = () => setLeaving(true);
   useHold(inside && !leaving, leave);
 
-  // Whoever opened the game may just host it: once the room knows, they go to its controls.
+  // Whoever opened the game may just host it: once the room knows, they go to its controls, also where they chose it on another device of theirs.
   const hosting = useRef(false);
   const host = () => (view?.way === "hall" ? takePlace(code, false) : ((hosting.current = true), game.say({ t: "lead", plays: false })));
-  useEffect(() => void (hosting.current && view?.way === "hall" && takePlace(code, false)), [view]);
+  useEffect(() => void ((hosting.current || passOf(code, "host")?.plays) && view?.way === "hall" && takePlace(code, false)), [view]);
 
   // An online game's room closes soon after its end, while people may still be looking at it.
   const over = view?.way === "online" && view.phase === "podium";
