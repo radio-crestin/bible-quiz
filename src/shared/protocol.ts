@@ -39,6 +39,7 @@ export interface SlideView {
   reference?: Text;
   explanation?: Text; // why, where the quiz's maker wrote it
   explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
+  wordy?: number; // to phones, from the start: the letters of all its answers together, when they are many, so that their place is larger
   points?: number;
   many?: boolean; // more than one option is right
   aloud?: boolean; // the host's panel alone: they read it aloud

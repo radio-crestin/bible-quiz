@@ -188,6 +188,11 @@ test("until a question closes, no view says which option is right, nor why, not 
   check();
   expect([game, start()].map((g) => (g.state.index < 0 && g.next("lobby", -1, 0), g.view("player", 0, all, "Ana").slide!.explains))).toEqual([true, undefined]); // only that there will be one, for its place on the phone
   expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("options");
+  expect(game.view("player", 0, all, "Ana").slide).not.toHaveProperty("wordy"); // usual answers need no more room
+  const wordy = start([ask({ options: [true, false, false].map((correct, n) => ({ text: { ro: "a".repeat(60 + n), en: "a" }, correct })) })]);
+  wordy.next("lobby", -1, 0);
+  expect((["player", "host", "screen"] as const).map((role) => wordy.view(role, 0, all, "Ana").slide!.wordy)).toEqual([183, undefined, undefined]); // how long all are together, never one of them
+  expect(wordy.view("player", 0, all, "Ana").slide).not.toHaveProperty("options");
   game.tick(READY_MS);
   const at = game.state.opensAt;
   check();
