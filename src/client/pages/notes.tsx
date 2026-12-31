@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { LIMITS } from "../../shared/limits";
 import type { Noted, NotedQuestion, Notes } from "../../worker/notes";
 import { pick } from "../../shared/text";
@@ -62,8 +62,10 @@ export function OwnNote({ id, quiz }: { id: string; quiz?: string }) {
     setGone("");
     setFailed("");
     setText(was);
-    requestAnimationFrame(() => (field.current?.focus(), field.current?.setSelectionRange(was.length, was.length)));
   };
+  const writing = text !== null;
+  // At once, before the next picture: what is typed right after the press goes in, too.
+  useLayoutEffect(() => void (writing && (field.current?.focus(), field.current?.setSelectionRange(was.length, was.length))), [writing]);
   const closed = () => requestAnimationFrame(() => first.current?.focus());
 
   const trouble = failed && <p class="error" role="alert">{failed}</p>;
