@@ -5,5 +5,14 @@ tags: [typescript, preact, bun, postgresql]
 machines:
   - { os: linux, default: true, purpose: "the site, its tests", needs: [ffmpeg], min: { cpus: 2, memoryGb: 4 } }
 install: bun install
+dev:
+  site:
+    run: HOST=127.0.0.1 PORT=$PORT bun run dev # emails are at $PORT+1, pictures and videos at $PORT+2 and +3; its data stays in .local
+    reload: restart # pages and server are built again at each save; an open page stays as it is until it is reloaded
+    for: "src, public, content: the site and its server. Its first start puts 1,709 quizzes in a database of its own, in one to two minutes; later ones take seconds"
+  home:
+    run: bunx vite home/public --host 127.0.0.1 --port $PORT --strictPort
+    reload: hot
+    for: "home/public: the page at versete-biblice.ro, files only"
 tests:
   full: bun run test:release # the types, the build and the tests of what a mistake would hurt most, in parts side by side; every test: bun run test:full, by hand

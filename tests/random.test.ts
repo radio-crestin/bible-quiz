@@ -205,9 +205,9 @@ describe("a random game", () => {
     };
     await sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) SELECT '${quizId}', 1, position, 2, jsonb_set(data::jsonb, '{slides}', jsonb_path_query_array(data::jsonb, '$.slides[0 to 1]'))::text, 0, 1 FROM quiz WHERE id = 'rc-general-quick'`);
     try {
-      const [ana, dan] = [new Person(), new Person()];
+      const [ana, dan] = [await Person.signedUp("random1"), await Person.signedUp("random2")];
       const { code } = (await ana.send("POST", "/api/online", { quizId })).body;
-      const seats = await Promise.all([ana, dan].map(async (who) => Seat.player(code, { key: (await who.send("POST", "/api/results/key", { quizId })).body.key })));
+      const seats = await Promise.all([ana, dan].map(async (who) => Seat.player(code, { key: (await who.send("POST", "/api/results/key", { quizId, name: "Ana" })).body.key })));
       for (const s of seats) s.say({ t: "ready" });
       for (const index of [0, 1]) {
         await Promise.all(seats.map(async (s) => {
@@ -223,6 +223,7 @@ describe("a random game", () => {
       expect(played).toEqual([{ games: 1, ended: 1 }]);
       expect(await sql(`SELECT name FROM result WHERE quiz_id = '${quizId}'`)).toEqual([]);
       expect((await ana.send("GET", "/api/results")).body).toEqual([]);
+      expect((await ana.send("POST", `/api/games/${code}/top`, { ...seats[0]!.joined!, name: "Ana" })).status).toBe(404); // nor when they ask for it
     } finally {
       await sql(`DELETE FROM quiz WHERE id = '${quizId}'`);
     }

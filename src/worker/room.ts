@@ -6,7 +6,7 @@ import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
-import { RESULT_KEY } from "../shared/results";
+import { countedAlone } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
@@ -15,7 +15,8 @@ import { type Live, rooms } from "./playing";
 import { type QuizCard, Quizzes } from "./quizzes";
 import { draw } from "./random";
 import { Results } from "./results";
-import { matches, newSecret, secretHash } from "./hashes";
+import type { Finished } from "./solo";
+import { accountOf, matches, newSecret, secretHash } from "./hashes";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
@@ -410,8 +411,8 @@ export class GameRoom extends LiveObject<Env> {
         const token = newSecret();
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
-        const key = typeof m.key === "string" && RESULT_KEY.test(m.key) ? secretHash(m.key) : undefined;
-        const player = game.join(id, name, secretHash(token), this.here(), now, key);
+        const account = game.state.quizId === undefined ? undefined : accountOf(this.env.BETTER_AUTH_SECRET, m.key, game.state.quizId);
+        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id, since: undefined });
         this.savePlayers();
@@ -788,10 +789,35 @@ export class GameRoom extends LiveObject<Env> {
     this.save();
   }
 
-  /** Online, at the end: the results of those who agreed go on the quiz's leaderboard. The game ends well even if that fails. */
+  /** Online, at the end: the results of those with an account go on the quiz's leaderboard. The game ends well even if that fails. */
   private async keep(now: number) {
     const { quizId, slides } = this.game!.state;
     if (quizId && !isRandom(quizId)) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
+  }
+
+  /** A finished game of this player, for this account. It counts for one account alone: whoever asks first, or who played it. */
+  private ended(id: string, token: string, userId: string): Finished | null {
+    const player = this.game?.players.get(id), game = player && matches(token, player.secret) && this.game!.finished(id);
+    if (!game || (player.claimed ?? player.account ?? userId) !== userId) return null;
+    if (!player.claimed) {
+      player.claimed = userId;
+      this.savePlayers();
+    }
+    return game;
+  }
+
+  /** A finished game played alone, to keep with its player's account. Null: there is none here, or it is not theirs. */
+  async finished(id: string, token: string, userId: string): Promise<Finished | null> {
+    return this.game?.alone ? this.ended(id, token, userId) : null;
+  }
+
+  /** Puts a finished game on the quiz's leaderboard: one played alone, for a part of its points, or online, of somebody who signed in at its end. False: there is no such game, or no leaderboard for it. */
+  async rank(id: string, token: string, userId: string, name: string): Promise<boolean> {
+    const game = this.ended(id, token, userId), alone = this.game?.alone === true, slides = this.game?.state.slides;
+    if (!game?.quizId || isRandom(game.quizId) || !slides) return false;
+    const score = alone ? countedAlone(game.score) : game.score;
+    if (score) await new Results(this.env.DB).save(game.quizId, slides, [{ userId, name, score, hits: game.hits, alone }], game.at);
+    return true;
   }
 
   /** Every game counts for its quiz, whoever plays it. The game goes on even if that fails. */

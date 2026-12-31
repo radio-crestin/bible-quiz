@@ -18,7 +18,7 @@ describe.concurrent("an account", () => {
     const email = at("nume");
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
-    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", onTop: null, email, password: true, owner: false, reports: 0 });
+    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", onTop: null, topName: null, email, password: true, owner: false, reports: 0 });
     expect((await person.send("POST", "/api/me/name", { name: "  Cămila\u200b   Grăbită " })).body).toEqual({ name: "Cămila Grăbită" });
     expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
     for (const nothing of ["", " \n", "\u200b", "…", 7]) expect((await person.send("POST", "/api/me/name", { name: nothing })).status).toBe(422);
@@ -115,7 +115,7 @@ describe("the database", () => {
         WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass ORDER BY 1`).all())) {
         const bare = name.replaceAll('"', "");
         const toApp = (await (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = 'clientId'").get(bare))) !== null;
-        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(toApp && { clientId: `app-of-${who}` }) });
+        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(bare === "result" && { quiz_id: (await db.query("SELECT id FROM quiz WHERE owner_id = ?").get(who))!.id }), ...(toApp && { clientId: `app-of-${who}` }) });
       }
     }
     const traces = async (who: string) => { const found = []; for (const name of await tables()) if (JSON.stringify(await all(name)).includes(who)) found.push(name); return found; };

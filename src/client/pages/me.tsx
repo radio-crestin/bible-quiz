@@ -6,20 +6,20 @@ import { Failed, type Me, call, me, signedOut, wordsOf } from "../api";
 import { setOnTop, useName, useOnTop } from "../mine";
 import { useAct } from "../online";
 import { go } from "../route";
-import { Dialog, Icon, NameField, Sheet, Switch } from "../ui";
+import { Ask, Dialog, Icon, NameField, NameOnTop, Sheet, Switch } from "../ui";
 import { t } from "../words";
 
 /** The name of the account: right after signing up, and later for another one. */
 function useNickname(who: Me, onDone: () => void) {
-  const [typed, setTyped] = useName(who.name);
+  const [typed, setTyped] = useName(who.name), top = useOnTop();
   const { act, busy, failed } = useAct();
   const name = nameOf(typed);
   const save = () => name && act(async () => {
-    const { name: kept } = await call<{ name: string }>("POST", `/api/me/name?of=${who.id}`, { name }).catch((e) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; });
-    me.set({ ...who, name: kept });
+    const { name: kept } = await call<{ name: string }>("POST", `/api/me/name?of=${who.id}`, { name, top }).catch((e) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; });
+    me.set({ ...who, name: kept, ...(top && { topName: kept }) });
     onDone();
   });
-  return { save, fields: <><NameField name={typed} onName={setTyped} wrong={failed} /><button type="submit" class="btn big" disabled={!name || busy}>{t.nicknameDone}</button></> };
+  return { save, fields: <><NameField name={typed} onName={setTyped} wrong={failed} />{top && <NameOnTop />}<button type="submit" class="btn big" disabled={!name || busy}>{t.nicknameDone}</button></> };
 }
 export function Nickname({ who, onDone }: { who: Me; onDone: () => void }) {
   const { save, fields } = useNickname(who, onDone);
@@ -30,13 +30,14 @@ function Rename({ who, onClose }: { who: Me; onClose: () => void }) {
   return <Dialog onClose={onClose} label={t.nickname}><form class="join" onSubmit={(e) => (e.preventDefault(), save())}><h1><label for="name">{t.nickname}</label></h1><p>{t.nicknameWhy}</p>{fields}</form></Dialog>;
 }
 
-/** Whether their online games are on the leaderboards: the answer they gave before one, to change it. Also for whoever has no account. */
-export function OnTop() {
+/** Whether an account is on the leaderboards. Off, its results leave them at once, so that is asked first. */
+export function OnTop({ onChange }: { onChange?: () => void }) {
   const onTop = useOnTop();
-  const { act, busy, failed } = useAct();
+  const { act, busy, failed } = useAct(), [leaves, setLeaves] = useState(false);
   return (
     <>
-      <Switch on={onTop === true} title={t.topSet} hint={onTop ? t.topSetOn : onTop === null ? t.topSetNone : t.topSetOff} onChange={(on) => !busy && act(() => setOnTop(on))} />
+      <Switch on={onTop === true} title={t.topSet} hint={onTop ? t.topSetOn : t.topSetOff} onChange={(on) => !busy && (on ? act(async () => (await setOnTop(true), onChange?.())) : setLeaves(true))} />
+      {leaves && <Ask question={t.topOffAsk} yes={t.topOffYes} onClose={() => setLeaves(false)} onYes={() => act(async () => (await setOnTop(false), onChange?.()))} />}
       {failed && <p class="error" role="alert">{failed}</p>}
     </>
   );

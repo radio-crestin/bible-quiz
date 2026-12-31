@@ -44,7 +44,7 @@ const place = bucket(`${folder}/bucket`, Number(process.env.BUCKET_PORT ?? files
 const media = { MEDIA_SECRET: "a secret for this machine alone, no other", MEDIA_URL: `http://127.0.0.1:${files}` };
 
 const env = {
-  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1",
+  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: process.env.HOST ?? "127.0.0.1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
   SITES: process.env.SITES ?? domains(port),
@@ -57,7 +57,7 @@ const run = (more: Record<string, string>, ...cmd: string[]) => Bun.spawn(cmd, {
 const [pages, unbuilt, prepared] = await Promise.all([once ? null : watchPages(`.local/pages-${port}`), once && !built ? run({}, "bunx", "vite", "build").exited : 0, built && given ? 0 : run({}, "bun", "src/prepare.ts").exited]);
 let code = unbuilt || prepared;
 if (!code) {
-  const keeper = Bun.spawn(["bun", "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
+  const keeper = Bun.spawn(["bun", ...(pages ? ["--watch"] : []), "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
   const copies = Number(process.env.COPIES ?? 1), redis = copies > 1 && !process.env.REDIS_URL ? startRedis() : null, ports = copies > 1 ? freePorts(copies) : [Number(port)];
   const sites = ports.map((at) => run({ PORT: String(at), ...(redis && { REDIS_URL: redis.url }), ...(pages && { PAGES: pages.now, PAGES_FRESH: "1" }) }, "bun", ...(pages ? ["--watch"] : []), "src/server.ts"));
   const door = copies > 1 ? inTurns(Number(port), () => ports) : null;

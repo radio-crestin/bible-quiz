@@ -13,7 +13,7 @@ afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(g
 
 test("a domain chosen in this tab is only for the one who has them all, not for who signs in here after them", async () => {
   const [{ me }, { ofDomain, shown }] = await Promise.all([import("../src/client/api"), import("../src/client/domain")]);
-  const owner = { id: "x", name: "", email: "", onTop: null, password: true, owner: true, reports: 0 };
+  const owner = { id: "x", name: "", email: "", onTop: null, topName: null, password: true, owner: true, reports: 0 };
   me.set({ ...owner, all: true });
   expect([shown(), ofDomain("/api/admin/now"), ofDomain("/admin/quizzes?show=waiting")]).toEqual(["b.example", "/api/admin/now?site=b.example", "/admin/quizzes?show=waiting&site=b.example"]);
   for (const who of [owner, null]) {

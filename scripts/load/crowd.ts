@@ -23,7 +23,7 @@ setInterval(((last) => () => { const t = now(); lag = Math.max(lag, t - last - 1
 /** A person opens the link of a game: the page, then its place. */
 async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean): Promise<Phone | null> {
   const at = where(part.from), began = now();
-  let { code } = part, key: string | undefined;
+  let { code } = part;
   try {
     // By the link, or half of them by the home page, which asks for its list first.
     const home = !code || Math.random() < 0.5;
@@ -34,8 +34,6 @@ async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean
       if (status !== 200) notes.bad(`arriving, ${path}: ${status}`);
     }));
     if (part.way === "online") {
-      const mine = await ask<{ key: string }>(at(), "POST", "/-/results/key", { quizId: part.quizId });
-      key = mine.body.key;
       const met = await ask<{ code: string }>(at(), "POST", "/-/online", { quizId: part.quizId });
       if (met.status !== 200) return notes.bad(`online: ${met.status}`), null;
       code = met.body.code;
@@ -51,7 +49,7 @@ async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean
   phones.push(phone);
   let asked = false, here = false, ready = false, planned = -1;
   phone.onView = (view, before) => {
-    if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e9)}`, key });
+    if (!view.me && !asked && !alone) (asked = true), phone.say({ t: "join", name: `${one(NAMES)} ${Math.floor(Math.random() * 1e9)}`, shown: true });
     if (view.me && !here) (here = true), notes.time("join", now() - began), joined();
     if (!view.me) return;
     step(part, view, before);
