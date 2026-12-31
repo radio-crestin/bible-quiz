@@ -12,6 +12,13 @@ const tremble = (what: "question" | "answer", which: string, ms: number) => {
   if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms);
 };
 
+/** The drums before the winner is told, felt faster and faster, for so long; then one long stroke. */
+export function drum(ms: number) {
+  const beats: number[] = [];
+  for (let at = 0, wait = 260; at < ms - 200; at += 40 + wait, wait = Math.max(40, wait * 0.84)) beats.push(40, Math.round(wait));
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([...beats, 400]);
+}
+
 /** For each new view of the game. */
 export function feelView(code: string, { phase, index, slide, me }: View) {
   if (!me) return;

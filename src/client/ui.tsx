@@ -274,7 +274,7 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
     const start = performance.now() + delay;
     let frame = requestAnimationFrame(function step(at) {
       const part = Math.min(1, Math.max(0, (at - start) / ms));
-      set(Math.round(from + (to - from) * (1 - (1 - part) ** 3)));
+      set(part < 1 ? Math.round(from + (to - from) * (1 - (1 - part) ** 3)) : to); // a team's may end in a part of a point
       if (part < 1) frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);

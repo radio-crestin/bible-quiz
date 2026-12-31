@@ -9,7 +9,7 @@ import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
-import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
+import { AT_END, NAMED, OFFERED, SHOWN, type Team, type Unmet, teamNamesOf } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export { LEAD_MS };
@@ -75,6 +75,7 @@ export interface State extends Played {
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
+  teamNames?: string[]; // what the host wrote for the teams, the first one first; "": its ready name
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
   countedTo?: number; // until when the games counted in this room would last, one for each PLAY_MS
@@ -255,7 +256,7 @@ export class Game {
   }
 
   get teams(): Teams | null {
-    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12)) : null;
+    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), this.state.teamNames) : null;
   }
 
   /** Before the start: into how many teams everyone is dealt, 0 for none. They are dealt again, also when there are as many as before. */
@@ -274,6 +275,15 @@ export class Game {
     const teams = Teams.own(limit);
     if (teams) this.regroup(teams);
     return Boolean(teams);
+  }
+
+  /** Before the start: what the teams are called. `kept`: from the host's last game, and only for one where they wrote none. */
+  setTeamNames(typed: unknown, kept = false): boolean {
+    const names = teamNamesOf(typed);
+    if (!this.gathering || !names || (kept && this.state.teamNames)) return false;
+    this.state.teamNames = names;
+    this.teams?.rename();
+    return true;
   }
 
   private regroup(teams: TeamsState | null) {
@@ -547,7 +557,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds(role, leads)) view.sounds = true;
-    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
+    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), namesWritten: s.phase === "lobby" && s.teams ? s.teamNames : undefined });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
     if (s.phase === "watch") view.stopped = s.held || Boolean(s.frozen);
     if (role !== "host" && this.reads) view.soon = this.file(1);
@@ -596,9 +606,14 @@ export class Game {
     if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
     if (this.teams && (me || role !== "player")) { // a phone that has only the code yet is told nobody's name
       const all = (once.teams ??= this.teams.standings(this.order(), named));
+      view.teamNames = this.teams.names;
       // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
-      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+      else {
+        const shown = s.phase === "podium" ? AT_END : SHOWN;
+        view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < shown || team.n === me?.team);
+        if (s.phase === "podium" && view.teams.length < all.length) view.moreTeams = all.length - view.teams.length;
+      }
     }
     return view;
   }
@@ -707,7 +722,10 @@ export class Game {
 
   private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
-    if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
+    if (this.state.phase === "board") {
+      for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
+      this.teams?.remember();
+    }
     const slide = this.state.slides[index];
     this.answers.clear();
     if (!slide) return this.go("podium", now);

@@ -106,19 +106,19 @@ export function Play({ code }: { code: string }) {
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
-        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
+        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
           <main class="play-mid">
             <p>{t.youAreIn}</p>
             <h1 class="who-am-i pop">{me.name}</h1>
-            {me.team !== undefined && <TeamTag n={me.team} />}
+            {me.team !== undefined && <TeamTag view={view} n={me.team} />}
             <p>{view.phase === "podium" ? t.nextGame : t.fromNext}</p>
             {view.teams && <TeamStanding view={view} me={me} />}
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 && !skips ? game : undefined} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 && !skips ? game : undefined} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} />
     </div>

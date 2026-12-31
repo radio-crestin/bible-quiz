@@ -8,7 +8,7 @@ import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
-import { PLACES_MS } from "../pace";
+import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
@@ -208,9 +208,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens && !isSolo(view) ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
+  const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
+  if (waiting) return <Suspense view={view} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}

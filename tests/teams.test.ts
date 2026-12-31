@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Question } from "../src/shared/quiz";
 import type { Way } from "../src/shared/protocol";
-import { MEMBERS } from "../src/shared/teams";
+import { MEMBERS, averageOf } from "../src/shared/teams";
 import { Game } from "../src/worker/game";
 
 const t = (s: string) => ({ ro: s, en: s });
@@ -20,7 +20,7 @@ const make = (players: number, teams: number, way: Way = "hall") => {
   return { game, here, join };
 };
 const sizes = (game: Game) => game.view("host", 0, new Set()).teams!.map((team) => team.size);
-/** Everyone is in one of the teams, and each team's points are its players'. */
+/** Everyone is in one of the teams, and each team's score is what its players won on average: whoever has not been asked yet is not among them. */
 const holds = (game: Game, teams: number) => {
   const people = [...game.players.values()];
   for (const p of people) expect(p.team).toBeWithin(0, teams);
@@ -28,7 +28,7 @@ const holds = (game: Game, teams: number) => {
   expect(shown.map((team) => team.n).toSorted()).toEqual(Array.from({ length: teams }, (_, n) => n));
   for (const team of shown) {
     const its = people.filter((p) => p.team === team.n);
-    expect(team).toMatchObject({ size: its.length, score: its.reduce((sum, p) => sum + p.score, 0), rank: 1 + shown.filter((other) => other.score > team.score).length });
+    expect(team).toMatchObject({ size: its.length, score: averageOf(its.reduce((sum, p) => sum + p.score, 0), its.filter((p) => p.result || p.score).length), rank: 1 + shown.filter((other) => other.score > team.score).length });
   }
 };
 /** One question, from wherever the game is to its answer. `right`: who answers well, each a little later than the one before. */
@@ -150,10 +150,47 @@ describe("teams", () => {
     expect(sizes(game).reduce((a, b) => a + b)).toBe(4);
     round(game, ["p2"]);
     const { team, result } = game.players.get("p2")!;
-    expect(scores()).toEqual(new Map(won).set(team!, won.get(team!)! + result!.points));
+    expect(Math.abs(scores().get(team!)! - won.get(team!)! - result!.points / 3)).toBeLessThanOrEqual(1); // still a team of three, and each score is rounded
+    expect(scores().get(1 - team!)).toBe(won.get(1 - team!)!);
     game.finish(0);
     game.again(0);
     expect([...scores().values()]).toEqual([0, 0]); // a new game owes nothing to who left the last one
+  });
+
+  test("a bigger team has no advantage: the score is the average, and the order follows it", () => {
+    const { game, here, join } = make(5, 2);
+    for (const [id, team] of [["p0", 0], ["p1", 0], ["p2", 0], ["p3", 0], ["p4", 1]] as const) game.move(id, team);
+    round(game, ["p0", "p1", "p4"]); // two of four are right, against one of one
+    const points = (id: string) => game.players.get(id)!.score;
+    const teams = game.view("screen", 0, here).teams!;
+    expect(teams.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: points("p4") }, { n: 0, rank: 2, score: Math.round((points("p0") + points("p1")) / 4) }]);
+    // Whoever comes later counts from their first question.
+    expect(game.players.get(join())!.team).toBe(1);
+    expect(game.view("screen", 0, here).teams).toMatchObject(teams.map(({ n, score }) => ({ n, score })));
+    round(game, []);
+    expect(game.view("screen", 0, here).teams!.find((team) => team.n === 1)!.score).toBe(Math.round(points("p4") / 2));
+    expect([averageOf(3, 4), averageOf(0, 0), averageOf(2001, 2)]).toEqual([0.8, 0, 1001]); // where questions are worth one point, a part of it counts
+  });
+
+  test("the host's names are on every screen, stay for the next game, and an empty one leaves the ready name", () => {
+    const { game, here } = make(4, 3);
+    const names = () => (["host", "screen", "player"] as const).map((role) => game.view(role, 0, here, role === "player" ? "p0" : undefined).teamNames);
+    expect(names()).toEqual([{}, {}, {}]);
+    expect(game.setTeamNames(["  Leii  din Iuda ", "", "leii din iuda", "Vulturii"])).toBe(true); // two alike would be one: the second keeps its own
+    expect(names()).toEqual(Array(3).fill({ 0: "Leii din Iuda" }));
+    expect(game.view("player", 0, here).teamNames).toBeUndefined(); // only the code, no name yet
+    game.setTeams(4);
+    expect(names()[0]).toEqual({ 0: "Leii din Iuda", 3: "Vulturii" });
+    expect(game.setTeamNames(["Alții"], true)).toBe(false); // those of an earlier game don't replace what was written in this one
+    expect(game.setTeamNames(["\u202eLeul".repeat(20)])).toBe(true);
+    expect([...names()[0]![0]!].length).toBeLessThanOrEqual(20);
+    for (const wrong of ["Leii", null, undefined, {}, Array(25).fill("a")]) expect(game.setTeamNames(wrong)).toBe(false);
+    round(game, []);
+    expect(game.setTeamNames(["Alții"])).toBe(false);
+    const before = names();
+    game.finish(0);
+    game.again(0);
+    expect(names()).toEqual(before);
   });
 
   test("how many there are is chosen only before the start, and only as 2, 3 or 4", () => {
@@ -387,6 +424,19 @@ describe("teams that players make", () => {
     expect(game.setLimit(2)).toBe(true);
     expect(phone("p2").me!.asks).toBeUndefined();
     expect(phone("p0").me!.own!.asking).toEqual([]);
+  });
+
+  test("teams that players make get the host's names in turn, none twice, and then their ready ones", () => {
+    const { game, create, quits, phone } = make(5, 2);
+    const first = create("p0");
+    expect(game.setTeamNames(["Leii", "", "Vulturii"])).toBe(true);
+    const second = create("p1"), third = create("p2");
+    expect(phone("p4").teamNames).toEqual({ [first]: "Leii", [second]: "Vulturii" });
+    quits("p0");
+    expect(phone("p4").teamNames).toEqual({ [second]: "Vulturii" });
+    const again = create("p3"); // the name is free again
+    expect(phone("p4").teamNames).toEqual({ [second]: "Vulturii", [again]: "Leii" });
+    expect(phone("p4").teams!.map((team) => team.n)).toContain(third);
   });
 
   test("the limit may be changed as long as every team fits in it, and an old invitation never leads to another team", () => {

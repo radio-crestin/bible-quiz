@@ -69,7 +69,7 @@ test("only the big screen, the window for its music, the page of somebody who pl
   expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["alone.ts", "pages/host.tsx", "pages/music.tsx", "pages/play.tsx", "pages/screen.tsx"]);
   expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "pages/home.tsx", "start.tsx"]); // each press that leads into a game alone: its first question is then heard
   expect(that(/vibrate/)).toEqual(["feel.ts"]);
-  expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
+  expect(that(/\/feel"/)).toEqual(["pages/play.tsx", "reveal.tsx"]); // the second: the drums at the end, on a player's phone
 });
 
 test("each hymn is there, short enough to come at once, with where it comes from", () => {

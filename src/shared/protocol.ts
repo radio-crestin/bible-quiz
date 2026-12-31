@@ -100,7 +100,9 @@ export interface View {
   music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
-  moreTeams?: number; // how many there are that this phone is not told of, before the start
+  moreTeams?: number; // how many there are that this page is not told of, before the start and at the end
+  teamNames?: Record<number, string>; // what the host called some of the teams, by their `n`; the others have their ready names
+  namesWritten?: string[]; // to whoever opened the game, before the start: all the names they wrote, also those that no team has yet
   teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
@@ -155,8 +157,10 @@ export type ToServer =
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
-  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
-  | { t: "limit"; players: number } // before the start: players make their own teams, with at most so many in one
+  // `names`: those that the host wrote for an earlier game, for one that has none yet
+  | { t: "teams"; teams: number; names?: string[] } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "limit"; players: number; names?: string[] } // before the start: players make their own teams, with at most so many in one
+  | { t: "teamNames"; names: string[] } // before the start: what the teams are called, the first one first; "" for a ready name
   | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
   // A player, about their own team, before the start:
   | { t: "create" }

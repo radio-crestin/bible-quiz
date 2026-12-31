@@ -1,19 +1,21 @@
 import { useState } from "preact/hooks";
 import { type ToServer, type View, isSolo } from "../shared/protocol";
-import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
+import { LIMIT, type MAX_TEAMS, MEMBERS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { Invite } from "./online";
 import { Dialog, Icon, IsAway, Medal, QR, joinAddress } from "./ui";
+import { TeamNames, keptNames } from "./team-names";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
 
-/** Teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
-export function teamName(n: number): string {
+/** As the host called it. Else teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
+export const teamName = (view: Pick<View, "teamNames">, n: number) => view.teamNames?.[n] ?? readyName(n);
+export function readyName(n: number): string {
   if (n < OWN_FROM) return t[`team${n}` as "team0"];
   const [at, round] = [(n - OWN_FROM) % PLACES.length, Math.floor((n - OWN_FROM) / PLACES.length)];
   return PLACES[at]![lang.value === "ro" ? 0 : 1] + (round ? ` ${round + 1}` : "");
 }
 export const teamLook = (n: number) => `team-${n < OWN_FROM ? n : (n - OWN_FROM) % 8}`;
-export const TeamTag = ({ n }: { n: number }) => <b class={`team-tag ${teamLook(n)}`}>{teamName(n)}</b>;
+export const TeamTag = ({ view, n }: { view: Pick<View, "teamNames">; n: number }) => <b class={`team-tag ${teamLook(n)}`} style={{ "--letters": Math.max(6, teamName(view, n).length) }}>{teamName(view, n)}</b>;
 
 type Me = NonNullable<View["me"]>;
 /** The names of a team in one line, `me` before the others, and how many more there are. */
@@ -36,16 +38,18 @@ function Gathered({ view, team, most, me }: { view: View; team: Team; most: numb
 
 /** Every team with who is in it: on a phone, and on the host's page at the end. Before the start, how many each has; then its place and points. */
 export function TeamList({ view, me }: { view: View; me?: Me | null }) {
-  const waiting = view.phase === "lobby";
+  const waiting = view.phase === "lobby", over = view.phase === "podium";
   return (
-    <ol class="team-list" aria-label={t.teamsNow}>
+    <ol class={`team-list ${over ? "over" : ""}`} aria-label={t.teamsNow}>
       {inGame(view).map((team) => (
-        <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
+        <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""} ${over && placeOf(view, team) === 1 ? "best" : ""}`} aria-current={me?.team === team.n || undefined}>
           {!waiting && <Medal place={placeOf(view, team)} />}
-          <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><Gathered view={view} team={team} most={6} me={me} /></div>
+          <div><strong>{teamName(view, team.n)}{me?.team === team.n && <small>{over && placeOf(view, team) === 1 ? "" : " · "}{t.yourTeam}</small>}</strong><Gathered view={view} team={team} most={over ? MEMBERS : 6} me={me} /></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
       ))}
+      {over && view.moreTeams! > 0 && <li class="team-average">+{counted(view.moreTeams!, "team")}</li>}
+      {!waiting && <li class="team-average">{t.averageHint}</li>}
     </ol>
   );
 }
@@ -54,7 +58,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
 export function TeamStanding({ view, me }: { view: View; me: Me }) {
   if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
   const own = view.teams!.find((team) => team.n === me.team);
-  return own && !isSolo(view) && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")}</small></p> : null;
+  return own && !isSolo(view) && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")} {t.onAverage}</small></p> : null;
 }
 
 /** A team that nobody came to is not shown once the game is on. */
@@ -79,8 +83,8 @@ export function TeamChoice({ view, say }: { view: View; say: (m: ToServer) => vo
   return (
     <>
       <div class="team-choice" role="group" aria-label={t.inTeams}>
-        {choices.map(([n, name]) => <button key={n} type="button" aria-pressed={n === now} onClick={() => n !== now && say({ t: "teams", teams: n })}>{name}</button>)}
-        <button type="button" class="wide" aria-pressed={own} onClick={() => own || say({ t: "limit", players: LIMIT.usual })}>{t.ownTeams}</button>
+        {choices.map(([n, name]) => <button key={n} type="button" aria-pressed={n === now} onClick={() => n !== now && say({ t: "teams", teams: n, names: keptNames() })}>{name}</button>)}
+        <button type="button" class="wide" aria-pressed={own} onClick={() => own || say({ t: "limit", players: LIMIT.usual, names: keptNames() })}>{t.ownTeams}</button>
       </div>
       {own && (
         <label class="team-limit">{t.mostInTeam}
@@ -90,7 +94,12 @@ export function TeamChoice({ view, say }: { view: View; say: (m: ToServer) => vo
         </label>
       )}
       <p>{own ? t.ownTeamsHint : now ? t.teamsHint : t.noTeamsHint}</p>
-      {!own && now! > 0 && view.players > 1 && <button type="button" class="btn small quiet" onClick={() => say({ t: "teams", teams: now! })}>{t.mixTeams}</button>}
+      {view.teams && (
+        <div class="row">
+          {!own && now! > 0 && view.players > 1 && <button type="button" class="btn small quiet" onClick={() => say({ t: "teams", teams: now! })}>{t.mixTeams}</button>}
+          <TeamNames view={view} say={say} />
+        </div>
+      )}
     </>
   );
 }
@@ -105,7 +114,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
     return (
       <section class="team-door">
         {refused && <p class="error" role="alert">{t.teamGone}</p>}
-        <ol class="team-list"><li class={`${teamLook(own.n)} mine`}><div><strong>{teamName(own.n)}<small> · {t.yourTeam}</small></strong><Gathered view={view} team={own} most={limit} me={me} /></div><b>{own.size}/{limit}</b></li></ol>
+        <ol class="team-list"><li class={`${teamLook(own.n)} mine`}><div><strong>{teamName(view, own.n)}<small> · {t.yourTeam}</small></strong><Gathered view={view} team={own} most={limit} me={me} /></div><b>{own.size}/{limit}</b></li></ol>
         <div aria-live="polite">
           {own.size < limit && me.own!.asking.map((p) => (
             <div key={p.id} class="card asks">
@@ -128,7 +137,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
   return (
     <section class="team-door">
       {refused && <p class="error" role="alert">{t.teamGone}</p>}
-      {me.unmet && <p class="unmet" role="status"><TeamTag n={me.unmet.n} /> {me.unmet.why === "no" ? t.saidNo : t.filledUp}</p>}
+      {me.unmet && <p class="unmet" role="status"><TeamTag view={view} n={me.unmet.n} /> {me.unmet.why === "no" ? t.saidNo : t.filledUp}</p>}
       <button type="button" class="btn big" onClick={() => say({ t: "create" })}><Icon name="plus" />{t.createTeam}</button>
       <p class="fine">{t.createTeamHint}</p>
       <h2>{t.orAsk}</h2>
@@ -138,9 +147,9 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
           const asked = me.asks === team.n, full = team.size >= limit;
           return (
             <li key={team.n} class={`${teamLook(team.n)} ${full ? "full" : ""}`}>
-              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong>{asked ? <p>{t.askedHint}</p> : <Gathered view={view} team={team} most={NAMED} />}</div>
+              <div><strong>{teamName(view, team.n)}<small> · {team.size}/{limit}</small></strong>{asked ? <p>{t.askedHint}</p> : <Gathered view={view} team={team} most={NAMED} />}</div>
               {full ? <span>{t.teamFull}</span>
-                : <button type="button" class="btn small quiet" aria-label={`${asked ? t.cancelAsk : t.askIn}: ${teamName(team.n)}`} onClick={() => say({ t: "ask", team: asked ? null : team.n })}>{asked ? t.cancelAsk : t.askIn}</button>}
+                : <button type="button" class="btn small quiet" aria-label={`${asked ? t.cancelAsk : t.askIn}: ${teamName(view, team.n)}`} onClick={() => say({ t: "ask", team: asked ? null : team.n })}>{asked ? t.cancelAsk : t.askIn}</button>}
             </li>
           );
         })}
@@ -173,8 +182,8 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
     <div class="team-people">
       {alone > 0 && <section aria-label={t.noTeamYet}><h3>{t.noTeamYet}<span>{counted(alone, "player")}</span></h3>{people()}</section>}
       {teams.map((team) => (
-        <section key={team.n} aria-label={teamName(team.n)}>
-          <h3><TeamTag n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b>{num(team.score)}</b>}</h3>
+        <section key={team.n} aria-label={teamName(view, team.n)}>
+          <h3><TeamTag view={view} n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b>{num(team.score)} <small>{t.onAverage}</small></b>}</h3>
           {people(team.n)}
         </section>
       ))}
@@ -184,7 +193,7 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
           <p>{t.whichTeam}</p>
           <div class="team-pick">
             {teams.map(({ n, size }) => (
-              <button key={n} type="button" class={`btn big ${teamLook(n)}`} aria-pressed={n === moving.team} disabled={own && n !== moving.team && size >= view.teamLimit!} onClick={() => move(n)}>{teamName(n)}</button>
+              <button key={n} type="button" class={`btn big ${teamLook(n)}`} aria-pressed={n === moving.team} disabled={own && n !== moving.team && size >= view.teamLimit!} onClick={() => move(n)}>{teamName(view, n)}</button>
             ))}
             {own && <button type="button" class="btn big quiet" onClick={() => move(null)}><Icon name="plus" />{t.newTeam}</button>}
           </div>

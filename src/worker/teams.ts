@@ -1,9 +1,11 @@
-import { LIMIT, MAX_TEAMS, MEMBERS, OWN_FROM, type OwnTeam, type Team } from "../shared/teams";
+import { LIMIT, MAX_TEAMS, MEMBERS, OWN_FROM, type OwnTeam, type Team, averageOf } from "../shared/teams";
 import type { Player } from "./game";
 
 /** The teams of a game, as they are kept. A player's own team is with the player. */
 export interface TeamsState {
   left: Record<number, number>; // by team: the points of players who are not in the game any more
+  leavers?: Record<number, number>; // and how many of them won any: they still count in the average
+  seen?: Record<number, number>; // by team: its score when the leaderboard was last shown
   free: number[]; // the teams of those who went away, the last one at the end
   dealt?: {
     count: number;
@@ -11,7 +13,7 @@ export interface TeamsState {
   };
   own?: {
     limit: number; // the most players in one
-    made: { n: number; key: string }[];
+    made: { n: number; key: string; name?: string }[]; // `name`: one of the host's
     begun: boolean; // the game is on: the teams stay as they are, also one that everybody went away from
     next: number; // the number of the next one: none is used twice, so that an old invitation never leads to strangers
   };
@@ -29,7 +31,7 @@ function shuffled<T>(some: Iterable<T>): T[] {
 
 /** Who plays with whom. Either the host has everyone dealt into a few teams, or the players make their own, as many as they like, with a limit on the players in each. */
 export class Teams {
-  constructor(readonly state: TeamsState, private readonly players: ReadonlyMap<string, Player>, private readonly newKey: () => string) {}
+  constructor(readonly state: TeamsState, private readonly players: ReadonlyMap<string, Player>, private readonly newKey: () => string, private readonly written: readonly string[] = []) {}
 
   /** Everyone into one of a few teams by chance, as evenly as they go. */
   static dealt(count: unknown): TeamsState | null {
@@ -45,6 +47,19 @@ export class Teams {
     // Which team gets one more is by chance too.
     const first = Math.floor(Math.random() * count);
     shuffled(this.players.values()).forEach((p, i) => (p.team = (first + i) % count));
+  }
+
+  /** What the host called them, by their numbers. */
+  get names(): Record<number, string> {
+    const { dealt, own } = this.state;
+    const teams = dealt ? this.all.map((n) => ({ n, name: this.written[n] })) : own!.made;
+    return Object.fromEntries(teams.flatMap(({ n, name }) => (name ? [[n, name]] : [])));
+  }
+
+  /** The host wrote other names: the teams that players made already have them too, in the order they were made. */
+  rename() {
+    const names = this.written.filter(Boolean);
+    this.state.own?.made.forEach((team, i) => (team.name = names[i]));
   }
 
   /** The numbers of the teams there are. */
@@ -95,7 +110,10 @@ export class Teams {
   /** Someone went out of the game. What they won for the team stays with it. */
   gone(p: Player) {
     if (p.team === undefined) return;
-    this.state.left[p.team] = (this.state.left[p.team] ?? 0) + p.score;
+    if (p.score) {
+      this.state.left[p.team] = (this.state.left[p.team] ?? 0) + p.score;
+      (this.state.leavers ??= {})[p.team] = (this.state.leavers[p.team] ?? 0) + 1;
+    }
     this.state.free.push(p.team);
     this.tidy();
   }
@@ -112,7 +130,7 @@ export class Teams {
   /** A new team, with this player in it. */
   make(p: Player) {
     const own = this.state.own!;
-    own.made.push({ n: own.next, key: this.newKey() });
+    own.made.push({ n: own.next, key: this.newKey(), name: this.written.find((name) => name && !own.made.some((team) => team.name === name)) });
     p.team = own.next++;
     p.asks = p.unmet = undefined;
   }
@@ -176,7 +194,7 @@ export class Teams {
 
   /** A new game with the same people: nobody has points, and a team that nobody is in is gone. */
   again() {
-    Object.assign(this.state, { left: {}, free: [] });
+    Object.assign(this.state, { left: {}, leavers: {}, seen: {}, free: [] });
     if (this.state.own) this.state.own.begun = false;
     this.tidy();
   }
@@ -202,18 +220,32 @@ export class Teams {
     }
   }
 
-  /** Every team and its points: its players' together, and what those who went away had won for it. The best first; with the same points, the same place. `order`: the players, the best first. */
+  /** The leaderboard was just seen: the next one tells what changed since. */
+  remember() {
+    this.state.seen = Object.fromEntries(this.standings([...this.players.values()], false).map(({ n, score }) => [n, score]));
+  }
+
+  /**
+   * Every team and its score: what its players have won on average, with those who went away and had won something. Whoever came too
+   * late for any question counts from their first one. The best first; with the same score, the same place. `order`: the players, the best first.
+   */
   standings(order: readonly Player[], members: boolean): Team[] {
-    const teams = new Map(this.all.map((n) => [n, { n, size: 0, score: this.state.left[n] ?? 0, gained: 0, rank: 1, before: 1, members: members ? [] : undefined } as Team]));
+    const { left, leavers, seen } = this.state;
+    const counted = new Map(this.all.map((n) => [n, leavers?.[n] ?? 0]));
+    const teams = new Map(this.all.map((n) => [n, { n, size: 0, score: left[n] ?? 0, gained: 0, rank: 1, before: 1, members: members ? [] : undefined } as Team]));
     for (const p of order) {
       const team = p.team === undefined ? undefined : teams.get(p.team);
       if (!team) continue;
       team.size++;
       team.score += p.score;
-      team.gained += p.score - (p.from ?? 0);
+      if (p.result || p.score) counted.set(team.n, counted.get(team.n)! + 1);
       if (team.members && team.members.length < MEMBERS) team.members.push({ id: p.id, name: p.name, score: p.score });
     }
     const all = [...teams.values()];
+    for (const team of all) {
+      team.score = averageOf(team.score, counted.get(team.n)!);
+      team.gained = team.score - (seen?.[team.n] ?? 0);
+    }
     const place = (points: (team: Team) => number, set: (team: Team, place: number) => void) => {
       all.sort((a, b) => points(b) - points(a) || a.n - b.n);
       let at = 1;
