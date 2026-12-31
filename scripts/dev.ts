@@ -1,16 +1,20 @@
-/** The whole site on this machine, with a PostgreSQL of its own: bun run dev [--once [--built]]. Pages and server are built again as they change; with --once they are built once, with --built they are in dist/ already, and SITE_DATABASE, the address of a database, has everything in it. */
+/**
+ * The whole site on this machine, with a PostgreSQL of its own: bun run dev [--once [--built]]. Pages and server are built again as they change; with --once they are built once, with --built they are in dist/ already, and SITE_DATABASE, the address of a database, has everything in it.
+ * COPIES=3: as many copies of it at the same address, as online, with a stand-in for Redis between them, or the real one that REDIS_URL names.
+ */
 import { existsSync, renameSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startPostgres } from "../src/host/testing";
+import { startPostgres, startRedis } from "../src/host/testing";
 import { KEYS, bucket } from "./local/bucket";
 import { mailbox } from "./local/mailbox";
 import { domains } from "./local/site";
 import { watchPages } from "./local/pages";
 import { pretendAI } from "./local/pretend-ai";
 import { pretendBible } from "./local/pretend-bible";
+import { freePorts, inTurns } from "./local/several";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once"), built = process.argv.includes("--built");
@@ -54,10 +58,14 @@ const [pages, unbuilt, prepared] = await Promise.all([once ? null : watchPages(`
 let code = unbuilt || prepared;
 if (!code) {
   const keeper = Bun.spawn(["bun", "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
-  const site = pages ? run({ PAGES: pages.now, PAGES_FRESH: "1" }, "bun", "--watch", "src/server.ts") : run({}, "bun", "src/server.ts");
-  const stop = () => (keeper.kill(), site.kill());
+  const copies = Number(process.env.COPIES ?? 1), redis = copies > 1 && !process.env.REDIS_URL ? startRedis() : null, ports = copies > 1 ? freePorts(copies) : [Number(port)];
+  const sites = ports.map((at) => run({ PORT: String(at), ...(redis && { REDIS_URL: redis.url }), ...(pages && { PAGES: pages.now, PAGES_FRESH: "1" }) }, "bun", ...(pages ? ["--watch"] : []), "src/server.ts"));
+  const door = copies > 1 ? inTurns(Number(port), () => ports) : null;
+  const stop = () => (keeper.kill(), sites.forEach((site) => site.kill()));
   process.on("SIGINT", stop).on("SIGTERM", stop);
-  code = await site.exited;
+  code = Math.max(...(await Promise.all(sites.map((site) => site.exited))));
+  door?.stop(true);
+  redis?.stop();
   keeper.kill();
 }
 await place.stop();

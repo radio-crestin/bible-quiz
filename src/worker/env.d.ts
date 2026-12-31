@@ -1,6 +1,8 @@
 import type { Database } from "../host/db";
-import type { Namespace } from "../host/live";
+import type { LiveHost, Namespace } from "../host/live";
+import type { atOnce } from "../host/serve";
 import type { SETTINGS } from "../settings";
+import type { Alone } from "./alone";
 import type { Online } from "./online";
 import type { Media } from "./media";
 import type { PostHog } from "./posthog";
@@ -22,6 +24,10 @@ declare global {
     ROOMS: Namespace<GameRoom>;
     VAULT: Namespace<Vault>;
     ONLINE: Namespace<Online>;
+    /** All copies of the site, as each has some of the rooms: what only the copy itself knows is asked of all. */
+    COPIES: Pick<LiveHost, "askAll">;
+    /** Whoever signs in, or changes how they do: see index.ts. */
+    SIGNING_IN: Alone;
     /** The pictures and videos of the quizzes. */
     MEDIA: Media;
     UPLOADS: Limit;
@@ -38,6 +44,8 @@ declare global {
     SEARCHES_WIDE: Limit;
     FILES: Limit;
     CHAPTERS: Limit;
+    /** Whose wishes are at work: choose.ts. */
+    WISHING: ReturnType<typeof atOnce>;
     // Secrets. Without Google's two there is no Google sign-in, without Telnyx's no "Forgot your password?", and without OpenRouter's nobody can say in words what quiz they want.
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;

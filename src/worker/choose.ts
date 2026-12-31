@@ -183,18 +183,17 @@ function bookOf(bible: string): Text[] {
 const asking = line(16, 16);
 /** Whose are at work or wait: one of each person, and only so many of one network, so that a few people there don't hold up everybody else. */
 export const AT_ONCE = 8;
-const underWay = new Map<string, number>();
+/** So many seconds does one last at most: half a minute of waiting, and half a minute of the model. */
+export const LONGEST = 90;
 
 /** A quiz for somebody's wish. Whoever is told to try later has used up none of the day's. */
 export async function grant(env: Env, asker: Asker, ip: string, wish: string, not: string[], tell?: (step: Step) => void): Promise<Chosen> {
-  const theirs = [["person" in asker ? `by ${asker.person}` : `guest ${asker.browser}`, 1], [`from ${netOf(ip)}`, AT_ONCE]] as const;
-  if (theirs.some(([who, most]) => (underWay.get(who) ?? 0) >= most)) throw new Refused("slow");
-  const add = (n: number) => theirs.forEach(([who]) => { const now = (underWay.get(who) ?? 0) + n; now ? underWay.set(who, now) : underWay.delete(who); });
-  add(1);
+  const over = await env.WISHING([["person" in asker ? keyOf(env, "by", asker.person) : keyOf(env, "guest", asker.browser), 1], [keyOf(env, "from", netOf(ip)), AT_ONCE]]);
+  if (!over) throw new Refused("slow");
   try {
     return await asking(async () => (await takeWish(env, asker, ip, Date.now()), choose(env, wish, not, tell)));
   } finally {
-    add(-1);
+    over();
   }
 }
 

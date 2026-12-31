@@ -2,6 +2,7 @@
 import { readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { Behind, LIMITS, type Limits, REST, held, netOf } from "./held";
+import type { Link } from "./link";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
 
 export interface Context { waitUntil(work: Promise<unknown>): void; passThroughOnException(): void }
@@ -24,6 +25,8 @@ export interface Serving<E> {
   /** More numbers for /metrics. */
   numbers?: () => Record<string, number>;
   maxMessage?: number;
+  /** With other copies of the site: how long this one goes on once it is told to stop, until nobody is sent here any more. Whoever was here then finds another copy at once. */
+  linger?: number;
   /** What may wait in memory for slow visitors: see held.ts. */
   limits?: Partial<Limits<E>>;
 }
@@ -37,7 +40,7 @@ export const CHECKS = {
   "/readyz": async (well: () => Promise<boolean>) => ((await well()) ? new Response("ok") : new Response("not ready", { status: 503 })),
 };
 
-export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
+export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, linger = 3000, limits = {} }: Serving<E>) {
   const kept = held<E>((request, env, ctx) => handler(asSeen(request), env, ctx), limits, {
     ended: (request) => !server.requestIP(request),
     hurry: (request) => server.timeout(request, 1),
@@ -132,6 +135,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
   async function stop() {
     if (stopping) return;
     stopping = true;
+    if (live?.link) await live.retire(), await Bun.sleep(linger);
     clearInterval(pulse);
     const ended = server.stop();
     const until = Date.now() + STOP_MS;
@@ -145,8 +149,12 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
   return { server, metrics, stop };
 }
 
-/** The built files, with the rules of their _headers file, as Cloudflare serves them. All are known at the start: a new version is a new process. */
-export async function files(folder: string) {
+const KEPT_S = 7 * 24 * 3600;
+/**
+ * The built files, with the rules of their _headers file, as Cloudflare serves them. All are known at the start: a new version is a new process.
+ * `link`: to other copies of the site. While a new version comes, a page that one version gave may ask the other one for its files: those under /assets/, whose names change with what is in them, are lent to all.
+ */
+export async function files(folder: string, link?: Link) {
   const known = new Map<string, { path: string; tag: string; headers: Record<string, string> }>();
   const rules = rulesOf(await Bun.file(join(folder, "_headers")).text().catch(() => ""));
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
@@ -159,10 +167,22 @@ export async function files(folder: string) {
     if (at.endsWith("/index.html")) known.set(at.slice(0, -"index.html".length), file);
     else if (at.endsWith(".html")) known.set(at.slice(0, -".html".length), file);
   }
+  const lent = /^\/assets\//;
+  const lend = async () => {
+    for (const [at, { path, tag, headers }] of known) if (lent.test(at)) {
+      const file = Bun.file(path);
+      await link!.put(`file:${at}`, JSON.stringify({ headers: { etag: tag, "content-type": file.type, ...headers }, body: Buffer.from(await file.arrayBuffer()).toString("base64") }), KEPT_S);
+    }
+  };
+  if (link) (link.back = () => void lend().catch((error) => console.error("the pages' files are not lent:", error)))();
   return {
     async fetch(asked: Request | URL | string): Promise<Response> {
       const request = asked instanceof Request ? asked : new Request(asked);
-      const file = known.get(decoded(new URL(request.url).pathname));
+      const at = decoded(new URL(request.url).pathname), file = known.get(at);
+      if (!file && link && lent.test(at) && request.method === "GET") {
+        const other = await link.get(`file:${at}`);
+        if (other) return (({ headers, body }) => new Response(Buffer.from(body, "base64"), { headers }))(JSON.parse(other) as { headers: Record<string, string>; body: string });
+      }
       if (!file) return new Response(null, { status: 404 });
       if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
       const body = Bun.file(file.path); // Bun sends it from the disk, also the part that a browser asks for: Safari plays a film or a song only so
@@ -203,16 +223,41 @@ function rulesOf(text: string) {
   return rules;
 }
 
-/** At most `limit` times in each `period` seconds for one key. The keys are forgotten when their time is over, and are kept nowhere else. */
-export function limiter({ limit, period }: { limit: number; period: number }) {
+/**
+ * At most `limit` times in each `period` seconds for one key. The keys are forgotten when their time is over, and are kept nowhere else.
+ * `together`: with the other copies of the site, under this name. While Redis is away each counts for itself.
+ */
+export function limiter({ limit, period }: { limit: number; period: number }, together?: { name: string; link: Link }) {
   let counts = new Map<string, number>(), until = 0;
   return {
     async limit({ key }: { key: string }): Promise<{ success: boolean }> {
+      const all = together?.link.up ? await together.link.count(`${together.name} ${key}`, period) : null;
+      if (all !== null) return { success: all <= limit };
       const now = Date.now();
       if (now >= until) [counts, until] = [new Map(), now + period * 1000];
       const n = (counts.get(key) ?? 0) + 1;
       counts.set(key, n);
       return { success: n <= limit };
     },
+  };
+}
+
+/**
+ * Only so many at the same moment for each key, all of them or none. It gives what to do once it is over; null when there is no place.
+ * `longest`: seconds that it can last at most: the places of a copy that died are free after these. `together`: as above.
+ */
+export function atOnce(longest: number, together?: { name: string; link: Link }) {
+  const here = new Map<string, number>();
+  return async (of: readonly (readonly [key: string, most: number])[]): Promise<(() => void) | null> => {
+    if (of.some(([key, most]) => (here.get(key) ?? 0) >= most)) return null;
+    const add = (n: number) => of.forEach(([key]) => { const now = (here.get(key) ?? 0) + n; now ? here.set(key, now) : here.delete(key); });
+    const places: string[] = [], over = () => { add(-1); for (const place of places) together!.link.free(place); };
+    add(1);
+    if (together?.link.up) for (const [key, most] of of) {
+      const place = await together.link.take(`${together.name} ${key}`, most, longest);
+      if (place === false) return over(), null;
+      if (place) places.push(place);
+    }
+    return over;
   };
 }

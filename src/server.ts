@@ -1,28 +1,35 @@
 /**
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
+ * REDIS_URL: with it several copies of the site may run beside each other, and all of them are one site (src/host/live.ts). Without it there is one at a time: a second one waits until the first has stopped.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
  * PORT, METRICS_PORT; HOSTS: the main site's addresses, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); other domains: SITES in src/settings.ts; BEHIND_PROXY=1 where only the proxy can reach it;
  * MEDIA_URL, MEDIA_SECRET: the program that keeps people's pictures and videos (src/files.ts), and the secret that both know. Without them nobody can add any, and the rest works as always. MEDIA_THROUGH=1 where browsers cannot reach the bucket: the files then come through the site;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";
+import { Link } from "./host/link";
 import { LiveHost } from "./host/live";
+import { Across } from "./host/locks";
 import { missing } from "./host/migrate";
-import { type Handler, files, limiter, newest, serve } from "./host/serve";
+import { type Handler, atOnce, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { PIECE } from "./shared/media";
+import { Alone } from "./worker/alone";
+import { LONGEST } from "./worker/choose";
 import { closed } from "./worker/closed";
-import app from "./worker/index";
+import app, { shelfChanged } from "./worker/index";
 import { Media } from "./worker/media";
 import { Online } from "./worker/online";
+import { playingHere } from "./worker/playing";
 import { PostHog } from "./worker/posthog";
+import { type Fault, Refused } from "./worker/quizzes";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
 import { bringRomanian } from "./worker/verses";
 
-const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED, MEDIA_URL = "", MEDIA_SECRET = "" } = process.env;
+const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED, MEDIA_URL = "", MEDIA_SECRET = "", REDIS_URL } = process.env;
 if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
 
 const { HOST = "0.0.0.0" } = process.env;
@@ -31,9 +38,17 @@ const hosts = HOSTS?.split(",").map((h) => h.trim()).filter(Boolean);
 if (!hosts?.length && !["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("HOSTS must name the site's addresses, unless only this machine can reach it");
 
 // What a visitor asks for may not take longer than this, nor keep the games from being saved: those have connections of their own.
-const db = new Database(DATABASE_URL, { max: 12, statement_timeout: 15_000 });
-const saving = new Database(DATABASE_URL, { max: 4, query_timeout: 20_000 }); // a database that went away without a word does not hold them up for ever
-const live = new LiveHost(saving);
+// PostgreSQL there takes 50 in all, some of them its own. So each of several copies has fewer: while a new version comes there are four for a moment, and all four together may have 44 with two more domains.
+const link = REDIS_URL && CLOSED !== "1" ? new Link(REDIS_URL) : undefined;
+const most = link ? { db: 4, saving: 3, other: 2 } : { db: 12, saving: 4, other: 4 };
+const db = new Database(DATABASE_URL, { max: most.db, statement_timeout: 15_000 });
+const saving = new Database(DATABASE_URL, { max: most.saving, query_timeout: 20_000 }); // a database that went away without a word does not hold them up for ever
+const live = new LiveHost(saving, undefined, link);
+live.errors.Refused = ({ fault, detail, at }: { fault: Fault; detail?: string; at?: Refused["at"] }) => new Refused(fault, detail, at);
+await link?.start();
+const across = link && new Across(saving);
+/** What a limit is called among the copies of the site, which count together. */
+const as = (name: string) => link && { name, link };
 const pages = process.env.PAGES ?? "dist";
 /** What the site needs to work at one address. `kind`: how its rooms are kept apart from those of the other domains. */
 const roomsOf = (kind: string, env: () => Env) => ({ ROOMS: live.namespace(`${kind}room`, GameRoom, env), VAULT: live.namespace(`${kind}vault`, Vault, env), ONLINE: live.namespace(`${kind}online`, Online, env) });
@@ -48,29 +63,32 @@ const env: Env = {
   OTHERS: new Map(),
   DB: db,
   // On the machine of whoever works on the pages, they change while the site runs: scripts/local/pages.ts.
-  ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
+  ASSETS: await (process.env.PAGES_FRESH ? newest(pages) : files(pages, link)),
   ...roomsOf("", () => env),
+  COPIES: live,
+  SIGNING_IN: new Alone(across),
   MEDIA: mediaOf(db),
   // Files that one person begins to send in an hour, and all of a neighbourhood.
-  UPLOADS: limiter({ limit: 60, period: 3600 }),
-  UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }),
+  UPLOADS: limiter({ limit: 60, period: 3600 }, as("UPLOADS")),
+  UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }, as("UPLOADS_WIDE")),
   STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
-  TOLD: limiter({ limit: 6000, period: 60 }),
+  TOLD: limiter({ limit: 6000, period: 60 }, as("TOLD")),
   // All that one address asks for. The biggest game has 500 players, a building may have two such halls on one Wi-Fi, and a phone that comes by the home page asks eight times to join.
-  REQUESTS: limiter({ limit: 12000, period: 60 }),
+  REQUESTS: limiter({ limit: 12000, period: 60 }, as("REQUESTS")),
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
-  GAMES_WIDE: limiter({ limit: 120, period: 60 }),
-  SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),
+  GAMES_WIDE: limiter({ limit: 120, period: 60 }, as("GAMES_WIDE")),
+  SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }, as("SEARCHES_WIDE")),
   // Chapters of the Bible that nobody opened yet: these are asked for elsewhere, which takes about 180 a minute from all of us.
-  CHAPTERS: limiter({ limit: 40, period: 60 }),
-  FILES: limiter({ limit: 5, period: 60 }),
+  CHAPTERS: limiter({ limit: 40, period: 60 }, as("CHAPTERS")),
+  FILES: limiter({ limit: 5, period: 60 }, as("FILES")),
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
-  GAMES: limiter({ limit: 20, period: 60 }),
-  REPORTS: limiter({ limit: 60, period: 60 }),
-  NEW_ANSWERS: limiter({ limit: 20, period: 60 }),
-  PLAYERS: limiter({ limit: 400, period: 60 }),
-  SEARCHES: limiter({ limit: 240, period: 60 }),
+  GAMES: limiter({ limit: 20, period: 60 }, as("GAMES")),
+  REPORTS: limiter({ limit: 60, period: 60 }, as("REPORTS")),
+  NEW_ANSWERS: limiter({ limit: 20, period: 60 }, as("NEW_ANSWERS")),
+  PLAYERS: limiter({ limit: 400, period: 60 }, as("PLAYERS")),
+  SEARCHES: limiter({ limit: 240, period: 60 }, as("SEARCHES")),
+  WISHING: atOnce(LONGEST, as("WISHING")),
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
@@ -79,7 +97,7 @@ const env: Env = {
 };
 for (const { host, settings: own } of others) {
   const home = `${protocol}//${host}`;
-  const DB = new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }); // few, as every domain has its own: PostgreSQL there takes 50 in all
+  const DB = new Database(DATABASE_URL, { schema: host, max: most.other, statement_timeout: 15_000 }); // few, as every domain has its own
   const its: Env = {
     ...env, ...own, SITE: host, OTHERS: new Map(), MAIN: { DB: env.DB, MOVED_TO: env.MOVED_TO, APP_NAME: env.APP_NAME }, DB,
     ...roomsOf(`${host}/`, () => its),
@@ -89,7 +107,9 @@ for (const { host, settings: own } of others) {
   };
   (env.OTHERS as Map<string, Env>).set(host, its);
 }
-const all = [env, ...env.OTHERS.values()];
+const all = [env, ...env.OTHERS.values()], envOf = (site: string) => env.OTHERS.get(site) ?? env;
+live.onAll("playing", (site: string) => playingHere(envOf(site)));
+live.onAll("shelf changed", (site: string) => shelfChanged(envOf(site)));
 /** The site at the address that was asked for. Any address that is neither the main one's nor in SITES was refused before this: `hosts` below. */
 const answer: Handler<Env> = (request, _, ctx) => (app.fetch as Handler<Env>)(request, env.OTHERS.get(new URL(request.url).host) ?? env, ctx);
 const shut = CLOSED === "1";
@@ -102,7 +122,14 @@ for (let told = false; !shut; await Bun.sleep(1000)) {
 }
 if (!shut) await live.start();
 let stopping = false;
-if (!shut && settings.BIBLE_RO) void bringRomanian(env.DB, settings.BIBLE_RO, { going: () => !stopping });
+// By one copy of the site at a time: whichever would have this object, if there was one.
+const brings = () => !stopping && live.has("bible", "ro");
+if (!shut && settings.BIBLE_RO) void (async () => {
+  for (let done = false; !done && !stopping; ) {
+    if (brings()) await bringRomanian(env.DB, settings.BIBLE_RO, { going: brings }), done = brings();
+    else await Bun.sleep(5000);
+  }
+})();
 
 const site = serve({
   handler: shut ? closed : answer,
@@ -112,6 +139,7 @@ const site = serve({
   hostname: HOST,
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
+  linger: HOST === "127.0.0.1" ? 0 : undefined, // on this machine alone nobody is sent to another copy
   maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
   // The pages know these words. In all it is at most 240 MB of the pod's 1 GB, beside the games (src/host/live.ts).
   limits: {
@@ -125,4 +153,4 @@ const site = serve({
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void (stopping = true, site.stop()).then(() => Promise.all([saving.close(), ...all.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void (stopping = true, site.stop()).then(() => across?.close()).then(() => Promise.all([saving.close(), ...all.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
