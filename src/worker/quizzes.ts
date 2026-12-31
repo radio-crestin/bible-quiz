@@ -1,4 +1,4 @@
-import { type SQL, and, asc, count as counted, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { type Placeholder, type SQL, and, asc, count as counted, desc, eq, isNull, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { play, quiz as quizzes, quizSearch, result, site } from "../db/schema";
 import type { Database } from "../host/db";
@@ -51,7 +51,7 @@ export const backInLine = (changed: SQL, now: number) => ({
   sharedAt: sql`CASE WHEN ${quizzes.public} = 1 AND ${changed} THEN ${now}::bigint ELSE ${quizzes.sharedAt} END`,
 });
 /** Those that a person may change: their own, and for the site's owner the ready ones too. */
-export const lookedAfterBy = (viewer: Viewer) => (viewer.owner ? or(eq(quizzes.ownerId, viewer.id), isNull(quizzes.ownerId))! : eq(quizzes.ownerId, viewer.id));
+export const lookedAfterBy = (viewer: { id: string | Placeholder; owner: boolean }) => (viewer.owner ? or(eq(quizzes.ownerId, viewer.id), isNull(quizzes.ownerId))! : eq(quizzes.ownerId, viewer.id));
 /** The most quizzes in one answer. */
 const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
@@ -132,9 +132,9 @@ export class Quizzes {
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
     const viewer = need(this.viewer);
-    const rows = await this.db.read.select(CARD).from(quizzes)
-      .where(viewer.owner ? or(eq(quizzes.ownerId, viewer.id), and(isNull(quizzes.ownerId), eq(quizzes.public, 0))) : eq(quizzes.ownerId, viewer.id))
-      .orderBy(sql`${quizzes.ownerId} IS NULL`, quizzes.position, desc(quizzes.updatedAt)).limit(500);
+    const rows = await this.db.often(`mine${viewer.owner ? " owner" : ""}`, (read) => read.select(CARD).from(quizzes)
+      .where(viewer.owner ? or(eq(quizzes.ownerId, place("who")), and(isNull(quizzes.ownerId), sql`${quizzes.public} = 0`)) : eq(quizzes.ownerId, place("who")))
+      .orderBy(sql`${quizzes.ownerId} IS NULL`, quizzes.position, desc(quizzes.updatedAt)).limit(place("most")), { who: viewer.id, most: 500 });
     return rows.map((r) => this.card(r));
   }
 

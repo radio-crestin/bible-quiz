@@ -63,7 +63,9 @@ export class Reports {
   }
 
   async count(): Promise<number> {
-    const [row] = await this.db.read.select({ n: sql<number>`count(DISTINCT ${reports.question})` }).from(reports).innerJoin(quizzes, eq(quizzes.id, reports.quizId)).where(this.mine);
+    const { id: who, owner } = need(this.viewer);
+    const [row] = await this.db.often(`reports${owner ? " owner" : ""}`, (read) => read.select({ n: sql<number>`count(DISTINCT ${reports.question})` }).from(reports).innerJoin(quizzes, eq(quizzes.id, reports.quizId))
+      .where(lookedAfterBy({ id: sql.placeholder("who"), owner })), { who });
     return row!.n;
   }
 

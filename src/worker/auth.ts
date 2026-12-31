@@ -3,7 +3,7 @@ import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
-import { type Placeholder, type SQL, and, eq, isNotNull, sql } from "drizzle-orm";
+import { type Placeholder, type SQL, and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { account, accounts, owner, session, site, user } from "../db/schema";
 import type { Database } from "../host/db";
 import { secretOf } from "../sites";
@@ -29,13 +29,25 @@ export function authFor(env: Env, origin: string) {
 const hasPassword = async (db: Database, id: string) => (await db.read.select({ id: account.id }).from(account).where(and(eq(account.userId, id), isNotNull(account.password))).limit(1)).length > 0;
 const withoutTokens = async <T extends object>(account: T) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } });
 
+/** Whose a session is: whoever is signed in asks it with every request, so it is one question that is known already, and not two that are put together each time. The rest is Better Auth's own way. */
+const quicker = (db: Database, adapter: ReturnType<typeof drizzleAdapter>): typeof adapter => (options) => {
+  const all = adapter(options), { onTop: _, ...its } = getTableColumns(user); // what is ours it does not know, and would show
+  const findOne = async (asked: Parameters<typeof all.findOne>[0]) => {
+    const { model, where: [by, ...more], join, select } = asked;
+    if (model !== "session" || by?.field !== "token" || (by.operator ?? "eq") !== "eq" || more.length || select || Object.keys(join ?? {}).join() !== "user") return all.findOne(asked);
+    const [one] = await db.often("session", (read) => read.select({ session, user: its }).from(session).innerJoin(user, eq(user.id, session.userId)).where(eq(session.token, sql.placeholder("token"))), { token: by.value });
+    return one ? { ...one.session, user: one.user } : null;
+  };
+  return { ...all, findOne: findOne as typeof all.findOne };
+};
+
 function create(env: Env, origin: string) {
   if (!env.BETTER_AUTH_SECRET) throw new Error("BETTER_AUTH_SECRET is not set");
   return betterAuth({
     appName: "Bible Quiz",
     baseURL: origin,
     secret: secretOf(env),
-    database: drizzleAdapter(env.DB.orm, { provider: "pg", schema: accounts, transaction: true }),
+    database: quicker(env.DB, drizzleAdapter(env.DB.orm, { provider: "pg", schema: accounts, transaction: true })),
     telemetry: { enabled: false },
     logger: { log: (level, message) => console[level](message) }, // not the rest, which can hold emails
     user: {
