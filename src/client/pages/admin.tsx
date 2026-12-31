@@ -16,11 +16,12 @@ import { Dialog, Icon, Loading, Page } from "../ui";
 import { counted, lang, num, rightOf, t } from "../words";
 import { a } from "../words-admin";
 import { fill } from "../words-look";
+import { Questions } from "./doubts";
 
 const locale = () => (lang.value === "ro" ? "ro-RO" : "en-GB");
 const dated = (at: number, how: Intl.DateTimeFormatOptions) => new Date(at).toLocaleString(locale(), how);
 const thisYear = (at: number) => new Date(at).getFullYear() === new Date().getFullYear();
-const dayOf = (at: number) => dated(at, { day: "numeric", month: "short", ...(!thisYear(at) && { year: "numeric" }) });
+export const dayOf = (at: number) => dated(at, { day: "numeric", month: "short", ...(!thisYear(at) && { year: "numeric" }) });
 const momentOf = (at: number) => dated(at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...(!thisYear(at) && { year: "numeric" }) });
 const nameOf = (title: Text | null) => (title ? pick(title, lang.value) || a.untitled : a.deleted);
 
@@ -28,16 +29,17 @@ const nameOf = (title: Text | null) => (title ? pick(title, lang.value) || a.unt
 export function Admin({ part = "" }: { part?: string }) {
   useStore(lang);
   if (part.startsWith("quizzes/")) return <Read key={part} id={part.slice("quizzes/".length)} />;
-  return <Desk at={part}>{{ "": <Overview />, quizzes: <Quizzes />, people: <People />, games: <Games /> }[part]}</Desk>;
+  return <Desk at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games /> }[part]}</Desk>;
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
-  const waiting = useStore(me)?.waiting ?? 0;
-  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["people", a.people], ["games", a.games]] as const;
+  const who = useStore(me);
+  const news: Record<string, number> = { quizzes: who?.waiting ?? 0, questions: (who?.doubts ?? 0) + (who?.reports ?? 0) };
+  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games]] as const;
   return (
     <Page title={a.title} look="admin" more={
       <nav class="admin-tabs" aria-label={a.title}>
-        {tabs.map(([to, name]) => <a key={to} href={`/admin${to && `/${to}`}`} aria-current={at === to ? "page" : undefined}>{name}{to === "quizzes" && waiting > 0 && <b class="count" title={`${t.waitingForYou}: ${waiting}`}>{waiting}</b>}</a>)}
+        {tabs.map(([to, name]) => <a key={to} href={`/admin${to && `/${to}`}`} aria-current={at === to ? "page" : undefined}>{name}{news[to]! > 0 && <b class="count" title={`${t.forYou}: ${news[to]}`}>{num(news[to]!)}</b>}</a>)}
       </nav>
     }>{children}</Page>
   );
@@ -64,6 +66,7 @@ function Overview() {
     <>
       {failed && <p class="error" role="alert">{failed}</p>}
       {totals.waiting > 0 && <a class="card to-approve" href="/admin/quizzes?show=waiting"><b class="count">{num(totals.waiting)}</b><span>{t.waitingForYou}</span><Icon name="next" /></a>}
+      <QuestionsToRead />
       <section class="card" aria-labelledby="now">
         <h2 id="now">{a.now}</h2>
         <dl class="figures">
@@ -89,6 +92,11 @@ function Overview() {
       </section>
     </>
   );
+}
+
+function QuestionsToRead() {
+  const who = useStore(me), n = (who?.doubts ?? 0) + (who?.reports ?? 0);
+  return n > 0 ? <a class="card to-approve" href="/admin/questions"><b class="count">{num(n)}</b><span>{a.withProblems}</span><Icon name="next" /></a> : null;
 }
 
 const DAYS = 14;
@@ -215,14 +223,14 @@ function Search({ value, hint, onChange }: { value: string; hint: string; onChan
     </label>
   );
 }
-function Choices<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string, number?])[]; value: T; onChange: (now: T) => void }) {
+export function Choices<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string, number?])[]; value: T; onChange: (now: T) => void }) {
   return <div class="themes" role="group">{of.map(([key, name, n]) => <button key={key} type="button" class="theme" aria-pressed={value === key} onClick={() => onChange(key)}>{name}{Boolean(n) && <> <b class="count">{n}</b></>}</button>)}</div>;
 }
 function Order<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string])[]; value: T; onChange: (now: T) => void }) {
   return <select class="order" aria-label={a.order} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>{of.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>;
 }
 /** What a list is asked for stays in its address: a link to it, a page loaded again and the way back all show the same. */
-function useAsked<T extends Record<string, string>>(usual: T) {
+export function useAsked<T extends Record<string, string>>(usual: T) {
   const [asked, setAsked] = useState<T>(() => ({ ...usual, ...Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => k in usual)) }));
   const change = (part: Partial<T>) => {
     const next = { ...asked, ...part };

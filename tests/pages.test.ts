@@ -546,6 +546,86 @@ describe("sharing a quiz", () => {
   }));
 });
 
+describe("the questions with problems", () => {
+  const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
+  test("the owner goes through them one by one, writes their own, and takes it back", () => visit(async (page) => {
+    // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
+    if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
+    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
+    const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+    const lent = await Person.signedUp("lent");
+    await signUp(page, "Eva");
+    // Whoever is signed in here becomes the owner for a while: their password is another test's.
+    const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
+    await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
+    await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
+    try {
+      const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
+      const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
+      const asked = () => page.locator(".doubtful h3").first().innerText();
+      await page.goto(`${SITE}/admin/questions`);
+      await page.locator(".doubtful").waitFor();
+      const [all, first] = [await count(), await asked()];
+      await press("Later");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent !== was, first);
+      expect(await count()).toBe(all);
+      const second = await asked();
+      const read = page.waitForResponse((r) => r.url().endsWith("/admin/doubts") && r.request().method() === "GET");
+      await press("Keep it");
+      await page.getByText("The question stays as it was.").waitFor();
+      expect(await count()).toBe(all - 1);
+      const third = await asked();
+      expect([first, second]).not.toContain(third);
+      // The list comes anew behind it: the one that is read stays, and the one for later does not come back before the others.
+      await (await read).finished();
+      await Bun.sleep(300);
+      expect(await asked()).toBe(third);
+      await press("Undo");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent === was, second);
+      await press("Write my own");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Is this my own question?");
+      await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+      await page.getByText(/^Your correction is saved/).waitFor();
+      await page.goto(`${SITE}/admin/questions?show=settled`);
+      await page.getByText("Is this my own question?").waitFor();
+      await page.locator(".ad-rows button").first().click();
+      await page.getByText("The decision is undone.").waitFor();
+      // Decided in another window while the owner writes: their words are for that question, and never go to the next one.
+      await page.goto(`${SITE}/admin/questions`);
+      await page.locator(".doubtful").waitFor();
+      const [mine, next] = (await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()))).open;
+      await press("Write my own");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Whose words are these?");
+      await page.evaluate((d) => fetch("/api/admin/doubts/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, decision: "kept", was: d.question }) }), mine);
+      for (let i = 0; i < 2; i++) {
+        const answer = page.waitForResponse((r) => r.url().endsWith("/doubts/decide"));
+        await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+        expect((await answer).status()).toBe(409);
+        await Bun.sleep(300);
+      }
+      const { open, settled } = await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()));
+      expect([open.find((d: { id: string }) => d.id === next.id)?.question, settled.map((d: { id: string }) => d.id)]).toEqual([next.question, [mine.id]]);
+      await page.evaluate((id) => fetch("/api/admin/doubts/undo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }), mine.id);
+      // The last one: it says so there, with a way back, also when players reported something else.
+      await sql("UPDATE doubt SET decision = 'kept', decided_at = 1, was = doubt::json ->> 'proposal' WHERE decision IS NULL AND question <> (SELECT question FROM doubt ORDER BY position LIMIT 1)");
+      await sql(`INSERT INTO report (quiz_id, question, answer, times) SELECT id, data::json #>> '{slides,0,id}', 'Noe', 1 FROM quiz WHERE id = '${READY}' ON CONFLICT DO NOTHING`);
+      await page.goto(`${SITE}/admin/questions`);
+      await page.getByText("One question left").waitFor();
+      await press("Keep it");
+      await page.getByText("You have decided all the doubtful questions.").waitFor();
+      await Bun.sleep(300);
+      await press("Undo");
+      await page.getByText("One question left").waitFor();
+      await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
+      await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
+      expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
+    } finally {
+      await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
+      await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
+    }
+  }));
+});
+
 describe("what PostHog would be told", () => {
   test("each step of a visit once, tied together, with nothing about who it is, and nothing kept in the browser", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), began = new Date().toISOString();

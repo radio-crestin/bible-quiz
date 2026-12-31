@@ -8,7 +8,7 @@ import { BOOKS as BIBLE } from "../../src/shared/bible";
 import { type Quiz, quizSchema } from "../../src/shared/quiz";
 import { EVENTS, FEASTS, PEOPLE, TOPICS } from "../../src/worker/tags";
 
-type Words = { q: string; o: string[] };
+export type Words = { q: string; o: string[] };
 export interface Ready {
   id: string;
   /** Where it was asked: year, month and number there. More than one: the copies that were joined into it. */

@@ -23,6 +23,7 @@ import { WISH, grant, hasAI } from "./choose";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
+import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
 import { playingNow } from "./playing";
@@ -177,7 +178,7 @@ app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
-  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB).waiting() }) });
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB).waiting(), doubts: await DoubtsDesk.count(c.env.DB) }) });
 });
 /** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
 app.post("/api/forgot", async (c) => {
@@ -510,6 +511,20 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   const quiz = await admin(c).refuse(c.req.param("id"), version, why);
   readAgain();
   return c.json(quiz);
+});
+const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+const questionId = z.string().max(64);
+app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));
+app.post("/api/admin/doubts/decide", async (c) => {
+  const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown().optional() }).parse(await body(c));
+  const done = await (await doubtsFor(c)).decide(id, decision, was, own);
+  readAgain();
+  return c.json(done);
+});
+app.post("/api/admin/doubts/undo", async (c) => {
+  await (await doubtsFor(c)).undo(z.object({ id: questionId }).parse(await body(c)).id);
+  readAgain();
+  return c.json(null);
 });
 
 app.all("/api/*", missing);
