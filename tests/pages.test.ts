@@ -510,6 +510,16 @@ describe("a quiz of one's own from our questions", () => {
     await page.locator(".picked li").first().waitFor();
     expect([await rows(page), await page.locator(".picked b").count()]).toEqual([8, 8]); // with the right answers, for whoever has an account
     const [first, second] = await texts(page);
+    // Whoever leaves right after a tap finds it done, too: the moment the list on the page changes, it is kept.
+    await page.evaluate(() => {
+      const seen = { changes: 0, late: 0 };
+      new MutationObserver(() => {
+        const shown = document.querySelectorAll(".picked li:not(.took-out)").length;
+        seen.changes++;
+        if (JSON.parse(sessionStorage.getItem("bq:make")!).draft.list.length !== shown) seen.late++;
+      }).observe(document.querySelector(".picked")!, { childList: true });
+      Object.assign(window, { seen });
+    });
     // The way back stands right where the question was: a second tap there takes out no other.
     const cross = page.locator(".picked .round").first(), { x, y, width, height } = (await cross.boundingBox())!;
     for (const _ of [1, 2]) await page.mouse.click(x + width / 2, y + height / 2);
@@ -521,6 +531,7 @@ describe("a quiz of one's own from our questions", () => {
     expect(await rows(page)).toBe(8);
     const left = await texts(page);
     expect(left).not.toContain(first!);
+    expect(await page.evaluate(() => (window as unknown as { seen: object }).seen)).toEqual({ changes: 4, late: 0 });
     // Loaded again, or left and come back to: nothing of it is lost.
     await page.reload();
     await page.locator(".picked li").first().waitFor();
