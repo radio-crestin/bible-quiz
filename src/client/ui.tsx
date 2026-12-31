@@ -325,3 +325,19 @@ export function TimeBar({ way, since, until, label, children }: { way: "fills" |
   useGlide(ride, since, until, { back: true, on: goes });
   return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
 }
+
+const FITS_MS = 320;
+
+/** A box as wide as its one line of words, which grows or shrinks smoothly to the new ones when `words` change, and takes what stands beside it along. */
+export function useFits(words: string | number) {
+  const box = useRef<HTMLSpanElement>(null), wide = useRef(0), grows = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const line = box.current?.firstElementChild as HTMLElement | null;
+    if (!line) return;
+    const from = grows.current?.playState === "running" ? box.current!.offsetWidth : wide.current, to = (wide.current = line.offsetWidth);
+    if (!from || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grows.current?.cancel();
+    grows.current = box.current!.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: FITS_MS, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+  }, [words]);
+  return box;
+}
