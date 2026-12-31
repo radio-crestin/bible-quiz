@@ -70,7 +70,9 @@ class Quiz : Activity() {
         if (saved == null || web.restoreState(saved) == null) open(intent)
     }
 
-    private fun open(intent: Intent) = web.loadUrl((intent.data ?: site).toString())
+    /** Any app on the phone may start this one with an address. Only the site's own are opened: what is in this window can save files. */
+    private fun open(intent: Intent) = web.loadUrl((intent.data?.takeIf(::isOurs) ?: site).toString())
+    private fun isOurs(url: Uri) = url.scheme == site.scheme && url.authority == site.authority
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.data != null) open(intent)
@@ -98,7 +100,7 @@ class Quiz : Activity() {
 
     private inner class Pages : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            if (request.url.authority == site.authority) return false
+            if (isOurs(request.url)) return false
             outside(request.url)
             return true
         }
@@ -127,7 +129,7 @@ class Quiz : Activity() {
         /** The phone needed the memory and ended the page. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             finish()
-            startActivity(Intent(this@Quiz, Quiz::class.java).setData(Uri.parse(view.url)))
+            startActivity(Intent(this@Quiz, Quiz::class.java).setData(view.url?.let(Uri::parse)))
             return true
         }
     }
