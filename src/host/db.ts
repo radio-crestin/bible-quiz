@@ -14,6 +14,7 @@ const numbers: PoolConfig["types"] = {
 
 /** The one who writes holds this lock until its transaction ends. Other programs on this database may write beside it. */
 const WRITES = 7_015_001;
+const LONGEST_WAIT = 10_000; // as for a connection
 const ONLY_READS = /^\s*(SELECT|VALUES)\b/i;
 
 /** `?` and `?1` as PostgreSQL wants them, and which of the values each one is. A value that no `?` names is left out: PostgreSQL would refuse it. */
@@ -59,6 +60,7 @@ export class Statement {
 export class Database {
   readonly pool: Pool;
   private readonly known = new Map<string, ReturnType<typeof placed>>();
+  private last: Promise<unknown> = Promise.resolve();
 
   constructor(url: string, options: PoolConfig = {}) {
     this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
@@ -84,12 +86,24 @@ export class Database {
   async batch<T = Record<string, unknown>>(statements: readonly Statement[]): Promise<Result<T>[]> {
     if (statements.length === 1 && ONLY_READS.test(statements[0]!.sql)) return [await this.ask<T>(this.pool, statements[0]!)];
     const reads = statements.every((s) => ONLY_READS.test(s.sql));
-    return this.transaction(async (client) => {
+    const work = () => this.transaction(async (client) => {
       if (!reads) await client.query("SELECT pg_advisory_xact_lock($1)", [WRITES]);
       const all: Result<T>[] = [];
       for (const statement of statements) all.push(await this.ask<T>(client, statement));
       return all;
     });
+    return reads ? work() : this.inLine(work);
+  }
+
+  /** Those who write wait here for one another, and not at the lock, where each would keep a connection meanwhile: some dozens of them would leave none for those who read. */
+  private inLine<T>(write: () => Promise<T>): Promise<T> {
+    const asked = Date.now();
+    const done = this.last.then(() => {
+      if (Date.now() - asked > LONGEST_WAIT) throw new Error("timeout: too many writes wait for the database");
+      return write();
+    });
+    this.last = done.catch(() => {});
+    return done;
   }
 
   /** `held`: on this connection, which its owner keeps. */

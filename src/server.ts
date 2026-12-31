@@ -47,8 +47,8 @@ const env: Env = {
   STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
   TOLD: limiter({ limit: 6000, period: 60 }),
-  // All that one address asks for. The biggest game has 500 players, and a phone that comes by the home page asks eight times to join.
-  REQUESTS: limiter({ limit: 6000, period: 60 }),
+  // All that one address asks for. The biggest game has 500 players, a building may have two such halls on one Wi-Fi, and a phone that comes by the home page asks eight times to join.
+  REQUESTS: limiter({ limit: 12000, period: 60 }),
   // One line at home may have many networks (IPv6), so what is dear counts for all of its neighbourhood too: src/worker/index.ts.
   GAMES_WIDE: limiter({ limit: 120, period: 60 }),
   SEARCHES_WIDE: limiter({ limit: 1200, period: 60 }),

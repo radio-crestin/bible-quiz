@@ -305,6 +305,10 @@ describe("the database", () => {
     expect(await n("SELECT count(*) AS n FROM quiz")).toBe(all.length);
     expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
     expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
+    // The words of each are in its row, but for the few too long for any row: from anywhere else, a search takes twenty times as long.
+    const outside = "FROM quiz_search WHERE pg_column_toast_chunk_id(words) IS NOT NULL";
+    expect(await n(`SELECT count(*) AS n ${outside} AND pg_column_size(words) < 8000`)).toBe(0);
+    expect(await n(`SELECT count(*) AS n ${outside}`)).toBeLessThan(5);
     expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
   }, 120_000);
 });
