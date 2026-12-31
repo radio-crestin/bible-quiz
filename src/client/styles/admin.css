@@ -55,3 +55,7 @@
 .owners { display: grid; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--line); } .owners h3 { margin: 0; } .owners [role="status"]:empty { display: none; }
 .owners .link { padding-inline: 0; }
 .add-owner { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .add-owner label { flex: 1 1 230px; min-width: 0; } .add-owner input { width: 100%; }
+
+/* The warm-up questions */
+.warm-up-card { display: grid; gap: 14px; } .warm-up-card h2 { margin: 0; } .warm-ups .nth { flex: none; min-width: 1.4em; color: var(--blue6); font: 800 1.1rem var(--loud); } .warm-ups li > span { flex: 1; } .warm-ups .on-it { flex: none; display: flex; gap: 6px; }
+@media (max-width: 620px) { .warm-ups > li { flex-wrap: wrap; justify-content: flex-start; } .warm-ups li > span { flex-basis: calc(100% - 3em); } .warm-ups .on-it { margin-left: auto; } }

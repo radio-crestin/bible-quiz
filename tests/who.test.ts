@@ -141,6 +141,8 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/warm-up": () => ["/api/admin/warm-up"],
+  "PUT /api/admin/warm-up": () => ["/api/admin/warm-up", { on: false, questions: [], version: 1_000_000 }], // not the one that is there: nothing changes
   "GET /api/admin/sites": () => ["/api/admin/sites"],
   "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
   "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
@@ -274,7 +276,7 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 /** Every field of what a live game says, and who is ever told it. A new one does not compile until it is here. */
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
-  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
+  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],

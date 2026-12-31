@@ -26,7 +26,7 @@ export function quizProblems(quiz: Quiz): { slide: number | null; problem: Probl
 }
 
 /** The slides as they are played: without the options left empty. */
-export const playable = (quiz: Quiz): Slide[] =>
+export const playable = (quiz: Pick<Quiz, "slides">): Slide[] =>
   quiz.slides.map((s) => (s.type === "question" ? { ...s, options: s.options.filter((o) => filled(o.text)) } : s));
 
 /** A question as it is added: only its time or points may have been set. */

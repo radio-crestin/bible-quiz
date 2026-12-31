@@ -20,7 +20,7 @@ import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, SoundButton, SoundWaits, muted } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
-import { counted, lang, num, t, worth } from "../words";
+import { counted, lang, num, t, whereIn, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>, solo?: boolean) =>
@@ -313,7 +313,7 @@ function Now({ view }: { view: View }) {
   return (
     <div class="card host-card">
       <div class="host-line">
-        <span class="tag">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span>
+        <span class={`tag ${view.warmUp ? "warm-up" : ""}`}>{whereIn(view)}</span>
         {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
         {(phase === "open" || phase === "reveal") && <span class="tag">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}

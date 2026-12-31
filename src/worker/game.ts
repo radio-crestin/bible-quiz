@@ -1,4 +1,5 @@
-import type { Slide } from "../shared/quiz";
+import type { Question, Slide } from "../shared/quiz";
+import { WARMED_UP } from "../shared/warm-up";
 import type { Shown } from "../shared/media";
 import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
@@ -53,13 +54,14 @@ export interface Played {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // see leaderboardsAfter
   files?: Record<string, Shown>; // the pictures and videos of its slides, by their ids: those that can be shown
+  warmUp?: Question[]; // asked before its first slide, once for the same people. Kept apart, so that nothing which counts points, places or statistics meets them
 }
 
 export interface State extends Played {
   code: string;
   way: Way;
   phase: Phase;
-  index: number;
+  index: number; // of its slides. Below them stand the warm-up's: -1 is the page that ends it, -2 its last question. In the lobby -1 is none
   opensAt: number;
   closesAt: number;
   since: number;
@@ -82,6 +84,7 @@ export interface State extends Played {
   started?: number; // when its first slide came
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
+  warmed?: boolean; // these people have begun a game here: the next one has no warm-up
 }
 
 export interface Player {
@@ -200,12 +203,24 @@ export class Game {
   }
 
   get slide(): Slide | null {
-    return this.state.slides[this.state.index] ?? null;
+    const { phase, index } = this.state;
+    return phase === "lobby" && index === -1 ? null : this.at(index); // on the way out of the lobby the first one is known before its phase
+  }
+
+  private at(index: number): Slide | null {
+    const { slides, warmUp } = this.state;
+    if (index >= 0 || !warmUp) return slides[index] ?? null;
+    return index === -1 ? { type: "info", ...WARMED_UP } : warmUp[index + warmUp.length + 1] ?? null;
+  }
+
+  /** The quiz itself has not begun yet: what is asked now counts for nothing. */
+  private get warming(): boolean {
+    return this.state.phase !== "lobby" && this.state.index < 0;
   }
 
   /** The picture or video of what is on now, or of the slide that is so many further. */
   private file(further = 0): Shown | undefined {
-    const slide = this.state.slides[this.state.index + further];
+    const slide = this.at(this.state.index + further);
     return slide && slide.type !== "info" && slide.media ? this.state.files?.[slide.media.id] : undefined;
   }
 
@@ -436,8 +451,11 @@ export class Game {
     else if (s.phase === "reveal" && this.ranks && this.boards) this.go("board", now);
     else if (s.phase === "podium") return false;
     else {
-      if (s.phase === "lobby") this.teams?.settle();
-      this.show(s.index + 1, now);
+      if (s.phase !== "lobby") return this.show(s.index + 1, now), true;
+      this.teams?.settle();
+      const warmUp = s.warmed ? 0 : (s.warmUp?.length ?? 0);
+      s.warmed = true;
+      this.show(warmUp && -1 - warmUp, now);
     }
     return true;
   }
@@ -482,6 +500,7 @@ export class Game {
   /** The same people, from the start: with these slides, with others, or with another quiz. */
   again(now: number, other?: Partial<Played>) {
     if (other) Object.assign(this.state, other);
+    if (this.state.warmed) this.state.warmUp = undefined;
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
     for (const p of this.rank()) p.before = p.rank;
@@ -505,6 +524,15 @@ export class Game {
     const slide = this.slide;
     if (slide?.type !== "question") return;
     const right = correct(slide), seconds = (this.state.closesAt - this.state.opensAt) / 1000; // as the clock on the screens had it
+    if (this.warming) {
+      // Each is told whether they were right, and nothing else is kept of it.
+      for (const p of this.players.values()) {
+        if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide, seconds));
+        const a = this.answers.get(p.id);
+        p.result = { right: Boolean(a && sameChoice(a.choice, right)), answered: Boolean(a), points: 0, streak: 0, behind: null };
+      }
+      return this.go("reveal", now);
+    }
     if ([...this.answers.keys()].some((id) => this.players.get(id)?.robot === undefined)) this.state.answered = (this.state.answered ?? 0) + 1;
     for (const p of this.players.values()) {
       if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide, seconds));
@@ -546,6 +574,7 @@ export class Game {
       players: this.players.size, answered: this.answers.size, screens: this.screens,
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
+    if (this.warming && s.phase !== "podium") view.warmUp = { n: s.index === -1 ? 0 : s.index + s.warmUp!.length + 2, all: s.warmUp!.length };
     if (this.sounds(role, leads)) view.sounds = true;
     if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
@@ -628,7 +657,7 @@ export class Game {
   private get ranks(): boolean {
     const { slides, index, leaderboardEvery } = this.state;
     const questions = (some: Slide[]) => some.filter((s) => s.type === "question").length;
-    return this.slide?.type === "question" && leaderboardsAfter(questions(slides), leaderboardEvery).includes(questions(slides.slice(0, index + 1)));
+    return !this.warming && this.slide?.type === "question" && leaderboardsAfter(questions(slides), leaderboardEvery).includes(questions(slides.slice(0, index + 1)));
   }
 
   private get last() {
@@ -708,11 +737,12 @@ export class Game {
   private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
     if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
-    const slide = this.state.slides[index];
+    const slide = this.at(index);
     this.answers.clear();
     if (!slide) return this.go("podium", now);
+    if (index === 0) for (const p of this.players.values()) p.result = null; // that of the warm-up
     this.state.index = index;
-    this.state.started ??= now;
+    if (index >= 0) this.state.started ??= now;
     this.state.closesAt = this.state.opensAt = 0;
     if (slide.type === "info") return this.go("info", now);
     if (this.file()?.kind === "video") return this.go("watch", now);

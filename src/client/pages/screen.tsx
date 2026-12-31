@@ -17,7 +17,7 @@ import { SoundButton } from "./music";
 import { useStore } from "../store";
 import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
-import { counted, lang, num, t, worth } from "../words";
+import { counted, lang, num, t, whereIn, worth } from "../words";
 import { fill } from "../words-look";
 import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
 import type { Team } from "../../shared/teams";
@@ -146,7 +146,7 @@ function useIdle() {
 
 /** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. It never grows: `full`, a long reference takes the address's room. */
 const Foot = ({ view, full, children }: { view: View; full?: boolean; children?: ComponentChildren }) => (
-  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
+  <footer class="foot"><b>{whereIn(view)}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
 );
 
 /** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
@@ -291,7 +291,7 @@ function Question({ view }: { view: View }) {
       <div class="scene-in">
         <div class={`ask-top ${told ? "told" : ""} ${told && slide.explanation ? "explained" : ""}`}>
           <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
-            {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
+            {slide.points !== USUAL_POINTS && !told && <span class={`tag ${view.warmUp ? "warm-up" : slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{view.warmUp ? t.warmUpFree : worth(slide.points!)}</span>}
             {slide.media && !told && <Look of={slide.media} large />}
             <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>

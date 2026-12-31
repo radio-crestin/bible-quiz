@@ -83,6 +83,7 @@ export interface View {
   hereToo?: boolean; // and whether their own page sounds beside a big screen
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
+  warmUp?: { n: number; all: number }; // before the quiz: which of so many warm-up questions this is, or 0 on the page that ends them. `index` is below 0 meanwhile
   next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides

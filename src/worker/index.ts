@@ -15,9 +15,11 @@ import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
+import { warmUpSchema } from "../shared/warm-up";
 import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
+import type { Played } from "./game";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { invite, isInvite, takeInvite } from "./invites";
@@ -28,6 +30,7 @@ import { WISH, grant, hasAI, tellNearlyAll } from "./choose";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
+import { setWarmUp, warmUpOf, warmUpToPlay } from "./warm-up";
 import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
@@ -371,7 +374,11 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
+  const [quiz, warmUp] = await Promise.all([quizToPlay(c, viewer, id), warmUpToPlay(c.env.DB)]);
+  return { ...quiz, warmUp };
+};
+const quizToPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Omit<Played, "warmUp">> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
   if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files };
   const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
@@ -601,6 +608,8 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   readAgain(c.get("at"));
   return c.json(quiz);
 });
+app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
+app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
 const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const questionId = z.string().max(64);
 app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));

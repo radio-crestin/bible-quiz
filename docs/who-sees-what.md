@@ -83,6 +83,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `GET /api/admin/warm-up` | owner | The questions that games on this domain begin with, and whether they do | |
+| `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether games begin with them |
 | `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
 | `POST /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Names somebody, who gets an email with a link |
 | `DELETE /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Takes somebody off the list, at once |

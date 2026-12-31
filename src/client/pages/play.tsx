@@ -17,7 +17,7 @@ import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
-import { streak, t } from "../words";
+import { streak, t, whereIn } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
@@ -95,7 +95,7 @@ export function Play({ code }: { code: string }) {
       <Walls view={view} />
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
-        {slide ? <span class="pill"><span class="short" aria-hidden="true">{view.index + 1}/{view.total}</span><span>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span> : !me && <Logo />}
+        {slide ? view.warmUp ? <span class="pill warm-up">{whereIn(view)}</span> : <span class="pill"><span class="short" aria-hidden="true">{view.index + 1}/{view.total}</span><span>{whereIn(view)}</span></span> : !me && <Logo />}
         <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}

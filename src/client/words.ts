@@ -1,7 +1,8 @@
 import { isEnglish, languageOf } from "../shared/address";
+import type { View } from "../shared/protocol";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
-import { LOOK } from "./words-look";
+import { LOOK, fill } from "./words-look";
 import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
@@ -216,6 +217,8 @@ const WORDS = {
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
+  warmUp: ["Încălzire", "Warm-up"],
+  warmUpFree: ["Încălzire, fără puncte", "Warm-up, no points"],
   scores: ["Clasament", "Leaderboard"],
   winners: ["Câștigătorii", "The winners"],
   thanks: ["Vă mulțumim!", "Thank you for playing!"],
@@ -504,6 +507,8 @@ export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `�
 export const noLonger = (answer: string) => (lang.value === "ro" ? `„${answer}” nu mai este răspuns corect.` : `“${answer}” is no longer a right answer.`);
 export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
 export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
+/** How far a game is: in the quiz, or in the warm-up before it. */
+export const whereIn = ({ index, total, warmUp }: Pick<View, "index" | "total" | "warmUp">) => (!warmUp ? fill(t.placeOf, { n: index + 1, all: total }) : warmUp.n ? `${t.warmUp} ${warmUp.n}/${warmUp.all}` : t.warmUp);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
 export const everyFew = (n: number) => `${lang.value === "ro" ? "La fiecare" : "Every"} ${counted(n, "question")}`;

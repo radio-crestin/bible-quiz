@@ -1,7 +1,10 @@
-import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
+import { LIMITS } from "../src/shared/limits";
+import type { Phase } from "../src/shared/protocol";
 import type { Question } from "../src/shared/quiz";
+import type { WarmUp } from "../src/shared/warm-up";
 import { Alone } from "../src/worker/alone";
 import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
@@ -23,7 +26,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", "warm-up", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -48,6 +51,7 @@ describe("whose the admin area is", () => {
     const refused = async (person: Person) => {
       for (const way of ["/api/", "/-/"]) for (const path of ADMIN) expect(await person.send("GET", `${way}admin/${path}`)).toEqual(nowhere);
       for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/${READY}/${act}`, { version: 1 })).toEqual(nowhere);
+      expect(await person.send("PUT", "/api/admin/warm-up", { on: true, questions: [ask("Una?")], version: 0 })).toEqual(nowhere);
       for (const act of ["decide", "undo"]) expect(await person.send("POST", `/api/admin/doubts/${act}`, { id: "rc-2011-05-69", decision: "out" })).toEqual(nowhere);
     };
     expect(nowhere).toMatchObject({ status: 404, body: { error: "missing" } });
@@ -414,5 +418,85 @@ describe("the email about quizzes that wait", () => {
     } finally {
       await box.stop(true);
     }
+  });
+});
+
+describe("warm-up questions", () => {
+  const now = async () => (await owner.send("GET", "/api/admin/warm-up")).body as WarmUp;
+  const put = (more: Partial<WarmUp>, was: WarmUp) => owner.send("PUT", "/api/admin/warm-up", { ...was, ...more });
+  const texts = (w: WarmUp) => w.questions.map((q) => q.text.ro);
+  afterAll(async () => void (await put({ on: false, questions: [] }, await now()))); // the other tests' games have none
+
+  test("off and none at first; the owner writes, orders, changes and removes them, and what is not complete or was changed elsewhere is refused", async () => {
+    expect(await now()).toEqual({ on: false, questions: [], version: 0 });
+    expect((await put({ on: true }, await now())).body).toMatchObject({ on: false }); // there is nothing to turn on
+    const first = await now();
+    const { body: two } = await put({ questions: [ask("Una?", "u"), ask("Alta?", "a")] as Question[] }, first);
+    expect(two).toMatchObject({ on: false, questions: [{ text: t("Una?") }, { text: t("Alta?") }] });
+    expect(await put({ questions: [] }, first)).toMatchObject({ status: 409, body: { error: "changed" } });
+    const { body: turned } = await put({ on: true, questions: [two.questions[1], { ...two.questions[0], text: t("Prima?") }] }, two);
+    expect([turned.on, texts(turned)]).toEqual([true, ["Alta?", "Prima?"]]);
+    for (const bad of [{ ...ask("Fără răspuns?"), options: [{ text: t("Da") }, { text: t("Nu") }] }, ask(""), { ...ask("Cu fișier?"), media: { id: "a".repeat(32), kind: "picture" } }])
+      expect((await put({ questions: [bad] as Question[] }, turned)).status).toBe(422);
+    expect((await put({ questions: Array.from({ length: LIMITS.warmUp + 1 }, (_, i) => ask(`A ${i}-a?`)) as Question[] }, turned)).status).toBe(422);
+    expect(await now()).toEqual(turned);
+    expect((await put({ questions: [] }, turned)).body).toMatchObject({ on: false, questions: [] });
+  });
+
+  test("every kind of game that is opened while they are on begins with them; off, none does", async () => {
+    const { body: on } = await put({ on: true, questions: [ask("De încălzire?")] as Question[] }, await now());
+    const first = async (how: object) => {
+      const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, ...how })).body;
+      const alone = "alone" in how, player = alone ? await Seat.open(code, { role: "player", host: token }) : await Seat.player(code, { host: "friends" in how ? token : undefined });
+      const host = alone || "friends" in how ? player : await Seat.open(code, { role: "host", token });
+      await host.until((s) => s.view !== null);
+      if (!alone) host.next();
+      await player.phase("ready");
+      return player.view!;
+    };
+    for (const how of [{}, { friends: true }, { alone: true }]) expect(await first(how)).toMatchObject({ warmUp: { n: 1, all: 1 }, slide: { text: t("De încălzire?"), points: 0 } });
+    const { code } = (await new Person().send("POST", "/api/online", { quizId: READY })).body;
+    const [one, other] = [await Seat.player(code), await Seat.player(code)];
+    for (const seat of [one, other]) seat.say({ t: "ready" });
+    await one.phase("ready");
+    expect(one.view).toMatchObject({ warmUp: { n: 1, all: 1 } });
+    await put({ on: false }, on);
+    for (const how of [{}, { friends: true }, { alone: true }]) expect((await first(how)).warmUp).toBeUndefined();
+  });
+
+  test("a game is counted, and its questions can be reported, only from the quiz's own first question; played again it has none", async () => {
+    const id = (await ana.send("POST", "/api/quizzes", quiz(own(), [ask("Una?", crypto.randomUUID())]))).body.id;
+    await put({ on: true, questions: [ask("De încălzire?", "w")] as Question[] }, await now());
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+    const host = await Seat.open(code, { role: "host", token }), player = await Seat.player(code);
+    const step = async (phase: Phase) => (host.next(), await host.phase(phase), await player.phase(phase));
+    const answers = async () => (await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now()) + 50), player.answer(0), await player.phase("reveal"));
+    const shown = async () => (await new Person().send("POST", `/api/games/${code}/shown`, player.joined)).body;
+    await step("ready");
+    await step("open");
+    expect(player.view!.slide!.id).toBeUndefined();
+    const asked = (await sql(`SELECT data::json -> 'slides' -> 0 ->> 'id' AS id FROM quiz WHERE id = '${id}'`))[0].id;
+    expect((await new Person().send("POST", `/api/games/${code}/reports`, { ...player.joined, question: asked, answer: "Altul" })).status).toBe(404); // it was not asked yet
+    await answers();
+    expect(player.view!.me).toMatchObject({ score: 0, hits: 0, result: { right: true, points: 0 } });
+    expect(await shown()).toEqual([]);
+    await step("info");
+    expect(player.view).toMatchObject({ warmUp: { n: 0, all: 1 }, index: -1 });
+    expect(await sql(`SELECT 1 FROM game WHERE quiz_id = '${id}' UNION ALL SELECT 1 FROM play WHERE quiz_id = '${id}'`)).toEqual([]);
+    await step("ready");
+    expect(player.view).toMatchObject({ index: 0, me: { result: null } });
+    expect(player.view!.warmUp).toBeUndefined();
+    await step("open");
+    await answers();
+    expect(player.view!.me).toMatchObject({ hits: 1, score: expect.any(Number), result: { right: true } });
+    expect(player.view!.me!.score).toBeGreaterThan(500);
+    expect(await shown()).toHaveLength(1);
+    await step("podium");
+    for (let i = 0; i < 50 && !(await sql(`SELECT 1 FROM game WHERE quiz_id = '${id}' AND how = 'finished'`)).length; i++) await Bun.sleep(100);
+    expect(await sql(`SELECT questions, seen, score, players FROM game WHERE quiz_id = '${id}'`)).toEqual([{ questions: 1, seen: 1, score: 1000, players: 1 }]);
+    host.say({ t: "again" });
+    await host.phase("lobby");
+    await step("ready");
+    expect(player.view).toMatchObject({ index: 0 });
   });
 });
