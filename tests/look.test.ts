@@ -26,6 +26,19 @@ test("the four answers keep their colours in one order, and each knows its words
   for (const name of names) expect(game).toMatch(new RegExp(`\\.${name} \\{ --c: var\\(--${name}\\); --t: (#fff|var\\(--ink\\)); \\}`));
 });
 
+test("the buttons that add to a quiz have a row each beside the slides, where two in a row would not hold their words", async () => {
+  const [wide, small] = (await css("panel")).split("@media (max-width: 760px), (max-height: 480px) {") as [string, string];
+  expect(wide.match(/^\.strip-add \{[^}]*\}/m)![0]).not.toContain("columns");
+  expect(wide.match(/\.strip-add button \{[^}]*\}/)![0]).toMatch(/padding: \d+px 1\dpx/);
+  expect(small).toMatch(/\.strip-add \{ grid-template-columns: 1fr 1fr;/); // a phone is wide enough
+});
+
+test("the button that passes over a video never shrinks below its words, and on a phone what stands beside it makes room", async () => {
+  const game = await css("game");
+  expect(game).toContain(".go.skip { flex: none; }");
+  expect(game).toMatch(/@media \(max-width: \d+px\) \{ [^@]*\.go\.skip \.long, \.mine-foot:has\(\.skip\) \.team-tag \{ display: none; \}/);
+});
+
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
 const seen = (hex: string, m = ALL) => {

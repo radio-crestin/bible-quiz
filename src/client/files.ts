@@ -10,6 +10,8 @@ export const newQuestion = (): Quiz["slides"][number] => ({
 });
 export const newInfo = (): Quiz["slides"][number] => ({ type: "info", text: { ro: "", en: "" }, body: { ro: "", en: "" } });
 
+export const newVideo = (): Quiz["slides"][number] => ({ type: "video", text: { ro: "", en: "" } });
+
 /** The windows for files, with all that reads them. They come only when asked for: who just plays never loads them. */
 export const fileWindows = () => import("./pages/files");
 export type FileWindows = Awaited<ReturnType<typeof fileWindows>>;

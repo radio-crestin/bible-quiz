@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES } from "../shared/limits";
-import { LIMITS, info, question, quizSchema } from "../shared/quiz";
+import { LIMITS, info, question, quizSchema, video } from "../shared/quiz";
 import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 import type { Text } from "../shared/text";
 import { type Fault, type QuizFull, Quizzes, Refused} from "./quizzes";
@@ -32,7 +32,7 @@ const taken = z.strictObject({
   seconds: question.shape.seconds,
   points: z.number().int().min(0).max(LIMITS.points).optional(),
 }).describe("A public question, taken as it is: the site puts it in whole, with its options, verse and source");
-const slides = z.array(z.discriminatedUnion("type", [question, info, taken])).max(LIMITS.slides);
+const slides = z.array(z.discriminatedUnion("type", [question, info, video, taken])).max(LIMITS.slides);
 const quiz = quizSchema.extend({ slides }).describe(
   "The whole quiz. A question that is already there goes in by its id; your own you write whole. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference.",
 );

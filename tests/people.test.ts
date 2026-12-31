@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { Database } from "../src/host/db";
 import { dayOf } from "../src/worker/mail";
 import { everythingAbout, forget } from "../src/worker/people";
+import { Media } from "../src/worker/media";
 import { Vault } from "../src/worker/vault";
 import { table } from "./database";
 import { Person } from "./support";
@@ -125,7 +126,7 @@ describe("the database", () => {
     const before = await rows();
     await db.run(`DELETE FROM "user" WHERE id = 'gone'`);
     expect(await traces("gone")).toEqual([]);
-    expect(await rows()).toEqual(before.map(([table, n]) => [table, n - 1])); // the rows themselves, not only the name on them
+    expect(await rows()).toEqual(before.map(([table, n]) => [table, table === "media" ? n : n - 1])); // the rows themselves, not only the name on them; a file's row stays without the name until the file itself is deleted, within the hour (media.test.ts)
     expect((await traces("stays")).length).toBeGreaterThanOrEqual(7);
   });
 
@@ -152,7 +153,7 @@ describe("the database", () => {
   test("does so every hour: one clock, which a bad hour does not stop", async () => {
     const alarms: number[] = [];
     const storage = { getAlarm: async () => alarms.at(-1) ?? null, setAlarm: async (at: number) => void alarms.push(at) };
-    const clock = (db: unknown) => new Vault({ storage } as never, { DB: db } as never);
+    const clock = (db: unknown) => new Vault({ storage } as never, { DB: db, MEDIA: new Media(db as never, "", "") } as never);
     await clock(d1).tick();
     await clock(d1).tick();
     expect(alarms).toEqual([expect.any(Number)]);

@@ -49,6 +49,13 @@ async function goInUnasked(page: Page) {
   await page.locator(".invites, dialog").first().waitFor();
   expect([await asks(page), await page.locator(".invites").count()]).toEqual([false, 1]);
 }
+/** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
+const at = (page: Page, path: string) => page.waitForFunction((path) => location.pathname === path && document.querySelector("#app > *") !== null, path);
+async function speakOn(page: Page, id: "ro" | "en") {
+  await page.locator("header .language").click();
+  await page.locator(`dialog[open] #language-${id}`).dispatchEvent("click"); // this browser has no top layer: it takes what is under the window to cover it
+  await page.locator("dialog").waitFor({ state: "detached" });
+}
 async function signUp(page: Page, name: string) {
   await page.goto(`${SITE}/panel`);
   await button(page, "Create a new account").click();
@@ -94,7 +101,7 @@ describe("before a game", () => {
     await goInUnasked(page);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
-    await page.waitForFunction("location.pathname === '/'");
+    await page.waitForFunction("location.pathname === '/en/'");
     await signUp(page, dan);
     await online(page);
     await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
@@ -120,6 +127,100 @@ describe("before a game", () => {
       await goIn(page);
       expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
     }
+  }));
+});
+
+describe("the address says the language", () => {
+  test("in English each page opened is under /en/; another language keeps the page, and Back and a reload keep the language", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await at(page, "/en/"); // this browser asks for English
+    expect(await page.locator("a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!).filter((to) => to.startsWith("/") && !to.startsWith("/en/")))).toEqual([]);
+    await page.locator('a[href="/en/assistants"]').first().click();
+    await at(page, "/en/assistants");
+    await page.locator('.leaflet a[href="/en/terms"]').click(); // a link inside a text
+    await at(page, "/en/terms");
+    await speakOn(page, "ro");
+    await at(page, "/terms");
+    await page.getByRole("heading", { name: "Termeni de folosire" }).waitFor();
+    await page.evaluate("history.back()"); // to a page that was open in English
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+    await page.reload();
+    await at(page, "/assistants");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
+  }));
+
+  test("an address with /en/ is in English for who chose Romanian too, and their choice stays; the installed app goes by the choice", () => visit(async (page) => {
+    const lang = () => page.evaluate("document.documentElement.lang");
+    await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
+    await at(page, "/");
+    expect([await lang(), await page.evaluate("location.search")]).toEqual(["ro", ""]);
+    await page.reload(); // as the app does by itself for a new version
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+    await speakOn(page, "en");
+    await at(page, "/en/");
+    await speakOn(page, "ro");
+    await page.goto(`${SITE}/en/terms`);
+    await at(page, "/en/terms");
+    expect(await lang()).toBe("en");
+    await page.reload();
+    expect(await lang()).toBe("en");
+    await page.goto(`${SITE}/terms`);
+    await at(page, "/terms");
+    expect(await lang()).toBe("ro");
+    await page.goto(`${SITE}/en/?app=en`);
+    await at(page, "/");
+    expect(await lang()).toBe("ro");
+  }));
+
+  test("an invitation carries the language it is sent in, and the code to scan none", () => visit(async (page) => {
+    await online(page);
+    const code = (await page.evaluate("location.pathname") as string).slice(-6);
+    await page.fill("#name", "Ana");
+    await goInAsked(page);
+    await button(page, "No, don't show it").click();
+    const send = page.locator('.invites a[href^="https://wa.me/"]');
+    await send.waitFor();
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/en/${code}`);
+    await speakOn(page, "ro");
+    expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/${code}`);
+    const hall = (await new Person().send("POST", "/api/games", { quizId: READY })).body.code; // an online game has no big screen
+    await page.goto(`${SITE}/en/screen/${hall}`);
+    expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
+  }));
+
+  test("an invitation to a team carries the language too, and lets in whoever changes it on the way", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    const host = await Seat.open(code, { role: "host", token });
+    host.say({ t: "limit", players: 4 });
+    const ana = await Seat.player(code);
+    ana.say({ t: "create" });
+    await ana.until((s) => Boolean(s.view?.me?.own));
+    const { own } = ana.view!.me!;
+    await page.goto(`${SITE}/en/${code}?team=${own!.key}`);
+    await page.fill("#name", "Dan");
+    await speakOn(page, "ro");
+    await at(page, `/${code}`);
+    expect([await page.inputValue("#name"), await page.evaluate("location.search")]).toEqual(["Dan", `?team=${own!.key}`]);
+    await page.locator("form button[type=submit]").click();
+    const send = page.locator('.team-invite a[href^="https://wa.me/"]');
+    await send.waitFor();
+    for (const [id, home] of [["en", `${SITE}/en/`], ["ro", `${SITE}/`]] as const) {
+      await speakOn(page, id);
+      expect(decodeURIComponent((await send.getAttribute("href"))!)).toContain(` ${home}${code}?team=`);
+    }
+    ana.leave(), host.leave();
+  }));
+
+  test("the installed app keeps its language when it loads again", () => visit(async (page) => {
+    await page.goto(`${SITE}/?app=ro`); // this browser asks for English, and nothing was chosen in it
+    await at(page, "/");
+    await page.goto(`${SITE}/panel`); // as after signing in with Google
+    await at(page, "/panel");
+    await page.reload();
+    await at(page, "/panel");
+    expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
 });
 
@@ -219,15 +320,18 @@ describe("in a game", () => {
     await page.goto(`${SITE}/`);
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
     await page.goto(`${SITE}/${code}`);
+    await at(page, `/en/${code}`);
     await page.locator("button.tile", { hasText: "Shem" }).click({ timeout: 10_000 });
     await speak("ro");
     expect([await page.locator(".sheet").innerText(), await chosen.count(), (await chosen.innerText()).trim()]).toEqual(["Cine a fost pe corabie?", 1, "Sem"]);
+    await at(page, `/${code}`);
 
     const pass = JSON.parse((await page.evaluate((code) => localStorage.getItem(`bq:player:${code}`), code))!);
     const seat = await Seat.open(code, { role: "player", id: pass.id, token: pass.token });
     await page.getByRole("heading", { name: "Joci în altă fereastră" }).waitFor();
     await speak("en");
     await page.getByRole("heading", { name: "You're playing in another window" }).waitFor();
+    await at(page, `/en/${code}`);
     seat.leave();
 
     await page.goto(`${SITE}/000001`);
@@ -341,14 +445,14 @@ describe("a quiz of one's own from our questions", () => {
     await page.fill("#wish", "8 questions about Moses");
     await page.keyboard.press("Enter");
     await page.locator(".picked li").first().waitFor();
-    expect([new URL(page.url()).pathname, await rows(page), await page.locator(".picked b").count(), await page.locator(".ways").count()]).toEqual(["/make", 8, 0, 0]);
+    expect([new URL(page.url()).pathname, await rows(page), await page.locator(".picked b").count(), await page.locator(".ways").count()]).toEqual(["/en/make", 8, 0, 0]);
     const chosen = await texts(page);
     await button(page, "Create the quiz").click();
     await page.locator("input[type=email]").waitFor();
     await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
     await page.reload(); // as Google sends people back
     await page.getByText("How do you want to play?").waitFor();
-    const id = /^\/make\/([\w-]{36})$/.exec(new URL(page.url()).pathname)![1]!;
+    const id = /^\/en\/make\/([\w-]{36})$/.exec(new URL(page.url()).pathname)![1]!;
     const kept = await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()), id);
     expect([kept.quiz.slides.map((s: { text: { en: string } }) => s.text.en), kept.quiz.theme, kept.public, kept.problems]).toEqual([chosen, "made", false, []]);
     // It waits for the owner by itself; whoever wants it for themselves says so here.
@@ -359,7 +463,7 @@ describe("a quiz of one's own from our questions", () => {
     expect(await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()).shared.standing, id)).toBe("private");
     // The way back leads to the first page, not to a list that is a quiz already.
     await page.goBack();
-    await page.waitForURL(`${SITE}/`);
+    await page.waitForURL(`${SITE}/en/`);
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
@@ -379,7 +483,7 @@ describe("a quiz of one's own from our questions", () => {
     await page.reload();
     await page.locator(".picked li").first().waitFor();
     await Bun.sleep(400);
-    expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/make", 8, 0]);
+    expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/en/make", 8, 0]);
   }));
 
   test("some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
@@ -546,6 +650,86 @@ describe("sharing a quiz", () => {
   }));
 });
 
+describe("the questions with problems", () => {
+  const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
+  test("the owner goes through them one by one, writes their own, and takes it back", () => visit(async (page) => {
+    // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
+    if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
+    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
+    const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+    const lent = await Person.signedUp("lent");
+    await signUp(page, "Eva");
+    // Whoever is signed in here becomes the owner for a while: their password is another test's.
+    const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
+    await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
+    await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
+    try {
+      const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
+      const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
+      const asked = () => page.locator(".doubtful h3").first().innerText();
+      await page.goto(`${SITE}/admin/questions`);
+      await page.locator(".doubtful").waitFor();
+      const [all, first] = [await count(), await asked()];
+      await press("Later");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent !== was, first);
+      expect(await count()).toBe(all);
+      const second = await asked();
+      const read = page.waitForResponse((r) => r.url().endsWith("/admin/doubts") && r.request().method() === "GET");
+      await press("Keep it");
+      await page.getByText("The question stays as it was.").waitFor();
+      expect(await count()).toBe(all - 1);
+      const third = await asked();
+      expect([first, second]).not.toContain(third);
+      // The list comes anew behind it: the one that is read stays, and the one for later does not come back before the others.
+      await (await read).finished();
+      await Bun.sleep(300);
+      expect(await asked()).toBe(third);
+      await press("Undo");
+      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent === was, second);
+      await press("Write my own");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Is this my own question?");
+      await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+      await page.getByText(/^Your correction is saved/).waitFor();
+      await page.goto(`${SITE}/admin/questions?show=settled`);
+      await page.getByText("Is this my own question?").waitFor();
+      await page.locator(".ad-rows button").first().click();
+      await page.getByText("The decision is undone.").waitFor();
+      // Decided in another window while the owner writes: their words are for that question, and never go to the next one.
+      await page.goto(`${SITE}/admin/questions`);
+      await page.locator(".doubtful").waitFor();
+      const [mine, next] = (await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()))).open;
+      await press("Write my own");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Whose words are these?");
+      await page.evaluate((d) => fetch("/api/admin/doubts/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, decision: "kept", was: d.question }) }), mine);
+      for (let i = 0; i < 2; i++) {
+        const answer = page.waitForResponse((r) => r.url().endsWith("/doubts/decide"));
+        await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+        expect((await answer).status()).toBe(409);
+        await Bun.sleep(300);
+      }
+      const { open, settled } = await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()));
+      expect([open.find((d: { id: string }) => d.id === next.id)?.question, settled.map((d: { id: string }) => d.id)]).toEqual([next.question, [mine.id]]);
+      await page.evaluate((id) => fetch("/api/admin/doubts/undo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }), mine.id);
+      // The last one: it says so there, with a way back, also when players reported something else.
+      await sql("UPDATE doubt SET decision = 'kept', decided_at = 1, was = doubt::json ->> 'proposal' WHERE decision IS NULL AND question <> (SELECT question FROM doubt ORDER BY position LIMIT 1)");
+      await sql(`INSERT INTO report (quiz_id, question, answer, times) SELECT id, data::json #>> '{slides,0,id}', 'Noe', 1 FROM quiz WHERE id = '${READY}' ON CONFLICT DO NOTHING`);
+      await page.goto(`${SITE}/admin/questions`);
+      await page.getByText("One question left").waitFor();
+      await press("Keep it");
+      await page.getByText("You have decided all the doubtful questions.").waitFor();
+      await Bun.sleep(300);
+      await press("Undo");
+      await page.getByText("One question left").waitFor();
+      await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
+      await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
+      expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
+    } finally {
+      await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
+      await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
+    }
+  }));
+});
+
 describe("what PostHog would be told", () => {
   test("each step of a visit once, tied together, with nothing about who it is, and nothing kept in the browser", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), began = new Date().toISOString();
@@ -574,7 +758,7 @@ describe("what PostHog would be told", () => {
     await page.locator(".covers .cover", { hasNotText: "Random" }).first().click(); // the general ones, drawn anew for each game, can't be copied
     await button(page, "Copy to my quizzes").click();
     await page.waitForURL(/\/panel\/.+/);
-    const title = page.locator("main input").first();
+    const title = page.locator("main input:visible").first();
     for (const name of ["The first name", "Another name"]) {
       const saved = page.waitForResponse((r) => r.request().method() === "PUT");
       await title.fill(name);
@@ -678,13 +862,88 @@ describe("where a quiz is made", () => {
   }));
 });
 
+describe("a picture or a video of a question", () => {
+  /** The first question of a new quiz, open in the editor. `choose`: a file as it comes from the person's own computer; a large one only says that it is. */
+  const editor = async (page: Page, run: (choose: (name: string, bytes: number[], size?: number) => Promise<void>, sent: string[]) => Promise<void>) => {
+    await signUp(page, "Ana");
+    const t = (words: string) => ({ ro: words, en: words }), sent: string[] = [];
+    const id = await page.evaluate(async (quiz) => (await (await fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(quiz) })).json()).id as string,
+      { title: t("Media"), slides: [{ type: "question", text: t("Who?"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot") }] }] });
+    page.on("request", (r) => /\/media/.test(r.url()) && sent.push(r.method()));
+    await page.goto(`${SITE}/panel/${id}`);
+    await page.locator(".strip-item").nth(1).click();
+    await page.locator(".media-add").waitFor();
+    await run((name, bytes, size) => page.evaluate(({ name, bytes, size }) => {
+      const file = new File([new Uint8Array(bytes)], name), field = document.querySelector<HTMLInputElement>(".media input[type=file]")!;
+      if (size) Object.defineProperty(file, "size", { value: size });
+      Object.defineProperty(field, "files", { value: [file], configurable: true });
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }, { name, bytes, size }), sent);
+  };
+  const MP4 = [0, 0, 0, 24, ...Buffer.from("ftypisom"), ...Array(20).fill(0)];
+
+  test("over 100 MB it is refused before anything is sent, with where to write for more, in both languages", () => visit(async (page) => editor(page, async (choose, sent) => {
+    const says = page.locator(".media [role=alert]");
+    await choose("film.mp4", MP4, 100 * 1024 * 1024 + 1);
+    await says.waitFor();
+    expect(await says.innerText()).toBe("This file has 100.1 MB, and the limit is 100 MB. If you need more, write to us at contact@versete-biblice.ro.");
+    await page.locator("header .language").click();
+    await page.locator("#language-ro").click();
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await choose("film.mp4", MP4, 100 * 1024 * 1024 + 1);
+    await page.getByText("scrie-ne la contact@versete-biblice.ro").waitFor();
+    expect(await says.innerText()).toBe("Fișierul are 100,1 MB, iar limita este de 100 MB. Dacă ai nevoie de mai mult, scrie-ne la contact@versete-biblice.ro.");
+    expect(sent).toEqual([]);
+  })));
+
+  test("what is no picture or video is refused whatever it is called, with nothing sent", () => visit(async (page) => editor(page, async (choose, sent) => {
+    await choose("photo.jpg", [...Buffer.from("<html>not a picture</html>")]);
+    const says = page.locator(".media [role=alert]");
+    await says.waitFor();
+    expect(await says.innerText()).toContain("We couldn't read this file.");
+    expect(sent).toEqual([]);
+  })));
+});
+
 test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
   expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
   for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
-    expect(await page.locator(`footer a[href="${path}"]`).count()).toBe(1);
+    expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
+}));
+
+/** All that these pages ask of the sign-in library, of which only the named addresses are open: SIGN_IN in src/worker/index.ts. */
+test("somebody makes an account, leaves it, comes back to let an assistant in, and deletes it", () => visit(async (page) => {
+  const email = `${crypto.randomUUID()}@example.com`, submit = page.locator("button[type=submit]");
+  const type = async (password: string) => {
+    await page.fill("[name=email]", email);
+    await page.fill("[name=password]", password);
+    await submit.click();
+  };
+  await page.goto(`${SITE}/account`);
+  await button(page, "Create a new account").click();
+  await type("o-parola-buna");
+  await button(page, "Sign out").click();
+  await page.waitForURL(`${SITE}/en/`);
+
+  const back = `${SITE}/privacy`;
+  const { client_id } = (await new Person().send("POST", "/api/auth/oauth2/register", { client_name: "Un asistent", redirect_uris: [back], token_endpoint_auth_method: "none" })).body;
+  await page.goto(`${SITE}/api/auth/oauth2/authorize?${new URLSearchParams({ client_id, response_type: "code", redirect_uri: back, state: "s", scope: "offline_access", code_challenge: "x".repeat(43), code_challenge_method: "S256" })}`);
+  await type("nu-e-asta-deloc");
+  await page.getByText("The email or the password is wrong.").waitFor();
+  await type("o-parola-buna");
+  await page.getByText("Un asistent").waitFor();
+  await button(page, "Allow").click();
+  await page.waitForURL((url) => url.pathname === "/en/privacy" && url.searchParams.has("code"));
+
+  await page.goto(`${SITE}/account`);
+  await button(page, "Delete my account").click();
+  await page.fill("dialog [name=password]", "o-parola-buna");
+  await button(page, "Delete for good").click();
+  await page.waitForURL(`${SITE}/en/`);
+  expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
 }));

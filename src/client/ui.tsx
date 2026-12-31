@@ -1,6 +1,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
+import { pageOf } from "../shared/address";
 import { NAME_MOST, funnyName } from "../shared/names";
 import type { View } from "../shared/protocol";
 import { LEAD_MS, leaderboardsAfter } from "../shared/score";
@@ -10,7 +11,7 @@ import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
-import { back, hold, path } from "./route";
+import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
 import { everyFew, lang, leaderboardIn, t } from "./words";
 import { whole } from "./words-look";
@@ -78,7 +79,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
-    const [news, what] = to === "/panel" ? [who?.reports, t.reports] : to === "/admin" ? [who?.waiting, t.waitingForYou] : [];
+    const [news, what] = to === "/panel" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
     return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
   };
   return (
@@ -140,7 +141,9 @@ export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
 /** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
 export const Medal = ({ place }: { place: number | string }) => <span class={`medal ${place === 1 || place === 2 || place === 3 ? `m${place}` : "plain"}`}>{place || "–"}</span>;
 
-export function QR({ text, label }: { text: string; label: string }) {
+/** A code is for whoever is in the room, so its address says no language: each phone opens the page in its own. */
+export function QR({ text: link, label }: { text: string; label: string }) {
+  const text = location.origin + pageOf(link.slice(location.origin.length));
   const { d, size } = useMemo(() => {
     const { data, size } = encode(text, { ecc: "M", border: 2 });
     let d = "";
@@ -148,14 +151,15 @@ export function QR({ text, label }: { text: string; label: string }) {
     return { d, size };
   }, [text]);
   return (
-    <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shape-rendering="crispEdges">
+    <svg class="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label.replace(link, text)} shape-rendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
       <path d={d} fill="#121735" />
     </svg>
   );
 }
 
-export const joinAddress = (code: string) => `${location.origin}/${code}`;
+/** For a link that one person sends to another: it opens in the language they wrote in. */
+export const joinAddress = (code: string) => location.origin + address(`/${code}`);
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 export function Dialog({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
