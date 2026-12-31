@@ -1,3 +1,4 @@
+import { addressIn } from "./address";
 import type { Lang } from "./text";
 
 /**
@@ -260,6 +261,7 @@ const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(
 export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }: Facts): string {
   const say = (pair: Pair) =>
     pair[lang === "ro" ? 0 : 1]
+      .replace(/href="(\/[^"]*)"/g, (_, page: string) => `href="${addressIn(lang, page)}"`)
       .replaceAll("{site}", safe(site))
       .replaceAll("{controller}", safe(controller))
       .replaceAll("{mail}", contact && `<a href="mailto:${safe(contact)}">${safe(contact)}</a>`);

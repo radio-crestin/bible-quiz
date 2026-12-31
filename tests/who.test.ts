@@ -81,6 +81,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /healthz": () => ["/healthz", undefined, 200],
   "GET /readyz": () => ["/readyz", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
+  "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
   "GET /.well-known/mcp-registry-auth": () => ["/.well-known/mcp-registry-auth", undefined, 200],
   "GET /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", undefined, 200],
