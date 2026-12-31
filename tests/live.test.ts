@@ -538,6 +538,7 @@ describe.concurrent("quizzes", () => {
     for (const [was, now] of Object.entries(GONE)) {
       const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
       expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
+      expect((await fetch(`${SITE}/en/top/${was}`, { redirect: "manual" })).headers.get("location")).toBe(`/en/top/${now}`);
       expect([now, (await fetch(`${SITE}/api/quizzes/${now}/top`)).status]).toEqual([now, 200]);
       expect([was, (await fetch(`${SITE}/api/quizzes/${was}/top`)).status]).toEqual([was, 404]);
     }

@@ -5,7 +5,7 @@
   "short_name": "Bible Quiz",
   "description": "Answer Bible questions with friends online or together on a big screen.",
   "categories": ["games", "education"],
-  "start_url": "/",
+  "start_url": "/en/?app=en",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1020a1",
