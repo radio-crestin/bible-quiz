@@ -20,7 +20,7 @@
 }
 /* Very low or wide, what is told and why stand side by side above the answers. */
 @media (max-height: 500px), (min-aspect-ratio: 1/1) {
-  .turn.reasoned, .turn.reasoned:has(.graphed) { --answers: 40%; grid-template: minmax(0, 1fr) auto minmax(0, var(--answers)) / minmax(0, 1fr) minmax(0, 1fr); } .reasoned > .turn-why { grid-area: 1 / 2 / 3 / 3; align-content: center; } .reasoned > .tiles { grid-column: 1 / -1; } .reasoned .turn-top.graphed { min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .turn.reasoned, .turn.reasoned:has(.graphed) { --answers: 40%; grid-template: minmax(0, 1fr) auto var(--answers) / minmax(0, 1fr) minmax(0, 1fr); } .reasoned > .turn-why { grid-area: 1 / 2 / 3 / 3; align-content: center; } .reasoned > .tiles { grid-column: 1 / -1; } .reasoned .turn-top.graphed { min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
 }
 @media (max-height: 500px) and (max-aspect-ratio: 1/1) { .reasoned .bar b { font-size: .88em; } .reasoned .graph-feet > span:has(.tick, .oops) .symbol { display: none; } } /* no room under a column for both */
 /* A phone held sideways: the verdict and the graph in one row. There is no height for a row of signs: they stand beside the numbers, and the right number itself is marked. */

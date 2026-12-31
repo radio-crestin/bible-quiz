@@ -133,14 +133,15 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       }
       const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
       if (line) words(line, note!);
-      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
-      if (sheet) { const asks = sheet.querySelector("h1")!; words(asks, asks.parentElement!); }
+      // First of all in the middle: the question over it has the room that this leaves.
       const why = box.querySelector<HTMLElement>(".why-sheet");
       if (why) {
         why.style.fontSize = "";
         const usual = parseFloat(getComputedStyle(why).fontSize); // never under 16 px: a longer one is read by scrolling
         size((part) => (why.style.fontSize = `${Math.max(16, usual * part)}px`), () => why.scrollHeight <= why.clientHeight);
       }
+      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
+      if (sheet) { const asks = sheet.querySelector("h1")!; words(asks, asks.parentElement!); }
       if (says) size((part) => says.style.setProperty("--fit", `${part}`), () => { const all = [...says.children] as HTMLElement[]; return Math.max(...all.map((e) => e.offsetTop + e.offsetHeight)) - Math.min(...all.map((e) => e.offsetTop)) <= says.clientHeight; });
     };
     fit();
@@ -265,7 +266,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           </div>
           {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} correct={slide.correct!} mine={mine ?? undefined} /></div>}
         </>) : (
-          <div key="sheet" class={`sheet ${media && !why ? "pictured" : ""}`}>{media && !why && <Look of={media} />}<div class="asked"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
+          <div key="sheet" class={`sheet ${media && !why ? "pictured" : ""}`}>{media && !why && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
