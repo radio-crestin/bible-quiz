@@ -23,4 +23,6 @@ On a player's own page, `right` comes at once, with no breath before it; at the 
 
 `lobby`, `think` and `last` have the volume of the music, all the others that of the effects.
 
+The big screen starts at 40 for the music and 55 for the effects, and so does a player's page on a computer; on a phone or a tablet it is 20 and 25 (`src/client/music.ts`). Whoever moves a volume keeps theirs.
+
 `lobby` and `think` have a quarter of a second more at both ends, so that the round can be cut inside the file.
