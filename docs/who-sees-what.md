@@ -73,6 +73,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz or one's own |
 | `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
+| `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
+| `POST /api/games/:code/host` | signed in | A key to run the game, for another device of the account that opened it. Any other account is told that there is no such game | |
 | `PUT /api/games/:code/quiz` | host | | The game's next quiz |
 | `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
@@ -156,6 +158,8 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
+
+The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
 

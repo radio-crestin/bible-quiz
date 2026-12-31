@@ -1039,6 +1039,43 @@ describe("the page a game is hosted from", () => {
     await dan.until((s) => s.closed !== null);
   }));
 
+  test("on another device of the host: a game started elsewhere comes on the first page by itself, whoever played goes to the controls once they just host, and their own song is stopped there too", () => visit(async (page) => {
+    const email = `ana-${crypto.randomUUID()}@example.com`, ana = await Person.signedUp("ana", email);
+    await page.goto(`${SITE}/en/`);
+    expect(await page.evaluate((email) => fetch("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "o-parola-buna" }) }).then((r) => r.status), email)).toBe(200);
+    await page.goto(`${SITE}/en/`);
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    await page.locator(`.my-games a[href$="${code}"]`).waitFor({ timeout: 13_000 });
+    // They play on this device.
+    await page.evaluate(async ([code, quizId]) => {
+      const { token } = await (await fetch(`/api/games/${code}/host`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
+      const { id } = await (await fetch("/api/me")).json();
+      localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId, plays: true, by: id }));
+    }, [code, READY]);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    await button(page, "Start the game").waitFor();
+    const other = await Seat.open(code, { role: "host", token }), wall = await Seat.open(code, { role: "screen" });
+    other.say({ t: "lead", plays: false });
+    await at(page, `/en/host/${code}`);
+    await button(page, "Start the game").waitFor();
+    // The song is on the other device alone.
+    other.say({ t: "music", choice: "none", loud: 40, effects: 55, off: false, stopped: false, by: "other" });
+    await button(page, "Stop the music").first().waitFor({ state: "detached" });
+    other.say({ t: "music", choice: "own", loud: 40, effects: 55, off: false, stopped: false, by: "other" });
+    await button(page, "Stop the music").first().click();
+    await wall.until((s) => s.view!.music?.stopped === true && s.view!.music.choice === "own");
+    await button(page, "Start the music").first().click();
+    await wall.until((s) => s.view!.music!.stopped === false && s.view!.music!.choice === "own");
+    // While it plays, no music at all is chosen there instead.
+    await button(page, "Game settings").click();
+    await page.locator(".host-settings .music-now", { hasText: "Your own song" }).dispatchEvent("click");
+    await page.locator("dialog li", { hasText: "No music" }).locator("input").dispatchEvent("click");
+    await wall.until((s) => s.view!.music!.choice === "none");
+    other.say({ t: "end" });
+  }), 40_000);
+
   test("at the end the host presses what a player suggested, and everyone goes on to it", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
     await page.addInitScript(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: READY, plays: false })]);

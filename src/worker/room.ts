@@ -24,6 +24,7 @@ const OVER_MS = HOUR; // and one whose game is over, sooner
 const MOST_REPORTS = 10; // by one player in one game
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
 const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
+const MOST_DEVICES = 20; // of whoever opened a game, besides the first
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
 const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
@@ -37,7 +38,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; lang?: Lang; since?: number; watched?: number } // `since`: online, when they came to choose one. `watched`: when the last video that is over there began
+interface Seat { role: Role | null; id: string | null; host: boolean; from?: string; lang?: Lang; since?: number; watched?: number } // `from`: the sign-in that a host's key was given to. `since`: online, when they came to choose one. `watched`: when the last video that is over there began
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
@@ -51,6 +52,10 @@ const isLang = (said: unknown): said is Lang => said === "ro" || said === "en";
 export class GameRoom extends LiveObject<Env> {
   private game: Game | null = null;
   private hostHash = "";
+  /** The account that opened the game, if any, and the keys of its other devices: each may do what the first one may. `from`: the sign-in that each key was given to, and goes with. */
+  private by = "";
+  private from = "";
+  private lent: { hash: string; from: string }[] = [];
   private after: After | null = null;
   private music: Tune | undefined;
   /** What the host has open in the Bible, and at which slide. Their page says it again when it finds the line again. */
@@ -90,6 +95,9 @@ export class GameRoom extends LiveObject<Env> {
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
       this.game = new Game({ ...state, way: state.way ?? "hall", slides: (kv.get<Slide[]>("slides") ?? []).map(asNow) }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
+      this.by = kv.get<string>("by") ?? "";
+      this.from = kv.get<string>("from") ?? "";
+      this.lent = kv.get<GameRoom["lent"]>("lent") ?? [];
       this.music = kv.get<Tune>("music");
     }
     this.after = kv.get<After>("after") ?? null;
@@ -102,16 +110,22 @@ export class GameRoom extends LiveObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** False when this code has a game already. `at`: the address of the site where it is made. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false): Promise<boolean> {
+  /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = ""): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
     this.game = Game.create(code, quiz, Date.now(), way, apart);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
+    this.by = by;
+    this.from = from;
+    this.lent = [];
+    this.music = undefined;
     this.ctx.storage.kv.put("slides", quiz.slides);
     this.ctx.storage.kv.put("host", hostHash);
     this.ctx.storage.kv.put("at", at);
+    if (by) this.ctx.storage.kv.put("by", by);
+    if (from) this.ctx.storage.kv.put("from", from);
     this.save();
     return true;
   }
@@ -119,6 +133,45 @@ export class GameRoom extends LiveObject<Env> {
   /** The site's address where this game was made, "" if that was before it was written down, null without a game. */
   async madeAt(): Promise<string | null> {
     return this.game && (this.ctx.storage.kv.get<string>("at") ?? "");
+  }
+
+  /** Whether this key is of whoever opened the game: the one it was opened with, or that of another device of theirs. */
+  private isHost(token: unknown): boolean {
+    return this.keyOf(token) !== undefined;
+  }
+
+  private keyOf(token: unknown): { from: string } | undefined {
+    return typeof token === "string" ? [{ hash: this.hostHash, from: this.from }, ...this.lent].find(({ hash }) => hash !== "" && matches(token, hash)) : undefined;
+  }
+
+  /** What a list of this account's games says of this one; null when it is not theirs. */
+  async hostedBy(who: string): Promise<{ title: Text; way: Way; over: boolean } | null> {
+    if (!this.game || !this.by || who !== this.by) return null;
+    const { title, way, phase } = this.game.state;
+    return { title, way, over: phase === "podium" };
+  }
+
+  /** Another device of the account that opened the game may run it from now on, with this key. */
+  async lend(who: string, hash: string, from: string): Promise<{ quizId?: string } | null> {
+    if (!this.game || !this.by || who !== this.by) return null;
+    this.lent = [...this.lent, { hash, from }].slice(-MOST_DEVICES); // the one before them all asks again by itself
+    this.ctx.storage.kv.put("lent", this.lent);
+    return { quizId: this.game.state.quizId };
+  }
+
+  /** A device of whoever opened the game is signed out, or all of them (no `from`): its key is good for nothing any more, and what is open there leads nothing. */
+  async takeBack(who: string, from?: string): Promise<void> {
+    if (!this.game || !this.by || who !== this.by) return;
+    const ends = (its?: string) => from === undefined || its === from, { kv } = this.ctx.storage, now = Date.now();
+    if (ends(this.from)) kv.put("host", (this.hostHash = ""));
+    kv.put("lent", (this.lent = this.lent.filter((key) => !ends(key.from))));
+    const theirs = [...this.seats].filter(([, seat]) => seat.host && ends(seat.from));
+    for (const [ws, seat] of theirs) {
+      this.sit(ws, { ...seat, role: seat.role === "host" ? null : seat.role, host: false, from: undefined });
+      if (seat.role === "host") send(ws, { t: "refused", why: "host" });
+      else this.show(ws, now);
+    }
+    if (theirs.length) this.crowd(now); // another one may lead now
   }
 
   /** A quiz may be large, and all the games share one memory. */
@@ -129,7 +182,7 @@ export class GameRoom extends LiveObject<Env> {
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (!this.game) return "missing";
-    if (!matches(token, this.hostHash)) return "host";
+    if (!this.isHost(token)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
     this.fits(quiz);
     const now = Date.now();
@@ -369,6 +422,7 @@ export class GameRoom extends LiveObject<Env> {
         if (!player || typeof m.on !== "boolean" || m.on === Boolean(player.away)) return;
         player.away = m.on ? now : undefined;
         this.watchLead(now);
+        if (seat.host) this.save(); // also while another device of theirs is there
         if (!game.alone) {
           this.looked = true;
           return void (this.allWatched(now) || this.crowd(now)); // the others may have waited for them alone
@@ -414,12 +468,12 @@ export class GameRoom extends LiveObject<Env> {
         if (seat.host && typeof m.on === "boolean" && game.hear(m.on)) this.changed(now);
         return;
       case "music": {
-        const { choice, loud, effects, off } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
-        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !volume(loud) || !(effects === undefined || volume(effects)) || typeof off !== "boolean") return;
+        const { choice, loud, effects, off, stopped, by } = m, volume = (n: unknown) => typeof n === "number" && n >= 0 && n <= 100;
+        if (!seat.host || typeof choice !== "string" || !/^[a-z-]{1,40}$/.test(choice) || !volume(loud) || !(effects === undefined || volume(effects)) || typeof off !== "boolean" || !(stopped === undefined || typeof stopped === "boolean") || !(by === undefined || (typeof by === "string" && /^[\w-]{1,40}$/.test(by)))) return;
         const { music } = this;
-        if (music && music.choice === choice && music.loud === loud && music.effects === effects && music.off === off) return;
-        this.ctx.storage.kv.put("music", (this.music = { choice, loud, effects, off }));
-        for (const [other, s] of this.seats) if (s.role === "screen") this.show(other, now);
+        if (music && music.choice === choice && music.loud === loud && music.effects === effects && music.off === off && Boolean(music.stopped) === Boolean(stopped)) return;
+        this.ctx.storage.kv.put("music", (this.music = { choice, loud, effects, off, stopped, by }));
+        for (const [other, s] of this.seats) if (s.role === "screen" || s.host) this.show(other, now);
         return;
       }
       case "read":
@@ -526,9 +580,9 @@ export class GameRoom extends LiveObject<Env> {
     if (m.role === "host" || m.role === "screen") {
       const { way } = this.game!.state;
       if (way === "online" || way === "alone") return this.drop(ws, CLOSED.gone, "no big screen here"); // it would show who did not agree to be shown
-      const host = matches(m.token, this.hostHash);
-      if (m.role === "host" && !host) return send(ws, { t: "refused", why: "host" });
-      this.sit(ws, { role: m.role, id: null, host });
+      const key = this.keyOf(m.token);
+      if (m.role === "host" && !key) return send(ws, { t: "refused", why: "host" });
+      this.sit(ws, { role: m.role, id: null, host: Boolean(key), from: key?.from });
       if (m.role === "host") this.greet(ws, now);
       this.show(ws, now);
       if (m.role === "screen" || this.game!.state.lentAt) this.crowd(now);
@@ -547,9 +601,9 @@ export class GameRoom extends LiveObject<Env> {
       this.looked = true;
     }
     const { way } = this.game!.state;
-    const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
+    const key = way === "friends" || way === "alone" ? this.keyOf(m.host) : undefined, opened = Boolean(key);
     if (way === "alone" && !known) return opened ? this.alone(ws, now, m.away === true) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
-    this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
+    this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, from: key?.from, ...(!known && way === "online" && { since: now }) });
     if (opened) this.greet(ws, now);
     this.show(ws, now);
     if (back) this.tell(now); // whoever was left alone has company again
@@ -613,7 +667,7 @@ export class GameRoom extends LiveObject<Env> {
       this.game.showsVerse(false, Date.now());
       this.changed(Date.now());
     }
-    if (!this.game || !(seat?.id || seat?.since || seat?.role === "screen")) return;
+    if (!this.game || !(seat?.id || seat?.since || seat?.host || seat?.role === "screen")) return; // a host may have led it from there alone
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
@@ -709,11 +763,11 @@ export class GameRoom extends LiveObject<Env> {
     return waits && state.phase !== "lobby" && state.phase !== "podium";
   }
 
-  /** Whether whoever opened the game is there, with the game in front of them. A big screen of theirs says nothing of that: it stays on in the room when they are gone. */
+  /** Whether whoever opened the game is there: playing with the game in front of them, or leading it from another device of theirs. A big screen of theirs says nothing of that: it stays on in the room when they are gone. */
   private watchLead(now: number) {
     if (!this.up || !this.game?.waits) return;
     const { state } = this.game;
-    const there = [...this.hosts].some((ws) => { const { id } = this.seats.get(ws)!; return Boolean(id && !this.game!.players.get(id)?.away); });
+    const there = [...this.hosts].some((ws) => { const { role, id } = this.seats.get(ws)!; return role === "host" || Boolean(id && !this.game!.players.get(id)?.away); });
     if (there === !state.unledAt) return;
     state.unledAt = there ? 0 : now;
     this.save();
@@ -776,15 +830,14 @@ export class GameRoom extends LiveObject<Env> {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
     const game = this.game!;
-    // Whoever opened the game and plays in it gets no answers early from the host's page: it sends them on to their place.
-    const view = game.view(seat.role === "host" && !game.led ? "screen" : seat.role, now, this.here(), seat.id ?? undefined, seat.host, once);
+    const view = game.view(seat.role, now, this.here(), seat.id ?? undefined, seat.host, once);
     if (view.me) {
       view.me.leads = this.leads(seat);
       if (view.me.leads && game.state.way === "friends" && game.state.phase === "lobby") view.auto = game.state.auto;
       if (view.me.leads && game.waits) view.next = game.nextStep;
     }
     if (!this.mayPress(seat, game.state.phase)) view.next = null; // a screen opened from the link shows the game, and cannot lead it
-    if (seat.role === "screen") view.music = this.music;
+    if (seat.role === "screen" || seat.host) view.music = this.music;
     if (seat.role === "screen" && this.verse?.index === game.state.index && (view.phase === "reveal" || view.phase === "board")) view.verse = this.verse.place;
     if (seat.role === "screen" || !seat.host) view.lang = game.state.lang;
     const { me, ...rest } = view;
