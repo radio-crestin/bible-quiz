@@ -98,7 +98,7 @@ export const quiz = pgTable("quiz", {
   questions: integer().notNull().default(0), data: text().notNull(), createdAt: whole("created_at").notNull(), updatedAt: whole("updated_at").notNull(), n: whole().generatedByDefaultAsIdentity().unique("quiz_n_key"),
   theme: made("(data::json ->> 'theme')"), about: made("((data::json -> 'about')::text)"), card: made("quiz_card(data)"),
   share: text().$type<"no" | "waiting" | "refused">(), sharedAt: whole("shared_at"), shareWhy: text("share_why"),
-  media: text().array().generatedAlwaysAs(sql.raw("quiz_media(data)")),
+  media: text().array().generatedAlwaysAs(sql`quiz_media(data)`),
 }, (t) => [index("quiz_owner").on(t.ownerId), index("quiz_public").on(t.position, t.n.desc()).where(sql`public = 1`), index("quiz_waiting").on(t.sharedAt).where(sql`share = 'waiting'`), index("quiz_media_ids").using("gin", t.media)]);
 
 export const result = pgTable("result", {
