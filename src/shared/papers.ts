@@ -5,14 +5,14 @@ import type { Lang } from "./text";
 /**
  * The pages that are only text. The browser draws them, and the server puts the same text in the page it sends:
  * whoever checks the site for a directory of assistants reads them without running any script.
- * The words may hold HTML; {site}, {mail} and {controller} are filled in.
+ * The words may hold HTML; {name}, {site}, {mail} and {controller} are filled in.
  */
 type Pair = [ro: string, en: string];
 interface Card { /** Its address in the page: /privacy#ip. */ id?: string; title: Pair; text?: Pair[]; steps?: Pair[]; list?: Pair[]; soft?: Pair }
 interface Part { title: Pair; cards: Card[] }
 /** A long one is in parts, with a list of them first. */
 export type Paper = { title: Pair; lead: Pair } & ({ cards: Card[] } | { parts: Part[] });
-export interface Facts { site: string; controller: string; contact: string }
+export interface Facts { /** In Romanian: only those words say {name}. */ name: string; site: string; controller: string; contact: string }
 
 const long = (ro: string, en: string): Pair => [`<b>Cât timp:</b> ${ro}`, `<b>How long:</b> ${en}`];
 
@@ -196,7 +196,7 @@ const terms: Paper = {
   title: ["Termeni de folosire", "Terms of use"],
   lead: ["Ce îți oferim și ce îți cerem, pe scurt.", "In short: what we offer, and what we ask of you."],
   cards: [
-    { title: ["Jocul", "The game"], text: [["Concurs Biblic este un joc gratuit cu întrebări din Biblie, oferit de <b>{controller}</b>. Ne dăm silința să meargă bine și să aibă întrebări corecte, dar nu putem garanta că nu apar greșeli sau întreruperi.", "Bible Quiz is a free game with questions from the Bible, offered by <b>{controller}</b>. We do our best to keep it working and its questions right, but we can't promise that there are never mistakes or breaks."]] },
+    { title: ["Jocul", "The game"], text: [["{name} este un joc gratuit cu întrebări din Biblie, oferit de <b>{controller}</b>. Ne dăm silința să meargă bine și să aibă întrebări corecte, dar nu putem garanta că nu apar greșeli sau întreruperi.", "Bible Quiz is a free game with questions from the Bible, offered by <b>{controller}</b>. We do our best to keep it working and its questions right, but we can't promise that there are never mistakes or breaks."]] },
     { title: ["Contul tău", "Your account"], text: [["Ca să joci, nu ai nevoie de cont. Îți poți face unul de la 16 ani. Nu da parola nimănui. Răspunzi pentru tot ce se face din contul tău. Îl poți șterge oricând.", "You need no account to play. You can make one from the age of 16. Give your password to nobody: you answer for what is done from your account. You can delete it at any time."]] },
     { title: ["Concursurile tale", "Your quizzes"], text: [["Rămân ale tale. Noi doar le păstrăm și le arătăm celor cu care joci. Scrie și adaugă numai ce ai voie să folosești, inclusiv poze și videouri: nimic jignitor sau ilegal și nimic despre viața altor oameni. Dacă ceri ca unul să fie public sau îl creezi din întrebările noastre, îl citim și hotărâm dacă intră în lista publică; de acolo oricine îl poate juca și copia. Îl poți scoate oricând, dar copiile făcute de alții rămân.", "They stay yours. We only keep them and show them to the people you play with. Write and add only what you may use, pictures and videos too: nothing insulting or against the law, and nothing about other people's private lives. If you ask for one to be public, or create it from our questions, we read it and decide whether it goes in the public list; anyone can play it and copy it from there. You can take it out at any time, but copies made by others stay."]] },
     { title: ["ChatGPT, Claude și alți asistenți", "ChatGPT, Claude and other assistants"], text: [["Un asistent lucrează la concursurile tale doar dacă îi dai voie. Poate greși, așa că verifică întrebările și versetele înainte de joc. Se aplică și regulile firmei care a creat asistentul.", "An assistant works on your quizzes only if you allow it. It can make mistakes, so check the questions and the verses before you play. The rules of the company that makes it apply to it too."]] },
@@ -214,10 +214,10 @@ const assistants: Paper = {
       title: ["În ChatGPT", "In ChatGPT"],
       steps: [
         [`Pe calculator, deschide în ChatGPT pagina ${out("https://chatgpt.com/plugins", "Plugins")}. Apasă <b>+</b>, apoi <b>Add custom MCP server</b>.`, `On a computer, open the ${out("https://chatgpt.com/plugins", "Plugins")} page in ChatGPT. Press <b>+</b>, then <b>Add custom MCP server</b>.`],
-        ["Scrie numele <b>Concurs Biblic</b>, lipește adresa de mai sus la <b>Server URL</b> și alege <b>OAuth</b>.", "Write the name <b>Bible Quiz</b>, paste the address above under <b>Server URL</b> and choose <b>OAuth</b>."],
+        ["Scrie numele <b>{name}</b>, lipește adresa de mai sus la <b>Server URL</b> și alege <b>OAuth</b>.", "Write the name <b>Bible Quiz</b>, paste the address above under <b>Server URL</b> and choose <b>OAuth</b>."],
         ["Citește avertismentul pe care îl afișează ChatGPT când adaugi un server. Alege <b>I understand and want to continue</b>, apoi apasă <b>Create as a plugin</b>.", "ChatGPT warns you, as for any server that you add yourself: read it, choose <b>I understand and want to continue</b>, then press <b>Create as a plugin</b>."],
         ["Instalează pluginul nou din lista ta de pluginuri. Când se deschide acest site, intră în cont sau fă-ți unul și apasă <b>Permit</b>.", "Install the new plugin from your list of plugins. When this site opens, sign in or make an account and press <b>Allow</b>."],
-        ["Într-o discuție nouă scrie <b>@</b>, alege <b>Concurs Biblic</b> și spune ce concurs vrei.", "In a new chat type <b>@</b>, choose <b>Bible Quiz</b> and say which quiz you want."],
+        ["Într-o discuție nouă scrie <b>@</b>, alege <b>{name}</b> și spune ce concurs vrei.", "In a new chat type <b>@</b>, choose <b>Bible Quiz</b> and say which quiz you want."],
       ],
       soft: ["Butonul apare mai ales pentru administratorii conturilor ChatGPT Business, Enterprise și Edu. Nu îl vezi? În <a href=\"/panel\">Concursurile mele</a>, creează un concurs sau deschide unul existent. Apasă <b>Importă</b> și descarcă exemplul Excel. Cere-i lui ChatGPT să completeze fișierul cu întrebări, apoi importă-l.", "This button is mainly available to ChatGPT Business, Enterprise and Edu administrators. Don't see it? In <a href=\"/panel\">My quizzes</a>, create a quiz or open an existing one. Select <b>Import</b> and download the Excel sample. Ask ChatGPT to fill it with questions, then import the file."],
     },
@@ -258,10 +258,11 @@ export const PAPERS = { "/privacy": privacy, "/terms": terms, "/assistants": ass
 export const isPaper = (path: string): path is keyof typeof PAPERS => Object.hasOwn(PAPERS, path);
 
 /** What a paper says, as HTML, in one language. */
-export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }: Facts): string {
+export function wordsOf(paper: Paper, lang: Lang, { name, site, controller, contact }: Facts): string {
   const say = (pair: Pair) =>
     pair[lang === "ro" ? 0 : 1]
       .replace(/href="(\/[^"]*)"/g, (_, page: string) => `href="${addressIn(lang, page)}"`)
+      .replaceAll("{name}", safe(name))
       .replaceAll("{site}", safe(site))
       .replaceAll("{controller}", safe(controller))
       .replaceAll("{mail}", contact && `<a href="mailto:${safe(contact)}">${safe(contact)}</a>`);

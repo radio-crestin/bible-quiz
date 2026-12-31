@@ -31,12 +31,15 @@ export interface QuizFacts extends Titled {
 type Pair = readonly [ro: string, en: string];
 const say = (pair: Pair, lang: Lang) => pair[lang === "ro" ? 0 : 1];
 
-export const SITE_NAME: Record<Lang, string> = { ro: "Concurs Biblic", en: "Bible Quiz" };
-/** The first page's title, for a search: the name alone says too little there. */
-export const HOME_TITLE: Record<Lang, string> = { ro: "Concurs Biblic: jocuri cu întrebări din Biblie", en: "Bible Quiz: free games with Bible questions" };
+/** What the site calls itself. `ro`: its Romanian name, which each domain may have for itself: APP_NAME in src/settings.ts. In English all have the same. */
+export const nameIn = (lang: Lang, ro: string) => (lang === "ro" ? ro : "Bible Quiz");
+/** What a shared link shows. The name is drawn in it, so a site with another name has another picture, or the one without a name. */
+export const sharePicture = (ro: string) => (({ "Concurs Biblic": "/share.png", "Joc Biblic": "/share-joc.png" }) as Record<string, string>)[ro] ?? "/share-plain.png";
+/** The first page's title, for a search: the name alone says too little there, and nothing in it is said twice. */
+export const homeTitle = (lang: Lang, ro: string) => (lang === "ro" ? `${ro}: ${/^joc/i.test(ro) ? "concursuri" : "jocuri"} cu întrebări din Biblie` : `${nameIn(lang, ro)}: free games with Bible questions`);
 export const HOME_LEAD: Pair = ["Jocuri biblice pentru tine și prietenii tăi", "Bible games for you and your friends"];
 /** A page's title in the browser and in a search. */
-export const titled = (title: string, lang: Lang) => `${title} · ${SITE_NAME[lang]}`;
+export const titled = (title: string, lang: Lang, ro: string) => `${title} · ${nameIn(lang, ro)}`;
 
 /** The lists: all of them, and those of each theme. */
 export const LISTS: Record<Theme | "all", { name: Pair; title: Pair; lead: Pair }> = {
