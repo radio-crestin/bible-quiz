@@ -202,7 +202,7 @@ describe("before a game", () => {
   test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(SITE);
-    await page.locator(".covers .cover").first().click();
+    await page.locator(".covers .cover", { hasNotText: "Random" }).first().click(); // the general ones, drawn anew for each game, can't be copied
     await button(page, "Copy to my quizzes").click();
     await page.waitForURL(/\/panel\/.+/);
     const start = async (named: string) => {
