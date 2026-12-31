@@ -4,6 +4,7 @@ import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
 import "./styles/online.css";
+import "./styles/start.css";
 import "./styles/teams.css";
 import "./styles/why.css";
 import "./styles/graph.css";

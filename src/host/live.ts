@@ -15,6 +15,7 @@ const PORTION = 4_000_000; // letters that are saved at a time: very many games 
 const RETRIES = 6; // of an alarm that failed, after 2, 4, 8… seconds
 const LONGEST_TIMER = 2 ** 31 - 1;
 const TURN_MS = 10; // then the process looks at its timers and requests again
+const PULSE_MS = 50;
 const LONGEST_LINE = 5000; // of what browsers said to one object and it has not heard yet
 const LONGEST_OWN = 60; // of it by one browser: whoever only makes noise is the one to go, before the line is full for the others
 const ONLY_ONE = 7_015_003;
@@ -125,16 +126,22 @@ export class LiveStorage {
 
   readonly kv = {
     get: <T = unknown>(key: string): T | undefined => {
+      this.cell.make(key);
       const json = this.cell.values.get(key);
       return json === undefined ? undefined : (JSON.parse(json) as T);
     },
     put: <T = unknown>(key: string, value: T): void => {
-      const json = toJson(value);
-      this.cell.weigh(json.length - (this.cell.values.get(key)?.length ?? 0));
-      this.cell.values.set(key, json);
+      this.cell.later.delete(key);
+      this.cell.set(key, toJson(value));
+      this.cell.changed(key);
+    },
+    /** For what changes far more often than it is saved, and is large: it is asked for only when it is written or read, and is then as it is at that moment. */
+    putLater: (key: string, value: () => unknown): void => {
+      this.cell.later.set(key, value);
       this.cell.changed(key);
     },
     delete: (key: string): boolean => {
+      this.cell.make(key);
       const was = this.cell.values.get(key);
       if (was === undefined) return false;
       this.cell.weigh(-was.length);
@@ -143,6 +150,7 @@ export class LiveStorage {
       return true;
     },
     list: <T = unknown>({ prefix = "", start, startAfter, end, reverse, limit }: ListOptions = {}): [string, T][] => {
+      for (const key of [...this.cell.later.keys()]) if (key.startsWith(prefix)) this.cell.make(key);
       const keys = [...this.cell.values.keys()].filter((k) => k.startsWith(prefix) && (start === undefined || k >= start) && (startAfter === undefined || k > startAfter) && (end === undefined || k < end)).sort();
       return (reverse ? keys.reverse() : keys).slice(0, limit).map((k) => [k, JSON.parse(this.cell.values.get(k)!) as T]);
     },
@@ -152,6 +160,7 @@ export class LiveStorage {
   async get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
   async get(key: string | string[]) {
     if (typeof key === "string") return this.kv.get(key);
+    this.cell.makeAll();
     return new Map(key.filter((k) => this.cell.values.has(k)).map((k) => [k, this.kv.get(k)]));
   }
 
@@ -173,6 +182,7 @@ export class LiveStorage {
 
   /** The alarm too. */
   async deleteAll() {
+    this.cell.makeAll();
     for (const key of [...this.cell.values.keys()]) this.kv.delete(key);
     this.cell.setAlarm(null);
   }
@@ -198,7 +208,7 @@ export class LiveStorage {
 
 // ---------------------------------------------------------------- objects
 
-export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse" | "away" | "crowded"> {}
+export interface LiveState extends Pick<Cell, "storage" | "id" | "waitUntil" | "blockConcurrencyWhile" | "acceptWebSocket" | "getWebSockets" | "getTags" | "setWebSocketAutoResponse" | "away" | "crowded" | "late"> {}
 
 /** What a room extends, in place of Cloudflare's DurableObject. */
 export class LiveObject<E = unknown> {
@@ -225,6 +235,8 @@ export class Crowded extends Error {
 class Cell {
   readonly values = new Map<string, string>();
   readonly unsaved = new Set<string>();
+  /** What `putLater` was given and nobody has asked for yet. */
+  readonly later = new Map<string, () => unknown>();
   readonly storage = new LiveStorage(this);
   readonly sockets = new Set<LiveSocket>();
   alarm: number | null = null;
@@ -285,6 +297,11 @@ class Cell {
     return this.host.away;
   }
 
+  /** How many milliseconds later than asked the whole process does things now: what need not be told at once may then wait. */
+  get late() {
+    return this.host.late;
+  }
+
   /** Whether the memory has no place for so many letters more: to ask before the object keeps much that a visitor gives it. */
   crowded(more: number) {
     return this.host.crowded(more);
@@ -341,6 +358,33 @@ class Cell {
 
   // ---- what its storage uses
 
+  set(key: string, json: string) {
+    this.weigh(json.length - (this.values.get(key)?.length ?? 0));
+    this.values.set(key, json);
+  }
+
+  make(key: string) {
+    const value = this.later.get(key);
+    if (!value) return;
+    this.later.delete(key);
+    this.set(key, toJson(value()));
+  }
+
+  makeAll() {
+    for (const key of [...this.later.keys()]) this.make(key);
+  }
+
+  /** Before a save, where one object's mistake must not keep all the others from being saved: it stays there as it was. */
+  makeToSave() {
+    for (const key of [...this.later.keys()]) {
+      try {
+        this.make(key);
+      } catch (error) {
+        console.error(`${this.kind} ${this.id.name}, ${key} is not saved:`, error);
+      }
+    }
+  }
+
   changed(key: string) {
     this.unsaved.add(key);
     this.host.unsaved(this);
@@ -374,6 +418,8 @@ export class LiveHost {
   private saver: ReturnType<typeof setTimeout> | null = null;
   private sweeper: ReturnType<typeof setInterval> | null = null;
   private forgiver: ReturnType<typeof setInterval> | null = null;
+  private pulse: ReturnType<typeof setInterval> | null = null;
+  late = 0;
   private guard: PoolClient | null = null;
   private readonly lines = new Set<Cell>();
   private turning = false;
@@ -416,6 +462,12 @@ export class LiveHost {
     const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
     for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
     this.sweeper = setInterval(() => this.sweep(), 5000);
+    let last = performance.now();
+    this.pulse = setInterval(() => {
+      const now = performance.now();
+      this.late = 0.7 * this.late + 0.3 * Math.max(0, now - last - PULSE_MS);
+      last = now;
+    }, PULSE_MS);
     this.forgiver = setInterval(() => { for (const cell of this.cells.values()) cell.spent /= 2; }, 1000);
   }
 
@@ -424,7 +476,7 @@ export class LiveHost {
     if (this.stopped) return;
     this.stopped = true;
     this.left = Date.now();
-    for (const timer of [this.sweeper, this.forgiver]) if (timer) clearInterval(timer);
+    for (const timer of [this.sweeper, this.forgiver, this.pulse]) if (timer) clearInterval(timer);
     for (const { timer } of this.alarms.values()) clearTimeout(timer);
     for (const cell of this.cells.values()) for (const ws of cell.sockets) ws.close(1012, "restarting");
   }
@@ -566,6 +618,7 @@ export class LiveHost {
         let letters = 0;
         for (const cell of this.writing) {
           cells.push(cell);
+          cell.makeToSave();
           for (const key of cell.unsaved) letters += cell.values.get(key)?.length ?? 0;
           if (letters > PORTION) break;
         }

@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "test": "bun test src/host tests",
     "test:full": "bun scripts/test-full.ts",
+    "load": "bun scripts/load/run.ts",
     "start": "bun src/server.ts",
     "prepare-site": "bun src/prepare.ts"
   },

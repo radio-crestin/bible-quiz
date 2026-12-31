@@ -1,13 +1,4 @@
-.way b, .starts-in, .invite strong, .who-is-here li, .rows strong, .rows b { font-family: var(--loud); }
-/* How to play: a row for each way, its picture in a square of its own */
-.ways { display: grid; gap: 10px; width: 100%; justify-items: center; } h2 + .ways { justify-items: start; margin-top: 4px; } /* in the panel's window */
-.way { --btn: #fff; --shine: #0000; --btn-t: var(--ink); --over: #2432bd0d; width: 100%; justify-content: flex-start; gap: 14px; padding: 11px 14px 16px 12px; border-radius: 16px; font-family: var(--calm); box-shadow: inset 0 0 0 2px var(--line), inset 0 -6px 0 var(--line); text-align: left; } .way:active:not(:disabled) { box-shadow: inset 0 0 0 2px var(--line); }
-.way > .icon { box-sizing: border-box; width: 50px; height: 50px; padding: 11px; border-radius: 13px; background: var(--blue6); color: #fff; } .way b { display: block; font-size: 1.15rem; } .way small { display: block; margin-top: 2px; font-size: .92rem; font-weight: 600; line-height: 1.25; color: var(--soft); }
-@media (max-height: 480px) and (min-width: 540px) { /* a phone held sideways: the three side by side */
-  .ways { grid-template-columns: repeat(3, 1fr); gap: 8px; } .ways > :not(.way) { grid-column: 1 / -1; } .way { flex-direction: column; gap: 6px; padding: 10px 8px 14px; text-align: center; }
-}
-@media (max-width: 620px) and (max-height: 700px) { .quiz-dialog:has(.ways) .face { min-height: 96px; padding: calc(16px + env(safe-area-inset-top)) 20px 14px; } .quiz-dialog:has(.ways) .drawn { flex-direction: row; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 54px 12px 12px; } .quiz-dialog:has(.ways) .drawn .picture { width: clamp(64px, 23vw, 100px); height: auto; border-radius: 10px; } .quiz-dialog:has(.ways) .drawn > div { flex: 1; min-width: 0; padding: 0; } .quiz-dialog:has(.ways) .drawn h2 { font-size: clamp(.95rem, 5.4vw, 1.25rem); line-height: 1.14; } .quiz-dialog:has(.ways) > div { gap: 9px; padding-top: 14px; } .ways { gap: 8px; } .way { padding: 6px 12px 9px 10px; } .way > .icon { width: 44px; height: 44px; padding: 9px; } } /* on a small phone the picture gives way: every way is in view */
-.live { display: inline-block; margin-top: 6px; padding: .15em .75em; border-radius: 99px; background: var(--good); color: #fff; font-size: .85rem; font-style: normal; }
+.starts-in, .invite strong, .who-is-here li, .rows strong, .rows b { font-family: var(--loud); }
 .live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .45em; border-radius: 50%; background: #2fae5c; animation: breathe 1s infinite alternate; }
 
 /* Where people wait now */
