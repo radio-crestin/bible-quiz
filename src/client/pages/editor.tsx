@@ -35,12 +35,12 @@ export function Editor({ id }: { id: string }) {
   const [failed, setFailed] = useState("");
   const visit = useRef<Visit>({ touched: false, ready: false, over: false }).current;
   useEffect(() => () => void (visit.over = true), []);
-  const load = () => (setFailed(""), quizzes.get(id).then(setLoaded, (e) => setFailed(wordsOf(e))));
+  const load = () => (setFailed(""), quizzes.toEdit(id).then(setLoaded, (e) => setFailed(wordsOf(e))));
   useEffect(() => void (who && load()), [id, who?.id]);
   if (who === null) return <Login stay />;
   if (failed) return <Notice title={failed}><a class="btn big" href="/panel">{t.panel}</a></Notice>;
   if (!loaded) return <><TopBar /><Loading /></>;
-  if (!loaded.mine)
+  if (!loaded.mine && !who?.owner)
     return (
       <Notice title={t.readOnlyTitle}>
         <button type="button" class="btn big" onClick={() => quizzes.create(loaded.quiz).then((q) => go(`/panel/${q.id}`, { replace: true }), (e) => setFailed(wordsOf(e)))}><Icon name="copy" />{t.copyToPanel}</button>
@@ -57,6 +57,8 @@ interface Visit { touched: boolean; ready: boolean; over: boolean }
 const passing = (e: unknown) => e instanceof Failed && ["offline", "server", "slow"].includes(e.fault);
 
 /** Everything typed is kept by itself, a moment later. */
+/** Somebody else's is saved from the admin, and stands where it stood. */
+const write = async ({ id, mine, shared }: QuizFull, version: number, quiz: Quiz): Promise<QuizFull> => (mine ? quizzes.save(id, version, quiz) : { ...(await quizzes.correct(id, version, quiz)), shared });
 function useSaved(first: QuizFull, visit: Visit) {
   const [quiz, setQuiz] = useState(first.quiz);
   useLayoutEffect(() => icons.set(quiz.icons ?? false), [quiz.icons]);
@@ -76,7 +78,7 @@ function useSaved(first: QuizFull, visit: Visit) {
     const sent = now.quiz;
     if (sent === now.kept) return;
     if (!again) setState("saving");
-    now.busy = quizzes.save(first.id, now.version, sent).then(
+    now.busy = write(first, now.version, sent).then(
       ({ version, shared }) => {
         Object.assign(now, { version, kept: sent });
         setShared(shared!);
@@ -119,7 +121,7 @@ function useSaved(first: QuizFull, visit: Visit) {
     const stay = (e: BeforeUnloadEvent) => now.quiz !== now.kept && e.preventDefault();
     const kept = () => {
       removeEventListener("beforeunload", stay);
-      if (visit.over && visit.ready && (visit.touched || first.version === 1)) justSaved.set(first.id);
+      if (first.mine && visit.over && visit.ready && (visit.touched || first.version === 1)) justSaved.set(first.id);
     };
     // Left without a connection: it goes on trying from any other page of the site, so nothing typed is lost.
     const keep = () => save().then(kept, (e) => (passing(e) ? void setTimeout(keep, 3000) : kept()));
@@ -155,7 +157,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 
   useEffect(() => {
     // Changed elsewhere meanwhile, by Claude for one: shown as soon as the person looks here again.
-    const look = () => document.visibilityState === "visible" && clean() && quizzes.get(first.id).then((q) => clean() && q.version !== version() && reload(), () => {});
+    const look = () => document.visibilityState === "visible" && clean() && quizzes.toEdit(first.id).then((q) => clean() && q.version !== version() && reload(), () => {});
     document.addEventListener("visibilitychange", look);
     const stop = onToolChange(look);
     return () => (document.removeEventListener("visibilitychange", look), stop());
@@ -295,7 +297,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
   });
   const done = () => act(async () => {
     await save();
-    go("/panel");
+    go(first.mine ? "/panel" : `/admin/quizzes/${first.id}`);
   });
   const share = () => act(async () => {
     if (problems.length && shared.standing !== "waiting" && shared.standing !== "public") return setShowProblems(true);
@@ -314,7 +316,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
     </>
   );
   // On a phone it scrolls away with the list: over an open slide, a long reason would hide what has to be changed.
-  const refusal = shared.standing === "refused" && <div class="refusal"><p class="heeds"><Icon name="eye" />{t.refusedEdit}</p><WhyNot why={shared.why} /></div>;
+  const refusal = first.mine && shared.standing === "refused" && <div class="refusal"><p class="heeds"><Icon name="eye" />{t.refusedEdit}</p><WhyNot why={shared.why} /></div>;
   const problemsHere = slide && filled(slide.text) && slideProblems(slide).map((p) => <p key={p} class="hint"><Mark />{problemWords(p)}</p>);
 
   return (
@@ -325,7 +327,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
         {!small && fileButtons}
         {small && open ? tabs : <LanguageButton />}
         {!(small && open) && <button type="button" class="btn small quiet" onClick={done}>{t.done}</button>}
-        <button type="button" class="btn editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>
+        {(first.mine || isPublic) && <button type="button" class="btn editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>}
       </header>
 
       <div class="editor-says">
@@ -333,6 +335,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
         {state === "failed" && <p class="banner"><span>{why}</span><button type="button" class="btn small" onClick={() => save().catch(() => {})}>{t.again}</button></p>}
         {failed && <p class="error" role="alert">{failed}</p>}
         {isPublic && !who.owner && <p class="heeds"><Icon name="globe" />{t.publicChange}</p>}
+        {!first.mine && <p class="heeds"><Icon name="person" />{t.notYours}</p>}
         {!small && refusal}
       </div>
 
@@ -379,7 +382,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
           <>
           {small && wasEmpty && <p class="card file-first"><span>{t.importFirst}</span><button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button></p>}
           <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
-            {who.owner ? (
+            {!first.mine ? <div class="sharing"><Stands shared={shared} /></div> : who.owner ? (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
                 if (on && problems.length) return setShowProblems(true);
                 await publish(on);
@@ -413,7 +416,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {files && (files.bring
-        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await quizzes.save(first.id, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
+        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await write(first, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <StartDialog quiz={{ ...first, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
       {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}

@@ -197,9 +197,15 @@ describe("who looks after a domain", () => {
     for (const site of [new URL(SITE).host, RESURSE, EBIBLIA, "", "x"]) for (const way of ["/api/", "/-/"]) {
       for (const path of [...ADMIN, "sites", "owners"]) expect(await maria.send("GET", `${way}admin/${path}?site=${site}`)).toMatchObject(nowhere);
       for (const act of ["approve", "refuse"]) expect(await maria.send("POST", `${way}admin/quizzes/${READY}/${act}?site=${site}`, { version: 1 })).toMatchObject(nowhere);
+      expect(await maria.send("PUT", `${way}admin/quizzes/${READY}?site=${site}`, { version: 1, quiz: quiz("Luat") })).toMatchObject(nowhere);
       for (const method of ["POST", "DELETE"]) expect(await maria.send(method, `${way}admin/owners?site=${site}`, { email: MARIA })).toMatchObject(nowhere);
     }
     for (const [method, path] of [["GET", "sites"], ["POST", "owners"], ["DELETE", "owners"]] as const) expect(await maria.send(method, `/api/admin/${path}`, method === "GET" ? undefined : { email: MARIA })).toMatchObject(nowhere);
+    // Anybody's quiz there, and none made elsewhere; nor does the user change one there from here, the ready ones with the same name among them.
+    const [here, there] = await Promise.all([SITE, EB].map(async (site) => (await (await Person.signedUp("autor", undefined, site)).send("POST", "/api/quizzes", quiz(word()))).body.id));
+    const change = async (by: Person, id: string, site = "") => (await by.send("PUT", `/api/admin/quizzes/${id}${site}`, { version: 1, quiz: quiz("Corectat") })).status;
+    expect([await change(maria, here), await change(boss, there), await change(boss, there, `?site=${EBIBLIA}`), await change(boss, READY, `?site=${EBIBLIA}`)]).toEqual([404, 404, 404, 404]);
+    expect([await change(maria, there), await change(boss, here)]).toEqual([200, 200]);
     // The same person elsewhere is nobody.
     const elsewhere = await proves(MARIA, RC);
     expect(await me(elsewhere)).toMatchObject({ owner: false });

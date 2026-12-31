@@ -1586,6 +1586,32 @@ const asOwner = (run: (page: Page) => Promise<void>) => visit(async (page) => {
   }
 });
 
+describe("the owner's page of a quiz", () => {
+  test("anybody's quiz opens in the editor from its page there, and what the owner changes is saved in it", () => asOwner(async (page) => {
+    const maker = await Person.signedUp("maker"), quiz = { format: "bible-quiz/1", title: { ro: "Arca", en: "The ark" }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] };
+    const { id } = (await maker.send("POST", "/api/quizzes", quiz)).body;
+    // To anybody else its address in the editor shows nothing.
+    expect((await (await Person.signedUp("other")).send("GET", `/api/quizzes/${id}`)).status).toBe(404);
+    for (const one of [READY, id]) {
+      await page.goto(`${SITE}/admin/quizzes/${one}`);
+      await page.locator(".stand-row").getByRole("link", { name: "Open in the editor" }).click();
+      await page.waitForURL(`**/panel/${one}`);
+      await page.locator(".strip .about").click();
+      await page.locator("main.desk input").first().waitFor();
+      expect([one, await page.getByText("This quiz is somebody else's.").count()]).toEqual([one, one === id ? 1 : 0]);
+    }
+    await page.locator("main.desk input").first().fill("The ark of Noah");
+    await button(page, "Done").click();
+    await page.waitForURL(`**/admin/quizzes/${id}`);
+    await page.locator(".stand-row").waitFor();
+    expect((await maker.send("GET", `/api/quizzes/${id}`)).body).toMatchObject({ mine: true, public: false, quiz: { title: { en: "The ark of Noah" } } });
+    // It is still its maker's: the owner's own list, where the menu leads, doesn't have it.
+    await page.locator(".menu").getByRole("link", { name: "My quizzes" }).click();
+    await page.locator(".make-ways").waitFor();
+    expect(await page.locator(".quiz-list").getByText("The ark").count()).toBe(0);
+  }));
+});
+
 describe("the questions with problems", () => {
   test("the owner goes through them one by one, writes their own, and takes it back", () => asOwner(async (page) => {
     const lent = await Person.signedUp("lent");

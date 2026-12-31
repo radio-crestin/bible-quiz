@@ -5,7 +5,6 @@ export const LOOK = {
   menu: ["Meniu", "Menu"],
   tabPlay: ["Joacă", "Play"],
   tabResults: ["Rezultate", "Results"],
-  tabMake: ["Creează", "Create"],
   tabAccount: ["Cont", "Account"],
   heroTitle: ["Cercetați Scripturile, pentru că socotiți că în ele aveți viața veșnică, dar tocmai ele mărturisesc despre Mine.", "You pore over the Scriptures because you presume that by them you possess eternal life. These are the very words that testify about Me."],
   heroVerse: ["Ioan 5:39", "John 5:39"],
