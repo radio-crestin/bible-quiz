@@ -1370,7 +1370,7 @@ describe("the questions with problems", () => {
       await field.fill("Mine");
       await sql("UPDATE question_note SET said = 'Theirs'");
       await press(card(1), "Save");
-      await page.getByText("It now says: “Theirs”").waitFor();
+      await page.getByText("It now says: Theirs").waitFor();
       expect([await field.inputValue(), await kept()]).toEqual(["Mine", ["Theirs"]]);
       await press(card(1), "Save");
       await note.waitFor();

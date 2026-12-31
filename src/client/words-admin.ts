@@ -150,7 +150,7 @@ const ADMIN = {
   deleteNote: ["Șterge", "Delete"],
   noteSeen: ["Se vede doar aici, în Admin. Nici jucătorii, nici autorul concursului nu o văd.", "It shows only here, in Admin. Neither the players nor the quiz's maker see it."],
   noteGone: ["Notița a fost ștearsă.", "The note is deleted."],
-  noteMoved: ["Notița a fost schimbată între timp în altă fereastră. Acum scrie: „{said}”. Dacă salvezi, rămâne textul tău.", "The note was changed meanwhile in another window. It now says: “{said}”. If you save, your text replaces it."],
+  noteMoved: ["Notița a fost schimbată între timp în altă fereastră. Dacă salvezi, rămâne textul tău. Acolo scrie acum: {said}", "The note was changed meanwhile in another window. If you save, your text replaces it. It now says: {said}"],
   noteMovedGone: ["Notița a fost ștearsă între timp în altă fereastră. Dacă salvezi, rămâne textul tău.", "The note was deleted meanwhile in another window. If you save, your text stays."],
   notedOnes: ["Cu notiță:", "With a note:"],
   notedOne: ["Întrebarea {n}", "Question {n}"],
