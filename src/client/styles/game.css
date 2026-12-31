@@ -224,3 +224,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 .film .link { min-height: 44px; color: #fff; }
 @media (orientation: landscape) and (max-height: 520px) { .film { position: relative; } .film:has(.link) { --under-film: 0px; } .film .link { position: absolute; z-index: 1; top: 6px; right: 6px; padding: 0 14px; border-radius: 22px; background: #060d33c7; } .watch { gap: 6px; padding-block: 2px 6px; } .watch h1 { font-size: 1.05rem; } }
 .film-scene .scene-in { gap: calc(var(--u) * 1.4); } .film-scene h1 { flex: none; font: 700 calc(var(--u) * 3.8)/1.15 var(--calm); text-align: center; } .film-scene h1:is(.size-2, .size-3) { font-size: calc(var(--u) * 2.8); } .film-scene .film-box { border-radius: calc(var(--u) * 1.2); } .film-scene .film-says { font-size: calc(var(--u) * 2.6); }
+
+/* No clock: these words stand where it would be. */
+.no-rush { font: 700 clamp(1rem, 2.4dvh, 1.3rem)/1.2 var(--loud); text-align: center; text-wrap: balance; } .ask-scene .no-rush { font-size: 1.3em; }
+.level { font-weight: 700; text-align: center; }

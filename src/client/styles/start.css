@@ -49,3 +49,14 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
 
 /* On a page that is about one quiz, the same choices lie in a card. */
 .start-here { text-align: left; scroll-margin-top: 20px; } .start-here .ways { padding: 0 0 14px; } .start-here .ways-top { min-height: 0; padding-right: 0; } .start-here .start-foot { position: static; padding: 0; border: 0; } .start-here > .link { display: block; width: fit-content; margin: 8px auto 0; }
+
+/* Whether the questions have a clock: under the ways to play, in the window and on a page. */
+.ways > .switch { gap: 14px; padding: 10px 16px 10px 14px; border-radius: 16px; background: var(--page); } .ways > .switch > span { flex: 1; min-width: 0; } .ways > .switch > .icon { flex: none; width: 26px; height: 26px; margin-inline: 12px; color: var(--blue6); }
+.ways > .switch strong { font: 700 1.05rem/1.25 var(--loud); } .switch[aria-disabled="true"] { cursor: default; } .switch[aria-disabled="true"] i { opacity: .45; } .ways > .switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 539px) and (max-height: 700px) { .ways > .switch { min-height: 58px; padding-block: 5px; } .ways > .switch > .icon { display: none; } .ways > .switch strong { font-size: 1rem; } .ways > .switch small { margin-top: 0; font-size: .88rem; line-height: 1.2; } }
+@media (max-height: 480px) and (min-width: 540px) { .ways > .switch { flex: 1 0 100%; min-height: 40px; padding-block: 4px; } .ways > .switch small { font-size: .85rem; } }
+
+/* How the game moves on: one choice, before the start. */
+.pace { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; border: 0; text-align: left; } .pace legend { margin-bottom: 8px; padding: 0; font-weight: 800; }
+.pace label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; } .pace label:has(:checked) { background: #f1f4ff; box-shadow: inset 0 0 0 3px var(--blue6); } .pace label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pace input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; accent-color: var(--blue6); } .pace b { display: block; line-height: 1.25; } .pace small { display: block; margin-top: 2px; font-size: .92rem; line-height: 1.25; color: var(--quiet-words); }

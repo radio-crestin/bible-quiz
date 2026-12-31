@@ -146,6 +146,7 @@ const WORDS = {
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
   leaveHostAuto: ["Jocul continuă automat. Poți reveni de pe pagina principală, din același browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
   leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare. Poți reveni de pe pagina principală, din același browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
+  leaveHostFree: ["Jocul te așteaptă puțin. Dacă nu revii, altcineva din joc poate trece mai departe. Poți reveni de pe pagina principală, din același browser.", "The game waits for you a little. If you don't come back, another player can press Next. Come back from the home page, in this browser."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
   yourGames: ["Jocuri neterminate", "Unfinished games"],

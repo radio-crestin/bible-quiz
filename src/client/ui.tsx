@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { encode } from "uqr";
 import { pageOf } from "../shared/address";
 import { NAME_MOST, funnyName } from "../shared/names";
-import type { View } from "../shared/protocol";
+import type { ToServer, View } from "../shared/protocol";
 import { LEAD_MS, leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
@@ -193,13 +193,35 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
   );
 }
 
-export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
+/** `off`: it can't be changed now, as its hint says. */
+export function Switch({ on, title, hint, icon, off, onChange }: { on: boolean; title: string; hint: string; icon?: IconName; off?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <i /><span><strong>{title}</strong><small>{hint}</small></span>
+    <button type="button" class="switch" role="switch" aria-checked={on} aria-disabled={off} onClick={() => !off && onChange(!on)}>
+      <i /><span><strong>{title}</strong><small>{hint}</small></span>{icon && <Icon name={icon} />}
     </button>
   );
 }
+
+/** Before the start, for whoever leads: whether the questions have a clock, and who takes the next step. `hosts`: they only host it, and may press also where there is a clock. */
+export function Pace({ view, say, hosts }: { view: View; say: (message: ToServer) => void; hosts?: boolean }) {
+  const now = view.untimed ? "free" : hosts && !view.auto ? "steps" : "auto";
+  const pick = (pace: typeof now) => {
+    if (pace !== "free" && hosts) say({ t: "auto", on: pace === "auto" });
+    say({ t: "timer", on: pace !== "free" });
+  };
+  const one = (pace: typeof now, title: string, hint: string) => <label key={pace}><input type="radio" name="pace" checked={now === pace} onChange={() => pick(pace)} /><span><b>{title}</b><small>{hint}</small></span></label>;
+  return (
+    <fieldset class="pace">
+      <legend>{t.paceAsk}</legend>
+      {one("auto", t.paceAuto, t.paceAutoHint)}
+      {hosts && one("steps", t.paceSteps, t.paceStepsHint)}
+      {one("free", t.paceFree, t.paceFreeHint)}
+    </fieldset>
+  );
+}
+
+/** In the place of the clock, where there is none. */
+export const NoRush = () => <p class="no-rush">{t.noRush}</p>;
 
 const EVERY = [1, 2, 3, 5, 10, 15, 20];
 
@@ -284,6 +306,9 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
 export function TimeLeft({ view }: { view: View }) {
+  return view.untimed ? <NoRush /> : <Clock view={view} />;
+}
+function Clock({ view }: { view: View }) {
   const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
   return <TimeBar way="goes" since={view.opensAt} until={view.closesAt}><b>{left}</b></TimeBar>;
 }
@@ -311,10 +336,10 @@ export function useGlide(what: RefObject<HTMLElement | null>, since: number, unt
 }
 
 /** The wait for a question's answers, as a bar in one movement up to the moment they come: that is told only shortly before. */
-export function useWait({ phase, index, since, opensAt }: View) {
+export function useWait({ phase, index, since, opensAt, untimed }: View) {
   const began = useRef<{ index: number; since: number } | null>(null);
   if (phase === "ready") began.current = opensAt > 0 ? { index, since } : null; // read aloud, it waits for the host
-  const way: "fills" | "off" = opensAt > 0 ? "fills" : "off";
+  const way: "fills" | "off" = opensAt > 0 && !untimed ? "fills" : "off";
   return { way, since: began.current?.index === index ? began.current.since : since, until: opensAt + (phase === "ready" ? LEAD_MS : 0) };
 }
 

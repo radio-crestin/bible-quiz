@@ -11,13 +11,13 @@ import { pictureOf } from "./pictures";
 import { go, useHold } from "./route";
 import { tell } from "./steps";
 import { useStore } from "./store";
-import { Dialog, Icon, type IconName, Words } from "./ui";
+import { Dialog, Icon, type IconName, Switch, Words } from "./ui";
 import { counted, lang, t } from "./words";
 
 /** How somebody plays: kept in this browser, so that the window opens with what they chose last. */
-interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
+interface Choice { way: "friends" | "online" | "alone"; apart: boolean; timer: boolean }
 const CHOICE = "bq:start";
-const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
+const kept = (): Choice => ({ way: "friends", apart: false, timer: true, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
 /** What a ready quiz says it is about begins with how many questions it has: the window says that already. */
 const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]r[ei]|questions?): (?=\S)/, "");
@@ -53,7 +53,7 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
   }, [asksRoom]);
 
   const tooSoon = () => performance.now() - since.current < TOO_SOON_MS;
-  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
+  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true, timer: choice.timer })) : startGame(quiz.id, { apart: choice.apart, timer: choice.timer }));
   // While it starts, nothing is disabled: whoever uses the keys would lose their place if it failed.
   const goOn = () => {
     if (busy || tooSoon()) return;
@@ -79,6 +79,7 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
       {option("phone", t.wayFriends, t.wayFriendsHint, way === "friends", () => choose({ way: "friends" }))}
       {quiz.public && option("globe", t.wayOnline, t.wayOnlineHint, way === "online", () => choose({ way: "online" }), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
       {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }))}
+      <Switch icon="clock" on={way === "online" || choice.timer} off={way === "online"} title={t.timer} hint={way === "online" ? t.timerOnline : choice.timer ? t.timerOn : way === "alone" ? t.timerOffAlone : t.timerOff} onChange={(timer) => tooSoon() || choose({ timer })} />
     </section>
   );
   const foot = (

@@ -19,7 +19,7 @@ import { useStore } from "../store";
 import { music } from "../music";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, SoundButton, SoundWaits, muted } from "./music";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, Pace, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
@@ -83,11 +83,12 @@ export function Host({ code }: { code: string }) {
       {link === "live" && <SoundWaits />}
       <main class="host-main">
         <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />
+          {view.phase === "lobby" ? <Steps view={view} code={code} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />
             : view.phase === "podium" ? (
               <div class="card host-card">
                 <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
                 {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+                {view.level && !view.teams ? <p class="fine">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
                 <div class="row">
                   <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -97,10 +98,10 @@ export function Host({ code }: { code: string }) {
             : <Now view={view} />}
           {view.next && (
             <div class="host-next">
-              <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next, isSolo(view))}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+              <button type="button" class={`btn huge ${view.next === "close" && !view.untimed ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
+                {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next, isSolo(view))}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && (view.untimed || view.next !== "close") && <Icon name="next" />}
               </button>
-              {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
+              {view.phase !== "lobby" && view.phase !== "open" && !view.untimed && ( // an open question goes by its own clock, paused or not
                 <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : view.phase === "watch" ? t.readOn : t.goOn}</button>
               )}
             </div>
@@ -130,7 +131,7 @@ export function Host({ code }: { code: string }) {
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
         </aside>
       </main>
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.untimed ? t.leaveHostFree : view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
       <Reading view={view} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
@@ -176,7 +177,7 @@ function Countdown({ until }: { until: number }) {
   return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
 }
 
-function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
+function Steps({ view, code, onEvery, say }: { view: View; code: string; onEvery: (every?: number) => void; say: Live["say"] }) {
   const shared = () => tell({ step: "quiz shared" });
   return (
     <ol class="steps">
@@ -203,7 +204,7 @@ function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string;
       <li class="card">
         <h2>{t.startWhenReady}</h2>
         <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
-        <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
+        <Pace view={view} say={say} hosts />
         <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={onEvery} />
       </li>
     </ol>
@@ -254,7 +255,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
             <h2>{t.controls}</h2>
             {on && (
               <div class="row">
-                {phase !== "open" && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
+                {phase !== "open" && !view.untimed && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
                 <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
               </div>
             )}
@@ -314,7 +315,7 @@ function Now({ view }: { view: View }) {
     <div class="card host-card">
       <div class="host-line">
         <span class="tag">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span>
-        {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
+        {phase === "open" && !view.untimed && <span class="tag">{Math.ceil(left / 1000)} s</span>}
         {(phase === "open" || phase === "reveal") && <span class="tag">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
         {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}

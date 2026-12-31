@@ -15,7 +15,7 @@ import { sound } from "../sound";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
-import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
+import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, NoRush, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -275,7 +275,7 @@ function Question({ view }: { view: View }) {
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
   const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
-  const goes = open && phase === "open", hurry = goes && seconds <= 5;
+  const goes = open && phase === "open", hurry = goes && !view.untimed && seconds <= 5;
   const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);
   const canvas = useRef<HTMLCanvasElement>(null), tiles = useRef<HTMLDivElement>(null);
@@ -298,9 +298,9 @@ function Question({ view }: { view: View }) {
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
           {told && <div class="bars"><Graph counts={slide.counts!} correct={slide.correct!} /></div>}
         </div>
-        <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
+        {goes && view.untimed ? <NoRush /> : <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
           <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
-        </TimeBar>
+        </TimeBar>}
         <div ref={tiles} class={`tiles ${told ? "voted" : ""} of-${slide.options?.length ?? 0}`}>
           {open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
@@ -339,6 +339,7 @@ function Board({ view }: { view: View }) {
         <ol style={{ "--rows": top.length }}>
           {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} solo={isSolo(view)} />)}
         </ol>
+        {view.level && moved ? <p class="level">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
       </div>
       <Foot view={view} />
     </div>
@@ -430,6 +431,7 @@ function Podium({ view }: { view: View }) {
           );
         })}
       </div>
+      {view.level && shown > 0 && !view.teams ? <p class="level pop">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
     </div>
   );
 }
