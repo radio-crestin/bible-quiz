@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mailbox } from "../scripts/mailbox";
+import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
 import { Alone } from "../src/worker/alone";
 import { viewerById } from "../src/worker/auth";

@@ -5,7 +5,7 @@ import { written } from "./quizzes";
 
 export interface Ready { id: string; quiz: Quiz }
 
-/** The first twelve were not from Resurse Creștine, and are gone since 2026-12-30 (content/removed). A link to one leads to the ready quiz closest to it. */
+/** The first twelve were not from Resurse Creștine, and are gone since 2026-12-30. A link to one leads to the ready quiz closest to it. */
 export const GONE: Record<string, string> = {
   "easy-start": "rc-topics-mixed-1", beginnings: "rc-events-creation-1", patriarchs: "rc-people-abraham-1", exodus: "rc-events-exodus-1", "judges-ruth": "rc-books-judges-1",
   "david-solomon": "rc-people-david-1", prophets: "rc-topics-prophets-1", christmas: "rc-events-nativity-1", "miracles-parables": "rc-topics-miracles-of-jesus-1",
@@ -36,7 +36,7 @@ const PUT = [
 
 /**
  * False when the database has just these already. In the list they stand in this order.
- * A ready quiz that is no longer made goes away, but for those of ebiblia.pro when none came: the setting that holds them (scripts/ready/ebiblia.ts) was forgotten.
+ * A ready quiz that is no longer made goes away, but for those of ebiblia.pro when none came: the setting that holds them (scripts/quizzes/ebiblia.ts) was forgotten.
  */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
   const all = ready.map(({ id, quiz }, i) => ({ id, quiz, position: 100 + i, at: now }));

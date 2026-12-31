@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { collection } from "../scripts/ready/compose";
+import { collection } from "../scripts/quizzes/compose";
 import { BOOKS, chaptersIn, isMeant, nameOf, placesIn, placesInWhy, placesOf } from "../src/shared/bible";
 import { chapters } from "../src/worker/chapters";
 

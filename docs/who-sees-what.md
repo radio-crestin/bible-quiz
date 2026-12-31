@@ -1,0 +1,143 @@
+# Who sees what
+
+What the server gives to each person, and what each may change. `tests/who.test.ts` reads the tables below and asks the running site as each of these people. It fails when an address, a tool or a game message is not here, or answers somebody it should not.
+
+## The people
+
+| Who | What the server gives them | What they may change |
+|---|---|---|
+| Visitor | The public quizzes' titles, subjects and how often each is played, never a right answer; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
+| Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
+| Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
+| Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
+| A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
+| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played | Which quizzes are public, the site's own quizzes, and a wrong question in every quiz that has it |
+
+An assistant (ChatGPT, Claude) that a person let in works on that person's quizzes. It learns neither their name nor their email.
+
+## The addresses
+
+"Anyone" needs nothing. "Signed in" answers 401 to a visitor. "Player" and "host" need the key that their browser was given when they joined or opened the game. "Owner" answers everyone else as an address that does not exist.
+
+| Address | Who | What it gives | What it changes |
+|---|---|---|---|
+| `GET /*` | anyone | The pages and their files | |
+| `GET /healthz` | anyone | "ok": the site runs | |
+| `GET /readyz` | anyone | "ok" or "not ready": whether the site can answer now | |
+| `GET /top/:id` | anyone | The page of a leaderboard; for a quiz that is gone, the way to the one in its place | |
+| `GET /.well-known/openai-apps-challenge` | anyone | The proof for ChatGPT's directory that the address is ours | |
+| `GET /.well-known/mcp-registry-auth` | anyone | The same, for the MCP registry | |
+| `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
+| `POST /.well-known/*` | anyone | Nothing | |
+| `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
+| `GET /api/source` | anyone | The link to the code, once it is public | |
+| `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
+| `POST /api/steps` | anyone | Nothing, not even whether it was counted | Counts a step, with nothing about who took it |
+| `GET /api/me` | anyone | The person's own account; to a visitor, nothing | |
+| `POST /api/forgot` | anyone | Nothing: the answer is the same whether there is such an account or not | Sends that address a link for a new password |
+| `POST /api/forgot/link` | anyone | Whether an emailed link still works | |
+| `POST /api/me/name` | signed in | | Their nickname |
+| `POST /api/me/top` | signed in | | Whether they want to be on the leaderboards |
+| `GET /api/me/data` | signed in | All that is kept about them | |
+| `GET /api/quizzes` | anyone | Cards of the public quizzes, without the questions. With `mine`, one's own: signed in only | |
+| `GET /api/subjects` | anyone | What the public quizzes are about | |
+| `GET /api/order` | anyone | The public quizzes in order | |
+| `POST /api/quizzes` | signed in | The new quiz | Makes a private quiz |
+| `POST /api/quizzes/check` | signed in | What is wrong with a file | |
+| `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
+| `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
+| `PUT /api/quizzes/:id/public` | signed in | The quiz | The public list: refused to all but the owner |
+| `PUT /api/quizzes/:id/share` | signed in | The quiz | Asks for one's own quiz to be public, or takes it back |
+| `DELETE /api/quizzes/:id` | signed in | | Deletes one's own quiz |
+| `GET /api/quizzes/:id/top` | anyone | A public quiz's leaderboard: the names of those who agreed | |
+| `GET /api/reports` | signed in | What players reported in one's own quizzes, without who wrote it | |
+| `POST /api/reports/dismiss` | signed in | | Those reports |
+| `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
+| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz or one's own |
+| `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
+| `GET /api/games/:code/ws` | anyone | The game, as below | As below |
+| `PUT /api/games/:code/quiz` | host | | The game's next quiz |
+| `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |
+| `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
+| `GET /api/online` | anyone | The public quizzes where people wait to play, and how many | |
+| `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz |
+| `POST /api/results/key` | anyone | This browser's key for its own result of one quiz | |
+| `GET /api/results` | anyone | This browser's own results | |
+| `DELETE /api/results` | anyone | | This browser's own results |
+| `GET /api/tools` | anyone | What the tools below are | |
+| `POST /api/tools/:name` | anyone | As the tools below | As the tools below |
+| `ALL /mcp` | assistant | The tools below, for the person who let it in | As the tools below |
+| `GET /api/admin/now` | owner | How many play now, and which quizzes. Neither the codes nor the names | |
+| `GET /api/admin/days` | owner | Games and players of each day | |
+| `GET /api/admin/games` | owner | The games of the last year, without who played | |
+| `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, and how many quizzes they have | |
+| `GET /api/admin/quizzes` | owner | All quizzes, private ones too, each with its maker | |
+| `GET /api/admin/quizzes/:id` | owner | One of them whole | |
+| `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
+| `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
+| `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
+| `POST /api/auth/sign-in/social` | anyone | The way to Google | |
+| `GET /api/auth/callback/google` | anyone | The way back from Google | Signs in |
+| `GET /api/auth/error` | anyone | A page that says that signing in failed | |
+| `POST /api/auth/sign-out` | anyone | | Ends this browser's sign-in |
+| `POST /api/auth/reset-password` | anyone | | The password of whoever has the emailed link |
+| `POST /api/auth/link-social` | signed in | The way to Google | Adds Google to their account |
+| `POST /api/auth/delete-user` | signed in | | Deletes their account, with its password |
+| `GET /api/auth/oauth2/public-client` | signed in | The name of an assistant that asks to be let in | |
+| `POST /api/auth/oauth2/consent` | signed in | | Lets an assistant in, or not |
+| `GET /api/auth/.well-known/oauth-authorization-server` | anyone | Where an assistant signs a person in | |
+| `GET /api/auth/jwks` | anyone | The public half of the key that signs assistants' keys | |
+| `POST /api/auth/oauth2/register` | anyone | The number of an assistant that is new here. It opens nothing yet | |
+| `GET /api/auth/oauth2/authorize` | anyone | The page where the person says yes | |
+| `POST /api/auth/oauth2/authorize` | anyone | The same | |
+| `POST /api/auth/oauth2/token` | anyone | An assistant's keys, for the code that the person's yes gave it | |
+| `POST /api/auth/oauth2/revoke` | anyone | | An assistant's own key |
+| `POST /api/auth/oauth2/introspect` | anyone | Whether an assistant's own key is still good | |
+
+The numbers for Prometheus (`/metrics`: memory, speed, how many games) are on a port of their own, which the internet does not reach. To anyone who asks for it at the site, `/metrics` is a page like any other.
+
+The sign-in library has other addresses. They are closed: `SIGN_IN` in `src/worker/index.ts` names the open ones.
+
+## The tools
+
+For an assistant, and for the one in the browser. "Signed in" is refused without a person.
+
+| Tool | Who | What it gives | What it changes |
+|---|---|---|---|
+| `list_quizzes` | anyone | Cards of the public quizzes. With `mine`, the person's own: signed in only | |
+| `list_question_tags` | anyone | The subjects to search by | |
+| `get_quiz` | signed in | A quiz with its right answers: the person's own, or a public one | |
+| `search_questions` | signed in | The questions of the public quizzes, with their right answers | |
+| `create_quiz` | signed in | | Makes a private quiz |
+| `add_slides` | signed in | | One of the person's own quizzes |
+| `update_quiz` | signed in | | The same |
+| `delete_quiz` | signed in | | The same |
+
+## In a game
+
+The code is the key to a game: whoever has it can come in, and can open its big screen, which shows the names that a hall sees. Who only has the code, and has not typed a name yet, is told no names.
+
+What each may say. "Leader" is the host or, among friends, whoever opened the game (once they are gone, the first one there).
+
+| Message | Who |
+|---|---|
+| `hello`, `lang`, `clock` | anyone |
+| `join` | anyone |
+| `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `whoChose`, `places` | player |
+| `create`, `ask`, `answerTo`, `enter`, `quit` | player |
+| `next`, `auto`, `leaderboard`, `again` | leader |
+| `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
+
+What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
+
+- The options come when the question opens. Only the host has them a few seconds before, to read them aloud.
+- The right answer, the verse and the explanation come once the question has closed, to the host too.
+- Online, whoever did not agree to be shown is only counted, for everybody else.
+
+## Left so on purpose
+
+- Signing up says when an email has an account already: without that, a person could not tell why they get no further. Signing in and "Forgot your password?" don't say it.
+- Anyone with an account can read a public quiz with its right answers, also while it is played somewhere: public quizzes are there to make others from.
+- The title of a game is told to whoever types its code, so that they know it is the right one.

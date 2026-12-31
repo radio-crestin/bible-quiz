@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
+import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
 import { type QuizCard, changeGame, useWho } from "../api";
@@ -34,6 +35,9 @@ export function NextLobby({ quizId }: { quizId: string }) {
   );
 }
 
+/** Says only that this player may be seen by the others: nothing is kept under it. */
+const anyKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, "0")).join("");
+
 /** Before an online lobby: a name. The first time, a window then asks whether the others may see it. Nothing is chosen for anybody; what they answered is said each time, with a way to change it. */
 export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live";
@@ -42,21 +46,24 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const [tried, setTried] = useState("");
   const [asks, setAsks] = useState<"join" | "change" | null>(null); // on their way in, or only for another answer
   useWho(); // the answer may be changed in another window meanwhile
-  const onTop = useOnTop();
+  // With other questions in each game there is no leaderboard: they are only asked whether those they play with may see them, for this game. Who said yes to the leaderboard said yes to more.
+  const random = isRandom(view.quizId ?? ""), [seen, setSeen] = useState<boolean | null>(null);
+  const always = useOnTop(), onTop = seen ?? always;
   const name = nameOf(typed), ready = live && Boolean(name) && !busy && onTop !== undefined;
   useEffect(() => void (game.refused && setAsks(null)), [game.refused]); // what is wrong with the name is said behind the window
   const join = async (shown: boolean) => {
-    const key = shown ? await keyFor(view.quizId!) : undefined;
+    const key = !shown ? undefined : random ? anyKey() : await keyFor(view.quizId!);
     keepName(name!);
     setTried(name!);
     game.say({ t: "join", name: name!, key });
   };
   const enter = () => ready && (onTop === null ? setAsks("join") : void act(async () => {
-    const now = onTop && (await onTopNow()); // a yes from before is only used while it still stands
+    const now = seen ?? (onTop && (await onTopNow())); // a yes from before is only used while it still stands
     return now === null ? setAsks("join") : join(now);
   }));
   const answer = (yes: boolean) => act(async () => {
-    await setOnTop(yes);
+    if (random) setSeen(yes);
+    else await setOnTop(yes);
     return asks === "join" ? join(yes) : setAsks(null);
   });
   const sent = asks === "join" && Boolean(name) && tried === name; // the lobby comes at once: no second answer meanwhile
@@ -68,21 +75,21 @@ export function Entry({ view, game }: { view: View; game: Live }) {
         <h1><label for="name">{t.yourName}</label></h1>
         <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : ""} />
         <button type="submit" class="btn big" disabled={!ready}>{t.letsGo}</button>
-        {typeof onTop === "boolean" && asks !== "join" && <p class="fine">{onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks("change")}>{t.change}</button></p>}
+        {typeof onTop === "boolean" && asks !== "join" && <p class="fine">{random ? (onTop ? t.seenOn : t.seenOff) : onTop ? t.topOn : t.topOff} <button type="button" class="link" onClick={() => setAsks("change")}>{t.change}</button></p>}
         {failed && !asks && <p class="error" role="alert">{failed}</p>}
         <p class="fine"><a href="/privacy" target="_blank">{t.privacy}</a></p>
       </form>
       {asks && (
-        <Dialog onClose={() => setAsks(null)} label={t.askTop}>
+        <Dialog onClose={() => setAsks(null)} label={random ? t.askSeen : t.askTop}>
           <div class="join">
-            <h1>{t.askTop}</h1>
-            <ul class="kept">{[t.topSees, t.topKeeps, t.topRemove].map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
+            <h1>{random ? t.askSeen : t.askTop}</h1>
+            <ul class="kept">{(random ? [t.seenSees, t.seenKeeps] : [t.topSees, t.topKeeps, t.topRemove]).map((fact) => <li key={fact}><Icon name="check" /><span>{fact}</span></li>)}</ul>
             <div class="pair">
-              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(true)}>{t.topYes}</button>
-              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(false)}>{t.topNo}</button>
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(true)}>{random ? t.seenYes : t.topYes}</button>
+              <button type="button" class="btn quiet big" disabled={!live || busy || sent} onClick={() => answer(false)}>{random ? t.seenNo : t.topNo}</button>
             </div>
             {failed && <p class="error" role="alert">{failed}</p>}
-            <p class="fine">{t.topNoHint}</p>
+            <p class="fine">{random ? t.seenNoHint : t.topNoHint}</p>
           </div>
         </Dialog>
       )}
@@ -210,10 +217,10 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
       {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
-          {me.shown && !isSolo(view) && <OnTheBoard quizId={view.quizId!} />}
+          {me.shown && !isSolo(view) && !isRandom(view.quizId!) && <OnTheBoard quizId={view.quizId!} />}
           {failed && <p class="error" role="alert">{failed}</p>}
           <button type="button" class="btn big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true }))}><Icon name="play" />{t.playNext}</button>
-          <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>
+          {!isRandom(view.quizId!) && <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>}
         </>
       ) : me.leads ? (
         <>

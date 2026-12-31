@@ -32,7 +32,7 @@ const pages = process.env.PAGES ?? "dist";
 const env: Env = {
   ...settings,
   DB: db,
-  // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
+  // On the machine of whoever works on the pages, they change while the site runs: scripts/local/pages.ts.
   ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ROOMS: live.namespace("room", GameRoom, () => env),
   VAULT: live.namespace("vault", Vault, () => env),
@@ -58,6 +58,7 @@ const env: Env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
 };
 const shut = CLOSED === "1";
 if (!shut) await live.start();

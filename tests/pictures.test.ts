@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
-import { everyReady } from "../scripts/ready/load";
+import { everyReady } from "../scripts/quizzes/load";
 import { subjectOf } from "../src/client/subjects";
 
 const FOLDER = `${import.meta.dir}/../src/client/pictures`;

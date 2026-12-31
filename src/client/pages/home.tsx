@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { isRandom } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
@@ -9,6 +10,7 @@ import { dropGame, dropPass, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow, Ways } from "../online";
 import { go } from "../route";
+import { Create } from "../create";
 import { tell } from "../steps";
 import { useStore } from "../store";
 import { Ask, Dialog, Icon, TopBar, Words, spaced } from "../ui";
@@ -32,6 +34,7 @@ export function Home() {
         </div>
         <div class="home">
           <WaitingNow title={t.waitingNow} />
+          <Create />
           <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
             {(some, told) => (
@@ -173,7 +176,7 @@ export function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => v
           {(quiz.description.ro || quiz.description.en) && <p><Words of={quiz.description} /></p>}
           {failed && <p class="error" role="alert">{failed}</p>}
           <Ways quiz={quiz} />
-          {who && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
+          {who && !isRandom(quiz.id) && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
           {quiz.keywords?.length ? <p class="fine">{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
           {quiz.sources && <p class="fine">{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
         </div>
