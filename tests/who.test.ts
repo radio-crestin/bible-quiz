@@ -112,6 +112,7 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/quizzes": () => ["/api/quizzes", quizOf([], "Al altcuiva")],
   "POST /api/quizzes/check": () => ["/api/quizzes/check", quizOf([], "Al altcuiva")],
   "POST /api/wish": () => ["/api/wish", { wish: "5 despre Moise" }, 200],
+  "POST /api/questions": () => ["/api/questions", { words: hers.question }, 200],
   "POST /api/made": () => ["/api/made", { title: t("Al altcuiva"), questions: [her.asked] }],
   "GET /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`],
   "PUT /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`, { version: 1, quiz: quizOf([], "Luat") }],

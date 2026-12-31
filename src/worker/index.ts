@@ -7,7 +7,7 @@ import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
 import { addressIn, isEnglish, languageOf, pageOf } from "../shared/address";
 import { chaptersIn } from "../shared/bible";
-import { quizProblems, playable } from "../shared/check";
+import { quizProblems, playable, slideProblems } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { titled } from "../shared/listed";
@@ -27,6 +27,7 @@ import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
 import { newRoom } from "./online";
+import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
 import { isVisitor, mayCount, told } from "./posthog";
@@ -350,7 +351,7 @@ app.post("/api/wish", async (c) => {
   const known = who ? "" : getCookie(c, GUEST, "host"), browser = known || newSecret();
   if (!who && !known) setCookie(c, GUEST, browser, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: 24 * 3600 });
   // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
-  const shown = (chosen: Chosen) => (who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+  const shown = (chosen: Chosen) => (who ? chosen : { ...chosen, questions: chosen.questions.map(withoutAnswer) });
   const choose = (tell?: (step: Step) => void) => {
     const choosing = grant(c.env, who ? { person: who.id } : { browser }, c.req.header("cf-connecting-ip") ?? "local", wish, not, tell);
     c.executionCtx.waitUntil(choosing.catch(() => null).then(() => tellNearlyAll(c.env, Date.now())).catch(console.error)); // nobody waits for it
@@ -359,12 +360,25 @@ app.post("/api/wish", async (c) => {
   if (!c.req.header("accept")?.includes("text/event-stream")) return c.json(await choose());
   return c.body(await events(choose), 200, AS_EVENTS);
 });
-/** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
+/** The questions with some words, to choose from one by one. */
+app.post("/api/questions", async (c) => {
+  await mayLook(c);
+  const { words, from, count } = z.object({ words: z.string().trim().min(1).max(100), from: z.number().int().min(0).max(20_000).default(0), count: z.number().int().min(1).max(50).default(10) }).parse(await body(c));
+  return c.json(await (await quizzesFor(c)).toPick(words, from, count), 200, { "cache-control": "no-store" });
+});
+/** What somebody writes of a question while they put a quiz together. All else about it, such as where it is from, is not theirs to say here. */
+const { text, options, reference, explanation } = question.shape;
+const written = z.strictObject({ text, options, reference, explanation });
+/**
+ * A quiz put together on the page, kept as the person's own, and waiting for the owner's yes to be for everyone: our questions by their ids, each word for word as it is here,
+ * and those the person wrote, whole. Nobody without an account keeps any.
+ */
 app.post("/api/made", async (c) => {
-  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.string().max(64)).min(1).max(LIMITS.slides) }).parse(await body(c));
   const quizzes = await quizzesFor(c);
-  const quiz = { title, theme: MADE, slides: questions.map((id) => ({ type: "public", id })) };
-  const made = await quizzes.create(await quizzes.whole(quiz), { waits: true });
+  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.union([z.string().max(64), written])).min(1).max(LIMITS.slides) }).parse(await body(c));
+  const quiz = { title, theme: MADE, slides: questions.map((q) => (typeof q === "string" ? { type: "public", id: q } : { type: "question", ...q })) }, whole = await quizzes.whole(quiz);
+  if (whole.slides.some((s) => slideProblems(s).length)) throw new Refused("problems");
+  const made = await quizzes.create(whole, { waits: true });
   clock(c);
   await keepHome(c.env, homeOf(c));
   return c.json(made);
