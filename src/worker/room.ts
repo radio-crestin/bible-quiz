@@ -394,6 +394,7 @@ export class GameRoom extends LiveObject<Env> {
       }
       case "auto":
         if (!(seat.host || this.leads(seat)) || typeof m.on !== "boolean") return;
+        if (typeof m.timer === "boolean" && game.setTimer(m.timer)) this.watchLead(now);
         game.setAuto(m.on, now, m.anew === true);
         game.tick(now);
         return this.allWatched(now) || this.changed(now);
@@ -416,9 +417,6 @@ export class GameRoom extends LiveObject<Env> {
         return this.choose(seat, now, (teams, me) => teams.answer(me, game.players.get(m.id), m.yes === true));
       case "enter": // the team may be full by now, or gone
         return this.choose(seat, now, (teams, me) => typeof m.key === "string" && teams.enter(me, m.key)) || send(ws, { t: "refused", why: "team" });
-      case "timer":
-        if ((seat.host || this.leads(seat)) && typeof m.on === "boolean" && game.setTimer(m.on)) (this.watchLead(now), this.changed(now));
-        return;
       case "leaderboard": {
         const { every } = m;
         if (!(seat.host || this.leads(seat)) || game.state.way === "online" || game.state.phase !== "lobby") return;

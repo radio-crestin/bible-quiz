@@ -205,10 +205,7 @@ export function Switch({ on, title, hint, icon, off, onChange }: { on: boolean; 
 /** Before the start, for whoever leads: whether the questions have a clock, and who takes the next step. `hosts`: they only host it, and may press also where there is a clock. */
 export function Pace({ view, say, hosts }: { view: View; say: (message: ToServer) => void; hosts?: boolean }) {
   const now = view.untimed ? "free" : hosts && !view.auto ? "steps" : "auto";
-  const pick = (pace: typeof now) => {
-    if (pace !== "free" && hosts) say({ t: "auto", on: pace === "auto" });
-    say({ t: "timer", on: pace !== "free" });
-  };
+  const pick = (pace: typeof now) => say({ t: "auto", on: pace === "auto", timer: pace !== "free" });
   const one = (pace: typeof now, title: string, hint: string) => <label key={pace}><input type="radio" name="pace" checked={now === pace} onChange={() => pick(pace)} /><span><b>{title}</b><small>{hint}</small></span></label>;
   return (
     <fieldset class="pace">

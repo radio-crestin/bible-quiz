@@ -143,7 +143,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
-| `next`, `auto`, `timer`, `leaderboard`, `again` | leader |
+| `next`, `auto`, `leaderboard`, `again` | leader |
 | `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:

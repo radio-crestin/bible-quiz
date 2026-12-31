@@ -154,8 +154,7 @@ export type ToServer =
   | { t: "hear"; on: boolean } // and whether their own page sounds beside a big screen
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
-  | { t: "timer"; on: boolean } // in the lobby: whether the questions have a clock
+  | { t: "auto"; on: boolean; anew?: boolean; timer?: boolean } // `timer`, in the lobby: whether the questions have a clock. `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again

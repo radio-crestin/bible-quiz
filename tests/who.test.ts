@@ -286,7 +286,7 @@ const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extrac
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
   ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
-  next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), timer: () => ({ on: false }), again: () => ({}),
+  next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
   teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
