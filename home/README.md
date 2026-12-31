@@ -3,7 +3,8 @@
 The page with the four apps: files only, no build, in Romanian and English. It takes just `versete-biblice.ro/` and `versete-biblice.ro/home/*`; every other address there is the API, whose code is [radio-crestin/versete-biblice.ro](https://github.com/radio-crestin/versete-biblice.ro).
 
 ```sh
-bunx wrangler dev --config home/wrangler.jsonc   # on your machine
+bunx vite home/public          # on your machine; a change shows by itself
+bunx wrangler dev --config home/wrangler.jsonc   # the same as Cloudflare serves it, with its headers
 bun test home
 bun home/deploy.ts            # online; it checks that the API answers as before
 bun home/deploy.ts --remove   # the way back: the address opens the API's documentation again
