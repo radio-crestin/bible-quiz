@@ -550,9 +550,10 @@ app.get("/api/results", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
   return c.json(await new Results(c.env.DB).mine(await ownResults(c, await meOf(c)), Date.now()), 200, { "cache-control": "no-store" });
 });
+/** An account's go only for the page that was drawn for it (`of`), while it is signed in: else somebody would remove another one's, or be told that theirs are gone. Without `of`, those that the old cookie says. */
 app.delete("/api/results", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  await new Results(c.env.DB).remove(await ownResults(c, await meOf(c)));
+  await new Results(c.env.DB).remove(await ownResults(c, c.req.query("of") === undefined ? null : whoseThis(c, need(await meOf(c)))));
   return c.body(null, 204);
 });
 

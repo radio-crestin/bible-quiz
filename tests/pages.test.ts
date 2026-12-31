@@ -785,7 +785,11 @@ describe("in a game", () => {
     expect((await board()).map((r) => [r.name, r.alone])).toEqual([["Clever Fox", true]]);
     expect((await board())[0].score).toBeWithin(200, 501);
     // Removed, it does not come back with the page; the next game goes there by itself.
-    await page.evaluate((id) => fetch(`/api/results?quiz=${id}`, { method: "DELETE" }), quizId);
+    await page.goto(`${SITE}/en/top/${quizId}`);
+    await button(page, "Remove my result").click();
+    await page.locator("dialog").getByRole("button", { name: "Remove my result" }).click();
+    await page.getByText("No results on the leaderboard yet.").waitFor();
+    await page.goto(`${SITE}/en/${code}`);
     await page.reload();
     await button(page, "Play again").waitFor({ timeout: 15_000 });
     await card.getByText("This result is kept in").waitFor();
@@ -794,6 +798,16 @@ describe("in a game", () => {
     await plays(page);
     await card.locator(".ranks").waitFor();
     expect((await board()).map((r) => r.name)).toEqual(["Clever Fox"]);
+    // A page whose sign-in ended meanwhile, as in another window, removes nothing and says so.
+    await page.goto(`${SITE}/en/top/${quizId}`);
+    const cookies = await page.context().cookies();
+    await button(page, "Remove my result").waitFor();
+    await page.context().clearCookies();
+    await button(page, "Remove my result").click();
+    await page.locator("dialog").getByRole("button", { name: "Remove my result" }).click();
+    await page.locator("[role=alert]", { hasText: /\w/ }).waitFor();
+    expect(await board()).toHaveLength(1);
+    await page.context().addCookies(cookies);
     // Off: no place is told, only the way back.
     await page.goto(`${SITE}/en/results`);
     await page.locator(".own").nth(1).locator("li").nth(1).waitFor(); // both games alone

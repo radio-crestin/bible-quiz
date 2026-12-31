@@ -11,11 +11,14 @@ export const keyFor = async (quizId: string, name: string) => (await call<{ key:
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
 /** Where the account stands among all. */
 export const myRank = () => call<Standing | null>("GET", "/api/me/rank");
-export const removeResults = (quizId?: string) => call("DELETE", of(quizId));
+/** What a page drawn for this account asks: another one may have signed in since, and then nothing is done. */
+const asIts = (e: unknown) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; };
+/** `by`: the account that the page was drawn for, if any. */
+export const removeResults = (by: string | undefined, quizId?: string) => call("DELETE", `/api/results?${new URLSearchParams({ ...(by && { of: by }), ...(quizId && { quiz: quizId }) })}`).catch(asIts);
 
 /** What the account played alone. */
 export const soloGames = () => call<SoloGame[]>("GET", "/api/me/alone");
-export const removeSolo = (of: string, game?: string) => call("DELETE", `/api/me/alone?of=${of}${game ? `&game=${encodeURIComponent(game)}` : ""}`);
+export const removeSolo = (of: string, game?: string) => call("DELETE", `/api/me/alone?of=${of}${game ? `&game=${encodeURIComponent(game)}` : ""}`).catch(asIts);
 
 const TOP = "bq:top";
 /** The name last played with in this browser: the next game begins with it, and so nobody types theirs each time. */
@@ -60,7 +63,7 @@ export async function onTopNow(): Promise<boolean> {
 export async function setOnTop(onTop: boolean) {
   const who = me.value;
   if (who) {
-    await call("POST", `/api/me/top?of=${who.id}`, { onTop }).catch((e) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; });
+    await call("POST", `/api/me/top?of=${who.id}`, { onTop }).catch(asIts);
     return me.set({ ...who, onTop });
   }
   localStorage.setItem(TOP, onTop ? "yes" : "no");

@@ -88,7 +88,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz |
 | `POST /api/results/key` | signed in | The key that says to an online game of one quiz which account plays, unless it took itself off the leaderboards | The name it is shown under there, typed beside the words that say so |
 | `GET /api/results` | anyone | The account's own results on the leaderboards, and those that this browser won before they belonged to accounts | |
-| `DELETE /api/results` | anyone | | The same: takes them off |
+| `DELETE /api/results` | anyone | | The same: takes them off. An account's only from a page that was drawn for it, and while it is signed in |
 | `GET /api/tools` | anyone | What the tools below are | |
 | `POST /api/tools/:name` | anyone | As the tools below | As the tools below |
 | `ALL /mcp` | assistant | The tools below, for the person who let it in | As the tools below |

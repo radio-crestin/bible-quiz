@@ -10,21 +10,22 @@ import { counted, day, num, place, t } from "../words";
 import { fill } from "../words-look";
 import { OnTop } from "./me";
 
-/** Loads what a page shows, and again when asked. */
-function useLoad<T>(from: () => Promise<T>) {
+/** Loads what a page shows, and again when asked, or when somebody else is signed in (`by`): nobody is left with a list that is not theirs. */
+function useLoad<T>(from: () => Promise<T>, by?: string) {
   const [got, setGot] = useState<T | null>(null);
   const [failed, setFailed] = useState("");
   const load = async () => (setFailed(""), await from().then(setGot, (e) => setFailed(wordsOf(e))));
-  useEffect(() => void load(), []);
+  useEffect(() => void load(), [by]);
   return { got, failed, load };
 }
 
 /** A quiz's public leaderboard. */
 export function Top({ quizId }: { quizId: string }) {
+  const who = useWho();
   const { got, failed, load } = useLoad(async () => {
     const [board, [mine]] = await Promise.all([call<{ title: Text; top: Place[] }>("GET", `/api/quizzes/${quizId}/top`), myResults(quizId)]);
     return { ...board, mine };
-  });
+  }, who?.id);
   const [removing, setRemoving] = useState(false);
   const { act, busy, failed: notDone } = useAct();
   if (failed) return <Notice title={t.topTitle}><p class="error" role="alert">{failed}</p><button type="button" class="btn big" onClick={load}>{t.again}</button><a class="link" href="/">{t.home}</a></Notice>;
@@ -38,7 +39,7 @@ export function Top({ quizId }: { quizId: string }) {
         {notDone && <p class="error" role="alert">{notDone}</p>}
         {mine && <button type="button" class="btn quiet" disabled={busy} onClick={() => setRemoving(true)}><Icon name="trash" />{t.removeResult}</button>}
       </Page>
-      {removing && <Ask question={t.removeResultAsk} yes={t.removeResult} onClose={() => setRemoving(false)} onYes={() => act(async () => (await removeResults(quizId), await load()))} />}
+      {removing && <Ask question={t.removeResultAsk} yes={t.removeResult} onClose={() => setRemoving(false)} onYes={() => act(async () => (await removeResults(who?.id, quizId), await load()))} />}
     </>
   );
 }
@@ -46,7 +47,7 @@ export function Top({ quizId }: { quizId: string }) {
 /** Everything the leaderboards keep about this browser's player, what their account played alone, and the way to remove each. */
 export function MyResults() {
   const onTop = useOnTop(), who = useWho();
-  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return null; })])), [got, rank] = found ?? [];
+  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return null; })]), who?.id), [got, rank] = found ?? [];
   const [removing, setRemoving] = useState<OwnResult | "all" | null>(null);
   const { act, busy, failed: notDone } = useAct();
   return (
@@ -72,7 +73,7 @@ export function MyResults() {
       </Page>
       {removing && (
         <Ask question={removing === "all" ? t.removeAllAsk : t.removeResultAsk} yes={removing === "all" ? t.removeAll : t.removeResult} onClose={() => setRemoving(null)}
-          onYes={() => act(async () => (await removeResults(removing === "all" ? undefined : removing.quizId), await load()))} />
+          onYes={() => act(async () => (await removeResults(who?.id, removing === "all" ? undefined : removing.quizId), await load()))} />
       )}
     </>
   );

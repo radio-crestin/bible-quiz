@@ -123,15 +123,20 @@ describe.skipIf(!local).concurrent("online", () => {
     // Each account sees and removes its own, all together or for one quiz; anyone else sees none and removes nothing.
     expect((await dan.send("GET", "/api/results")).body).toMatchObject([{ quizId: PLAY, name: names[1], place: 2, title: quiz.title }]);
     expect((await dan.send("GET", `/api/results?quiz=${HIDE}`)).body).toEqual([]);
-    for (const other of [visitor, dan]) expect((await other.send("DELETE", `/api/results${other === dan ? `?quiz=${HIDE}` : ""}`)).status).toBe(204);
+    const { id: his } = (await dan.send("GET", "/api/me")).body, { id: hers } = (await ana.send("GET", "/api/me")).body;
+    for (const other of [visitor, dan]) expect((await other.send("DELETE", `/api/results${other === dan ? `?of=${his}&quiz=${HIDE}` : ""}`)).status).toBe(204);
+    // From a page that was drawn for somebody else, or whose sign-in is over, nothing goes, and that is said.
+    expect((await dan.send("DELETE", `/api/results?of=${hers}`)).status).toBe(409);
+    expect((await visitor.send("DELETE", `/api/results?of=${hers}`)).status).toBe(401);
+    expect((await dan.send("DELETE", "/api/results")).status).toBe(204); // drawn before anybody was signed in: only what the old cookie says
     expect((await visitor.send("GET", "/api/results")).body).toEqual([]);
     expect(await board()).toHaveLength(2);
-    expect((await dan.send("DELETE", `/api/results?quiz=${PLAY}`)).status).toBe(204);
+    expect((await dan.send("DELETE", `/api/results?of=${his}&quiz=${PLAY}`)).status).toBe(204);
     expect((await board()).map((r: any) => r.name)).toEqual([names[0]]);
     // What is in the database about the one left.
     const [row] = await sql(`SELECT * FROM result WHERE quiz_id = '${PLAY}'`);
     expect(JSON.stringify(row)).not.toContain(keys[0]!);
-    await ana.send("DELETE", "/api/results");
+    await ana.send("DELETE", `/api/results?of=${hers}`);
     expect(await board()).toEqual([]);
   });
 
@@ -295,7 +300,7 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     expect(await board()).toEqual([half]);
     expect((await ana.send("GET", "/api/me/rank")).body).toMatchObject({ points: half.score });
     expect((await ana.send("GET", `/api/results?quiz=${SOLO}`)).body).toMatchObject([{ ...half, place: 1 }]); // found again, and removed, like any other
-    expect((await ana.send("DELETE", `/api/results?quiz=${SOLO}`)).status).toBe(204);
+    expect((await ana.send("DELETE", `/api/results?of=${(await ana.send("GET", "/api/me")).body.id}&quiz=${SOLO}`)).status).toBe(204);
     expect(await board()).toEqual([]);
   });
 
