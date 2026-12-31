@@ -68,7 +68,7 @@ export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
-  { to: "/panel", icon: "pencil", name: "tabMake", of: /^\/(panel|make)/ },
+  { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];

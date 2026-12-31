@@ -361,6 +361,7 @@ function Shown({ slide, n, files, waits }: { slide: Slide; n: number } & Pick<Ad
 }
 
 function Read({ id }: { id: string }) {
+  const who = useStore(me);
   const [quiz, setQuiz] = useState<AdminQuizFull | null>(null);
   const [failed, setFailed] = useState("");
   const [said, setSaid] = useState("");
@@ -390,9 +391,10 @@ function Read({ id }: { id: string }) {
   if (!quiz) return <Page title={a.quizzes}>{failed ? <p class="error" role="alert">{failed}</p> : <Loading />}</Page>;
   const { standing, maker, problems, why } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
   const waits = standing === "waiting";
+  const mine = !maker || maker.email === who?.email; // the site's own, or made by the owner, on the site or through an assistant: the server lets them change no other
   return (
     <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand-row"><Standing of={standing} />{!maker && <a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
+      <div class="stand-row"><Standing of={standing} />{mine && <a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{a.editIt}</a>}{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div>
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>

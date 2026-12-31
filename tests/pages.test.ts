@@ -849,20 +849,55 @@ describe("sharing a quiz", () => {
   }));
 });
 
+const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
+/** Whoever is signed in on this page is the site's owner while `run` lasts. */
+async function asOwner(page: Page, run: () => Promise<void>) {
+  // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
+  if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
+  await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
+  const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+  // Whoever is signed in here becomes the owner for a while: their password is another test's.
+  const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
+  await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
+  await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
+  try {
+    await run();
+  } finally {
+    await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
+    await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
+  }
+}
+
+describe("the owner's page of a quiz", () => {
+  test("their own quiz opens in the editor from its page there, and somebody else's does not", () => visit(async (page) => {
+    const quiz = (title: string) => ({ format: "bible-quiz/1", title: { ro: title, en: title }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] });
+    const other = (await (await Person.signedUp("other")).send("POST", "/api/quizzes", quiz("Not theirs"))).body.id;
+    await signUp(page, "Eva");
+    const own = await page.evaluate((q) => fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then((r) => r.json()), quiz("The ark")).then((q) => q.id);
+    await asOwner(page, async () => {
+      const edits = page.locator(".stand-row").getByRole("link", { name: "Open in the editor" });
+      for (const [id, links] of [[other, 0], [own, 1], [READY, 1]] as const) {
+        await page.goto(`${SITE}/admin/quizzes/${id}`);
+        await page.locator(".stand-row").waitFor();
+        expect([id, await edits.count()]).toEqual([id, links]);
+      }
+      await page.goto(`${SITE}/admin/quizzes/${own}`);
+      await edits.click();
+      await page.waitForURL(`**/panel/${own}`);
+      await page.locator("main input").first().waitFor(); // the editor itself, not the page that only offers a copy
+      // The menu leads to the list of what they made, under the list's own name.
+      await page.locator(".menu").getByRole("link", { name: "My quizzes" }).click();
+      await page.locator(".quiz-list").getByText("The ark").waitFor();
+      expect(await page.locator(".quiz-list").getByText("Not theirs").count()).toBe(0);
+    });
+  }));
+});
+
 describe("the questions with problems", () => {
-  const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
   test("the owner goes through them one by one, writes their own, and takes it back", () => visit(async (page) => {
-    // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
-    if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
-    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
-    const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
     const lent = await Person.signedUp("lent");
     await signUp(page, "Eva");
-    // Whoever is signed in here becomes the owner for a while: their password is another test's.
-    const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
-    await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
-    await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
-    try {
+    await asOwner(page, async () => {
       const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
       const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
       const asked = () => page.locator(".doubtful h3").first().innerText();
@@ -922,10 +957,7 @@ describe("the questions with problems", () => {
       await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
       await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
       expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
-    } finally {
-      await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
-      await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
-    }
+    });
   }));
 });
 
