@@ -45,7 +45,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/forgot/link` | anyone | Whether an emailed link still works | |
 | `POST /api/me/name` | signed in | | Their nickname, and their name on the leaderboards where the page said so beside it |
 | `POST /api/me/top` | signed in | | Whether they are on the leaderboards. Off, their results leave them at once |
-| `GET /api/me/rank` | signed in | Their own place among all, and of how many. Nobody else's | |
+| `GET /api/me/rank` | signed in | Their own place among all, and those of whoever is just above and just below: the place, the points added up, and the name shown on the leaderboards. Not whose account | |
 | `GET /api/me/data` | signed in | All that is kept about them | |
 | `GET /api/me/alone` | signed in | The finished games they played alone, that their own account keeps | |
 | `DELETE /api/me/alone` | signed in | | One of those games of theirs, or all |

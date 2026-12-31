@@ -116,19 +116,37 @@ test("nobody who took themselves off is put on a board, also when a game was goi
 });
 
 test("the place among all adds up each one's boards: an online game of another quiz raises it, the same points are the same place", async () => {
-  const { db, results } = await tables(), place = async (who: string) => { const got = await results.standing(who, NOW); return got && [got.points, got.place, got.of]; };
-  expect(await place("a")).toBeNull();
+  const { db, results } = await tables(), place = async (who: string) => { const got = (await results.around(who, NOW)).find((r) => r.me); return got && [got.points, got.place]; };
+  expect(await results.around("a", NOW)).toEqual([]);
   await results.save("one", slides(), [won("a", 900), won("b", 700), won("c", 700), won("d", 100)], NOW);
-  expect([await place("a"), await place("b"), await place("c"), await place("d")]).toEqual([[900, 1, 4], [700, 2, 4], [700, 2, 4], [100, 4, 4]]);
+  expect([await place("a"), await place("b"), await place("c"), await place("d")]).toEqual([[900, 1], [700, 2], [700, 2], [100, 4]]);
   await results.save("two", slides(), [won("d", 850)], NOW);
-  expect([await place("d"), await place("a")]).toEqual([[950, 1, 4], [900, 2, 4]]);
+  expect([await place("d"), await place("a")]).toEqual([[950, 1], [900, 2]]);
   await results.save("two", slides(), [won("d", 300)], NOW); // a worse game takes nothing away
-  expect(await place("d")).toEqual([950, 1, 4]);
+  expect(await place("d")).toEqual([950, 1]);
   // Neither what is too old, nor what no board shows any more, nor a row of nobody's.
   await db.run(`INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES ('two', 'cookie', 'Old', 9999, 1, ${NOW})`);
   await db.run("UPDATE quiz SET public = 0 WHERE id = 'two'");
-  expect(await place("d")).toEqual([100, 4, 4]);
-  expect(await results.standing("a", NOW + KEPT_DAYS * DAY)).toBeNull();
+  expect(await place("d")).toEqual([100, 4]);
+  expect(await results.around("a", NOW + KEPT_DAYS * DAY)).toEqual([]);
+});
+
+test("a player sees who is just above and just below, by the name shown on the leaderboard, and nothing else of them", async () => {
+  const { db, results } = await tables(), names = async (who: string) => (await results.around(who, NOW)).map((r) => `${r.place} ${r.name} ${r.points}${r.me ? " me" : ""}`);
+  await results.save("one", slides(), [won("a", 900)], NOW);
+  expect(await names("a")).toEqual(["1 Name of a 900 me"]); // nobody else yet
+  await results.save("one", slides(), [won("b", 700), won("c", 700), won("d", 100)], NOW);
+  expect(await names("a")).toEqual(["1 Name of a 900 me", "2 Name of b 700"]);
+  // Above is always somebody with more points, also for the last one of those with the same.
+  expect(await names("b")).toEqual(["1 Name of a 900", "2 Name of b 700 me", "2 Name of c 700"]);
+  expect(await names("c")).toEqual(["1 Name of a 900", "2 Name of c 700 me", "2 Name of b 700"]);
+  expect(await names("d")).toEqual(["2 Name of c 700", "4 Name of d 100 me"]);
+  await db.run(`UPDATE "user" SET name = 'Real Name', "topName" = 'Shown' WHERE id = 'a'`);
+  expect(await names("b")).toContain("1 Shown 900");
+  expect(Object.keys((await results.around("b", NOW))[0]!).sort()).toEqual(["me", "name", "place", "points"]);
+  // Off the leaderboards, somebody is nobody's neighbour, nor has any.
+  await results.remove(of("a"));
+  expect([await names("b"), await names("a")]).toEqual([["1 Name of b 700 me", "1 Name of c 700"], []]);
 });
 
 test("both places are found quickly among very many players", async () => {
@@ -138,9 +156,9 @@ test("both places are found quickly among very many players", async () => {
   await db.run(`INSERT INTO result (quiz_id, player, user_id, name, score, hits, at) SELECT 'q' || q, 'u' || n, 'u' || n, 'N', 20001 - n, 1, ${NOW} FROM generate_series(1, 20000) n, generate_series(1, 9) q`);
   await db.run("ANALYZE result");
   const began = performance.now();
-  const [[here], all] = await Promise.all([results.mine({ ...of("u19999"), quizId: "q3" }, NOW), results.standing("u19999", NOW)]), took = performance.now() - began;
+  const [[here], all] = await Promise.all([results.mine({ ...of("u19999"), quizId: "q3" }, NOW), results.around("u19999", NOW)]), took = performance.now() - began;
   console.log(`places among 20,000 people with 180,000 results: ${Math.round(took)} ms`);
-  expect([here!.place, all]).toEqual([19_999, { points: 18, place: 19_999, of: 20_000 }]);
+  expect([here!.place, all.map((r) => [r.place, r.points, r.me])]).toEqual([19_999, [[19_998, 27, false], [19_999, 18, true], [20_000, 9, false]]]);
   expect(took).toBeLessThan(2000);
 });
 

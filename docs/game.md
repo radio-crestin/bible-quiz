@@ -39,6 +39,8 @@ Whoever takes themselves off, on the account page or before a game, leaves all t
 
 Each account has one row for each quiz, its best game: the name, the points, the right answers, the date, and whether it was played alone. It goes after 30 days, as soon as they remove it, or with the account. Rows from before belonged to a cookie of the browser; it can still see and remove them until they are too old.
 
+At the end of a game, and on the page with their results, a player sees one place of theirs: among everybody, by the points of all their rows added up, between whoever is just above and whoever is just below, with names and points. Above is always somebody with more points. **How do I move up?** says how points are won (`src/client/rank.tsx`).
+
 ## What games played alone keep
 A finished game is kept with the account of whoever played it, for them alone, until they delete it: the last 200 (`src/worker/solo.ts`).
 

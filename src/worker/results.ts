@@ -5,7 +5,7 @@ import { type Database, list } from "../host/db";
 import { playable } from "../shared/check";
 import { type Slide, quizSchema } from "../shared/quiz";
 import { quizOf } from "./quizzes";
-import { type OwnResult, type Place, type Standing, KEPT_DAYS, rulesOf } from "../shared/results";
+import { type OwnResult, type Place, type Rung, KEPT_DAYS, rulesOf } from "../shared/results";
 
 const HOUR = 3_600_000;
 const KEPT_MS = KEPT_DAYS * 24 * HOUR;
@@ -71,15 +71,15 @@ export class Results {
   }
 
   /**
-   * Where an account stands among all: by the sum of its rows on the boards of all public quizzes, each quiz once with its best game. So a good online game of another quiz always adds to it, and one alone half as much.
-   * The same points are the same place.
+   * Where an account stands among all, with who is just above it and just below: by the sum of its rows on the boards of all public quizzes, each quiz once with its best game. So a good online game of another quiz always adds to it, and one alone half as much.
+   * The same points are the same place. Of those, the account itself is the first: above it is always somebody with more points, whom it can pass. Nothing for one that is on no board.
    */
-  async standing(userId: string, now: number): Promise<Standing | null> {
-    const its = (name: string) => sql<number>`${sql.identifier(name)}`.mapWith(Number);
-    const [row] = await this.db.read.select({ points: its("points"), place: its("place"), of: its("of") }).from(sql`(
-      WITH totals AS MATERIALIZED (SELECT ${result.userId} AS id, sum(${result.score}) AS points FROM ${result} JOIN ${quizzes} ON ${quizzes.id} = ${result.quizId} AND ${quizzes.public} = 1 WHERE ${result.userId} IS NOT NULL AND ${result.at} > ${now - KEPT_MS} GROUP BY 1)
-      SELECT mine.points, (SELECT count(*) + 1 FROM totals WHERE totals.points > mine.points) AS place, (SELECT count(*) FROM totals) AS "of" FROM totals mine WHERE mine.id = ${userId}) AS mine`);
-    return row ?? null;
+  async around(userId: string, now: number): Promise<Rung[]> {
+    const its = (name: string) => sql`${sql.identifier(name)}`;
+    return this.db.read.select({ place: its("place").mapWith(Number), name: its("name").mapWith(String), points: its("points").mapWith(Number), me: its("me").mapWith(Boolean) }).from(sql`(
+      WITH totals AS (SELECT ${result.userId} AS id, sum(${result.score}) AS points, max(${result.name}) AS name FROM ${result} JOIN ${quizzes} ON ${quizzes.id} = ${result.quizId} AND ${quizzes.public} = 1 WHERE ${result.userId} IS NOT NULL AND ${result.at} > ${now - KEPT_MS} GROUP BY 1),
+      ladder AS MATERIALIZED (SELECT id, points, name, id = ${userId} AS me, rank() OVER (ORDER BY points DESC) AS place, row_number() OVER (ORDER BY points DESC, id = ${userId} DESC, id) AS n FROM totals)
+      SELECT ladder.place, coalesce(${user.topName}, ladder.name) AS name, ladder.points, ladder.me, ladder.n FROM ladder JOIN ${user} ON ${user.id} = ladder.id JOIN ladder mine ON mine.me AND abs(ladder.n - mine.n) <= 1) AS around`).orderBy(its("n"));
   }
 
   async remove(whose: Whose) {

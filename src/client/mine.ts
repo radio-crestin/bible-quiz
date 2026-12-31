@@ -1,4 +1,4 @@
-import type { OwnResult, SoloGame, Standing } from "../shared/results";
+import type { OwnResult, Rung, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
 import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
 import { store, useStore } from "./store";
@@ -10,7 +10,7 @@ const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURICompon
 export const keyFor = async (quizId: string, name: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId, name })).key;
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
 /** Where the account stands among all. */
-export const myRank = () => call<Standing | null>("GET", "/api/me/rank");
+export const myRank = () => call<Rung[]>("GET", "/api/me/rank");
 /** What a page drawn for this account asks: another one may have signed in since, and then nothing is done. */
 const asIts = (e: unknown) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; };
 /** `by`: the account that the page was drawn for, if any. */

@@ -178,7 +178,7 @@ describe.skipIf(!local).concurrent("online", () => {
     // Off: gone from the board at once, and no game puts them back.
     expect((await late.send("POST", "/api/me/top", { onTop: false })).status).toBe(204);
     expect((await board()).map(([name]: [string]) => name)).toEqual(["Eva"]);
-    expect((await late.send("GET", "/api/me/rank")).body).toBeNull();
+    expect((await late.send("GET", "/api/me/rank")).body).toEqual([]);
     expect([await put(late, seat), (await late.send("POST", "/api/results/key", { quizId: LATE, name: "Târziu" })).status]).toEqual([409, 409]);
     // Another name for the account, beside those words, is its name there too.
     expect((await hers.send("POST", "/api/me/name", { name: "Eva Nouă", top: true })).status).toBe(200);
@@ -298,7 +298,7 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     await put({});
     expect((await (await account("solo5")).send("POST", `/api/games/${game.code}/top`, { ...game.pass, name: "Copie" })).status).toBe(404); // the same game for somebody else, or under other names
     expect(await board()).toEqual([half]);
-    expect((await ana.send("GET", "/api/me/rank")).body).toMatchObject({ points: half.score });
+    expect((await ana.send("GET", "/api/me/rank")).body).toContainEqual({ place: expect.any(Number), name: "Ana", points: half.score, me: true });
     expect((await ana.send("GET", `/api/results?quiz=${SOLO}`)).body).toMatchObject([{ ...half, place: 1 }]); // found again, and removed, like any other
     expect((await ana.send("DELETE", `/api/results?of=${(await ana.send("GET", "/api/me")).body.id}&quiz=${SOLO}`)).status).toBe(204);
     expect(await board()).toEqual([]);

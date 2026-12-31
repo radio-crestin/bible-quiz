@@ -578,8 +578,8 @@ app.post(`${CODE}/top`, async (c) => {
   if (!(await roomOf(c.env, c.req.param("code")).rank(id, token, who.id, name))) throw new Refused("missing");
   return c.body(null, 204);
 });
-/** Where they stand among all; on one quiz their own result says it: /api/results?quiz=. */
-app.get("/api/me/rank", async (c) => c.json(await new Results(c.env.DB).standing(need(await meOf(c)).id, Date.now()), 200, { "cache-control": "no-store" }));
+/** Where they stand among all, between the one just above and the one just below; on one quiz their own result says it: /api/results?quiz=. */
+app.get("/api/me/rank", async (c) => c.json(await new Results(c.env.DB).around(need(await meOf(c)).id, Date.now()), 200, { "cache-control": "no-store" }));
 /** What an account played alone, for its own person. */
 app.get("/api/me/alone", async (c) => c.json(await keptGames(c.env.DB, need(await meOf(c)).id), 200, { "cache-control": "no-store" }));
 app.delete("/api/me/alone", async (c) => (await forgetGames(c.env.DB, whoseThis(c, need(await meOf(c))).id, c.req.query("game")), c.body(null, 204)));

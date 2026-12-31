@@ -5,6 +5,7 @@ import { Failed, call, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { myRank, myResults, removeResults, removeSolo, soloGames, useOnTop } from "../mine";
 import { Row, playOnline, useAct } from "../online";
+import { Rank } from "../rank";
 import { Ask, Icon, Loading, Notice, Page, Words } from "../ui";
 import { counted, day, num, place, t } from "../words";
 import { fill } from "../words-look";
@@ -47,14 +48,15 @@ export function Top({ quizId }: { quizId: string }) {
 /** Everything the leaderboards keep about this browser's player, what their account played alone, and the way to remove each. */
 export function MyResults() {
   const onTop = useOnTop(), who = useWho();
-  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return null; })]), who?.id), [got, rank] = found ?? [];
+  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return []; })]), who?.id), [got, rank] = found ?? [];
   const [removing, setRemoving] = useState<OwnResult | "all" | null>(null);
   const { act, busy, failed: notDone } = useAct();
   return (
     <>
       <Page title={t.myResults}>
         {who && <section class="card"><OnTop onChange={load} /></section>}
-        <header class="own-head"><h2>{t.onBoards}</h2>{rank && <p><strong>{t.rankAll}: {place(rank.place)}</strong> {fill(t.rankOf, { all: num(rank.of) })}, {counted(rank.points, "point")}. {t.rankHow}</p>}</header>
+        {rank && rank.length > 0 && <div class="card"><Rank rungs={rank} /></div>}
+        <header class="own-head"><h2>{t.onBoards}</h2></header>
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
         {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{who && onTop === false ? t.topOff : who ? t.noResults : t.noResultsGuest}</p><a class="btn" href="/">{t.pickOne}</a></div> : (
           <>

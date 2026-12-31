@@ -762,14 +762,14 @@ describe("in a game", () => {
     return email;
   };
 
-  test("the end of a game alone makes one offer without an account; signed in, that game is kept and on the leaderboard, with both places, and so are the next ones", () => visit((page) => withQuiz(async (quizId, board) => {
+  test("the end of a game alone makes one offer without an account; signed in, that game is kept and on the leaderboard, with its place among the ones beside it, and so are the next ones", () => visit((page) => withQuiz(async (quizId, board) => {
     const code = await startsAlone(page, quizId), card = end(page);
     await plays(page);
     // It asks for nothing: the next game, or another one, is there as well.
     await button(page, "Play again").waitFor();
-    expect([await card.getByRole("button").allInnerTexts(), await card.locator(".ranks").count()]).toEqual([["Sign in"], 0]);
+    expect([await card.getByRole("button").allInnerTexts(), await card.locator(".my-rank").count()]).toEqual([["Sign in"], 0]);
     await card.getByRole("button", { name: "Sign in" }).click();
-    await page.getByText("Once you sign in, your score is kept and goes on the leaderboard.").waitFor();
+    await page.getByText("Sign in and your score is saved and added to the leaderboard.").waitFor();
     await page.locator(".top .back").click(); // not now
     await card.getByRole("button", { name: "Sign in" }).click();
     const email = await makesAccount(page);
@@ -779,11 +779,18 @@ describe("in a game", () => {
     expect(await board()).toEqual([]);
     await card.locator("#name").fill("Clever Fox");
     await card.getByRole("button", { name: "Save" }).click();
-    await card.locator(".ranks").waitFor();
-    expect((await card.locator(".ranks").innerText()).replace(/\s+/g, " ")).toMatch(/In this quiz 1st place \d+ points Overall \d+(st|nd|rd|th) place of \d+/);
-    await card.getByText("Play more quizzes online to move up.").waitFor();
+    await card.locator(".my-rank").waitFor();
     expect((await board()).map((r) => [r.name, r.alone])).toEqual([["Clever Fox", true]]);
     expect((await board())[0].score).toBeWithin(200, 501);
+    // One place alone, with at most one above and one below, as the server says; how to rise is behind the one button.
+    const rungs = await page.evaluate(async () => (await fetch("/api/me/rank")).json());
+    expect([rungs.filter((r: { me: boolean }) => r.me), rungs.length <= 3]).toEqual([[{ place: expect.any(Number), name: "Clever Fox", points: (await board())[0].score, me: true }], true]);
+    expect(await card.locator(".my-rank li.me").innerText()).toMatch(/Clever Fox\s*You\s*\d+/);
+    expect(await card.locator(".my-rank").getByRole("button").allInnerTexts()).toEqual(["How do I move up?"]);
+    await card.getByRole("button", { name: "How do I move up?" }).click();
+    await page.locator("dialog").getByText("Playing alone earns half.").waitFor();
+    await page.locator("dialog").getByRole("button", { name: "Play online" }).click();
+    await page.waitForURL((url) => /\/\d{6}$/.test(url.pathname) && !url.pathname.endsWith(code));
     // Removed, it does not come back with the page; the next game goes there by itself.
     await page.goto(`${SITE}/en/top/${quizId}`);
     await button(page, "Remove my result").click();
@@ -796,7 +803,7 @@ describe("in a game", () => {
     expect(await board()).toEqual([]);
     await button(page, "Play again").click();
     await plays(page);
-    await card.locator(".ranks").waitFor();
+    await card.locator(".my-rank").waitFor();
     expect((await board()).map((r) => r.name)).toEqual(["Clever Fox"]);
     // A page whose sign-in ended meanwhile, as in another window, removes nothing and says so.
     await page.goto(`${SITE}/en/top/${quizId}`);
@@ -811,14 +818,14 @@ describe("in a game", () => {
     // Off: no place is told, only the way back.
     await page.goto(`${SITE}/en/results`);
     await page.locator(".own").nth(1).locator("li").nth(1).waitFor(); // both games alone
-    await page.getByText("It adds up your best result in each quiz over the last 30 days.").waitFor();
+    await page.getByText("Overall leaderboard").waitFor();
     await page.getByRole("switch").click();
     await button(page, "Take me off").click();
     await page.getByText("You won't be on the leaderboard.").waitFor();
     expect([await board(), await sql(`SELECT count(*)::int AS n FROM solo_game s JOIN "user" u ON u.id = s.user_id WHERE u.email = '${email}'`)]).toEqual([[], [{ n: 2 }]]);
     await page.goto(`${SITE}/en/${code}`);
     await card.getByRole("button", { name: "Put me on the leaderboard" }).waitFor({ timeout: 15_000 });
-    expect(await card.locator(".ranks").count()).toBe(0);
+    expect(await card.locator(".my-rank").count()).toBe(0);
     // Google sent them back without signing them in: the way to their game is still there.
     await page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
     await page.goto(`${SITE}/en/login?game=${code}&error=access_denied`);
@@ -834,14 +841,14 @@ describe("in a game", () => {
     await button(page, "I'm ready").click();
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 15_000 });
     friend.answer(1); // the question closes once everybody has answered
-    await end(page).getByText("Sign in to keep your score and be on the leaderboard.").waitFor({ timeout: 25_000 });
+    await end(page).getByText("Sign in to save your score and join the leaderboard.").waitFor({ timeout: 25_000 });
     expect(await board()).toEqual([]);
     await end(page).getByRole("button", { name: "Sign in" }).click();
     await makesAccount(page);
     await end(page).getByRole("button", { name: "Save" }).waitFor();
     expect(await end(page).locator("#name").inputValue()).toBe("Guest"); // as they were called in the game
     await end(page).getByRole("button", { name: "Save" }).click();
-    await end(page).locator(".ranks").waitFor();
+    await end(page).locator(".my-rank").waitFor();
     const [row, ...more] = await board();
     expect([row.name, row.alone, more]).toEqual(["Guest", false, []]);
     expect(row.score).toBeGreaterThan(500);
@@ -859,7 +866,7 @@ describe("in a game", () => {
     await page.getByText("You'll be displayed on the leaderboard as Old Oak.").waitFor();
     await button(page, "Play").click();
     await plays(page);
-    await end(page).locator(".ranks").waitFor();
+    await end(page).locator(".my-rank").waitFor();
     const [row, ...more] = await board();
     expect([row.name, row.score <= 500, more]).toEqual(["Old Oak", true, []]);
   })), 60_000);
