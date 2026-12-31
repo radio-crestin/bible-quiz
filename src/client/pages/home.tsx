@@ -10,6 +10,7 @@ import { pictureOf } from "../pictures";
 import { WaitingNow } from "../online";
 import { go } from "../route";
 import { StartDialog } from "../start";
+import { Create } from "../create";
 import { useStore } from "../store";
 import { Ask, Icon, TopBar, Words, spaced } from "../ui";
 import { counted, lang, t } from "../words";
@@ -32,6 +33,7 @@ export function Home() {
         </div>
         <div class="home">
           <WaitingNow title={t.waitingNow} />
+          <Create />
           <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
             {(some, told) => (

@@ -5,6 +5,7 @@ import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { StartDialog } from "../start";
+import { useAI } from "../create";
 import { Share, Stands, WhyNot, justSaved, standing } from "../share";
 import { useStore } from "../store";
 import { go } from "../route";
@@ -17,7 +18,7 @@ import { ReportedQuestions } from "./reports";
 
 
 export function Panel() {
-  const who = useWho();
+  const who = useWho(), ai = useAI();
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
@@ -64,7 +65,7 @@ export function Panel() {
     await load();
   };
   /** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
-  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button></div>;
+  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href="/make"><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
   return (
     <>
       <Page title={t.panel} look="panel">

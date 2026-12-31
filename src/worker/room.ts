@@ -3,12 +3,14 @@ import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToS
 import { nameOf } from "../shared/names";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import type { Question, Slide } from "../shared/quiz";
+import { drawOf, isRandom } from "../shared/random";
 import { RESULT_KEY } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
 import { type Note, countPlay, noteGame } from "./plays";
 import { type Live, rooms } from "./playing";
+import { draw } from "./random";
 import { Results } from "./results";
 import { matches, newSecret, secretHash } from "./hashes";
 import { meeting } from "./stubs";
@@ -51,6 +53,7 @@ export class GameRoom extends LiveObject<Env> {
   private readonly langs = new Map<Lang | undefined, number>();
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
+  private drawing = false;
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
   private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
@@ -93,7 +96,7 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** A quiz may be large, and all the games share one memory. */
-  private fits(quiz: Played) {
+  private fits(quiz: Pick<Played, "slides">) {
     if (this.ctx.crowded(JSON.stringify(quiz.slides).length)) throw new Crowded();
   }
 
@@ -186,10 +189,40 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** The same people play again, this quiz or another; what they saw in the last game can still be reported. */
-  private playAgain(now: number, other?: Played) {
+  private playAgain(now: number, other?: Partial<Played>) {
     this.after = this.over();
     if (this.after) this.ctx.storage.kv.put("after", this.after);
     this.game!.again(now, other);
+  }
+
+  /** A quiz that has other questions in each game: those that this room had come back only once there are no others. */
+  private async playOthers(quizId: string) {
+    if (this.drawing) return; // pressed twice
+    this.drawing = true;
+    const { kv } = this.ctx.storage;
+    let slides: Slide[] | undefined;
+    const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
+    const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
+    const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
+    try {
+      slides = await draw(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, had);
+      this.fits({ slides });
+    } catch (error) {
+      console.error(error); // they play the same ones again, rather than not at all
+      slides = undefined;
+    } finally {
+      this.drawing = false;
+    }
+    const { game } = this;
+    if (game?.state.phase !== "podium" || game.state.quizId !== quizId) return; // meanwhile it ended, or another quiz was picked
+    if (slides) {
+      const again = slides.some((s) => s.type === "question" && had.includes(s.id!));
+      kv.put("drawn", { quizId, ids: again ? now : had });
+      kv.put("slides", slides);
+    }
+    const at = Date.now();
+    this.playAgain(at, slides && { slides });
+    this.changed(at);
   }
 
   private keepMarks(change: () => void) {
@@ -361,6 +394,7 @@ export class GameRoom extends LiveObject<Env> {
         return this.changed(now);
       case "again":
         if (!(seat.host || this.leads(seat)) || game.state.phase !== "podium") return;
+        if (isRandom(game.state.quizId ?? "")) return void this.playOthers(game.state.quizId!);
         this.playAgain(now);
         return this.changed(now);
     }
@@ -496,7 +530,7 @@ export class GameRoom extends LiveObject<Env> {
   /** Online, at the end: the results of those who agreed go on the quiz's leaderboard. The game ends well even if that fails. */
   private async keep(now: number) {
     const { quizId, slides } = this.game!.state;
-    if (quizId) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
+    if (quizId && !isRandom(quizId)) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
   }
 
   /** Every game counts for its quiz, whoever plays it. The game goes on even if that fails. */

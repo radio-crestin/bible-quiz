@@ -46,3 +46,6 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
   .start-foot { padding: 6px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 16px; } .start-foot .btn { min-height: 54px; } .start-foot:has(.error) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; } .start-foot .error { font-size: .85rem; line-height: 1.2; } /* beside the button: above it, it would cover the choices */
 }
 @media (max-height: 480px) and (min-width: 540px) and (max-width: 639px) { .ways:not(.two) .way small { display: none; } }
+
+/* On a page that is about one quiz, the same choices lie in a card. */
+.start-here { text-align: left; } .start-here .ways { padding: 0 0 14px; } .start-here .ways-top { min-height: 0; padding-right: 0; } .start-here .start-foot { position: static; padding: 0; border: 0; } .start-here > .link { display: block; width: fit-content; margin: 8px auto 0; }
