@@ -1,4 +1,6 @@
-import type { Database, Statement } from "../host/db";
+import { and, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { doubt, lower, questionSearch, quiz as quizzes, report as reports } from "../db/schema";
+import { type Database, type Orm, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
@@ -7,7 +9,7 @@ import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { resized, without, worded } from "./decided";
 import { line } from "./line";
-import { Refused, backInLine, need, quizOf, written } from "./quizzes";
+import { Refused, backInLine, lookedAfterBy, need, quizOf, written } from "./quizzes";
 import { UNTOUCHED } from "./shelf";
 
 const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
@@ -18,9 +20,12 @@ const TRIES = 5;
 /** A correction holds all of a person's quizzes that have the question, up to 50 MB of them: ten at once would fill the memory. */
 export const oneByOne = line(1, 20);
 
-/** One of the ready quizzes stays ours (updated_at = 0: shelf.ts), so that the next version goes on correcting the rest of it. */
-const CHANGED = `UPDATE quiz SET data = ?3, questions = ?5::int, updated_at = CASE WHEN ${UNTOUCHED} THEN 0 ELSE ?4::bigint END, version = version + 1`;
-const questionsIn = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
+/** A quiz with a question changed. One of the ready quizzes stays ours (updated_at = 0: shelf.ts), so that the next version goes on correcting the rest of it. */
+const changed = (quiz: Quiz, at: number) => ({
+  data: written(quiz), questions: quiz.slides.filter((s) => s.type === "question").length, updatedAt: sql`CASE WHEN ${UNTOUCHED} THEN 0 ELSE ${at}::bigint END`, version: sql`${quizzes.version} + 1`,
+});
+/** The one that was read, unless somebody saved it since. */
+const still = (row: { id: string; version: number }) => and(eq(quizzes.id, row.id), eq(quizzes.version, row.version));
 
 const NONE: Text = { ro: "", en: "" };
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
@@ -47,37 +52,29 @@ export interface Place { quiz: string; at: number; slide: Question }
 export async function keepReport(db: Database, quizId: string, asked: Question, answer: string, mayAdd = async () => true): Promise<boolean> {
   if (!asked.id) return false;
   // Of a quiz with other questions in each game: it is written down for a ready quiz that has this one, where it can be corrected.
-  if (isRandom(quizId)) quizId = (await db.prepare("SELECT quiz_id FROM question_search WHERE id = ?").bind(asked.id).first<{ quiz_id: string }>())?.quiz_id ?? quizId;
-  const row = await db.prepare("SELECT data FROM quiz WHERE id = ?").bind(quizId).first<{ data: string }>();
+  if (isRandom(quizId)) quizId = (await db.read.select({ quizId: questionSearch.quizId }).from(questionSearch).where(eq(questionSearch.id, asked.id)))[0]?.quizId ?? quizId;
+  const [row] = await db.read.select({ data: quizzes.data }).from(quizzes).where(eq(quizzes.id, quizId));
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.
   if (!now || rights(now) !== rights(asked)) return false;
-  const again = await db
-    .prepare("UPDATE report SET times = times + 1 WHERE quiz_id = ?1 AND question = ?2 AND lower(answer) = lower(?3)")
-    .bind(quizId, asked.id, answer)
-    .run();
-  if (again.meta.changes) return false;
-  const add = db.prepare(
-    `INSERT INTO report (quiz_id, question, answer, times) SELECT ?1, ?2, ?3, ?4::int WHERE ?4::int > 0 AND EXISTS (SELECT 1 FROM quiz WHERE id = ?1)
-     ON CONFLICT (quiz_id, question, lower(answer)) DO UPDATE SET times = report.times + excluded.times`,
-  );
-  if (!(await mayAdd())) {
-    await add.bind(quizId, asked.id, "", 1).run();
-    return false;
-  }
-  await add.bind(quizId, asked.id, answer, 1).run();
-  // Too many different ones: after the first ones, the oldest of those written least make room, and stay counted.
-  const { results } = await db
-    .prepare(
-      `DELETE FROM report WHERE id IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' AND lower(answer) <> lower(?3)
-         AND id NOT IN (SELECT id FROM report WHERE quiz_id = ?1 AND question = ?2 AND answer <> '' ORDER BY id LIMIT ${FIRST})
-         ORDER BY times DESC, id DESC OFFSET ${DIFFERENT - FIRST - 1})
-       RETURNING times`,
-    )
-    .bind(quizId, asked.id, answer)
-    .all<{ times: number }>();
-  if (results.length) await add.bind(quizId, asked.id, "", results.reduce((n, r) => n + r.times, 0)).run();
-  return true;
+  const here = and(eq(reports.quizId, quizId), eq(reports.question, asked.id)), same = (answer: string) => eq(lower(reports.answer), lower(sql`${answer}::text`));
+  const again = async (db: Orm, answer: string, times: number) => (await db.update(reports).set({ times: sql`${reports.times} + ${times}` }).where(and(here, same(answer))).returning({ id: reports.id })).length > 0;
+  if (await db.write((db) => again(db, answer, 1))) return false;
+  const may = await mayAdd();
+  await db.write(async (db) => {
+    const add = async (answer: string, times: number) => void ((await again(db, answer, times)) || (await db.insert(reports).values({ quizId, question: asked.id!, answer, times })));
+    // Until this is over the quiz cannot be deleted: a report is of a quiz that is there.
+    if (!(await db.select({ id: quizzes.id }).from(quizzes).where(eq(quizzes.id, quizId)).for("key share")).length) return;
+    await add(may ? answer : "", 1);
+    if (!may) return;
+    // Too many different ones: after the first ones, the oldest of those written least make room, and stay counted.
+    const wrote = and(here, ne(reports.answer, ""));
+    const first = db.select({ id: reports.id }).from(reports).where(wrote).orderBy(reports.id).limit(FIRST);
+    const least = db.select({ id: reports.id }).from(reports).where(and(wrote, sql`NOT ${same(answer)}`, notInArray(reports.id, first))).orderBy(desc(reports.times), desc(reports.id)).offset(DIFFERENT - FIRST - 1);
+    const gone = await db.delete(reports).where(inArray(reports.id, least)).returning({ times: reports.times });
+    if (gone.length) await add("", gone.reduce((n, r) => n + r.times, 0));
+  });
+  return may;
 }
 
 /** What was reported in the quizzes this person looks after: their own, and for the site's owner the ready ones too. */
@@ -85,45 +82,33 @@ export class Reports {
   constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
 
   private get mine() {
-    const viewer = need(this.viewer);
-    return [viewer.id, viewer.owner ? 1 : 0] as const;
+    return lookedAfterBy(need(this.viewer));
   }
 
   async count(): Promise<number> {
-    const row = await this.db
-      .prepare("SELECT count(DISTINCT r.question) AS n FROM report r JOIN quiz q ON q.id = r.quiz_id WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2 = 1)")
-      .bind(...this.mine)
-      .first<{ n: number }>();
-    return row?.n ?? 0;
+    const { id: who, owner } = need(this.viewer);
+    const [row] = await this.db.often(`reports${owner ? " owner" : ""}`, (read) => read.select({ n: sql<number>`count(DISTINCT ${reports.question})` }).from(reports).innerJoin(quizzes, eq(quizzes.id, reports.quizId))
+      .where(lookedAfterBy({ id: sql.placeholder("who"), owner })), { who });
+    return row!.n;
   }
 
   /** One for each question, however many quizzes have it: the most reported first. */
   async list(): Promise<Report[]> {
-    const mine = this.mine;
+    const { read } = this.db, mine = this.mine;
+    const all = read.select({ quizId: reports.quizId, question: reports.question, n: sql<number>`sum(${reports.times})`.as("times_in_all") }).from(reports).groupBy(reports.quizId, reports.question).as("r");
     const [questions, rows] = await Promise.all([
-      this.db
-        .prepare(
-          `SELECT r.quiz_id, r.question, (q.data::json -> 'title')::text AS title,
-             (SELECT s::text FROM json_array_elements(q.data::json -> 'slides') s WHERE s ->> 'id' = r.question LIMIT 1) AS asked
-           FROM (SELECT quiz_id, question, sum(times) AS n FROM report GROUP BY quiz_id, question) r JOIN quiz q ON q.id = r.quiz_id
-           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2 = 1) ORDER BY r.n DESC, q.n, r.question LIMIT ${QUESTIONS}`,
-        )
-        .bind(...mine)
-        .all<{ quiz_id: string; question: string; title: string; asked: string | null }>(),
+      read.select({
+        quizId: all.quizId, question: all.question, title: sql<string>`${quizzes.card}::json ->> 'title'`,
+        asked: sql<string | null>`(SELECT s::text FROM json_array_elements(${quizzes.data}::json -> 'slides') s WHERE s ->> 'id' = ${all.question} LIMIT 1)`,
+      }).from(all).innerJoin(quizzes, eq(quizzes.id, all.quizId)).where(mine).orderBy(desc(all.n), quizzes.n, all.question).limit(QUESTIONS),
       // Each question's first answers come before any question's last ones, so that none hides the others.
-      this.db
-        .prepare(
-          `SELECT r.id, r.quiz_id, r.question, r.answer, r.times FROM report r JOIN quiz q ON q.id = r.quiz_id
-           WHERE q.owner_id = ?1 OR (q.owner_id IS NULL AND ?2 = 1)
-           ORDER BY row_number() OVER (PARTITION BY r.quiz_id, r.question ORDER BY r.times DESC, r.id DESC) LIMIT ${ROWS}`,
-        )
-        .bind(...mine)
-        .all<{ id: number; quiz_id: string; question: string; answer: string; times: number }>(),
+      read.select({ id: reports.id, quizId: reports.quizId, question: reports.question, answer: reports.answer, times: reports.times }).from(reports).innerJoin(quizzes, eq(quizzes.id, reports.quizId)).where(mine)
+        .orderBy(sql`row_number() OVER (PARTITION BY ${reports.quizId}, ${reports.question} ORDER BY ${reports.times} DESC, ${reports.id} DESC)`).limit(ROWS),
     ]);
     const found = new Map<string, Report>();
     const gone: number[] = [];
-    for (const { quiz_id, question: id, title, asked } of questions.results) {
-      const wrote = rows.results.filter((r) => r.quiz_id === quiz_id && r.question === id);
+    for (const { quizId, question: id, title, asked } of questions) {
+      const wrote = rows.filter((r) => r.quizId === quizId && r.question === id);
       if (!asked) {
         gone.push(...wrote.map((r) => r.id));
         continue;
@@ -132,7 +117,7 @@ export class Reports {
       const key = JSON.stringify([question.id, question.text, options(question), question.reference, question.explanation]);
       let report = found.get(key);
       if (!report) found.set(key, (report = { question, quizzes: [], answers: [], ids: [] }));
-      report.quizzes.push({ id: quiz_id, title: JSON.parse(title) });
+      report.quizzes.push({ id: quizId, title: JSON.parse(title) });
       for (const r of wrote) {
         report.ids.push(r.id);
         const same = report.answers.find((a) => a.answer.toLowerCase() === r.answer.toLowerCase());
@@ -149,13 +134,8 @@ export class Reports {
 
   /** `ids`: the reports the person saw. One that came meanwhile stays. */
   async dismiss(ids: number[]): Promise<void> {
-    await this.db
-      .prepare(
-        `DELETE FROM report WHERE id = ANY(?3::bigint[])
-         AND quiz_id IN (SELECT id FROM quiz WHERE owner_id = ?1 OR (owner_id IS NULL AND ?2 = 1))`,
-      )
-      .bind(...this.mine, ids)
-      .run();
+    const mine = this.mine;
+    await this.db.write((db) => db.delete(reports).where(and(sql`${reports.id} = ANY(${list(ids)}::bigint[])`, inArray(reports.quizId, db.select({ id: quizzes.id }).from(quizzes).where(mine)))));
   }
 
   /**
@@ -166,17 +146,28 @@ export class Reports {
    * Its time, points and place are each quiz's own. A game being played has its own copy and the leaderboards stay, so no score changes.
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
-    void this.mine; // signed in, before anything else
+    need(this.viewer); // signed in, before anything else
     const now = proper(input);
     return oneByOne(async () => {
       const { quizzes, ready, places } = await this.change(quizId, was, now);
       // Of the site's own quizzes: every new version has to keep it, so it is written down as a decision.
-      if (ready) await this.db.prepare(
-        `INSERT INTO doubt (question, decision, decided_at, was, became, places) VALUES (?1, 'written', ?2::bigint, ?3, ?4, ?5)
-         ON CONFLICT (question) DO UPDATE SET decision = 'written', decided_at = excluded.decided_at, was = coalesce(doubt.was, excluded.was), became = excluded.became,
-           places = CASE WHEN doubt.decision IN ('taken', 'written') THEN doubt.places ELSE excluded.places END`,
-      ).bind(was.id, Date.now(), JSON.stringify(was), JSON.stringify(now), JSON.stringify(places)).run();
+      if (ready) await this.db.write((db) => db.insert(doubt).values({ question: was.id!, decision: "written", decidedAt: Date.now(), was: JSON.stringify(was), became: JSON.stringify(now), places: JSON.stringify(places) }).onConflictDoUpdate({
+        target: doubt.question, set: {
+          decision: "written", decidedAt: sql`excluded.decided_at`, was: sql`coalesce(${doubt.was}, excluded.was)`, became: sql`excluded.became`,
+          places: sql`CASE WHEN ${doubt.decision} IN ('taken', 'written') THEN ${doubt.places} ELSE excluded.places END`,
+        },
+      }));
       return { quizzes };
+    });
+  }
+
+  /** All that nobody saved meanwhile, in one go; gives those. */
+  private async save<T extends { next: Quiz; row: { id: string; version: number }; again?: boolean }>(all: T[]): Promise<T[]> {
+    const at = Date.now();
+    return this.db.write(async (db) => {
+      const done: T[] = [];
+      for (const one of all) if ((await db.update(quizzes).set({ ...changed(one.next, at), ...(one.again && backInLine(sql`true`, at)) }).where(still(one.row)).returning({ id: quizzes.id })).length) done.push(one);
+      return done;
     });
   }
 
@@ -185,25 +176,20 @@ export class Reports {
    * `ready`: whether one of those has it.
    */
   async change(quizId: string, was: Question, now: Question | null): Promise<{ quizzes: number; ready: boolean; places: Place[] }> {
-    const mine = this.mine, places: Place[] = [];
+    const viewer = need(this.viewer), places: Place[] = [];
     let corrected = 0, ready = false;
     const settled = new Set<string>(); // the quizzes that now have the right question
     let seen = false;
     for (let tries = 0; tries < TRIES; tries++) {
-      const { results } = await this.db
-        .prepare(
-          `SELECT id, owner_id, version, data, (owner_id = ?1 OR (owner_id IS NULL AND ?2 = 1)) AS mine FROM quiz
-           WHERE (owner_id = ?1 OR ?2 = 1) AND strpos(data, ?3) > 0`,
-        )
-        .bind(...mine, JSON.stringify(was.id))
-        .all<{ id: string; owner_id: string | null; version: number; data: string; mine: boolean | null }>();
+      const results = await this.db.read.select({ id: quizzes.id, owner_id: quizzes.ownerId, version: quizzes.version, data: quizzes.data, mine: sql<boolean | null>`(${lookedAfterBy(viewer)})` }).from(quizzes)
+        .where(and(viewer.owner ? undefined : eq(quizzes.ownerId, viewer.id), sql`strpos(${quizzes.data}, ${JSON.stringify(was.id)}) > 0`));
       if (!seen) {
         const shown = results.find((r) => r.id === quizId && r.mine);
         if (!shown) throw new Refused("missing");
         if (!(JSON.parse(shown.data) as Quiz).slides.some((s) => isAsked(was.id!)(s) && sameQuestion(s, was))) throw new Refused("changed");
         seen = true;
       }
-      const writes: { id: string; place: Place; write: Statement }[] = [];
+      const writes: { row: { id: string; version: number }; place: Place; next: Quiz; again: boolean }[] = [];
       for (const row of results) {
         await new Promise((ok) => setImmediate(ok)); // the games go on between two quizzes
         const quiz = quizOf(row);
@@ -219,27 +205,18 @@ export class Reports {
           place = { quiz: row.id, at, slide: s };
           return now ? worded(s, now) : s;
         });
-        if (!place) continue;
-        const next = now ? { ...quiz, slides } : without(quiz, was.id!);
-        const write = this.db
-          .prepare(`${CHANGED}${mine[1] ? "" : `, ${backInLine("true", "?4::bigint")}`} WHERE id = ?1 AND version = ?2`)
-          .bind(row.id, row.version, written(next), Date.now(), questionsIn(next));
-        writes.push({ id: row.id, place, write });
+        if (place) writes.push({ row, place, next: now ? { ...quiz, slides } : without(quiz, was.id!), again: !viewer.owner });
       }
       if (!writes.length) break;
-      const wrote = await this.db.batch(writes.map((w) => w.write));
-      const done = writes.filter((_, i) => wrote[i]!.meta.changes);
-      for (const { id, place } of done) (settled.add(id), places.push(place));
+      const done = await this.save(writes);
+      for (const { row, place } of done) (settled.add(row.id), places.push(place));
       corrected += done.length;
       // Someone saved one of them at this very moment: that one is read and corrected again.
       if (done.length === writes.length) break;
       if (tries === TRIES - 1) throw new Refused("changed");
     }
     // What was written about the old answer is settled there, and only there: a changed copy keeps its own reports.
-    await this.db
-      .prepare("DELETE FROM report WHERE question = ?1 AND quiz_id = ANY(?2::text[])")
-      .bind(was.id, [...settled])
-      .run();
+    if (settled.size) await this.db.write((db) => db.delete(reports).where(and(eq(reports.question, was.id!), inArray(reports.quizId, [...settled]))));
     return { quizzes: corrected, ready, places };
   }
 
@@ -247,23 +224,17 @@ export class Reports {
   async putBack(places: Place[], became: Question | null): Promise<void> {
     for (let tries = 0, left = places; left.length; tries++) {
       if (tries === TRIES) throw new Refused("changed");
-      const { results } = await this.db.prepare("SELECT id, owner_id, version, data FROM quiz WHERE id = ANY(?::text[])").bind(left.map((p) => p.quiz)).all<{ id: string; owner_id: string | null; version: number; data: string }>();
-      const writes: { place: Place; write: Statement }[] = [];
+      const results = await this.db.read.select({ id: quizzes.id, owner_id: quizzes.ownerId, version: quizzes.version, data: quizzes.data }).from(quizzes).where(inArray(quizzes.id, left.map((p) => p.quiz)));
+      const writes: { row: { id: string; version: number }; place: Place; next: Quiz }[] = [];
       for (const row of results) {
         const place = left.find((p) => p.quiz === row.id)!, quiz = quizOf(row), id = place.slide.id!, is = quiz.slides.find(isAsked(id));
-        let next: Quiz;
         if (became) {
-          if (!is || !sameQuestion(is, became)) continue;
-          next = { ...quiz, slides: quiz.slides.map((s) => (s === is ? worded(is, place.slide) : s)) };
-        } else {
-          if (is) continue;
-          next = resized(quiz, quiz.slides.toSpliced(place.at, 0, place.slide));
-        }
-        writes.push({ place, write: this.db.prepare(`${CHANGED} WHERE id = ?1 AND version = ?2`).bind(row.id, row.version, written(next), Date.now(), questionsIn(next)) });
+          if (is && sameQuestion(is, became)) writes.push({ row, place, next: { ...quiz, slides: quiz.slides.map((s) => (s === is ? worded(is, place.slide) : s)) } });
+        } else if (!is) writes.push({ row, place, next: resized(quiz, quiz.slides.toSpliced(place.at, 0, place.slide)) });
       }
       if (!writes.length) return;
-      const wrote = await this.db.batch(writes.map((w) => w.write));
-      left = writes.filter((_, i) => !wrote[i]!.meta.changes).map((w) => w.place);
+      const done = new Set(await this.save(writes));
+      left = writes.filter((w) => !done.has(w)).map((w) => w.place);
     }
   }
 }

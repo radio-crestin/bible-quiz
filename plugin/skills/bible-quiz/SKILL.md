@@ -9,9 +9,9 @@ A quiz is a list of slides. People see each question on a projector and answer o
 
 ## Make one
 1. Know the theme, who it is for (children, teenagers, adults) and how many questions. Not said: 10 questions, for everyone.
-2. Look for questions that are already there: thousands, in both languages, with checked answers and verses. `search_questions` finds them by words, tags (`list_question_tags` has the names), a Bible book, chapter or verse, category and language. One idea at a time finds more: first the tag `David`, then `1 Samuel 17`. Choose those that fit the people and differ from each other; go on with `from` for more.
+2. Look for questions that are already there: thousands, in both languages, with checked answers and verses. `search_questions` with `closest` is the quickest for a subject: give the places in the Bible that tell of it, words and tags, and it gives the nearest questions, also for a subject that no question names, such as the end of the year. Choose those that truly fit. Its other filters look something up by words, tags (`list_question_tags` has the names), a Bible book, chapter or verse, category and language. One idea at a time finds more: first the tag `David`, then `1 Samuel 17`. Choose those that fit the people and differ from each other; go on with `from` for more.
 3. Write only what is missing, or what the person wants to be new. Write the slides as below. Check every answer against its Bible verse before you use it. Leave out what depends on a translation or on one church's teaching.
-4. Save it with `create_quiz`. The answer has a link and a list of `problems`: fix those with `update_quiz`.
+4. Save it with `create_quiz`: of questions that are there, the title and their ids are enough. The answer has a link and a list of `problems`: fix those with `update_quiz`.
 5. Give the person the link. They press Start there.
 
 A question that is already there goes in by its id alone, and can stand between your own; `seconds` and `points` may be added:
@@ -54,6 +54,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 - `id`: the site gives each question its own, the same in every quiz that has it. When you change a quiz, send it back as it was; leave it out of a new question.
 - `leaderboardEvery`: after how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Leave it out unless they ask: it is then shown about every 10 questions, or once in the middle of a shorter quiz.
 - `icons: true`: each option also carries a small icon, for people who can't tell its colour. Leave it out unless they ask for it.
+- `warmUp`: `{ "on": true, "questions": [ … ] }`, questions that people may answer on their phones while they wait in the lobby, for no points; they stop when the game starts. Each is a question as below, written in full, with no `media`, and never one that is also in the quiz; 20 at most. Leave it out unless they ask: some of the site's own then come up. `"on": false`: none.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `explanation`: why the right answer is right, in a sentence or two, 400 characters at most. Everyone reads it with the right answer, never before, and the game waits longer, by its number of words. It is optional: write it where the answer surprises or teaches something, or when the person asks for it.

@@ -11,7 +11,7 @@ const ask = (text: string, showText = true): Slide => ({
   type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
   options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }],
 });
-const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, 0, way);
+const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: true }, 0, way);
 const KEY = "hash-of-";
 /** Joins them; a name in capitals did not agree to be shown. */
 const join = (game: Game, names: string[], now = 0) => {
@@ -82,6 +82,39 @@ describe("an online lobby", () => {
     game.tick(game.due!);
     expect(game.join("late", "late", "s", here, 60_000)).toBe("started");
   });
+});
+
+test("online, whoever looks away in the lobby keeps their place, also when the phone lets go of the line", () => {
+  const game = make("online"), here = join(game, ["ana", "dan", "eva"]);
+  game.gather(here, 1000);
+  Object.assign(game.players.get("eva")!, { away: 2000, left: 3000 });
+  here.delete("eva");
+  game.gather(here, 16_000);
+  expect([...game.players.keys()]).toEqual(["ana", "dan", "eva"]);
+  expect([game.state.expected, game.state.goneAt, game.due]).toEqual([false, 0, 1000 + GATHER_MS]); // the others don't wait for it
+  game.tick(game.due!);
+  expect(game.paused(here).more + game.paused(here).names.length).toBe(1);
+});
+
+test("online, whoever waits alone is told that somebody who looked away is on the way for no longer than one who left", () => {
+  const game = make("online"), here = join(game, ["ana", "eva"], 1000);
+  Object.assign(game.players.get("eva")!, { away: 2000, left: 3000 });
+  here.delete("eva");
+  game.gather(here, 4000);
+  expect([game.state.expected, game.state.goneAt]).toEqual([true, 13_001]);
+  game.gather(here, 13_001);
+  expect([game.state.expected, game.state.goneAt, game.players.has("eva")]).toEqual([false, 0, true]);
+  expect(game.gather(here, 1000 + ALONE_MS)).toBe(true); // and robots come as they always do
+});
+
+test("online, whoever looked away and never came back is forgotten in the end, where nobody else came", () => {
+  const game = make("online");
+  join(game, ["ana"]);
+  Object.assign(game.players.get("ana")!, { away: 2000, left: 3000 });
+  game.gather(new Set(), 200_000);
+  expect(game.players.size).toBe(1);
+  game.gather(new Set(), 304_000);
+  expect(game.players.size).toBe(0);
 });
 
 describe("robots", () => {
@@ -239,6 +272,49 @@ describe.each(["friends", "online"] as const)("a game %s", (way) => {
     expect(game.deserted(new Set(), 100_000)).toBe(true);
   });
 
+  test("goes on for the others while somebody looks away, who is told of by name only if they agreed to be shown", () => {
+    const game = make(way), here = join(game, ["ana", "dan", "eva", "ion", "luca", "MIA"]);
+    if (way === "friends") game.players.get("MIA")!.hidden = true; // there nobody is asked, but the rule is the same
+    const paused = (...who: string[]) => ({ names: who.map((id) => ({ id, name: id })), more: 1 }); // and MIA, who did not agree
+    expect(game.paused(here)).toEqual({ names: [], more: 0 });
+    game.next("lobby", -1, 1000);
+    until(game, "open");
+    const { due } = game, at = game.state.opensAt + 1000;
+    let last = at;
+    const away = (...who: string[]) => who.forEach((id) => (game.players.get(id)!.away = ++last));
+    away("dan", "MIA");
+    for (const seen of [game.view("player", at, here, "ana"), game.view("screen", at, here)]) expect(seen.paused).toEqual(paused("dan"));
+    expect(game.view("player", at, here).paused).toBeUndefined(); // a phone with only the code
+    expect(game.due).toBe(due); // nothing stopped
+    game.pause(at);
+    expect(game.due).toBe(due);
+    away("eva", "ion", "luca");
+    expect(game.paused(here).names.map((p) => p.id)).toEqual(["luca", "ion", "eva"]);
+    expect(game.paused(here).more).toBe(2);
+    game.players.get("luca")!.gone = at; // said that they leave: not away, but out
+    here.delete("ion"); // and the line of one who is away fell
+    expect(game.paused(here)).toEqual(paused("ion", "eva", "dan"));
+    for (const p of game.players.values()) p.away = undefined;
+    here.add("ion");
+    expect(game.view("player", at, here, "ana").paused).toBeUndefined();
+  });
+
+  test("waits for whoever looked away during the question, not for who was away long before", () => {
+    const game = make(way), here = join(game, ["ana", "dan"]);
+    game.next("lobby", -1, 1000);
+    until(game, "open");
+    answers(game, { ana: [true, 1000] });
+    const dan = game.players.get("dan")!;
+    dan.away = game.state.opensAt + 500;
+    expect(game.allAnswered(here)).toBe(false);
+    dan.away = game.state.opensAt - 60_000;
+    expect(game.allAnswered(here)).toBe(true);
+    dan.left = game.state.opensAt + 500; // away for long, and only now the line fell
+    expect(game.allAnswered(new Set(["ana"]))).toBe(true);
+    game.close(game.state.opensAt + 2000);
+    expect([game.players.get("ana")!.asked, dan.asked]).toEqual([1, undefined]); // not counted as one they got wrong
+  });
+
   test("goes on after the site restarts, with everyone whose phone comes back", () => {
     const now = 1e12, back = now + 2000;
     const lobby = make("online");
@@ -388,7 +464,7 @@ describe("a pause to read", () => {
   test("alone, whoever paused and went away finds it still paused", () => {
     const game = told("alone");
     game.setAuto(false, game.state.since + 1000);
-    game.pause();
+    game.pause(game.state.since + 2000);
     game.resume(900_000);
     expect([game.state.phase, game.state.index, game.due, game.state.held]).toEqual(["reveal", 0, null, true]);
   });
@@ -396,7 +472,7 @@ describe("a pause to read", () => {
 
 describe("alone", () => {
   const start = (slides: Slide[], now = 1e12) => {
-    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, now, "alone");
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: true }, now, "alone");
     game.join("me", "", "secret", new Set(), now);
     game.next("lobby", -1, now);
     return game;
@@ -444,18 +520,54 @@ describe("alone", () => {
     expect(game.state.phase).toBe("podium");
   });
 
-  test("stands still while its player is away, and gives an answer its whole moment again", () => {
+  test("stands still while its player is away, and then goes on from the same place with the same time left", () => {
     const much = 5 * 3_600_000;
-    for (const phase of ["info", "reveal"] as const) {
+    for (const phase of ["info", "ready", "open", "reveal"] as const) {
       const game = start([info, ask("One"), ask("Two")]);
-      if (phase === "reveal") until(game, "reveal", 1);
-      const stays = game.due! - game.state.since, back = game.state.since + much;
-      game.pause();
-      expect([game.state.phase, game.due]).toEqual([phase, null]);
+      if (phase !== "info") until(game, phase, 1);
+      const { index } = game.state, went = game.state.since + 1500, left = game.due! - went, back = went + much;
+      game.pause(went);
+      game.pause(went + 1000); // the page was hidden, and then its line fell too
+      expect([phase, game.state.phase, game.due, game.tick(back)]).toEqual([phase, phase, null, false]);
+      expect(game.view("player", back, here, "me").frozen).toBe(went);
       expect(game.deserted(new Set(), back)).toBe(false); // the room itself says for how long they may come back
       game.resume(back);
-      expect(game.due).toBe(back + stays);
+      expect([game.state.phase, game.state.index, game.due]).toEqual([phase, index, back + left]);
+      expect(game.view("player", back, here, "me").frozen).toBeUndefined();
+      game.resume(back + 1000); // told twice, as a page that finds its line again does
+      expect(game.due).toBe(back + left);
     }
+  });
+
+  test("the time away is no part of how fast an answer was", () => {
+    const [whole, broken] = [start([ask("One")]), start([ask("One")])];
+    for (const game of [whole, broken]) until(game, "open", 0);
+    const { opensAt } = broken.state;
+    broken.pause(opensAt + 3000);
+    expect(broken.answer("me", 0, [0], opensAt + 4000)).toBe(false);
+    broken.resume(opensAt + 90_000);
+    expect(broken.answer("me", 0, [0], opensAt + 92_000)).toBe(true);
+    answers(whole, { me: [true, 5000] });
+    expect(broken.answers.get("me")).toEqual(whole.answers.get("me")!);
+  });
+
+  test("a new version of the site finds it as it was, also one that the version before had paused in its own way", () => {
+    const now = 1e12, off = 20_000, game = start([ask("One"), ask("Two")], now - 60_000);
+    until(game, "open", 0);
+    const stopped = game.state.opensAt + 2000, left = game.due! - stopped;
+    game.restarted(new Set(), stopped + off, off);
+    game.resume(stopped + off + 3000);
+    expect([game.state.phase, game.due]).toEqual(["open", stopped + off + 3000 + left]);
+
+    const old = start([ask("One"), ask("Two")], now);
+    Object.assign(old.state, { phase: "ready", opensAt: 0, closesAt: 0, movesAt: 0, held: true });
+    old.restarted(new Set(), now + off, off);
+    old.resume(now + 50_000);
+    expect([old.state.phase, old.state.held, old.due! > now + 50_000]).toEqual(["ready", false, true]);
+    until(old, "reveal", 0);
+    old.state.movesAt = 0;
+    old.resume(now + 900_000);
+    expect(old.due).toBeGreaterThan(now + 900_000);
   });
 
   test("has one place, and starts again at once, with the same quiz or another", () => {
@@ -465,7 +577,7 @@ describe("alone", () => {
     game.again(3e12);
     expect([game.state.phase, game.state.index, game.players.get("me")!.score]).toEqual(["ready", 0, 0]);
     game.finish(4e12);
-    game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: false });
+    game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: true });
     expect([game.state.phase, game.state.title.en]).toEqual(["info", "Other"]);
   });
 });
@@ -536,7 +648,7 @@ describe("a big screen is an extra", () => {
     game.again(2000);
     expect(game.setLed(false)).toBe(true);
     expect(make("online").setLed(true)).toBe(false);
-    expect(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(1), auto: false }, 0, "alone").setLed(true)).toBe(false);
+    expect(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(1), auto: true }, 0, "alone").setLed(true)).toBe(false);
   });
 
   test("among hundreds a phone is told of some names and how many there are; whoever opened the game of all", () => {
@@ -552,7 +664,7 @@ describe("a big screen is an extra", () => {
 test("who hears the game: every player alone, online and in different places; in one room whoever opened it; and they may silence the players, or not", () => {
   const here = new Set(["a", "b"]);
   const start = (way: Way, apart = false) => {
-    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, way, apart);
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, way, apart);
     for (const id of here) game.join(id, id, "h", here, 0);
     return game;
   };
@@ -633,7 +745,7 @@ describe("what the others answered", () => {
   });
 
   test("alone there are no others", () => {
-    const one = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
+    const one = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, "alone");
     const me = join(one, ["ana"]);
     one.next("lobby", -1, 1000);
     until(one, "open", 0);
@@ -673,7 +785,7 @@ describe("the place among the others", () => {
 
   test("whoever has nobody to compare with is told so, and is no first of one: alone, the only one who came, or the only one left", () => {
     const solo = (game: Game, id?: string, now = game.state.since) => { const view = game.view(id ? "player" : "screen", now, new Set(), id); expect(Boolean(id) && view.solo).toBeFalsy(); return id ? view.me!.solo : view.solo; }; // a player's own is in `me`: the rest of a view is the same for every phone
-    const alone = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
+    const alone = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, "alone");
     join(alone, ["ana"]);
     expect(solo(alone, "ana")).toBe(true);
     for (const way of ["friends", "online"] as const) {
@@ -724,7 +836,7 @@ describe("the place among the others", () => {
     expect(game.view("player", 5_000, new Set(), "ana").me!.solo).toBeUndefined();
     const teams = make("friends");
     join(teams, ["ana", "dan", "eva"]);
-    teams.setTeams(2);
+    teams.setTeams(2, 0);
     expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBeUndefined();
     for (const p of teams.players.values()) p.team = 1;
     expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBe(true);

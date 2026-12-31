@@ -1,5 +1,7 @@
+import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
+import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish, wishLimit } from "../db/schema";
 import type { Database } from "../host/db";
-import type { Viewer } from "./auth";
+import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
 import { nameOf } from "../shared/names";
 import { Refused } from "./quizzes";
@@ -8,45 +10,51 @@ import { Refused } from "./quizzes";
 export async function rename(db: Database, who: Viewer, typed: string): Promise<string> {
   const name = nameOf(typed);
   if (!name) throw new Refused("invalid", "no name");
-  await db.prepare('UPDATE "user" SET name = ?, "updatedAt" = ? WHERE id = ?').bind(name, new Date().toISOString(), who.id).run();
+  await db.write((db) => db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, who.id)));
   return name;
 }
 
 /** Whether they want to be on the online leaderboards. What is there already stays until they remove it: src/worker/results.ts. */
 export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
-  db.prepare('UPDATE "user" SET "onTop" = ?, "updatedAt" = ? WHERE id = ?').bind(onTop, new Date().toISOString(), who.id).run();
+  db.write((db) => db.update(user).set({ onTop, updatedAt: new Date() }).where(eq(user.id, who.id)));
 
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
-  const of = <T>(sql: string) => db.prepare(sql).bind(who.id);
-  const [user, accounts, sessions, assistants, files] = await db.batch<Record<string, any>>([
-    of('SELECT email, name, "onTop", "createdAt" FROM "user" WHERE id = ?'),
-    of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
-    of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
-    of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
-    of("SELECT id, kind, state, sent, made_at FROM media WHERE owner_id = ? ORDER BY made_at"),
+  const { read } = db;
+  const [[me], accounts, sessions, assistants, files, games, [looksAfter], [searches]] = await Promise.all([
+    read.select({ email: user.email, name: user.name, onTop: user.onTop, createdAt: user.createdAt }).from(user).where(eq(user.id, who.id)),
+    read.select({ providerId: account.providerId, accountId: account.accountId, createdAt: account.createdAt }).from(account).where(eq(account.userId, who.id)),
+    read.select({ createdAt: session.createdAt, expiresAt: session.expiresAt }).from(session).where(eq(session.userId, who.id)),
+    read.select({ name: oauthClient.name, scopes: sql<string>`${oauthConsent.scopes}::text`, createdAt: oauthConsent.createdAt }).from(oauthConsent).innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId)).where(eq(oauthConsent.userId, who.id)),
+    read.select({ id: media.id, kind: media.kind, state: media.state, bytes: media.sent, at: media.madeAt }).from(media).where(eq(media.ownerId, who.id)).orderBy(media.madeAt),
+    read.select({ code: hosting.code, at: hosting.at }).from(hosting).where(eq(hosting.userId, who.id)).orderBy(hosting.at),
+    read.select({ at: owner.addedAt }).from(owner).innerJoin(user, eq(owner.email, sql`lower(${user.email})`)).where(and(eq(user.id, who.id), PROVEN)), // whoever only typed that email learns nothing from this
+    read.select({ n: wishLimit.searches }).from(wishLimit).where(eq(wishLimit.userId, who.id)),
   ]);
-  const { email, name, onTop, createdAt } = user!.results[0]!;
+  const { email, name, onTop, createdAt } = me!;
   return {
     account: {
       email, nickname: name, onlineLeaderboard: onTop, createdAt,
-      signInWith: accounts!.results.map((a) => (a.providerId === "credential" ? { way: "password", since: a.createdAt } : { way: a.providerId, id: a.accountId, since: a.createdAt })),
+      signInWith: accounts.map((a) => (a.providerId === "credential" ? { way: "password", since: a.createdAt } : { way: a.providerId, id: a.accountId, since: a.createdAt })),
     },
-    signedIn: sessions!.results.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
-    assistants: assistants!.results.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
-    files: files!.results.map((f) => ({ id: f.id, kind: f.kind, state: f.state, bytes: f.sent, since: new Date(f.made_at).toISOString() })),
+    ...(looksAfter && { looksAfterThisDomainSince: new Date(looksAfter.at) }),
+    ...(searches && { searchesADay: searches.n }),
+    signedIn: sessions.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
+    assistants: assistants.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
+    gamesOpened: games.map((g) => ({ code: g.code, at: new Date(g.at).toISOString() })), // the last two days: src/worker/hosting.ts
+    files: files.map(({ at, ...f }) => ({ ...f, since: new Date(at).toISOString() })),
   };
 }
 
 /** The same with their quizzes, as a file in pieces. One quiz at a time: somebody may have 50 MB of them, and every game waits while a piece is made. */
 export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<string> {
   yield `${JSON.stringify(await everythingAbout(db, who), null, 2).slice(0, -2)},\n  "quizzes": [`;
-  const { results } = await db.prepare("SELECT id FROM quiz WHERE owner_id = ? ORDER BY updated_at DESC").bind(who.id).all<{ id: string }>();
+  const all = await db.read.select({ id: quiz.id }).from(quiz).where(eq(quiz.ownerId, who.id)).orderBy(desc(quiz.updatedAt));
   let before = "\n";
-  for (const { id } of results) {
-    const q = await db.prepare("SELECT public, share, share_why, created_at, updated_at, data FROM quiz WHERE id = ? AND owner_id = ?").bind(id, who.id).first<{ public: number; share: string | null; share_why: string | null; created_at: number; updated_at: number; data: string }>();
+  for (const { id } of all) {
+    const [q] = await db.read.select({ public: quiz.public, share: quiz.share, why: quiz.shareWhy, createdAt: quiz.createdAt, updatedAt: quiz.updatedAt, data: quiz.data }).from(quiz).where(and(eq(quiz.id, id), eq(quiz.ownerId, who.id)));
     if (!q) continue; // deleted meanwhile
-    yield before + JSON.stringify({ id, public: Boolean(q.public), ...(q.share && { sharing: q.share }), ...(q.share_why && { refusedBecause: q.share_why }), createdAt: new Date(q.created_at).toISOString(), updatedAt: new Date(q.updated_at).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
+    yield before + JSON.stringify({ id, public: Boolean(q.public), ...(q.share && { sharing: q.share }), ...(q.why && { refusedBecause: q.why }), createdAt: new Date(q.createdAt).toISOString(), updatedAt: new Date(q.updatedAt).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
     before = ",\n";
   }
   yield "\n  ]\n}\n";
@@ -57,12 +65,11 @@ export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<stri
  * here the assistants, and the links of older emails. Whoever is left has read this mailbox, so the email is proven: all of it or nothing, as the site's owner is known by it.
  */
 export async function lockOut(db: Database, id: string) {
-  await db.batch([
-    db.prepare('DELETE FROM session WHERE "userId" = ?').bind(id),
-    ...["oauthAccessToken", "oauthRefreshToken", "oauthConsent"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "userId" = ?`).bind(id)),
-    db.prepare("DELETE FROM verification WHERE value = ?").bind(id),
-    db.prepare('UPDATE "user" SET "emailVerified" = true WHERE id = ?').bind(id),
-  ]);
+  await db.write(async (db) => {
+    for (const table of [session, oauthAccessToken, oauthRefreshToken, oauthConsent]) await db.delete(table).where(eq(table.userId, id));
+    await db.delete(verification).where(eq(verification.value, id));
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
+  });
 }
 
 /**
@@ -70,7 +77,8 @@ export async function lockOut(db: Database, id: string) {
  * whatever has happened since: so each use asks here, and after a new password (lockOut) or a deleted account it opens nothing.
  */
 export const stillAllowed = async (db: Database, { sub, azp, iat }: { sub?: string; azp?: unknown; iat?: number }) =>
-  (await db.prepare('SELECT 1 FROM "oauthConsent" WHERE "userId" = ? AND "clientId" = ? AND "createdAt" <= ?').bind(sub ?? "", String(azp), new Date(((iat ?? 0) + 1) * 1000).toISOString()).first()) !== null; // a key's time is in whole seconds
+  (await db.read.select({ n: count() }).from(oauthConsent)
+    .where(and(eq(oauthConsent.userId, sub ?? ""), eq(oauthConsent.clientId, String(azp)), lte(oauthConsent.createdAt, new Date(((iat ?? 0) + 1) * 1000)))))[0]!.n > 0; // a key's time is in whole seconds
 
 export const HOUR = 3_600_000;
 /** How long the history of games is kept. */
@@ -78,12 +86,11 @@ export const HISTORY_DAYS = 365;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
 export async function forget(db: Database, now: number) {
-  const past = new Date(now).toISOString();
-  await db.batch([
-    db.prepare('DELETE FROM "rateLimit" WHERE "lastRequest" < ?').bind(now - HOUR), // holds addresses
-    db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
-    db.prepare("DELETE FROM wish WHERE day < ?").bind(dayOf(now)),
-    db.prepare("DELETE FROM game WHERE began < ?").bind(now - HISTORY_DAYS * 24 * HOUR),
-    ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "expiresAt" < ?`).bind(past)),
-  ]);
+  const past = new Date(now);
+  await db.write(async (db) => {
+    await db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - HOUR)); // holds addresses
+    for (const counted of [mail, wish]) await db.delete(counted).where(lt(counted.day, dayOf(now)));
+    await db.delete(game).where(lt(game.began, now - HISTORY_DAYS * 24 * HOUR));
+    for (const table of [session, verification, oauthAccessToken, oauthRefreshToken, oauthClientAssertion]) await db.delete(table).where(lt(table.expiresAt, past));
+  });
 }

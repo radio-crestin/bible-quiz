@@ -22,7 +22,7 @@ const four = list.slice(0, 4), ids = four.map((d) => d.id);
 const some = [...ready.filter((r) => !isGeneral(r.id) && ids.some((id) => has(r.quiz, id))), ready.find((r) => !list.some((d) => has(r.quiz, d.id)))!];
 
 async function site() {
-  const { d1, db } = await table();
+  const { d1, db, right } = await table();
   await putReady(d1, some);
   await putDoubts(d1, four);
   const desk = new DoubtsDesk(d1, viewer);
@@ -34,7 +34,7 @@ async function site() {
   const decide = async (id: string, how: Decision, own?: Question) => desk.decide(id, how, (await open(id)).question, own);
   /** What a new version of the site does before it starts, with something else changed too, so that it does write. */
   const deploy = async (quizzes = some.map((r, i) => (i ? r : { ...r, quiz: { ...r.quiz, title: { ...r.quiz.title, en: `${r.quiz.title.en} (new)` } } }))) => (await putReady(d1, quizzes), putDoubts(d1, four));
-  return { d1, db, desk, now, open, decide, deploy };
+  return { d1, db, desk, now, open, decide, deploy, right };
 }
 
 test("every doubt is about a question of ours, says why with a verse, and proposes another one that could be asked", async () => {
@@ -161,13 +161,9 @@ describe("the owner's decisions", () => {
   });
 
   test("what is decided while a new version is put in the database holds too", async () => {
-    const { d1, now, decide } = await site();
-    const batch = d1.batch.bind(d1);
+    const { d1, now, decide, right } = await site();
     let once = false;
-    d1.batch = (async (statements: Parameters<typeof batch>[0]) => {
-      if (!once && statements.some((s) => s.sql.includes("INSERT INTO quiz"))) (once = true), await decide(ids[0]!, "taken"); // the texts to write were made before it
-      return batch(statements);
-    }) as typeof d1.batch;
+    right(/FROM site/, async () => { once = true; await decide(ids[0]!, "taken"); }); // the texts to write were made before it
     await putReady(d1, some.map((r) => ({ ...r, quiz: { ...r.quiz, title: { ro: `${r.quiz.title.ro}!`, en: `${r.quiz.title.en}!` } } })));
     expect(once).toBe(true);
     expect((await now(ids[0]!)).filter((q) => !sameQuestion(q.is!, four[0]!.proposal))).toEqual([]);

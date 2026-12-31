@@ -9,7 +9,7 @@ Object.defineProperties(navigator, {
   vibrate: { configurable: true, get: () => (phone.trembles ? (ms: number) => phone.felt.push(ms) : undefined) },
   userActivation: { configurable: true, get: () => ({ hasBeenActive: phone.touched }) },
 });
-const { feelAnswer, feelView } = await import("../src/client/feel");
+const { feelAnswer, feelMoved, feelView } = await import("../src/client/feel");
 
 const CODE = "123456";
 const see = (phase: View["phase"], index: number, type: "question" | "info" = "question", me = true) =>
@@ -47,6 +47,11 @@ test("the next game with the same code is felt from its first question, also whe
   expect(phone.felt.length).toBe(4);
 });
 
+test("being moved to another team is news once each time, however often the phone hears of it", () => {
+  expect([feelMoved(CODE, 5), feelMoved(CODE, 5), feelMoved(CODE, 9), feelMoved(CODE, 9)]).toEqual([true, false, true, false]);
+  expect(phone.felt.length).toBe(2);
+});
+
 test("nothing trembles for who only looks, on a slide without a question, or before a touch; and a phone that cannot raises no error", () => {
   see("ready", 0, "question", false);
   see("ready", 0, "info");
@@ -69,7 +74,7 @@ test("only the big screen, the window for its music, the page of somebody who pl
   expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["alone.ts", "pages/host.tsx", "pages/music.tsx", "pages/play.tsx", "pages/screen.tsx"]);
   expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "pages/home.tsx", "start.tsx"]); // each press that leads into a game alone: its first question is then heard
   expect(that(/vibrate/)).toEqual(["feel.ts"]);
-  expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
+  expect(that(/\/feel"/)).toEqual(["pages/play.tsx", "reveal.tsx"]); // the second: the drums at the end, on a player's phone
 });
 
 test("each hymn is there, short enough to come at once, with where it comes from", () => {

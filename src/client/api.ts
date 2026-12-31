@@ -4,7 +4,6 @@ import type { AdminQuizFull } from "../worker/admin";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
-import type { Decision, Doubts } from "../worker/doubts";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropGame, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
@@ -18,7 +17,7 @@ export type { QuizCard, QuizFull, Subject, Viewer };
 
 /** What the server refused, with words for the person. */
 export class Failed extends Error {
-  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }) {
+  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }, /** In English, for an assistant. */ readonly detail?: string) {
     super(fault);
   }
   get words(): string {
@@ -31,8 +30,8 @@ export class Failed extends Error {
 }
 export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
 
-export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method };
+export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = { method, signal };
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   let response: Response;
   try {
@@ -40,9 +39,12 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   } catch {
     throw new Failed("offline");
   }
+  return answerOf<T>(response);
+}
+async function answerOf<T>(response: Response): Promise<T> {
   const type = response.headers.get("content-type") ?? "";
-  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"] } | null) : null;
-  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at);
+  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"]; detail?: string } | null) : null;
+  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at, answer?.detail);
   return answer as T;
 }
 
@@ -52,6 +54,32 @@ export const siteFacts = () => call<Site>("GET", "/api/site");
 /** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
 export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }
 export interface Chosen { title: Text; wanted: number; questions: Picked[]; sources: NonNullable<Quiz["source"]>[] }
+/** What the server does for a wish, told as it begins. */
+export type Step = "verses" | "questions" | "choosing";
+/** Questions for a wish. The answer comes in lines: each step, and then all the questions at once. */
+export async function choose(wish: string, not: string[], onStep: (step: Step) => void): Promise<Chosen> {
+  let response: Response;
+  try {
+    response = await fetch(ownWay("/api/wish"), { method: "POST", body: JSON.stringify({ wish, not }), headers: { "content-type": "application/json", accept: "text/event-stream" } });
+  } catch {
+    throw new Failed("offline");
+  }
+  if (!response.ok) await answerOf(response); // it says why
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  for (let text = ""; ; ) {
+    const { value, done } = await reader.read().catch(() => { throw new Failed("offline"); });
+    text += value ?? "";
+    const lines = text.split("\n\n");
+    text = lines.pop()!;
+    for (const line of lines) {
+      const told = JSON.parse(line.slice("data: ".length)) as { step?: Step; done?: Chosen; error?: string };
+      if (told.error) throw new Failed(told.error);
+      if (told.done) return told.done;
+      if (told.step) onStep(told.step);
+    }
+    if (done) throw new Failed("offline"); // it broke off
+  }
+}
 /** Where the site's code can be read, once everyone can. */
 export const source = store<string | null>(null);
 export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});
@@ -95,8 +123,8 @@ export const quizzes = {
     return { id, version, public: standing === "public", mine: false, shared: { standing, asked: true, ...(why && { why }) }, quiz, problems };
   },
   correct: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/admin/quizzes/${id}`, { version, quiz }),
-  /** Of the questions that are here, by their ids. */
-  make: (title: Text, questions: string[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
+  /** Of the questions that are here, by their ids, and of those they wrote. */
+  make: (title: Text, questions: (string | Pick<Question, "text" | "options" | "reference" | "explanation">)[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),
   /** The quiz as it would be saved, and what is still to be finished in it. */
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
@@ -112,13 +140,6 @@ export const reports = {
   correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
 };
 
-/** The questions that are wrong or doubtful, for the site's owner. */
-export const doubts = {
-  list: () => call<Doubts>("GET", "/api/admin/doubts"),
-  decide: (id: string, decision: Decision, was: Question, own?: Question) => call<{ quizzes: number }>("POST", "/api/admin/doubts/decide", { id, decision, was, own }),
-  undo: (id: string) => call<null>("POST", "/api/admin/doubts/undo", { id }),
-};
-
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
   const pass = passOf(code, "host")!;
@@ -126,11 +147,34 @@ export async function changeGame(code: string, quizId: string) {
   keepPass(code, "host", { ...pass, quizId });
 }
 
+/** A running game of the account that is signed in: src/worker/hosting.ts. */
+export interface Hosted { code: string; title: Text; way: "hall" | "friends"; over: boolean }
+/** The games this account runs, on whichever device they were opened. */
+export const hosted = () => (me.value ? call<Hosted[]>("GET", "/api/games") : Promise.resolve([]));
+/** This browser may run the game from now on, too, if it is signed in to the account that opened it. */
+export async function runToo(code: string): Promise<boolean> {
+  try {
+    if (me.value === undefined) await loadMe();
+    if (!me.value) return false;
+    const { token, quizId } = await call<{ token: string; quizId?: string }>("POST", `/api/games/${code}/host`);
+    keepPass(code, "host", { token, quizId, plays: false, by: me.value.id });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whoever opened a game goes to their place in it, or to its controls. */
 export function takePlace(code: string, plays: boolean) {
   const pass = passOf(code, "host");
   if (pass) keepPass(code, "host", { ...pass, plays });
   go(plays ? `/${code}` : `/host/${code}`, { replace: true });
+}
+
+/** Whoever opened the game plays in it from this device: once the room knows, they go to their place. */
+export function willPlay(code: string) {
+  const pass = passOf(code, "host");
+  if (pass) keepPass(code, "host", { ...pass, plays: true });
 }
 
 /** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */

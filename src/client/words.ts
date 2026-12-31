@@ -1,18 +1,23 @@
-import { isEnglish, languageOf } from "../shared/address";
+import { isEnglish, languageOf, pageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
 import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
+import { WARM } from "./words-warm-up";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
+/** What the site is called in Romanian: each domain may have its own, which the server writes in the page. */
+export const NAME = document.documentElement.dataset?.name ?? "Concurs Biblic";
+
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
-  appName: ["Concurs Biblic", "Bible Quiz"],
+  appName: [NAME, "Bible Quiz"],
   ...LOOK,
   ...MAKE,
+  ...WARM,
   ...ONLINE,
   ...MEDIA,
   ...TEAMS,
@@ -27,6 +32,9 @@ const WORDS = {
   soundIsOff: ["sunet oprit", "sound off"],
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
+  stopMusic: ["Oprește muzica", "Stop the music"],
+  startMusic: ["Pornește muzica", "Start the music"],
+  musicStopped: ["oprită", "stopped"],
   musicTitle: ["Muzica pe ecranul mare", "Music on the big screen"],
   musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoanele celorlalți.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the other phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
@@ -144,8 +152,10 @@ const WORDS = {
   elsewhereBody: ["Jocul tău este deschis în altă filă sau fereastră.", "Your game is open in another tab or window."],
   playHere: ["Joacă aici", "Play here"],
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
-  leaveHostAuto: ["Jocul continuă automat. Poți reveni de pe pagina principală, din același browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
-  leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare. Poți reveni de pe pagina principală, din același browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
+  leaveHostAuto: ["Jocul continuă automat.", "The game goes on by itself."],
+  leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare.", "The game waits for you. Only a question that is already open ends by itself, on its own time."],
+  leaveBackHere: ["Poți reveni de pe pagina principală, din același browser.", "Come back to it from the home page, in this browser."],
+  leaveBackAnywhere: ["Poți reveni de pe pagina principală, din contul tău, și de pe alt dispozitiv.", "Come back to it from the home page, on any device where you're signed in."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
   yourGames: ["Jocuri neterminate", "Unfinished games"],
@@ -174,6 +184,8 @@ const WORDS = {
   noPlayers: ["Încă n-a intrat nimeni.", "Nobody has joined yet."],
   remove: ["Scoate din joc", "Remove from the game"],
   away: ["plecat", "away"],
+  paused: ["în pauză", "paused"],
+  onPause: ["În pauză:", "Paused:"],
   nextStart: ["Pornește jocul", "Start the game"],
   nextOptions: ["Arată variantele", "Show the options"],
   nextClose: ["Încheie întrebarea", "End the question"],
@@ -181,7 +193,7 @@ const WORDS = {
   nextSlide: ["Continuă", "Continue"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["Jocul continuă automat. Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
+  autoHint: ["Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe. Fiecare întrebare își păstrează timpul, iar viteza contează.", "Off: after each answer, you press to go on. Each question keeps its own time, and speed still counts."],
   pause: ["Pauză", "Pause"],
   isPaused: ["Jocul e în pauză", "The game is paused"],
   goOn: ["Continuă automat", "Go on by itself"],
@@ -198,10 +210,18 @@ const WORDS = {
   copyLink: ["Copiază linkul", "Copy the link"],
   nextTitle: ["Mai joci unul?", "Play another?"],
   nextNew: ["Pe acestea nu le-ai jucat încă.", "You haven't played these yet."],
+  suggestTitle: ["Ce jucăm acum?", "What do we play next?"],
+  suggestHint: ["Apasă pe un concurs ca să îl propui tuturor. Gazda alege.", "Tap a quiz to suggest it to everyone. The host chooses."],
+  suggested: ["Propunerile jucătorilor", "The players suggest"],
+  suggestedHint: ["Apasă pe cel care îți place și ție. Gazda alege.", "Tap the one you want too. The host chooses."],
+  suggestedChoose: ["Apasă pe unul și toți trec la el.", "Tap one and everyone goes on to it."],
+  suggestedMore: ["Încă {n} propuneri", "{n} more suggestions"],
+  suggestedOneMore: ["Încă o propunere", "1 more suggestion"],
+  suggestedWall: ["Gazda alege. Propune și tu, de pe telefon.", "The host chooses. Suggest one on your phone."],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
-  notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
-  notHostHint: ["Folosește browserul din care ai pornit jocul.", "Only the browser that started it can run it."],
+  notHost: ["Doar gazda poate conduce jocul.", "Only the host can run this game."],
+  notHostHint: ["Ești gazda? Intră în contul cu care ai pornit jocul sau folosește browserul din care l-ai pornit.", "Are you the host? Sign in to the account you started it with, or use the browser you started it in."],
 
   // Big screen
   fullScreen: ["Ecran complet", "Full screen"],
@@ -270,12 +290,13 @@ const WORDS = {
   newPasswordNow: ["Intră cu noua parolă.", "Now sign in with it."],
   linkOver: ["Linkul nu mai merge", "This link no longer works"],
   linkOverWhy: ["A fost folosit deja, a trecut o oră sau parola s-a schimbat între timp. Cere altul.", "It was used already, an hour has passed, or the password was changed since. Ask for another one."],
+  inviteOverWhy: ["Ai deja acces? Intră în cont. Altfel, cere-i celui care te-a adăugat să îți trimită emailul din nou.", "Do you have access already? Sign in. If not, ask whoever added you to send you the email again."],
   linkAgain: ["Cere alt link", "Ask for another link"],
   emailTaken: ["Există deja un cont cu acest email.", "There is already an account with this email."],
   install: ["Instalează aplicația", "Install the app"],
   installShort: ["O deschizi dintr-o atingere, pe tot ecranul", "Opens with one tap, on the whole screen"],
   installTitle: ["Ia jocul cu tine", "Take the game with you"],
-  installWhy: ["Pune Concurs Biblic printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.", "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
+  installWhy: [`Pune ${NAME} printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.`, "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
   installShare: ["Atinge „Partajați”. Dacă nu vezi butonul, deschide întâi meniul paginii, de lângă adresă.", "Tap “Share”. If you don't see its icon, first open the page menu, next to the address."],
   installAdd: ["Alege „Adăugați la ecranul principal”.", "Choose “Add to Home Screen”."],
   installDone: ["Atinge „Adăugați”. Gata!", "Tap “Add”. That's it!"],
@@ -443,22 +464,44 @@ if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("
 /** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
 export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
 /** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
-export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
+export const chooseLang = (to: Lang) => {
+  if (!onWall()) localStorage.setItem("bq:lang", to); // a projector is nobody's own, and often in the host's browser: a choice there is for that screen, until the host makes another
+  lang.set(to);
+};
+const onWall = () => pageOf(location.pathname).startsWith("/screen/");
+
+/** What the page spoke before it was in somebody's game. */
+let own: Lang | null = null;
+/** A game is in its host's language, on the big screen and for each player who has chosen none: what they chose, before or in the game, stays theirs, also where the link says another. */
+export function speakAs(host: Lang) {
+  const chosen = onWall() ? null : known(localStorage.getItem("bq:lang"));
+  own ??= languageOf(navigator.languages, navigator.userAgent);
+  lang.set(chosen ?? host);
+}
+/** Out of that game, the rest of the site is in the person's own language again. */
+export function speakOwn() {
+  if (own) lang.set(known(localStorage.getItem("bq:lang")) ?? own);
+  own = null;
+}
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
+/** What the open page calls itself in the browser, if it has more to say than the site's name: useTitle() in ui.tsx. */
+export const pageTitle = store<string | null>(null);
 /** The page itself speaks the language too: its title, and the name that the app is installed with. */
 const dress = () => {
   document.documentElement.lang = lang.value;
-  document.title = t.appName;
+  document.title = pageTitle.value ?? t.appName;
   document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
   document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
+pageTitle.watch(dress);
 dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
+  account: [["cont", "conturi"], ["account", "accounts"]],
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
   person: [["persoană", "persoane"], ["person", "people"]],

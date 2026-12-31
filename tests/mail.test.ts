@@ -147,7 +147,7 @@ test("the email goes to the address in the settings, with the key and the sender
   const own = service("own", () => answer());
   const log = spyOn(console, "error").mockImplementation(() => {});
   try {
-    const go = () => send({ TELNYX_URL: `${own.url.origin}/v2`, TELNYX_API_KEY: "a-key", MAIL_FROM: "from@example.com" } as Env, resetMail("a@example.com", "ro", "https://example.com/new-password#x"));
+    const go = () => send({ TELNYX_URL: `${own.url.origin}/v2`, TELNYX_API_KEY: "a-key", MAIL_FROM: "from@example.com" } as Env, resetMail("a@example.com", "ro", "Concurs Biblic", "https://example.com/new-password#x"));
     const right = { at: "own", path: "/v2/email_messages", key: "Bearer a-key", from: "from@example.com" };
     await go();
     expect(took).toEqual([right]);
@@ -175,7 +175,7 @@ test("the email goes to the address in the settings, with the key and the sender
 });
 
 test("no word of one language in the other's email", () => {
-  const [ro, en] = (["ro", "en"] as const).map((lang) => resetMail("a@example.com", lang, "https://example.com/new-password#x"));
+  const [ro, en] = (["ro", "en"] as const).map((lang) => resetMail("a@example.com", lang, "Concurs Biblic", "https://example.com/new-password#x"));
   expect([ro!.html, ro!.text].join()).not.toMatch(/quiz|password(?!#)/i);
   expect([en!.html, en!.text].join()).not.toMatch(/concurs|parol/i);
 });

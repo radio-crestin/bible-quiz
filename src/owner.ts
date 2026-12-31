@@ -3,6 +3,8 @@
  * Only who can change the site's database can run it, so making an account first gives nobody anything.
  * Google proves an email; an account made with a password alone needs --sure, once the person has said that they made it.
  */
+import { and, eq, ne, sql } from "drizzle-orm";
+import { account as ways, quiz, site, user } from "./db/schema";
 import { Database } from "./host/db";
 
 const email = Bun.argv.slice(2).find((a) => !a.startsWith("--"))?.toLowerCase();
@@ -11,19 +13,19 @@ if (process.env.OWNER_EMAIL?.trim()) throw new Error("OWNER_EMAIL is set, and it
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 
 const db = new Database(process.env.DATABASE_URL);
-const account = await db
-  .prepare(`SELECT id, name, "createdAt", EXISTS (SELECT 1 FROM account WHERE "userId" = u.id AND "providerId" = 'google') AS proven FROM "user" u WHERE email = ?`)
-  .bind(email).first<{ id: string; name: string; createdAt: Date; proven: boolean }>();
+const [account] = await db.read.select({
+  id: user.id, name: user.name, createdAt: user.createdAt, proven: sql<boolean>`EXISTS (SELECT 1 FROM ${ways} WHERE ${ways.userId} = ${user.id} AND ${ways.providerId} = 'google')`,
+}).from(user).where(eq(user.email, email));
 if (!account) throw new Error(`No account has the email ${email}. Make it on the site first.`);
 const who = `${account.name} (${email}), with an account since ${account.createdAt.toISOString()}`;
 if (!account.proven && !Bun.argv.includes("--sure")) {
   console.log(`${who}, signed up with a password, so nothing proves that the email is theirs.\nDid they tell you that they made it? Then: bun src/owner.ts ${email} --sure`);
   process.exit(1);
 }
-await db.batch([
+await db.write(async (db) => {
   // What the owner before them had made public is the site's from now on: it goes to the new owner to look after.
-  db.prepare("UPDATE quiz SET owner_id = NULL WHERE public = 1 AND owner_id = (SELECT value FROM site WHERE key = 'owner') AND owner_id <> ?").bind(account.id),
-  db.prepare("INSERT INTO site (key, value) VALUES ('owner', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(account.id),
-]);
+  await db.update(quiz).set({ ownerId: null }).where(and(eq(quiz.public, 1), sql`${quiz.ownerId} = (SELECT ${site.value} FROM ${site} WHERE ${site.key} = 'owner')`, ne(quiz.ownerId, account.id)));
+  await db.insert(site).values({ key: "owner", value: account.id }).onConflictDoUpdate({ target: site.key, set: { value: account.id } });
+});
 await db.close();
 console.log(`${who}, is the site's owner.`);

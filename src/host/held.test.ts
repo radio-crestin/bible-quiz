@@ -210,7 +210,7 @@ class Hall extends LiveObject {
   async tell(size: number) { for (const ws of this.ctx.getWebSockets()) if (ws.readyState === LiveSocket.OPEN) ws.send("x".repeat(size)); } // one that fell behind is closed while the others are told
 }
 test("phones that stop reading are closed, the furthest behind first, once all of them together have too much unread; the others hear everything", async () => {
-  const { db } = await freshDatabase();
+  const { db } = await freshDatabase("migrations");
   const live = new LiveHost(db);
   const halls = live.namespace("hall", Hall, () => ({}));
   await live.start();

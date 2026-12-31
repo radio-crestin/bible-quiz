@@ -2,6 +2,7 @@
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";
+import { DRUMS_MS, PLACES_MS, suspenseUntil } from "./pace";
 import { sound } from "./sound";
 import { store } from "./store";
 
@@ -16,28 +17,39 @@ export const soundWaits = store(false);
 const HAND = 1.6; // the tune is made for a hall: from the small speaker of a phone it would be lost
 const LATE_MS = 3000; // whoever comes to a moment that began longer ago than this, as from another app, is not told of it any more
 
-/** Of one page: `sounds` in what the server tells it. `clock`: the server's time. */
-export function aloneSound(clock: () => number) {
+/** Of one page: `sounds` in what the server tells it. `clock`: the server's time, and whether it `stands` still until the game goes on. */
+export function aloneSound(clock: () => number, stands = () => false) {
   let view: View | null = null, told = "", on = false;
-  let leave: (() => void)[] = [];
+  let leave: (() => void)[] = [], ending: ReturnType<typeof setTimeout>[] = [];
   const hidden = () => document.visibilityState === "hidden";
+  /** The third and the second place, the drums, and who won: as long as the page tells it (reveal.tsx), whether it is heard is seen each time. */
+  const ends = (of: View, points: boolean) => {
+    const until = suspenseUntil(of), [first, second, third] = PLACES_MS, last = (of.teams ?? of.top)!, waits = (i: number) => last[i]?.score && last[i].rank > 1; // two in the first place are told together
+    const at = (moment: number, what: () => void) => { const wait = moment - clock(); if (wait > 0) ending.push(setTimeout(() => on && what(), wait)); };
+    if (waits(2)) at(of.since + third, () => cues.place(3));
+    if (waits(1)) at(of.since + second, () => cues.place(2));
+    at(of.since + first - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
+    at(until, () => (cues.over(points), now()));
+  };
   const now = () => {
     // Nothing from a tab behind another one, or from a pocket.
-    const wanted = Boolean(view) && !lone.value.off && !hidden(), may = wanted && sound.awake, anew = may && !on;
+    const wanted = Boolean(view) && !lone.value.off && !hidden() && !stands(), may = wanted && sound.awake, anew = may && !on;
     soundWaits.set(wanted && sound.waits);
     if (on && !may) cues.silence();
     on = may;
     if (anew) cues.prepare(true);
     if (!view) return;
     const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}`) !== before;
+    if (next) ending = (ending.forEach(clearTimeout), []);
+    if (next && suspenseUntil(view)) ends(view, hosts || (me?.score ?? 0) > 0);
     if (!on) return;
-    const tune = phase === "podium" || (phase === "lobby" && (hosts || Boolean(me))); // the game's own, until the first question; whoever is still at the door hears nothing
+    const tune = (phase === "podium" && clock() >= suspenseUntil(view)) || (phase === "lobby" && (hosts || Boolean(me))); // the game's own, until the first question; whoever is still at the door hears nothing
     if (!next && !anew) return cues.lobby(tune, HAND);
     if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
       if (phase === "reveal" && (hosts || me?.result)) cues.told(me?.result ?? { right: true, answered: true });
-      if (phase === "podium") cues.over(hosts || (me?.score ?? 0) > 0);
+      if (phase === "podium" && !suspenseUntil(view)) cues.over(hosts || (me?.score ?? 0) > 0);
     } else if (next) cues.quiet();
     if (phase === "open") cues.think((view.closesAt - clock()) / 1000);
     cues.lobby(tune, HAND);
@@ -57,7 +69,10 @@ export function aloneSound(clock: () => number) {
         document.addEventListener("visibilitychange", turned);
         leave = [sound.watch(now), lone.watch(now), sound.wakeOnTouch(() => {}), () => playsAlone(false), () => document.removeEventListener("visibilitychange", turned)];
         if (!hidden()) void sound.wake(); // whoever pressed something on their way here, as "in different places", need not press again
-      } else if (!view) leave = (leave.forEach((l) => l()), []);
+      } else if (!view) {
+        ending = (ending.forEach(clearTimeout), []);
+        leave = (leave.forEach((l) => l()), []);
+      }
       now();
     },
   };

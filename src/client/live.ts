@@ -3,7 +3,8 @@ import { icons } from "./art";
 import { heldUntil } from "./pace";
 import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
-import { lang } from "./words";
+import { lang, speakAs, speakOwn } from "./words";
+import type { Question } from "../shared/quiz";
 import { stepOf } from "../shared/steps";
 import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
@@ -24,12 +25,18 @@ export const passes = () => Object.keys(localStorage).flatMap((k) => {
   return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+/** The games taken off this browser's list: one of the account's own would else come back to it, as the server still has it. */
+const LEFT = "bq:left";
+export const leftGames = (): string[] => JSON.parse(localStorage.getItem(LEFT) ?? "[]");
+export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.stringify([...leftGames().filter((c) => c !== code), code].slice(-20)));
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
-/** The server's clock: every screen counts by it, whatever this device thinks the time is. */
-let offset = 0;
-export const serverNow = () => Date.now() + offset;
+/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, from `frozen` until the server says that the game goes on. */
+let offset = 0, frozen = 0;
+export const serverNow = () => frozen || Date.now() + offset;
+export const isFrozen = () => frozen > 0;
+const isHidden = () => document.visibilityState === "hidden";
 
 export interface Live {
   view: View | null;
@@ -37,6 +44,7 @@ export interface Live {
   refused: Refusal | null;
   chosen: Chosen | null; // who chose what, once this player asked
   places: Places | null; // and the leaderboard
+  warmUps: Question[] | null; // and the warm-up questions, in the lobby
   say(message: ToServer): void;
   retry(): void;
 }
@@ -47,6 +55,7 @@ export function useLive(code: string, role: Role): Live {
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
+  const [warmUps, setWarmUps] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
 
@@ -59,6 +68,7 @@ export function useLive(code: string, role: Role): Live {
     let best = Infinity;
     let seen: View | null = null;
     let joined = false;
+    let spoken: string | undefined;
     const as = role === "player" ? "player" : "host";
 
     const open = () => {
@@ -71,7 +81,7 @@ export function useLive(code: string, role: Role): Live {
         best = Infinity;
         const pass = passOf(code, as);
         // Among friends the one who opened the game plays too: their phone has both passes.
-        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value });
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value, away: isHidden() || undefined });
         for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
         beat = setInterval(() => {
           if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
@@ -90,20 +100,25 @@ export function useLive(code: string, role: Role): Live {
           if (best === Infinity) offset = m.now - Date.now();
           tries = 0;
           icons.set(m.icons ?? false);
+          if (m.lang && m.lang !== spoken) speakAs((spoken = m.lang)); // told in every view: only a new one changes the page
           const step = stepOf(seen, m, joined);
           if (joined) tellStep({ step: "game joined", way: m.way });
           if (step) tellStep({ step, way: m.way });
           joined = false;
+          if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
+          if (m.phase !== "reveal" && m.phase !== "board") setChosen(null); // the next game in this room has a question with the same number
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
+        else if (m.t === "paused") setView((v) => v && { ...v, paused: m });
         else if (m.t === "chosen") setChosen(m);
         else if (m.t === "places") setPlaces(m);
         else if (m.t === "joined") {
           joined = true; // the picture that comes next says which game it is
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else setRefused(m.why);
+        } else if (m.t === "warmUp") setWarmUps(m.questions);
+        else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
         if (socket.current !== ws) return;
@@ -125,9 +140,12 @@ export function useLive(code: string, role: Role): Live {
       again = setTimeout(open, Math.min(400 * 2 ** tries++, 5000) * (0.7 + Math.random() * 0.6));
     };
     // A phone that wakes up, or finds its network again, does not wait for the next try.
+    // Looking away pauses its player, and coming back ends that.
     const wake = () => {
-      if (over || document.visibilityState === "hidden") return;
-      const ws = socket.current;
+      if (over) return;
+      const ws = socket.current, away = isHidden();
+      if (ws?.readyState === WebSocket.OPEN && role === "player") ws.send(JSON.stringify({ t: "away", on: away } satisfies ToServer));
+      if (away) return void (seen?.way === "alone" && seen.phase !== "podium" && (frozen ||= serverNow()));
       if (!ws) return open();
       if (ws.readyState !== WebSocket.OPEN) return;
       const asked = Date.now();
@@ -136,12 +154,15 @@ export function useLive(code: string, role: Role): Live {
     };
     open();
     addEventListener("online", wake);
+    addEventListener("focus", wake); // some browsers say only this when they come back
     document.addEventListener("visibilitychange", wake);
     return () => {
       over = true;
+      frozen = 0;
       clearTimeout(again);
       clearInterval(beat);
       removeEventListener("online", wake);
+      removeEventListener("focus", wake);
       document.removeEventListener("visibilitychange", wake);
       const ws = socket.current;
       socket.current = null;
@@ -158,6 +179,7 @@ export function useLive(code: string, role: Role): Live {
     };
   }, [code, role, round]);
 
+  useEffect(() => speakOwn, []);
   // A question is open for as long as its words take in the languages on the screens.
   const shown = useStore(lang), told = useRef(shown);
   useEffect(() => {
@@ -167,13 +189,14 @@ export function useLive(code: string, role: Role): Live {
   }, [shown]);
 
   return {
-    view, link, refused, chosen, places,
+    view, link, refused, chosen, places, warmUps,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
-      if (m.t === "gone") goodbye.current = true;
+      if (m.t === "gone" || m.t === "end") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
+      setRefused(null);
       setLink("joining");
       setRound((n) => n + 1);
     },

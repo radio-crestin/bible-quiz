@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "test": "bun test src/host tests",
     "test:full": "bun scripts/test-full.ts",
+    "test:release": "bun scripts/test-release.ts",
     "load": "bun scripts/load/run.ts",
     "start": "bun src/server.ts",
     "prepare-site": "bun src/prepare.ts"
@@ -20,6 +21,7 @@
     "@fontsource-variable/rubik": "6.0.0",
     "@modelcontextprotocol/server": "2.6.0",
     "better-auth": "1.7.32",
+    "drizzle-orm": "0.45.4",
     "hono": "5.0.6",
     "pg": "8.23.1",
     "preact": "11.3.0",

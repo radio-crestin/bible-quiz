@@ -24,17 +24,18 @@ const listed = (heading: string) => {
 const ADDRESSES = listed("The addresses"), TOOL = listed("The tools"), MESSAGE = listed("In a game");
 
 /** What stands before many addresses, and answers nobody by itself. */
-const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*"];
+const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*", "ALL /api/admin/sites", "ALL /api/admin/owners"];
 
 // ---------------------------------------------------------------- the people
 
 const t = (s: string) => ({ ro: s, en: s });
 const word = (of: string) => `${of}${crypto.randomUUID().replace(/[^a-z]/g, "")}`.slice(0, 18);
-/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. */
-const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete") };
+/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. `note`: what the site's owner noted about her question, which not even she is told. */
+const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete"), note: word("notita") };
 const slide = (id: string): Slide => ({ type: "question", id, text: t(hers.question), options: [{ text: t(hers.option), correct: true }, { text: t("Nu"), correct: false }], points: 1000, reference: t(hers.verse), explanation: t(hers.why), showText: true });
 const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz/1", title: t(title), description: t(""), autoAdvance: false, slides });
 
+const LOOKS_AFTER = `${word("numit")}@example.com`;
 const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
 let ana: Person, dan: Person, owner: Person, visitor: Person;
 let her: { id: string; quiz: string; asked: string; code: string; report: number; file: string };
@@ -69,6 +70,7 @@ beforeAll(async () => {
   owner = new Person();
   await owner.send("POST", "/api/auth/sign-in/email", { email: OWNER, password: "numai-a-mea" });
   expect((await owner.send("GET", "/api/me")).body.owner).toBe(true);
+  expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz, said: hers.note, was: "" })).status).toBe(200);
 }, 60_000);
 
 // ---------------------------------------------------------------- the addresses
@@ -80,6 +82,12 @@ const TRY: Record<string, () => Ask> = {
   "GET /*": () => ["/", undefined, 200],
   "GET /healthz": () => ["/healthz", undefined, 200],
   "GET /readyz": () => ["/readyz", undefined, 200],
+  "GET /robots.txt": () => ["/robots.txt", undefined, 200],
+  "GET /sitemap.xml": () => ["/sitemap.xml", undefined, 200],
+  "GET /llms.txt": () => ["/llms.txt", undefined, 200],
+  "GET /:page": () => [`/quiz/${her.quiz}.md`, undefined, 404],
+  "GET /site.webmanifest": () => ["/site.webmanifest", undefined, 200],
+  "GET /pictures/:name": () => ["/pictures/people-david.webp", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
@@ -97,11 +105,15 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/me/top": () => [`/api/me/top?of=${her.id}`, { onTop: true }],
   "GET /api/me/data": () => [`/api/me/data?of=${her.id}`],
   "GET /api/quizzes": () => [`/api/quizzes?ids=${her.quiz}`, undefined, 200],
+  "GET /api/quizzes/:id/page": () => [`/api/quizzes/${her.quiz}/page`, undefined, 404],
+  "GET /api/listed": () => ["/api/listed", undefined, 200],
+  "GET /api/listed/:theme": () => ["/api/listed/people", undefined, 200],
   "GET /api/subjects": () => ["/api/subjects", undefined, 200],
   "GET /api/order": () => [`/api/order?sort=played&search=${hers.title}`, undefined, 200],
   "POST /api/quizzes": () => ["/api/quizzes", quizOf([], "Al altcuiva")],
   "POST /api/quizzes/check": () => ["/api/quizzes/check", quizOf([], "Al altcuiva")],
   "POST /api/wish": () => ["/api/wish", { wish: "5 despre Moise" }, 200],
+  "POST /api/questions": () => ["/api/questions", { words: hers.question }, 200],
   "POST /api/made": () => ["/api/made", { title: t("Al altcuiva"), questions: [her.asked] }],
   "GET /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`],
   "PUT /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`, { version: 1, quiz: quizOf([], "Luat") }],
@@ -121,6 +133,8 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
+  "GET /api/games": () => ["/api/games"],
+  "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}],
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
@@ -136,14 +150,23 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/days": () => ["/api/admin/days"],
   "GET /api/admin/games": () => ["/api/admin/games"],
   "GET /api/admin/people": () => ["/api/admin/people"],
+  "PUT /api/admin/people/searches": () => ["/api/admin/people/searches", { email: OWNER, searches: 20 }],
   "GET /api/admin/quizzes": () => ["/api/admin/quizzes"],
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "PUT /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`, { version: 99, quiz: quizOf([], "Schimbat de altul") }],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/warm-up": () => ["/api/admin/warm-up"],
+  "PUT /api/admin/warm-up": () => ["/api/admin/warm-up", { on: false, questions: [], version: 1_000_000 }], // not the one that is there: nothing changes
+  "GET /api/admin/sites": () => ["/api/admin/sites"],
+  "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
+  "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
+  "GET /api/admin/notes": () => ["/api/admin/notes"],
+  "GET /api/admin/notes/list": () => ["/api/admin/notes/list"],
+  "PUT /api/admin/notes": () => ["/api/admin/notes", { id: her.asked, said: hers.note, was: "" }], // it says so already
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts
@@ -175,6 +198,40 @@ const everythingOf = async (person: Person) => {
   return { data, reports: (await person.send("GET", "/api/reports")).body };
 };
 
+describe("what the owner notes about a question", () => {
+  test("is in nothing but the admin: not for its maker, nor in a game, nor on a public quiz's pages, nor for an assistant", async () => {
+    // A quiz of its own, as it is public for a while, and the site remembers what it found among the public ones.
+    const asked = crypto.randomUUID(), question = word("notata"), note = word("nota");
+    const { id } = (await ana.send("POST", "/api/quizzes", quizOf([{ ...slide(asked), text: t(question) }], word("cunota")))).body;
+    expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz: id, said: note, was: "" })).body.said).toBe(note);
+    const said: [string, string][] = [], ask = async (who: string, person: Person, method: string, path: string, body?: unknown) => {
+      const answer = await person.raw(method, path, body), text = await answer.text();
+      expect([who, path, answer.status]).toEqual([who, path, 200]);
+      said.push([`${who}: ${path}`, text]);
+    };
+    await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
+    try {
+      for (const [who, person] of [["its maker", ana], ["another person", dan], ["the owner, outside the admin", owner]] as const)
+        for (const path of [`/api/quizzes/${id}`, `/api/quizzes?ids=${id}`, "/api/quizzes?mine", "/api/reports", "/api/me"]) await ask(who, person, "GET", path);
+      for (const path of [`/api/quizzes/${id}/page`, `/quiz/${id}`, `/quiz/${id}.md`, "/admin", `/admin/quizzes/${id}`]) await ask("a visitor", new Person(), "GET", path);
+      for (const [tool, input] of [["get_quiz", { id }], ["search_questions", { words: question }]] as const) for (const [who, person] of [["its maker", ana], ["another person", dan]] as const) await ask(who, person, "POST", `/api/tools/${tool}`, input);
+      const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+      const [host, screen, player] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "screen" }), await Seat.player(code)];
+      await host.until((s) => s.view!.players === 1);
+      host.next();
+      await host.phase("ready");
+      host.next();
+      await answers(player, 0);
+      await Promise.all([host, screen, player].map((s) => s.phase("reveal")));
+      for (const [who, seat] of [["the host", host], ["the big screen", screen], ["a player", player]] as const) said.push([who, seat.heard.join("")]);
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${id}'`);
+    }
+    expect(said.filter(([, text]) => text.includes(note)).map(([where]) => where)).toEqual([]);
+    expect(said.filter(([where, text]) => /^the (host|big screen)|its maker: \/api\/quizzes\/|get_quiz/.test(where) && !text.includes(question)).map(([where]) => where)).toEqual([]); // the question itself is where it is looked for
+  });
+});
+
 describe("the addresses", () => {
   test("the list has each one, and says who may use it", () => {
     const real = [...addresses(), ...Object.keys(CHECKS).map((path) => `GET ${path}`)].map((a) => a.replace(/\{[^/]*\}/g, "")).filter((a) => !DOORS.includes(a)).sort();
@@ -196,7 +253,7 @@ describe("the addresses", () => {
       };
       const title = address === "GET /api/games/:code" ? ["title"] : []; // whoever has the code of her game
       const others: [string, Person][] = [["another person", dan], ["the owner", owner]];
-      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id);
+      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id) || address === "POST /api/games/:code/host";
       if (who === "anyone") {
         await ask("a visitor", new Person(), (s) => s === open, title);
         if (!/sign-(out|up)/.test(path)) for (const [name, person] of others) await ask(name, person, (s) => s < 500, title);
@@ -215,6 +272,7 @@ describe("the addresses", () => {
     expect(wrong).toEqual([]);
     expect(await everythingOf(ana)).toEqual(before);
     expect(told(before)).toContain("wrote"); // the words are looked for where they are
+    expect(told(before)).not.toContain("note"); // all that is kept about her, too: it may be asked for only a few times
   });
 
   test("no answer that is somebody's own may be kept on the way, or by the browser", async () => {
@@ -271,21 +329,22 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 /** Every field of what a live game says, and who is ever told it. A new one does not compile until it is here. */
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
-  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
-  names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
-  quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],
-  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"],
-  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
+  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
+  names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
+  quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
+  suggested: NAMED, moreSuggested: NAMED,
+  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
+  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
-  room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
-  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
+  room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
+  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
 
@@ -301,7 +360,7 @@ function heardOnlyTheirs(kind: Kind, seat: Seat, secret: string[] = []) {
   for (const raw of seat.heard) {
     const m = JSON.parse(raw) as ToClient;
     for (const name of secret) expect(raw, kind).not.toContain(name);
-    if (m.t === "chosen" || m.t === "places") expect(PLAY, m.t).toContain(kind);
+    if (m.t === "chosen" || m.t === "places" || m.t === "paused") expect(PLAY, m.t).toContain(kind);
     if (m.t === "chosen") expect(closed.has(m.index), "who chose what, before the question is over").toBe(true);
     if (m.t !== "view") continue;
     for (const field of Object.keys(m) as (keyof View)[]) expect(TOLD[field], `${kind}: ${field}`).toContain(kind);
@@ -328,10 +387,13 @@ async function moveNothing(watcher: Seat, others: [Kind, Seat][], except: string
   await back(watcher);
   const heard = () => watcher.heard.filter((m) => !m.includes('"t":"clock"')).length, before = heard();
   for (const [kind, seat] of others) {
-    for (const [message, who] of MESSAGE) if (!MAY[who]!.includes(kind) && !except.includes(message)) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
+    // Several of one kind share the messages: a socket that says more than 30 things in five seconds is closed, and would be told of nothing any more.
+    const same = others.filter(([other]) => other === kind).map(([, s]) => s), theirs = [...MESSAGE].filter(([message, who]) => !MAY[who]!.includes(kind) && !except.includes(message));
+    for (const [message] of theirs.filter((_, i) => i % same.length === same.indexOf(seat))) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
     await back(seat);
   }
   await back(watcher);
+  for (const [kind, seat] of others) expect(seat.closed, `${kind}: said too much at once`).toBeNull();
   expect(heard(), watcher.view!.phase).toBe(before);
 }
 
@@ -355,11 +417,11 @@ describe.concurrent("a game", () => {
     const host = await Seat.open(code, { role: "host", token });
     const names = ["maria", "ion", "luca"].map(word), players = await Promise.all(names.map((name) => Seat.player(code, { name })));
     // One of each for every moment they try something in: a socket that says too much at once is closed.
-    const several = (role: "screen" | "player") => Promise.all([0, 1, 2].map(() => Seat.open(code, { role })));
+    const several = (role: "screen" | "player") => Promise.all(Array.from({ length: 6 }, () => Seat.open(code, { role })));
     const [screens, phones] = [await several("screen"), await several("player")];
     host.say({ t: "teams", teams: 2 });
-    await host.until((s) => s.view!.teams?.length === 2 && s.view!.names?.length === 3 && s.view!.screens === 3);
-    const at = (moment: number): [Kind, Seat][] => [["player", players[moment]!], ["phone", phones[moment]!], ["screen", screens[moment]!]];
+    await host.until((s) => s.view!.teams?.length === 2 && s.view!.names?.length === 3 && s.view!.screens === 6);
+    const at = (moment: number): [Kind, Seat][] => [["player", players[moment]!], ...[moment, moment + 3].flatMap((i): [Kind, Seat][] => [["phone", phones[i]!], ["screen", screens[i]!]])];
     await moveNothing(host, at(0));
     host.next();
     for (let i = 0; i < ASKED; i++) {
@@ -389,18 +451,19 @@ describe.concurrent("a game", () => {
     const { id } = (await maker.send("POST", "/api/quizzes", marked)).body;
     const { code, token } = (await maker.send("POST", "/api/games", { quizId: id, friends: true })).body;
     const names = [word("ana"), word("dan")], opener = await Seat.player(code, { name: names[0]!, host: token }), friend = await Seat.player(code, { name: names[1]! });
-    const screen = await Seat.open(code, { role: "screen" }), phone = await Seat.open(code, { role: "player" });
+    const [screen, wall] = [await Seat.open(code, { role: "screen" }), await Seat.open(code, { role: "screen" })], [phone, other] = [await Seat.open(code, { role: "player" }), await Seat.open(code, { role: "player" })];
     opener.say({ t: "limit", players: 2 }); // they make their own teams
     await friend.until((s) => s.view!.teamLimit === 2);
     friend.say({ t: "create" });
     await opener.until((s) => s.view!.teams?.length === 1);
+    await friend.until((s) => s.view!.me?.own !== undefined); // each hears of it on a line of their own, and theirs may be the later one
     const { key } = friend.view!.me!.own!;
-    const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["screen", screen]];
+    const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["phone", other], ["screen", screen], ["screen", wall]];
     await moveNothing(opener, others);
     opener.next();
     await opener.phase("open", 0);
     await Promise.all([answers(opener, 0), answers(friend, 1)]);
-    await Promise.all([opener, friend, phone, screen].map((s) => s.phase("reveal", 0)));
+    await Promise.all([opener, friend, phone, other, screen, wall].map((s) => s.phase("reveal", 0)));
     for (const [kind, seat] of [["opener", opener], ...others] as [Kind, Seat][]) expect(heardOnlyTheirs(kind, seat, [...(kind === "phone" ? names : []), ...(kind === "player" ? [] : [key])]), kind).toBeGreaterThan(0);
   });
 
@@ -411,19 +474,23 @@ describe.concurrent("a game", () => {
     const { code } = (await new Person().send("POST", "/api/online", { quizId: id })).body;
     const key = (await new Person().send("POST", "/api/results/key", { quizId: id })).body.key;
     const names = [word("vazut"), word("ascuns")], [seen, hidden] = [await Seat.player(code, { name: names[0]!, key }), await Seat.player(code, { name: names[1]! })];
-    const phone = await Seat.open(code, { role: "player" });
+    const phone = await Seat.open(code, { role: "player" }), other = await Seat.open(code, { role: "player" });
     await seen.until((s) => s.view!.players === 2);
-    await moveNothing(seen, [["phone", phone]], ["join"]);
+    await moveNothing(seen, [["phone", phone], ["phone", other]], ["join"]);
     phone.say({ t: "leave" });
     for (const s of [seen, hidden]) s.say({ t: "ready" });
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
+    for (const on of [true, false]) { // looks away, which the other one hears without a name
+      hidden.say({ t: "away", on });
+      await seen.until((s) => s.heard.some((m) => m.startsWith('{"t":"paused"') && m.includes(`"more":${Number(on)}`)));
+    }
     await Promise.all([answers(seen, 0), answers(hidden, 1)]);
     await Promise.all([seen, hidden, phone].map((s) => s.phase("reveal", 0)));
     for (const t of ["whoChose", "places"] as const) for (const s of [seen, hidden]) s.say({ t });
     await Promise.all([seen, hidden].map((s) => s.until(() => s.heard.some((m) => m.startsWith('{"t":"chosen"')))));
     heardOnlyTheirs("player", seen, [names[1]!, key]);
     heardOnlyTheirs("player", hidden, [key]);
-    heardOnlyTheirs("phone", phone, [...names, key]);
+    for (const s of [phone, other]) heardOnlyTheirs("phone", s, [...names, key]);
     await sql(`DELETE FROM quiz WHERE id = '${id}'`);
   });
 });

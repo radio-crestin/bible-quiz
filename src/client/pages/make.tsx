@@ -2,26 +2,27 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
-import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf } from "../api";
-import { Ideas, WishBox, WishGoes, useAI } from "../create";
+import { type Question } from "../../shared/quiz";
+import { AddQuestion, Asked, ChangeQuestion } from "../add-question";
+import { type QuizFull, type Step, choose, quizzes, useWho, wordsOf } from "../api";
+import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
+import { newQuestion } from "../files";
 import { Source } from "../find";
 import { useAct } from "../online";
 import { Ways } from "../start";
-import { go } from "../route";
+import { go, onceSettled, useHold } from "../route";
 import { Icon, Loading, Page } from "../ui";
 import { lang, counted, num, t } from "../words";
 import { fill } from "../words-look";
 import { Login } from "./account";
 
-const PAGE = 10;
 const unnamed = (): Text => ({ ro: "Concursul meu", en: "My quiz" });
 
 /** A quiz of one's own from the questions that are here: they say what they want and see what was chosen; once it is made, the next page asks how to play it. */
 export function Make() {
   const who = useWho(), ai = useAI();
   if (who === undefined || ai === null) return <Page title={t.create}><Loading /></Page>;
-  if (!who && !ai) return <Login stay />; // the search by hand shows right answers
   return <Maker key={who?.id ?? ""} by={who?.id ?? ""} ai={ai} />;
 }
 
@@ -30,6 +31,10 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const [undo, setUndo] = useState<{ item: Item; at: number } | null>(null);
   const [came, setCame] = useState(0); // how many times questions were chosen
   const [signs, setSigns] = useState(false);
+  const [adds, setAdds] = useState<"ours" | "new" | null>(null); // the window where a question is added is open, and at what
+  const [changes, setChanges] = useState<Item | null>(null); // the question of theirs that is being changed
+  const [justCame, setJustCame] = useState(""); // the last question they added
+  const [steps, setSteps] = useState<Step[]>([]); // what was done for the wish so far, and last what is being done now
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
@@ -48,8 +53,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const { wish, title, list, said } = draft;
   const send = (wish: string) => wishes.act(async () => {
     setUndo(null);
+    setSteps([]);
     put({ wish, said: {} }); // what was said is about the wish before
-    const { title, wanted, questions } = await call<Chosen>("POST", "/api/wish", { wish: wish.trim(), not: draft.out.slice(-300) });
+    const { title, wanted, questions } = await choose(wish.trim(), draft.out.slice(-300), (step) => setSteps((now) => [...now, step]));
     put((now) => {
       if (!questions.length) return { asked: true, said: { none: true } }; // what they had stays
       const own = now.list.filter((q) => q.own), mine = new Set(own.map((q) => q.id));
@@ -60,15 +66,31 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
     });
     if (questions.length) setCame((n) => n + 1);
   });
-  const takeOut = (item: Item, at: number) => (setUndo({ item, at }), put((now) => ({ list: now.list.filter((q) => q.id !== item.id), out: [...now.out, item.id], said: {} })));
+  const takeOut = (item: Item, at: number) => (setUndo({ item, at }), put((now) => ({ list: now.list.filter((q) => q.id !== item.id), out: item.wrote ? now.out : [...now.out, item.id], said: {} })));
   const putBack = ({ item, at }: { item: Item; at: number }) => (setUndo(null), put((now) => ({ list: now.list.toSpliced(at, 0, item), out: now.out.filter((id) => id !== item.id) })));
-  const add = (q: Picked) => put((now) => ({ list: [...now.list, { ...q, own: true }], out: now.out.filter((id) => id !== q.id) }));
+  const add = (q: Item) => (setUndo(null), setJustCame(q.id), put((now) => ({ list: [...now.list, { ...q, own: true }], out: now.out.filter((id) => id !== q.id) })));
+  const written = (q: Question): Item => ({ id: q.id!, text: q.text, options: q.options, reference: q.reference, own: true, wrote: q });
+  /** To sign in, and back to the quiz as it is: with what they wanted to do, or by going back without it. */
+  const sign = (next: Draft["next"]) => (put({ next }), setAdds(null), setSigns(true));
+  const notNow = () => (put({ next: undefined }), setSigns(false));
+  useHold(signs, notNow);
+  useEffect(() => void (signs && onceSettled(() => scrollTo(0, 0))), [signs]);
+  // Once the window is closed, the last question they added is in view.
+  const adder = useRef<HTMLButtonElement>(null), wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !adds && justCame) {
+      adder.current?.focus({ preventScroll: true });
+      onceSettled(() => document.querySelector(".picked .just-added")?.scrollIntoView({ block: "center" }));
+    }
+    wasOpen.current = Boolean(adds);
+    if (adds) setJustCame("");
+  }, [adds]);
 
   /** It is kept in their account, and the next page asks how to play it. The site puts each question in itself, by its id: word for word as it is there. */
   const create = () => {
-    if (!by) return put({ next: "create" }), setSigns(true), scrollTo(0, 0);
+    if (!by) return sign("create");
     return saves.act(async () => {
-      const { id } = await quizzes.make(title.ro || title.en ? title : unnamed(), list.map((q) => q.id));
+      const { id } = await quizzes.make(title.ro || title.en ? title : unnamed(), list.map((q) => (q.wrote ? { text: q.wrote.text, options: q.wrote.options, reference: q.wrote.reference, explanation: q.wrote.explanation } : q.id)));
       left.drop();
       go(`/make/${id}`, { replace: true });
     });
@@ -79,44 +101,57 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
     if (!next) return;
     put({ next: undefined }); // also when they came back without signing in: whatever they sign in for later, it isn't this
     if (next === "choose") void send(wish);
+    else if (next === "write") by && setAdds("new");
     else if (by && list.length) void create();
   }, []);
 
-  if (signs) return <Login stay after={<p class="fine">{t.signToKeep}</p>} />;
-  const works = wishes.busy;
-  const rows = list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
+  if (signs) return <Login stay lead={draft.next === "write" ? `${t.signToWrite} ${t.signStays}` : draft.next === "create" ? t.signToKeep : undefined} onBack={notNow} after={<button type="button" class="btn quiet" onClick={notNow}><Icon name="back" />{t.backToQuiz}</button>} />;
+  const works = wishes.busy || draft.next === "choose"; // also in the moment before a wish from the first page is sent
+  const rows = list.map((q, i) => <li key={q.id} class={!adds && q.id === justCame ? "just-added" : undefined}><Asked q={q} />{q.wrote && <button type="button" class="round" title={t.edit} aria-label={`${t.edit}: ${pick(q.text, lang.value)}`} onClick={() => setChanges(q)}><Icon name="pencil" /></button>}<button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
   // Where the question was: under the eyes, and a second tap there takes out no other.
   if (undo) rows.splice(undo.at, 0, <li key={`out-${undo.item.id}`} class="took-out"><p>{t.tookOut} <button type="button" class="link" ref={focused} onClick={() => putBack(undo)}>{t.putBack}</button></p></li>);
+  const isFull = list.length >= LIMITS.slides;
+  const addRow = <button type="button" class="add-row" ref={adder} disabled={isFull} onClick={() => setAdds("ours")}><Icon name="plus" /><span><b>{t.addOne}</b><small>{isFull ? t.isFull : t.addOneHint}</small></span></button>;
   return (
     <Page title={t.create} lead={ai ? undefined : t.makeLeadByHand}>
       <div class="make">
         {ai && (
           <section class="create">
-            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} />
-            <div role="status">{works ? <p class="wish-works"><i />{t.wishWorks}</p> : said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
-            {wishes.failed && <p class="error" role="alert">{wishes.failed}</p>}
+            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} works={works ? steps : null} />
+            <div role="status">{!works && said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
+            <WishFailed fault={wishes.fault} words={wishes.failed} onSign={() => sign("choose")} />
             {!works && !list.length && !undo && <Ideas onSend={(wish) => void send(wish)} />}
-            <WishGoes />
+            {!works && <WishGoes />}
           </section>
         )}
-        {(list.length > 0 || undo) && (
-          <section class="card" aria-busy={works}>
-            <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
-            {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
-            <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
-            <ol class="picked">
-              {rows}
-            </ol>
-            <div class="make-end">
-              {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
-              <button type="button" class="btn big" disabled={works || saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
-            </div>
-          </section>
-        )}
-        {by
-          ? <ByHand has={new Set(list.map((q) => q.id))} open={!ai} onAdd={add} />
-          : <details class="card by-hand-search"><summary><Icon name="search" />{t.byHand}</summary><p>{t.signToSearch}</p><button type="button" class="btn quiet" onClick={() => (setSigns(true), scrollTo(0, 0))}>{t.signIn}</button></details>}
+        {/* While the questions are looked for, there is only the search. What they had, and what they typed below, is there again once it ends. */}
+        <div class="make" hidden={works}>
+          {(list.length > 0 || undo) && (
+            <section class="card">
+              <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
+              {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
+              <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
+              <ol class="picked">
+                {rows}
+              </ol>
+              {addRow}
+              <div class="make-end">
+                {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
+                <button type="button" class="btn big" disabled={saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
+              </div>
+            </section>
+          )}
+          {!list.length && !undo && addRow}
+        </div>
       </div>
+      {adds && (
+        <AddQuestion
+          has={new Set(list.map((q) => q.id))} write={adds === "new"} start={draft.writing ?? (newQuestion() as Question)} onPick={add} onLeft={(writing) => put({ writing })}
+          onWrite={(q) => (add(written(q)), put({ writing: undefined }), setAdds(null))} onClose={() => setAdds(null)}
+          sign={by ? undefined : <><Icon name="pencil" /><p><b>{t.signToWrite}</b> {t.signStays}</p><button type="button" class="btn" onClick={() => sign("write")}>{t.signIn}</button></>}
+        />
+      )}
+      {changes && <ChangeQuestion start={changes.wrote!} onClose={() => setChanges(null)} onSave={(q) => (put((now) => ({ list: now.list.map((one) => (one.id === q.id ? written(q) : one)) })), setChanges(null))} />}
     </Page>
   );
 }
@@ -157,62 +192,3 @@ function Kept({ id }: { id: string }) {
 
 /** The button pressed is gone with its question: whoever uses the keyboard goes on from here, and a screen reader says it. */
 const focused = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
-
-/** A question with its verse and, for whoever has an account, its right answer. */
-const Asked = ({ q }: { q: Picked }) => (
-  <span class="asked">
-    <strong>{pick(q.text, lang.value)}</strong>
-    <small>{q.options.length > 0 && <b><Icon name="check" /><span>{q.options.filter((o) => o.correct).map((o) => pick(o.text, lang.value)).join(", ")}</span></b>}{q.reference && <span>{pick(q.reference, lang.value)}</span>}</small>
-  </span>
-);
-
-interface Found { total: number | string; next?: number; questions: Picked[]; sources: Chosen["sources"] }
-/** The questions with these words, to add one by one. */
-function ByHand({ has, open, onAdd }: { has: Set<string>; /** From the start: there is no other way here. */ open: boolean; onAdd: (q: Picked) => void }) {
-  const [typed, setTyped] = useState("");
-  const [found, setFound] = useState<Found | null>(null);
-  const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
-  const words = typed.trim(), last = useRef("");
-  const look = (from = 0) => call<Found>("POST", "/api/tools/search_questions", { words, from, count: PAGE });
-  useEffect(() => {
-    last.current = words;
-    setFailed("");
-    if (!words) return void (setFound(null), setBusy(false));
-    setBusy(true);
-    // Only the answer to the last thing typed counts, however late an earlier one comes.
-    const mine = (then: () => void) => last.current === words && (then(), setBusy(false));
-    const wait = setTimeout(() => look().then((f) => mine(() => setFound(f)), (e) => mine(() => (setFound(null), setFailed(wordsOf(e))))), 220);
-    return () => clearTimeout(wait);
-  }, [words]);
-  const more = async () => {
-    setBusy(true);
-    await look(found!.next).then((f) => last.current === words && setFound((now) => now && { ...f, questions: [...now.questions, ...f.questions] }), (e) => setFailed(wordsOf(e)));
-    setBusy(false);
-  };
-  const full = has.size >= LIMITS.slides;
-  return (
-    <details class="card by-hand-search" open={open}>
-      <summary><Icon name="search" />{t.byHand}</summary>
-      <label class="find-box">
-        <Icon name="search" />
-        <input type="search" aria-label={t.byHandLabel} value={typed} placeholder={t.byHandHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => setTyped(e.currentTarget.value)} />
-      </label>
-      <p class="fine" role="status">{busy ? t.looking : full ? t.isFull : !words || !found ? "" : !found.questions.length ? t.noQuestion : typeof found.total === "number" ? counted(found.total, "question") : ""}</p>
-      {failed && <p class="error" role="alert">{failed}</p>}
-      {found && words && found.questions.length > 0 && (
-        <>
-          <ul class="to-pick">
-            {found.questions.map((q) => (
-              <li key={q.id}><Asked q={q} />{has.has(q.id)
-                ? <button type="button" class="round" disabled title={t.isAdded} aria-label={`${t.isAdded}: ${pick(q.text, lang.value)}`}><Icon name="check" /></button>
-                : <button type="button" class="round" disabled={full} title={t.add} aria-label={`${t.add}: ${pick(q.text, lang.value)}`} onClick={() => onAdd(q)}><Icon name="plus" /></button>}</li>
-            ))}
-          </ul>
-          {found.next !== undefined && <button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.more}</button>}
-          <p class="fine">{t.source} {found.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>
-        </>
-      )}
-    </details>
-  );
-}

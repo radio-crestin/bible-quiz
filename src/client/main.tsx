@@ -9,6 +9,9 @@ import "./styles/teams.css";
 import "./styles/why.css";
 import "./styles/graph.css";
 import "./styles/make.css";
+import "./styles/suggested.css";
+import "./styles/listed.css";
+import "./styles/warm-up.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";
@@ -22,6 +25,7 @@ import { Made, Make } from "./pages/make";
 import { Panel } from "./pages/panel";
 import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
+import { AllQuizzes, QuizPage } from "./pages/quiz";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
@@ -39,6 +43,8 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "page"],
+  [/^\/quiz\/([\w-]+)$/, (id) => <QuizPage key={id} id={id} />, "page"],
+  [/^\/quizzes(?:\/([\w-]+))?$/, (theme) => <AllQuizzes theme={theme} />, "page"],
   [/^\/results$/, () => <MyResults />, "page"],
   [/^\/login$/, () => <Login />, "page"],
   [/^\/forgot$/, () => <Forgot />, "page"],
@@ -48,7 +54,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/make$/, () => <Make />, "page"],
   [/^\/make\/([\w-]+)$/, (id) => <Made key={id} id={id!} />, "page"],
-  [/^\/admin(?:\/(quizzes|questions|people|games|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
+  [/^\/admin(?:\/(quizzes|questions|people|games|warm-up|domains|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
   [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];

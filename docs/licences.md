@@ -16,6 +16,6 @@ Not everything here is ours. These parts keep the licence of whoever made them:
 
 **A site for money** needs other questions: those of Resurse Creștine may not be used in it. The code may.
 
-**The Romanian Bible text** is not in this repository. The site asks versete-biblice.ro for it, a chapter at a time.
+**The Romanian Bible text** is not in this repository. The site asks versete-biblice.ro for it once, and keeps it in its own database. Those who have the rights to Cornilescu's translation are not agreed upon: some call the text of 1924 free, others name the British and Foreign Bible Society. So it stands in no file here, nor in a test.
 
 **The names and logos** of Radio Creștin and Concurs Biblic say who runs [concurs.versete-biblice.ro](https://concurs.versete-biblice.ro). For a site of your own, choose your own, so that nobody takes it for ours.

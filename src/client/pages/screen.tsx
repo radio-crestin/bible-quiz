@@ -8,21 +8,25 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { PLACES_MS, isShown } from "../pace";
+import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
+import { CopyLink } from "../online";
 import { sound } from "../sound";
+import { WallVerse } from "../wall-verse";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
-import { Back, Icon, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
+import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
-import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
+import { TeamTag, inGame, isLong, namesOf, placeOf, teamLook, teamName, widths } from "../teams";
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
+import { WallSuggestions } from "../suggested";
 import { nextWords } from "./host";
+import { browser } from "../tune";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },
@@ -41,6 +45,7 @@ export function BigScreen({ code }: { code: string }) {
   const game = useLive(code, "screen");
   const { view, link } = game;
   const isFull = useStore(full);
+  const held = useHeld(view ?? { phase: "lobby", since: 0 });
   const heard = useStore(awake), noSong = useStore(refused);
   const [inWindow, setInWindow] = useState(false);
   const idle = useIdle();
@@ -78,11 +83,12 @@ export function BigScreen({ code }: { code: string }) {
     return () => (band.current?.stop(), (band.current = null));
   }, [on]);
   useEffect(() => void band.current?.play(view?.phase === "lobby"), [on, view?.phase]);
-  // What the host chooses at another computer comes with the game. In the host's own browser it is here already, and sooner.
+  // What the host chooses at another computer comes with the game. What was chosen in this very browser is here already, and sooner.
   useEffect(() => {
-    if (!view?.music || passOf(code, "host")) return;
+    if (!view?.music) return;
     const last = JSON.parse(sessionStorage.getItem("bq:said") ?? "{}") as { code?: string; music?: Tune }; // also from before a reload
     sessionStorage.setItem("bq:said", JSON.stringify({ code, music: view.music }));
+    if (view.music.by ? view.music.by === browser() : passOf(code, "host")) return;
     follow(view.music, last.code === code ? last.music : undefined);
   }, [view]);
   const people = view?.players ?? 0;
@@ -107,6 +113,7 @@ export function BigScreen({ code }: { code: string }) {
           : view.phase === "info" ? <Info view={view} />
           : <Question view={view} />}
       </div>
+      {view.verse && !held && <WallVerse key={JSON.stringify(view.verse)} place={view.verse} />}
       <div class="big-controls">
         {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next, isSolo(view))}<Icon name="next" /></button>}
         <SoundButton /><LanguageButton />
@@ -146,10 +153,10 @@ function useIdle() {
 
 /** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. It never grows: `full`, a long reference takes the address's room. */
 const Foot = ({ view, full, children }: { view: View; full?: boolean; children?: ComponentChildren }) => (
-  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span>{children}</footer>
+  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
 );
 
-/** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
+/** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted. */
 function NameList({ names, small }: { names: NonNullable<View["names"]>; small?: boolean }) {
   const [unseen, setUnseen] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -157,7 +164,7 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
     const ul = list.current!;
     const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.scrollWidth <= li.clientWidth;
     const fit = () => {
-      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : [])]) {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : names.length > 40 ? ["1.5"] : [])]) {
         ul.style.setProperty("--size", size);
         if (all.every(fits)) break;
       }
@@ -172,21 +179,21 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
   }, [names]);
   return (
     <>
-      <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}>{p.name}</li>)}</ul>
-      {small && unseen > 0 && <b class="team-more">+{num(unseen)}</b>}
+      <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}>{p.name}{!p.here && <IsAway />}</li>)}</ul>
+      {unseen > 0 && <b class={small ? "team-more" : "more-people"}>+{num(unseen)}</b>}
     </>
   );
 }
 
 /** As many names as there is room for, one after the other, and how many more there are. */
-function NameText({ names }: { names: string[] }) {
+function NameText({ names, more: besides = 0 }: { names: string[]; more?: number }) {
   const text = useRef<HTMLParagraphElement>(null);
   const all = names.join(", ");
   useLayoutEffect(() => {
     const p = text.current!;
     const fit = () => {
       for (let n = names.length; n >= 0; n--) {
-        const more = names.length - n;
+        const more = names.length - n + besides;
         p.textContent = names.slice(0, n).join(", ") + (more ? ` +${num(more)}` : "");
         if (p.scrollHeight <= p.clientHeight) break;
       }
@@ -195,7 +202,7 @@ function NameText({ names }: { names: string[] }) {
     const size = new ResizeObserver(fit);
     size.observe(p);
     return () => size.disconnect();
-  }, [all]);
+  }, [all, besides]);
   return <p ref={text} />;
 }
 
@@ -214,7 +221,7 @@ function TeamBoxes({ view }: { view: View }) {
       <div class={`lobby-teams ${across > 2 && limit !== undefined ? "crowded" : ""}`} style={{ "--across": across }}>
         {alone.length > 0 && <section class="team-none"><h2>{t.noTeamYet} <span>{num(alone.length)}</span></h2>{people(alone)}</section>}
         {shown.map(({ n, size }) => (
-          <section key={n} class={teamLook(n)}><h2><TeamTag n={n} /><span>{limit === undefined ? num(size) : `${size}/${limit}`}</span></h2>{people(names.filter((p) => p.team === n))}</section>
+          <section key={n} class={teamLook(n)}><h2><TeamTag view={view} n={n} /><span>{limit === undefined ? num(size) : `${size}/${limit}`}</span></h2>{people(names.filter((p) => p.team === n))}</section>
         ))}
       </div>
       {all.length > shown.length && <p class="lobby-more">+{counted(all.length - shown.length, "team")}</p>}
@@ -222,16 +229,30 @@ function TeamBoxes({ view }: { view: View }) {
   );
 }
 
+const MANY = 14; // names: from here on the QR code gives them some of its room
+
+/** How to come in: the address on one line, the QR code in the middle of the screen, and the game's code at its right. Teams need the room below: then the address stands beside the QR code. */
+function Join({ view }: { view: View }) {
+  const link = joinAddress(view.code);
+  const where = <div class="join-where" style={{ "--letters": location.host.length }}><p>{t.goTo}</p><p class="join-host">{location.host}</p><CopyLink text={link} look="btn small quiet" /></div>;
+  return (
+    <section class="wall-join" aria-label={t.scan}>
+      {!view.teams && where}
+      <div class="join-ways">
+        {view.teams ? where : <p class="join-scan"><Icon name="phone" />{t.scan}</p>}
+        <QR text={link} label={`${t.scan}: ${link}`} />
+        <div class="join-with"><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
+      </div>
+    </section>
+  );
+}
+
 function Lobby({ view }: { view: View }) {
   const names = view.names!;
-  const [first, ...rest] = location.host.split(".");
   return (
-    <div class="scene lobby">
-      <div class="join-bar">
-        <div><p>{t.goTo}</p><p class="join-host">{rest.length > 1 && !/^\d/.test(first!) ? <>{first}.<wbr />{rest.join(".")}</> : location.host}</p></div>
-        <div><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
-        <QR text={joinAddress(view.code)} label={`${t.scan}: ${joinAddress(view.code)}`} />
-      </div>
+    <div class={`scene lobby ${view.teams ? "in-teams" : names.length > MANY ? "many" : names.length ? "" : "nobody"}`}>
+      <Join view={view} />
+      {view.warmUp && names.length > 0 && <p class="pill warm-up warm-now">{t.warmAllNow}</p>}
       {view.teams ? <TeamBoxes view={view} />
         : names.length ? <div class="lobby-people"><NameList names={names} /></div>
         : <div class="lobby-empty"><h1><Words of={view.title} /></h1><p>{t.waiting}</p></div>}
@@ -364,9 +385,9 @@ function TeamBoard({ view }: { view: View }) {
   return (
     <div class="scene board">
       <div class="scene-in">
-      <h1>{t.teamsNow}</h1>
+      <h1>{t.teamsNow} <small>{t.averages}</small></h1>
       <ol class={`by-team of-${teams.length}`} style={{ "--rows": teams.length }}>
-        {teams.map((team, i) => <TeamRow key={team.n} team={team} place={moved ? placeOf(view, team) : ""} row={moved ? i : before.indexOf(team)} moved={moved} names={teams.length > 3 ? 3 : 6} />)}
+        {teams.map((team, i) => <TeamRow key={team.n} team={team} name={teamName(view, team.n)} place={moved ? placeOf(view, team) : ""} row={moved ? i : before.indexOf(team)} moved={moved} names={teams.length > 3 ? 3 : 6} />)}
       </ol>
       </div>
       <Foot view={view} />
@@ -374,13 +395,34 @@ function TeamBoard({ view }: { view: View }) {
   );
 }
 
-function TeamRow({ team, place, row, moved, names }: { team: Team; place: number | string; row: number; moved: boolean; names: number }) {
+function TeamRow({ team, name, place, row, moved, names }: { team: Team; name: string; place: number | string; row: number; moved: boolean; names: number }) {
   const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
   return (
     <li style={{ "--row": row }} class={`team-row ${teamLook(team.n)}`}>
-      <Medal place={place} /><div><strong>{teamName(team.n)}</strong><p>{namesOf(team, names)}</p></div>
+      <Medal place={place} /><div><strong style={widths(name)}>{name}</strong><p>{namesOf(team, names)}</p></div>
       {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
     </li>
+  );
+}
+
+/** Once the winner had their moment: every team, with its score and who is in it, the best one large. The lower edge is left free. */
+function AllTeams({ view }: { view: View }) {
+  const teams = inGame(view), best = teams.filter((team) => team.rank === 1), others = teams.filter((team) => team.rank > 1);
+  const across = others.length < 4 ? others.length : others.length === 4 ? 2 : others.length < 10 ? 3 : others.length < 13 ? 4 : 5;
+  const own = (some: Team[], narrow: boolean) => (narrow && some.some((team) => isLong(teamName(view, team.n))) ? "own-line" : ""); // a long name has a line of its own in a narrow box
+  const box = (team: Team, first: boolean) => (
+    <li key={team.n} class={`${teamLook(team.n)} ${first ? "best" : ""}`}>
+      <h2>{first ? <Icon name="cup" /> : <Medal place={placeOf(view, team)} />}<strong style={widths(teamName(view, team.n))}><span>{teamName(view, team.n)}</span></strong><b>{num(team.score)}</b></h2>
+      <NameText names={(team.members ?? []).map((m) => m.name)} more={team.size - (team.members ?? []).length} />
+    </li>
+  );
+  return (
+    <>
+      <h1>{t.teamsNow} <small>{t.averages}</small></h1>
+      <ol class={own(best, best.length > 1)} style={{ "--across": Math.min(best.length, 3) }}>{best.map((team) => box(team, true))}</ol>
+      {others.length > 0 && <ol class={`others ${others.length > 6 ? "many" : ""} ${own(others, across > 2)} ${others.length === 3 && own(others, true) ? "one-row" : ""}`} style={{ "--across": across }}>{others.map((team) => box(team, false))}</ol>}
+      {view.moreTeams! > 0 && <p class="lobby-more">+{counted(view.moreTeams!, "team")}</p>}
+    </>
   );
 }
 
@@ -396,7 +438,8 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 function Podium({ view }: { view: View }) {
   // Without points there is no place; a team without any still stands beside those that have some.
   const top: { key: string; team?: Team; name: string; score: number; rank: number }[] = isSolo(view) ? [] : !view.teams ? view.top!.filter((p) => p.score > 0).map((p) => ({ ...p, key: p.id }))
-    : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(team.n), score: team.score, rank: team.rank })) : [];
+    : view.teams.some((team) => team.score) ? inGame(view).slice(0, view.teams.length > 4 ? 3 : 4).map((team) => ({ key: `${team.n}`, team, name: teamName(view, team.n), score: team.score, rank: team.rank })) : [];
+  const rises = (i: number) => (top[i]?.rank === 1 ? PLACES_MS[0] : PLACES_MS[i]!); // two in the first place are told together
   const [age, setAge] = useState(() => serverNow() - view.since);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -405,27 +448,32 @@ function Podium({ view }: { view: View }) {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, what: () => void) => void (ms > age && timers.push(setTimeout(what, ms - age))); // opened again later: what was before then is over
     at(fourth, () => setAge(fourth));
-    if (top[2]) at(third - 890, () => cues.roll(0.89)), at(third, () => (setAge(third), cues.place(3)));
-    if (top[1]) at(second - 930, () => cues.roll(0.93)), at(second, () => (setAge(second), cues.place(2)));
-    at(first - 2600, () => cues.roll(2.6));
+    if (top[2] && top[2].rank > 1) at(third - 890, () => cues.roll(0.89)), at(third, () => (setAge(third), cues.place(3)));
+    if (top[1] && top[1].rank > 1) at(second - 930, () => cues.roll(0.93)), at(second, () => (setAge(second), cues.place(2)));
+    at(first - DRUMS_MS, () => (setAge(first - DRUMS_MS), cues.roll(DRUMS_MS / 1000)));
     at(first - 950, () => setAge(first - 950));
     at(first, () => (setAge(first), cues.win(), matchMedia("(prefers-reduced-motion: reduce)").matches && night.still(SHOW.slice(2, 7).map(([, x, y, look]) => [x, y, look]))));
     SHOW.forEach(([ms, x, y, look], i) => at(first + ms, () => night.shell(x, y, { ...look, onBoom: () => cues.boom(i) })));
+    if (view.teams) at(first + TEAMS_AFTER_MS, () => setAge(first + TEAMS_AFTER_MS));
     return () => (timers.forEach(clearTimeout), night.stop());
   }, []);
-  const shown = top.length ? PLACES_MS.filter((at, i) => top[i] && age >= at).length : 0;
+  const drums = age >= PLACES_MS[0] - DRUMS_MS && age < PLACES_MS[0];
+  if (top.length && view.teams && age >= PLACES_MS[0] + TEAMS_AFTER_MS) return <div class="scene podium all-teams"><canvas ref={canvas} class="sky" /><AllTeams view={view} /><WallSuggestions view={view} /></div>;
+  const shown = top.length ? PLACES_MS.filter((_, i) => top[i] && age >= rises(i)).length : 0;
   return (
-    <div class={`scene podium ${top.length ? "" : "none"} ${top.length && age >= PLACES_MS[0] ? "won" : top.length && age >= PLACES_MS[0] - 950 ? "last" : `after-${shown}`}`}>
+    <div class={`scene podium ${top.length ? "" : "none"} ${top.length && age >= PLACES_MS[0] ? "won" : top.length && age >= PLACES_MS[0] - 950 ? "last" : `after-${shown}`} ${top.length && drums ? "drums" : ""}`}>
       <canvas ref={canvas} class="sky" />
       <i class="beam left" /><i class="beam" />
       <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
       {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
+      {top.length > 0 && drums && <p class="who-is-first" aria-hidden="true">?</p>}
+      {(!top.length || age >= PLACES_MS[0]) && <WallSuggestions view={view} />}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];
           return p && (
-            <div key={i} class={`stand s${p.rank} ${age >= PLACES_MS[i]! ? "up" : ""}`}>
-              <div class="winner"><Medal place={p.rank} />{p.team ? <TeamTag n={p.team.n} /> : <strong style={{ "--letters": p.name.length }}>{p.name}</strong>}<span>{num(p.score)}</span>{p.team && <p>{namesOf(p.team, 4)}</p>}</div>
+            <div key={i} class={`stand s${p.rank} ${age >= rises(i) ? "up" : ""}`}>
+              <div class="winner"><Medal place={p.rank} />{p.team ? <TeamTag view={view} n={p.team.n} /> : <strong style={{ "--letters": p.name.length }}>{p.name}</strong>}<span>{num(p.score)}{p.team && <small> {t.onAverage}</small>}</span>{p.team && <p>{namesOf(p.team, 4)}</p>}</div>
             </div>
           );
         })}
