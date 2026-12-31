@@ -1,5 +1,6 @@
 /** One game run from several devices of the account that opened it, on the running site. */
 import { beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import type { ToServer, View } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { Person, READY, Seat, sql } from "./support";
 
@@ -101,6 +102,8 @@ test("whoever plays too leads the game from another device, and gets no answer t
   const phone = await Seat.player(code, { host: token }), beside = await Seat.open(code, { role: "host", token: (await keyOf(ana, code)).body.token });
   await beside.until((s) => s.view?.names?.length === 1);
   expect([beside.view!.role, beside.view!.next, beside.view!.apart]).toEqual(["host", "start", false]);
+  beside.say({ t: "auto", on: true }); // a pause is only in a game that moves by itself
+  await beside.until((s) => s.view?.auto === true);
   beside.next();
   await beside.phase("ready", 0);
   expect(beside.view!.slide!.options).toBeUndefined();
@@ -136,4 +139,74 @@ test("the music chosen or stopped on one device is so on the others and on the b
   first.say({ t: "end" });
   await phone.phase("podium");
   first.say({ t: "end" });
+});
+
+/** Everything a host may set or do, by the name of its message: said on one device, `seen` on the other. A new one of docs/who-sees-what.md has to be here too. `back`: the same undone, from the other device. */
+type Step = { say: ToServer; seen: (view: View) => boolean };
+const before: Record<string, (someone: string) => [Step, Step?]> = {
+  auto: () => [{ say: { t: "auto", on: true }, seen: (v) => v.auto === true }, { say: { t: "auto", on: false }, seen: (v) => v.auto === false }],
+  leaderboard: () => [{ say: { t: "leaderboard", every: 1 }, seen: (v) => v.leaderboardEvery === 1 }, { say: { t: "leaderboard", every: 2 }, seen: (v) => v.leaderboardEvery === 2 }],
+  room: () => [{ say: { t: "room", apart: true }, seen: (v) => v.apart === true }, { say: { t: "room", apart: false }, seen: (v) => v.apart === false }],
+  mute: () => [{ say: { t: "mute", on: false }, seen: (v) => v.muted === false }, { say: { t: "mute", on: true }, seen: (v) => v.muted === true }],
+  hear: () => [{ say: { t: "hear", on: true }, seen: (v) => v.hereToo === true }, { say: { t: "hear", on: false }, seen: (v) => v.hereToo === false }],
+  music: () => [{ say: { t: "music", choice: "silent-night", loud: 10, effects: 20, off: false, stopped: true }, seen: (v) => v.music?.stopped === true && v.music.loud === 10 }, { say: { t: "music", choice: "silent-night", loud: 10, effects: 20, off: false, stopped: false }, seen: (v) => v.music?.stopped === false }],
+  teams: () => [{ say: { t: "teams", teams: 2 }, seen: (v) => v.teams?.length === 2 }],
+  teamNames: () => [{ say: { t: "teamNames", names: ["Leii", ""] }, seen: (v) => v.namesWritten?.[0] === "Leii" && Object.values(v.teamNames ?? {}).includes("Leii") }, { say: { t: "teamNames", names: ["Vulturii", ""] }, seen: (v) => v.namesWritten?.[0] === "Vulturii" }],
+  move: (id) => [{ say: { t: "move", id, team: 0 }, seen: (v) => v.names?.find((p) => p.id === id)?.team === 0 }, { say: { t: "move", id, team: 1 }, seen: (v) => v.names?.find((p) => p.id === id)?.team === 1 }],
+  limit: () => [{ say: { t: "limit", players: 3 }, seen: (v) => v.teamLimit === 3 }, { say: { t: "limit", players: 4 }, seen: (v) => v.teamLimit === 4 }],
+  kick: (id) => [{ say: { t: "kick", id }, seen: (v) => !v.names?.some((p) => p.id === id) }],
+};
+/** These move the game itself, and are pressed in the tests above and below. */
+const STEPS = ["next", "again", "end", "lead", "read"];
+
+test("every setting of a host is here: one that a new task adds has to work from each of their devices", async () => {
+  const table = (await Bun.file("docs/who-sees-what.md").text()).split("\n## In a game\n")[1]!.split("\n## ")[0]!;
+  const theirs = table.split("\n").filter((l) => /\| (host|leader) \|$/.test(l)).flatMap((l) => [...l.split("|")[1]!.matchAll(/`(\w+)`/g)].map((m) => m[1]!));
+  expect([...Object.keys(before), ...STEPS].sort()).toEqual(theirs.sort());
+});
+
+for (const plays of [false, true]) test(`${plays ? "beside the device they play on" : "just hosting"}: each setting made on one device shows on the other, and is undone from there`, async () => {
+  const { code, token } = await open(ana, { friends: plays });
+  const second = await Seat.open(code, { role: "host", token: (await keyOf(ana, code)).body.token });
+  const first = plays ? await Seat.player(code, { host: token }) : await Seat.open(code, { role: "host", token }), guest = await Seat.player(code);
+  await second.until((s) => s.view?.names?.some((p) => p.id === guest.joined!.id) === true);
+  for (const [name, steps] of Object.entries(before)) {
+    const [on, back] = steps(guest.joined!.id);
+    second.say(on.say);
+    for (const seat of [first, second]) await seat.until((s) => on.seen(s.view!)).catch((e) => { throw new Error(`${name}, seen on ${seat === first ? "the first" : "its own"} device: ${e}`); });
+    if (!back) continue;
+    first.say(back.say);
+    for (const seat of [first, second]) await seat.until((s) => back.seen(s.view!)).catch((e) => { throw new Error(`${name} undone, seen on ${seat === second ? "the second" : "its own"} device: ${e}`); });
+    await Bun.sleep(350); // a socket may say 30 things in 5 seconds
+  }
+  first.say({ t: "end" });
+});
+
+test("where the game waits for its host, who plays too, the next step is pressed on either device, and what players suggest shows on both", async () => {
+  const { code, token } = await open(ana, { friends: true });
+  const second = await Seat.open(code, { role: "host", token: (await keyOf(ana, code)).body.token }), first = await Seat.player(code, { host: token }), guest = await Seat.player(code);
+  await second.until((s) => s.view?.auto === false && s.view.players === 2); // as its quiz says
+  second.next();
+  const answer = async (index: number) => {
+    await Promise.all([first, guest].map((s) => s.phase("open", index)));
+    await Bun.sleep(Math.max(0, first.view!.opensAt - Date.now() + 20)); // the site is on this machine, with the same clock
+    for (const s of [first, guest]) s.answer(0);
+    await Promise.all([first, second].map((s) => s.phase("reveal", index)));
+    expect([first.view!.next, second.view!.next]).toEqual([second.view!.next, first.view!.next]);
+    expect(second.view!.next).not.toBeNull();
+  };
+  await answer(0);
+  second.next();
+  await Promise.all([first, second].map((s) => s.phase("board", 0)));
+  first.next();
+  await answer(1);
+  second.next();
+  await Promise.all([first, second, guest].map((s) => s.phase("podium")));
+  guest.say({ t: "suggest", quizId: READY });
+  await Promise.all([first, second].map((s) => s.until((s) => s.view!.suggested?.[0]?.id === READY)));
+  second.say({ t: "again" });
+  await first.phase("lobby");
+  second.say({ t: "lead", plays: false });
+  await first.until((s) => s.view!.way === "hall");
+  second.say({ t: "end" });
 });

@@ -165,6 +165,46 @@ describe("before a game", () => {
     await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
   }));
 
+  test("a quiz that doesn't move on by itself has its switch off in the settings of a game with friends; its questions keep their clock, and Next is only for whoever started it", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), autoAdvance: false, slides: [ask, ask] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, friends: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true })]);
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    const press = (what: ReturnType<Page["locator"]>) => what.dispatchEvent("click"); // this browser knows no layers: a real press would meet what lies under the window
+    const itself = page.locator(".switch", { hasText: "moves on by itself" }), is = (on: boolean) => page.locator(`dialog[open] .switch[aria-checked="${on}"]`, { hasText: "moves on by itself" }).waitFor();
+    await button(page, "Start the game").waitFor();
+    expect(await itself.count()).toBe(0); // only behind the gear, where whoever only hosts has it
+    await button(page, "Game settings").click();
+    await is(false);
+    expect(await page.locator(".host-settings :is(h3, .people h2)").allInnerTexts()).toEqual(["Pace of the game", "Is everyone in the same room?", "Sound and music", "1 player"]);
+    await press(itself);
+    await is(true);
+    await press(itself);
+    await is(false);
+    await press(page.locator(".dialog-close"));
+    await itself.waitFor({ state: "detached" });
+    const dan = await Seat.player(code, { name: "Dan" });
+    await button(page, "Start the game").click();
+    await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 15_000 });
+    await page.locator(".time b").waitFor(); // its clock
+    expect(await page.locator(".mine-foot .go").count()).toBe(0);
+    dan.answer(0);
+    await page.locator("button.tile").first().click();
+    await dan.phase("reveal");
+    await page.getByText("Press when ready").waitFor();
+    expect([dan.view!.movesAt, dan.view!.me!.result!.points > 500, await page.locator(".hold-on").count()]).toEqual([0, true, 0]);
+    dan.next();
+    await Bun.sleep(750); // sooner, a press is taken for the second one of a double tap
+    expect([dan.view!.phase, dan.view!.index]).toEqual(["reveal", 0]);
+    await button(page, "Next").click();
+    await dan.phase("board");
+  }));
+
   test("a double tap on Continue, or Enter held down, only shows the room question: no game begins", () => visit(async (page) => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();

@@ -288,7 +288,7 @@ const TOLD: Record<keyof View, Kind[]> = {
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
   quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],

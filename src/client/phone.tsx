@@ -32,8 +32,8 @@ export function Mine({ view, me, children, action }: { view: View; me: Me; child
   return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} most={1} /><span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
 }
 
-/** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
-export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
+/** Alone, or for whoever leads and takes each step, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
+export function GoOn({ view, say, label }: { view: View; say: Live["say"]; label?: string }) {
   const [pressed, setPressed] = useState(0); // the moment it was pressed for
   const came = useRef([0, 0]); // for which moment it is there, and since when
   const { movesAt = 0, since } = view, bar = useRef<HTMLElement>(null);
@@ -49,7 +49,7 @@ export function GoOn({ view, say }: { view: View; say: Live["say"] }) {
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{view.index + 1 < view.total ? t.readOn : t.seeResult}</span><Icon name="next" /></button>;
+  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{label ?? (view.index + 1 < view.total ? t.readOn : t.seeResult)}</span><Icon name="next" /></button>;
 }
 
 /** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
@@ -189,7 +189,7 @@ function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
  * Why it is right, and the verse, come in the middle, between the verdict and the answers; the leaderboard waits until an explanation was read.
  * With others a graph of what everybody chose comes there too, under the verdict. Only then do the answers, which nobody presses any more, make room for it: while they are read they are as large as they can be.
- * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name. `others`: once the answer is told, the graph says how many chose each option, and both it and the options open who they are.
+ * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read, or takes each step. `team`: beside their name. `others`: once the answer is told, the graph says how many chose each option, and both it and the options open who they are.
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[]) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
@@ -281,7 +281,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+        {told && view.held !== undefined && !timed && !goOn ? <p class="on-hold" role="status">{view.held ? t.isPaused : view.next ? t.youGoOn : t.hostGoesOn}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
           <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
         </TimeBar>}
         {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}

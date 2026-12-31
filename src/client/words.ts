@@ -186,7 +186,7 @@ const WORDS = {
   nextSlide: ["Continuă", "Continue"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["Jocul continuă automat. Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
+  autoHint: ["Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe. Fiecare întrebare își păstrează timpul, iar viteza contează.", "Off: after each answer, you press to go on. Each question keeps its own time, and speed still counts."],
   pause: ["Pauză", "Pause"],
   isPaused: ["Jocul e în pauză", "The game is paused"],
   goOn: ["Continuă automat", "Go on by itself"],
