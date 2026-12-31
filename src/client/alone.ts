@@ -9,6 +9,7 @@ import { store } from "./store";
 /** In the press that starts the game, or goes back to it: browsers allow sound only after one, and the first question comes right behind it. */
 export function wakeAlone() {
   void sound.wake();
+  cues.calm(true);
   if (!lone.value.off) cues.prepare(true);
 }
 
@@ -64,6 +65,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     show(next: View | null, held = false) {
       if (held && view && next) return;
       view = next?.sounds ? next : null;
+      cues.calm(view?.way === "alone");
       if (view && !leave.length) {
         playsAlone(true);
         document.addEventListener("visibilitychange", turned);

@@ -3,7 +3,7 @@ Makes the sounds of the game in src/client/sounds: see docs/sounds.md.
 Real drums, strings, harp and brass, all in D, so that they go with the hymns.
 
   uv venv v && uv pip install --python v/bin/python numpy scipy && uv pip install --python v/bin/python --no-deps tinysoundfont
-  v/bin/python scripts/make/sounds.py <MuseScore_General.sf3> src/client/sounds
+  v/bin/python scripts/make/sounds.py <MuseScore_General.sf3> src/client/sounds [names, or none for all of them]
 """
 import subprocess, sys, numpy as np, tinysoundfont
 from scipy.signal import fftconvolve, butter, sosfilt
@@ -144,12 +144,45 @@ for i, (far, cr) in enumerate([(1, .7), (1.35, .9), (1.15, .3), (1.7, 1)]): cues
 # alone, a wrong answer: two soft steps down, no scolding
 cues["wrong"] = hall(play([(a, ins, k + o, v, l) for a, k, l in ((0, 69, .3), (.2, 65, .9)) for ins, o, v in (("pizz", 0, 80), ("harp", 0, 66), ("harp", -12, 50))] + [(.2, "slow", k, 46, .8) for k in (50, 57)], 1.2), 1.5, .24, .9)
 
+# A game played alone: the same moments, softer and calmer. A harp, a celesta and slow strings; no drums, no brass, no trembling strings, nothing that hurries.
+def pad(at, long, ks, v=34, ins="slow"):
+    return [(at, ins, k, v, long) for k in ks]
+def mild(x, top=3400):  # the edge taken off: as if from the next room
+    return sosfilt(butter(1, top, "low", fs=R, output="sos"), x, axis=0)
+n = []
+for bar, ks in enumerate(walk):  # the same four chords as with others, half as many notes
+    at = bar * 2.4
+    n += [(at + i * .6, "harp", ks[j] + 12 * (i > 0), [50, 36, 40, 34][i], 2) for i, j in enumerate([0, 2, 4, 3] if bar % 2 else [0, 3, 2, 4])] + pad(at, 2.45, ks[1:4], 38)
+cues["alone-lobby"] = mild(round_and_round(n, 19.2, 3, .34))
+cues["alone-question"] = mild(hall(ramp(play([(0, "harp", 50, 58, 1.8), (.16, "harp", 57, 50, 1.6), (.32, "harp", 66, 52, 1.5)] + pad(0, 1.7, (50, 57, 62), 46), 2), [(0, 1), (1.3, 1), (2, 0)]), 2.6, .34))
+cues["alone-answers"] = mild(hall(play([(i * .13, "harp", k, 50 - i * 3, .9) for i, k in enumerate([62, 66, 69, 74])], 1.1), 2, .32, 1.1))
+# thinking: one quiet note a second over long chords, eight seconds that go round
+n = [(s, "harp", k, 44 if s % 2 == 0 else 36, 1.6) for s, k in enumerate([62, 69, 66, 69, 59, 67, 61, 64])]
+for a, ks in ((0, (50, 57, 66)), (2, (47, 54, 62)), (4, (43, 50, 59)), (6, (45, 52, 61))): n += pad(a, 2.05, ks, 40)
+cues["alone-think"] = mild(round_and_round(n, 8, 2.6, .32), 3000)
+# the last five seconds: the notes climb and come twice a second at the end, and a soft chord says that the time is up
+n = [(a, "harp", k, 46 + i * 2, 1) for i, (a, k) in enumerate(((0, 62), (1, 64), (2, 66), (3, 67), (3.5, 69), (4, 71), (4.5, 73)))] + [(a, "celesta", k, 34, .9) for a, k in ((3, 79), (4, 83))]
+n += pad(0, 3.02, (45, 52, 57), 40) + pad(3, 2, (45, 52, 61, 64), 46)
+x = play(n, 5); x[-int(.05 * R):] *= np.linspace(1, 0, int(.05 * R))[:, None]
+x = hall(x, 2, .28, 1.5); end = hall(play([(0, "harp", 50, 62, 1), (.03, "harp", 62, 54, 1), (.06, "harp", 69, 50, 1), (0, "celesta", 74, 44, 1)] + pad(0, .9, (50, 57), 40), 1), 2.2, .36, .5)
+x[5 * R: 5 * R + len(end)] += end[: len(x) - 5 * R]
+cues["alone-last"] = mild(x)
+cues["alone-right"] = mild(hall(ramp(play([(i * .08, "harp", k, 56, 1.6) for i, k in enumerate([50, 57, 62, 66, 69, 74])] + [(.48, "celesta", 78, 46, 1.4), (.6, "celesta", 81, 42, 1.4)] + pad(.1, 2.1, (50, 57, 62, 66), 48), 2.6), [(0, 1), (1.6, 1), (2.6, 0)]), 2.6, .34, 1), 4200)
+cues["alone-wrong"] = mild(hall(play([(0, "harp", 64, 46, .9), (.26, "harp", 62, 42, 1.2)] + pad(.2, 1, (50, 57), 36), 1.4), 2.2, .32, .9), 2800)
+cues["alone-board"] = mild(hall(play([(i * .15, "harp", k, 48, 1.1) for i, k in enumerate([62, 66, 69, 74])] + pad(.3, 1.2, (50, 57, 62), 36), 1.7), 2.2, .32, .9))
+# the end: the harp opens the chord twice, the strings and a far choir under it
+n = [(i * .16, "harp", k, 56, 2) for i, k in enumerate([43, 50, 59, 62, 67, 71])] + pad(0, 1.55, (43, 50, 59, 67), 48)
+n += [(1.5 + i * .14, "harp", k, 60, 2.6) for i, k in enumerate([38, 50, 57, 62, 66, 69, 74, 78])] + pad(1.5, 3.2, (38, 50, 57, 62, 66), 52) + pad(1.5, 3.2, (62, 66, 69), 40, "choir") + [(2.7 + i * .2, "celesta", k, 44, 1.6) for i, k in enumerate((78, 81, 86))]
+cues["alone-win"] = mild(hall(ramp(play(n, 5.2), [(0, 1), (3.8, 1), (5.2, 0)]), 3, .36, 1.6), 4200)
+
 LOUD = {"wrong": .1, "lobby": .075, "join": .07, "think": .12, "last": .17, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08}
+LOUD |= {f"alone-{name}": LOUD[name] * soft for name, soft in dict(lobby=.55, question=.4, answers=.6, think=.5, last=.5, right=.6, wrong=.65, board=.65, win=.55).items()}
 def power(x):  # the loudest 400 ms
     m = min(int(.4 * R), len(x) - 1); c = np.cumsum(np.concatenate([[0], (x ** 2).mean(1)])); return np.sqrt(((c[m:] - c[:-m]) / m).max())
 for name, x in cues.items():
+    if sys.argv[3:] and name not in sys.argv[3:]: continue
     x = x * LOUD[name] / power(x); peak = np.abs(x).max()
     if peak > .95: x = x * .95 / peak
-    if name not in ("lobby", "think"): x[-int(.03 * R):] *= np.linspace(1, 0, int(.03 * R))[:, None]
+    if not name.endswith(("lobby", "think")): x[-int(.03 * R):] *= np.linspace(1, 0, int(.03 * R))[:, None]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(R), "-ac", "2", "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-q:a", "6", f"{sys.argv[2]}/{name}.mp3"], input=(x * 32767).astype(np.int16).tobytes(), check=True)
     print(f"{name:10} {len(x) / R:5.2f} s  loudest {power(x):.3f}  peak {np.abs(x).max():.2f}")

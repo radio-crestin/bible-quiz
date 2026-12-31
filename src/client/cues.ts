@@ -6,6 +6,8 @@ const FILES = import.meta.glob<string>("./sounds/*.mp3", { eager: true, query: "
 const CUES = ["lobby", "join", "question", "answers", "think", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
 const ALONE = ["question", "answers", "think", "last", "right", "wrong", "board", "win", "lobby"] as const;
 export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
+/** Whether somebody plays alone in this window: each sound of theirs has a calmer one, `alone-` and its name, as long and with its strokes at the same moments. */
+let calm = false;
 /** Two go round. Their files hold a little more at both ends, so that no browser's cut of an mp3 is heard. */
 const MORE = 0.25;
 const ROUND: Partial<Record<Cue, number>> = { lobby: 19.2, think: 8 };
@@ -13,13 +15,14 @@ const LAST = 5, RINGS = 1.5; // seconds of `last` before its stroke, which falls
 const ROLLS = { roll: 0.95, "roll-long": 2.6 } as const;
 const HOLD = HOLD_MS / 1000;
 
-const files = new Map<Cue, Promise<AudioBuffer | null>>();
+const files = new Map<string, Promise<AudioBuffer | null>>();
 function load(cue: Cue): Promise<AudioBuffer | null> {
   const { audio } = sound.desk!;
-  let file = files.get(cue);
+  const name = calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue;
+  let file = files.get(name);
   if (!file) {
-    file = fetch(FILES[`./sounds/${cue}.mp3`]!).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((all) => audio.decodeAudioData(all)).catch(() => (files.delete(cue), null)); // asked for again the next time
-    files.set(cue, file);
+    file = fetch(FILES[`./sounds/${name}.mp3`]!).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((all) => audio.decodeAudioData(all)).catch(() => (files.delete(name), null)); // asked for again the next time
+    files.set(name, file);
   }
   return file;
 }
@@ -73,7 +76,9 @@ const one = (cue: Cue, at = 0) => (quiet(), void start(cue, { at }));
 const brief = (cue: Cue, at = 0) => (quiet(), void held.push(start(cue, { at })));
 
 export const cues = {
-  /** All of them at once, when the big screen wakes; or those of a game `alone`. */
+  /** From now on the sounds are those of a game played alone, or those of a game with others again. */
+  calm: (on: boolean) => void (calm = on),
+  /** All of them at once, when the big screen wakes; or those that a player's own page needs (`alone`). */
   prepare: (alone = false) => void (sound.desk && (alone ? ALONE : CUES).forEach(load)),
   quiet,
   join: () => void start("join"),
