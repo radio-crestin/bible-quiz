@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { hosting } from "../db/schema";
 import type { Way } from "../shared/protocol";
 import type { Text } from "../shared/text";
-import type { Viewer } from "./auth";
+import type { SignedIn, Viewer } from "./auth";
 import { newSecret, secretHash } from "./hashes";
 import { roomOf } from "./stubs";
 
@@ -29,7 +29,13 @@ export async function hostedBy(env: Env, who: Viewer): Promise<Hosted[]> {
 }
 
 /** Another device of whoever opened the game gets a key of its own. Null to anybody else, as if there were no such game. */
-export async function lendKey(env: Env, code: string, who: Viewer): Promise<{ token: string; quizId?: string } | null> {
-  const token = newSecret(), lent = await roomOf(env, code).lend(who.id, secretHash(token));
+export async function lendKey(env: Env, code: string, { who, from }: SignedIn): Promise<{ token: string; quizId?: string } | null> {
+  const token = newSecret(), lent = await roomOf(env, code).lend(who.id, secretHash(token), from);
   return lent && { token, ...lent };
+}
+
+/** They signed out on a device (`from`: that sign-in), or everywhere, as after a new password: what was given to it opens none of their games any more. */
+export async function takeKeys(env: Env, who: string, from?: string): Promise<void> {
+  const rows = await env.DB.read.select({ code: hosting.code }).from(hosting).where(eq(hosting.userId, who));
+  await Promise.all(rows.map(({ code }) => roomOf(env, code).takeBack(who, from)));
 }

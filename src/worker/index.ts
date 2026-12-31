@@ -17,7 +17,7 @@ import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
 import { Alone } from "./alone";
-import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
+import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
@@ -425,19 +425,19 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
   if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) throw new Refused("slow");
-  const viewer = await viewerOf(c.env, c.req.raw, originOf(c));
-  if (viewer && !(await c.env.GAMES.limit({ key: `of ${viewer.id}` })).success) throw new Refused("slow");
-  return viewer;
+  const by = await signedIn(c.env, c.req.raw, originOf(c));
+  if (by && !(await c.env.GAMES.limit({ key: `of ${by.who.id}` })).success) throw new Refused("slow");
+  return by;
 }
 app.post("/api/games", async (c) => {
-  const viewer = await opener(c);
+  const came = await opener(c), viewer = came?.who ?? null;
   const { quizId, friends, alone, apart } = ASKS.GAME.parse(await body(c));
   const quiz = await toPlay(c, viewer, quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
   const by = alone ? undefined : viewer; // alone there is one place, and nobody to run it for
-  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id);
+  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id, by ? came?.from : undefined);
   if (by) await keepHosting(c.env, code, by).catch(console.error); // the game goes on, on this device at least
   return c.json({ code, token, hosts }, 201);
 });
@@ -445,7 +445,7 @@ app.post("/api/games", async (c) => {
 app.get("/api/games", async (c) => c.json(await hostedBy(c.env, need(await viewerOf(c.env, c.req.raw, originOf(c))))));
 app.post(`${CODE}/host`, async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  const lent = await lendKey(c.env, c.req.param("code"), need(await viewerOf(c.env, c.req.raw, originOf(c))));
+  const lent = await lendKey(c.env, c.req.param("code"), need(await signedIn(c.env, c.req.raw, originOf(c))));
   return lent ? c.json(lent) : c.json({ error: "missing" }, 404);
 });
 app.get(CODE, async (c) => {
@@ -456,7 +456,7 @@ app.get(CODE, async (c) => {
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });
 });
 app.put(`${CODE}/quiz`, async (c) => {
-  const viewer = await opener(c);
+  const viewer = (await opener(c))?.who ?? null;
   const { quizId, token } = ASKS.OTHER_QUIZ.parse(await body(c));
   const quiz = await toPlay(c, viewer, quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);

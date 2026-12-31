@@ -158,7 +158,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
 
-The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
+The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
 

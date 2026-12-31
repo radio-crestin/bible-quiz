@@ -2,7 +2,7 @@
 import { beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import type { ToServer, View } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
-import { Person, READY, Seat, sql } from "./support";
+import { Person, READY, Seat, came, keyIn, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -89,6 +89,63 @@ test("nobody else finds the game or gets a key to it: another account, somebody 
   expect(await codes(dan)).not.toContain(code);
   expect((await keyOf(dan, code)).status).toBe(404);
   host.say({ t: "end" });
+});
+
+/** What it had open leads nothing any more, and its key opens nothing. */
+const isOut = async (code: string, token: string, seat: Seat, watcher: Seat) => {
+  const playing = seat.view!.role === "player";
+  if (playing) await seat.until((s) => s.view!.apart === undefined && s.view!.auto === undefined);
+  else await seat.until((s) => s.heard.at(-1)!.includes('"refused"'));
+  const again = await Seat.open(code, { role: "host", token });
+  await again.until((s) => s.heard.some((m) => m.includes('"refused"')));
+  for (const s of [seat, again]) {
+    for (const say of [{ t: "next", phase: "lobby", index: -1 }, { t: "room", apart: true }, { t: "end" }] as ToServer[]) s.say(say);
+    s.say({ t: "clock", c: 7 });
+    await s.until((s) => s.heard.some((m) => m.includes('"c":7')));
+  }
+  expect([watcher.closed, watcher.view!.phase, watcher.view!.code]).toEqual([null, "lobby", code]);
+};
+
+test("a device that signs out runs the game no more, not even where it was open; the others go on, and it may come back", async () => {
+  const email = `ana-${crypto.randomUUID()}@example.com`, laptop = await Person.signedUp("ana", email), phone = new Person();
+  const signIn = () => phone.send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" });
+  await signIn();
+  const { code, token } = (await laptop.send("POST", "/api/games", { quizId: READY })).body, { token: lent } = (await keyOf(phone, code)).body;
+  const [first, second, guest] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "host", token: lent }), await Seat.player(code)];
+  await Promise.all([first, second].map((s) => s.until((s) => s.view?.players === 1)));
+  expect((await phone.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+  await isOut(code, lent, second, guest);
+  first.say({ t: "room", apart: true });
+  await first.until((s) => s.view!.apart === true);
+  await signIn();
+  const back = await Seat.open(code, { role: "host", token: (await keyOf(phone, code)).body.token });
+  await back.until((s) => s.view?.apart === true);
+  // The one that opened it signs out: it is run from the other one alone.
+  expect((await laptop.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+  await isOut(code, token, first, guest);
+  back.next();
+  await guest.phase("ready", 0);
+  back.say({ t: "end" });
+});
+
+test("after a new password no key from before runs the game, also where they play in it", async () => {
+  const email = `ana-${crypto.randomUUID()}@example.com`, own = await Person.signedUp("ana", email), lost = new Person();
+  await lost.send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" });
+  const { code, token } = (await own.send("POST", "/api/games", { quizId: READY, friends: true })).body, { token: lent } = (await keyOf(lost, code)).body;
+  const [player, beside, guest] = await (async () => {
+    const guest = await Seat.player(code); // the first one here: among friends they may start it once its host is gone
+    return [await Seat.player(code, { host: token }), await Seat.open(code, { role: "host", token: lent }), guest] as const;
+  })();
+  await beside.until((s) => s.view?.players === 2);
+  expect((await new Person().send("POST", "/api/forgot", { email, lang: "ro" })).status).toBe(204);
+  const [mail] = await came(email, 1);
+  expect((await new Person().send("POST", "/api/auth/reset-password", { token: keyIn(mail!), newPassword: "alta-parola-buna" })).status).toBe(200);
+  await isOut(code, lent, beside, guest);
+  await isOut(code, token, player, guest);
+  await own.send("POST", "/api/auth/sign-in/email", { email, password: "alta-parola-buna" });
+  const again = await Seat.open(code, { role: "host", token: (await keyOf(own, code)).body.token });
+  await again.until((s) => s.view?.next === "start");
+  again.say({ t: "end" });
 });
 
 test("a game opened without an account, and one played alone, are in no list and have no second key", async () => {

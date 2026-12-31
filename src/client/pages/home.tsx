@@ -81,6 +81,7 @@ const elsewhere = async (): Promise<MyGame[]> => {
   const known = new Set([...passes().filter((p) => p.as === "host").map((p) => p.code), ...leftGames()]);
   return (await hosted().catch(() => [])).filter((g) => !known.has(g.code)).map(({ code, title }) => ({ as: "host", code, plays: false, alone: false, title }));
 };
+const LOOK_MS = 10_000;
 interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }
 /** The way back into a game that this browser left while it was on, and an X for one they don't want to go back to: asked first where others are in it, as there is no way back. */
 function MyGames() {
@@ -102,9 +103,10 @@ function MyGames() {
     look();
     const seen = () => document.visibilityState === "visible" && look(); // a game was started on another device meanwhile
     document.addEventListener("visibilitychange", seen);
-    return () => ((over = true), document.removeEventListener("visibilitychange", seen));
+    const again = who ? setInterval(seen, LOOK_MS) : undefined; // also while the page stays in view
+    return () => ((over = true), clearInterval(again), document.removeEventListener("visibilitychange", seen));
   }, [who]);
-  useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
+  useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games.length > 0]); // back from a game, the browser returns to where the list was
   if (!games.length) return null;
   return (
     <>

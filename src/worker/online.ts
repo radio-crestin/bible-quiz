@@ -57,10 +57,10 @@ export class Online extends LiveObject<Env> {
 }
 
 /** Opens a room under a code nobody uses. `at`: the address of the site where it is made. */
-export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way, apart = false, by?: string): Promise<string> {
+export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way, apart = false, by?: string, from?: string): Promise<string> {
   for (let tries = 0; tries < 10; tries++) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
-    if (await roomOf(env, code).create(code, quiz, hostHash, at, way, apart, by)) return code;
+    if (await roomOf(env, code).create(code, quiz, hostHash, at, way, apart, by, from)) return code;
   }
   throw new Error("no free code");
 }
