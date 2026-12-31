@@ -347,7 +347,7 @@ describe("sharing a quiz", () => {
     const waiting = await change(owner, at, first.body.version, "Tot așteaptă");
     expect(await stands()).toEqual([true, false, "waiting", "Tot așteaptă"]);
     const { version: listed } = (await owner.send("POST", `${at}/approve`, { version: waiting.body.version })).body;
-    expect((await change(owner, at, listed, "Neterminat", [{ ...ask("Una?"), options: [] }])).body.error).toBe("problems");
+    expect((await change(owner, at, listed, "Neterminat", [{ ...ask("Una?"), options: [{ text: t("Da"), correct: false }, { text: t("Nu"), correct: false }] }])).body.error).toBe("problems");
     expect((await change(owner, at, listed, "Public")).status).toBe(200);
     expect(await stands()).toEqual([true, true, "public", "Public"]);
     expect((await new Person().send("GET", `/api/quizzes/${id}`)).status).toBe(401);
