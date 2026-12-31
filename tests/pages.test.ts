@@ -1560,83 +1560,222 @@ describe("sharing a quiz", () => {
   }));
 });
 
+const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
+/** Somebody at this browser who looks after the site, for as long as `run` takes. */
+const asOwner = (run: (page: Page) => Promise<void>) => visit(async (page) => {
+  // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
+  if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
+  await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
+  const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+  await signUp(page, "Eva");
+  // Whoever is signed in here becomes the owner for a while: their password is another test's.
+  const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
+  await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
+  await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
+  try {
+    await run(page);
+  } finally {
+    await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
+    await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
+  }
+});
+
 describe("the questions with problems", () => {
-  const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
-  test("the owner goes through them one by one, writes their own, and takes it back", () => visit(async (page) => {
-    // Theirs by the site's own rule: the address is OWNER_EMAIL and it is proven.
-    if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
-    await sql(`UPDATE "user" SET "emailVerified" = true WHERE email = '${OWNER}'`);
-    const id = (await sql(`SELECT id FROM "user" WHERE email = '${OWNER}'`))[0].id;
+  test("the owner goes through them one by one, writes their own, and takes it back", () => asOwner(async (page) => {
     const lent = await Person.signedUp("lent");
-    await signUp(page, "Eva");
-    // Whoever is signed in here becomes the owner for a while: their password is another test's.
-    const eva = (await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).email as string;
-    await sql(`UPDATE "user" SET email = 'was-${OWNER}' WHERE id = '${id}'`);
-    await sql(`UPDATE "user" SET email = '${OWNER}', "emailVerified" = true WHERE email = '${eva}'`);
-    try {
-      const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
-      const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
-      const asked = () => page.locator(".doubtful h3").first().innerText();
-      await page.goto(`${SITE}/admin/questions`);
-      await page.locator(".doubtful").waitFor();
-      const [all, first] = [await count(), await asked()];
-      await press("Later");
-      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent !== was, first);
-      expect(await count()).toBe(all);
-      const second = await asked();
-      const read = page.waitForResponse((r) => r.url().endsWith("/admin/doubts") && r.request().method() === "GET");
-      await press("Keep it");
-      await page.getByText("The question stays as it was.").waitFor();
-      expect(await count()).toBe(all - 1);
-      const third = await asked();
-      expect([first, second]).not.toContain(third);
-      // The list comes anew behind it: the one that is read stays, and the one for later does not come back before the others.
-      await (await read).finished();
-      await Bun.sleep(300);
-      expect(await asked()).toBe(third);
-      await press("Undo");
-      await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent === was, second);
-      await press("Write my own");
-      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Is this my own question?");
+    const count = async () => Number((await page.locator(".one-by-one h2").innerText()).match(/\d+/)![0]);
+    const press = (name: string) => button(page, name).dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
+    const asked = () => page.locator(".doubtful h3").first().innerText();
+    await page.goto(`${SITE}/admin/questions`);
+    await page.locator(".doubtful").waitFor();
+    const [all, first] = [await count(), await asked()];
+    await press("Later");
+    await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent !== was, first);
+    expect(await count()).toBe(all);
+    const second = await asked();
+    const read = page.waitForResponse((r) => r.url().endsWith("/admin/doubts") && r.request().method() === "GET");
+    await press("Keep it");
+    await page.getByText("The question stays as it was.").waitFor();
+    expect(await count()).toBe(all - 1);
+    const third = await asked();
+    expect([first, second]).not.toContain(third);
+    // The list comes anew behind it: the one that is read stays, and the one for later does not come back before the others.
+    await (await read).finished();
+    await Bun.sleep(300);
+    expect(await asked()).toBe(third);
+    await press("Undo");
+    await page.waitForFunction((was) => document.querySelector(".doubtful h3")!.textContent === was, second);
+    await press("Write my own");
+    await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Is this my own question?");
+    await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
+    await page.getByText(/^Your correction is saved/).waitFor();
+    await page.goto(`${SITE}/admin/questions?show=settled`);
+    await page.getByText("Is this my own question?").waitFor();
+    await page.locator(".ad-rows button").first().click();
+    await page.getByText("The decision is undone.").waitFor();
+    // Decided in another window while the owner writes: their words are for that question, and never go to the next one.
+    await page.goto(`${SITE}/admin/questions`);
+    await page.locator(".doubtful").waitFor();
+    const [mine, next] = (await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()))).open;
+    await press("Write my own");
+    await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Whose words are these?");
+    await page.evaluate((d) => fetch("/api/admin/doubts/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, decision: "kept", was: d.question }) }), mine);
+    for (let i = 0; i < 2; i++) {
+      const answer = page.waitForResponse((r) => r.url().endsWith("/doubts/decide"));
       await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
-      await page.getByText(/^Your correction is saved/).waitFor();
-      await page.goto(`${SITE}/admin/questions?show=settled`);
-      await page.getByText("Is this my own question?").waitFor();
-      await page.locator(".ad-rows button").first().click();
-      await page.getByText("The decision is undone.").waitFor();
-      // Decided in another window while the owner writes: their words are for that question, and never go to the next one.
-      await page.goto(`${SITE}/admin/questions`);
-      await page.locator(".doubtful").waitFor();
-      const [mine, next] = (await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()))).open;
-      await press("Write my own");
-      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Whose words are these?");
-      await page.evaluate((d) => fetch("/api/admin/doubts/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, decision: "kept", was: d.question }) }), mine);
-      for (let i = 0; i < 2; i++) {
-        const answer = page.waitForResponse((r) => r.url().endsWith("/doubts/decide"));
-        await page.locator("dialog").getByRole("button", { name: /^Save/ }).dispatchEvent("click");
-        expect((await answer).status()).toBe(409);
-        await Bun.sleep(300);
-      }
-      const { open, settled } = await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()));
-      expect([open.find((d: { id: string }) => d.id === next.id)?.question, settled.map((d: { id: string }) => d.id)]).toEqual([next.question, [mine.id]]);
-      await page.evaluate((id) => fetch("/api/admin/doubts/undo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }), mine.id);
-      // The last one: it says so there, with a way back, also when players reported something else.
-      await sql("UPDATE doubt SET decision = 'kept', decided_at = 1, was = doubt::json ->> 'proposal' WHERE decision IS NULL AND question <> (SELECT question FROM doubt ORDER BY position LIMIT 1)");
-      await sql(`INSERT INTO report (quiz_id, question, answer, times) SELECT id, data::json #>> '{slides,0,id}', 'Noe', 1 FROM quiz WHERE id = '${READY}' ON CONFLICT DO NOTHING`);
-      await page.goto(`${SITE}/admin/questions`);
-      await page.getByText("One question left").waitFor();
-      await press("Keep it");
-      await page.getByText("You have decided all the doubtful questions.").waitFor();
+      expect((await answer).status()).toBe(409);
       await Bun.sleep(300);
-      await press("Undo");
-      await page.getByText("One question left").waitFor();
-      await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
-      await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
-      expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
-    } finally {
-      await sql(`UPDATE "user" SET email = '${eva}' WHERE email = '${OWNER}'`);
-      await sql(`UPDATE "user" SET email = '${OWNER}' WHERE id = '${id}'`);
     }
+    const { open, settled } = await page.evaluate(() => fetch("/api/admin/doubts").then((r) => r.json()));
+    expect([open.find((d: { id: string }) => d.id === next.id)?.question, settled.map((d: { id: string }) => d.id)]).toEqual([next.question, [mine.id]]);
+    await page.evaluate((id) => fetch("/api/admin/doubts/undo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }), mine.id);
+    // The last one: it says so there, with a way back, also when players reported something else.
+    await sql("UPDATE doubt SET decision = 'kept', decided_at = 1, was = doubt::json ->> 'proposal' WHERE decision IS NULL AND question <> (SELECT question FROM doubt ORDER BY position LIMIT 1)");
+    await sql(`INSERT INTO report (quiz_id, question, answer, times) SELECT id, data::json #>> '{slides,0,id}', 'Noe', 1 FROM quiz WHERE id = '${READY}' ON CONFLICT DO NOTHING`);
+    await page.goto(`${SITE}/admin/questions`);
+    await page.getByText("One question left").waitFor();
+    await press("Keep it");
+    await page.getByText("You have decided all the doubtful questions.").waitFor();
+    await Bun.sleep(300);
+    await press("Undo");
+    await page.getByText("One question left").waitFor();
+    await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
+    await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
+    expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
+  }));
+});
+
+describe("the warm-up questions", () => {
+  test("the owner writes them, changes their order, turns them on, and takes them out again", () => asOwner(async (page) => {
+    const press = (name: string | RegExp) => page.getByRole("button", { name }).dispatchEvent("click");
+    const write = async (question: string) => {
+      await press("Add a question");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill(question);
+      await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+      await page.locator("dialog .hint").first().waitFor(); // not kept while something is missing
+      for (const [i, words] of ["Yes", "No"].entries()) await page.locator("dialog .tile textarea, dialog .tile input").nth(i).fill(words);
+      await page.locator("dialog .tick").first().dispatchEvent("click");
+      await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+      await page.locator(".warm-ups strong").filter({ hasText: question }).waitFor();
+    };
+    const kept = async () => { const { on, questions } = await page.evaluate(() => fetch("/api/admin/warm-up").then((r) => r.json())); return [on, questions.map((q: { text: { en: string } }) => q.text.en)]; };
+    const first = (question: string) => page.waitForFunction((q) => document.querySelector(".warm-ups strong")?.textContent === q, question);
+    await page.goto(`${SITE}/admin/warm-up`);
+    await page.getByText("Write the first question").waitFor();
+    expect(await page.locator("[role=switch]").count()).toBe(0);
+    await write("Is it warm?");
+    await write("Is it cold?");
+    await press("Move up: Is it cold?");
+    await first("Is it cold?");
+    expect(await kept()).toEqual([false, ["Is it cold?", "Is it warm?"]]);
+    await page.locator("[role=switch]").dispatchEvent("click");
+    await page.locator("[role=switch][aria-checked=true]").waitFor();
+    expect(await kept()).toEqual([true, ["Is it cold?", "Is it warm?"]]);
+    for (const question of ["Is it cold?", "Is it warm?"]) {
+      await press(`Delete: ${question}`);
+      await page.locator("dialog").getByRole("button", { name: "Delete" }).dispatchEvent("click");
+      await page.locator(".warm-ups strong").filter({ hasText: question }).waitFor({ state: "detached" });
+    }
+    expect(await kept()).toEqual([false, []]);
+  }));
+
+  test("what another window wrote meanwhile stays, also when the owner saves theirs again", () => asOwner(async (page) => {
+    const put = (questions: object[]) => page.evaluate(async (questions) => {
+      const { version } = await fetch("/api/admin/warm-up").then((r) => r.json());
+      return fetch("/api/admin/warm-up", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: false, questions, version }) }).then((r) => r.status);
+    }, questions);
+    const kept = () => page.evaluate(() => fetch("/api/admin/warm-up").then((r) => r.json()).then((w) => w.questions.map((q: { text: { en: string } }) => q.text.en) as string[]));
+    const save = async () => {
+      const answer = page.waitForResponse((r) => r.url().endsWith("/admin/warm-up") && r.request().method() === "PUT");
+      await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+      return (await answer).status();
+    };
+    try {
+      expect(await put([ask("First?")])).toBe(200);
+      await page.goto(`${SITE}/admin/warm-up`);
+      await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Mine?");
+      for (const [i, words] of ["Yes", "No"].entries()) await page.locator("dialog .tile textarea, dialog .tile input").nth(i).fill(words);
+      await page.locator("dialog .tick").first().dispatchEvent("click");
+      expect(await put([ask("First?"), ask("Theirs?")])).toBe(200);
+      expect(await save()).toBe(409);
+      await page.locator("dialog").getByText("changed in another window").waitFor();
+      expect(await save()).toBe(200);
+      expect(await kept()).toEqual(["First?", "Theirs?", "Mine?"]);
+    } finally {
+      await put([]);
+    }
+  }));
+
+  test("a window with something written in it asks before it goes, and keeps it for whoever writes on", () => asOwner(async (page) => {
+    await page.goto(`${SITE}/admin/warm-up`);
+    const text = page.locator("dialog .paper textarea, dialog .paper input").first(), press = (name: string) => page.locator("dialog").getByRole("button", { name }).dispatchEvent("click");
+    await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await text.waitFor();
+    await press("Close");
+    await page.waitForFunction(() => !document.querySelector("dialog")); // nothing written, nothing asked
+    await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await text.fill("Half a question");
+    await press("Close");
+    await press("Keep writing");
+    expect(await text.inputValue()).toBe("Half a question");
+    await press("Cancel");
+    await press("Close without saving");
+    await page.waitForFunction(() => !document.querySelector("dialog"));
+  }));
+
+  const t = (s: string) => ({ ro: s, en: s }), ask = (s: string) => ({ type: "question", text: t(s), options: [{ text: t("Yes"), correct: true }, { text: t("No") }], reference: t("Genesis 1:1") });
+  test("whoever makes a quiz writes some of its own, or turns its warm-up off", () => visit(async (page) => {
+    await signUp(page, "Mia");
+    const id = await page.evaluate((quiz) => fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(quiz) }).then((r) => r.json()).then((q) => q.id), { title: t("Mine"), slides: [ask("One?")] });
+    const kept = () => page.evaluate((id) => fetch(`/api/quizzes/${id}`).then((r) => r.json()).then((q) => q.quiz.warmUp ?? null), id);
+    /** What is written on the page is saved by itself a moment later. */
+    const becomes = async (right: (warmUp: { on: boolean; questions: { text: { en: string } }[] } | null) => boolean) => { for (let i = 0; i < 60 && !right(await kept()); i++) await Bun.sleep(100); expect(right(await kept())).toBe(true); };
+    await page.goto(`${SITE}/panel/${id}`);
+    await page.locator(".strip button").first().dispatchEvent("click");
+    await page.getByText("You haven't written any.").waitFor();
+    expect(await kept()).toBeNull();
+    await page.locator(".own-warm-up").getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+    await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Warm?");
+    for (const [i, words] of ["Yes", "No"].entries()) await page.locator("dialog .tile textarea, dialog .tile input").nth(i).fill(words);
+    await page.locator("dialog .tick").first().dispatchEvent("click");
+    await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+    await page.getByText("Only these come up").waitFor();
+    await becomes((w) => w?.on === true && w.questions[0]?.text.en === "Warm?");
+    await page.locator(".own-warm-up [role=switch]").dispatchEvent("click");
+    await page.getByText("This quiz has no warm-up.").waitFor();
+    await becomes((w) => w?.on === false && w.questions.length === 1); // and what was written stays
+  }));
+
+  test("on a phone in the lobby: opened by its player or by whoever leads, told right from wrong there, and gone when the game starts", () => visit(async (page) => {
+    const maker = await Person.signedUp("cald"), { id } = (await maker.send("POST", "/api/quizzes", { title: t("Hot"), slides: [ask("One?")], warmUp: { on: true, questions: [ask("Warm?"), ask("Hot?")] } })).body;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId: id })).body, host = await Seat.open(code, { role: "host", token });
+    const press = (name: string) => page.getByRole("button", { name }).dispatchEvent("click"), warming = page.locator(".warming");
+    await page.goto(`${SITE}/${code}`);
+    await page.locator("#name").fill("Pia");
+    await page.locator("form button[type=submit]").click();
+    await press("Warm up while you wait");
+    await warming.getByText("Warm?").waitFor();
+    await warming.locator("button.tile").nth(1).dispatchEvent("click");
+    await warming.getByText("Not this time").waitFor();
+    expect(await warming.locator(".tile.right").innerText()).toContain("Yes");
+    expect(await warming.getByText("Those were all").count()).toBe(0);
+    await press("Next question");
+    await warming.getByText("Hot?").waitFor();
+    await warming.locator("button.tile").first().dispatchEvent("click");
+    await warming.getByText("Correct!").waitFor();
+    await warming.getByText("Those were all the warm-up questions.").waitFor();
+    await press("Start them again");
+    await warming.getByText("Warm?").waitFor();
+    await press("Close the warm-up");
+    await warming.waitFor({ state: "detached" });
+    host.say({ t: "warmAll", on: true });
+    await warming.waitFor();
+    host.next();
+    await warming.waitFor({ state: "detached" });
+    await page.getByText("One?").waitFor();
+    await host.phase("ready");
+    expect(host.view).toMatchObject({ index: 0, answered: 0, names: [{ name: "Pia", score: 0 }] });
   }));
 });
 

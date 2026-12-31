@@ -20,6 +20,7 @@ import { counted, lang, num, rightOf, t } from "../words";
 import { a } from "../words-admin";
 import { fill } from "../words-look";
 import { Questions } from "./doubts";
+import { WarmUp } from "./warm-up";
 
 const locale = () => (lang.value === "ro" ? "ro-RO" : "en-GB");
 const dated = (at: number, how: Intl.DateTimeFormatOptions) => new Date(at).toLocaleString(locale(), how);
@@ -36,14 +37,14 @@ export function Admin({ part = "" }: { part?: string }) {
   useEffect(sayWhich);
   if (part.startsWith("quizzes/")) return <Read key={`${part} ${site}`} id={part.slice("quizzes/".length)} />;
   if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
-  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games /> }[part]}</Desk>;
+  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games />, "warm-up": <WarmUp /> }[part]}</Desk>;
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
   const who = useStore(me), waiting = useWaiting(), all = who?.all;
   // Of another domain only the quizzes are counted here: its page of questions says how many wait.
   const news: Record<string, number> = { quizzes: waiting, questions: shown() ? 0 : (who?.doubts ?? 0) + (who?.reports ?? 0) };
-  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games]] as const;
+  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games], ["warm-up", a.warmUp]] as const;
   return (
     <Page title={a.title} look="admin" more={<>
       {all && <DomainChoice here={at === "domains"} />}
@@ -447,6 +448,7 @@ function Read({ id }: { id: string }) {
         </div>
       )}
       <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} files={quiz.files} waits={quiz.waits} />)}</ol>
+      {quiz.quiz.warmUp?.on && quiz.quiz.warmUp.questions.length > 0 && <><h2>{t.warmUp}</h2><ol class="slides">{quiz.quiz.warmUp.questions.map((q, i) => <Shown key={i} slide={q} n={i + 1} files={{}} waits={false} />)}</ol></>}
       {waits && (
         <div class="decide">
           {problems.length > 0 && <p class="error">{a.unfinished}</p>}

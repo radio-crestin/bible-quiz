@@ -16,9 +16,11 @@ import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
+import { warmUpSchema } from "../shared/warm-up";
 import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
+import type { Played } from "./game";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
@@ -33,6 +35,7 @@ import { AS_EVENTS, events } from "./events";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
+import { setWarmUp, warmUpOf, warmUpToPlay } from "./warm-up";
 import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
@@ -424,9 +427,9 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
-  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files };
+  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
   const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
   const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
@@ -434,7 +437,7 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
   if (mine && bad) throw new Refused("problems");
   if (mine && waits) throw new Refused("preparing");
   const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
-  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
+  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
@@ -669,6 +672,8 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   readAgain(c.get("at"));
   return c.json(quiz);
 });
+app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
+app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
 const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 const questionId = z.string().max(64);
 app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));

@@ -96,6 +96,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `GET /api/admin/warm-up` | owner | This domain's own warm-up questions, and whether they are used | |
+| `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether they are used |
 | `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
 | `POST /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Names somebody, who gets an email with a link |
 | `DELETE /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Takes somebody off the list, at once |
@@ -155,9 +157,11 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
+| `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |
 | `suggest`: which public quiz they would like next, once the game is over. Which one is played only the host chooses | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
+| `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
 | `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
 
 The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
@@ -170,6 +174,7 @@ What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every f
 
 ## Left so on purpose
 
+- The warm-up questions reach the players with their right answers: they earn nothing, and one with the words of a question of the game itself is left out.
 - Signing up says when an email has an account already: without that, a person could not tell why they get no further. Signing in and "Forgot your password?" don't say it.
 - Anyone with an account can read a public quiz with its right answers, also while it is played somewhere: public quizzes are there to make others from.
 - The title of a game is told to whoever types its code, so that they know it is the right one.

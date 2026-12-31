@@ -5,6 +5,7 @@ import { LOOK } from "./words-look";
 import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
+import { WARM } from "./words-warm-up";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
@@ -16,6 +17,7 @@ const WORDS = {
   appName: [NAME, "Bible Quiz"],
   ...LOOK,
   ...MAKE,
+  ...WARM,
   ...ONLINE,
   ...MEDIA,
   ...TEAMS,
