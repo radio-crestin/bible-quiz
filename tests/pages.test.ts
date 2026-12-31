@@ -309,6 +309,24 @@ describe("the address says the language", () => {
     expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
   }));
 
+  test("the big screen has the address in one piece, the QR code, then the game's code, and a button that copies the link to this very game", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "en" });
+    await page.goto(`${SITE}/screen/${code}`);
+    await page.locator(".big-start .link").click();
+    await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void (window.copied = text) } })");
+    expect(await page.locator(".join-host").evaluate((el) => [el.textContent, el.childElementCount])).toEqual([new URL(SITE).host, 0]); // nowhere to break it
+    expect(await page.locator(".join-ways").evaluate((el) => [...el.children].map((one) => one.classList[0] ?? one.getAttribute("class")))).toEqual(["join-scan", "qr", "join-with"]);
+    await page.locator(".join-where button").click();
+    await page.getByText("Link copied").waitFor();
+    expect(await page.evaluate("window.copied")).toBe(`${SITE}/en/${code}`);
+    const people = await Promise.all(Array.from({ length: 3 }, () => Seat.player(code)));
+    await page.waitForFunction(() => document.querySelectorAll(".lobby-people li").length === 3);
+    host.say({ t: "teams", teams: 2 }); // the teams take the room: all of it is still there
+    await page.waitForFunction(() => document.querySelectorAll(".lobby-teams section").length === 2);
+    expect(await page.locator(".join-ways").evaluate((el) => [...el.children].map((one) => one.classList[0] ?? one.getAttribute("class")))).toEqual(["join-where", "qr", "join-with"]);
+    for (const seat of [host, ...people]) seat.leave();
+  }));
+
   test("an invitation to a team carries the language too, and lets in whoever changes it on the way", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
     const host = await Seat.open(code, { role: "host", token });
@@ -330,6 +348,54 @@ describe("the address says the language", () => {
       expect(decodeURIComponent((await send.getAttribute("href"))!)).toContain(` ${home}${code}?team=`);
     }
     ana.leave(), host.leave();
+  }));
+
+  test("a game is in its host's language until its player chooses another, which stays; the big screen always follows the host", () => visit(async (page) => {
+    const spoken = (id: string) => page.waitForFunction((id) => document.documentElement.lang === id, id);
+    const open = async (lang: "ro" | "en") => {
+      const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+      return { code, host: await Seat.open(code, { role: "host", token, lang }) };
+    };
+    const { code, host } = await open("ro");
+    await page.goto(`${SITE}/${code}`);
+    await spoken("ro"); // though this browser asks for English
+    await at(page, `/${code}`);
+    await page.locator(".name-field input").fill("Ana");
+    await page.locator("form button[type=submit]").click();
+    await host.until((s) => s.view?.players === 1);
+    host.say({ t: "lang", lang: "en" });
+    await spoken("en");
+    host.say({ t: "lang", lang: "ro" });
+    await spoken("ro");
+    await speakOn(page, "en");
+    await at(page, `/en/${code}`);
+    host.next();
+    await page.locator("header.on").waitFor(); // told more since, always with the host's language
+    await page.reload();
+    await page.locator("header.on").waitFor();
+    expect(await page.evaluate("document.documentElement.lang")).toBe("en");
+    expect(host.view?.players).toBe(1);
+    const other = await open("ro"); // the next game, by a link without a language
+    await page.goto(`${SITE}/${other.code}`);
+    await page.locator(".name-field").waitFor();
+    expect(await page.evaluate("document.documentElement.lang")).toBe("en");
+    await page.goto(`${SITE}/en/screen/${other.code}`); // the big screen, opened in this same browser
+    await spoken("ro");
+    other.host.say({ t: "lang", lang: "en" });
+    await spoken("en");
+    expect(await page.evaluate("localStorage.getItem('bq:lang')")).toBe("en");
+    for (const seat of [host, other.host]) seat.leave();
+  }));
+
+  test("out of a game whose host speaks another language, the site is in the person's own again", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "ro" });
+    await page.goto(`${SITE}/`);
+    await page.locator("#code").fill(code);
+    await at(page, `/${code}`);
+    await page.locator("header .back").click();
+    await at(page, "/en/");
+    expect(await page.evaluate("[document.documentElement.lang, localStorage.getItem('bq:lang')]")).toEqual(["en", null]);
+    host.leave();
   }));
 
   test("the installed app keeps its language when it loads again", () => visit(async (page) => {
@@ -747,7 +813,9 @@ describe("in a game", () => {
     const dan = await Seat.player(code, { name: "Dan" });
     await Seat.open(code, { role: "screen" });
     const mute = page.getByRole("switch", { name: /Mute the players/ }), began = () => page.evaluate(() => (globalThis as any).began as number[]);
+    await button(page, "Game settings").click();
     await page.getByRole("switch", { name: /Hear it here too/ }).click();
+    await page.locator(".dialog-close").dispatchEvent("click"); // this browser knows no layers: a press would meet the bar under the window
     await button(page, "Start the game").click();
     await dan.phase("open");
     await page.evaluate(() => {
@@ -762,9 +830,63 @@ describe("in a game", () => {
     await page.locator(".host-next .huge").click();
     await dan.phase("podium");
     await page.getByText("Play again").waitFor();
+    await button(page, "Game settings").click();
     expect(await mute.getAttribute("aria-checked")).toBe("true");
     await mute.click();
     await dan.until((s) => s.view!.sounds === true);
+  }));
+});
+
+describe("the page a game is hosted from", () => {
+  test("shows only what runs the game; everything else is behind the gear, where each control still works", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana"), text = (en: string) => ({ ro: en, en });
+    const slides = ["Who built the ark?", "Who led Israel out of Egypt?"].map((q) => ({ type: "question", text: text(q), options: [{ text: text("Moses") }, { text: text("Noah"), correct: true }], seconds: 60 }));
+    const { id } = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: text("Trial"), slides })).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+    await page.addInitScript(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: id, plays: false })]);
+    await page.goto(`${SITE}/host/${code}`);
+    const dan = await Seat.player(code, { name: "Dan" }), eva = await Seat.player(code, { name: "Eva" });
+    const gear = button(page, "Game settings"), panel = page.locator(".host-settings"), start = button(page, "Start the game");
+    const headings = () => panel.locator("h3, .people h2").allInnerTexts();
+    /** What can be pressed or set on the page itself, outside the bar at the top. */
+    const inView = () => page.locator(".host-main :is(button, select, input), .host-next button").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label") ?? e.textContent!.trim()));
+
+    await button(page, "Remove from the game: Eva").waitFor();
+    expect(await inView()).toEqual(["Copy the link", "On another device", "Open the big screen", "Remove from the game: Dan", "Remove from the game: Eva", "Start the game"]);
+    await gear.click();
+    expect(await headings()).toEqual(["Are you playing too?", "Pace of the game", "Play in teams?", "Is everyone in the same room?", "Sound and music"]);
+    await panel.getByRole("switch", { name: /The game moves on by itself/ }).click();
+    await panel.getByRole("switch", { name: /The game moves on by itself/, checked: false }).waitFor();
+    await panel.locator("select").selectOption("1");
+    await panel.getByText(/In this quiz: after/).waitFor();
+    await button(page, "2 teams").click();
+    await dan.until((s) => s.view!.teams?.length === 2);
+    await button(page, "No, apart").click();
+    await dan.until((s) => s.view!.sounds === true);
+    await button(page, "No teams").click();
+    await dan.until((s) => !s.view!.teams);
+    await page.locator(".dialog-close").dispatchEvent("click"); // this browser knows no layers: a press would meet the bar under the window
+    await panel.waitFor({ state: "detached" });
+
+    await start.click();
+    await dan.phase("open");
+    await button(page, "End the question").waitFor();
+    expect(await inView()).toEqual(["End the question"]);
+    await gear.click();
+    expect(await headings()).toEqual(["Is everyone in the same room?", "Sound and music", "Add a TV", "2 players"]);
+    await panel.getByRole("button", { name: "Remove from the game: Eva" }).click();
+    await eva.until((s) => s.closed !== null);
+    await page.getByText("1 player", { exact: true }).waitFor();
+    await button(page, "End the game").click();
+    await page.locator("dialog .btn.ruby").click(); // it asks first
+    await dan.phase("podium");
+    await button(page, "Play again").waitFor();
+    await panel.waitFor({ state: "detached" });
+    await gear.click();
+    await button(page, "New game, with other players").waitFor();
+    await button(page, "Close the game").click();
+    await at(page, "/en/");
+    await dan.until((s) => s.closed !== null);
   }));
 });
 

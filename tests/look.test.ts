@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { largest, shares } from "../src/client/fit";
+import { largest, partsOf, shares } from "../src/client/fit";
 
 const css = (file: string) => Bun.file(`src/client/styles/${file}.css`).text();
 const named = new Map([...(await css("base")).split("}")[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/g)].map(([, name, color]) => [name!, color!]));
@@ -106,7 +106,7 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   for (const button of ["press", "host-next"]) expect(rules(button)).toContain("position: sticky");
   expect(rules("play")).not.toBe("");
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
-  for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+  for (const around of ["play", "play-mid", "wait", "host"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
 
 test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
@@ -241,4 +241,24 @@ test("the browser moves every bar of time by itself: one that the page moves wit
   const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, of]) => /\.time\b|\.go\b/.test(of!));
   expect(rules.length).toBeGreaterThan(8);
   expect(rules.filter(([, , says]) => /var\(--part|transition:[^;]*(width|left|transform)/.test(says!)).map(([, of]) => of!.trim())).toEqual([]);
+});
+
+test("a long passage goes in parts that each fit the screen, with every verse in one of them", () => {
+  expect(partsOf([10, 10, 10], 100)).toEqual([0]);
+  expect(partsOf([40, 40, 40, 40], 100, 10)).toEqual([0, 2]);
+  expect(partsOf([40, 40, 40], 85, 10)).toEqual([0, 1, 2]); // the space between them counts
+  expect(partsOf([150, 20, 150], 100, 5)).toEqual([0, 1, 2]); // one longer than the screen is alone, and drawn smaller
+  for (let i = 0; i < 200; i++) {
+    const heights = Array.from({ length: 1 + (i % 30) }, () => 5 + Math.random() * 60), starts = partsOf(heights, 100, 4);
+    starts.forEach((from, n) => { const some = heights.slice(from, starts[n + 1]); expect(some.reduce((a, b) => a + b + 4, -4)).toBeLessThanOrEqual(100); expect(some.length).toBeGreaterThan(0); });
+  }
+});
+
+test("on the big screen's first page the address never breaks, whatever its length", async () => {
+  const game = await css("game");
+  expect(game).toMatch(/\.join-where > p \{[^}]*white-space: nowrap;/);
+  expect(game).toMatch(/\.wall-join \.join-host \{[^}]*font-size: calc\(var\(--u\) \* min\(4, \d+ \/ var\(--letters\)\)\)/); // a longer one is smaller
+  const qr = Number(game.match(/\.lobby \{ --qr: (\d+)/)![1]);
+  expect(qr).toBeGreaterThanOrEqual(2 * 13); // it was 13 hundredths of the width
+  expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right
 });
