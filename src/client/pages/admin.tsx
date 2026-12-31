@@ -11,7 +11,7 @@ import { Failed, call, loadMe, me, wordsOf } from "../api";
 import { domain, domains, ofDomain, pageOn, sayWhich, shown } from "../domain";
 import { Source } from "../find";
 import { useAct } from "../online";
-import { address, go } from "../route";
+import { address, go, toPlace } from "../route";
 import "../styles/admin.css";
 import { DomainChoice, Domains } from "./domains";
 import { useStore } from "../store";
@@ -20,6 +20,8 @@ import { counted, lang, num, rightOf, t } from "../words";
 import { a } from "../words-admin";
 import { fill } from "../words-look";
 import { Questions } from "./doubts";
+import { OwnNote, loadNotes, notes, placeOf } from "./notes";
+import { WarmUp } from "./warm-up";
 
 const locale = () => (lang.value === "ro" ? "ro-RO" : "en-GB");
 const dated = (at: number, how: Intl.DateTimeFormatOptions) => new Date(at).toLocaleString(locale(), how);
@@ -36,14 +38,14 @@ export function Admin({ part = "" }: { part?: string }) {
   useEffect(sayWhich);
   if (part.startsWith("quizzes/")) return <Read key={`${part} ${site}`} id={part.slice("quizzes/".length)} />;
   if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
-  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games /> }[part]}</Desk>;
+  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games />, "warm-up": <WarmUp /> }[part]}</Desk>;
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
   const who = useStore(me), waiting = useWaiting(), all = who?.all;
   // Of another domain only the quizzes are counted here: its page of questions says how many wait.
   const news: Record<string, number> = { quizzes: waiting, questions: shown() ? 0 : (who?.doubts ?? 0) + (who?.reports ?? 0) };
-  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games]] as const;
+  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games], ["warm-up", a.warmUp]] as const;
   return (
     <Page title={a.title} look="admin" more={<>
       {all && <DomainChoice here={at === "domains"} />}
@@ -186,7 +188,7 @@ interface List<T> { some: T[]; total: number }
 const left = new Map<string, { asked: string; list: List<any> }>();
 
 /** A list that comes a page at a time. `asked`: what is looked for in it, as the server takes it. */
-function useList<T>(what: string, asked: string) {
+export function useList<T>(what: string, asked: string) {
   const path = ofDomain(what); // each domain has lists of its own
   const before = left.get(path);
   const [list, setList] = useState<List<T> | null>(before?.asked === asked ? before.list : null);
@@ -216,15 +218,15 @@ function useList<T>(what: string, asked: string) {
   return { list, busy, failed, again: () => setTries((n) => n + 1), more: () => list && get(list.some.length, list.some) };
 }
 
-function Listed<T>({ of: { list, busy, failed, again, more }, what, none, children }: { of: ReturnType<typeof useList<T>>; what: "quiz" | "person" | "game"; none: string; children: (one: T) => ComponentChildren }) {
+export function Listed<T>({ of: { list, busy, failed, again, more }, what, none, children }: { of: ReturnType<typeof useList<T>>; what?: "quiz" | "person" | "game"; none: string; children: (one: T) => ComponentChildren }) {
   const trouble = failed && <p class="error" role="alert">{failed} <button type="button" class="link" onClick={again}>{t.again}</button></p>;
   if (!list) return trouble || <Loading />;
   return (
     <>
-      <p class="fine" role="status">{counted(list.total, what)}</p>
+      {what && <p class="fine" role="status">{counted(list.total, what)}</p>}
       {trouble}
       {list.some.length ? <ul class="card ad-rows" aria-busy={busy}>{list.some.map(children)}</ul> : <p class="card quiet-note">{none}</p>}
-      {list.some.length < list.total && <p class="more"><button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.more} ({num(list.total - list.some.length)})</button></p>}
+      {list.some.length < list.total && <p class="more"><button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{a.more} ({num(list.total - list.some.length)})</button></p>}
     </>
   );
 }
@@ -374,13 +376,13 @@ const Seen = ({ file, waits }: { file?: File; waits: boolean }) =>
     : file.kind === "picture" ? <img class="media-shown" src={file.small} alt={t.picture} width={file.width} height={file.height} loading="lazy" />
       : <video class="media-shown" src={file.small} poster={file.poster} controls playsInline preload="none" width={file.width} height={file.height} />;
 
-function Shown({ slide, n, files, waits }: { slide: Slide; n: number } & Pick<AdminQuizFull, "files" | "waits">) {
+function Shown({ slide, n, quiz, files, waits }: { slide: Slide; n: number; /** Where a note on it is kept; none for a warm-up question. */ quiz?: string } & Pick<AdminQuizFull, "files" | "waits">) {
   if (slide.type === "info") return <li class="card"><b class="nth">{n}</b><h3><Both of={slide.text} /></h3>{filled(slide.body) && <p><Both of={slide.body} /></p>}</li>;
   const seen = slide.media && <Seen file={files[slide.media.id]} waits={waits} />;
   const unfinished = slideProblems(slide).length > 0 && <p class="error">{a.unfinished}</p>;
   if (slide.type === "video") return <li class="card"><b class="nth">{n}</b><h3>{filled(slide.text) ? <Both of={slide.text} /> : t.videoPage}</h3>{seen}{unfinished}</li>;
   return (
-    <li class="card">
+    <li class="card" id={quiz && slide.id && placeOf(slide.id)} tabIndex={-1}>
       <b class="nth">{n}</b>
       <h3><Both of={slide.text} /></h3>
       {seen}
@@ -393,8 +395,15 @@ function Shown({ slide, n, files, waits }: { slide: Slide; n: number } & Pick<Ad
       {slide.source && <p class="fine"><span>{a.source} <Source of={slide.source} /></span></p>}
       {slide.tags && slide.tags.length > 0 && <p class="fine"><span>{a.about} {slide.tags.map((x) => [x.ro, x.en].filter(Boolean).join(" / ")).join(", ")}</span></p>}
       {unfinished}
+      {quiz && slide.id && <OwnNote key={slide.id} id={slide.id} quiz={quiz} />}
     </li>
   );
+}
+
+/** Which of these have a note, each a way to it: a quiz is long. */
+function Noted({ slides }: { slides: Slide[] }) {
+  const all = useStore(notes)?.all ?? {}, noted = slides.flatMap((s, i) => (s.type === "question" && s.id && all[s.id] ? [{ id: s.id, n: i + 1 }] : []));
+  return noted.length ? <p class="noted-ones"><Icon name="pencil" /><span>{a.notedOnes} {noted.map(({ id, n }) => <a key={id} href={`${location.pathname}${location.search}#${placeOf(id)}`} aria-label={fill(a.notedOne, { n })}>{n}</a>)}</span></p> : null;
 }
 
 function Read({ id }: { id: string }) {
@@ -406,8 +415,9 @@ function Read({ id }: { id: string }) {
   const { act, busy, failed: refused } = useAct();
   const [site] = useState(shown); // the domain this quiz is on, for as long as it is open
   const at = `/api/admin/quizzes/${id}`;
-  const load = () => call<AdminQuizFull>("GET", ofDomain(at, site)).then(setQuiz, (e) => setFailed(wordsOf(e)));
+  const load = () => Promise.all([call<AdminQuizFull>("GET", ofDomain(at, site)), loadNotes(site)]).then(([quiz]) => setQuiz(quiz), (e) => setFailed(wordsOf(e)));
   useEffect(() => void load(), []);
+  useEffect(() => void (quiz && toPlace(location.hash)), [quiz !== null]); // from the list of notes
 
   const decide = (how: "approve" | "refuse", body: object, words: string) => act(async () => {
     try {
@@ -446,7 +456,9 @@ function Read({ id }: { id: string }) {
           {source && <p class="fine">{a.source} <Source of={source} /></p>}
         </div>
       )}
-      <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} files={quiz.files} waits={quiz.waits} />)}</ol>
+      <Noted slides={slides} />
+      <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} quiz={id} files={quiz.files} waits={quiz.waits} />)}</ol>
+      {quiz.quiz.warmUp?.on && quiz.quiz.warmUp.questions.length > 0 && <><h2>{t.warmUp}</h2><ol class="slides">{quiz.quiz.warmUp.questions.map((q, i) => <Shown key={i} slide={q} n={i + 1} files={{}} waits={false} />)}</ol></>}
       {waits && (
         <div class="decide">
           {problems.length > 0 && <p class="error">{a.unfinished}</p>}

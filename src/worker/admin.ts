@@ -13,7 +13,7 @@ import type { Note } from "./plays";
 import { Refused, type Standing, quizOf, standingOf } from "./quizzes";
 
 /** How many of a list come at a time. */
-const PAGE = 40;
+export const PAGE = 40;
 /** So many may look after one domain. */
 const OWNERS = 20;
 /** How far back the charts go: 12 whole weeks. */

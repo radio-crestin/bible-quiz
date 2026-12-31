@@ -95,7 +95,7 @@ function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me
 export type Others = Pick<Live, "chosen" | "places" | "say">;
 
 /** On an upright screen the answers stand in rows where there are three, or where one of them is long or has a long word; else two by two. On a wide one they are side by side. */
-const inRows = (options: Text[]) => options.length === 3 || options.some((o) => { const said = inLang(o, lang.value); return said.length > 26 || said.split(/\s+/).some((word) => word.length > 12); });
+export const inRows = (options: Text[]) => options.length === 3 || options.some((o) => { const said = inLang(o, lang.value); return said.length > 26 || said.split(/\s+/).some((word) => word.length > 12); });
 
 /** The letters of a question and its answers are never smaller, in pixels: a phone held sideways is so low that a line more is worth a little. */
 const least = () => (matchMedia("(max-height: 400px)").matches ? 14 : 16);

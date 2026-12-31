@@ -73,7 +73,7 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
-/** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+/** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
 export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
@@ -85,7 +85,7 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
   return (
     <header class="top">
       {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
-      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && (e.preventDefault(), onBack())}><Logo /></a>
+      <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && inGame && (e.preventDefault(), onBack())}><Logo /></a>
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
@@ -117,13 +117,13 @@ export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTit
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);
 /** One thing to do or a few to set, in the middle of the stage. */
-export function Centre({ children }: { children: ComponentChildren }) {
+export function Centre({ onBack, children }: { onBack?: () => void; children: ComponentChildren }) {
   useLayoutEffect(() => (onStage.set(true), () => onStage.set(false)), []);
-  return <><TopBar /><main class="centre">{children}</main></>;
+  return <><TopBar onBack={onBack} /><main class="centre">{children}</main></>;
 }
 /** A card there with its name, and what it asks for. */
-export const Sheet = ({ title, lead, children, onSend, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; after?: ComponentChildren }) => (
-  <Centre>
+export const Sheet = ({ title, lead, children, onSend, onBack, after }: { title: ComponentChildren; lead?: ComponentChildren; children: ComponentChildren; onSend?: (form: HTMLFormElement) => void; onBack?: () => void; after?: ComponentChildren }) => (
+  <Centre onBack={onBack}>
     <form class="card account sign-in pop" onSubmit={(e) => (e.preventDefault(), onSend?.(e.currentTarget))}><header><h1>{title}</h1>{lead && <p>{lead}</p>}</header>{children}</form>
     {after}
   </Centre>
