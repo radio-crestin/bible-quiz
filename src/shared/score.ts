@@ -21,13 +21,6 @@ export function leaderboardsAfter(questions: number, every?: number): number[] {
   return after.filter((n) => n < questions);
 }
 
-/** The numbers of the scale beside a graph, from 0 up to the first round one that its highest column doesn't pass: whole people only, and few enough to be read on a phone. */
-export function scaleOf(most: number): number[] {
-  let step = 1;
-  for (let i = 1; step * 3 < most; i++) step = [1, 2, 5][i % 3]! * 10 ** Math.floor(i / 3);
-  return Array.from({ length: Math.max(1, Math.ceil(most / step)) + 1 }, (_, i) => i * step);
-}
-
 /** Without a big screen the phones show the leaderboard with the answer, for this long before the game goes on. */
 export const BOARD_AFTER_MS = 3600;
 

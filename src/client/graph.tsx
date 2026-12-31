@@ -1,22 +1,21 @@
-import { scaleOf } from "../shared/score";
 import { OptionIcon, TILES, icons } from "./art";
 import { useStore } from "./store";
-import { Icon } from "./ui";
+import { Icon, useCount } from "./ui";
 import { num } from "./words";
 
+/** The columns rise one after another, each with its number counting on top of it; when the last one stands, the marks land (graph.css has `--starts`, `--rise` and `--ends` from here). */
+const STARTS_MS = 350, STEP_MS = 110, RISE_MS = 750;
+
 /**
- * How many chose each answer: a column for each, in its colour and in the order of the answers, with the number on it and a scale beside them.
+ * How many chose each answer: a column for each, in its colour and in the order of the answers, with the number on it. The highest one is as high as there is room.
  * Under its foot the right one has its mark, and so has the wrong one that this player chose (`mine`).
  */
 export function Graph({ counts, correct, mine = [] }: { counts: number[]; correct: number[]; mine?: number[] }) {
-  const marks = scaleOf(Math.max(...counts)), top = marks.at(-1)!;
-  const drawn = useStore(icons);
+  const most = Math.max(1, ...counts), drawn = useStore(icons);
   return (
-    <div class="graph" style={{ "--digits": num(top).length }}>
-      <Icon name="people" />
+    <div class="graph" style={{ "--rise": `${RISE_MS}ms`, "--ends": `${STARTS_MS + (counts.length - 1) * STEP_MS + RISE_MS * 0.8}ms` }}>
       <div class="graph-in">
-        {marks.map((n) => <span key={`at ${n}`} class={`graph-line ${n && n < top ? "between" : ""}`} style={{ "--at": n / top }}><small>{num(n)}</small></span>)}
-        {counts.map((n, i) => <div key={i} class={`bar ${TILES[i]!.name} ${correct.includes(i) ? "is-right" : ""}`} style={{ "--part": n / top }}><i /><b><OptionIcon n={i} />{num(n)}</b></div>)}
+        {counts.map((count, i) => <Column key={i} n={i} count={count} part={count / most} right={correct.includes(i)} />)}
       </div>
       <div class="graph-feet">
         {counts.map((_, i) => (
@@ -28,4 +27,9 @@ export function Graph({ counts, correct, mine = [] }: { counts: number[]; correc
       </div>
     </div>
   );
+}
+
+function Column({ n, count, part, right }: { n: number; count: number; part: number; right: boolean }) {
+  const starts = STARTS_MS + n * STEP_MS, now = useCount(count, 0, RISE_MS, starts);
+  return <div class={`bar ${TILES[n]!.name} ${right ? "is-right" : ""}`} style={{ "--part": part, "--starts": `${starts}ms` }}><span class="bar-in"><i /><b><OptionIcon n={n} />{num(now)}</b></span></div>;
 }

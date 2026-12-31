@@ -189,7 +189,6 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 @keyframes land { from { opacity: 0; transform: translateY(1em) scale(.8); } }
 @keyframes beat { 22% { transform: scale(var(--by, 1.2)); } }
 @keyframes shock { to { inset: -.9em; opacity: 0; border-width: 0; } }
-@keyframes grow { from { transform: scaleY(0); } }
 /* A narrow or upright window: still readable, for a phone used as the big screen. */
 @media (max-aspect-ratio: 1/1) {
   .wall { --u: min(1.75vw, 1.1vh); } .join-bar { grid-template-columns: 1fr auto; gap: calc(var(--u) * 1.6); } .join-bar .qr { grid-area: 1 / 2 / 3 / 3; } .join-bar .join-code { font-size: calc(var(--u) * 7); } .ask-top { flex: 0 1 calc(var(--u) * 58); } .ask-scene .scene-in { justify-content: center; }

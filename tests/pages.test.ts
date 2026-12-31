@@ -203,7 +203,7 @@ describe("in a game", () => {
     expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
   }));
 
-  test("once the answer is told, a phone shows a graph of what everybody chose, with a scale and the right one marked, and nothing of it before", () => visit(async (page) => {
+  test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
     const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: ["Moses", "Noah, the son of a man called Lamech", "Abraham", "David"].map((name, n) => ({ text: both(name), correct: n === 1 })) };
     const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, ask] })).body.id;
@@ -225,9 +225,10 @@ describe("in a game", () => {
     expect(shared).toBeCloseTo(0.3 + "Who built the ark?".length / 900, 5); // the graph to come takes nothing from the answers while they are read: long ones got small on a low phone
     await tile.click();
     await page.locator(".graph").waitFor();
+    await page.locator(".graph .bar.is-right b", { hasText: "3" }).waitFor(); // they count up from 0, the last column's a little later
+    await page.locator(".graph .bar.purple b", { hasText: "1" }).waitFor();
     expect(await page.locator(".graph .bar b").allInnerTexts()).toEqual(["1", "3", "0", "1"]);
     expect(await page.locator(".graph .bar").evaluateAll((bars) => bars.map((bar) => [bar.classList[1], Number((bar as HTMLElement).style.getPropertyValue("--part")).toFixed(2)]))).toEqual([["pink", "0.33"], ["orange", "1.00"], ["mint", "0.00"], ["purple", "0.33"]]);
-    expect(await page.locator(".graph-line").allInnerTexts()).toEqual(["0", "1", "2", "3"]);
     const marks = page.locator(".graph-feet > span");
     expect([await marks.nth(1).locator(".tick").count(), await marks.nth(0).locator(".oops").count(), await page.locator(".graph-feet :is(.tick, .oops)").count()]).toEqual([1, 1, 2]); // the right one, and their own
     host.next();
@@ -237,7 +238,7 @@ describe("in a game", () => {
     host.say({ t: "end" });
   }));
 
-  test("the big screen shows the graph with the same scale, and a phone whose player has nobody beside them shows none", () => visit(async (page) => {
+  test("the big screen shows the graph too, and a phone whose player has nobody beside them shows none", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), { code, token } = (await maker.send("POST", "/api/games", { quizId: READY })).body;
     const host = await Seat.open(code, { role: "host", token });
     await page.goto(`${SITE}/${code}`);
@@ -261,8 +262,10 @@ describe("in a game", () => {
     expect(await page.locator(".graph, .bar").count()).toBe(0);
     seats[0]!.answer(1);
     await page.locator(".bars .graph").waitFor();
+    await page.locator(".bar.pink b", { hasText: "4" }).waitFor();
+    await page.locator(".bar.orange b", { hasText: "1" }).waitFor();
     expect((await page.locator(".bar b").allInnerTexts()).slice(0, 2)).toEqual(["4", "1"]);
-    expect(await page.locator(".graph-line").allInnerTexts()).toEqual(["0", "2", "4"]);
+    expect(await page.locator(".bar").evaluateAll((bars) => bars.slice(0, 2).map((bar) => (bar as HTMLElement).style.getPropertyValue("--part")))).toEqual(["1", "0.25"]); // the highest one takes all the room
     expect(await page.locator(".graph-feet .tick").count()).toBe(1);
     leads.say({ t: "end" });
   }));
