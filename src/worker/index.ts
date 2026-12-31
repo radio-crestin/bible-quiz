@@ -5,11 +5,13 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { netOf } from "../host/held";
 import { Crowded } from "../host/live";
+import { addressIn, isEnglish, languageOf, pageOf } from "../shared/address";
 import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
 import { MADE } from "../shared/limits";
+import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
@@ -17,12 +19,14 @@ import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
+import { headIn } from "./head";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
 import { WISH, grant, hasAI } from "./choose";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
-import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
+import { Quizzes, Refused, need } from "./quizzes";
+import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
 import { playingNow } from "./playing";
@@ -45,7 +49,7 @@ const originOf = (c: Context<App>) => new URL(c.req.url).origin;
 const isOldAddress = (c: Context<App>) => new URL(c.req.url).host === c.env.MOVED_FROM;
 /** Where the site's pages are, for a link that someone keeps. */
 const homeOf = (c: Context<App>) => (isOldAddress(c) ? c.env.MOVED_TO : originOf(c));
-const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+const quizzesFor = async (c: Context<App>) => new Quizzes(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)), c.env.MEDIA);
 const reportsFor = async (c: Context<App>) => new Reports(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
 /** The address someone comes from; for IPv6 the network, as one home or server has a whole /64 of them. */
 const networkOf = (c: Context<App>) => {
@@ -161,7 +165,7 @@ app.use("/api/*", async (c, next) => {
 });
 
 /** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
@@ -177,7 +181,7 @@ app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
 app.get("/api/me", async (c) => {
   const viewer = await meOf(c);
-  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB).waiting() }) });
+  return c.json(viewer && { ...viewer, reports: await new Reports(c.env.DB, viewer).count(), ...(viewer.owner && { waiting: await new Admin(c.env.DB, c.env.MEDIA).waiting(), doubts: await DoubtsDesk.count(c.env.DB) }) });
 });
 /** An email with a link to choose a new password. The answer never says whether there is such an account, and does not wait for the email: how long that takes would say it. */
 app.post("/api/forgot", async (c) => {
@@ -261,10 +265,27 @@ app.get("/api/order", async (c) => {
 app.post("/api/quizzes", async (c) => c.json(await (await quizzesFor(c)).create(await body(c)), 201));
 // Before a file is imported: the same check as saving it, with nothing saved.
 app.post("/api/quizzes/check", async (c) => {
-  need(await viewerOf(c.env, c.req.raw, originOf(c)));
-  const quiz = parseQuiz(await body(c));
+  const quiz = await (await quizzesFor(c)).check(await body(c));
   return c.json({ quiz, problems: quizProblems(quiz) });
 });
+// Pictures and videos: a file comes in pieces, each a request of its own.
+app.post("/api/media", async (c) => {
+  const viewer = need(await meOf(c)), { size } = z.object({ size: z.number() }).parse(await body(c));
+  if (!(await c.env.UPLOADS.limit({ key: viewer.id })).success || !(await inWidePace(c, c.env.UPLOADS_WIDE))) throw new Refused("slow");
+  clock(c);
+  return c.json({ id: await c.env.MEDIA.begin(viewer, size) }, 201);
+});
+app.get("/api/media", async (c) => c.json(await c.env.MEDIA.stand(await meOf(c), (c.req.query("ids") ?? "").split(",").filter((id) => MEDIA_ID.test(id)).slice(0, LIMITS.slides)), 200, { "cache-control": "no-store" }));
+app.put("/api/media/:id", async (c) => c.json(await c.env.MEDIA.piece(await meOf(c), c.req.param("id"), Number(c.req.query("at") ?? NaN), await c.req.arrayBuffer())));
+app.delete("/api/media/:id", async (c) => (await c.env.MEDIA.cancel(await meOf(c), c.req.param("id")), c.body(null, 204)));
+/** The way to a file: a link to where it is kept, which ends. Its id cannot be guessed, and only those who were shown the file know it. Nothing on the way may keep the link. */
+app.on(["GET", "HEAD"], "/media/:id{[0-9a-f]{32}}/:name", async (c) => {
+  if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
+  const url = await c.env.MEDIA.link(c.req.param("id"), c.req.param("name"));
+  if (url && process.env.MEDIA_THROUGH) return fetch(url, { headers: c.req.header("range") ? { range: c.req.header("range")! } : {} }); // where browsers cannot reach the bucket: a preview
+  return url ? c.body(null, 302, { location: url, "cache-control": "private, max-age=1800", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }) : c.notFound();
+});
+
 /** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
 app.post("/api/wish", async (c) => {
   const who = await meOf(c);
@@ -311,12 +332,17 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
-const toPlay = async (quizzes: Quizzes, id: string) => {
-  const own = await drawn(quizzes.db, id);
-  if (own) return own;
-  const { quiz } = await quizzes.toPlay(id);
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
+  const { DB, MEDIA } = c.env, own = await drawn(DB, id);
+  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files };
+  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { quizId: id, title: quiz.title, slides: isGeneral(id) ? await draw(quizzes.db, { count: quiz.slides.length, about: null }) : playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
+  const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
+  // Whoever made it can wait a minute, or put another one: they are told before the room sees that it is not there. Anybody else plays without it.
+  if (mine && bad) throw new Refused("problems");
+  if (mine && waits) throw new Refused("preparing");
+  const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
+  return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
@@ -328,7 +354,7 @@ async function opener(c: Context<App>) {
 app.post("/api/games", async (c) => {
   const viewer = await opener(c);
   const { quizId, friends, alone, apart } = z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }).parse(await body(c));
-  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
+  const quiz = await toPlay(c, viewer, quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
@@ -344,7 +370,7 @@ app.get(CODE, async (c) => {
 app.put(`${CODE}/quiz`, async (c) => {
   const viewer = await opener(c);
   const { quizId, token } = z.object({ quizId: z.string(), token: z.string() }).parse(await body(c));
-  const quiz = await toPlay(new Quizzes(c.env.DB, viewer), quizId);
+  const quiz = await toPlay(c, viewer, quizId);
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
@@ -378,7 +404,7 @@ app.post("/api/reports/correct", async (c) => {
   return c.json(await (await reportsFor(c)).correct(quizId, was, now));
 });
 // Playing with whoever is online: the public quizzes alone, whoever asks.
-const publicQuiz = (c: Context<App>, id: string) => toPlay(new Quizzes(c.env.DB, null), id);
+const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id);
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
@@ -442,7 +468,7 @@ app.all("/mcp", (c) => {
       if (!(await stillAllowed(env.DB, claims))) return door(new Request(request.url)); // as with no key at all: the assistant then asks to be let in again
       // Everyone's assistant comes from a few addresses, so here it is the person who may ask only so often.
       if (!(await env.SEARCHES.limit({ key: `of ${claims.sub}` })).success) return Response.json({ error: "slow" }, { status: 429, headers: { "retry-after": "60" } });
-      const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null);
+      const quizzes = new Quizzes(env.DB, claims.sub ? await viewerById(env, claims.sub) : null, env.MEDIA);
       return createMcpHandler(() => mcpServer(quizzes, homeOf(c), (tool) => madeByAssistant(c, tool))).fetch(request);
     },
     { resource: `${origin}/mcp` },
@@ -488,7 +514,7 @@ app.use("/api/admin/*", async (c, next) => {
   await next();
   c.header("cache-control", "no-store");
 });
-const admin = (c: Context<App>) => new Admin(c.env.DB);
+const admin = (c: Context<App>) => new Admin(c.env.DB, c.env.MEDIA);
 const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = z.string().max(200).optional();
 app.get("/api/admin/now", async (c) => c.json({ ...playingNow(), totals: await admin(c).totals() }));
 app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
@@ -511,11 +537,25 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   readAgain();
   return c.json(quiz);
 });
+const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.env.DB, await viewerOf(c.env, c.req.raw, originOf(c)));
+const questionId = z.string().max(64);
+app.get("/api/admin/doubts", async (c) => c.json(await (await doubtsFor(c)).list()));
+app.post("/api/admin/doubts/decide", async (c) => {
+  const { id, decision, was, own } = z.object({ id: questionId, decision: z.enum(DECISIONS), was: question, own: z.unknown().optional() }).parse(await body(c));
+  const done = await (await doubtsFor(c)).decide(id, decision, was, own);
+  readAgain();
+  return c.json(done);
+});
+app.post("/api/admin/doubts/undo", async (c) => {
+  await (await doubtsFor(c)).undo(z.object({ id: questionId }).parse(await body(c)).id);
+  readAgain();
+  return c.json(null);
+});
 
 app.all("/api/*", missing);
-app.get("/top/:id", (c, next) => {
+app.on("GET", ["/top/:id", "/en/top/:id"], (c, next) => {
   const now = Object.hasOwn(GONE, c.req.param("id")) && GONE[c.req.param("id")];
-  return now ? Promise.resolve(c.redirect(`/top/${now}`)) : next();
+  return now ? Promise.resolve(c.redirect(addressIn(isEnglish(c.req.path) ? "en" : "ro", `/top/${now}`))) : next();
 });
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
@@ -527,26 +567,23 @@ app.get("*", async (c) => {
   // An assistant connected there goes on there, since its keys are made for that address; so do the two pages it signs people in on.
   // A game begun there too, to its end: who hosts it and who plays is known only to their browsers, under that address.
   const { pathname, search, searchParams } = new URL(c.req.url);
-  const asks = /^\/(login|consent)$/.test(pathname) && searchParams.has("client_id");
-  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(pathname)?.[1];
+  const here = pageOf(pathname);
+  const asks = /^\/(login|consent)$/.test(here) && searchParams.has("client_id");
+  const code = /^\/(?:host\/|screen\/)?(\d{6})$/.exec(here)?.[1];
   if (isOldAddress(c) && !asks && [null, c.env.MOVED_TO].includes(code ? await roomOf(c.env, code).madeAt() : null)) {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
-  // Whoever shows a preview of a shared link wants the picture's whole address, which the file cannot know.
-  const drawn = new HTMLRewriter().on('meta[property="og:image"]', { element: (e) => void e.setAttribute("content", new URL(e.getAttribute("content")!, c.req.url).href) });
-  if (!isPaper(c.req.path)) return drawn.transform(page);
+  if (!isPaper(here)) return headIn(isEnglish(pathname) ? "en" : "ro", homeOf(c), here).transform(page);
   // A page that is only text can be read without running the script: see shared/papers.ts.
-  const paper = PAPERS[c.req.path];
-  const lang = /^ro\b/i.test(c.req.header("accept-language") ?? "") ? "ro" : "en";
-  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]);
+  const paper = PAPERS[here];
+  const lang = isEnglish(pathname) ? "en" : languageOf([(c.req.header("accept-language") ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]) as [string, string];
   const words = paperWords(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
-  const answer = drawn
-    .on("html", { element: (e) => void e.setAttribute("lang", lang) })
-    .on("title", { element: (e) => void e.setInnerContent(`${title} · ${lang === "ro" ? "Concurs Biblic" : "Bible Quiz"}`) })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${c.req.path === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
+  const answer = headIn(lang, homeOf(c), here, { title, lead })
+    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
     .transform(page);
-  answer.headers.append("vary", "accept-language");
+  if (!isEnglish(pathname)) answer.headers.append("vary", "accept-language, user-agent");
   return answer;
 });
 /** What a page asks for by the site's own way is the same as at /api/, under the same rules. */

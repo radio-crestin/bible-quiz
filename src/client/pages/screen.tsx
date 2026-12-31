@@ -4,8 +4,9 @@ import { USUAL_POINTS } from "../../shared/limits";
 import { type Ranked, type Tune, type View, isSolo } from "../../shared/protocol";
 import { Logo, OptionIcon, TILES } from "../art";
 import { cues } from "../cues";
+import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
-import { passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
+import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { PLACES_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
@@ -43,6 +44,7 @@ export function BigScreen({ code }: { code: string }) {
   const [inWindow, setInWindow] = useState(false);
   const idle = useIdle();
   useAwake();
+  useSoon(view);
 
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -56,7 +58,7 @@ export function BigScreen({ code }: { code: string }) {
   }, [view]);
 
   useMoment(view, (now, before) => {
-    if (now.phase === "ready" || now.phase === "info" || (now.phase === "lobby" && before.phase === "podium")) cues.question();
+    if ((now.phase === "ready" && before.phase !== "watch") || now.phase === "info" || (now.phase === "lobby" && before.phase === "podium")) cues.question();
     if (now.phase === "open") cues.answers(Math.max(0, now.opensAt - serverNow()) / 1000);
     if (now.phase === "reveal") cues.answer();
     if (now.phase === "board") cues.board();
@@ -100,6 +102,7 @@ export function BigScreen({ code }: { code: string }) {
         {view.phase === "lobby" ? <Lobby view={view} />
           : view.phase === "podium" ? <Podium view={view} />
           : view.phase === "board" ? view.teams ? <TeamBoard view={view} /> : <Board view={view} />
+          : view.phase === "watch" ? <WallFilm view={view} say={game.say} />
           : view.phase === "info" ? <Info view={view} />
           : <Question view={view} />}
       </div>
@@ -251,6 +254,17 @@ function Info({ view }: { view: View }) {
   );
 }
 
+/** A video, as large as the screen lets it be. */
+function WallFilm({ view, say }: { view: View; say: Live["say"] }) {
+  const { text, type } = view.slide!, words = text ? (text.ro || text.en) && <Words of={text} /> : type === "question" && <><Icon name="ear" />{t.listen}</>;
+  return (
+    <div class="scene film-scene">
+      <div class="scene-in">{words && <h1 class={text ? sizeOf(text, [40, 90, 150]) : ""}>{words}</h1>}<Film view={view} say={say} /></div>
+      <Foot view={view} />
+    </div>
+  );
+}
+
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
@@ -273,11 +287,12 @@ function Question({ view }: { view: View }) {
     return over.stop;
   }, [told]);
   return (
-    <div class="scene ask-scene">
+    <div class={`scene ask-scene ${slide.media ? "with-picture" : ""}`}>
       <div class="scene-in">
         <div class={`ask-top ${told ? "told" : ""} ${told && slide.explanation ? "explained" : ""}`}>
-          <div class={`sheet land ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
+          <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
             {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
+            {slide.media && !told && <Look of={slide.media} large />}
             <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
