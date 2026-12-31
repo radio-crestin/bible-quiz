@@ -305,7 +305,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
                 <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
               </div>
             )}
-            {phase === "lobby" && <section><h2>{t.pace}</h2><Pace view={view} say={say} /></section>}
+            {phase === "lobby" && <section class="room-card"><h2>{t.pace}</h2><Pace view={view} say={say} /></section>}
             <RoomCard view={view} say={say} />
             <section class="people">
               <h2>{counted(view.players, "player")}</h2>
