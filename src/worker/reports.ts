@@ -2,6 +2,7 @@ import type { Database, Statement } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
+import { isGeneral, isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { resized, without, worded } from "./decided";
@@ -45,6 +46,8 @@ export interface Place { quiz: string; at: number; slide: Question }
  */
 export async function keepReport(db: Database, quizId: string, asked: Question, answer: string, mayAdd = async () => true): Promise<boolean> {
   if (!asked.id) return false;
+  // Of a quiz with other questions in each game: it is written down for a ready quiz that has this one, where it can be corrected.
+  if (isRandom(quizId)) quizId = (await db.prepare("SELECT quiz_id FROM question_search WHERE id = ?").bind(asked.id).first<{ quiz_id: string }>())?.quiz_id ?? quizId;
   const row = await db.prepare("SELECT data FROM quiz WHERE id = ?").bind(quizId).first<{ data: string }>();
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.
@@ -204,7 +207,7 @@ export class Reports {
       for (const row of results) {
         await new Promise((ok) => setImmediate(ok)); // the games go on between two quizzes
         const quiz = quizOf(row);
-        if (!now && row.owner_id !== null) continue;
+        if (!now && (row.owner_id !== null || isGeneral(row.id))) continue; // of a general quiz only the sample: see withDecided
         let place: Place | null = null;
         const slides = quiz.slides.map((s, at) => {
           if (!isAsked(was.id!)(s) || !(row.mine ? sameText(s.text, was.text) : sameQuestion(s, was))) return s;

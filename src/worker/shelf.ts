@@ -1,6 +1,7 @@
 /** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine and of ebiblia.pro. Each new version of the site does it before it starts. */
 import type { Database } from "../host/db";
 import type { Quiz } from "../shared/quiz";
+import { isGeneral } from "../shared/random";
 import { type Decided, decided, withDecided } from "./decided";
 import { written } from "./quizzes";
 
@@ -49,7 +50,7 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
 }
 
 async function put(db: Database, ready: Ready[], known: Decided, now: number): Promise<boolean> {
-  const all = ready.map(({ id, quiz }, i) => ({ id, quiz: withDecided(quiz, known), position: 100 + i, at: now }));
+  const all = ready.map(({ id, quiz }, i) => ({ id, quiz: withDecided(quiz, known, isGeneral(id)), position: 100 + i, at: now }));
   const mark = new Bun.CryptoHasher("sha256").update(all.map((r) => `${r.id} ${r.position} ${written(r.quiz)}`).join("\n")).digest("hex").slice(0, 16);
   if ((await db.prepare("SELECT value FROM site WHERE key = 'ready'").first<{ value: string }>())?.value === mark) return false;
   for (let from = 0; from < all.length; from += PART) {

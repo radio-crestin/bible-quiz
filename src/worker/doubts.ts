@@ -29,8 +29,8 @@ export async function putDoubts(db: Database, all: Doubt[]): Promise<void> {
   ]);
 }
 
-/** The site's own public quizzes that have it. A question that is in none of them is nobody's trouble. */
-const IN = "FROM quiz_search s JOIN quiz q ON q.id = s.id WHERE q.owner_id IS NULL AND s.asks @> ARRAY[d.question]";
+/** The site's own public quizzes that have it, but for the general ones, which draw others for each game. A question that is in none of them is nobody's trouble. */
+const IN = "FROM quiz_search s JOIN quiz q ON q.id = s.id WHERE q.owner_id IS NULL AND s.id NOT LIKE 'rc-general-%' AND s.asks @> ARRAY[d.question]";
 
 /** What the site's owner sees of them and decides. Who asks is checked before any of it: index.ts. */
 export class DoubtsDesk {

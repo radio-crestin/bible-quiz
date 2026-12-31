@@ -25,8 +25,9 @@ export function resized(quiz: Quiz, slides: Quiz["slides"]): Quiz {
   return was === now ? next : { ...next, description: { ro: recounted(ro, was, now), en: recounted(en, was, now) } };
 }
 
-export function withDecided(quiz: Quiz, all: Decided): Quiz {
+/** `sample`: a general quiz. How many questions it is kept with is how many a game of it has, and a game draws none that was taken out (random.ts): there it stays. */
+export function withDecided(quiz: Quiz, all: Decided, sample = false): Quiz {
   if (!quiz.slides.some((s) => s.type === "question" && all.has(s.id!))) return quiz;
   const kept = { ...quiz, slides: quiz.slides.map((s) => { const now = s.type === "question" && all.get(s.id!); return now ? worded(s as Question, now) : s; }) };
-  return resized(kept, kept.slides.filter((s) => s.type !== "question" || all.get(s.id!) !== null));
+  return sample ? kept : resized(kept, kept.slides.filter((s) => s.type !== "question" || all.get(s.id!) !== null));
 }

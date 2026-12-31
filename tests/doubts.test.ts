@@ -4,6 +4,7 @@ import { everyReady } from "../scripts/ready/load";
 import { slideProblems } from "../src/shared/check";
 import { placesOf } from "../src/shared/bible";
 import type { Question, Quiz } from "../src/shared/quiz";
+import { isGeneral } from "../src/shared/random";
 import { type Decision, DoubtsDesk, putDoubts } from "../src/worker/doubts";
 import { Quizzes } from "../src/worker/quizzes";
 import { Reports, keepReport, sameQuestion } from "../src/worker/reports";
@@ -18,7 +19,7 @@ const asks = (q: Quiz) => q.slides.filter((s): s is Question => s.type === "ques
 const has = (q: Quiz, id: string) => asks(q).find((s) => s.id === id);
 /** Those of the ready quizzes that have one of the first four doubts, and one more. */
 const four = list.slice(0, 4), ids = four.map((d) => d.id);
-const some = [...ready.filter((r) => ids.some((id) => has(r.quiz, id))), ready.find((r) => !list.some((d) => has(r.quiz, d.id)))!];
+const some = [...ready.filter((r) => !isGeneral(r.id) && ids.some((id) => has(r.quiz, id))), ready.find((r) => !list.some((d) => has(r.quiz, d.id)))!];
 
 async function site() {
   const { d1, db } = await table();
@@ -137,6 +138,18 @@ describe("the owner's decisions", () => {
     expect(sameQuestion((await is(same, taken))!, four[0]!.proposal)).toBe(true);
     expect(sameQuestion((await is(others, taken))!, four[0]!.proposal)).toBe(false);
     expect(await is(whole, out)).toBeDefined();
+  });
+
+  test("a general quiz keeps its length when one of its sample is taken out, and has it corrected as every other", async () => {
+    const { d1, desk, open } = await site();
+    const general = ready.find((r) => r.id === "rc-general-quick")!;
+    const with2 = { ...general, quiz: { ...general.quiz, slides: [...(await Promise.all([ids[0]!, ids[3]!].map(async (id) => (await open(id)).question))), ...general.quiz.slides.slice(2)] } };
+    const is = async () => { const quiz = JSON.parse((await d1.prepare("SELECT data FROM quiz WHERE id = ?").bind(general.id).first<{ data: string }>())!.data) as Quiz; return [quiz.slides.length, quiz.description.ro, sameQuestion(has(quiz, ids[0]!)!, four[0]!.proposal), Boolean(has(quiz, ids[3]!))]; };
+    await putReady(d1, [...some, with2]);
+    for (const [i, how] of [[0, "taken"], [3, "out"]] as const) { const { id, question } = await open(ids[i]!); await desk.decide(id, how, question); }
+    expect(await is()).toEqual([10, general.quiz.description.ro, true, true]);
+    await putReady(d1, [...some, { ...with2, quiz: { ...with2.quiz, title: { ro: "Alt titlu", en: "Another title" } } }]);
+    expect(await is()).toEqual([10, general.quiz.description.ro, true, true]);
   });
 
   test("two windows do not decide the same question twice, and an unfinished question is not taken", async () => {
