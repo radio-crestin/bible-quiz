@@ -24,6 +24,7 @@ import { fill } from "../words-look";
 import { TeamTag, inGame, isLong, namesOf, placeOf, teamLook, teamName, widths } from "../teams";
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
+import { WallSuggestions } from "../suggested";
 import { nextWords } from "./host";
 
 const full = {
@@ -454,7 +455,7 @@ function Podium({ view }: { view: View }) {
     return () => (timers.forEach(clearTimeout), night.stop());
   }, []);
   const drums = age >= PLACES_MS[0] - DRUMS_MS && age < PLACES_MS[0];
-  if (top.length && view.teams && age >= PLACES_MS[0] + TEAMS_AFTER_MS) return <div class="scene podium all-teams"><canvas ref={canvas} class="sky" /><AllTeams view={view} /></div>;
+  if (top.length && view.teams && age >= PLACES_MS[0] + TEAMS_AFTER_MS) return <div class="scene podium all-teams"><canvas ref={canvas} class="sky" /><AllTeams view={view} /><WallSuggestions view={view} /></div>;
   const shown = top.length ? PLACES_MS.filter((_, i) => top[i] && age >= rises(i)).length : 0;
   return (
     <div class={`scene podium ${top.length ? "" : "none"} ${top.length && age >= PLACES_MS[0] ? "won" : top.length && age >= PLACES_MS[0] - 950 ? "last" : `after-${shown}`} ${top.length && drums ? "drums" : ""}`}>
@@ -463,6 +464,7 @@ function Podium({ view }: { view: View }) {
       <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
       {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
       {top.length > 0 && drums && <p class="who-is-first" aria-hidden="true">?</p>}
+      {(!top.length || age >= PLACES_MS[0]) && <WallSuggestions view={view} />}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];

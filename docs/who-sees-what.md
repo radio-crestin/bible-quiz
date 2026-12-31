@@ -151,6 +151,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
+| `suggest`: which public quiz they would like next, once the game is over. Which one is played only the host chooses | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |

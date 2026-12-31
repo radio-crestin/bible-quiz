@@ -117,7 +117,7 @@ export function Play({ code }: { code: string }) {
             {me.team !== undefined && <TeamTag view={view} n={me.team} />}
             <p>{view.phase === "podium" ? t.nextGame : t.fromNext}</p>
             {view.teams && <TeamStanding view={view} me={me} />}
-            {view.phase === "podium" && <Suggested view={view} me={me} />}
+            {view.phase === "podium" && <Suggested view={view} me={me} say={game.say} />}
           </main>
         )}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}

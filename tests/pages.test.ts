@@ -989,6 +989,28 @@ describe("the page a game is hosted from", () => {
     await at(page, "/en/");
     await dan.until((s) => s.closed !== null);
   }));
+
+  test("at the end the host presses what a player suggested, and everyone goes on to it", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    await page.addInitScript(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: READY, plays: false })]);
+    await page.goto(`${SITE}/en/host/${code}`);
+    const dan = await Seat.player(code, { name: "Dan" });
+    await button(page, "Start the game").click();
+    await dan.until((s) => s.view!.phase !== "lobby");
+    dan.say({ t: "suggest", quizId: "rc-people-david-1" }); // too early
+    const boss = await Seat.open(code, { role: "host", token });
+    boss.say({ t: "end" });
+    await button(page, "Play again").waitFor();
+    expect(await page.getByText("The players suggest").count()).toBe(0);
+    dan.say({ t: "suggest", quizId: "rc-people-david-1" });
+    const one = page.locator(".suggested .pick-list button");
+    await one.waitFor();
+    expect(await one.innerText()).toMatch(/David[\s\S]*Dan[\s\S]*1/);
+    await Bun.sleep(550); // sooner, a press is taken for what lay there before
+    await one.click();
+    await dan.until((s) => s.view!.phase === "lobby" && s.view!.title.en.startsWith("David"));
+    await one.waitFor({ state: "detached" });
+  }));
 });
 
 describe("what a quiz is about", () => {
