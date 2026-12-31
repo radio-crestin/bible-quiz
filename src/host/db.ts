@@ -3,7 +3,7 @@
  * Writes run one after another: each waits for the one before it, so a statement that looks before it writes
  * ("only if there are fewer than 200") sees all that was written before.
  */
-import { Column, Param, Placeholder, SQL, is, sql } from "drizzle-orm";
+import { Column, Param, Placeholder, SQL, is, noopDecoder, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { NodePgSession } from "drizzle-orm/node-postgres/session";
 import { PgDialect, type PreparedQueryConfig } from "drizzle-orm/pg-core";
@@ -35,9 +35,10 @@ function reader(fields: { path: string[]; field: unknown }[]) {
   if (fields.some((f) => f.path.length > 1)) return undefined; // one with parts, which Drizzle puts together
   const names = fields.map((f) => f.path[0]!);
   const decoders = fields.map(({ field }) => (is(field, Column) ? field : is(field, SQL) ? field : is(field, SQL.Aliased) ? field.sql : (field as { _: { sql: SQL } })._.sql)).map((of) => (is(of, Column) ? of : (of as unknown as { decoder: Decoder }).decoder) as Decoder);
+  const asItCame = decoders.map((d) => d.mapFromDriverValue === Column.prototype.mapFromDriverValue || d === noopDecoder), none = Object.fromEntries(names.map((name) => [name, null]));
   return (rows: unknown[][]) => rows.map((row) => {
-    const made: Record<string, unknown> = {};
-    for (let i = 0; i < names.length; i++) made[names[i]!] = row[i] === null ? null : decoders[i]!.mapFromDriverValue(row[i]);
+    const made: Record<string, unknown> = { ...none };
+    for (let i = 0; i < names.length; i++) if (row[i] !== null) made[names[i]!] = asItCame[i] ? row[i] : decoders[i]!.mapFromDriverValue(row[i]);
     return made;
   });
 }
