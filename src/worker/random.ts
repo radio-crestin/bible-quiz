@@ -59,9 +59,9 @@ export function draw(db: Database, { count, about }: Draw, seen: Iterable<string
   const before = [...seen];
   return drawing(async () => {
     // Some hundred at random are enough to choose a good mix from, and few enough to read quickly.
-    const { read } = db, holder = alias(quizzes, "holder"), sources = db.read.selectDistinct({ id: sql<string>`unnest(${quizSearch.asks})`.as("id") }).from(quizSearch).where(sql`${quizSearch.id} ~ ${within(about)}`).as("ready");
+    const { read } = db, holder = alias(quizzes, "holder"), sources = db.read.selectDistinct({ asked: sql<string>`unnest(${quizSearch.asks})`.as("asked") }).from(quizSearch).where(sql`${quizSearch.id} ~ ${within(about)}`).as("ready");
     const chosen = read.select({ id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth }).from(sources)
-      .innerJoin(questionSearch, eq(questionSearch.id, sources.id)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
+      .innerJoin(questionSearch, eq(questionSearch.id, sources.asked)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
       .orderBy(sql`${questionSearch.id} = ANY(${list(before)}::text[])`, sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
     const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text` }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId));
     const some = results.map(({ id, slide }) => ({ ...(JSON.parse(slide) as Question), id })).filter((q) => !slideProblems(q).length);
