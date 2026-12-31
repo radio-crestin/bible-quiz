@@ -140,7 +140,7 @@ input:focus, select:focus, textarea:focus, .find-box:focus-within { outline: non
 label { font-weight: 700; }
 input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color: var(--blue6); }
 .join { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; text-align: center; width: min(420px, 100%); }
-:is(.join, .quiz-dialog) .tag { justify-self: center; }
+.join .tag { justify-self: center; }
 .name-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; } .name-field input { padding-inline: 8px; text-align: center; font-family: var(--loud); font-size: clamp(1rem, 5vw, 1.25rem); font-weight: 800; } .name-field input::placeholder { font-weight: 600; } .name-field .btn { width: 56px; padding-inline: 0; font-size: 1.25rem; } .name-field .error { grid-column: 1 / -1; } .name-field .error:empty { display: none; } .name-field > .heard { position: absolute; }
 @media (max-width: 430px) { .name-field { gap: 6px; } .name-field input { padding-inline: 6px; } .name-field input.long { font-size: 16px; } .name-field .btn { width: 48px; } } /* a long name is seen whole on a phone; under 16 px an iPhone would zoom in */
 .code-input { min-height: 68px; padding-inline: .2em; text-align: center; font-weight: 800; font-size: 1.9rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
@@ -212,20 +212,6 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .foot-links, .foot-last { display: flex; flex-wrap: wrap; gap: 0 24px; } .home-foot .link { padding: 8px 0; font-weight: 600; text-wrap: balance; } .foot-links { font-size: .92rem; } .foot-last { margin-top: -10px; font-size: .85rem; color: var(--pale); } .foot-last .code-link { display: inline-flex; align-items: center; gap: .5em; margin-left: auto; color: #fff; } .code-link .icon { font-size: 1.1rem; }
 @media (max-width: 759px) { .home-foot { padding-bottom: 42px; margin-bottom: -20px; text-align: center; } /* on, behind the round corners of the places below */ .foot-top { justify-content: center; } .foot-top > div { justify-items: center; } .foot-links, .foot-last { justify-content: center; } .foot-last .code-link { margin-left: 0; } .foot-links { font-size: .84rem; } }
 @media (max-width: 430px) { :is(.more, .make-ways) .btn { padding-inline: .7em; font-size: 1rem; } }
-
-/* A quiz that was picked: how to play it. The whole screen on a phone, a window on a computer. */
-dialog:has(.quiz-dialog) { width: min(560px, calc(100vw - 24px)); } dialog:has(.quiz-dialog) .dialog-close { --round: #0000004d; --round-t: #fff; --round-over: #ffffff24; --focus: var(--gold); }
-.quiz-dialog { margin: -22px calc(100% - 100cqw + 22px) -22px -22px; } .quiz-dialog .face { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; min-height: 180px; padding: 22px 24px; font-size: 1.05rem; --q: 9em; } .quiz-dialog .face h2 { font-size: 1.9rem; font-weight: 900; line-height: 1.05; padding-right: 40px; }
-.quiz-dialog > div { display: grid; gap: 14px; justify-items: center; padding: 20px 22px 24px; } .quiz-dialog > div > p { justify-self: start; } .quiz-dialog .ways h3 { justify-self: start; margin-top: 4px; }
-.quiz-dialog .drawn { align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; background: var(--blue7); } .drawn .picture { flex: none; height: clamp(180px, 33dvh, 340px); } .drawn > div { display: grid; gap: 4px; padding: 14px 24px 16px; } .quiz-dialog .drawn h2 { padding-right: 0; }
-@media (max-width: 620px) {
-  dialog:has(.quiz-dialog) { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; } dialog:has(.quiz-dialog) .dialog-in { height: 100%; max-height: none; border-radius: 0; } dialog:has(.quiz-dialog) .dialog-close { top: max(12px, env(safe-area-inset-top)); }
-  .quiz-dialog .face { min-height: clamp(150px, 27dvh, 240px); padding: calc(56px + env(safe-area-inset-top)) 20px 18px; } .quiz-dialog > div { padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
-  .quiz-dialog .drawn { padding: 0; } .drawn .picture { height: calc(clamp(130px, 28dvh, 260px) + env(safe-area-inset-top)); } .drawn > div { padding: 12px 20px 14px; }
-}
-
-@media (max-height: 480px) and (min-width: 621px) { dialog:has(.quiz-dialog) { width: min(720px, calc(100vw - 24px)); } .quiz-dialog .face { min-height: 86px; padding: 14px 20px; } .quiz-dialog .face h2 { font-size: 1.5rem; } .quiz-dialog > div { padding-top: 12px; gap: 10px; }
-  .quiz-dialog .drawn { flex-direction: row; padding: 0; } .drawn .picture { width: 129px; height: auto; } .drawn > div { align-self: center; padding: 8px 64px 8px 18px; } }
 
 /* The window that offers the app */
 .install { display: grid; gap: 12px; justify-items: center; text-align: center; padding-top: 10px; } .install img { width: 104px; height: 104px; } .install h2 { font-size: 1.6rem; }

@@ -6,7 +6,8 @@ import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf
 import { Ideas, WishBox, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { Source } from "../find";
-import { Ways, useAct } from "../online";
+import { useAct } from "../online";
+import { Ways } from "../start";
 import { go } from "../route";
 import { Icon, Loading, Page } from "../ui";
 import { lang, counted, num, t } from "../words";
