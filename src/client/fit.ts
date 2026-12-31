@@ -14,3 +14,14 @@ export function shares(needs: number[], room: number): number[] {
   });
   return needs.map((need) => Math.min(need, most) + Math.max(0, left) / needs.length);
 }
+
+/** Which verses are on the screen together: as many as there is room for, each part from this one on. */
+export function partsOf(heights: number[], room: number, gap = 0): number[] {
+  const starts = [0];
+  let used = 0;
+  heights.forEach((height, i) => {
+    if (i > starts.at(-1)! && used + gap + height > room) (starts.push(i), (used = height));
+    else used += (i > starts.at(-1)! ? gap : 0) + height;
+  });
+  return starts;
+}
