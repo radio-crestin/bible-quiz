@@ -25,7 +25,7 @@ cd app/android
 ./gradlew assembleRelease -Psite=http://127.0.0.1:8787      # showing the site on this machine, after: adb reverse tcp:8787 tcp:8787
 ```
 
-For an iPhone, on a Mac with Xcode: open `app/ios/Quiz.xcodeproj` and press Run. For the site on that Mac, set `SITE` to `http://127.0.0.1:8787` in the build settings.
+For an iPhone, on a Mac with Xcode: open `app/ios/Quiz.xcodeproj` and press Run, for a simulator. On a real iPhone it needs a team of the Apple Developer Program, as below. For the site on that Mac, set `SITE` to `http://127.0.0.1:8787` in the build settings.
 
 A new version for the stores has a higher number in two places: `versionCode` and `versionName` in `app/android/build.gradle.kts`, `CURRENT_PROJECT_VERSION` and `MARKETING_VERSION` in the Xcode project. A test keeps them alike.
 
