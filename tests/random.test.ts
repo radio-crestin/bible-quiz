@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { everyReady } from "../scripts/ready/load";
+import { everyReady } from "../scripts/quizzes/load";
 import type { Question } from "../src/shared/quiz";
 import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";

@@ -14,8 +14,8 @@ Seven hymns, without words. The tune and the harmony of each are in the public d
 | `joyful-joyful.mp3` | Joyful, Joyful, We Adore Thee | Ode to Joy, Ludwig van Beethoven (1770–1827), adapted by Edward Hodges, 1824 | The Methodist Hymnal, 1905 | 296 |
 | `silent-night.mp3` | Silent Night | Franz X. Gruber (1787–1863), 1818 | Concordia Kinderchöre, 1908 | 78 |
 
-**Recordings:** made for this game on 2026-12-28 by `scripts/hymns.py`: one stanza, played twice, softly, on a piano with strings behind it, all in D so that they go with the game's own sounds. They are ours and nobody else's, and as free to use as the scores.
+**Recordings:** made for this game on 2026-12-28 by `scripts/make/hymns.py`: one stanza, played twice, softly, on a piano with strings behind it, all in D so that they go with the game's own sounds. They are ours and nobody else's, and as free to use as the scores.
 
 **Instruments:** the [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) sound set, under the MIT licence (Frank Wen, Michael Cowgill, S. Christian Collins). It is not in this project: only music played with it is.
 
-To add one: put its score in `scripts/hymns.py`, run it as it says there, add the file's name and both titles to `HYMNS` in `src/client/music.ts`, and its row here.
+To add one: put its score in `scripts/make/hymns.py`, run it as it says there, add the file's name and both titles to `HYMNS` in `src/client/music.ts`, and its row here.

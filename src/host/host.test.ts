@@ -2,7 +2,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { chmod, link, mkdtemp, rename, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { watchPages } from "../../scripts/pages";
+import { watchPages } from "../../scripts/local/pages";
 import { Database, placed } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate } from "./migrate";

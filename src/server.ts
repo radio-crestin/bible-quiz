@@ -45,7 +45,7 @@ const env: Env = {
   SITE: "",
   OTHERS: new Map(),
   DB: db,
-  // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
+  // On the machine of whoever works on the pages, they change while the site runs: scripts/local/pages.ts.
   ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ...roomsOf("", () => env),
   MEDIA: mediaOf(db),

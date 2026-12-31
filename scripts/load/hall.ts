@@ -1,9 +1,9 @@
 /**
- * A whole hall at once, on a real site: bun scripts/hall.ts https://quiz.example.org [--players 500] [--games 20] [--in 8] [--flood 0]
+ * A whole hall at once, on a real site: bun scripts/load/hall.ts https://quiz.example.org [--players 500] [--games 20] [--in 8] [--flood 0]
  * One game with so many phones and, at the same time, smaller ones with 8 each (--in), all played to the end. It says how long after
  * the host's press each phone showed the next step, and who lost their connection. --flood: so many games full of sockets that only make noise.
  */
-import { READY, Seat } from "../tests/support";
+import { READY, Seat } from "../../tests/support";
 
 const site = Bun.argv[2]!;
 const option = (name: string, usual: number) => (Bun.argv.includes(`--${name}`) ? Number(Bun.argv[Bun.argv.indexOf(`--${name}`) + 1]) : usual);

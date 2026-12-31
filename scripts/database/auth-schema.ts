@@ -1,11 +1,11 @@
 /**
- * Prints the tables Better Auth needs, from the settings in src/worker/auth.ts, as in migrations/0001_accounts.sql: bun scripts/auth-schema.ts
+ * Prints the tables Better Auth needs, from the settings in src/worker/auth.ts, as in migrations/0001_accounts.sql: bun scripts/database/auth-schema.ts
  * After an upgrade that needs more columns, compare and add them in a new migration.
  */
 import { getMigrations } from "better-auth/db/migration";
-import { Database } from "../src/host/db";
-import { startPostgres } from "../src/host/testing";
-import { authFor } from "../src/worker/auth";
+import { Database } from "../../src/host/db";
+import { startPostgres } from "../../src/host/testing";
+import { authFor } from "../../src/worker/auth";
 
 const server = await startPostgres();
 const DB = new Database(server.url("postgres"));

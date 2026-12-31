@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mailbox } from "../scripts/mailbox";
+import { mailbox } from "../scripts/local/mailbox";
 import { Database } from "../src/host/db";
 import { migrate } from "../src/host/migrate";
 import { freshDatabase } from "../src/host/testing";
