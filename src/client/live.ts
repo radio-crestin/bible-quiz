@@ -99,6 +99,7 @@ export function useLive(code: string, role: Role): Live {
           if (step) tellStep({ step, way: m.way });
           joined = false;
           if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
+          if (m.phase !== "reveal" && m.phase !== "board") setChosen(null); // the next game in this room has a question with the same number
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
