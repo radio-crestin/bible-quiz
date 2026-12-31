@@ -81,7 +81,7 @@ describe("what a game counts for", () => {
 });
 
 describe("the order", () => {
-  const on = (id: string, scores: number[] = [], games = scores.length): OnShelf => ({ id, theme: null, about: null, games, ended: scores.length, score: scores.reduce((a, b) => a + b, 0) });
+  const on = (id: string, scores: number[] = [], games = scores.length): OnShelf => ({ id, theme: null, about: null, questions: 15, games, ended: scores.length, score: scores.reduce((a, b) => a + b, 0) });
   const many = Array.from({ length: 200 }, (_, i) => on(`q${i}`));
 
   test("mixed: every quiz once, in another order each time, and the first of the list is as likely to end up anywhere", () => {

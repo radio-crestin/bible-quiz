@@ -49,7 +49,7 @@ const notes = together<Note>((db, all) => db.prepare(
 export const noteGame = (db: Database, note: Note) => notes(db, note.id, note);
 
 /** A public quiz as the lists are put in order by, with none of its questions. */
-export interface OnShelf { id: string; theme: string | null; about: string | null; games: number; ended: number; score: number }
+export interface OnShelf { id: string; theme: string | null; about: string | null; questions: number; games: number; ended: number; score: number }
 
 const average = (q: OnShelf) => q.score / q.ended;
 function mixed<T>(some: T[]): T[] {
@@ -72,5 +72,8 @@ export function inOrder(some: OnShelf[], sort: Sort): Omit<Order, "some"> {
     const known = all.filter((q) => q.ended >= TELLING).sort((a, b) => average(a) - average(b) || b.ended - a.ended);
     return { ids: known.map((q) => q.id), told: Object.fromEntries(known.map((q) => [q.id, Math.round(average(q) / 10)])), early: all.length - known.length };
   }
-  return { ids: all.map((q) => q.id), told: {} };
+  // The general ones are few among very many: they come near the beginning, a few places apart.
+  const rest = all.filter((q) => q.theme !== "general");
+  if (rest.length) all.filter((q) => q.theme === "general").forEach((q, i) => rest.splice(3 * i + Math.floor(Math.random() * 3), 0, q));
+  return { ids: (rest.length ? rest : all).map((q) => q.id), told: {} };
 }
