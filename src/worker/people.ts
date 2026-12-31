@@ -1,5 +1,5 @@
 import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
-import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish } from "../db/schema";
+import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish, wishLimit } from "../db/schema";
 import type { Database } from "../host/db";
 import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
@@ -21,7 +21,7 @@ export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const { read } = db;
-  const [[me], accounts, sessions, assistants, files, games, [looksAfter]] = await Promise.all([
+  const [[me], accounts, sessions, assistants, files, games, [looksAfter], [searches]] = await Promise.all([
     read.select({ email: user.email, name: user.name, onTop: user.onTop, createdAt: user.createdAt }).from(user).where(eq(user.id, who.id)),
     read.select({ providerId: account.providerId, accountId: account.accountId, createdAt: account.createdAt }).from(account).where(eq(account.userId, who.id)),
     read.select({ createdAt: session.createdAt, expiresAt: session.expiresAt }).from(session).where(eq(session.userId, who.id)),
@@ -29,6 +29,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
     read.select({ id: media.id, kind: media.kind, state: media.state, bytes: media.sent, at: media.madeAt }).from(media).where(eq(media.ownerId, who.id)).orderBy(media.madeAt),
     read.select({ code: hosting.code, at: hosting.at }).from(hosting).where(eq(hosting.userId, who.id)).orderBy(hosting.at),
     read.select({ at: owner.addedAt }).from(owner).innerJoin(user, eq(owner.email, sql`lower(${user.email})`)).where(and(eq(user.id, who.id), PROVEN)), // whoever only typed that email learns nothing from this
+    read.select({ n: wishLimit.searches }).from(wishLimit).where(eq(wishLimit.userId, who.id)),
   ]);
   const { email, name, onTop, createdAt } = me!;
   return {
@@ -37,6 +38,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
       signInWith: accounts.map((a) => (a.providerId === "credential" ? { way: "password", since: a.createdAt } : { way: a.providerId, id: a.accountId, since: a.createdAt })),
     },
     ...(looksAfter && { looksAfterThisDomainSince: new Date(looksAfter.at) }),
+    ...(searches && { searchesADay: searches.n }),
     signedIn: sessions.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
     gamesOpened: games.map((g) => ({ code: g.code, at: new Date(g.at).toISOString() })), // the last two days: src/worker/hosting.ts

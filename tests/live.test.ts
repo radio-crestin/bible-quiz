@@ -464,6 +464,49 @@ describe.concurrent("a live game", () => {
     expect(asker.view!.me!.team).toBe(team);
   }, 30_000);
 
+  for (const way of ["hall", "friends"] as const) test(`${way}: at the end everyone sees at once what the players would like next, and only the host's choice takes them there`, async () => {
+    const maker = await Person.signedUp("propune"), [first, second] = ["rc-people-joseph-1", "rc-people-david-1"];
+    const { id: own } = (await maker.send("POST", "/api/quizzes", quiz)).body;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId: own, friends: way === "friends" })).body;
+    const host = way === "friends" ? await Seat.player(code, { host: token }) : await Seat.open(code, { role: "host", token });
+    const screen = await Seat.open(code, { role: "screen" }), phone = await Seat.open(code, { role: "player" });
+    const [ion, eva] = [await Seat.player(code), await Seat.player(code)], everyone = [host, screen, ion, eva];
+    const seen = (...what: [string, ...string[]][]) => Promise.all(everyone.map((s) => s.until((s) => JSON.stringify((s.view!.suggested ?? []).map((q) => [q.id, ...q.names])) === JSON.stringify(what))));
+    ion.say({ t: "suggest", quizId: first }); // too early: the game is not over
+    host.next();
+    await host.until((s) => s.view!.phase !== "lobby");
+    host.say({ t: "end" });
+    await Promise.all(everyone.map((s) => s.phase("podium")));
+
+    ion.say({ t: "suggest", quizId: first });
+    await seen([first, ion.name]);
+    expect(host.view!.suggested![0]).toMatchObject({ votes: 1, title: { ro: expect.any(String) } });
+    eva.say({ t: "suggest", quizId: second });
+    await seen([first, ion.name], [second, eva.name]);
+    eva.say({ t: "suggest", quizId: first }); // another one, in place of theirs
+    await seen([first, ion.name, eva.name]);
+    expect([eva.view!.me!.wants, ion.view!.suggested![0]!.votes]).toEqual([first, 2]);
+    // Whoever comes later sees them, too; whoever has only the code hears of none.
+    const late = await Seat.open(code, { role: "screen" });
+    await late.until((s) => s.view?.suggested?.[0]?.votes === 2);
+    expect(phone.heard.join("")).not.toContain("suggested");
+    // One that is not public, or is not there, is told to nobody, and leaves what they wanted before.
+    for (const quizId of [own, "nu-exista"]) eva.say({ t: "suggest", quizId });
+    ion.say({ t: "suggest", quizId: null });
+    await seen([first, eva.name]);
+    for (const s of everyone) expect(s.heard.join("")).not.toMatch(new RegExp(`"suggested":\\[[^\\]]*(${own}|nu-exista)`));
+
+    // A player can't choose: not with their own place's key, and not by the host's messages.
+    const choose = (key: string) => maker.send("PUT", `/api/games/${code}/quiz`, { quizId: first, token: key });
+    expect((await choose(eva.joined!.token)).status).toBe(403);
+    expect(ion.view!.phase).toBe("podium");
+    expect((await choose(token)).status).toBe(204);
+    await Promise.all(everyone.map((s) => s.phase("lobby")));
+    await seen(); // and the next game begins with none
+    expect(new Set(everyone.map((s) => s.view!.title.ro)).size).toBe(1);
+    expect([ion.view!.title.ro === quiz.title.ro, eva.view!.me!.wants]).toEqual([false, undefined]);
+  });
+
   test("with friends, whoever opened the game puts them in teams", async () => {
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;

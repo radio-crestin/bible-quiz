@@ -888,6 +888,28 @@ describe("the page a game is hosted from", () => {
     await at(page, "/en/");
     await dan.until((s) => s.closed !== null);
   }));
+
+  test("at the end the host presses what a player suggested, and everyone goes on to it", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    await page.addInitScript(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: READY, plays: false })]);
+    await page.goto(`${SITE}/en/host/${code}`);
+    const dan = await Seat.player(code, { name: "Dan" });
+    await button(page, "Start the game").click();
+    await dan.until((s) => s.view!.phase !== "lobby");
+    dan.say({ t: "suggest", quizId: "rc-people-david-1" }); // too early
+    const boss = await Seat.open(code, { role: "host", token });
+    boss.say({ t: "end" });
+    await button(page, "Play again").waitFor();
+    expect(await page.getByText("The players suggest").count()).toBe(0);
+    dan.say({ t: "suggest", quizId: "rc-people-david-1" });
+    const one = page.locator(".suggested .pick-list button");
+    await one.waitFor();
+    expect(await one.innerText()).toMatch(/David[\s\S]*Dan[\s\S]*1/);
+    await Bun.sleep(550); // sooner, a press is taken for what lay there before
+    await one.click();
+    await dan.until((s) => s.view!.phase === "lobby" && s.view!.title.en.startsWith("David"));
+    await one.waitFor({ state: "detached" });
+  }));
 });
 
 describe("what a quiz is about", () => {
@@ -947,6 +969,105 @@ describe("a quiz of one's own from our questions", () => {
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
+  }));
+
+  test("the box itself shows what is being done, as the site tells it, and nothing around it says how; what is quick or fails leaves nothing of it behind", () => visit(async (page) => {
+    // The site's own lines are in tests/wish.test.ts. Here they come one by one, when this test says so: this light browser gets a whole answer at once.
+    await page.addInitScript(() => {
+      const real = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        if (!String(url).endsWith("/wish") || !(globalThis as any).slow) return real(url, init);
+        return { ok: true, status: 200, body: new ReadableStream({ start: (to) => void ((globalThis as any).tell = (what: object) => to.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(what)}\n\n`))) }) };
+      }) as typeof fetch;
+    });
+    await page.goto(`${SITE}/make`);
+    await page.locator("#wish").waitFor();
+    await page.evaluate(() => void ((globalThis as any).slow = true));
+    // Whether what is beside the search shows: the questions chosen before, adding others by hand, the ideas.
+    const beside = () => page.evaluate(() => [".picked", ".by-hand-search", ".ideas"].map((part) => { const it = document.querySelector(part); return Boolean(it && it.getClientRects().length); }));
+    expect(await beside()).toEqual([false, true, true]);
+    const box = () => page.evaluate(() => [document.querySelectorAll(".wish-box .turns").length, ...[...document.querySelectorAll(".wish-box .steps-now li")].map((li) => li.className)]);
+    const tell = async (what: object) => { await page.evaluate((what) => (globalThis as any).tell(what), what); await Bun.sleep(100); };
+    await ask(page, "8 questions about Moses in his old age");
+    await page.locator(".turns").waitFor();
+    expect([await box(), await page.locator("#wish").evaluate((box) => (box as HTMLTextAreaElement).readOnly)]).toEqual([[1, "", "", ""], true]); // at once, before the site says a word
+    for (const [step, shown] of [["verses", ["now", "", ""]], ["questions", ["done", "now", ""]], ["choosing", ["done", "done", "now"]]] as const) {
+      await tell({ step });
+      expect([await box(), await beside()]).toEqual([[1, ...shown], [false, false, false]]); // only the search
+    }
+    await tell({ error: "ai" });
+    await page.getByText("We couldn't choose the questions just now.").waitFor();
+    expect([await box(), await beside()]).toEqual([[0], [false, true, true]]);
+    await page.evaluate(() => void ((globalThis as any).slow = false));
+    await ask(page, "8 questions about Moses");
+    await page.locator(".picked li").first().waitFor();
+    expect([await box(), await rows(page), await beside()]).toEqual([[0], 8, [true, true, false]]);
+    // The questions they had step aside, too, and are there again when another search finds nothing.
+    await page.evaluate(() => void ((globalThis as any).slow = true));
+    await ask(page, "8 questions about nothing we have");
+    await page.locator(".turns").waitFor();
+    expect(await beside()).toEqual([false, false, false]);
+    await tell({ step: "questions" }); // a quick search never looks for verses: that step isn't ticked
+    expect(await box()).toEqual([1, "", "now", ""]);
+    await tell({ done: { title: { ro: "", en: "" }, wanted: 8, questions: [] } });
+    await page.locator(".turns").waitFor({ state: "detached" });
+    expect([await rows(page), await beside()]).toEqual([8, [true, true, false]]);
+    for (const at of ["/make", "/en/make", "/", "/en/"]) {
+      await page.goto(SITE + at);
+      await page.locator("#wish").waitFor();
+      expect([at, /\b(AI|IA)\b|inteligen|artificial|Claude|model/i.exec(await page.locator(".create").first().innerText())]).toEqual([at, null]);
+    }
+    await page.locator(".create .fine a").click();
+    await page.getByText("Claude Haiku").first().waitFor(); // the privacy page says who gets what they write
+  }));
+
+  // `now`: as Chrome tries it out; `next`: as the draft of 2026-12-23 has it.
+  test.each(["now", "next"] as const)("the browser's own assistant finds questions on a subject and makes a quiz of them in two calls (%s)", (which) => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.addInitScript((which) => {
+      const tools: Record<string, any> = ((globalThis as any).tools = {}), registerTool = async (tool: any) => void (tools[tool.name] = tool);
+      if (which === "now") Object.defineProperty(Document.prototype, "modelContext", { value: { registerTool }, configurable: true });
+      else Object.defineProperty(globalThis, "toolManager", { value: { registerTool, waitForToolsUntil: (ready: Promise<unknown>) => ((globalThis as any).ready = ready) }, configurable: true });
+    }, which);
+    await page.goto(`${SITE}/panel`);
+    await page.waitForFunction(() => (globalThis as any).tools?.delete_quiz);
+    const said = await page.evaluate(() => Object.values((globalThis as any).tools).map(({ execute: _, ...tool }: any) => tool)) as any[];
+    const search = said.find((t) => t.name === "search_questions"), words = search.naturalLanguageProperties ?? search, away = said.find((t) => t.name === "delete_quiz");
+    expect([words.title, /\S/.test(words.description), words.inputSchema.type]).toEqual(["Search the public questions", true, "object"]);
+    if (which === "now") expect([search.annotations, away.annotations.consequentialHint]).toEqual([{ readOnlyHint: true, untrustedContentHint: true, consequentialHint: false }, true]);
+    else expect([words.annotations, away.naturalLanguageProperties.annotations.effectHint, typeof words.outputSchema, await page.evaluate(() => (globalThis as any).ready.then(() => "all there"))]).toEqual([{ effectHint: "none", outputTrustHint: "untrusted", audienceHint: "user" }, "consequential", "object", "all there"]);
+    const run = (name: string, input: unknown) => page.evaluate(([name, input]) => (globalThis as any).tools[name as string].execute(input, { signal: new AbortController().signal }), [name, input] as const) as Promise<any>;
+    const found = await run("search_questions", { closest: { passages: ["Psalms 90:12", "Lamentations 3:22-23"], words: ["numără zilele"] }, language: "ro", count: 10 });
+    expect([found.questions.length, found.questions.some((q: any) => q.verse.startsWith("Psalmii 90:12"))]).toEqual([10, true]);
+    expect(JSON.stringify(found).length).toBeLessThan(3500);
+    const made = await run("create_quiz", { title: { ro: "Sfârșit de an", en: "The end of the year" }, questions: found.questions.map((q: any) => q.id) });
+    expect(made).toMatchObject({ slides: 10, problems: [], public: false });
+    await page.getByText("The end of the year").first().waitFor(); // the page shows it at once
+    // What is refused is said in words to act on; and without an account there are no right answers for it either.
+    expect((await run("get_quiz", { id: "nothing-here" })).error).toContain("list_quizzes gives the ids");
+    await page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
+    expect((await run("search_questions", { closest: { words: ["Moise"] } })).error).toContain("not signed in");
+  }));
+
+  test("once the day's are used up, whoever has no account is asked to sign in, and then their wish goes on by itself; whoever has one is told to write to us", () => visit(async (page) => {
+    await page.goto(`${SITE}/make`);
+    await page.locator("#wish").waitFor();
+    await page.route("**/wish", (route) => route.fulfill({ status: 429, json: { error: "ai-nobody" } }), { times: 1 });
+    await ask(page, "8 questions about Moses");
+    await page.getByText("Sign in and you have 20 a day.").waitFor();
+    await page.locator(".wish-failed").getByRole("button", { name: "Sign in" }).click();
+    await page.locator("input[type=email]").waitFor();
+    await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
+    await page.reload();
+    await page.locator(".picked li").first().waitFor();
+    expect([await rows(page), await page.locator(".wish-failed").count()]).toEqual([8, 0]);
+    await page.route("**/wish", (route) => route.fulfill({ status: 429, json: { error: "ai-often" } }), { times: 1 });
+    await ask(page, "8 questions about David");
+    const letter = page.locator(".wish-failed a");
+    await letter.waitFor();
+    const [email, { contact }] = await page.evaluate(async () => [(await (await fetch("/api/me")).json()).email, await (await fetch("/api/site")).json()]);
+    const to = new URL((await letter.getAttribute("href"))!);
+    expect([to.protocol, to.pathname, to.searchParams.get("body")?.endsWith(email)]).toEqual(["mailto:", contact, true]);
   }));
 
   test("whoever turns back from signing in has made nothing: signing in later, for the search, only signs them in", () => visit(async (page) => {
