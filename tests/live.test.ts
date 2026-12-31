@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
+import { everyReady } from "../scripts/quizzes/load";
 import { GONE } from "../src/worker/shelf";
 import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
 
@@ -521,8 +522,18 @@ describe.concurrent("a live game", () => {
 });
 
 describe.concurrent("quizzes", () => {
+  test("a site that has just started offers the ready ones from both sources, Resurse Creștine and ebiblia.pro", async () => {
+    const [ready, ana] = await Promise.all([everyReady(), Person.signedUp("ana")]);
+    for (const [from, name] of [["rc-", "Resurse Creștine"], ["eb-", "ebiblia.pro"]] as const) {
+      const theirs = ready.filter((r) => r.id.startsWith(from)).slice(0, 5);
+      expect([name, theirs.length]).toEqual([name, 5]);
+      for (const { id } of theirs) expect([id, (await ana.send("GET", `/api/quizzes/${id}`)).body.quiz?.source?.name]).toEqual([id, name]);
+      expect([name, theirs.every((r) => r.quiz.source?.name === name)]).toEqual([name, true]);
+    }
+  });
+
   test("a link to a quiz that is gone, such as one of the first twelve, leads to a ready quiz that is there", async () => {
-    const names = [...new Bun.Glob("*.json").scanSync("content/removed")].map((f) => f.replace(/^\d+-|\.json$/g, ""));
+    const names = ["easy-start", "beginnings", "patriarchs", "exodus", "judges-ruth", "david-solomon", "prophets", "christmas", "miracles-parables", "easter", "acts-paul", "books"];
     expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
     for (const [was, now] of Object.entries(GONE)) {
       const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });

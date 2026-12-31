@@ -1,4 +1,4 @@
-import type { Counted, Taken } from "../scripts/mailbox";
+import type { Counted, Taken } from "../scripts/local/mailbox";
 import { Database } from "../src/host/db";
 import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
@@ -7,7 +7,7 @@ export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
 /** The address it had before it moved: see MOVED_FROM in src/settings.ts, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
-/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
+/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/local/mailbox.ts. */
 export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
 /** The steps taken from then on that would have gone to PostHog, once the last of them is one that `ends` it: they go out some seconds later, together. */
