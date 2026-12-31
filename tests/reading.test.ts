@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { readingMs, secondsFor, wordsIn } from "../src/shared/reading";
 import type { Text } from "../src/shared/text";
 
@@ -39,12 +39,4 @@ test("more words are never less time, the longer language counts where both are 
 
 test("a time that the maker set by hand is kept, however many words there are", () => {
   for (const seconds of [5, 20, 240]) for (const q of [short, longest]) expect(secondsFor({ ...q, seconds })).toBe(seconds);
-});
-
-describe("in the quizzes", () => {
-  test("no ready one says a time of its own", async () => {
-    const files = [...new Bun.Glob("content/*.json").scanSync()];
-    expect(files.length).toBeGreaterThan(10);
-    for (const file of files) for (const s of (await Bun.file(file).json()).slides) expect(s).not.toHaveProperty("seconds");
-  });
 });

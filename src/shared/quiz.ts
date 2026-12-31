@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { filled } from "./text";
+import { KINDS, MEDIA_ID } from "./media";
 import { CATEGORIES, FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
@@ -14,6 +15,7 @@ const text = (max: number) =>
   );
 const none = { ro: "", en: "" };
 const link = z.union([z.url({ protocol: /^https?$/ }), z.literal("")]);
+const media = z.strictObject({ id: z.string().regex(MEDIA_ID), kind: z.enum(KINDS) });
 const source = z.strictObject({ name: line(120), url: link.default(""), license: z.strictObject({ name: line(60), url: link.default("") }).optional() });
 
 export const question = z.strictObject({
@@ -38,6 +40,7 @@ export const question = z.strictObject({
   explanation: text(LIMITS.explanation).transform((words) => (filled(words) ? words : undefined)).optional().describe("Why the right answer is right, in a sentence or two. Everyone reads it once the question closes, never before; the game then waits longer, by its number of words. Leave it out where there is nothing to explain"),
   category: z.enum(CATEGORIES).optional().describe("What it asks for"),
   tags: z.array(text(LIMITS.keyword)).max(LIMITS.tags).optional().describe("The people, events and topics it is about, such as David or Healings"),
+  media: media.optional().describe("A picture or a video of this question. People add them on the site's own page, never here: keep it as it is, or leave it out to take it away"),
   source: source.optional().describe("Where this question comes from, when that is not where the whole quiz does. Keep it: its licence asks for it"),
 });
 
@@ -47,11 +50,17 @@ export const info = z.strictObject({
   body: text(LIMITS.body).default(none),
 });
 
+export const video = z.strictObject({
+  type: z.literal("video"),
+  text: text(LIMITS.question).default(none).describe("A few words above the video. It may stay empty"),
+  media: media.optional().describe("The video. People add it on the site's own page, never here: keep it as it is"),
+});
+
 export const quizSchema = z.strictObject({
   format: z.literal(FORMAT).default(FORMAT),
   title: text(LIMITS.title),
   description: text(LIMITS.question).default(none),
-  theme: z.enum(THEMES).optional().describe("What the quiz is about: a book of the Bible, a person, an event, or a topic"),
+  theme: z.enum(THEMES).optional().describe("What the quiz is about: a book of the Bible, a person, an event, or a topic; general: the whole Bible; made: put together here from the site's questions"),
   about: text(LIMITS.keyword).optional().describe("Which one of its theme: the book, the person, the event or the topic, such as Genesis or David"),
   keywords: z.array(text(LIMITS.keyword)).max(LIMITS.keywords).optional().describe("A few words people would search for to find this quiz"),
   source: source.optional().describe("Where the questions come from"),
@@ -62,7 +71,7 @@ export const quizSchema = z.strictObject({
   leaderboardEvery: z.number().int().min(0).max(LIMITS.slides).optional()
     .describe("After how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Left out: about every 10 questions, and once in the middle of a shorter quiz"),
   icons: z.boolean().optional().describe("true: each option also carries a small icon (a flame, a fish, a star, a leaf), for people who can't tell its colour. Left out: none"),
-  slides: z.array(z.discriminatedUnion("type", [question, info])).max(LIMITS.slides),
+  slides: z.array(z.discriminatedUnion("type", [question, info, video])).max(LIMITS.slides),
 });
 
 export type Quiz = z.output<typeof quizSchema>;

@@ -2,6 +2,7 @@ import type { Database } from "../host/db";
 import type { Namespace } from "../host/live";
 import type { SETTINGS } from "../settings";
 import type { Online } from "./online";
+import type { Media } from "./media";
 import type { PostHog } from "./posthog";
 import type { GameRoom } from "./room";
 import type { Vault } from "./vault";
@@ -15,6 +16,10 @@ declare global {
     ROOMS: Namespace<GameRoom>;
     VAULT: Namespace<Vault>;
     ONLINE: Namespace<Online>;
+    /** The pictures and videos of the quizzes. */
+    MEDIA: Media;
+    UPLOADS: Limit;
+    UPLOADS_WIDE: Limit;
     STEPS: PostHog;
     TOLD: Limit;
     GAMES: Limit;
@@ -27,10 +32,11 @@ declare global {
     SEARCHES_WIDE: Limit;
     FILES: Limit;
     CHAPTERS: Limit;
-    // Secrets. Without Google's two there is no Google sign-in, and without Telnyx's no "Forgot your password?".
+    // Secrets. Without Google's two there is no Google sign-in, without Telnyx's no "Forgot your password?", and without OpenRouter's nobody can say in words what quiz they want.
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     TELNYX_API_KEY?: string;
+    OPENROUTER_API_KEY?: string;
   }
 }

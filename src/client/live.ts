@@ -5,7 +5,7 @@ import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
 import { lang } from "./words";
 import { stepOf } from "../shared/steps";
-import { CLOSED, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
+import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
@@ -27,16 +27,18 @@ export const dropPass = (code: string, as: "host" | "player") => localStorage.re
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
-/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, from `stopped` until the server says that the game goes on. */
-let offset = 0, stopped = 0;
-export const serverNow = () => stopped || Date.now() + offset;
-export const isStopped = () => stopped > 0;
+/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, from `frozen` until the server says that the game goes on. */
+let offset = 0, frozen = 0;
+export const serverNow = () => frozen || Date.now() + offset;
+export const isFrozen = () => frozen > 0;
 const isHidden = () => document.visibilityState === "hidden";
 
 export interface Live {
   view: View | null;
   link: Link;
   refused: Refusal | null;
+  chosen: Chosen | null; // who chose what, once this player asked
+  places: Places | null; // and the leaderboard
   say(message: ToServer): void;
   retry(): void;
 }
@@ -45,8 +47,10 @@ export function useLive(code: string, role: Role): Live {
   const [view, setView] = useState<View | null>(null);
   const [link, setLink] = useState<Link>("joining");
   const [refused, setRefused] = useState<Refusal | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [places, setPlaces] = useState<Places | null>(null);
   const [round, setRound] = useState(0);
-  const socket = useRef<WebSocket | null>(null);
+  const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
 
   useEffect(() => {
     let over = false;
@@ -92,11 +96,13 @@ export function useLive(code: string, role: Role): Live {
           if (joined) tellStep({ step: "game joined", way: m.way });
           if (step) tellStep({ step, way: m.way });
           joined = false;
-          if (m.stopped || !isHidden()) stopped = m.stopped ?? 0;
+          if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
         else if (m.t === "paused") setView((v) => v && { ...v, paused: m });
+        else if (m.t === "chosen") setChosen(m);
+        else if (m.t === "places") setPlaces(m);
         else if (m.t === "joined") {
           joined = true; // the picture that comes next says which game it is
           keepPass(code, "player", { id: m.id, token: m.token });
@@ -128,7 +134,7 @@ export function useLive(code: string, role: Role): Live {
       if (over) return;
       const ws = socket.current, away = isHidden();
       if (ws?.readyState === WebSocket.OPEN && role === "player") ws.send(JSON.stringify({ t: "away", on: away } satisfies ToServer));
-      if (away) return void (seen?.way === "alone" && seen.phase !== "podium" && (stopped ||= serverNow()));
+      if (away) return void (seen?.way === "alone" && seen.phase !== "podium" && (frozen ||= serverNow()));
       if (!ws) return open();
       if (ws.readyState !== WebSocket.OPEN) return;
       const asked = Date.now();
@@ -141,7 +147,7 @@ export function useLive(code: string, role: Role): Live {
     document.addEventListener("visibilitychange", wake);
     return () => {
       over = true;
-      stopped = 0;
+      frozen = 0;
       clearTimeout(again);
       clearInterval(beat);
       removeEventListener("online", wake);
@@ -153,8 +159,12 @@ export function useLive(code: string, role: Role): Live {
       if (ws?.readyState === WebSocket.OPEN && seen?.me && seen.phase === "lobby") {
         ws.send(JSON.stringify({ t: "leave" } satisfies ToServer));
         dropPass(code, as);
+        goodbye.current = true;
       }
-      ws?.close();
+      // The server takes no word any more from whoever has hung up, not even one that came just before: the last one is given its time.
+      if (goodbye.current) setTimeout(() => ws?.close(), 250);
+      else ws?.close();
+      goodbye.current = false;
     };
   }, [code, role, round]);
 
@@ -167,9 +177,10 @@ export function useLive(code: string, role: Role): Live {
   }, [shown]);
 
   return {
-    view, link, refused,
+    view, link, refused, chosen, places,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
+      if (m.t === "gone") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
@@ -192,7 +203,8 @@ export function useLeft(until: number, every = 100): number {
       draw((n) => n + 1);
       if (until <= serverNow()) clearInterval(timer);
     }, every);
-    return () => clearInterval(timer);
+    const end = setTimeout(() => draw((n) => n + 1), until - serverNow() + 1); // that moment itself is not missed, however seldom it draws
+    return () => (clearInterval(timer), clearTimeout(end));
   }, [until, every]);
   return left;
 }

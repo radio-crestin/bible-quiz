@@ -1,14 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
+import { type QuizCard, me, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
-import { Ways } from "../online";
+import { StartDialog } from "../start";
+import { useAI } from "../create";
 import { Share, Stands, WhyNot, justSaved, standing } from "../share";
 import { useStore } from "../store";
 import { go } from "../route";
-import { Ask, Dialog, Icon, Loading, Page } from "../ui";
+import { Ask, Icon, Loading, Page } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
@@ -17,7 +18,7 @@ import { ReportedQuestions } from "./reports";
 
 
 export function Panel() {
-  const who = useWho();
+  const who = useWho(), ai = useAI();
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
@@ -64,12 +65,12 @@ export function Panel() {
     await load();
   };
   /** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
-  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button></div>;
+  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href="/make"><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
   return (
     <>
       <Page title={t.panel} look="panel">
         {failed && <p class="error" role="alert">{failed}</p>}
-        <ReportedQuestions />
+        {!me.value?.owner && <ReportedQuestions />}{/* the owner has them in the admin, with the other questions to look at */}
         {!list ? <Loading /> : !list.length ? (
           <div class="card empty"><h2>{t.noQuizzes}</h2>{ways}</div>
         ) : (
@@ -99,7 +100,7 @@ export function Panel() {
           <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
       </Page>
-      {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
+      {starting && <StartDialog quiz={starting} onClose={() => setStarting(null)} onProblems={() => go(`/panel/${starting.id}?check`)} />}
       {sharing?.shared && <Share quiz={{ ...sharing, shared: sharing.shared }} onClose={() => setSharing(null)} onChange={() => void load()} onProblems={() => go(`/panel/${sharing.id}?check`)} />}
       {files && <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} />}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}

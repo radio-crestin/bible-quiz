@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
-import { CLOSED, ownWay } from "../src/shared/protocol";
-import { Person, SITE, Seat, stepsSince } from "./support";
+import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
+import { everyReady } from "../scripts/quizzes/load";
+import { GONE } from "../src/worker/shelf";
+import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -74,7 +76,13 @@ describe.concurrent("a live game", () => {
     expect(p1!.view!.me!.result).toMatchObject({ right: true });
     expect(p1!.view!.me!.score).toBeGreaterThan(900);
     expect(p2!.view!.me).toMatchObject({ score: 0, result: { right: false } });
-    expect(screen.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
+    for (const seat of [screen, p1!, p2!]) expect(seat.view!.slide).toMatchObject({ correct: [1], counts: [1, 2, 0] });
+    // Who chose what is told only to a player who asks, and not before now.
+    const asked = async (seat: Seat) => (seat.say({ t: "whoChose" }), await seat.until((s) => s.heard.some((m) => m.startsWith('{"t":"chosen"'))), JSON.parse(seat.heard.find((m) => m.startsWith('{"t":"chosen"'))!) as Chosen);
+    const names = (await asked(p1!)).options.map((o) => o.names.map((p) => p.name).toSorted());
+    expect(names).toEqual([[p2!.name], [p1!.name, back.name].toSorted(), []]);
+    screen.say({ t: "whoChose" });
+    expect([screen, p2!].flatMap((s) => s.heard).join()).not.toMatch(/"chosen"/);
 
     host.next();
     await together("board", 0, host, screen);
@@ -473,6 +481,69 @@ describe.concurrent("a live game", () => {
     expect(starter.view!.me!.team).toBe(team);
   }, 20_000);
 
+  test("whoever looks away is shown to all the others as paused, for whom the game goes on, and plays on once back", async () => {
+    const { code, token } = await game(ana);
+    const host = await Seat.open(code, { role: "host", token }), [ion, eva] = [await Seat.player(code), await Seat.player(code)];
+    const late = await Seat.open(code, { role: "player" });
+    const screen = await Seat.open(code, { role: "screen" });
+    const listed = (s: Seat, who: Seat) => s.view!.names!.find((p) => p.id === who.joined!.id)?.here;
+    const told = (s: Seat, name: string | null) => s.until((s) => { const m = s.heard.map((m) => JSON.parse(m)).findLast((m) => m.t === "paused" || m.t === "view"); return ((m.t === "paused" ? m : m.paused)?.names?.[0]?.name ?? null) === name; });
+    // In the lobby they keep their place.
+    ion.say({ t: "away", on: true });
+    await Promise.all([host, screen, eva].map((s) => s.until((s) => listed(s, ion) === false)));
+    ion.say({ t: "away", on: false });
+    await Promise.all([host, screen, eva].map((s) => s.until((s) => listed(s, ion) === true)));
+
+    host.next();
+    await host.phase("ready", 0);
+    host.next();
+    await Promise.all([host, ion, eva].map((s) => s.phase("open", 0)));
+    const { closesAt } = eva.view!;
+    ion.say({ t: "away", on: true });
+    await Promise.all([told(eva, ion.name), told(screen, ion.name), host.until((s) => listed(s, ion) === false)]);
+    expect([eva.view!.phase, host.view!.closesAt, ion.closed]).toEqual(["open", closesAt, null]);
+    host.next();
+    await eva.phase("reveal", 0);
+    expect(eva.view!.paused?.names).toEqual([{ id: ion.joined!.id, name: ion.name }]);
+    // The phone lets go meanwhile, finds the line again while nobody looks, and then they are back.
+    ion.leave();
+    const back = await Seat.open(code, { role: "player", ...ion.joined!, away: true });
+    await back.phase("reveal", 0);
+    await told(eva, ion.name);
+    back.say({ t: "away", on: false });
+    await Promise.all([told(eva, null), told(screen, null), host.until((s) => listed(s, ion) === true)]);
+    while (host.view!.index < 2) { const { phase, index } = host.view!; host.next(); await host.until((s) => s.view!.phase !== phase || s.view!.index !== index); }
+    host.next();
+    await back.phase("open", 2);
+    await Bun.sleep(Math.max(0, back.view!.opensAt - Date.now()) + 50);
+    back.answer(0);
+    await back.until((s) => s.view!.me!.choice !== null);
+    expect(late.heard.join("")).not.toContain(ion.name); // only the code, and no name yet
+  }, 30_000);
+
+  test("alone, looking away stops the clock, also when the line falls, and coming back goes on with the time that was left", async () => {
+    const { id } = (await ana.send("POST", "/api/quizzes", quick)).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, alone: true })).body;
+    const me = await Seat.open(code, { role: "player", host: token });
+    await me.phase("open", 0);
+    await Bun.sleep(Math.max(0, me.view!.opensAt - Date.now()) + 1000);
+    const { closesAt } = me.view!;
+    me.say({ t: "away", on: true });
+    await me.until((s) => s.view!.frozen !== undefined);
+    const left = closesAt - me.view!.frozen!;
+    me.leave();
+    await Bun.sleep(5500); // its 5 seconds would be over
+    const back = await Seat.open(code, { role: "player", ...me.joined!, host: token, away: true });
+    await back.until((s) => s.view !== null);
+    expect(back.view).toMatchObject({ phase: "open", index: 0, closesAt, frozen: me.view!.frozen! });
+    back.say({ t: "away", on: false });
+    await back.until((s) => s.view!.frozen === undefined);
+    expect(back.view!.closesAt - back.view!.now).toBe(left);
+    back.answer(1);
+    await back.phase("reveal", 0);
+    expect(back.view!.me!.result!.right).toBe(true);
+  }, 30_000);
+
   test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, friends: true })).body;
@@ -514,6 +585,30 @@ describe.concurrent("a live game", () => {
 });
 
 describe.concurrent("quizzes", () => {
+  test("a site that has just started offers the ready ones from both sources, Resurse Creștine and ebiblia.pro", async () => {
+    const [ready, ana] = await Promise.all([everyReady(), Person.signedUp("ana")]);
+    for (const [from, name] of [["rc-", "Resurse Creștine"], ["eb-", "ebiblia.pro"]] as const) {
+      if (from === "eb-" && !process.env.EBIBLIA_QUIZZES) continue; // not in the public code: only a run with that setting has them
+      const theirs = ready.filter((r) => r.id.startsWith(from)).slice(0, 5);
+      expect([name, theirs.length]).toEqual([name, 5]);
+      for (const { id } of theirs) expect([id, (await ana.send("GET", `/api/quizzes/${id}`)).body.quiz?.source?.name]).toEqual([id, name]);
+      expect([name, theirs.every((r) => r.quiz.source?.name === name)]).toEqual([name, true]);
+    }
+  });
+
+  test("a link to a quiz that is gone, such as one of the first twelve, leads to a ready quiz that is there", async () => {
+    const names = ["easy-start", "beginnings", "patriarchs", "exodus", "judges-ruth", "david-solomon", "prophets", "christmas", "miracles-parables", "easter", "acts-paul", "books"];
+    expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
+    for (const [was, now] of Object.entries(GONE)) {
+      const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
+      expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
+      expect((await fetch(`${SITE}/en/top/${was}`, { redirect: "manual" })).headers.get("location")).toBe(`/en/top/${now}`);
+      expect([now, (await fetch(`${SITE}/api/quizzes/${now}/top`)).status]).toEqual([now, 200]);
+      expect([was, (await fetch(`${SITE}/api/quizzes/${was}/top`)).status]).toEqual([was, 404]);
+    }
+    expect((await fetch(`${SITE}/top/toString`, { redirect: "manual" })).status).toBe(200);
+  });
+
   test("anyone sees and starts the public ones; only their owner sees or changes a private one", async () => {
     const guest = new Person();
     const list = (await guest.send("GET", "/api/quizzes")).body;
@@ -521,7 +616,7 @@ describe.concurrent("quizzes", () => {
     expect(list.every((q: any) => q.public && q.title.ro && q.title.en)).toBe(true);
     expect((await guest.send("POST", "/api/games", { quizId: list[0].id })).status).toBe(201);
     // Its right answers are for those who sign in to copy it, not for whoever plays it.
-    expect(list.find((q: any) => q.id === "easy-start").sources[0].name).toBeTruthy();
+    expect(list[0].sources[0].name).toBe("Resurse Creștine");
     expect(JSON.stringify([list, await guest.send("GET", `/api/quizzes/${list[0].id}`)])).not.toMatch(/correct|options/);
     expect((await dan.send("GET", `/api/quizzes/${list[0].id}`)).body.quiz.slides.length).toBeGreaterThan(0);
 
@@ -551,6 +646,31 @@ describe.concurrent("quizzes", () => {
     expect((await guest.send("GET", `/api/quizzes?ids=${next}`)).body.map((q: { id: string }) => q.id)).toEqual(next);
     expect((await order("sort=played&count=24")).ids.toSorted()).toEqual(one.ids.toSorted());
     expect((await guest.send("GET", "/api/order?sort=newest")).status).toBe(422);
+  });
+
+  test("when very many open the home page at once, each still gets every public quiz once, in one of many orders", async () => {
+    const guest = new Person();
+    const all: { ids: string[]; some: { id: string; mine: boolean }[] }[] = await Promise.all(Array.from({ length: 100 }, async () => (await guest.send("GET", "/api/order?sort=mixed&count=24")).body));
+    const every = all[0]!.ids.toSorted();
+    for (const { ids, some } of all) {
+      expect(ids.toSorted()).toEqual(every);
+      expect(some.map((q) => q.id)).toEqual(ids.slice(0, 24));
+    }
+    expect(new Set(all.map(({ ids }) => ids.join())).size).toBeGreaterThanOrEqual(40);
+    expect((await ana.send("GET", "/api/order?sort=mixed&count=24")).body.ids.toSorted()).toEqual(every); // signed in, too
+  });
+
+  test("a page names its picture at the site's own address, and itself in its own language, also once it is known, and a browser that has it is told so", async () => {
+    const at = [`${SITE}/`, `${OLD_SITE}/login?client_id=a`, `${SITE}/123456`, `${SITE}/en/123456`, `${SITE}/en/`]; // the old address keeps this one page: tests/moved.test.ts
+    for (const url of [...at, ...at]) {
+      const page = await fetch(url, { redirect: "manual" });
+      const text = await page.text(), one = (pattern: RegExp) => pattern.exec(text)?.[1], here = new URL(url).pathname.replace(/^\/en/, "");
+      expect([url, page.status, one(/property="og:image" content="([^"]*)"/), one(/<html lang="(\w+)"/), one(/hreflang="ro" href="([^"]*)"/)])
+        .toEqual([url, 200, `${SITE}/share.png`, url.includes("/en/") ? "en" : "ro", SITE + here]);
+      const tag = page.headers.get("etag")!, again = await fetch(url, { headers: { "if-none-match": tag }, redirect: "manual" }), head = await fetch(url, { method: "HEAD", redirect: "manual" });
+      const known = new URL(url).pathname === "/"; // the others are no files of their own: they always come whole
+      expect([again.status, Boolean(await again.text()), head.status, head.headers.get("etag")]).toEqual([known ? 304 : 200, !known, 200, tag]);
+    }
   });
 
   test("signing up makes nobody the site's owner, who alone fills the public list", async () => {

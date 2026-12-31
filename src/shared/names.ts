@@ -16,7 +16,8 @@ export function nameOf(typed: unknown): string | null {
 }
 
 /** Two names that look alike in a list count as one. */
-export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const sameName = (a: string, b: string) => small(a) === small(b);
+export const small = (name: string) => name.toLowerCase();
 /** Only the site's own players are called this: see src/worker/robots.ts. */
 export const likeRobot = (name: string) => /^robot\s*\d*$/i.test(name);
 

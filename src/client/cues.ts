@@ -1,4 +1,4 @@
-/** The recorded sounds of a game (SOUNDS.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
+/** The recorded sounds of a game (docs/sounds.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
 import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
 
@@ -28,7 +28,7 @@ interface Voice { by?: "music" | "tension" | "effects"; /** `all`: also a stroke
 const voices = new Set<Voice>(); // all that is heard, or about to be
 const NEAR = 0.25; // the server's clock and this one agree to about this
 /** Plays one from second `from` of it, `at` seconds from now. One that must fit what is on the screen is entered late rather than played late; a short one that comes too late is left out. */
-function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects" }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects" } = {}): Voice {
+function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects", swells = 0 }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects"; /** comes in slowly, to this */ swells?: number } = {}): Voice {
   const { desk } = sound;
   if (!desk || !sound.awake) return { stop: () => {} };
   const { audio } = desk, due = audio.currentTime + at, round = ROUND[cue], out = audio.createGain();
@@ -43,6 +43,7 @@ function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by =
     source.onended = () => voices.delete(voice);
     if (round) [source.loop, source.loopStart, source.loopEnd] = [true, MORE, MORE + round];
     source.connect(out);
+    if (swells) (out.gain.value = 0), out.gain.setTargetAtTime(swells, due + late, 0.4);
     source.start(due + late, (round ? MORE : 0) + from + (fits || round ? late : 0));
     if (long !== undefined) source.stop(due + long);
   });
@@ -62,6 +63,7 @@ function start(cue: Cue, { at = 0, from = 0, long, rings = 0, fits = false, by =
 /** What gives way to whatever comes next: the tension, the breath before the answer, a drum roll. */
 let held: Voice[] = [];
 let lobby: Voice | null = null;
+sound.onNew(() => ((held = []), (lobby = null), voices.clear()));
 function quiet(fade?: number) {
   held.forEach((voice) => voice.stop(fade));
   held = [];
@@ -114,11 +116,11 @@ export const cues = {
   told: ({ right, answered }: { right: boolean; answered: boolean }) => brief(right ? "right" : "wrong", answered ? 0 : 0.6), // after the last stroke, when the time ran out
   over: (points: boolean) => (sound.duck(points ? 6 : 1.6, 0), brief(points ? "win" : "board")),
   /** They went away, or want none of it: not even what still rings. */
-  silence: () => ((held = []), (lobby = null), voices.forEach((voice) => voice.stop(undefined, true))),
-  /** The waiting tune, as music: round and round until told otherwise. */
-  lobby(on: boolean) {
+  silence: () => ((held = []), (lobby = null), voices.forEach((voice) => voice.stop(document.visibilityState === "hidden" ? 0 : undefined, true))), // at once where the sound stops with it: what is left of it would be heard when they are back
+  /** The waiting tune, as music: round and round until told otherwise. `as`: how loud, next to its file. */
+  lobby(on: boolean, as = 1) {
     if (on === Boolean(lobby)) return;
-    if (!on) return void (lobby?.stop(0.6), (lobby = null));
-    if (sound.awake) lobby = start("lobby", { by: "music" });
+    if (!on) return void (lobby?.stop(0.7), (lobby = null)); // it ends under the first question
+    if (sound.awake) lobby = start("lobby", { by: "music", swells: as });
   },
 };
