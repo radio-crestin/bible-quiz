@@ -14,6 +14,7 @@ A live quiz game like Kahoot, about the Bible, in Romanian and English. A phone 
 - **Names:** everyone types the name they play with, or presses a button for a funny one, like Sleepy Camel. The browser remembers it for the next game.
 - **Read the verse:** once the answer is shown, its Bible verse opens in its chapter, with the verse marked: the one under the answers, and an explanation that is a verse or names one. Alone the game waits meanwhile; with others the window says how long there is, and closes when the next question or slide comes.
 - **Make quizzes:** under **My quizzes**, on a computer or a phone; from an Excel, CSV or JSON file (the import window has a sample of each); or by asking ChatGPT or Claude: `/assistants` on the site says how to connect them.
+- **Pictures and videos:** a question can have a picture or a video, up to 100 MB each, and a video can have a page of its own between two questions. A video comes before its question, and the time to answer begins once it ends. In one room only the big screen plays it, and the music waits; elsewhere each phone does. One that does not load never stops the game.
 - **Describe a quiz:** whoever has an account writes what they want ("20 easy questions about Moses, for children"), and an AI chooses fitting questions from those on the site. It never writes one, and can only name questions that are here. They take out what they don't want, add others by searching, then play the quiz or keep it.
 - **Fix a wrong question:** a player reports it from the phone and writes the answer they think is right. Its maker (for the ready quizzes, the site's owner) finds it under **My quizzes**, and corrects it in every quiz that has it, or dismisses it.
 - **Runs in one process** (Bun) with a PostgreSQL database: the pages, the accounts and every live game. A game goes on after the site restarts.
@@ -40,6 +41,7 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
 - `OWNER_EMAIL`: whose the site is, see below.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
+- `MEDIA_URL` and `MEDIA_SECRET` turn on pictures and videos: see below.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
@@ -49,6 +51,12 @@ It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all els
 To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
 
 **The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/move.ts` takes its data from there, compares every row, and can bring it back.
+
+**Pictures and videos** are kept by a second program from the same image, `src/files.ts`, so that no file can ever stop a game. It needs a private S3 bucket (`S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`), 3 GB of room at `MEDIA_FOLDER` for the files on their way, about 1 GB of memory, and `MEDIA_SECRET`, any 32 letters or more. The site gets the same `MEDIA_SECRET`, and this program's address in `MEDIA_URL`. Only the site asks it: never open it to the internet.
+- A file comes in pieces of at most 2 MB. It is taken for what its first bytes say, never for its name. ffmpeg makes two sizes of it, with nothing of what was written in it about who made it, where and when. It runs with no network and no more than so much memory, time and disk (`src/files/cage.ts`).
+- Browsers load the finished files from the bucket itself, each by a link that ends after a few hours.
+- One person may keep 1 GB, and all of them together 200 GB (`src/worker/media.ts`). A file that no quiz has had for a day is deleted.
+- On your machine `bun run dev` starts all of it, with a stand-in for the bucket (`scripts/bucket.ts`). It needs ffmpeg.
 
 **Forgotten passwords:** `TELNYX_API_KEY` turns on the emails that let people choose a new one, sent through [Telnyx](https://developers.telnyx.com/docs/messaging/email/quickstart), or through what `TELNYX_URL` names and takes the same requests. The key is the one for that address. They come from `MAIL_FROM`, on a domain that Telnyx has checked. Without the key `src/prepare.ts` stops before it changes anything: to go online without these emails, empty `MAIL_FROM`. Sign-in then shows no way to ask. The site sends at most 100 emails a day, 3 to one address, and one internet address may ask 10 times (`A_DAY` in `src/worker/mail.ts`). On your machine `bun run dev` sends none: it shows them at the next port, http://127.0.0.1:8788. With `TELNYX_API_KEY=…` in `.local/secrets` it sends them.
 
@@ -87,6 +95,7 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 |---|---|
 | `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
 | `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `admin.ts` what the site's owner sees and approves, `waiting.ts` their daily email, `playing.ts` who plays right now, `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
+| `src/files.ts`, `src/files` | The program that keeps the pictures and videos of the quizzes |
 | `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has D1's calls over PostgreSQL, `live.ts` its Durable Objects, `serve.ts` the server, `copy.ts` moves the data both ways |
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |

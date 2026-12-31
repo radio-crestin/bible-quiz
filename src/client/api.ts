@@ -10,6 +10,8 @@ import { go } from "./route";
 import { tell, tellSaved } from "./steps";
 import { store, useStore } from "./store";
 import { notRight, t } from "./words";
+import { WRITE_TO } from "../shared/media";
+import { fill } from "./words-look";
 
 export type { QuizCard, QuizFull, Subject, Viewer };
 
@@ -21,6 +23,7 @@ export class Failed extends Error {
   get words(): string {
     const said: Record<string, string> = {
       signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
+      big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -43,7 +46,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; files: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 /** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
 export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }

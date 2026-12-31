@@ -71,6 +71,8 @@ const ADMIN = {
   editIt: ["Deschide în editor", "Open in the editor"],
   saidWhy: ["Motivul scris:", "The reason given:"],
   right: ["corect", "right"],
+  fileWaits: ["Un fișier se pregătește încă. Poți aproba concursul după ce îl vezi.", "A file is still being made ready. You can approve the quiz once you have seen it."],
+  fileBad: ["Fișierul nu a putut fi citit, așa că nu apare în joc.", "The file couldn't be read, so the game leaves it out."],
   readAloud: ["Citită cu glas tare", "Read aloud"],
   keywords: ["Cuvinte de căutare:", "Search words:"],
   about: ["Despre:", "About:"],

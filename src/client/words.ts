@@ -3,6 +3,7 @@ import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
 import { MAKE } from "./words-make";
+import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
@@ -13,6 +14,7 @@ const WORDS = {
   ...LOOK,
   ...MAKE,
   ...ONLINE,
+  ...MEDIA,
   ...TEAMS,
   ...SHARE,
   back: ["Înapoi", "Back"],
@@ -518,7 +520,7 @@ const MISTAKES: Record<string, readonly [string, string]> = {
   options: ["trebuie să aibă 2, 3 sau 4 variante de răspuns.", "it needs 2, 3 or 4 answer options."],
   seconds: ["timpul (seconds) trebuie să fie un număr întreg, de la 5 la 240.", "its time (seconds) must be a whole number from 5 to 240."],
   points: ["punctele (points) trebuie să fie un număr întreg, de la 0 la 5.000.", "its points must be a whole number from 0 to 5,000."],
-  type: ["tipul slide-ului (type) poate fi doar question sau info.", "its type can only be question or info."],
+  type: ["tipul slide-ului (type) poate fi doar question, info sau video.", "its type can only be question, info or video."],
   slides: ["Lista de slide-uri (slides) lipsește sau are peste 100 de slide-uri.", "The list of slides is missing, or has over 100 slides."],
   title: ["Lipsește titlul (title).", "The title is missing."],
   url: ["Adresa sursei (source, url) trebuie să înceapă cu https:// sau http://", "The source's address (source, url) must start with https:// or http://"],

@@ -4,6 +4,7 @@ import type { AdminDay, AdminGame, AdminPerson, AdminQuiz, AdminQuizFull, Some, 
 import type { playingNow } from "../../worker/playing";
 import { slideProblems } from "../../shared/check";
 import { LIMITS } from "../../shared/limits";
+import type { Shown as File } from "../../shared/media";
 import type { Slide } from "../../shared/quiz";
 import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
@@ -330,12 +331,22 @@ function Games() {
 /** Words in each language that has them: whoever approves a quiz reads both. */
 const Both = ({ of }: { of: Text }) => <>{(["ro", "en"] as const).filter((l) => of[l].trim()).map((l) => <span key={l} class="in-lang" lang={l}>{of[l]}</span>)}</>;
 
-function Shown({ slide, n }: { slide: Slide; n: number }) {
+/** Its picture or video: nobody can approve what they did not see. */
+const Seen = ({ file, waits }: { file?: File; waits: boolean }) =>
+  !file ? <p class="error">{waits ? a.fileWaits : a.fileBad}</p>
+    : file.kind === "picture" ? <img class="media-shown" src={file.small} alt={t.picture} width={file.width} height={file.height} loading="lazy" />
+      : <video class="media-shown" src={file.small} poster={file.poster} controls playsInline preload="none" width={file.width} height={file.height} />;
+
+function Shown({ slide, n, files, waits }: { slide: Slide; n: number } & Pick<AdminQuizFull, "files" | "waits">) {
   if (slide.type === "info") return <li class="card"><b class="nth">{n}</b><h3><Both of={slide.text} /></h3>{filled(slide.body) && <p><Both of={slide.body} /></p>}</li>;
+  const seen = slide.media && <Seen file={files[slide.media.id]} waits={waits} />;
+  const unfinished = slideProblems(slide).length > 0 && <p class="error">{a.unfinished}</p>;
+  if (slide.type === "video") return <li class="card"><b class="nth">{n}</b><h3>{filled(slide.text) ? <Both of={slide.text} /> : t.videoPage}</h3>{seen}{unfinished}</li>;
   return (
     <li class="card">
       <b class="nth">{n}</b>
       <h3><Both of={slide.text} /></h3>
+      {seen}
       <ul>
         {slide.options.filter((o) => filled(o.text)).map((o, i) => <li key={i} class={o.correct ? "right" : ""}><Icon name={o.correct ? "check" : "close"} /><span><Both of={o.text} />{o.correct && <span class="spoken">({a.right})</span>}</span></li>)}
       </ul>
@@ -344,7 +355,7 @@ function Shown({ slide, n }: { slide: Slide; n: number }) {
       {!slide.showText && <p class="fine"><Icon name="ear" />{a.readAloud}</p>}
       {slide.source && <p class="fine"><span>{a.source} <Source of={slide.source} /></span></p>}
       {slide.tags && slide.tags.length > 0 && <p class="fine"><span>{a.about} {slide.tags.map((x) => [x.ro, x.en].filter(Boolean).join(" / ")).join(", ")}</span></p>}
-      {slideProblems(slide).length > 0 && <p class="error">{a.unfinished}</p>}
+      {unfinished}
     </li>
   );
 }
@@ -365,8 +376,9 @@ function Read({ id }: { id: string }) {
       setQuiz(await call<AdminQuizFull>("POST", `${at}/${how}`, { version: quiz!.version, ...body }));
       setSaid(words);
     } catch (e) {
-      if (!(e instanceof Failed && e.fault === "changed")) throw e;
+      if (!(e instanceof Failed && (e.fault === "changed" || e.fault === "preparing"))) throw e;
       await load();
+      if (e.fault === "preparing") return;
       setSaid(a.changedNow);
       return scrollTo(0, 0);
     }
@@ -396,14 +408,15 @@ function Read({ id }: { id: string }) {
           {source && <p class="fine">{a.source} <Source of={source} /></p>}
         </div>
       )}
-      <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} />)}</ol>
+      <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} files={quiz.files} waits={quiz.waits} />)}</ol>
       {waits && (
         <div class="decide">
           {problems.length > 0 && <p class="error">{a.unfinished}</p>}
+          {quiz.waits && <p class="error" role="status">{a.fileWaits} <button type="button" class="link" onClick={() => void load()}>{t.again}</button></p>}
           {refused && <p class="error" role="alert">{refused}</p>}
           <div>
             <button type="button" class="btn quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.refuse}</button>
-            <button type="button" class="btn" disabled={busy || problems.length > 0} onClick={() => decide("approve", {}, a.approved)}><Icon name="check" />{a.approve}</button>
+            <button type="button" class="btn" disabled={busy || quiz.waits || problems.length > 0} onClick={() => decide("approve", {}, a.approved)}><Icon name="check" />{a.approve}</button>
           </div>
         </div>
       )}

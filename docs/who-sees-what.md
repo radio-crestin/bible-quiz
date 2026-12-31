@@ -45,6 +45,11 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/order` | anyone | The public quizzes in order | |
 | `POST /api/quizzes` | signed in | The new quiz | Makes a private quiz |
 | `POST /api/quizzes/check` | signed in | What is wrong with a file | |
+| `POST /api/media` | signed in | The id of a picture or video they are about to send | Takes room for it, out of their own |
+| `GET /api/media` | signed in | How far a file is, and where it is once it is ready, to whoever has its id, which cannot be guessed. Not whose it is | |
+| `PUT /api/media/:id` | signed in | How much of it has come | The next piece of one's own file |
+| `DELETE /api/media/:id` | signed in | | Deletes one's own file, unless a quiz has it. Another person's stays, and they are not told so |
+| `GET /media/:id/:name`, `HEAD /media/:id/:name` | anyone | The way to a file, by a link that ends: to whoever has its id, which only those who are shown the file are told | |
 | `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in | One more of the day's wishes is counted |
 | `POST /api/made` | signed in | The new quiz | Makes a private quiz of public questions, which then waits for the owner's approval |
 | `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
@@ -75,7 +80,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/games` | owner | The games of the last year, without who played | |
 | `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, and how many quizzes they have | |
 | `GET /api/admin/quizzes` | owner | All quizzes, private ones too, each with its maker | |
-| `GET /api/admin/quizzes/:id` | owner | One of them whole | |
+| `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
 | `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
@@ -129,6 +134,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | Message | Who |
 |---|---|
 | `hello`, `lang`, `clock` | anyone |
+| `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
 | `whoChose`, `places` | player |
