@@ -2,7 +2,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { chmod, link, mkdtemp, rename, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { watchPages } from "../../scripts/pages";
+import { watchPages } from "../../scripts/local/pages";
 import { Database, placed } from "./db";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { migrate } from "./migrate";
@@ -66,6 +66,30 @@ describe("the database", () => {
     await db.pool.query("CREATE TABLE doc (version INT, body TEXT); INSERT INTO doc VALUES (1, ''), (1, '')");
     const saves = await Promise.all(Array.from({ length: 10 }, (_, n) => db.batch([db.prepare("UPDATE doc SET body = ?1 WHERE version = 1").bind(`by ${n}`), db.prepare("UPDATE doc SET version = 2 WHERE version = 1")])));
     expect(saves.filter(([, raised]) => raised!.meta.changes).length).toBe(1);
+  });
+
+  test("those who wait to write keep no connection, so whoever reads still gets one; none of the writes is lost", async () => {
+    const { db: other, url } = await freshDatabase();
+    const db = new Database(url, { max: 3, connectionTimeoutMillis: 1000 });
+    await db.pool.query("CREATE TABLE t (id INT)");
+    let free = () => {};
+    const busy = other.transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(7015001)"); // another program writes
+      await new Promise<void>((ok) => (free = ok));
+    });
+    await until(() => other.pool.idleCount === 0 && other.pool.totalCount === 1);
+    await Bun.sleep(100);
+    const writes = Array.from({ length: 20 }, (_, i) => db.prepare("INSERT INTO t VALUES (?)").bind(i).run());
+    await Bun.sleep(100);
+    expect(await db.prepare("SELECT count(*) AS n FROM t").first<{ n: number }>()).toEqual({ n: 0 });
+    free();
+    await Promise.all([busy, ...writes]);
+    expect((await db.prepare("SELECT id FROM t ORDER BY ctid").all<{ id: number }>()).results.map((r) => r.id)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    // One that fails stops none of those behind it.
+    const [bad, good] = [db.prepare("INSERT INTO nowhere VALUES (1)").run(), db.prepare("INSERT INTO t VALUES (99)").run()];
+    await expect(bad).rejects.toThrow();
+    expect((await good).meta.changes).toBe(1);
+    await Promise.all([db.close(), other.close()]);
   });
 
   test("a connection that the database ends is an error for its query, and the next one works", async () => {
@@ -192,6 +216,40 @@ describe("live objects", () => {
     expect(JSON.stringify(await second.counters.getByName("a").kept())).toBe('{"z":[1,"ș\\u0000",null],"a":{"deep":true}}');
     expect(await second.counters.getByName("gone").keys()).toEqual([]);
     expect(await second.counters.getByName("a").keys({ prefix: "va" })).toEqual(["value"]);
+  });
+
+  test("what is large is made only when it is saved or read, as it is then; one that cannot be made keeps nothing else from being saved", async () => {
+    const { url } = await freshDatabase();
+    const first = await run(url);
+    const a = first.counters.getByName("a");
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    let made = 0;
+    const now = { n: 0 };
+    const cell = (first.live as any).cell("counter", { name: "a" });
+    await first.counters.getByName("a").add(1);
+    for (let i = 0; i < 100; i++) (now.n = i), cell.storage.kv.putLater("value", () => (made++, now));
+    expect(made).toBe(0);
+    await a.keys({ prefix: "n" });
+    expect(made).toBe(0); // another key was asked for
+    now.n = 100;
+    await first.live.save();
+    expect(made).toBe(1);
+    cell.storage.kv.putLater("value", () => ({ n: 101 }));
+    expect(await a.kept()).toEqual({ n: 101 });
+    cell.storage.kv.putLater("gone", () => 1);
+    expect(cell.storage.kv.delete("gone")).toBe(true);
+    cell.storage.kv.putLater("over", () => 1);
+    cell.storage.kv.put("over", 2);
+    cell.storage.kv.putLater("broken", () => { throw new Error("on purpose"); });
+    await first.counters.getByName("b").add(5);
+    await first.stop();
+    expect(quiet).toHaveBeenCalled();
+    quiet.mockRestore();
+    const second = await run(url);
+    expect(await second.counters.getByName("a").kept()).toEqual({ n: 101 });
+    expect((await second.counters.getByName("a").keys()).sort()).toEqual(["n", "over", "value"]);
+    expect((second.live as any).cell("counter", { name: "a" }).storage.kv.get("over")).toBe(2);
+    expect(await second.counters.getByName("b").add(0)).toBe(5);
   });
 
   test("an object that keeps nothing leaves the memory soon, however many are asked for; one that keeps something stays longer, and one with a socket for good", async () => {

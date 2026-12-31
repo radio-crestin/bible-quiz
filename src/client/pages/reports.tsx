@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { slideProblems } from "../../shared/check";
 import type { Report } from "../../shared/protocol";
@@ -13,13 +14,14 @@ const listed = (all: Text[]) => all.map((x) => pick(x, lang.value) || t.untitled
 
 const wordsIn = (q: Question, l: Lang) => JSON.stringify([q.text, q.reference, ...(q.explanation ? [q.explanation] : []), ...q.options.map((o) => o.text).filter(filled)].map((x) => x[l].trim()));
 
-/** What players reported in the quizzes this person looks after. Nothing at all when there is nothing. */
-export function ReportedQuestions() {
+/** What players reported in the quizzes this person looks after. When there is nothing: `none`, or nothing at all. */
+export function ReportedQuestions({ none }: { none?: ComponentChildren }) {
   const [list, setList] = useState<Report[]>([]);
+  const [read, setRead] = useState(false);
   const [fixing, setFixing] = useState<Report | null>(null);
   const [failed, setFailed] = useState("");
   const [said, setSaid] = useState("");
-  const load = () => reports.list().then(setList, (e) => setFailed(wordsOf(e)));
+  const load = () => reports.list().then((all) => (setList(all), setRead(true)), (e) => setFailed(wordsOf(e)));
   useEffect(() => void load(), []);
   // It leaves the list at once; what the server says comes after.
   const settled = async (r: Report) => {
@@ -37,7 +39,7 @@ export function ReportedQuestions() {
       setFailed(wordsOf(e));
     }
   };
-  if (!list.length && !failed && !said) return null;
+  if (!list.length && !failed && !said) return read && none ? <>{none}</> : null;
   return (
     <section class="reports" aria-labelledby="reports">
       {list.length > 0 && <><h2 id="reports"><Icon name="flag" />{t.reports} <span class="count">{list.length}</span></h2><p>{t.reportsHint}</p></>}
@@ -64,13 +66,25 @@ export function ReportedQuestions() {
           </li>
         ))}
       </ul>
-      {fixing && <Correct report={fixing} onClose={() => setFixing(null)} onDone={(quizzes) => (setFixing(null), setSaid(corrected(quizzes)), void settled(fixing))} onStale={() => void load()} />}
+      {fixing && (
+        <Correct
+          question={fixing.question} onClose={() => setFixing(null)} onStale={() => void load()}
+          about={<p class="wrotes"><small>{t.playersWrote}</small> {fixing.answers.filter((a) => a.answer).map((a) => <strong key={a.answer} class="wrote">{a.answer}</strong>)}</p>}
+          onSave={async (now) => {
+            const { quizzes } = await reports.correct(fixing.quizzes[0]!.id, fixing.question, now);
+            setFixing(null);
+            setSaid(corrected(quizzes));
+            void settled(fixing);
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose: () => void; onDone: (quizzes: number) => void; onStale: () => void }) {
-  const [now, setNow] = useState(report.question);
+/** The window to correct a question. `start`: what stands in it at first, where something is proposed; `about`: why it is here. */
+export function Correct({ question, start = question, about, onClose, onSave, onStale }: { question: Question; start?: Question; about: ComponentChildren; onClose: () => void; onSave: (now: Question) => Promise<void>; onStale: () => void }) {
+  const [now, setNow] = useState(start);
   const [lg, setLg] = useState(lang.value);
   const [was, setWas] = useState<number | null>(null); // the option that was right until another one was ticked
   const [busy, setBusy] = useState(false);
@@ -88,14 +102,14 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
   };
   const problems = slideProblems(now);
   // Corrected in one language alone, the other may still give the wrong answer.
-  const [edited, ...both] = (["ro", "en"] as const).filter((l) => wordsIn(now, l) !== wordsIn(report.question, l));
+  const [edited, ...both] = (["ro", "en"] as const).filter((l) => wordsIn(now, l) !== wordsIn(question, l));
   const other = edited === "ro" ? "en" : "ro";
   const still = edited && !both.length ? rightOf(now).map((o) => o[other]).filter(Boolean).join(", ") : "";
   const save = async () => {
     setBusy(true);
     setFailed("");
     try {
-      onDone((await reports.correct(report.quizzes[0]!.id, report.question, now)).quizzes);
+      await onSave(now);
     } catch (e) {
       const stale = e instanceof Failed && (e.fault === "changed" || e.fault === "missing");
       if (stale) onStale();
@@ -107,7 +121,7 @@ function Correct({ report, onClose, onDone, onStale }: { report: Report; onClose
     <Dialog onClose={onClose} label={t.correctTitle}>
       <div class="correct">
         <h2>{t.correctTitle}</h2>
-        <p class="wrotes"><small>{t.playersWrote}</small> {report.answers.filter((a) => a.answer).map((a) => <strong key={a.answer} class="wrote">{a.answer}</strong>)}</p>
+        {about}
         <LanguageTabs lg={lg} of={now} onPick={setLg} />
         <QuestionForm key={lg} slide={now} lg={lg} put={put} wordsOnly />
         {problems.map((p) => <p key={p} class="hint">{problemWords(p)}</p>)}

@@ -1,0 +1,5528 @@
+{
+ "title": {
+  "ro": "Întrebări Resurse Creștine cu răspuns greșit sau îndoielnic",
+  "en": "Resurse Creștine questions with a wrong or doubtful answer"
+ },
+ "date": "2026-12-30",
+ "status": {
+  "ro": "Numai propuneri: pe site nu s-a schimbat nimic.",
+  "en": "Proposals only: nothing is changed on the site."
+ },
+ "source": "https://biblia.resursecrestine.ro/intrebari-concurs-biblic",
+ "license": "CC BY-NC-SA 3.0",
+ "checked_against": {
+  "ro": "Biblia, traducerea Cornilescu",
+  "en": "The Bible, Romanian Cornilescu translation"
+ },
+ "notes": {
+  "ro": "asked_on: anul, luna și numărul întrebării din listele Resurse Creștine. Unde sunt marcate mai multe răspunsuri, jucătorul trebuie să le aleagă pe toate; dacă toate trei sunt corecte, site-ul arată „Toate trei”.",
+  "en": "asked_on: the year, month and number of the question in the lists of Resurse Creștine. Where several answers are marked, a player must pick them all; when all three are right, the site shows \"All three\"."
+ },
+ "groups": {
+  "answer_wrong": {
+   "ro": "Răspunsul marcat este greșit",
+   "en": "The marked answer is wrong",
+   "count": 22
+  },
+  "another_also_right": {
+   "ro": "Și alt răspuns este corect, dar se socotește greșit",
+   "en": "Another answer is right too, but counts as wrong",
+   "count": 35
+  },
+  "wording": {
+   "ro": "Numai formularea diferă puțin de verset",
+   "en": "Only the wording differs a little from the verse",
+   "count": 21
+  }
+ },
+ "total": 78,
+ "questions": [
+  {
+   "number": 1,
+   "id": "rc-2011-05-69",
+   "asked_on": [
+    "2011-05-69"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "1 Samuel 8:5; 9:16; 10:1, 20-21",
+    "en": "1 Samuel 8:5; 9:16; 10:1, 20-21"
+   },
+   "why": {
+    "ro": "Saul nu a fost ales prin sorți: Domnul îl alesese, iar Samuel îl unsese înainte de tragerea la sorți.",
+    "en": "Not „tragere la sorți”: the Lord had chosen him and Samuel had anointed him before the lots."
+   },
+   "now": {
+    "ro": {
+     "question": "De ce a fost ales și uns Saul împărat?",
+     "answers": [
+      "Pentru că Domnul S-a îndurat de poporul Lui",
+      "Pentru că poporul l-a cerut",
+      "Pentru că el a ieșit prin tragere la sorți"
+     ],
+     "marked_right": [
+      "Pentru că Domnul S-a îndurat de poporul Lui",
+      "Pentru că poporul l-a cerut",
+      "Pentru că el a ieșit prin tragere la sorți"
+     ]
+    },
+    "en": {
+     "question": "Why was Saul chosen and anointed king?",
+     "answers": [
+      "The Lord had compassion on his people",
+      "The people asked for him",
+      "He was chosen by lot"
+     ],
+     "marked_right": [
+      "The Lord had compassion on his people",
+      "The people asked for him",
+      "He was chosen by lot"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De ce a fost ales și uns Saul împărat?",
+     "answers": [
+      "Pentru că Domnul S-a îndurat de poporul Lui",
+      "Pentru că poporul a cerut un împărat",
+      "Pentru că el a ieșit prin tragere la sorți"
+     ],
+     "marked_right": [
+      "Pentru că Domnul S-a îndurat de poporul Lui",
+      "Pentru că poporul a cerut un împărat"
+     ]
+    },
+    "en": {
+     "question": "Why was Saul chosen and anointed king?",
+     "answers": [
+      "The Lord had compassion on his people",
+      "The people asked for a king",
+      "He was chosen by lot"
+     ],
+     "marked_right": [
+      "The Lord had compassion on his people",
+      "The people asked for a king"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 2,
+   "id": "rc-2011-07-70",
+   "asked_on": [
+    "2011-07-70",
+    "2020-06-51"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "1 Samuel 21:11-13",
+    "en": "1 Samuel 21:11-13"
+   },
+   "why": {
+    "ro": "Cuvintele au fost spuse de slujitorii lui Achiș, nu de Achiș.",
+    "en": "Not „cuvintele lui Achiș”: the words were said by Achiș's servants (1 Samuel 21:11-13)."
+   },
+   "now": {
+    "ro": {
+     "question": "De ce a făcut David pe nebunul în fața lui Achiș, împăratul Gatului?",
+     "answers": [
+      "Deoarece a pus la inimă cuvintele lui Achiș",
+      "Deoarece a avut o mare frică de Achiș",
+      "Deoarece și-a dat seama că Achiș l-a recunoscut"
+     ],
+     "marked_right": [
+      "Deoarece a pus la inimă cuvintele lui Achiș",
+      "Deoarece a avut o mare frică de Achiș",
+      "Deoarece și-a dat seama că Achiș l-a recunoscut"
+     ]
+    },
+    "en": {
+     "question": "Why did David pretend to be insane before Achish, king of Gath?",
+     "answers": [
+      "He took the words of Achish to heart",
+      "He was very afraid of Achish",
+      "He realized Achish had recognized him"
+     ],
+     "marked_right": [
+      "He took the words of Achish to heart",
+      "He was very afraid of Achish",
+      "He realized Achish had recognized him"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De ce a făcut David pe nebunul în fața lui Achiș, împăratul Gatului?",
+     "answers": [
+      "Deoarece a pus la inimă cuvintele slujitorilor lui Achiș",
+      "Deoarece a avut o mare frică de Achiș",
+      "Deoarece slujitorii lui Achiș l-au recunoscut"
+     ],
+     "marked_right": [
+      "Deoarece a pus la inimă cuvintele slujitorilor lui Achiș",
+      "Deoarece a avut o mare frică de Achiș",
+      "Deoarece slujitorii lui Achiș l-au recunoscut"
+     ]
+    },
+    "en": {
+     "question": "Why did David pretend to be insane before Achish, king of Gath?",
+     "answers": [
+      "He took the words of Achish’s servants to heart",
+      "He was very afraid of Achish",
+      "Achish’s servants recognized him"
+     ],
+     "marked_right": [
+      "He took the words of Achish’s servants to heart",
+      "He was very afraid of Achish",
+      "Achish’s servants recognized him"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 3,
+   "id": "rc-2011-09-31",
+   "asked_on": [
+    "2011-09-31"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "1 Samuel 31:4-5; 2 Samuel 1:8-16; 4:10",
+    "en": "1 Samuel 31:4-5; 2 Samuel 1:8-16; 4:10"
+   },
+   "why": {
+    "ro": "Amalecitul doar a spus că l-a ucis pe Saul. Saul s-a aruncat în propria sabie.",
+    "en": "Only „Un amalecit”: he said he had killed Saul, but Saul fell on his own sword (1 Samuel 31:4; 2 Samuel 1:8-16)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine a fost răsplătit cu moartea pentru „știrea lui”?",
+     "answers": [
+      "Un amalecit",
+      "Omul care l-a ucis pe fiul lui Saul",
+      "Omul care l-a ucis pe Saul"
+     ],
+     "marked_right": [
+      "Un amalecit",
+      "Omul care l-a ucis pe Saul"
+     ]
+    },
+    "en": {
+     "question": "Who was rewarded with death for “his news”?",
+     "answers": [
+      "An Amalekite",
+      "The man who killed Saul’s son",
+      "The man who killed Saul"
+     ],
+     "marked_right": [
+      "An Amalekite",
+      "The man who killed Saul"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine a fost răsplătit cu moartea pentru „știrea lui”?",
+     "answers": [
+      "Un amalecit",
+      "Omul care l-a ucis pe fiul lui Saul",
+      "Omul care l-a ucis pe Saul"
+     ],
+     "marked_right": [
+      "Un amalecit"
+     ]
+    },
+    "en": {
+     "question": "Who was rewarded with death for “his news”?",
+     "answers": [
+      "An Amalekite",
+      "The man who killed Saul’s son",
+      "The man who killed Saul"
+     ],
+     "marked_right": [
+      "An Amalekite"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 4,
+   "id": "rc-2012-03-64",
+   "asked_on": [
+    "2012-03-64",
+    "2019-07-63"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "1 Împărați 8:35, 54-57",
+    "en": "1 Kings 8:35, 54-57"
+   },
+   "why": {
+    "ro": "Primele două expresii sunt spuse după ce Solomon și-a încheiat rugăciunea, când a binecuvântat adunarea.",
+    "en": "Only „Când se va închide cerul…”: the other two are said after the prayer has ended (1 Împărați 8:35, 54-57)."
+   },
+   "now": {
+    "ro": {
+     "question": "Care dintre următoarele expresii fac parte din rugăciunea lui Solomon pentru Templu?",
+     "answers": [
+      "„Binecuvântat să fie Domnul, care a dat odihnă poporului Său Israel”",
+      "„Domnul, Dumnezeul nostru, să fie cu noi cum a fost cu părinții noștri; să nu ne părăsească și să nu ne lase”",
+      "„Când se va închide cerul și nu va fi ploaie”"
+     ],
+     "marked_right": [
+      "„Binecuvântat să fie Domnul, care a dat odihnă poporului Său Israel”",
+      "„Domnul, Dumnezeul nostru, să fie cu noi cum a fost cu părinții noștri; să nu ne părăsească și să nu ne lase”",
+      "„Când se va închide cerul și nu va fi ploaie”"
+     ]
+    },
+    "en": {
+     "question": "Which phrases are part of Solomon’s prayer for the temple?",
+     "answers": [
+      "“Blessed be the Lord, who has given rest to his people Israel”",
+      "“May the Lord our God be with us as he was with our fathers. Let him not leave us or forsake us”",
+      "“When the sky is shut up and there is no rain”"
+     ],
+     "marked_right": [
+      "“Blessed be the Lord, who has given rest to his people Israel”",
+      "“May the Lord our God be with us as he was with our fathers. Let him not leave us or forsake us”",
+      "“When the sky is shut up and there is no rain”"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Care dintre următoarele expresii fac parte din rugăciunea lui Solomon pentru Templu?",
+     "answers": [
+      "„Binecuvântat să fie Domnul, care a dat odihnă poporului Său Israel”",
+      "„Domnul, Dumnezeul nostru, să fie cu noi cum a fost cu părinții noștri; să nu ne părăsească și să nu ne lase”",
+      "„Când se va închide cerul și nu va fi ploaie”"
+     ],
+     "marked_right": [
+      "„Când se va închide cerul și nu va fi ploaie”"
+     ]
+    },
+    "en": {
+     "question": "Which phrases are part of Solomon’s prayer for the temple?",
+     "answers": [
+      "“Blessed be the Lord, who has given rest to his people Israel”",
+      "“May the Lord our God be with us as he was with our fathers. Let him not leave us or forsake us”",
+      "“When the sky is shut up and there is no rain”"
+     ],
+     "marked_right": [
+      "“When the sky is shut up and there is no rain”"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 5,
+   "id": "rc-2014-01-14",
+   "asked_on": [
+    "2014-01-14"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Neemia 5:7-8, 15",
+    "en": "Nehemiah 5:7-8, 15"
+   },
+   "why": {
+    "ro": "Dregătorii dinaintea lui Neemia împovărau poporul. Camăta și vinderea fraților le mustră Neemia la cei mari și la dregătorii din vremea lui.",
+    "en": "Only „Împovărau poporul”: lending with interest and selling people is said of the leaders in Neemia's own time (Neemia 5:7-8, 15)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce făceau dregătorii care au fost înaintea lui Neemia?",
+     "answers": [
+      "Împovărau poporul",
+      "Împrumutau cu camătă",
+      "Îi vindeau pe iudei ca robi"
+     ],
+     "marked_right": [
+      "Împovărau poporul",
+      "Împrumutau cu camătă",
+      "Îi vindeau pe iudei ca robi"
+     ]
+    },
+    "en": {
+     "question": "What did the governors before Nehemiah do?",
+     "answers": [
+      "They burdened the people",
+      "They lent money at interest",
+      "They sold Jews into slavery"
+     ],
+     "marked_right": [
+      "They burdened the people",
+      "They lent money at interest",
+      "They sold Jews into slavery"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce făceau dregătorii care au fost înaintea lui Neemia?",
+     "answers": [
+      "Împovărau poporul",
+      "Împrumutau cu camătă",
+      "Îi vindeau pe iudei ca robi"
+     ],
+     "marked_right": [
+      "Împovărau poporul"
+     ]
+    },
+    "en": {
+     "question": "What did the governors before Nehemiah do?",
+     "answers": [
+      "They burdened the people",
+      "They lent money at interest",
+      "They sold Jews into slavery"
+     ],
+     "marked_right": [
+      "They burdened the people"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 6,
+   "id": "rc-2014-09-68",
+   "asked_on": [
+    "2014-09-68"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Psalmii 128:3",
+    "en": "Psalm 128:3"
+   },
+   "why": {
+    "ro": "Versetul spune „înăuntrul casei tale”, nu „împrejurul casei”.",
+    "en": "The verse says „înăuntrul casei”, not „împrejurul casei” (Psalmii 128:3)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cum este binecuvântat omul care se teme de Domnul?",
+     "answers": [
+      "Nevasta e ca o viță roditoare împrejurul casei lui",
+      "Copiii stau ca niște lăstari de măslin împrejurul mesei lui",
+      "Vrăjmașii îl lingușesc la poartă"
+     ],
+     "marked_right": [
+      "Nevasta e ca o viță roditoare împrejurul casei lui",
+      "Copiii stau ca niște lăstari de măslin împrejurul mesei lui"
+     ]
+    },
+    "en": {
+     "question": "How is the man who fears the Lord blessed?",
+     "answers": [
+      "His wife is like a fruitful vine around his house",
+      "His children are like olive shoots around his table",
+      "His enemies flatter him at the gate"
+     ],
+     "marked_right": [
+      "His wife is like a fruitful vine around his house",
+      "His children are like olive shoots around his table"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cum este binecuvântat omul care se teme de Domnul?",
+     "answers": [
+      "Nevasta e ca o viță roditoare înăuntrul casei lui",
+      "Copiii stau ca niște lăstari de măslin împrejurul mesei lui",
+      "Vrăjmașii îl lingușesc la poartă"
+     ],
+     "marked_right": [
+      "Nevasta e ca o viță roditoare înăuntrul casei lui",
+      "Copiii stau ca niște lăstari de măslin împrejurul mesei lui"
+     ]
+    },
+    "en": {
+     "question": "How is the man who fears the Lord blessed?",
+     "answers": [
+      "His wife is like a fruitful vine inside his house",
+      "His children are like olive shoots around his table",
+      "His enemies flatter him at the gate"
+     ],
+     "marked_right": [
+      "His wife is like a fruitful vine inside his house",
+      "His children are like olive shoots around his table"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 7,
+   "id": "rc-2010-03-76",
+   "asked_on": [
+    "2010-03-76"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Matei 18:16",
+    "en": "Matthew 18:16"
+   },
+   "why": {
+    "ro": "Versetul spune „unul sau doi inși”. Doi sau trei este numărul martorilor.",
+    "en": "The verse says one or two more people, not two or three; two or three is the number of witnesses (Matei 18:16)."
+   },
+   "now": {
+    "ro": {
+     "question": "Care este al doilea pas care trebuie făcut atunci când un frate păcătuiește împotriva ta și nu-și recunoaște păcatul?",
+     "answers": [
+      "Să mai iei cu tine încă doi sau trei martori",
+      "Să-l dai pe mâna Bisericii",
+      "Să-l socotești ca pe un păgân și ca un vameș"
+     ],
+     "marked_right": [
+      "Să mai iei cu tine încă doi sau trei martori"
+     ]
+    },
+    "en": {
+     "question": "What is the second step if a brother sins against you and refuses to admit it?",
+     "answers": [
+      "Take two or three more witnesses with you",
+      "Bring his case before the church",
+      "Treat him as a Gentile and a tax collector"
+     ],
+     "marked_right": [
+      "Take two or three more witnesses with you"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Care este al doilea pas care trebuie făcut atunci când un frate păcătuiește împotriva ta și nu-și recunoaște păcatul?",
+     "answers": [
+      "Să mai iei cu tine unul sau doi inși",
+      "Să-l dai pe mâna Bisericii",
+      "Să-l socotești ca pe un păgân și ca un vameș"
+     ],
+     "marked_right": [
+      "Să mai iei cu tine unul sau doi inși"
+     ]
+    },
+    "en": {
+     "question": "What is the second step if a brother sins against you and refuses to admit it?",
+     "answers": [
+      "Take one or two others with you",
+      "Bring his case before the church",
+      "Treat him as a Gentile and a tax collector"
+     ],
+     "marked_right": [
+      "Take one or two others with you"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 8,
+   "id": "rc-2011-02-78",
+   "asked_on": [
+    "2011-02-78"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Luca 8:32-33",
+    "en": "Luke 8:32-33"
+   },
+   "why": {
+    "ro": "Porcii pășteau pe munte. Abia după ce au intrat dracii în ei s-au repezit de pe râpă în lac. Că pășteau lângă lac nu este scris.",
+    "en": "The herd fed on the mountain. It ran down the steep bank only after the demons went into it. That it fed near the lake is not written."
+   },
+   "now": {
+    "ro": {
+     "question": "Unde păștea turma de porci din ținutul gherghesenilor?",
+     "answers": [
+      "Pe munte",
+      "Lângă lac",
+      "Pe râpă"
+     ],
+     "marked_right": [
+      "Pe munte",
+      "Lângă lac",
+      "Pe râpă"
+     ]
+    },
+    "en": {
+     "question": "Where was the herd of pigs grazing in the country of the Gergesenes?",
+     "answers": [
+      "On the mountain",
+      "Near the lake",
+      "On the steep bank"
+     ],
+     "marked_right": [
+      "On the mountain",
+      "Near the lake",
+      "On the steep bank"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Unde păștea turma de porci din ținutul gherghesenilor?",
+     "answers": [
+      "Pe munte",
+      "În cetate",
+      "Pe râpă"
+     ],
+     "marked_right": [
+      "Pe munte"
+     ]
+    },
+    "en": {
+     "question": "Where was the herd of pigs grazing in the country of the Gergesenes?",
+     "answers": [
+      "On the mountain",
+      "In the town",
+      "On the steep bank"
+     ],
+     "marked_right": [
+      "On the mountain"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 9,
+   "id": "rc-2011-04-52",
+   "asked_on": [
+    "2011-04-52"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Luca 12:47-48",
+    "en": "Luke 12:47-48"
+   },
+   "why": {
+    "ro": "Celui căruia i s-a dat mult i se va cere mult. Multele lovituri sunt pentru robul care a știut voia stăpânului și n-a împlinit-o; cel care n-a știut-o primește puține.",
+    "en": "Not „Robul căruia i s-a dat mult”: from him much is asked, but the blows are for the one who knew and did not obey (Luca 12:47-48)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine va fi bătut cu multe lovituri?",
+     "answers": [
+      "Robul căruia i s-a dat mult",
+      "Robul care a știut voia stăpânului său și nu s-a pregătit deloc",
+      "Robul care n-a lucrat după voia stăpânului"
+     ],
+     "marked_right": [
+      "Robul căruia i s-a dat mult",
+      "Robul care a știut voia stăpânului său și nu s-a pregătit deloc",
+      "Robul care n-a lucrat după voia stăpânului"
+     ]
+    },
+    "en": {
+     "question": "Who will receive many blows?",
+     "answers": [
+      "The servant who was given much",
+      "The servant who knew his master’s will but made no preparations",
+      "The servant who failed to do his master’s will"
+     ],
+     "marked_right": [
+      "The servant who was given much",
+      "The servant who knew his master’s will but made no preparations",
+      "The servant who failed to do his master’s will"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine va fi bătut cu multe lovituri?",
+     "answers": [
+      "Robul căruia i s-a dat mult",
+      "Robul care a știut voia stăpânului său și nu s-a pregătit deloc",
+      "Robul care a cunoscut voia stăpânului său, dar n-a împlinit-o"
+     ],
+     "marked_right": [
+      "Robul care a știut voia stăpânului său și nu s-a pregătit deloc",
+      "Robul care a cunoscut voia stăpânului său, dar n-a împlinit-o"
+     ]
+    },
+    "en": {
+     "question": "Who will receive many blows?",
+     "answers": [
+      "The servant who was given much",
+      "The servant who knew his master’s will but made no preparations",
+      "The servant who knew his master’s will but failed to do it"
+     ],
+     "marked_right": [
+      "The servant who knew his master’s will but made no preparations",
+      "The servant who knew his master’s will but failed to do it"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 10,
+   "id": "rc-2013-05-64",
+   "asked_on": [
+    "2013-05-64"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Faptele Apostolilor 5:17, 26; 4:1-2",
+    "en": "Acts 5:17, 26; 4:1-2"
+   },
+   "why": {
+    "ro": "Preoții și saducheii erau necăjiți, iar marele preot și cei din partida saducheilor erau plini de pizmă. Căpitanul Templului și aprozii se temeau, și anume de norod.",
+    "en": "Not „Frică”: the guards were afraid, and of the people, not of the apostles (Faptele Apostolilor 5:17, 26; 4:1-2)."
+   },
+   "now": {
+    "ro": {
+     "question": "Care a fost atitudinea preoților față de apostoli?",
+     "answers": [
+      "Frică",
+      "Pizmă",
+      "Necaz"
+     ],
+     "marked_right": [
+      "Frică",
+      "Pizmă",
+      "Necaz"
+     ]
+    },
+    "en": {
+     "question": "How did the priests feel about the apostles?",
+     "answers": [
+      "Fear",
+      "Envy",
+      "Annoyance"
+     ],
+     "marked_right": [
+      "Fear",
+      "Envy",
+      "Annoyance"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Care a fost atitudinea preoților și a saducheilor față de apostoli?",
+     "answers": [
+      "Frică",
+      "Pizmă",
+      "Necaz"
+     ],
+     "marked_right": [
+      "Pizmă",
+      "Necaz"
+     ]
+    },
+    "en": {
+     "question": "How did the priests and Sadducees feel about the apostles?",
+     "answers": [
+      "Fear",
+      "Envy",
+      "Annoyance"
+     ],
+     "marked_right": [
+      "Envy",
+      "Annoyance"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 11,
+   "id": "rc-2026-11-5",
+   "asked_on": [
+    "2026-11-5"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Romani 11:25-26",
+    "en": "Romans 11:25-26"
+   },
+   "why": {
+    "ro": "Împietrirea ține până atunci, iar mântuirea lui Israel vine după aceea.",
+    "en": "It should be „După ce va intra…”: the hardening lasts until then, and Israel is saved after it (Romani 11:25-26)."
+   },
+   "now": {
+    "ro": {
+     "question": "Când va fi Israelul mântuit?",
+     "answers": [
+      "În timpul necazului celui mare",
+      "Până când va intra numărul deplin al neamurilor",
+      "După răpirea Bisericii"
+     ],
+     "marked_right": [
+      "Până când va intra numărul deplin al neamurilor"
+     ]
+    },
+    "en": {
+     "question": "When will Israel be saved?",
+     "answers": [
+      "During the great tribulation",
+      "Until the full number of Gentiles comes in",
+      "After the church is caught up"
+     ],
+     "marked_right": [
+      "Until the full number of Gentiles comes in"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Când va fi Israelul mântuit?",
+     "answers": [
+      "În timpul necazului celui mare",
+      "După ce va intra numărul deplin al neamurilor",
+      "După răpirea Bisericii"
+     ],
+     "marked_right": [
+      "După ce va intra numărul deplin al neamurilor"
+     ]
+    },
+    "en": {
+     "question": "When will Israel be saved?",
+     "answers": [
+      "During the great tribulation",
+      "After the full number of Gentiles has come in",
+      "After the church is caught up"
+     ],
+     "marked_right": [
+      "After the full number of Gentiles has come in"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Niciunul dintre acestea",
+    "en": "None of these"
+   }
+  },
+  {
+   "number": 12,
+   "id": "rc-2019-10-42",
+   "asked_on": [
+    "2019-10-42"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Apocalipsa 5:3-9",
+    "en": "Revelation 5:3-9"
+   },
+   "why": {
+    "ro": "La început nu s-a găsit nimeni, dar apoi Mielul a fost găsit vrednic să rupă pecețile.",
+    "en": "It should be „Da”: at first nobody was found, then the Lamb was worthy (Apocalipsa 5:3-9)."
+   },
+   "now": {
+    "ro": {
+     "question": "S-a găsit cineva vrednic să rupă pecețile cărții?",
+     "answers": [
+      "Da",
+      "Nu",
+      "Nu este scris"
+     ],
+     "marked_right": [
+      "Nu"
+     ]
+    },
+    "en": {
+     "question": "Was anyone found worthy to break the seals of the scroll?",
+     "answers": [
+      "Yes",
+      "No",
+      "It is not recorded"
+     ],
+     "marked_right": [
+      "No"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "S-a găsit cineva vrednic să rupă pecețile cărții?",
+     "answers": [
+      "Da",
+      "Nu",
+      "Nu este scris"
+     ],
+     "marked_right": [
+      "Da"
+     ]
+    },
+    "en": {
+     "question": "Was anyone found worthy to break the seals of the scroll?",
+     "answers": [
+      "Yes",
+      "No",
+      "It is not recorded"
+     ],
+     "marked_right": [
+      "Yes"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 13,
+   "id": "rc-2014-05-20",
+   "asked_on": [
+    "2014-05-20"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Exodul 21:2",
+    "en": "Exodus 21:2"
+   },
+   "why": {
+    "ro": "Robul slujea șase ani și ieșea slobod în al șaptelea.",
+    "en": "After 6 years; he goes free in the 7th (Exodul 21:2)."
+   },
+   "now": {
+    "ro": {
+     "question": "După cât timp un rob evreu putea să iasă slobod de la stăpânul lui?",
+     "answers": [
+      "7",
+      "12",
+      "21"
+     ],
+     "marked_right": [
+      "7"
+     ]
+    },
+    "en": {
+     "question": "After how many years could a Hebrew slave go free from his master?",
+     "answers": [
+      "7",
+      "12",
+      "21"
+     ],
+     "marked_right": [
+      "7"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "După câți ani putea un rob evreu să iasă slobod de la stăpânul lui?",
+     "answers": [
+      "6",
+      "12",
+      "21"
+     ],
+     "marked_right": [
+      "6"
+     ]
+    },
+    "en": {
+     "question": "After how many years could a Hebrew slave go free from his master?",
+     "answers": [
+      "6",
+      "12",
+      "21"
+     ],
+     "marked_right": [
+      "6"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 14,
+   "id": "rc-2007-10-37",
+   "asked_on": [
+    "2007-10-37"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Exodul 30:23-25",
+    "en": "Exodus 30:23-25"
+   },
+   "why": {
+    "ro": "Sunt patru mirodenii: smirna, scorțișoara, trestia mirositoare și casia. Al cincilea lucru este chiar untdelemnul de măsline.",
+    "en": "4 spices; the fifth thing in it is the olive oil itself (Exodul 30:23-25)."
+   },
+   "now": {
+    "ro": {
+     "question": "Din câte mirodenii era făcut untdelemnul pentru ungerea sfântă?",
+     "answers": [
+      "3",
+      "5",
+      "7"
+     ],
+     "marked_right": [
+      "5"
+     ]
+    },
+    "en": {
+     "question": "How many spices were used to make the holy anointing oil?",
+     "answers": [
+      "3",
+      "5",
+      "7"
+     ],
+     "marked_right": [
+      "5"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Din câte mirodenii era făcut untdelemnul pentru ungerea sfântă?",
+     "answers": [
+      "3",
+      "4",
+      "7"
+     ],
+     "marked_right": [
+      "4"
+     ]
+    },
+    "en": {
+     "question": "How many spices were used to make the holy anointing oil?",
+     "answers": [
+      "3",
+      "4",
+      "7"
+     ],
+     "marked_right": [
+      "4"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 15,
+   "id": "rc-2007-05-40",
+   "asked_on": [
+    "2007-05-40"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Leviticul 25:3-4",
+    "en": "Leviticus 25:3-4"
+   },
+   "why": {
+    "ro": "Pământul se lucra șase ani, iar al șaptelea era an de odihnă. Este vorba de un an, nu de o zi.",
+    "en": "After 6 years; the 7th is the year of rest (Leviticul 25:3-4)."
+   },
+   "now": {
+    "ro": {
+     "question": "Când trebuiau evreii să lase o zi de odihnă pentru pământ?",
+     "answers": [
+      "După 7 ani",
+      "După 14 ani",
+      "După 49 de ani"
+     ],
+     "marked_right": [
+      "După 7 ani"
+     ]
+    },
+    "en": {
+     "question": "When were the Israelites to give the land a day of rest?",
+     "answers": [
+      "After 7 years",
+      "After 14 years",
+      "After 49 years"
+     ],
+     "marked_right": [
+      "After 7 years"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "După câți ani de lucru urma anul sabatic, de odihnă pentru pământ?",
+     "answers": [
+      "După 6 ani",
+      "După 14 ani",
+      "După 49 de ani"
+     ],
+     "marked_right": [
+      "După 6 ani"
+     ]
+    },
+    "en": {
+     "question": "After how many years of work did the Sabbath year of rest for the land follow?",
+     "answers": [
+      "After 6 years",
+      "After 14 years",
+      "After 49 years"
+     ],
+     "marked_right": [
+      "After 6 years"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 16,
+   "id": "rc-2011-09-37",
+   "asked_on": [
+    "2011-09-37",
+    "2012-09-30",
+    "2013-07-40"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "2 Samuel 4:12",
+    "en": "2 Samuel 4:12"
+   },
+   "why": {
+    "ro": "David a poruncit doar să fie omorâți. Tăierea mâinilor și a picioarelor și spânzurarea sunt spuse după aceea, ca fapte ale oamenilor lui.",
+    "en": "David only ordered them to be killed. The cutting and the hanging are told after that, as what his men did."
+   },
+   "now": {
+    "ro": {
+     "question": "Cum a poruncit David să fie uciși ucigașii lui Iș-Boșet?",
+     "answers": [
+      "Prin spânzurare la marginea iazului din Hebron",
+      "Prin tăierea mâinilor și a picioarelor",
+      "Prin îngropare de vii"
+     ],
+     "marked_right": [
+      "Prin spânzurare la marginea iazului din Hebron",
+      "Prin tăierea mâinilor și a picioarelor"
+     ]
+    },
+    "en": {
+     "question": "How did David order Ish-Bosheth’s murderers to be killed?",
+     "answers": [
+      "By hanging them beside the pool in Hebron",
+      "By cutting off their hands and feet",
+      "By burying them alive"
+     ],
+     "marked_right": [
+      "By hanging them beside the pool in Hebron",
+      "By cutting off their hands and feet"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce le-au făcut oamenii lui David ucigașilor lui Iș-Boșet?",
+     "answers": [
+      "I-au spânzurat la marginea iazului din Hebron",
+      "Le-au tăiat mâinile și picioarele",
+      "I-au îngropat de vii"
+     ],
+     "marked_right": [
+      "I-au spânzurat la marginea iazului din Hebron",
+      "Le-au tăiat mâinile și picioarele"
+     ]
+    },
+    "en": {
+     "question": "What did David’s men do to Ish-Bosheth’s murderers?",
+     "answers": [
+      "They hanged them beside the pool in Hebron",
+      "They cut off their hands and feet",
+      "They buried them alive"
+     ],
+     "marked_right": [
+      "They hanged them beside the pool in Hebron",
+      "They cut off their hands and feet"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 17,
+   "id": "rc-2011-11-45",
+   "asked_on": [
+    "2011-11-45"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "2 Samuel 18:7",
+    "en": "2 Samuel 18:7"
+   },
+   "why": {
+    "ro": "Biblia dă un număr: „ca douăzeci de mii de oameni”.",
+    "en": "The Bible gives a number: about 20,000 (2 Samuel 18:7)."
+   },
+   "now": {
+    "ro": {
+     "question": "Câți oameni au fost omorâți în ziua luptei cu armata lui Absalom?",
+     "answers": [
+      "Douăzeci și două de mii",
+      "Douăzeci și nouă de mii",
+      "Nu se precizează câți au murit de sabie"
+     ],
+     "marked_right": [
+      "Nu se precizează câți au murit de sabie"
+     ]
+    },
+    "en": {
+     "question": "How many men were killed on the day of the battle with Absalom’s army?",
+     "answers": [
+      "22,000",
+      "29,000",
+      "It doesn’t say how many died by the sword"
+     ],
+     "marked_right": [
+      "It doesn’t say how many died by the sword"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Câți oameni au fost omorâți în ziua luptei cu armata lui Absalom?",
+     "answers": [
+      "Douăzeci și două de mii",
+      "Douăzeci și nouă de mii",
+      "Aproximativ douăzeci de mii"
+     ],
+     "marked_right": [
+      "Aproximativ douăzeci de mii"
+     ]
+    },
+    "en": {
+     "question": "How many men were killed on the day of the battle with Absalom’s army?",
+     "answers": [
+      "22,000",
+      "29,000",
+      "About 20,000"
+     ],
+     "marked_right": [
+      "About 20,000"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 18,
+   "id": "rc-2008-06-2",
+   "asked_on": [
+    "2008-06-2",
+    "2015-03-35",
+    "2019-07-59"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "2 Cronici 30:21-27",
+    "en": "2 Chronicles 30:21-27"
+   },
+   "why": {
+    "ro": "Rugăciunea aceasta este la sfârșitul sărbătorii ținute de Ezechia, nu la curățirea Templului, care este în capitolul 29.",
+    "en": "It was at the end of the feast that Hezekiah held, not at the cleansing of the Temple, which is in chapter 29."
+   },
+   "now": {
+    "ro": {
+     "question": "În ce împrejurare s-a spus că rugăciunea preoților și a leviților pentru popor a ajuns până la locuința sfântă a Domnului?",
+     "answers": [
+      "Pe vremea lui Ezechia, cu ocazia curățirii Templului",
+      "Pe vremea lui Neemia, la rezidirea Templului",
+      "Pe vremea lui Solomon, cu ocazia sfințirii Templului"
+     ],
+     "marked_right": [
+      "Pe vremea lui Ezechia, cu ocazia curățirii Templului"
+     ]
+    },
+    "en": {
+     "question": "When did the prayer of the priests and Levites for the people reach the Lord’s holy dwelling?",
+     "answers": [
+      "When the temple was cleansed in Hezekiah’s day",
+      "When the temple was rebuilt in Nehemiah’s day",
+      "When the temple was dedicated in Solomon’s day"
+     ],
+     "marked_right": [
+      "When the temple was cleansed in Hezekiah’s day"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "În ce împrejurare s-a spus că rugăciunea preoților și a leviților pentru popor a ajuns până la locuința sfântă a Domnului?",
+     "answers": [
+      "Pe vremea lui Ezechia, la sfârșitul Sărbătorii Azimilor",
+      "Pe vremea lui Neemia, la rezidirea Templului",
+      "Pe vremea lui Solomon, cu ocazia sfințirii Templului"
+     ],
+     "marked_right": [
+      "Pe vremea lui Ezechia, la sfârșitul Sărbătorii Azimilor"
+     ]
+    },
+    "en": {
+     "question": "When did the prayer of the priests and Levites for the people reach the Lord’s holy dwelling?",
+     "answers": [
+      "At the end of the Feast of Unleavened Bread in Hezekiah’s day",
+      "When the temple was rebuilt in Nehemiah’s day",
+      "When the temple was dedicated in Solomon’s day"
+     ],
+     "marked_right": [
+      "At the end of the Feast of Unleavened Bread in Hezekiah’s day"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 19,
+   "id": "rc-2014-01-55",
+   "asked_on": [
+    "2014-01-55"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Zaharia 5:6-8",
+    "en": "Zechariah 5:6-8"
+   },
+   "why": {
+    "ro": "Îngerul spune „nelegiuirea lor în toată țara”, nu doar a Ierusalimului.",
+    "en": "The angel says „nelegiuirea lor în toată țara”, not only Jerusalem's (Zaharia 5:6-8)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce reprezintă vedenia cu efa, descrisă de proroc?",
+     "answers": [
+      "Măsura de binecuvântare pentru Ierusalim",
+      "O judecată dreaptă",
+      "Nelegiuirea Ierusalimului"
+     ],
+     "marked_right": [
+      "Nelegiuirea Ierusalimului"
+     ]
+    },
+    "en": {
+     "question": "What does the prophet’s vision of the ephah basket represent?",
+     "answers": [
+      "The measure of blessing for Jerusalem",
+      "A just judgment",
+      "Jerusalem’s wickedness"
+     ],
+     "marked_right": [
+      "Jerusalem’s wickedness"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce reprezintă vedenia cu efa, descrisă de proroc?",
+     "answers": [
+      "Măsura de binecuvântare pentru Ierusalim",
+      "O judecată dreaptă",
+      "Nelegiuirea din toată țara"
+     ],
+     "marked_right": [
+      "Nelegiuirea din toată țara"
+     ]
+    },
+    "en": {
+     "question": "What does the prophet’s vision of the ephah basket represent?",
+     "answers": [
+      "The measure of blessing for Jerusalem",
+      "A just judgment",
+      "The wickedness in all the land"
+     ],
+     "marked_right": [
+      "The wickedness in all the land"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 20,
+   "id": "rc-2007-07-30",
+   "asked_on": [
+    "2007-07-30"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Isaia 56:3; Iov 19:10",
+    "en": "Isaiah 56:3; Job 19:10"
+   },
+   "why": {
+    "ro": "Domnul îi spune famenului să nu zică: „Iată, eu sunt un copac uscat!” Iov spune doar că i-a fost smulsă nădejdea ca un copac.",
+    "en": "The Lord tells the eunuch not to say: „Iată, eu sunt un copac uscat!” Job only says his hope was torn out like a tree."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine s-a considerat un pom uscat?",
+     "answers": [
+      "Iov",
+      "David",
+      "Ieremia"
+     ],
+     "marked_right": [
+      "Iov"
+     ]
+    },
+    "en": {
+     "question": "Who considered himself a withered tree?",
+     "answers": [
+      "Job",
+      "David",
+      "Jeremiah"
+     ],
+     "marked_right": [
+      "Job"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine să nu zică despre sine că este un copac uscat?",
+     "answers": [
+      "Famenul",
+      "Săracul",
+      "Văduva"
+     ],
+     "marked_right": [
+      "Famenul"
+     ]
+    },
+    "en": {
+     "question": "Who should not say of himself that he is a dry tree?",
+     "answers": [
+      "The eunuch",
+      "The poor man",
+      "The widow"
+     ],
+     "marked_right": [
+      "The eunuch"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 21,
+   "id": "rc-2009-08-2",
+   "asked_on": [
+    "2009-08-2"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Filipeni 1–4",
+    "en": "Philippians 1–4"
+   },
+   "why": {
+    "ro": "„Bucurie” apare de șase ori, iar „a se bucura” de zece ori.",
+    "en": "The word for “joy” appears six times and the word for “rejoice” ten times."
+   },
+   "now": {
+    "ro": {
+     "question": "De câte ori apare cuvântul „bucurie” (și derivatele lui) în epistola către filipeni?",
+     "answers": [
+      "De 11 ori",
+      "De 12 ori",
+      "De 14 ori"
+     ],
+     "marked_right": [
+      "De 14 ori"
+     ]
+    },
+    "en": {
+     "question": "How many times does the word “joy” or a related form appear in Philippians?",
+     "answers": [
+      "11 times",
+      "12 times",
+      "14 times"
+     ],
+     "marked_right": [
+      "14 times"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De câte ori apar cuvintele „bucurie” și „a se bucura”, în toate formele lor, în epistola către filipeni, în traducerea Cornilescu?",
+     "answers": [
+      "De 11 ori",
+      "De 12 ori",
+      "De 16 ori"
+     ],
+     "marked_right": [
+      "De 16 ori"
+     ]
+    },
+    "en": {
+     "question": "How many times do the Romanian words for “joy” and “rejoice” appear, in all their forms, in Philippians in the Cornilescu Bible?",
+     "answers": [
+      "11 times",
+      "12 times",
+      "16 times"
+     ],
+     "marked_right": [
+      "16 times"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 22,
+   "id": "rc-2011-06-68",
+   "asked_on": [
+    "2011-06-68"
+   ],
+   "group": "answer_wrong",
+   "bible": {
+    "ro": "Luca 23:4, 14, 22",
+    "en": "Luke 23:4, 14, 22"
+   },
+   "why": {
+    "ro": "Când Pilat o spune ultima oară, Luca scrie „pentru a treia oară”.",
+    "en": "Three: Luca says „pentru a treia oară” at the last one (Luca 23:4, 14, 22)."
+   },
+   "now": {
+    "ro": {
+     "question": "De câte ori a spus sau a explicat Pilat că Isus este nevinovat?",
+     "answers": [
+      "De două ori",
+      "De trei ori",
+      "De patru ori"
+     ],
+     "marked_right": [
+      "De patru ori"
+     ]
+    },
+    "en": {
+     "question": "How many times did Pilate state or explain that Jesus was innocent?",
+     "answers": [
+      "Twice",
+      "Three times",
+      "Four times"
+     ],
+     "marked_right": [
+      "Four times"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De câte ori a spus sau a explicat Pilat că Isus este nevinovat?",
+     "answers": [
+      "De două ori",
+      "De trei ori",
+      "De patru ori"
+     ],
+     "marked_right": [
+      "De trei ori"
+     ]
+    },
+    "en": {
+     "question": "How many times did Pilate state or explain that Jesus was innocent?",
+     "answers": [
+      "Twice",
+      "Three times",
+      "Four times"
+     ],
+     "marked_right": [
+      "Three times"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 23,
+   "id": "rc-2008-09-44",
+   "asked_on": [
+    "2008-09-44",
+    "2020-11-58"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Geneza 29:20, 30; 31:41",
+    "en": "Genesis 29:20, 30; 31:41"
+   },
+   "why": {
+    "ro": "Biblia spune și că „Iacov a slujit șapte ani pentru Rahela”. Paisprezece ani a slujit pentru amândouă fetele.",
+    "en": "Also right: „7 ani”: the Bible also says that Jacob served seven years for Rachel. The fourteen were for both daughters."
+   },
+   "now": {
+    "ro": {
+     "question": "Câți ani i-a slujit Iacov lui Laban pentru Rahela?",
+     "answers": [
+      "7 ani",
+      "14 ani",
+      "21 de ani"
+     ],
+     "marked_right": [
+      "14 ani"
+     ]
+    },
+    "en": {
+     "question": "How long did Jacob serve Laban in order to marry Rachel?",
+     "answers": [
+      "7 years",
+      "14 years",
+      "21 years"
+     ],
+     "marked_right": [
+      "14 years"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Câți ani i-a slujit Iacov lui Laban pentru cele două fete ale lui?",
+     "answers": [
+      "7 ani",
+      "14 ani",
+      "21 de ani"
+     ],
+     "marked_right": [
+      "14 ani"
+     ]
+    },
+    "en": {
+     "question": "How many years did Jacob serve Laban for his two daughters?",
+     "answers": [
+      "7 years",
+      "14 years",
+      "21 years"
+     ],
+     "marked_right": [
+      "14 years"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 24,
+   "id": "rc-2013-09-63",
+   "asked_on": [
+    "2013-09-63"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Exodul 12:26-27; 13:1-2, 12-15",
+    "en": "Exodus 12:26-27; 13:1-2, 12-15"
+   },
+   "why": {
+    "ro": "Și jertfa de Paște le amintea de noaptea în care Domnul a lovit Egiptul.",
+    "en": "Also right: „Prin serbarea Paștelor” (Exodul 12:26-27)."
+   },
+   "now": {
+    "ro": {
+     "question": "Prin ce își aminteau copiii lui Israel de moartea celor întâi născuți ai Egiptului?",
+     "answers": [
+      "Prin închinarea celor întâi născuți dintre copiii lor",
+      "Prin aducerea ca jertfă a oricărui întâi născut de parte bărbătească, afară de fiii lor",
+      "Prin serbarea Paștelor"
+     ],
+     "marked_right": [
+      "Prin închinarea celor întâi născuți dintre copiii lor",
+      "Prin aducerea ca jertfă a oricărui întâi născut de parte bărbătească, afară de fiii lor"
+     ]
+    },
+    "en": {
+     "question": "How did the Israelites commemorate the death of Egypt’s firstborn?",
+     "answers": [
+      "By dedicating their firstborn children to the Lord",
+      "By sacrificing every firstborn male except their sons",
+      "By celebrating Passover"
+     ],
+     "marked_right": [
+      "By dedicating their firstborn children to the Lord",
+      "By sacrificing every firstborn male except their sons"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Prin ce își aminteau copiii lui Israel de moartea celor întâi născuți ai Egiptului?",
+     "answers": [
+      "Prin închinarea celor întâi născuți dintre copiii lor",
+      "Prin aducerea ca jertfă a oricărui întâi născut de parte bărbătească, afară de fiii lor",
+      "Prin serbarea Paștelor"
+     ],
+     "marked_right": [
+      "Prin închinarea celor întâi născuți dintre copiii lor",
+      "Prin aducerea ca jertfă a oricărui întâi născut de parte bărbătească, afară de fiii lor",
+      "Prin serbarea Paștelor"
+     ]
+    },
+    "en": {
+     "question": "How did the Israelites commemorate the death of Egypt’s firstborn?",
+     "answers": [
+      "By dedicating their firstborn children to the Lord",
+      "By sacrificing every firstborn male except their sons",
+      "By celebrating Passover"
+     ],
+     "marked_right": [
+      "By dedicating their firstborn children to the Lord",
+      "By sacrificing every firstborn male except their sons",
+      "By celebrating Passover"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 25,
+   "id": "rc-2017-03-24",
+   "asked_on": [
+    "2017-03-24",
+    "2022-07-24"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Numeri 26:9",
+    "en": "Numbers 26:9"
+   },
+   "why": {
+    "ro": "Biblia o numește și „răscoala lor împotriva Domnului”.",
+    "en": "Also right: „Dumnezeu”: it is called a revolt against the Lord (Numeri 26:9)."
+   },
+   "now": {
+    "ro": {
+     "question": "Împotriva cui s-au răsculat Core, Datan și Abiram împreună cu 250 de oameni din copiii lui Israel?",
+     "answers": [
+      "Dumnezeu",
+      "Moise",
+      "Aaron"
+     ],
+     "marked_right": [
+      "Moise",
+      "Aaron"
+     ]
+    },
+    "en": {
+     "question": "Against whom did Korah, Dathan, Abiram and 250 Israelites rebel?",
+     "answers": [
+      "God",
+      "Moses",
+      "Aaron"
+     ],
+     "marked_right": [
+      "Moses",
+      "Aaron"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Împotriva cui s-au răsculat Core, Datan și Abiram împreună cu 250 de oameni din copiii lui Israel?",
+     "answers": [
+      "Dumnezeu",
+      "Moise",
+      "Aaron"
+     ],
+     "marked_right": [
+      "Dumnezeu",
+      "Moise",
+      "Aaron"
+     ]
+    },
+    "en": {
+     "question": "Against whom did Korah, Dathan, Abiram and 250 Israelites rebel?",
+     "answers": [
+      "God",
+      "Moses",
+      "Aaron"
+     ],
+     "marked_right": [
+      "God",
+      "Moses",
+      "Aaron"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 26,
+   "id": "rc-2010-09-74",
+   "asked_on": [
+    "2010-09-74"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Iosua 10:14, 42; 23:3, 10",
+    "en": "Joshua 10:14, 42; 23:3, 10"
+   },
+   "why": {
+    "ro": "Și capitolul 23 spune de două ori că Domnul a luptat pentru Israel, deci nu poate fi răspuns greșit.",
+    "en": "Also right: „În capitolul 23”: said there twice too (Iosua 23:3, 10)."
+   },
+   "now": {
+    "ro": {
+     "question": "În care capitol din Iosua se menționează de 2 ori că Domnul lupta pentru Israel?",
+     "answers": [
+      "În capitolul 10",
+      "În capitolul 17",
+      "În capitolul 23"
+     ],
+     "marked_right": [
+      "În capitolul 10"
+     ]
+    },
+    "en": {
+     "question": "Which chapter of Joshua says twice that the Lord fought for Israel?",
+     "answers": [
+      "Chapter 10",
+      "Chapter 17",
+      "Chapter 23"
+     ],
+     "marked_right": [
+      "Chapter 10"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "În care capitol din Iosua se menționează de 2 ori că Domnul lupta pentru Israel?",
+     "answers": [
+      "În capitolul 10",
+      "În capitolul 17",
+      "În capitolul 20"
+     ],
+     "marked_right": [
+      "În capitolul 10"
+     ]
+    },
+    "en": {
+     "question": "Which chapter of Joshua says twice that the Lord fought for Israel?",
+     "answers": [
+      "Chapter 10",
+      "Chapter 17",
+      "Chapter 20"
+     ],
+     "marked_right": [
+      "Chapter 10"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 27,
+   "id": "rc-2011-01-68",
+   "asked_on": [
+    "2011-01-68"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Judecători 8:22-26",
+    "en": "Judges 8:22-26"
+   },
+   "why": {
+    "ro": "Este aceeași oștire, a lui Madian, pe care versetul o numește ismaelită. „Madianiții” nu poate fi răspuns greșit.",
+    "en": "Also right: „Madianiții”: the same defeated army; the verse calls them Ishmaelites (Judecători 8:22-26)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine purta verigi de aur în nas?",
+     "answers": [
+      "Efratiții",
+      "Madianiții",
+      "Ismaeliții"
+     ],
+     "marked_right": [
+      "Ismaeliții"
+     ]
+    },
+    "en": {
+     "question": "Who wore gold nose rings?",
+     "answers": [
+      "The Ephrathites",
+      "The Midianites",
+      "The Ishmaelites"
+     ],
+     "marked_right": [
+      "The Ishmaelites"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine purta verigi de aur în nas?",
+     "answers": [
+      "Efratiții",
+      "Moabiții",
+      "Ismaeliții"
+     ],
+     "marked_right": [
+      "Ismaeliții"
+     ]
+    },
+    "en": {
+     "question": "Who wore gold nose rings?",
+     "answers": [
+      "The Ephrathites",
+      "The Moabites",
+      "The Ishmaelites"
+     ],
+     "marked_right": [
+      "The Ishmaelites"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 28,
+   "id": "rc-2012-03-66",
+   "asked_on": [
+    "2012-03-66",
+    "2013-12-40"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "2 Cronici 7:9",
+    "en": "2 Chronicles 7:9"
+   },
+   "why": {
+    "ro": "Sfințirea altarului a ținut șapte zile și sărbătoarea alte șapte. Cu „în total”, răspunsul este numai 14.",
+    "en": "Also right: „Șapte”: seven days for the altar and seven for the feast (2 Cronici 7:9)."
+   },
+   "now": {
+    "ro": {
+     "question": "Câte zile a durat inaugurarea Templului?",
+     "answers": [
+      "Șapte",
+      "Zece",
+      "Paisprezece"
+     ],
+     "marked_right": [
+      "Paisprezece"
+     ]
+    },
+    "en": {
+     "question": "How many days did the temple dedication last?",
+     "answers": [
+      "7",
+      "10",
+      "14"
+     ],
+     "marked_right": [
+      "14"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Câte zile a durat în total sărbătoarea de la inaugurarea Templului?",
+     "answers": [
+      "Șapte",
+      "Zece",
+      "Paisprezece"
+     ],
+     "marked_right": [
+      "Paisprezece"
+     ]
+    },
+    "en": {
+     "question": "How many days in all did the celebration at the temple’s dedication last?",
+     "answers": [
+      "7",
+      "10",
+      "14"
+     ],
+     "marked_right": [
+      "14"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 29,
+   "id": "rc-2018-02-6",
+   "asked_on": [
+    "2018-02-6",
+    "2019-09-70",
+    "2022-02-70",
+    "2023-06-49"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Iov 1:19",
+    "en": "Job 1:19"
+   },
+   "why": {
+    "ro": "„Un vânt puternic” înseamnă același lucru cu „un vânt mare”.",
+    "en": "Also right: „Un vânt puternic” means the same (Iov 1:19)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce a venit de dincolo de pustie și a izbit în cele 4 colțuri ale casei?",
+     "answers": [
+      "Un vânt mare",
+      "Un vânt puternic",
+      "O apă mare"
+     ],
+     "marked_right": [
+      "Un vânt mare"
+     ]
+    },
+    "en": {
+     "question": "What came from beyond the wilderness and struck the four corners of the house?",
+     "answers": [
+      "A great wind",
+      "A strong wind",
+      "A flood"
+     ],
+     "marked_right": [
+      "A great wind"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce a venit de dincolo de pustie și a izbit în cele 4 colțuri ale casei?",
+     "answers": [
+      "Un vânt mare",
+      "Un foc mare",
+      "O apă mare"
+     ],
+     "marked_right": [
+      "Un vânt mare"
+     ]
+    },
+    "en": {
+     "question": "What came from beyond the wilderness and struck the four corners of the house?",
+     "answers": [
+      "A great wind",
+      "A great fire",
+      "A flood"
+     ],
+     "marked_right": [
+      "A great wind"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 30,
+   "id": "rc-2016-04-51",
+   "asked_on": [
+    "2016-04-51"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Proverbe 9:13",
+    "en": "Proverbs 9:13"
+   },
+   "why": {
+    "ro": "Versetul spune și „proastă”, adică neînțeleaptă.",
+    "en": "Also right: „Neînțeleaptă”: the verse also says „proastă” (Proverbe 9:13)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cu ce fel de femeie este comparată nebunia?",
+     "answers": [
+      "Gălăgioasă",
+      "Care nu știe nimic",
+      "Neînțeleaptă"
+     ],
+     "marked_right": [
+      "Gălăgioasă",
+      "Care nu știe nimic"
+     ]
+    },
+    "en": {
+     "question": "What kind of woman is folly compared to?",
+     "answers": [
+      "A loud woman",
+      "A woman who knows nothing",
+      "An unwise woman"
+     ],
+     "marked_right": [
+      "A loud woman",
+      "A woman who knows nothing"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cu ce fel de femeie este comparată nebunia?",
+     "answers": [
+      "Gălăgioasă",
+      "Care nu știe nimic",
+      "Neînțeleaptă"
+     ],
+     "marked_right": [
+      "Gălăgioasă",
+      "Care nu știe nimic",
+      "Neînțeleaptă"
+     ]
+    },
+    "en": {
+     "question": "What kind of woman is folly compared to?",
+     "answers": [
+      "A loud woman",
+      "A woman who knows nothing",
+      "An unwise woman"
+     ],
+     "marked_right": [
+      "A loud woman",
+      "A woman who knows nothing",
+      "An unwise woman"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 31,
+   "id": "rc-2009-05-12",
+   "asked_on": [
+    "2009-05-12"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Proverbe 18:10",
+    "en": "Proverbs 18:10"
+   },
+   "why": {
+    "ro": "Cel neprihănit fuge în turn și stă la adăpost, deci și „un loc de scăpare” este adevărat.",
+    "en": "Also right: „Un loc de scăpare”: he runs there and is safe (Proverbe 18:10)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce este Numele Domnului pentru omul neprihănit?",
+     "answers": [
+      "Un loc de scăpare",
+      "O cetate cu porți și zăvoare",
+      "Un turn tare"
+     ],
+     "marked_right": [
+      "Un turn tare"
+     ]
+    },
+    "en": {
+     "question": "What is the name of the Lord to the righteous?",
+     "answers": [
+      "A refuge",
+      "A city with gates and bars",
+      "A strong tower"
+     ],
+     "marked_right": [
+      "A strong tower"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce este Numele Domnului pentru omul neprihănit?",
+     "answers": [
+      "O lampă aprinsă",
+      "O cetate cu porți și zăvoare",
+      "Un turn tare"
+     ],
+     "marked_right": [
+      "Un turn tare"
+     ]
+    },
+    "en": {
+     "question": "What is the name of the Lord to the righteous?",
+     "answers": [
+      "A burning lamp",
+      "A city with gates and bars",
+      "A strong tower"
+     ],
+     "marked_right": [
+      "A strong tower"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 32,
+   "id": "rc-2014-02-67",
+   "asked_on": [
+    "2014-02-67",
+    "2014-12-56"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Proverbe 30:29-31",
+    "en": "Proverbs 30:29-31"
+   },
+   "why": {
+    "ro": "Calul este în aceeași listă, deci nu poate fi răspuns greșit.",
+    "en": "Also right: „Calul”: the horse is on the same list (Proverbe 30:29-31)."
+   },
+   "now": {
+    "ro": {
+     "question": "Care viețuitoare au cele mai frumoase „ținute” redate de Biblie?",
+     "answers": [
+      "Leul și pardosul",
+      "Țapul și leul",
+      "Calul"
+     ],
+     "marked_right": [
+      "Țapul și leul"
+     ]
+    },
+    "en": {
+     "question": "Which animals does the Bible describe as having a stately “bearing”?",
+     "answers": [
+      "The lion and the leopard",
+      "The male goat and the lion",
+      "The horse"
+     ],
+     "marked_right": [
+      "The male goat and the lion"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Care dintre aceste viețuitoare au, după Proverbe 30, o ținută frumoasă?",
+     "answers": [
+      "Leul și pardosul",
+      "Țapul și leul",
+      "Cămila"
+     ],
+     "marked_right": [
+      "Țapul și leul"
+     ]
+    },
+    "en": {
+     "question": "Which of these animals have, in Proverbs 30, a stately bearing?",
+     "answers": [
+      "The lion and the leopard",
+      "The male goat and the lion",
+      "The camel"
+     ],
+     "marked_right": [
+      "The male goat and the lion"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 33,
+   "id": "rc-2020-10-78",
+   "asked_on": [
+    "2020-10-78",
+    "2022-09-72"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Ezechiel 28:13",
+    "en": "Ezekiel 28:13"
+   },
+   "why": {
+    "ro": "Rubinul este în același verset.",
+    "en": "Also right: „Cu rubin”: it is in the verse (Ezechiel 28:13)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cu ce fel de pietre scumpe era acoperit în Eden împăratul Tirului?",
+     "answers": [
+      "Cu topaz",
+      "Cu safir",
+      "Cu rubin"
+     ],
+     "marked_right": [
+      "Cu topaz",
+      "Cu safir"
+     ]
+    },
+    "en": {
+     "question": "Which precious stones covered the king of Tyre in Eden?",
+     "answers": [
+      "Topaz",
+      "Sapphire",
+      "Ruby"
+     ],
+     "marked_right": [
+      "Topaz",
+      "Sapphire"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cu ce fel de pietre scumpe era acoperit în Eden împăratul Tirului?",
+     "answers": [
+      "Cu topaz",
+      "Cu safir",
+      "Cu rubin"
+     ],
+     "marked_right": [
+      "Cu topaz",
+      "Cu safir",
+      "Cu rubin"
+     ]
+    },
+    "en": {
+     "question": "Which precious stones covered the king of Tyre in Eden?",
+     "answers": [
+      "Topaz",
+      "Sapphire",
+      "Ruby"
+     ],
+     "marked_right": [
+      "Topaz",
+      "Sapphire",
+      "Ruby"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 34,
+   "id": "rc-2021-02-3",
+   "asked_on": [
+    "2021-02-3",
+    "2024-11-1"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Daniel 1:17",
+    "en": "Daniel 1:17"
+   },
+   "why": {
+    "ro": "Priceperea pentru scrieri a fost dată tuturor celor patru tineri, deci și lui Daniel. Cu „mai ales”, rămân vedeniile și visele.",
+    "en": "Also right: „În scrieri”: given to all four young men (Daniel 1:17)."
+   },
+   "now": {
+    "ro": {
+     "question": "În ce a fost făcut Daniel priceput?",
+     "answers": [
+      "În vedenii",
+      "În vise",
+      "În scrieri"
+     ],
+     "marked_right": [
+      "În vedenii",
+      "În vise"
+     ]
+    },
+    "en": {
+     "question": "What was Daniel specially gifted to understand?",
+     "answers": [
+      "Visions",
+      "Dreams",
+      "Writings"
+     ],
+     "marked_right": [
+      "Visions",
+      "Dreams"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "În ce a fost făcut Daniel priceput mai ales?",
+     "answers": [
+      "În vedenii",
+      "În vise",
+      "În scrieri"
+     ],
+     "marked_right": [
+      "În vedenii",
+      "În vise"
+     ]
+    },
+    "en": {
+     "question": "What was Daniel specially gifted to understand?",
+     "answers": [
+      "Visions",
+      "Dreams",
+      "Writings"
+     ],
+     "marked_right": [
+      "Visions",
+      "Dreams"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 35,
+   "id": "rc-2021-02-19",
+   "asked_on": [
+    "2021-02-19"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Daniel 3:13",
+    "en": "Daniel 3:13"
+   },
+   "why": {
+    "ro": "„Furios” înseamnă același lucru cu „mâniat”.",
+    "en": "Also right: „Furios” means the same (Daniel 3:13)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cum s-a simțit Nebucadnețar când a dat poruncă să-i aducă înaintea lui pe iudeii care nu se închinau chipului de aur?",
+     "answers": [
+      "Mâniat",
+      "Plin de urgie",
+      "Furios"
+     ],
+     "marked_right": [
+      "Mâniat",
+      "Plin de urgie"
+     ]
+    },
+    "en": {
+     "question": "How did Nebuchadnezzar feel when he ordered the Jews who would not worship the gold statue to be brought before him?",
+     "answers": [
+      "Angry",
+      "Full of wrath",
+      "Furious"
+     ],
+     "marked_right": [
+      "Angry",
+      "Full of wrath"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cum s-a simțit Nebucadnețar când a dat poruncă să-i aducă înaintea lui pe iudeii care nu se închinau chipului de aur?",
+     "answers": [
+      "Mâniat",
+      "Plin de urgie",
+      "Întristat"
+     ],
+     "marked_right": [
+      "Mâniat",
+      "Plin de urgie"
+     ]
+    },
+    "en": {
+     "question": "How did Nebuchadnezzar feel when he ordered the Jews who would not worship the gold statue to be brought before him?",
+     "answers": [
+      "Angry",
+      "Full of wrath",
+      "Sad"
+     ],
+     "marked_right": [
+      "Angry",
+      "Full of wrath"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 36,
+   "id": "rc-2017-12-30",
+   "asked_on": [
+    "2017-12-30",
+    "2019-12-42",
+    "2019-12-76",
+    "2021-12-6",
+    "2022-12-85",
+    "2024-12-61"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 1:19-20, 24",
+    "en": "Matthew 1:19-20, 24"
+   },
+   "why": {
+    "ro": "Îngerul i s-a arătat în vis, iar apoi Iosif s-a trezit din somn, deci și „dormea” este adevărat.",
+    "en": "Also right: „Dormea”: the angel came in a dream, and then he woke up (Matei 1:20, 24)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce făcea Iosif când i s-a arătat în vis un înger al Domnului?",
+     "answers": [
+      "Se ruga",
+      "Dormea",
+      "Se gândea să o lase pe ascuns pe Maria"
+     ],
+     "marked_right": [
+      "Se gândea să o lase pe ascuns pe Maria"
+     ]
+    },
+    "en": {
+     "question": "What was Joseph doing when an angel of the Lord appeared to him in a dream?",
+     "answers": [
+      "Praying",
+      "Sleeping",
+      "Considering divorcing Mary quietly"
+     ],
+     "marked_right": [
+      "Considering divorcing Mary quietly"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce făcea Iosif când i s-a arătat în vis un înger al Domnului?",
+     "answers": [
+      "Se ruga",
+      "Lucra",
+      "Se gândea să o lase pe ascuns pe Maria"
+     ],
+     "marked_right": [
+      "Se gândea să o lase pe ascuns pe Maria"
+     ]
+    },
+    "en": {
+     "question": "What was Joseph doing when an angel of the Lord appeared to him in a dream?",
+     "answers": [
+      "Praying",
+      "Working",
+      "Considering divorcing Mary quietly"
+     ],
+     "marked_right": [
+      "Considering divorcing Mary quietly"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 37,
+   "id": "rc-2017-12-8",
+   "asked_on": [
+    "2017-12-8",
+    "2018-10-37",
+    "2021-01-7"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 2:1",
+    "en": "Matthew 2:1"
+   },
+   "why": {
+    "ro": "Versetul spune „niște magi”, fără număr. „Niște” nu este un număr, iar „nu este scris” este adevărat.",
+    "en": "The verse gives no number. „Niște” is not a number, and „Nu este scris” is true."
+   },
+   "now": {
+    "ro": {
+     "question": "Câți magi este scris că au mers la Ierusalim?",
+     "answers": [
+      "Trei",
+      "Niște",
+      "Nu este scris"
+     ],
+     "marked_right": [
+      "Niște"
+     ]
+    },
+    "en": {
+     "question": "How many wise men does the text say went to Jerusalem?",
+     "answers": [
+      "Three",
+      "Some",
+      "It does not say"
+     ],
+     "marked_right": [
+      "Some"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Câți magi este scris că au mers la Ierusalim?",
+     "answers": [
+      "Trei",
+      "Doisprezece",
+      "Nu este scris câți"
+     ],
+     "marked_right": [
+      "Nu este scris câți"
+     ]
+    },
+    "en": {
+     "question": "How many wise men does the text say went to Jerusalem?",
+     "answers": [
+      "Three",
+      "Twelve",
+      "It does not say how many"
+     ],
+     "marked_right": [
+      "It does not say how many"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 38,
+   "id": "rc-2018-10-26",
+   "asked_on": [
+    "2018-10-26",
+    "2020-01-48",
+    "2022-10-49"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 5:14",
+    "en": "Matthew 5:14"
+   },
+   "why": {
+    "ro": "„Este imposibil” spune același lucru cu „nu”.",
+    "en": "Also right: „Este imposibil” says the same (Matei 5:14)."
+   },
+   "now": {
+    "ro": {
+     "question": "A spus Isus că poate o cetate așezată pe munte să rămână ascunsă?",
+     "answers": [
+      "Nu",
+      "Da",
+      "Este imposibil"
+     ],
+     "marked_right": [
+      "Nu"
+     ]
+    },
+    "en": {
+     "question": "Did Jesus say a city on a hill could remain hidden?",
+     "answers": [
+      "No",
+      "Yes",
+      "It is impossible"
+     ],
+     "marked_right": [
+      "No"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "A spus Isus că poate o cetate așezată pe munte să rămână ascunsă?",
+     "answers": [
+      "Nu",
+      "Da",
+      "Numai noaptea"
+     ],
+     "marked_right": [
+      "Nu"
+     ]
+    },
+    "en": {
+     "question": "Did Jesus say a city on a hill could remain hidden?",
+     "answers": [
+      "No",
+      "Yes",
+      "Only at night"
+     ],
+     "marked_right": [
+      "No"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 39,
+   "id": "rc-2012-07-84",
+   "asked_on": [
+    "2012-07-84",
+    "2018-04-49",
+    "2018-10-86",
+    "2019-04-39",
+    "2020-04-49",
+    "2021-05-48",
+    "2022-04-37",
+    "2023-04-31",
+    "2025-04-25",
+    "2026-04-58"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 27:34, 48",
+    "en": "Matthew 27:34, 48"
+   },
+   "why": {
+    "ro": "Oțetul I-a fost dat mai târziu, pe cruce. Cu „înainte să-L răstignească”, rămâne numai vinul amestecat cu fiere.",
+    "en": "Also right: „Oțet”: given to Him later, on the cross (Matei 27:34, 48)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce este scris în cartea lui Matei că I-au dat lui Isus să bea când L-au răstignit?",
+     "answers": [
+      "Apă",
+      "Oțet",
+      "Vin amestecat cu fiere"
+     ],
+     "marked_right": [
+      "Vin amestecat cu fiere"
+     ]
+    },
+    "en": {
+     "question": "What does Matthew say they gave Jesus to drink when they crucified him?",
+     "answers": [
+      "Water",
+      "Vinegar",
+      "Wine mixed with gall"
+     ],
+     "marked_right": [
+      "Wine mixed with gall"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce este scris în cartea lui Matei că I-au dat lui Isus să bea înainte să-L răstignească?",
+     "answers": [
+      "Apă",
+      "Oțet",
+      "Vin amestecat cu fiere"
+     ],
+     "marked_right": [
+      "Vin amestecat cu fiere"
+     ]
+    },
+    "en": {
+     "question": "What does Matthew say they gave Jesus to drink before they crucified him?",
+     "answers": [
+      "Water",
+      "Vinegar",
+      "Wine mixed with gall"
+     ],
+     "marked_right": [
+      "Wine mixed with gall"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 40,
+   "id": "rc-2010-04-30",
+   "asked_on": [
+    "2010-04-30"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 28:1",
+    "en": "Matthew 28:1"
+   },
+   "why": {
+    "ro": "Același verset spune și „la sfârșitul zilei Sabatului”. „Când era încă întuneric” este din Ioan 20:1.",
+    "en": "Also right: „La sfârșitul zilei Sabatului”: the same verse says both (Matei 28:1). „Când era încă întuneric” is in Ioan 20:1."
+   },
+   "now": {
+    "ro": {
+     "question": "Când au venit Maria Magdalena și cealaltă Marie să vadă mormântul?",
+     "answers": [
+      "La sfârșitul zilei Sabatului",
+      "În ziua întâi a săptămânii, când era încă întuneric",
+      "Când începea să se lumineze înspre ziua dintâi a săptămânii"
+     ],
+     "marked_right": [
+      "Când începea să se lumineze înspre ziua dintâi a săptămânii"
+     ]
+    },
+    "en": {
+     "question": "When did Mary Magdalene and the other Mary come to see the tomb?",
+     "answers": [
+      "At the end of the Sabbath",
+      "On the first day of the week while it was still dark",
+      "As dawn was breaking on the first day of the week"
+     ],
+     "marked_right": [
+      "As dawn was breaking on the first day of the week"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Potrivit cu Matei 28:1, când au venit Maria Magdalena și cealaltă Marie să vadă mormântul?",
+     "answers": [
+      "La sfârșitul zilei Sabatului",
+      "În ziua întâi a săptămânii, când era încă întuneric",
+      "Când începea să se lumineze înspre ziua dintâi a săptămânii"
+     ],
+     "marked_right": [
+      "La sfârșitul zilei Sabatului",
+      "Când începea să se lumineze înspre ziua dintâi a săptămânii"
+     ]
+    },
+    "en": {
+     "question": "According to Matthew 28:1, when did Mary Magdalene and the other Mary come to see the tomb?",
+     "answers": [
+      "At the end of the Sabbath",
+      "On the first day of the week while it was still dark",
+      "As dawn was breaking on the first day of the week"
+     ],
+     "marked_right": [
+      "At the end of the Sabbath",
+      "As dawn was breaking on the first day of the week"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 41,
+   "id": "rc-2012-08-20",
+   "asked_on": [
+    "2012-08-20",
+    "2017-06-46"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Matei 10:9-10; Luca 9:3",
+    "en": "Matthew 10:9-10; Luke 9:3"
+   },
+   "why": {
+    "ro": "Și aurul în brâu le-a fost interzis.",
+    "en": "Also right: „Să n-aibă bani de aur la brâu” (Matei 10:9)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce le-a poruncit Isus ucenicilor la trimiterea acestora?",
+     "answers": [
+      "Să n-aibă nici pâine, nici traistă",
+      "Să n-aibă bani de aur la brâu",
+      "Să n-aibă două haine"
+     ],
+     "marked_right": [
+      "Să n-aibă nici pâine, nici traistă",
+      "Să n-aibă două haine"
+     ]
+    },
+    "en": {
+     "question": "What did Jesus command his disciples when sending them out?",
+     "answers": [
+      "Take neither bread nor a bag",
+      "Carry no gold coins in their belts",
+      "Take no second tunic"
+     ],
+     "marked_right": [
+      "Take neither bread nor a bag",
+      "Take no second tunic"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce le-a poruncit Isus ucenicilor la trimiterea acestora?",
+     "answers": [
+      "Să n-aibă nici pâine, nici traistă",
+      "Să n-aibă bani de aur la brâu",
+      "Să n-aibă două haine"
+     ],
+     "marked_right": [
+      "Să n-aibă nici pâine, nici traistă",
+      "Să n-aibă bani de aur la brâu",
+      "Să n-aibă două haine"
+     ]
+    },
+    "en": {
+     "question": "What did Jesus command his disciples when sending them out?",
+     "answers": [
+      "Take neither bread nor a bag",
+      "Carry no gold coins in their belts",
+      "Take no second tunic"
+     ],
+     "marked_right": [
+      "Take neither bread nor a bag",
+      "Carry no gold coins in their belts",
+      "Take no second tunic"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 42,
+   "id": "rc-2008-10-16",
+   "asked_on": [
+    "2008-10-16",
+    "2011-02-71",
+    "2012-07-32",
+    "2018-06-14"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Luca 8:21; Matei 12:50",
+    "en": "Luke 8:21; Matthew 12:50"
+   },
+   "why": {
+    "ro": "„Oricine face voia Tatălui” este scris în Matei. Cu „după Luca”, rămâne numai răspunsul marcat.",
+    "en": "Also right: „Oricine face voia Tatălui” (Matei 12:50)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine sunt mama și frații lui Isus?",
+     "answers": [
+      "Oricine face voia Tatălui",
+      "Cei ce ascultă Cuvântul lui Dumnezeu și Îl împlinesc",
+      "Oricine ascultă Cuvântul lui Dumnezeu"
+     ],
+     "marked_right": [
+      "Cei ce ascultă Cuvântul lui Dumnezeu și Îl împlinesc"
+     ]
+    },
+    "en": {
+     "question": "Who are Jesus’ mother and brothers according to Luke?",
+     "answers": [
+      "Anyone who does the Father’s will",
+      "Those who hear God’s word and put it into practice",
+      "Anyone who hears God’s word"
+     ],
+     "marked_right": [
+      "Those who hear God’s word and put it into practice"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine sunt mama și frații lui Isus, potrivit Evangheliei după Luca?",
+     "answers": [
+      "Oricine face voia Tatălui",
+      "Cei ce ascultă Cuvântul lui Dumnezeu și Îl împlinesc",
+      "Oricine ascultă Cuvântul lui Dumnezeu"
+     ],
+     "marked_right": [
+      "Cei ce ascultă Cuvântul lui Dumnezeu și Îl împlinesc"
+     ]
+    },
+    "en": {
+     "question": "Who are Jesus’ mother and brothers according to Luke?",
+     "answers": [
+      "Anyone who does the Father’s will",
+      "Those who hear God’s word and put it into practice",
+      "Anyone who hears God’s word"
+     ],
+     "marked_right": [
+      "Those who hear God’s word and put it into practice"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 43,
+   "id": "rc-2018-06-63",
+   "asked_on": [
+    "2018-06-63",
+    "2026-09-4"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Luca 16:14",
+    "en": "Luke 16:14"
+   },
+   "why": {
+    "ro": "Același verset spune că fariseii își băteau joc de Isus.",
+    "en": "Also right: „Oameni batjocoritori”: the same verse says they mocked Him (Luca 16:14)."
+   },
+   "now": {
+    "ro": {
+     "question": "Conform capitolului 16, ce erau fariseii?",
+     "answers": [
+      "Oameni batjocoritori",
+      "Iubitori de bani",
+      "Practicanți ai fărădelegii"
+     ],
+     "marked_right": [
+      "Iubitori de bani"
+     ]
+    },
+    "en": {
+     "question": "How does chapter 16 describe the Pharisees?",
+     "answers": [
+      "Mockers",
+      "Lovers of money",
+      "Evildoers"
+     ],
+     "marked_right": [
+      "Lovers of money"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Conform capitolului 16 din Luca, ce erau fariseii?",
+     "answers": [
+      "Oameni batjocoritori",
+      "Iubitori de bani",
+      "Practicanți ai fărădelegii"
+     ],
+     "marked_right": [
+      "Oameni batjocoritori",
+      "Iubitori de bani"
+     ]
+    },
+    "en": {
+     "question": "How does Luke 16 describe the Pharisees?",
+     "answers": [
+      "Mockers",
+      "Lovers of money",
+      "Evildoers"
+     ],
+     "marked_right": [
+      "Mockers",
+      "Lovers of money"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 44,
+   "id": "rc-2011-10-46",
+   "asked_on": [
+    "2011-10-46"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Ioan 13:16; Ioan 15:20",
+    "en": "John 13:16; John 15:20"
+   },
+   "why": {
+    "ro": "Ambele sunt spuse de Domnul: „domnul său” în Ioan 13:16 și „stăpânul său” în Ioan 15:20.",
+    "en": "Also right: „…decât domnul său” is there too (Ioan 13:16; the marked one is in Ioan 15:20)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce le-a spus Domnul ucenicilor?",
+     "answers": [
+      "„Robul nu este mai mare decât domnul său”",
+      "„Robul nu este mai mare decât stăpânul său”",
+      "„Robul nu este mai mare decât învățătorul său”"
+     ],
+     "marked_right": [
+      "„Robul nu este mai mare decât stăpânul său”"
+     ]
+    },
+    "en": {
+     "question": "Which of these sayings did the Lord share with his disciples?",
+     "answers": [
+      "“A servant is not greater than his lord”",
+      "“A servant is not greater than his master”",
+      "“A servant is not greater than his teacher”"
+     ],
+     "marked_right": [
+      "“A servant is not greater than his master”"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce le-a spus Domnul ucenicilor?",
+     "answers": [
+      "„Robul nu este mai mare decât domnul său”",
+      "„Robul nu este mai mare decât stăpânul său”",
+      "„Robul nu este mai mare decât învățătorul său”"
+     ],
+     "marked_right": [
+      "„Robul nu este mai mare decât domnul său”",
+      "„Robul nu este mai mare decât stăpânul său”"
+     ]
+    },
+    "en": {
+     "question": "Which of these sayings did the Lord share with his disciples?",
+     "answers": [
+      "“A servant is not greater than his lord”",
+      "“A servant is not greater than his master”",
+      "“A servant is not greater than his teacher”"
+     ],
+     "marked_right": [
+      "“A servant is not greater than his lord”",
+      "“A servant is not greater than his master”"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 45,
+   "id": "rc-2026-07-8",
+   "asked_on": [
+    "2026-07-8"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Faptele Apostolilor 7:60",
+    "en": "Acts 7:60"
+   },
+   "why": {
+    "ro": "„A adormit” înseamnă aici că a murit, deci și „a murit” și „Și-a dat duhul” sunt adevărate.",
+    "en": "Also right: „A murit” and „Și-a dat duhul”: „a adormit” means that he died (Faptele Apostolilor 7:60)."
+   },
+   "now": {
+    "ro": {
+     "question": "„Doamne, nu le ține în seamă păcatul acesta!” Ce a făcut Ștefan după ce a zis aceste cuvinte?",
+     "answers": [
+      "A murit",
+      "Și-a dat duhul",
+      "A adormit"
+     ],
+     "marked_right": [
+      "A adormit"
+     ]
+    },
+    "en": {
+     "question": "What did Stephen do after saying, “Lord, don’t hold this sin against them”?",
+     "answers": [
+      "He died",
+      "He gave up his spirit",
+      "He fell asleep"
+     ],
+     "marked_right": [
+      "He fell asleep"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "„Doamne, nu le ține în seamă păcatul acesta!” Ce a făcut Ștefan după ce a zis aceste cuvinte?",
+     "answers": [
+      "A cântat o laudă",
+      "S-a ridicat în picioare",
+      "A adormit"
+     ],
+     "marked_right": [
+      "A adormit"
+     ]
+    },
+    "en": {
+     "question": "What did Stephen do after saying, “Lord, don’t hold this sin against them”?",
+     "answers": [
+      "He sang a hymn",
+      "He stood up",
+      "He fell asleep"
+     ],
+     "marked_right": [
+      "He fell asleep"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 46,
+   "id": "rc-2016-12-12",
+   "asked_on": [
+    "2016-12-12"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Faptele Apostolilor 9:23",
+    "en": "Acts 9:23"
+   },
+   "why": {
+    "ro": "Evreii și iudeii sunt același popor.",
+    "en": "Also right: „Evreii” are the same people (Faptele Apostolilor 9:23)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine căuta să-l omoare pe Saul în Damasc?",
+     "answers": [
+      "Evreii",
+      "Gadarenii",
+      "Iudeii"
+     ],
+     "marked_right": [
+      "Iudeii"
+     ]
+    },
+    "en": {
+     "question": "Who wanted to kill Saul in Damascus?",
+     "answers": [
+      "The Hebrews",
+      "The Gadarenes",
+      "The Jews"
+     ],
+     "marked_right": [
+      "The Jews"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine căuta să-l omoare pe Saul în Damasc?",
+     "answers": [
+      "Samaritenii",
+      "Gadarenii",
+      "Iudeii"
+     ],
+     "marked_right": [
+      "Iudeii"
+     ]
+    },
+    "en": {
+     "question": "Who wanted to kill Saul in Damascus?",
+     "answers": [
+      "The Samaritans",
+      "The Gadarenes",
+      "The Jews"
+     ],
+     "marked_right": [
+      "The Jews"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Niciunul dintre acestea",
+    "en": "None of these"
+   }
+  },
+  {
+   "number": 47,
+   "id": "rc-2019-02-82",
+   "asked_on": [
+    "2019-02-82"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Corinteni 1:30; 2 Corinteni 5:21",
+    "en": "1 Corinthians 1:30; 2 Corinthians 5:21"
+   },
+   "why": {
+    "ro": "Isus a fost făcut pentru noi și neprihănire (1 Corinteni 1:30). Cu versetul în întrebare, rămâne numai răspunsul marcat.",
+    "en": "Also right: „Neprihănire” (1 Corinteni 1:30); „păcat” is in 2 Corinteni 5:21."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce a fost făcut Isus pentru noi?",
+     "answers": [
+      "Mântuire",
+      "Păcat",
+      "Neprihănire"
+     ],
+     "marked_right": [
+      "Păcat"
+     ]
+    },
+    "en": {
+     "question": "What was Jesus made for us?",
+     "answers": [
+      "Salvation",
+      "Sin",
+      "Righteousness"
+     ],
+     "marked_right": [
+      "Sin"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce a fost făcut Isus pentru noi, potrivit cu 2 Corinteni 5:21?",
+     "answers": [
+      "Mântuire",
+      "Păcat",
+      "Neprihănire"
+     ],
+     "marked_right": [
+      "Păcat"
+     ]
+    },
+    "en": {
+     "question": "What was Jesus made for us, according to 2 Corinthians 5:21?",
+     "answers": [
+      "Salvation",
+      "Sin",
+      "Righteousness"
+     ],
+     "marked_right": [
+      "Sin"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Niciunul dintre acestea",
+    "en": "None of these"
+   }
+  },
+  {
+   "number": 48,
+   "id": "rc-2009-08-89",
+   "asked_on": [
+    "2009-08-89"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Coloseni 3:22-25",
+    "en": "Colossians 3:22-25"
+   },
+   "why": {
+    "ro": "Aceeași frază vorbește și despre plata pentru strâmbătate, deci și „păcat și pedeapsă” este adevărat.",
+    "en": "Also right: „…despre păcat și pedeapsă”: the same sentence speaks of paying for the wrong done (Coloseni 3:25)."
+   },
+   "now": {
+    "ro": {
+     "question": "În ce context s-au spus cuvintele „Nu se are în vedere fața omului”?",
+     "answers": [
+      "Când Pavel a vorbit despre corectitudinea slujirii credincioșilor",
+      "Când Pavel a vorbit despre egalitatea șanselor oamenilor la mântuire",
+      "Când Pavel a vorbit despre păcat și pedeapsă"
+     ],
+     "marked_right": [
+      "Când Pavel a vorbit despre corectitudinea slujirii credincioșilor"
+     ]
+    },
+    "en": {
+     "question": "In what context did Paul say, “There is no partiality”?",
+     "answers": [
+      "When discussing integrity in believers’ service",
+      "When discussing everyone’s equal opportunity for salvation",
+      "When discussing sin and punishment"
+     ],
+     "marked_right": [
+      "When discussing integrity in believers’ service"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "În ce context s-au spus, în Coloseni 3, cuvintele „Nu se are în vedere fața omului”?",
+     "answers": [
+      "Când Pavel le-a vorbit robilor despre slujirea stăpânilor lor",
+      "Când Pavel a vorbit despre egalitatea șanselor oamenilor la mântuire",
+      "Când Pavel a vorbit despre darurile duhovnicești"
+     ],
+     "marked_right": [
+      "Când Pavel le-a vorbit robilor despre slujirea stăpânilor lor"
+     ]
+    },
+    "en": {
+     "question": "In what context does Colossians 3 say, “There is no partiality”?",
+     "answers": [
+      "When Paul told servants how to serve their masters",
+      "When discussing everyone’s equal opportunity for salvation",
+      "When Paul spoke about spiritual gifts"
+     ],
+     "marked_right": [
+      "When Paul told servants how to serve their masters"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 49,
+   "id": "rc-2009-12-19",
+   "asked_on": [
+    "2009-12-19"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Timotei 3:2, 4",
+    "en": "1 Timothy 3:2, 4"
+   },
+   "why": {
+    "ro": "„În stare să învețe pe alții” este în aceeași listă.",
+    "en": "Also right: „Să poată da învățătură”: it is on the same list (1 Timotei 3:2, 4)."
+   },
+   "now": {
+    "ro": {
+     "question": "O condiție pentru ca cineva să fie calificat ca un bun lucrător în Biserica Domnului este…",
+     "answers": [
+      "Să-și conducă bine casa",
+      "Să poată da învățătură în adunare",
+      "Să fie botezat cu Duhul Sfânt"
+     ],
+     "marked_right": [
+      "Să-și conducă bine casa"
+     ]
+    },
+    "en": {
+     "question": "One qualification for serving well in the Lord’s church is…",
+     "answers": [
+      "Managing one’s own household well",
+      "Being able to teach the congregation",
+      "Being baptized with the Holy Spirit"
+     ],
+     "marked_right": [
+      "Managing one’s own household well"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "O condiție pentru ca cineva să fie calificat ca un bun lucrător în Biserica Domnului este…",
+     "answers": [
+      "Să-și conducă bine casa",
+      "Să poată da învățătură în adunare",
+      "Să fie botezat cu Duhul Sfânt"
+     ],
+     "marked_right": [
+      "Să-și conducă bine casa",
+      "Să poată da învățătură în adunare"
+     ]
+    },
+    "en": {
+     "question": "One qualification for serving well in the Lord’s church is…",
+     "answers": [
+      "Managing one’s own household well",
+      "Being able to teach the congregation",
+      "Being baptized with the Holy Spirit"
+     ],
+     "marked_right": [
+      "Managing one’s own household well",
+      "Being able to teach the congregation"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 50,
+   "id": "rc-2015-07-1",
+   "asked_on": [
+    "2015-07-1"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Petru 1:3",
+    "en": "1 Peter 1:3"
+   },
+   "why": {
+    "ro": "Două dintre răspunsuri numesc aceeași Persoană, pe Dumnezeu Tatăl.",
+    "en": "Also right: „Dumnezeu Tatăl, Tatăl Domnului nostru…” names the same Person (1 Petru 1:3)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine să fie binecuvântat pentru că, după îndurarea Sa cea mare, ne-a născut din nou?",
+     "answers": [
+      "Dumnezeu, Domnul nostru Isus Hristos",
+      "Dumnezeu, Tatăl Domnului nostru Isus Hristos",
+      "Dumnezeu Tatăl, Tatăl Domnului nostru Isus Hristos"
+     ],
+     "marked_right": [
+      "Dumnezeu, Tatăl Domnului nostru Isus Hristos"
+     ]
+    },
+    "en": {
+     "question": "Who is to be praised for giving us new birth in his great mercy?",
+     "answers": [
+      "God, our Lord Jesus Christ",
+      "God, the Father of our Lord Jesus Christ",
+      "God the Father, the Father of our Lord Jesus Christ"
+     ],
+     "marked_right": [
+      "God, the Father of our Lord Jesus Christ"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine să fie binecuvântat pentru că, după îndurarea Sa cea mare, ne-a născut din nou?",
+     "answers": [
+      "Dumnezeu, Domnul nostru Isus Hristos",
+      "Dumnezeu, Tatăl Domnului nostru Isus Hristos",
+      "Dumnezeu Duhul Sfânt"
+     ],
+     "marked_right": [
+      "Dumnezeu, Tatăl Domnului nostru Isus Hristos"
+     ]
+    },
+    "en": {
+     "question": "Who is to be praised for giving us new birth in his great mercy?",
+     "answers": [
+      "God, our Lord Jesus Christ",
+      "God, the Father of our Lord Jesus Christ",
+      "God the Holy Spirit"
+     ],
+     "marked_right": [
+      "God, the Father of our Lord Jesus Christ"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 51,
+   "id": "rc-2015-07-16",
+   "asked_on": [
+    "2015-07-16"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Petru 1:12",
+    "en": "1 Peter 1:12"
+   },
+   "why": {
+    "ro": "„Trimis din cer” și „venit din cer” spun același lucru.",
+    "en": "Also right: „…venit din cer” says the same (1 Petru 1:12)."
+   },
+   "now": {
+    "ro": {
+     "question": "Prin ce v-au propovăduit Evanghelia?",
+     "answers": [
+      "Prin predici foarte bune",
+      "Prin Duhul Sfânt trimis din cer",
+      "Prin Duhul Sfânt venit din cer"
+     ],
+     "marked_right": [
+      "Prin Duhul Sfânt trimis din cer"
+     ]
+    },
+    "en": {
+     "question": "How did they preach the Good News to you?",
+     "answers": [
+      "Through excellent sermons",
+      "Through the Holy Spirit sent from heaven",
+      "Through the Holy Spirit who came from heaven"
+     ],
+     "marked_right": [
+      "Through the Holy Spirit sent from heaven"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Prin ce v-au propovăduit Evanghelia?",
+     "answers": [
+      "Prin predici foarte bune",
+      "Prin Duhul Sfânt trimis din cer",
+      "Prin îngeri trimiși din cer"
+     ],
+     "marked_right": [
+      "Prin Duhul Sfânt trimis din cer"
+     ]
+    },
+    "en": {
+     "question": "How did they preach the Good News to you?",
+     "answers": [
+      "Through excellent sermons",
+      "Through the Holy Spirit sent from heaven",
+      "Through angels sent from heaven"
+     ],
+     "marked_right": [
+      "Through the Holy Spirit sent from heaven"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 52,
+   "id": "rc-2015-06-43",
+   "asked_on": [
+    "2015-06-43"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "2 Petru 1:7",
+    "en": "2 Peter 1:7"
+   },
+   "why": {
+    "ro": "„Dragostea de oameni” și „iubirea de oameni” înseamnă același lucru.",
+    "en": "Also right: „Dragostea de oameni” means the same (2 Petru 1:7)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce trebuie să unim cu dragostea de frați?",
+     "answers": [
+      "Dragostea de oameni",
+      "Evlavia",
+      "Iubirea de oameni"
+     ],
+     "marked_right": [
+      "Iubirea de oameni"
+     ]
+    },
+    "en": {
+     "question": "What should we add to brotherly affection?",
+     "answers": [
+      "Affection for people",
+      "Godliness",
+      "Love for all people"
+     ],
+     "marked_right": [
+      "Love for all people"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce trebuie să unim cu dragostea de frați?",
+     "answers": [
+      "Răbdarea",
+      "Evlavia",
+      "Iubirea de oameni"
+     ],
+     "marked_right": [
+      "Iubirea de oameni"
+     ]
+    },
+    "en": {
+     "question": "What should we add to brotherly affection?",
+     "answers": [
+      "Perseverance",
+      "Godliness",
+      "Love for all people"
+     ],
+     "marked_right": [
+      "Love for all people"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 53,
+   "id": "rc-2015-05-52",
+   "asked_on": [
+    "2015-05-52"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Ioan 1:3; 2:1",
+    "en": "1 John 1:3; 2:1"
+   },
+   "why": {
+    "ro": "Isus Hristos este Fiul, deci ambele răspunsuri sunt adevărate.",
+    "en": "Also right: „Pe Fiul”: Jesus Christ is the Son (1 Ioan 1:3; 2:1)."
+   },
+   "now": {
+    "ro": {
+     "question": "Dacă cineva a păcătuit, pe cine avem la Tatăl ca Mijlocitor?",
+     "answers": [
+      "Pe Fiul",
+      "Pe Isus Hristos, Cel neprihănit",
+      "Pe Duhul"
+     ],
+     "marked_right": [
+      "Pe Isus Hristos, Cel neprihănit"
+     ]
+    },
+    "en": {
+     "question": "If anyone sins, whom do we have as an advocate with the Father?",
+     "answers": [
+      "The Son",
+      "Jesus Christ the righteous",
+      "The Spirit"
+     ],
+     "marked_right": [
+      "Jesus Christ the righteous"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Dacă cineva a păcătuit, pe cine avem la Tatăl ca Mijlocitor?",
+     "answers": [
+      "Pe Fiul",
+      "Pe Isus Hristos, Cel neprihănit",
+      "Pe Duhul"
+     ],
+     "marked_right": [
+      "Pe Fiul",
+      "Pe Isus Hristos, Cel neprihănit"
+     ]
+    },
+    "en": {
+     "question": "If anyone sins, whom do we have as an advocate with the Father?",
+     "answers": [
+      "The Son",
+      "Jesus Christ the righteous",
+      "The Spirit"
+     ],
+     "marked_right": [
+      "The Son",
+      "Jesus Christ the righteous"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Niciunul dintre acestea",
+    "en": "None of these"
+   }
+  },
+  {
+   "number": 54,
+   "id": "rc-2015-05-84",
+   "asked_on": [
+    "2015-05-84"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Ioan 3:14-15",
+    "en": "1 John 3:14-15"
+   },
+   "why": {
+    "ro": "Versetul următor spune că cine urăște pe fratele său n-are viața veșnică.",
+    "en": "Also right: „Cine urăște pe fratele său” (1 Ioan 3:14-15)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine rămâne în moarte?",
+     "answers": [
+      "Cine urăște pe fratele său",
+      "Cine nu iubește pe fratele său",
+      "Cine nu iubește pe vrăjmașul său"
+     ],
+     "marked_right": [
+      "Cine nu iubește pe fratele său"
+     ]
+    },
+    "en": {
+     "question": "Who remains in death?",
+     "answers": [
+      "Whoever hates his brother",
+      "Whoever does not love his brother",
+      "Whoever does not love his enemy"
+     ],
+     "marked_right": [
+      "Whoever does not love his brother"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine rămâne în moarte?",
+     "answers": [
+      "Cine urăște pe fratele său",
+      "Cine nu iubește pe fratele său",
+      "Cine nu iubește pe vrăjmașul său"
+     ],
+     "marked_right": [
+      "Cine urăște pe fratele său",
+      "Cine nu iubește pe fratele său"
+     ]
+    },
+    "en": {
+     "question": "Who remains in death?",
+     "answers": [
+      "Whoever hates his brother",
+      "Whoever does not love his brother",
+      "Whoever does not love his enemy"
+     ],
+     "marked_right": [
+      "Whoever hates his brother",
+      "Whoever does not love his brother"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 55,
+   "id": "rc-2010-06-51",
+   "asked_on": [
+    "2010-06-51",
+    "2018-07-25"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "1 Ioan 5:3",
+    "en": "1 John 5:3"
+   },
+   "why": {
+    "ro": "„Păzirea poruncilor” și „împlinirea poruncilor” înseamnă același lucru.",
+    "en": "Also right: „Împlinirea poruncilor” means the same (1 Ioan 5:3)."
+   },
+   "now": {
+    "ro": {
+     "question": "Conform spuselor lui Ioan în 1 Ioan 5, dragostea de Dumnezeu constă în…",
+     "answers": [
+      "Iubirea de frați",
+      "Păzirea poruncilor Lui",
+      "Împlinirea poruncilor"
+     ],
+     "marked_right": [
+      "Păzirea poruncilor Lui"
+     ]
+    },
+    "en": {
+     "question": "How does John define love for God in 1 John 5?",
+     "answers": [
+      "Loving our brothers",
+      "Keeping his commandments",
+      "Fulfilling commandments"
+     ],
+     "marked_right": [
+      "Keeping his commandments"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Conform spuselor lui Ioan în 1 Ioan 5, dragostea de Dumnezeu constă în…",
+     "answers": [
+      "Iubirea de frați",
+      "Păzirea poruncilor Lui",
+      "Cunoașterea tainelor"
+     ],
+     "marked_right": [
+      "Păzirea poruncilor Lui"
+     ]
+    },
+    "en": {
+     "question": "How does John define love for God in 1 John 5?",
+     "answers": [
+      "Loving our brothers",
+      "Keeping his commandments",
+      "Knowing mysteries"
+     ],
+     "marked_right": [
+      "Keeping his commandments"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 56,
+   "id": "rc-2015-04-41",
+   "asked_on": [
+    "2015-04-41"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Apocalipsa 5:5-9",
+    "en": "Revelation 5:5-9"
+   },
+   "why": {
+    "ro": "Leul din seminția lui Iuda și Mielul sunt aceeași Persoană.",
+    "en": "Also right: „Mielul”: the Lion and the Lamb are the same Person (Apocalipsa 5:5-9)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine a biruit ca să deschidă cartea și cele șapte peceți ale ei?",
+     "answers": [
+      "Împăratul Oștirilor",
+      "Mielul",
+      "Leul din seminția lui Iuda, Rădăcina lui David"
+     ],
+     "marked_right": [
+      "Leul din seminția lui Iuda, Rădăcina lui David"
+     ]
+    },
+    "en": {
+     "question": "Who has overcome so as to open the scroll and its seven seals?",
+     "answers": [
+      "The King of Armies",
+      "The Lamb",
+      "The Lion of the tribe of Judah, the Root of David"
+     ],
+     "marked_right": [
+      "The Lion of the tribe of Judah, the Root of David"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine a biruit ca să deschidă cartea și cele șapte peceți ale ei?",
+     "answers": [
+      "Împăratul Oștirilor",
+      "Mielul",
+      "Leul din seminția lui Iuda, Rădăcina lui David"
+     ],
+     "marked_right": [
+      "Mielul",
+      "Leul din seminția lui Iuda, Rădăcina lui David"
+     ]
+    },
+    "en": {
+     "question": "Who has overcome so as to open the scroll and its seven seals?",
+     "answers": [
+      "The King of Armies",
+      "The Lamb",
+      "The Lion of the tribe of Judah, the Root of David"
+     ],
+     "marked_right": [
+      "The Lamb",
+      "The Lion of the tribe of Judah, the Root of David"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 57,
+   "id": "rc-2010-08-90",
+   "asked_on": [
+    "2010-08-90",
+    "2017-09-9",
+    "2023-03-7"
+   ],
+   "group": "another_also_right",
+   "bible": {
+    "ro": "Apocalipsa 20:4-6",
+    "en": "Revelation 20:4-6"
+   },
+   "why": {
+    "ro": "Cei omorâți pentru mărturia lui Isus au parte de întâia înviere.",
+    "en": "Also right: „Cei ce au fost omorâți…”: they are part of the first resurrection (Apocalipsa 20:4-6)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine sunt aceia asupra cărora a doua moarte nu mai are nicio putere?",
+     "answers": [
+      "Cei ce au fost omorâți din pricina mărturiei lui Hristos",
+      "Cei ce au parte de întâia înviere",
+      "Cei 144.000 care vor domni cu Mielul"
+     ],
+     "marked_right": [
+      "Cei ce au parte de întâia înviere"
+     ]
+    },
+    "en": {
+     "question": "Over whom does the second death have no power?",
+     "answers": [
+      "Those killed for their testimony about Christ",
+      "Those who share in the first resurrection",
+      "The 144,000 who will reign with the Lamb"
+     ],
+     "marked_right": [
+      "Those who share in the first resurrection"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine sunt aceia asupra cărora a doua moarte nu mai are nicio putere?",
+     "answers": [
+      "Cei ce au fost omorâți din pricina mărturiei lui Hristos",
+      "Cei ce au parte de întâia înviere",
+      "Cei 144.000 care vor domni cu Mielul"
+     ],
+     "marked_right": [
+      "Cei ce au fost omorâți din pricina mărturiei lui Hristos",
+      "Cei ce au parte de întâia înviere"
+     ]
+    },
+    "en": {
+     "question": "Over whom does the second death have no power?",
+     "answers": [
+      "Those killed for their testimony about Christ",
+      "Those who share in the first resurrection",
+      "The 144,000 who will reign with the Lamb"
+     ],
+     "marked_right": [
+      "Those killed for their testimony about Christ",
+      "Those who share in the first resurrection"
+     ]
+    }
+   },
+   "what_changes": [
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 58,
+   "id": "rc-2013-08-69",
+   "asked_on": [
+    "2013-08-69"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Judecători 16:19-30",
+    "en": "Judges 16:19-30"
+   },
+   "why": {
+    "ro": "Tăierea părului l-a lăsat fără putere. El a murit mai târziu, când a dărâmat casa peste filisteni.",
+    "en": "His cut hair cost him his strength; he died when he pulled the house down (Judecători 16:19-30)."
+   },
+   "now": {
+    "ro": {
+     "question": "De ce a murit Samson?",
+     "answers": [
+      "Pentru că nu a ascultat",
+      "Pentru că i-au fost rase cele șapte șuvițe de păr",
+      "Pentru că el a cerut Domnului acest lucru"
+     ],
+     "marked_right": [
+      "Pentru că nu a ascultat",
+      "Pentru că i-au fost rase cele șapte șuvițe de păr",
+      "Pentru că el a cerut Domnului acest lucru"
+     ]
+    },
+    "en": {
+     "question": "Why did Samson die?",
+     "answers": [
+      "He disobeyed",
+      "His seven locks of hair were shaved off",
+      "He asked the Lord to let him die"
+     ],
+     "marked_right": [
+      "He disobeyed",
+      "His seven locks of hair were shaved off",
+      "He asked the Lord to let him die"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cum a murit Samson?",
+     "answers": [
+      "A dărâmat casa peste el și peste filisteni",
+      "A murit când i-au fost rase cele șapte șuvițe de păr",
+      "L-au omorât filistenii în temniță"
+     ],
+     "marked_right": [
+      "A dărâmat casa peste el și peste filisteni"
+     ]
+    },
+    "en": {
+     "question": "How did Samson die?",
+     "answers": [
+      "He brought the house down on himself and the Philistines",
+      "He died when his seven locks of hair were shaved off",
+      "The Philistines killed him in prison"
+     ],
+     "marked_right": [
+      "He brought the house down on himself and the Philistines"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 59,
+   "id": "rc-2014-05-30",
+   "asked_on": [
+    "2014-05-30",
+    "2020-06-74"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Samuel 17:9",
+    "en": "1 Samuel 17:9"
+   },
+   "why": {
+    "ro": "Goliat ar fi fost mort, deci numai ceilalți filisteni ar fi fost robi.",
+    "en": "He would be dead, so only the others would be slaves (1 Samuel 17:9)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce oferea Goliat în cazul înfrângerii lui?",
+     "answers": [
+      "Robia lui și a întregii oștiri filistene",
+      "Fiecare filistean trebuia să plătească 30 de arginți evreilor",
+      "Filistenii cedau teritorii evreilor"
+     ],
+     "marked_right": [
+      "Robia lui și a întregii oștiri filistene"
+     ]
+    },
+    "en": {
+     "question": "What did Goliath offer if he was defeated?",
+     "answers": [
+      "He and the entire Philistine army would become slaves",
+      "Each Philistine would pay the Hebrews 30 pieces of silver",
+      "The Philistines would give up land to the Hebrews"
+     ],
+     "marked_right": [
+      "He and the entire Philistine army would become slaves"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce oferea Goliat în cazul înfrângerii lui?",
+     "answers": [
+      "Filistenii ar fi devenit robii evreilor",
+      "Fiecare filistean trebuia să plătească 30 de arginți evreilor",
+      "Filistenii cedau teritorii evreilor"
+     ],
+     "marked_right": [
+      "Filistenii ar fi devenit robii evreilor"
+     ]
+    },
+    "en": {
+     "question": "What did Goliath offer if he was defeated?",
+     "answers": [
+      "The Philistines would become Israel’s slaves",
+      "Each Philistine would pay the Hebrews 30 pieces of silver",
+      "The Philistines would give up land to the Hebrews"
+     ],
+     "marked_right": [
+      "The Philistines would become Israel’s slaves"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 60,
+   "id": "rc-2012-04-51",
+   "asked_on": [
+    "2012-04-51"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Împărați 18:17-18",
+    "en": "1 Kings 18:17-18"
+   },
+   "why": {
+    "ro": "Ilie spune „tu și casa tatălui tău”.",
+    "en": "Ilie says „tu și casa tatălui tău”: his father's house, not his own (1 Împărați 18:17-18)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cine a fost învinovățit că nenorocea pe Israel, prin faptul că nu a fost ploaie?",
+     "answers": [
+      "Ilie",
+      "Ahab",
+      "Casa lui Ahab"
+     ],
+     "marked_right": [
+      "Ilie",
+      "Ahab",
+      "Casa lui Ahab"
+     ]
+    },
+    "en": {
+     "question": "Who was accused of bringing trouble on Israel through the lack of rain?",
+     "answers": [
+      "Elijah",
+      "Ahab",
+      "Ahab’s household"
+     ],
+     "marked_right": [
+      "Elijah",
+      "Ahab",
+      "Ahab’s household"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cine a fost învinovățit că nenorocește pe Israel?",
+     "answers": [
+      "Ilie",
+      "Ahab",
+      "Casa tatălui lui Ahab"
+     ],
+     "marked_right": [
+      "Ilie",
+      "Ahab",
+      "Casa tatălui lui Ahab"
+     ]
+    },
+    "en": {
+     "question": "Who was accused of bringing trouble on Israel?",
+     "answers": [
+      "Elijah",
+      "Ahab",
+      "Ahab’s father’s household"
+     ],
+     "marked_right": [
+      "Elijah",
+      "Ahab",
+      "Ahab’s father’s household"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 61,
+   "id": "rc-2010-11-77",
+   "asked_on": [
+    "2010-11-77"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Estera 8:11, 13",
+    "en": "Esther 8:11, 13"
+   },
+   "why": {
+    "ro": "Scrisorile vorbesc despre cei care ar fi luat armele, nu despre oricine ar fi vrut să prade.",
+    "en": "It speaks of those who would attack with weapons, not of anyone who wanted to rob (Estera 8:11, 13)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce conțineau scrisorile dictate de Mardoheu în folosul iudeilor?",
+     "answers": [
+      "Ele dădeau voie iudeilor să-și apere viața",
+      "Ele permiteau iudeilor să se răzbune pe vrăjmașii lor",
+      "Ele dădeau voie iudeilor să-i omoare pe toți cei care ar fi vrut să le prădeze averile"
+     ],
+     "marked_right": [
+      "Ele dădeau voie iudeilor să-și apere viața",
+      "Ele permiteau iudeilor să se răzbune pe vrăjmașii lor",
+      "Ele dădeau voie iudeilor să-i omoare pe toți cei care ar fi vrut să le prădeze averile"
+     ]
+    },
+    "en": {
+     "question": "What did the letters Mordecai dictated on behalf of the Jews allow them to do?",
+     "answers": [
+      "Defend their lives",
+      "Take revenge on their enemies",
+      "Kill anyone who wanted to plunder their possessions"
+     ],
+     "marked_right": [
+      "Defend their lives",
+      "Take revenge on their enemies",
+      "Kill anyone who wanted to plunder their possessions"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce conțineau scrisorile dictate de Mardoheu în folosul iudeilor?",
+     "answers": [
+      "Ele dădeau voie iudeilor să-și apere viața",
+      "Ele permiteau iudeilor să se răzbune pe vrăjmașii lor",
+      "Ele dădeau voie iudeilor să-i omoare pe cei care ar fi luat armele să-i lovească"
+     ],
+     "marked_right": [
+      "Ele dădeau voie iudeilor să-și apere viața",
+      "Ele permiteau iudeilor să se răzbune pe vrăjmașii lor",
+      "Ele dădeau voie iudeilor să-i omoare pe cei care ar fi luat armele să-i lovească"
+     ]
+    },
+    "en": {
+     "question": "What did the letters Mordecai dictated on behalf of the Jews allow them to do?",
+     "answers": [
+      "Defend their lives",
+      "Take revenge on their enemies",
+      "Kill those who took up arms to attack them"
+     ],
+     "marked_right": [
+      "Defend their lives",
+      "Take revenge on their enemies",
+      "Kill those who took up arms to attack them"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 62,
+   "id": "rc-2016-01-84",
+   "asked_on": [
+    "2016-01-84"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Iov 36:17-18",
+    "en": "Job 36:17-18"
+   },
+   "why": {
+    "ro": "Versetul spune că pedeapsa este nedezlipită de pricina lui. Batjocura și rătăcirea sunt în versetul următor, numai ca avertizări.",
+    "en": "The mocking is a warning in the verse, not something sure to happen (Iov 36:17-18)."
+   },
+   "now": {
+    "ro": {
+     "question": "Conform celor spuse de Elihu, ce se întâmplă dacă îți aperi pricina ca un nelegiuit?",
+     "answers": [
+      "Te va împinge supărarea la batjocură",
+      "Pedeapsa este nedezlipită de pricină",
+      "Te vei duce în rătăcire"
+     ],
+     "marked_right": [
+      "Te va împinge supărarea la batjocură",
+      "Pedeapsa este nedezlipită de pricină"
+     ]
+    },
+    "en": {
+     "question": "According to Elihu, what happens if you defend your case like a wicked person?",
+     "answers": [
+      "Anger will drive you to mockery",
+      "Punishment is inseparable from the case",
+      "You will go astray"
+     ],
+     "marked_right": [
+      "Anger will drive you to mockery",
+      "Punishment is inseparable from the case"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Conform celor spuse de Elihu, ce se întâmplă dacă îți aperi pricina ca un nelegiuit?",
+     "answers": [
+      "Vei scăpa de pedeapsă",
+      "Pedeapsa este nedezlipită de pricină",
+      "Te vei duce în rătăcire"
+     ],
+     "marked_right": [
+      "Pedeapsa este nedezlipită de pricină"
+     ]
+    },
+    "en": {
+     "question": "According to Elihu, what happens if you defend your case like a wicked person?",
+     "answers": [
+      "You will escape punishment",
+      "Punishment is inseparable from the case",
+      "You will go astray"
+     ],
+     "marked_right": [
+      "Punishment is inseparable from the case"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 63,
+   "id": "rc-2014-04-73",
+   "asked_on": [
+    "2014-04-73",
+    "2018-10-41"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Matei 2:16",
+    "en": "Matthew 2:16"
+   },
+   "why": {
+    "ro": "Versetul spune „de la doi ani în jos”, deci și cei de doi ani.",
+    "en": "„De la doi ani în jos”: those of two years too (Matei 2:16)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce vârstă aveau copiii de parte bărbătească pe care Irod i-a omorât?",
+     "answers": [
+      "Sub 2 ani",
+      "Între 2 ani și 4 ani",
+      "Sub 1 an"
+     ],
+     "marked_right": [
+      "Sub 2 ani"
+     ]
+    },
+    "en": {
+     "question": "How old were the boys Herod had killed?",
+     "answers": [
+      "Under 2",
+      "Between 2 and 4",
+      "Under 1"
+     ],
+     "marked_right": [
+      "Under 2"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce vârstă aveau copiii de parte bărbătească pe care Irod i-a omorât?",
+     "answers": [
+      "De la 2 ani în jos",
+      "Între 2 ani și 4 ani",
+      "Sub 1 an"
+     ],
+     "marked_right": [
+      "De la 2 ani în jos"
+     ]
+    },
+    "en": {
+     "question": "How old were the boys Herod had killed?",
+     "answers": [
+      "2 years old and under",
+      "Between 2 and 4",
+      "Under 1"
+     ],
+     "marked_right": [
+      "2 years old and under"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 64,
+   "id": "rc-2010-12-7",
+   "asked_on": [
+    "2010-12-7",
+    "2012-07-60",
+    "2012-07-76"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Matei 4:1-2",
+    "en": "Matthew 4:1-2"
+   },
+   "why": {
+    "ro": "Isus a flămânzit la sfârșitul postului, nu când a fost dus în pustie.",
+    "en": "He was hungry at the end of the forty days, not when He was led there (Matei 4:1-2)."
+   },
+   "now": {
+    "ro": {
+     "question": "Când este scris că a flămânzit Isus?",
+     "answers": [
+      "Când a fost dus de Duhul în pustie",
+      "Când a postit patruzeci de zile și patruzeci de nopți",
+      "Nu este menționat"
+     ],
+     "marked_right": [
+      "Când a fost dus de Duhul în pustie",
+      "Când a postit patruzeci de zile și patruzeci de nopți"
+     ]
+    },
+    "en": {
+     "question": "When does the text say Jesus grew hungry?",
+     "answers": [
+      "When the Spirit led him into the wilderness",
+      "When he fasted forty days and forty nights",
+      "It does not say"
+     ],
+     "marked_right": [
+      "When the Spirit led him into the wilderness",
+      "When he fasted forty days and forty nights"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Când este scris că a flămânzit Isus?",
+     "answers": [
+      "Când a fost dus de Duhul în pustie",
+      "După ce a postit patruzeci de zile și patruzeci de nopți",
+      "Nu este menționat"
+     ],
+     "marked_right": [
+      "După ce a postit patruzeci de zile și patruzeci de nopți"
+     ]
+    },
+    "en": {
+     "question": "When does the text say Jesus grew hungry?",
+     "answers": [
+      "When the Spirit led him into the wilderness",
+      "After he had fasted forty days and forty nights",
+      "It does not say"
+     ],
+     "marked_right": [
+      "After he had fasted forty days and forty nights"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers",
+    "which_is_right"
+   ]
+  },
+  {
+   "number": 65,
+   "id": "rc-2014-04-85",
+   "asked_on": [
+    "2014-04-85",
+    "2016-12-86"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Efeseni 6:1-3",
+    "en": "Ephesians 6:1-3"
+   },
+   "why": {
+    "ro": "Versetul spune „cea dintâi poruncă însoțită de o făgăduință”, nu doar „cea dintâi poruncă”.",
+    "en": "The verse says the first commandment „însoțită de o făgăduință” (Efeseni 6:2)."
+   },
+   "now": {
+    "ro": {
+     "question": "De ce spune Pavel că trebuie copiii să asculte în Domnul de părinții lor?",
+     "answers": [
+      "Pentru că este drept",
+      "Pentru că așa spune Pavel",
+      "Pentru că este cea dintâi poruncă"
+     ],
+     "marked_right": [
+      "Pentru că este drept",
+      "Pentru că este cea dintâi poruncă"
+     ]
+    },
+    "en": {
+     "question": "Why does Paul say children should obey their parents in the Lord?",
+     "answers": [
+      "Because it is right",
+      "Because Paul says so",
+      "Because it is the first commandment"
+     ],
+     "marked_right": [
+      "Because it is right",
+      "Because it is the first commandment"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De ce spune Pavel că trebuie copiii să asculte în Domnul de părinții lor?",
+     "answers": [
+      "Pentru că este drept",
+      "Pentru că așa spune Pavel",
+      "Pentru că este cea dintâi poruncă însoțită de o făgăduință"
+     ],
+     "marked_right": [
+      "Pentru că este drept",
+      "Pentru că este cea dintâi poruncă însoțită de o făgăduință"
+     ]
+    },
+    "en": {
+     "question": "Why does Paul say children should obey their parents in the Lord?",
+     "answers": [
+      "Because it is right",
+      "Because Paul says so",
+      "Because it is the first commandment with a promise"
+     ],
+     "marked_right": [
+      "Because it is right",
+      "Because it is the first commandment with a promise"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 66,
+   "id": "rc-2009-12-49",
+   "asked_on": [
+    "2009-12-49"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Timotei 5:9-10",
+    "en": "1 Timothy 5:9-10"
+   },
+   "why": {
+    "ro": "Versetul cere „să n-aibă mai puțin de șaizeci de ani”, deci 60 de ani împliniți ajung.",
+    "en": "At least 60, so exactly 60 is enough (1 Timotei 5:9-10)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce calități trebuia să aibă o femeie pe vremea lui Pavel, ca să fie înscrisă pe lista văduvelor?",
+     "answers": [
+      "Să-i fi murit soțul demult și să fi spălat picioarele sfinților",
+      "Să fi crescut copii și să aibă peste 60 de ani",
+      "Să fi ajutat pe orfani și pe nenorociți"
+     ],
+     "marked_right": [
+      "Să fi crescut copii și să aibă peste 60 de ani"
+     ]
+    },
+    "en": {
+     "question": "In Paul’s day, what qualified a woman for the list of widows?",
+     "answers": [
+      "Having lost her husband long ago and washed the saints’ feet",
+      "Having raised children and being over 60",
+      "Having helped orphans and those in distress"
+     ],
+     "marked_right": [
+      "Having raised children and being over 60"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce calități trebuia să aibă o femeie pe vremea lui Pavel, ca să fie înscrisă pe lista văduvelor?",
+     "answers": [
+      "Să-i fi murit soțul demult și să fi spălat picioarele sfinților",
+      "Să fi crescut copii și să aibă cel puțin 60 de ani",
+      "Să fi ajutat pe orfani și pe nenorociți"
+     ],
+     "marked_right": [
+      "Să fi crescut copii și să aibă cel puțin 60 de ani"
+     ]
+    },
+    "en": {
+     "question": "In Paul’s day, what qualified a woman for the list of widows?",
+     "answers": [
+      "Having lost her husband long ago and washed the saints’ feet",
+      "Having raised children and being at least 60",
+      "Having helped orphans and those in distress"
+     ],
+     "marked_right": [
+      "Having raised children and being at least 60"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 67,
+   "id": "rc-2008-09-39",
+   "asked_on": [
+    "2008-09-39"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Geneza 22:20-23",
+    "en": "Genesis 22:20-23"
+   },
+   "why": {
+    "ro": "Rebeca era fiica lui Betuel, iar Betuel era văr cu Isaac.",
+    "en": "She was the daughter of his cousin Betuel; „nepoată” is loose for that (Geneza 22:20-23)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce grad de rudenie era între Rebeca și Isaac, înainte de a se căsători?",
+     "answers": [
+      "Erau veri de la frați",
+      "Erau frați vitregi",
+      "Rebeca era nepoata lui Isaac"
+     ],
+     "marked_right": [
+      "Rebeca era nepoata lui Isaac"
+     ]
+    },
+    "en": {
+     "question": "How were Rebekah and Isaac related before they married?",
+     "answers": [
+      "Their fathers were brothers",
+      "They were half siblings",
+      "Rebekah was Isaac’s niece"
+     ],
+     "marked_right": [
+      "Rebekah was Isaac’s niece"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce grad de rudenie era între Rebeca și Isaac, înainte de a se căsători?",
+     "answers": [
+      "Erau veri de la frați",
+      "Erau frați vitregi",
+      "Rebeca era fiica unui văr al lui Isaac"
+     ],
+     "marked_right": [
+      "Rebeca era fiica unui văr al lui Isaac"
+     ]
+    },
+    "en": {
+     "question": "How were Rebekah and Isaac related before they married?",
+     "answers": [
+      "Their fathers were brothers",
+      "They were half siblings",
+      "Rebekah was the daughter of Isaac’s cousin"
+     ],
+     "marked_right": [
+      "Rebekah was the daughter of Isaac’s cousin"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 68,
+   "id": "rc-2013-09-59",
+   "asked_on": [
+    "2013-09-59"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Exodul 12:13, 23",
+    "en": "Exodus 12:13, 23"
+   },
+   "why": {
+    "ro": "Domnul vede semnul și nu-l lasă pe Nimicitor să intre. Semnul nu este pentru Nimicitor.",
+    "en": "The Lord sees the sign and keeps the Destroyer out; the sign is not for the Destroyer (Exodul 12:23)."
+   },
+   "now": {
+    "ro": {
+     "question": "Pentru ce și pentru cine au trebuit unși cu sângele mielului jertfit ușorii și pragul de sus al ușii?",
+     "answers": [
+      "Ca un semn pentru slujitorii egipteni",
+      "Ca semn al protecției pentru Nimicitorul celor întâi născuți",
+      "Ca un ritual sacru"
+     ],
+     "marked_right": [
+      "Ca semn al protecției pentru Nimicitorul celor întâi născuți"
+     ]
+    },
+    "en": {
+     "question": "Why and for whom were the doorposts and lintel to be marked with the blood of the sacrificed lamb?",
+     "answers": [
+      "As a sign for Egyptian servants",
+      "To show the destroyer of the firstborn which homes were protected",
+      "As a sacred ritual"
+     ],
+     "marked_right": [
+      "To show the destroyer of the firstborn which homes were protected"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce făcea Domnul când vedea sângele mielului pe pragul de sus și pe cei doi stâlpi ai ușii?",
+     "answers": [
+      "Îi chema pe slujitorii egipteni",
+      "Trecea pe lângă ușă și nu-l lăsa pe Nimicitor să intre",
+      "Îi poruncea lui Moise să aducă altă jertfă"
+     ],
+     "marked_right": [
+      "Trecea pe lângă ușă și nu-l lăsa pe Nimicitor să intre"
+     ]
+    },
+    "en": {
+     "question": "What did the Lord do when he saw the lamb’s blood on the lintel and the two doorposts?",
+     "answers": [
+      "He called the Egyptian servants",
+      "He passed by the door and did not let the destroyer enter",
+      "He told Moses to bring another sacrifice"
+     ],
+     "marked_right": [
+      "He passed by the door and did not let the destroyer enter"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers"
+   ]
+  },
+  {
+   "number": 69,
+   "id": "rc-2011-05-57",
+   "asked_on": [
+    "2011-05-57"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Samuel 10:1, 7",
+    "en": "1 Samuel 10:1, 7"
+   },
+   "why": {
+    "ro": "Acestea sunt cuvintele de la sărut. „Dumnezeu este cu tine” vine mai târziu, în versetul 7.",
+    "en": "He says it a little later in the same speech (1 Samuel 10:1, 7)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce i-a spus Samuel lui Saul când l-a sărutat?",
+     "answers": [
+      "„Și pentru cine este păstrat tot ce este de preț în Israel?”",
+      "„Dumnezeu este cu tine”",
+      "„Oprește-te acum”"
+     ],
+     "marked_right": [
+      "„Dumnezeu este cu tine”"
+     ]
+    },
+    "en": {
+     "question": "What did Samuel say to Saul when he kissed him?",
+     "answers": [
+      "“For whom is all that is desirable in Israel?”",
+      "“God is with you”",
+      "“Stand still now”"
+     ],
+     "marked_right": [
+      "“God is with you”"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce i-a spus Samuel lui Saul când l-a sărutat?",
+     "answers": [
+      "„Și pentru cine este păstrat tot ce este de preț în Israel?”",
+      "„Nu te-a uns Domnul ca să fii căpetenia moștenirii Lui?”",
+      "„Oprește-te acum”"
+     ],
+     "marked_right": [
+      "„Nu te-a uns Domnul ca să fii căpetenia moștenirii Lui?”"
+     ]
+    },
+    "en": {
+     "question": "What did Samuel say to Saul when he kissed him?",
+     "answers": [
+      "“For whom is all that is desirable in Israel?”",
+      "“Hasn’t the Lord anointed you to be leader of his inheritance?”",
+      "“Stand still now”"
+     ],
+     "marked_right": [
+      "“Hasn’t the Lord anointed you to be leader of his inheritance?”"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 70,
+   "id": "rc-2016-01-77",
+   "asked_on": [
+    "2016-01-77"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Iov 42:6, 10",
+    "en": "Job 42:6, 10"
+   },
+   "why": {
+    "ro": "Starea lui s-a schimbat după ce s-a rugat pentru prietenii săi.",
+    "en": "His good state came back after he prayed for his friends (Iov 42:6, 10)."
+   },
+   "now": {
+    "ro": {
+     "question": "Când a încetat încercarea care s-a abătut asupra lui Iov?",
+     "answers": [
+      "Nu s-a sfârșit",
+      "Când s-a smerit",
+      "Când s-a căit"
+     ],
+     "marked_right": [
+      "Când s-a smerit",
+      "Când s-a căit"
+     ]
+    },
+    "en": {
+     "question": "When did Job’s trial end?",
+     "answers": [
+      "It never ended",
+      "When he humbled himself",
+      "When he repented"
+     ],
+     "marked_right": [
+      "When he humbled himself",
+      "When he repented"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Când l-a adus Domnul pe Iov iarăși în starea lui de la început?",
+     "answers": [
+      "Niciodată",
+      "După ce s-a rugat pentru prietenii săi",
+      "După ce s-a certat cu prietenii săi"
+     ],
+     "marked_right": [
+      "După ce s-a rugat pentru prietenii săi"
+     ]
+    },
+    "en": {
+     "question": "When did the Lord restore Job to his former state?",
+     "answers": [
+      "Never",
+      "After he prayed for his friends",
+      "After he argued with his friends"
+     ],
+     "marked_right": [
+      "After he prayed for his friends"
+     ]
+    }
+   },
+   "what_changes": [
+    "question",
+    "answers",
+    "which_is_right"
+   ],
+   "extra_wrong_answer_added_by_the_site": {
+    "ro": "Toate trei",
+    "en": "All three"
+   }
+  },
+  {
+   "number": 71,
+   "id": "rc-2014-03-27",
+   "asked_on": [
+    "2014-03-27"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Proverbe 13:14",
+    "en": "Proverbs 13:14"
+   },
+   "why": {
+    "ro": "Versetul spune „un izvor de viață”.",
+    "en": "The verse says „un izvor de viață” (Proverbe 13:14)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cum este învățătura înțeleptului?",
+     "answers": [
+      "Un izvor de apă",
+      "Un puț crăpat care nu ține apă",
+      "O fântână strâmtă"
+     ],
+     "marked_right": [
+      "Un izvor de apă"
+     ]
+    },
+    "en": {
+     "question": "What is the teaching of the wise like?",
+     "answers": [
+      "A spring of water",
+      "A cracked cistern that holds no water",
+      "A narrow well"
+     ],
+     "marked_right": [
+      "A spring of water"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cum este învățătura înțeleptului?",
+     "answers": [
+      "Un izvor de viață",
+      "Un puț crăpat care nu ține apă",
+      "O fântână strâmtă"
+     ],
+     "marked_right": [
+      "Un izvor de viață"
+     ]
+    },
+    "en": {
+     "question": "What is the teaching of the wise like?",
+     "answers": [
+      "A spring of life",
+      "A cracked cistern that holds no water",
+      "A narrow well"
+     ],
+     "marked_right": [
+      "A spring of life"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 72,
+   "id": "rc-2008-01-43",
+   "asked_on": [
+    "2008-01-43",
+    "2009-01-45"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Faptele Apostolilor 28:15",
+    "en": "Acts 28:15"
+   },
+   "why": {
+    "ro": "Înaintea Celor Trei Cârciumi este numit „Forul lui Apiu”, deci nu se poate spune „prima dată”.",
+    "en": "„Forul lui Apiu” is named before it, and is not among the answers (Faptele Apostolilor 28:15)."
+   },
+   "now": {
+    "ro": {
+     "question": "Unde s-a întâlnit prima dată Pavel cu frații când a ajuns la Roma?",
+     "answers": [
+      "Într-o casă închiriată",
+      "La Cele Trei Cârciumi",
+      "La sinagogă"
+     ],
+     "marked_right": [
+      "La Cele Trei Cârciumi"
+     ]
+    },
+    "en": {
+     "question": "Where did Paul first meet the brothers as he reached Rome?",
+     "answers": [
+      "In a rented house",
+      "At Three Taverns",
+      "At the synagogue"
+     ],
+     "marked_right": [
+      "At Three Taverns"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Unde i-au ieșit frații înainte lui Pavel, pe când se apropia de Roma?",
+     "answers": [
+      "Într-o casă închiriată",
+      "La Cele Trei Cârciumi",
+      "La sinagogă"
+     ],
+     "marked_right": [
+      "La Cele Trei Cârciumi"
+     ]
+    },
+    "en": {
+     "question": "Where did the brothers come out to meet Paul as he neared Rome?",
+     "answers": [
+      "In a rented house",
+      "At Three Taverns",
+      "At the synagogue"
+     ],
+     "marked_right": [
+      "At Three Taverns"
+     ]
+    }
+   },
+   "what_changes": [
+    "question"
+   ]
+  },
+  {
+   "number": 73,
+   "id": "rc-2009-12-60",
+   "asked_on": [
+    "2009-12-60"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Timotei 6:11",
+    "en": "1 Timothy 6:11"
+   },
+   "why": {
+    "ro": "Lipseau credința și dragostea.",
+    "en": "„Credința” and „dragostea” are left out (1 Timotei 6:11)."
+   },
+   "now": {
+    "ro": {
+     "question": "Completează: „Iar tu, om al lui Dumnezeu, fugi de aceste lucruri și caută…”",
+     "answers": [
+      "Evlavia, mulțumirea, sfințenia, dragostea",
+      "Neprihănirea, evlavia, blândețea, răbdarea",
+      "Dragostea, pacea, îndelunga răbdare, blândețea"
+     ],
+     "marked_right": [
+      "Neprihănirea, evlavia, blândețea, răbdarea"
+     ]
+    },
+    "en": {
+     "question": "Complete the verse. “But you, man of God, flee these things and pursue…”",
+     "answers": [
+      "Godliness, contentment, holiness and love",
+      "Righteousness, godliness, gentleness and perseverance",
+      "Love, peace, patience and gentleness"
+     ],
+     "marked_right": [
+      "Righteousness, godliness, gentleness and perseverance"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Completează: „Iar tu, om al lui Dumnezeu, fugi de aceste lucruri și caută…”",
+     "answers": [
+      "Evlavia, mulțumirea, sfințenia, dragostea",
+      "Neprihănirea, evlavia, credința, dragostea, răbdarea, blândețea",
+      "Dragostea, pacea, îndelunga răbdare, blândețea"
+     ],
+     "marked_right": [
+      "Neprihănirea, evlavia, credința, dragostea, răbdarea, blândețea"
+     ]
+    },
+    "en": {
+     "question": "Complete the verse. “But you, man of God, flee these things and pursue…”",
+     "answers": [
+      "Godliness, contentment, holiness and love",
+      "Righteousness, godliness, faith, love, perseverance and gentleness",
+      "Love, peace, patience and gentleness"
+     ],
+     "marked_right": [
+      "Righteousness, godliness, faith, love, perseverance and gentleness"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 74,
+   "id": "rc-2009-10-75",
+   "asked_on": [
+    "2009-10-75"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "1 Petru 3:10-11",
+    "en": "1 Peter 3:10-11"
+   },
+   "why": {
+    "ro": "Versetul spune „să se depărteze de rău”, nu de oamenii care fac răul.",
+    "en": "The verse says to keep away from evil, not from those who do it (1 Petru 3:10-11)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce nu trebuie să facă cel care iubește viața și vrea să aibă zile bune?",
+     "answers": [
+      "Să-și înfrâneze buzele de la rău și limba de la cuvinte înșelătoare",
+      "Să se apropie de cei ce fac răul",
+      "Să caute pacea și s-o urmărească"
+     ],
+     "marked_right": [
+      "Să se apropie de cei ce fac răul"
+     ]
+    },
+    "en": {
+     "question": "What should someone who loves life and wants to see good days avoid doing?",
+     "answers": [
+      "Keeping their lips from evil and their tongue from deceit",
+      "Drawing close to evildoers",
+      "Seeking peace and pursuing it"
+     ],
+     "marked_right": [
+      "Drawing close to evildoers"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce nu trebuie să facă cel care iubește viața și vrea să aibă zile bune?",
+     "answers": [
+      "Să-și înfrâneze buzele de la rău și limba de la cuvinte înșelătoare",
+      "Să se apropie de rău",
+      "Să caute pacea și s-o urmărească"
+     ],
+     "marked_right": [
+      "Să se apropie de rău"
+     ]
+    },
+    "en": {
+     "question": "What should someone who loves life and wants to see good days avoid doing?",
+     "answers": [
+      "Keeping their lips from evil and their tongue from deceit",
+      "Drawing close to evil",
+      "Seeking peace and pursuing it"
+     ],
+     "marked_right": [
+      "Drawing close to evil"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 75,
+   "id": "rc-2010-08-12",
+   "asked_on": [
+    "2010-08-12"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Apocalipsa 1:18",
+    "en": "Revelation 1:18"
+   },
+   "why": {
+    "ro": "Lipsea cuvântul „morții”.",
+    "en": "The verse says „cheile morții și ale Locuinței morților” (Apocalipsa 1:18)."
+   },
+   "now": {
+    "ro": {
+     "question": "Completează citatul: „Am fost mort, și iată că sunt viu în vecii vecilor. Eu țin…”",
+     "answers": [
+      "Cheile Locuinței morților",
+      "Cheile lui David",
+      "Cheile Împărăției lui Dumnezeu"
+     ],
+     "marked_right": [
+      "Cheile Locuinței morților"
+     ]
+    },
+    "en": {
+     "question": "Complete the quotation. “I was dead, and behold, I am alive forever and ever. I hold…”",
+     "answers": [
+      "The keys of Hades",
+      "The keys of David",
+      "The keys of God’s Kingdom"
+     ],
+     "marked_right": [
+      "The keys of Hades"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Completează citatul: „Am fost mort, și iată că sunt viu în vecii vecilor. Eu țin…”",
+     "answers": [
+      "Cheile morții și ale Locuinței morților",
+      "Cheile lui David",
+      "Cheile Împărăției lui Dumnezeu"
+     ],
+     "marked_right": [
+      "Cheile morții și ale Locuinței morților"
+     ]
+    },
+    "en": {
+     "question": "Complete the quotation. “I was dead, and behold, I am alive forever and ever. I hold…”",
+     "answers": [
+      "The keys of death and Hades",
+      "The keys of David",
+      "The keys of God’s Kingdom"
+     ],
+     "marked_right": [
+      "The keys of death and Hades"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 76,
+   "id": "rc-2018-02-46",
+   "asked_on": [
+    "2018-02-46"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Iov 35:8",
+    "en": "Job 35:8"
+   },
+   "why": {
+    "ro": "„Semenul” este în același verset și este aproape de „fiul omului”, deci poate încurca.",
+    "en": "„Semenului său” is close in meaning, but is said of wickedness (Iov 35:8)."
+   },
+   "now": {
+    "ro": {
+     "question": "Cui spune Elihu că îi folosește dreptatea lui Iov?",
+     "answers": [
+      "Fiului omului",
+      "Semenului său",
+      "Întregului popor"
+     ],
+     "marked_right": [
+      "Fiului omului"
+     ]
+    },
+    "en": {
+     "question": "Who does Elihu say benefits from Job’s righteousness?",
+     "answers": [
+      "The son of man",
+      "His fellow man",
+      "The entire nation"
+     ],
+     "marked_right": [
+      "The son of man"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Cui spune Elihu că îi folosește dreptatea lui Iov?",
+     "answers": [
+      "Fiului omului",
+      "Îngerilor",
+      "Întregului popor"
+     ],
+     "marked_right": [
+      "Fiului omului"
+     ]
+    },
+    "en": {
+     "question": "Who does Elihu say benefits from Job’s righteousness?",
+     "answers": [
+      "The son of man",
+      "The angels",
+      "The entire nation"
+     ],
+     "marked_right": [
+      "The son of man"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 77,
+   "id": "rc-2016-01-55",
+   "asked_on": [
+    "2016-01-55",
+    "2026-08-89"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Iov 38:1",
+    "en": "Job 38:1"
+   },
+   "why": {
+    "ro": "Alte traduceri spun „vârtej de vânt”, deci nu poate fi răspuns greșit.",
+    "en": "„Vârtej de vânt” is how other translations say it (Iov 38:1)."
+   },
+   "now": {
+    "ro": {
+     "question": "De unde i-a răspuns Domnul lui Iov?",
+     "answers": [
+      "Din mijlocul unui vârtej de vânt",
+      "Din mijlocul furtunii",
+      "Din mijlocul focului"
+     ],
+     "marked_right": [
+      "Din mijlocul furtunii"
+     ]
+    },
+    "en": {
+     "question": "Where did the Lord answer Job from?",
+     "answers": [
+      "A whirlwind",
+      "A storm",
+      "A fire"
+     ],
+     "marked_right": [
+      "A storm"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "De unde i-a răspuns Domnul lui Iov?",
+     "answers": [
+      "Din mijlocul unui nor",
+      "Din mijlocul furtunii",
+      "Din mijlocul focului"
+     ],
+     "marked_right": [
+      "Din mijlocul furtunii"
+     ]
+    },
+    "en": {
+     "question": "Where did the Lord answer Job from?",
+     "answers": [
+      "A cloud",
+      "A storm",
+      "A fire"
+     ],
+     "marked_right": [
+      "A storm"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  },
+  {
+   "number": 78,
+   "id": "rc-2016-05-18",
+   "asked_on": [
+    "2016-05-18",
+    "2020-08-25",
+    "2021-09-25",
+    "2022-06-25",
+    "2023-09-24",
+    "2025-06-19",
+    "2025-10-27",
+    "2026-07-3"
+   ],
+   "group": "wording",
+   "bible": {
+    "ro": "Faptele Apostolilor 4:36",
+    "en": "Acts 4:36"
+   },
+   "why": {
+    "ro": "Alte traduceri spun „fiul încurajării”, deci nu poate fi răspuns greșit.",
+    "en": "„Fiul încurajării” is how other translations say it (Faptele Apostolilor 4:36)."
+   },
+   "now": {
+    "ro": {
+     "question": "Ce înseamnă numele Barnaba în tălmăcire?",
+     "answers": [
+      "„Fiul mângâierii”",
+      "„Fiul iertării”",
+      "„Fiul încurajării”"
+     ],
+     "marked_right": [
+      "„Fiul mângâierii”"
+     ]
+    },
+    "en": {
+     "question": "How does the King James Version translate the name Barnabas?",
+     "answers": [
+      "“The son of consolation”",
+      "“The son of forgiveness”",
+      "“The son of encouragement”"
+     ],
+     "marked_right": [
+      "“The son of consolation”"
+     ]
+    }
+   },
+   "proposed": {
+    "ro": {
+     "question": "Ce înseamnă numele Barnaba în tălmăcire?",
+     "answers": [
+      "„Fiul mângâierii”",
+      "„Fiul iertării”",
+      "„Fiul credinței”"
+     ],
+     "marked_right": [
+      "„Fiul mângâierii”"
+     ]
+    },
+    "en": {
+     "question": "What does the name Barnabas mean in translation?",
+     "answers": [
+      "“The son of consolation”",
+      "“The son of forgiveness”",
+      "“The son of faith”"
+     ],
+     "marked_right": [
+      "“The son of consolation”"
+     ]
+    }
+   },
+   "what_changes": [
+    "answers"
+   ]
+  }
+ ]
+}

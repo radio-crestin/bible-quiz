@@ -4,8 +4,11 @@ import "./styles/base.css";
 import "./styles/game.css";
 import "./styles/panel.css";
 import "./styles/online.css";
+import "./styles/start.css";
 import "./styles/teams.css";
 import "./styles/why.css";
+import "./styles/graph.css";
+import "./styles/make.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";
@@ -15,6 +18,7 @@ import { Account, Consent, Login } from "./pages/account";
 import { Editor } from "./pages/editor";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
+import { Made, Make } from "./pages/make";
 import { Panel } from "./pages/panel";
 import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
@@ -42,7 +46,9 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/account$/, () => <Account />, "page"],
   [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "page"],
   [/^\/consent$/, () => <Consent />, "stage"],
-  [/^\/admin(?:\/(quizzes|people|games|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
+  [/^\/make$/, () => <Make />, "page"],
+  [/^\/make\/([\w-]+)$/, (id) => <Made key={id} id={id!} />, "page"],
+  [/^\/admin(?:\/(quizzes|questions|people|games|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
   [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];

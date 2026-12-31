@@ -1,20 +1,26 @@
 import type { Slide } from "../shared/quiz";
-import type { Phase, Ranked, Result, Role, SlideView, View, Way } from "../shared/protocol";
+import type { Shown } from "../shared/media";
+import type { Chosen, Phase, Places, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
+import { WORDY } from "../shared/limits";
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
-import { likeRobot, sameName } from "../shared/names";
+import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
-import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice } from "../shared/score";
+import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
 import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
+export { LEAD_MS };
 export const READY_MS = 4000; // the question alone, before its options
 export const ALONE_READY_MS = 2000; // and when one person plays alone: nobody looks up from another screen
-export const LEAD_MS = 400; // between telling everyone and opening, so that all open together
 const KEPT_MS = 60_000; // in a full room, how long a place waits for a phone that let go
 const AWAY_MS = 10_000; // someone gone for longer than this before a question opens is not waited for
+/** A picture is looked at before the answers come. */
+const LOOK_MS = 3000;
+/** How much longer than a video its place is kept, for a slow line; then the game goes on without whoever has not seen all of it. */
+export const WATCH_MORE_MS = 20_000;
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 const READ_MS = 4000; // before and after what there is to read
@@ -44,6 +50,7 @@ export interface Played {
   auto: boolean; // moves on by itself, from Start to the podium
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // see leaderboardsAfter
+  files?: Record<string, Shown>; // the pictures and videos of its slides, by their ids: those that can be shown
 }
 
 export interface State extends Played {
@@ -62,6 +69,8 @@ export interface State extends Played {
   expected?: boolean; // and whether somebody is known to be on the way to them
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
   apart?: boolean; // by a link: whoever opened the game said that not everyone is in one room
+  muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
+  hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -79,6 +88,7 @@ export interface Player {
   came: number;
   invited?: number; // online: when they last sent the link to somebody from the lobby
   left: number; // when their phone last let go, 0 while it is here
+  gone?: number; // when they said that they leave, until they are back
   score: number;
   streak: number;
   rank: number;
@@ -98,6 +108,8 @@ export interface Player {
 }
 
 export interface Answer { choice: number[]; ms: number }
+/** What is the same for everyone who is shown one moment of a game: worked out for the first of them, and used for all. With hundreds of players, each view would else go through all of them again. */
+export interface Once { people?: Player[]; unnamed?: number; top?: Ranked[]; teams?: Team[]; /** And as it is sent, but for `me`. */ sent?: string }
 
 /** One live game: its rules, with no socket, clock or storage of its own. */
 export class Game {
@@ -134,14 +146,47 @@ export class Game {
     return true;
   }
 
-  /** Whether each player's page makes the game's sound: where people are in one room their phones stay silent, as so many never sound together. */
-  get sounds(): boolean {
-    return this.alone || this.state.way === "online" || this.state.apart === true;
+  /** Whether somebody opened this game for others, and so decides what is heard. */
+  private get hosted(): boolean {
+    return this.state.way === "hall" || this.state.way === "friends";
   }
-  /** Whoever opened the game may say at any time that everyone is in one room, or that they are not. */
+
+  /** Whether people are in different places: alone and online always, else as whoever opened the game says. Each page then plays the videos, with the game's sound or without; in one room only the big screen does, where there is one. */
+  get spread(): boolean {
+    return !this.hosted || this.state.apart === true;
+  }
+
+  /** Whether the players' pages are silent. In one room they are, as so many never sound together, unless whoever opened the game wants otherwise; they may silence them elsewhere too. */
+  get muted(): boolean {
+    return this.hosted && (this.state.muted ?? !this.state.apart);
+  }
+
+  /** Whether this page makes the game's sound. That of whoever opened the game always does, but for a big screen that sounds in its place, unless they want both. */
+  private sounds(role: Role, leads: boolean): boolean {
+    if (role === "screen") return false;
+    if (!this.hosted || (role === "player" && !this.muted)) return true;
+    return (role === "host" || leads) && (!this.screens || this.state.hereToo === true);
+  }
+
+  /** Whoever opened the game may silence the players at any time, or let them hear it. */
+  mute(on: boolean): boolean {
+    if (!this.hosted || this.muted === on) return false;
+    this.state.muted = on;
+    return true;
+  }
+
+  /** Whether they hear it on their own page as well while a big screen is open. */
+  hear(on: boolean): boolean {
+    if (!this.hosted || Boolean(this.state.hereToo) === on) return false;
+    this.state.hereToo = on;
+    return true;
+  }
+
+  /** Whoever opened the game may say at any time that everyone is in one room, or that they are not. Who hears it then follows from that again. */
   setApart(apart: boolean): boolean {
-    if (this.alone || this.state.way === "online" || Boolean(this.state.apart) === apart) return false;
+    if (!this.hosted || Boolean(this.state.apart) === apart) return false;
     this.state.apart = apart;
+    delete this.state.muted;
     return true;
   }
 
@@ -154,6 +199,12 @@ export class Game {
     return this.state.slides[this.state.index] ?? null;
   }
 
+  /** The picture or video of what is on now, or of the slide that is so many further. */
+  private file(further = 0): Shown | undefined {
+    const slide = this.state.slides[this.state.index + further];
+    return slide && slide.type !== "info" && slide.media ? this.state.files?.[slide.media.id] : undefined;
+  }
+
   /** When the game goes on by itself, or null while it waits for the host. */
   get due(): number | null {
     const { phase, opensAt, closesAt, movesAt } = this.state;
@@ -161,8 +212,15 @@ export class Game {
     return (phase === "ready" && opensAt) || movesAt || null;
   }
 
+  /** The players' names in small letters: made anew for each of them whenever somebody joins, they would take most of the time of a full room's rush. */
+  private readonly small = new WeakMap<Player, string>();
   hasName(name: string): boolean {
-    for (const p of this.players.values()) if (sameName(p.name, name)) return true;
+    const asked = small(name);
+    for (const p of this.players.values()) {
+      let known = this.small.get(p);
+      if (known === undefined) this.small.set(p, (known = small(p.name)));
+      if (known === asked) return true;
+    }
     return false;
   }
 
@@ -348,7 +406,8 @@ export class Game {
 
   private step(now: number): boolean {
     const s = this.state;
-    if (s.phase === "ready") this.open(now);
+    if (s.phase === "watch" && this.slide?.type === "question") this.ask(now);
+    else if (s.phase === "ready") this.open(now);
     else if (s.phase === "open") this.close(now);
     else if (s.phase === "reveal" && this.ranks && this.boards) this.go("board", now);
     else if (s.phase === "podium") return false;
@@ -383,6 +442,12 @@ export class Game {
     return true;
   }
 
+  /** Everyone who had a video to watch has seen it, or could not: the game goes on, unless somebody holds it. A page with only a video waits for a host who leads each step, as any other page does. */
+  watched(now: number): boolean {
+    const { phase, held } = this.state;
+    return phase === "watch" && !held && (this.moves || this.slide?.type === "question") && this.step(now);
+  }
+
   /** Stops early: whoever leads now wins. `left`: as nobody is there any more. */
   finish(now: number, left = false) {
     this.state.left = left;
@@ -390,8 +455,8 @@ export class Game {
     this.go("podium", now);
   }
 
-  /** The same people, from the start: with these slides, or with another quiz's. */
-  again(now: number, other?: Played) {
+  /** The same people, from the start: with these slides, with others, or with another quiz. */
+  again(now: number, other?: Partial<Played>) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
@@ -448,7 +513,7 @@ export class Game {
     return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
   }
 
-  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false): View {
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false, once: Once = {}): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
@@ -457,7 +522,12 @@ export class Game {
       players: this.players.size, answered: this.answers.size, screens: this.screens,
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
-    if (this.sounds && role !== "screen") view.sounds = true;
+    if (this.sounds(role, leads)) view.sounds = true;
+    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
+    if (!me && role !== "player" && this.solo(now)) view.solo = true;
+    if (s.phase === "watch") view.stopped = s.held;
+    if (role !== "host" && this.reads) view.soon = this.file(1);
+    if (this.spread && (s.phase === "watch" || view.soon)) view.spread = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role === "player") {
@@ -466,9 +536,9 @@ export class Game {
       view.boardNext = s.phase === "reveal" && this.ranks && this.boards;
       if (s.way === "online" || s.phase === "podium") view.quizId = s.quizId; // among friends only once it is over: until then nobody looks it up
       const inLobby = s.phase === "lobby";
-      const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
+      const shownTo = (once.people ??= [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined));
       if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
-      if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
+      if (me) view.unnamed = once.unnamed ??= shownTo.filter((p) => p.hidden).length;
       if (me && inLobby) {
         const named = shownTo.filter((p) => !p.hidden);
         const told = leads ? named : named.slice(0, NAMES);
@@ -483,20 +553,20 @@ export class Game {
     const ranked = role === "player" ? (me && (board || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : board ? 5 : 0;
     if (ranked) {
       // Whoever came in after the last question waits for the next game: they are not among this one's winners.
-      const order = this.order().filter((p) => !p.hidden);
-      const played = order.filter((p) => p.result);
-      view.top = (played.length ? played : order).slice(0, ranked).map(rankedOf);
+      once.top ??= ((order) => { const played = order.filter((p) => p.result); return (played.length ? played : order).slice(0, 5).map(rankedOf); })(this.order().filter((p) => !p.hidden));
+      view.top = once.top.slice(0, ranked);
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
+      if (this.solo(now, me)) view.me.solo = true;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
     const named = s.phase === "lobby" || board || s.phase === "podium";
-    if (this.teams) {
-      view.teamLimit = s.teams!.own?.limit;
-      const all = this.teams.standings(this.order(), named);
+    if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
+    if (this.teams && (me || role !== "player")) { // a phone that has only the code yet is told nobody's name
+      const all = (once.teams ??= this.teams.standings(this.order(), named));
       // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
       else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
@@ -508,7 +578,7 @@ export class Game {
   private offer(view: View, all: Team[], me: Player) {
     const { limit } = this.state.teams!.own!;
     const first = (team: Team) => (team.n === me.team || team.n === me.asks ? 0 : team.size < limit ? 1 : 2);
-    view.teams = all.sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
+    view.teams = [...all].sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
       .map((team) => (team.n === me.team ? team : { ...team, members: team.members!.slice(0, NAMED) }));
     view.moreTeams = all.length - view.teams.length;
   }
@@ -518,6 +588,7 @@ export class Game {
     const { phase } = this.state;
     if (phase === "lobby") return "start";
     if (phase === "ready") return "options";
+    if (phase === "watch" && this.slide?.type === "question") return "skip";
     if (phase === "open") return "close";
     if (phase === "podium") return null;
     if (this.last) return "podium";
@@ -540,6 +611,8 @@ export class Game {
     const slide = this.slide;
     if (!slide || phase === "podium" || phase === "lobby") return null;
     if (slide.type === "info") return { type: "info", text: slide.text, body: slide.body };
+    const media = this.file();
+    if (slide.type === "video") return { type: "video", text: slide.text, media };
     const closed = phase === "reveal" || phase === "board";
     const host = role === "host";
     const right = correct(slide);
@@ -548,7 +621,10 @@ export class Game {
       points: slide.points, many: right.length > 1,
     };
     if (slide.explanation && role === "player") view.explains = true;
-    if (host || phase !== "ready") view.options = slide.options.map((o) => o.text);
+    const letters = Math.max(...(["ro", "en"] as const).map((lang) => slide.options.reduce((sum, o) => sum + o.text[lang].length, 0)));
+    if (letters > WORDY && role === "player") view.wordy = letters;
+    if (media && (media.kind === "picture" || phase === "watch")) view.media = media;
+    if (host || (phase !== "ready" && phase !== "watch")) view.options = slide.options.map((o) => o.text);
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen
       view.correct = right;
       view.reference = slide.reference;
@@ -556,14 +632,51 @@ export class Game {
     } else if (host) view.correct = []; // none told yet: a host's page that was open before this rule came reads it all the same
     if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
-    if (closed && role !== "player") {
+    if (closed && !(role === "player" && this.alone)) {
       view.counts = slide.options.map(() => 0);
       for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
     }
     return view;
   }
 
-  private show(index: number, now: number) {
+  /** Whether there is nobody to compare with: `me`, or the only one there is for a host or a big screen, plays against no other player, or no other team. Whoever said that they leave, or has been away for longer than a while, is not one, unless the game had ended. */
+  private solo(now: number, me?: Player): boolean {
+    if (this.alone) return true;
+    const { phase, since } = this.state, end = phase === "podium" ? Math.min(now, since) : now;
+    const there = (p: Player) => p.robot !== undefined || (!(p.gone! <= end) && (!p.left || end - p.left < KEPT_MS));
+    // The first two that are found are enough: in a full game each of hundreds of phones asks.
+    const teams = new Set<number | undefined>(me && this.state.teams ? [me.team] : []);
+    let shown = 0;
+    for (const p of this.players.values()) {
+      if (p === me || !there(p)) continue;
+      if (this.state.teams) teams.add(p.team);
+      else if (!p.hidden) shown++;
+      if (teams.size > 1 || shown > (me ? 0 : 1)) return false;
+    }
+    return true;
+  }
+
+  /** The leaderboard as it stands, whenever a player asks in the middle of a game. The points of a question are in it only once it is over. */
+  places(id: string, now: number): Places | null {
+    const { phase, teams } = this.state, me = this.players.get(id);
+    if (phase === "lobby" || phase === "podium" || teams || !me || this.solo(now, me)) return null;
+    const order = this.order().filter((p) => !p.hidden);
+    return { t: "places", top: order.slice(0, NAMES).map(rankedOf), more: Math.max(0, order.length - NAMES) };
+  }
+
+  /** Who chose what, once the question is over: to `id`, one of the players, who comes first wherever they are. With hundreds of them each option names only some. */
+  chosen(id: string, here: ReadonlySet<string>): Chosen | null {
+    const { phase, index } = this.state, slide = this.slide;
+    if ((phase !== "reveal" && phase !== "board") || slide?.type !== "question" || this.alone || !this.players.has(id)) return null;
+    const order = this.order().filter((p) => p.result && (p.result.answered || here.has(p.id) || p.robot !== undefined));
+    const some = (all: Player[]): Some => {
+      const mine = all.filter((p) => p.id === id), others = all.filter((p) => p.id !== id && !p.hidden), told = others.slice(0, NAMES);
+      return { names: [...mine, ...told].map(({ id, name }) => ({ id, name })), more: others.length - told.length, unnamed: all.length - mine.length - others.length };
+    };
+    return { t: "chosen", index, options: slide.options.map((_, n) => some(order.filter((p) => this.answers.get(p.id)?.choice.includes(n)))), none: some(order.filter((p) => !p.result!.answered)) };
+  }
+
+  private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
     if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
     const slide = this.state.slides[index];
@@ -571,10 +684,24 @@ export class Game {
     if (!slide) return this.go("podium", now);
     this.state.index = index;
     this.state.started ??= now;
-    this.state.closesAt = 0;
+    this.state.closesAt = this.state.opensAt = 0;
+    if (slide.type === "info") return this.go("info", now);
+    if (this.file()?.kind === "video") return this.go("watch", now);
+    if (slide.type === "video") return this.show(index + 1, now); // nothing to show
+    this.ask(now);
+  }
+
+  /** The question alone, before its answers. */
+  private ask(now: number) {
+    const slide = this.slide;
+    if (slide?.type !== "question") return;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + (this.alone ? ALONE_READY_MS : READY_MS) : 0;
-    this.go(slide.type === "info" ? "info" : "ready", now);
+    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + this.readyMs : 0;
+    this.go("ready", now);
+  }
+
+  private get readyMs() {
+    return (this.alone ? ALONE_READY_MS : READY_MS) + (this.file()?.kind === "picture" ? LOOK_MS : 0);
   }
 
   private open(now: number) {
@@ -603,7 +730,7 @@ export class Game {
     this.state.held = !on && !between;
     if (!held && this.state.held) this.state.heldAt = now;
     // A question already on the screen waits as well, and then has its whole moment again.
-    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + READY_MS, since: now } : { opensAt: 0 });
+    if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + this.readyMs, since: now } : { opensAt: 0 });
     this.time(now);
     if (wasRead) this.state.movesAt = now;
   }
@@ -632,7 +759,9 @@ export class Game {
   }
 
   private time(now: number) {
-    this.state.movesAt = this.moves && this.stay ? now + this.stay : 0;
+    // A question's own video is followed by the question, also where the host leads each step.
+    const goes = this.moves || (this.state.phase === "watch" && this.slide?.type === "question" && !this.state.held);
+    this.state.movesAt = goes && this.stay ? now + this.stay : 0;
   }
 
   /** How long what is shown now stays, before a game that moves by itself goes on; 0 where it does not, or has a clock of its own. */
@@ -641,6 +770,7 @@ export class Game {
     const slide = this.slide;
     if (phase === "reveal") return (this.alone ? this.aloneFor : REVEAL_MS) + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation], this.langs) : 0);
     if (phase === "board") return BOARD_MS;
+    if (phase === "watch") return (this.file()?.seconds ?? 0) * 1000 + WATCH_MORE_MS;
     if (phase === "info" && slide?.type === "info") return Math.min(AT_MOST_MS, READ_MS + readingMs([slide.text, slide.body], this.langs));
     if (phase === "ready" && !opensAt && slide) return Math.min(AT_MOST_MS, READ_MS + 1.4 * readingMs([slide.text], this.langs)); // the host reads it aloud, which takes longer
     return 0;
@@ -652,12 +782,16 @@ export class Game {
     return ALONE_WRONG_MS + readingMs(slide.options.filter((o) => o.correct).map((o) => o.text), this.langs);
   }
 
-  private order() {
-    return [...this.players.values()].sort((a, b) => a.rank - b.rank);
+  private sorted: Player[] | null = null;
+  /** Kept until somebody's rank changes: hundreds may ask for a leaderboard in the same moment. */
+  private order(): readonly Player[] {
+    if (this.sorted?.length !== this.players.size) this.sorted = [...this.players.values()].sort((a, b) => a.rank - b.rank);
+    return this.sorted!;
   }
 
   /** The same points, the same place; the next one down counts everyone ahead: 1, 2, 2, 4. Whoever is hidden takes no place from the others. */
   private rank() {
+    this.sorted = null;
     const order = [...this.players.values()].sort((a, b) => b.score - a.score);
     let ahead = 0;
     order.forEach((p, i) => {

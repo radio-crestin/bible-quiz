@@ -1,5 +1,4 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { first } from "../scripts/ready/load";
 import { quizSchema } from "../src/shared/quiz";
 import { Refused } from "../src/worker/quizzes";
 import { putReady } from "../src/worker/shelf";
@@ -155,23 +154,16 @@ describe("the ready quizzes", () => {
     expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-two", "rc-three"]);
   });
 
-  test("the first ones are those in content/, but for one the site's owner has changed or deleted", async () => {
+  test("one that is not made any more goes, and nobody's own quiz goes with it", async () => {
     const { d1, quizzes } = await table();
-    const all = await first();
-    expect(all.length).toBeGreaterThanOrEqual(12);
-    await putReady(d1, all);
-    const { version, quiz: was } = await quizzes.get("exodus");
-    await quizzes.update("exodus", version, { ...was, title: t("Al meu") });
-    await quizzes.remove("prophets");
-    const newer = all.map((r) => ({ ...r, quiz: { ...r.quiz, title: { ro: `${r.quiz.title.ro} 2`, en: `${r.quiz.title.en} 2` } } }));
-    expect(await putReady(d1, newer)).toBe(true);
-    expect(await putReady(d1, newer)).toBe(false); // they are there already
-    const online = new Map((await quizzes.list()).map((q) => [q.id, q]));
-    expect(online.get("exodus")!.title).toEqual(t("Al meu"));
-    expect(online.has("prophets")).toBe(false);
-    for (const { id, quiz } of newer) if (id !== "exodus" && id !== "prophets") expect((await quizzes.get(id)).quiz).toEqual(quiz);
-    expect([...online.keys()]).toEqual(all.map((r) => r.id).filter((id) => id !== "prophets")); // in their own order
-    expect((await quizzes.get("christmas")).version).toBe(2); // whoever has the page open with the old one is told
+    await putReady(d1, [made("easy-start"), made("rc-one")]);
+    await d1.prepare("UPDATE quiz SET updated_at = 0, version = 3 WHERE id = 'easy-start'").run(); // as the first twelve are on the site
+    const { id } = await quizzes.create(quiz("A mea"));
+    const { id: left } = await quizzes.create(quiz("A celui dinainte"));
+    await d1.prepare("UPDATE quiz SET public = 1, owner_id = NULL WHERE id = ?").bind(left).run(); // approved, then its maker owned the site and someone else after them (src/owner.ts)
+    await putReady(d1, [made("rc-one")]);
+    expect((await quizzes.list()).map((q) => q.id).sort()).toEqual([left, "rc-one"].sort());
+    expect((await quizzes.mine()).map((q) => q.id)).toEqual([id]);
   });
 });
 

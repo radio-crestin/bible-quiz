@@ -1,4 +1,4 @@
-import type { Counted, Taken } from "../scripts/mailbox";
+import type { Counted, Taken } from "../scripts/local/mailbox";
 import { Database } from "../src/host/db";
 import type { Role, ToClient, ToServer, View } from "../src/shared/protocol";
 
@@ -7,7 +7,7 @@ export const SITE = process.env.TEST_URL ?? "http://127.0.0.1:8787";
 /** The address it had before it moved: see MOVED_FROM in src/settings.ts, and scripts/dev.ts. */
 export const OLD_SITE = process.env.TEST_OLD_URL ?? SITE.replace("127.0.0.1", "localhost");
 
-/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/mailbox.ts. */
+/** What `bun run dev` starts in Telnyx's place, next to the site: scripts/local/mailbox.ts. */
 export const BOX = process.env.TEST_MAILBOX ?? SITE.replace(/\d+$/, (port) => String(Number(port) + 1));
 export const mailsTo = async (part: string) => ((await (await fetch(`${BOX}/mails`)).json()) as Taken[]).filter((mail) => mail.to[0]!.includes(part));
 /** The steps taken from then on that would have gone to PostHog, once the last of them is one that `ends` it: they go out some seconds later, together. */
@@ -33,14 +33,21 @@ export class Person {
 
   constructor(private readonly site = SITE) {}
 
-  async send(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: any; location: string | null }> {
+  /** The answer itself, not yet read. */
+  async raw(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<Response> {
     const headers: Record<string, string> = { origin: this.site, "cf-connecting-ip": this.address, cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "), ...more };
-    if (body !== undefined) headers["content-type"] = "application/json";
-    const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
+    const bytes = body instanceof Uint8Array;
+    if (body !== undefined) headers["content-type"] = bytes ? "application/octet-stream" : "application/json";
+    const response = await fetch(this.site + path, { method, headers, redirect: "manual", body: body === undefined ? undefined : bytes ? (body as Uint8Array<ArrayBuffer>) : JSON.stringify(body) });
     for (const line of response.headers.getSetCookie()) {
       const [name, ...value] = line.split(";")[0]!.split("=");
       this.cookies.set(name!, value.join("="));
     }
+    return response;
+  }
+
+  async send(method: string, path: string, body?: unknown, more?: Record<string, string>): Promise<{ status: number; body: any; location: string | null }> {
+    const response = await this.raw(method, path, body, more);
     const text = await response.text();
     return { status: response.status, location: response.headers.get("location"), body: text && response.headers.get("content-type")?.includes("json") ? JSON.parse(text) : text };
   }
@@ -139,5 +146,8 @@ export class Seat {
     for (const go of this.waiting.splice(0)) go();
   }
 }
+
+/** A ready quiz whose questions have one right answer each. */
+export const READY = "rc-people-joseph-1";
 
 export type { Role };

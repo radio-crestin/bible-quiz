@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Lang } from "../shared/text";
 import { LANGUAGES, matching } from "./languages";
 import { Dialog, Icon } from "./ui";
-import { lang, t } from "./words";
+import { chooseLang, lang, t } from "./words";
 
 /** Says which language the page is in, and opens the window to choose another. */
 export function LanguageButton() {
@@ -26,7 +26,7 @@ function LanguageWindow({ onClose }: { onClose: () => void }) {
   useEffect(() => void (matchMedia("(hover: hover) and (pointer: fine)").matches && field.current?.focus()), []);
   const type = (what: string) => (setTyped(what), setAt(what.trim() ? 0 : mine));
   const choose = (id: Lang) => {
-    lang.set(id);
+    chooseLang(id);
     field.current?.closest("dialog")?.close();
   };
   const press = (e: KeyboardEvent) => {

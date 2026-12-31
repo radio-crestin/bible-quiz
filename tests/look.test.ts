@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { largest, shares } from "../src/client/fit";
 
 const css = (file: string) => Bun.file(`src/client/styles/${file}.css`).text();
 const named = new Map([...(await css("base")).split("}")[0]!.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/g)].map(([, name, color]) => [name!, color!]));
@@ -24,6 +25,19 @@ test("the four answers keep their colours in one order, and each knows its words
   expect(names).toEqual(["pink", "orange", "mint", "purple"]);
   const game = await css("game");
   for (const name of names) expect(game).toMatch(new RegExp(`\\.${name} \\{ --c: var\\(--${name}\\); --t: (#fff|var\\(--ink\\)); \\}`));
+});
+
+test("the buttons that add to a quiz have a row each beside the slides, where two in a row would not hold their words", async () => {
+  const [wide, small] = (await css("panel")).split("@media (max-width: 760px), (max-height: 480px) {") as [string, string];
+  expect(wide.match(/^\.strip-add \{[^}]*\}/m)![0]).not.toContain("columns");
+  expect(wide.match(/\.strip-add button \{[^}]*\}/)![0]).toMatch(/padding: \d+px 1\dpx/);
+  expect(small).toMatch(/\.strip-add \{ grid-template-columns: 1fr 1fr;/); // a phone is wide enough
+});
+
+test("the button that passes over a video never shrinks below its words, and on a phone what stands beside it makes room", async () => {
+  const game = await css("game");
+  expect(game).toContain(".go.skip { flex: none; }");
+  expect(game).toMatch(/@media \(max-width: \d+px\) \{ [^@]*\.go\.skip \.long, \.mine-foot:has\(\.skip\) \.team-tag \{ display: none; \}/);
 });
 
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -84,6 +98,35 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   expect(rules("play")).not.toBe("");
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
   for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+});
+
+test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
+  const phone = await Bun.file("src/client/phone.tsx").text(), place = /<div class="([\w-]+)"><h1>\{slide\.text \?/.exec(phone)![1]!;
+  expect(phone).toContain("words(asks, asks.parentElement!, least())");
+  const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => ({ of: of!.trim(), says: says! }));
+  const cards = rules.filter(({ of }) => /^\.turn \.sheet(\.pictured)?(:not\(.*\))?$/.test(of));
+  expect(cards.find(({ of }) => of === ".turn .sheet")!.says).toContain("grid-template: minmax(0, 1fr) / minmax(0, 1fr);");
+  for (const { of, says } of cards) expect({ of, rows: /grid-template(-rows)?: (?!minmax\(0, 1fr\))/.test(says), loose: /(place|align)-content: (?!stretch)/.test(says) }).toEqual({ of, rows: false, loose: false });
+  expect(rules.find(({ of }) => of === `.turn .${place}`)?.says).toMatch(/grid-template-columns: minmax\(0, 1fr\);.* min-height: 0;/); // else it grows with the words after all, or as wide as a long one
+  for (const file of new Bun.Glob("*.css").scanSync("src/client/styles")) if (file !== "game.css") expect(await css(file.slice(0, -4))).not.toMatch(new RegExp(`\\.${place}\\b`)); // a name of its own: the rules of another page once reached in here
+});
+
+test("letters get smaller only until they fit, and never smaller than the least that is easy to read", () => {
+  const sized = (high: number, room: number, least?: number) => { let part = 0; const last = largest((now) => (part = now), () => high * part <= room, least); expect(last).toBe(part); return part; };
+  expect(sized(100, 100)).toBe(1);
+  expect(sized(100, 80)).toBeCloseTo(0.79, 5);
+  expect([sized(100, 10), sized(100, 10, 0.8), sized(100, 85, 1)]).toEqual([0.5, 0.8, 1]);
+});
+
+test("the rows of the answers fill their place, whatever they need: a short one has all of it, and the long ones share the rest alike", () => {
+  expect(shares([30, 30, 50, 30], 200)).toEqual([45, 45, 65, 45]);
+  expect(shares([100, 30, 100, 30], 200)).toEqual([70, 30, 70, 30]);
+  expect(shares([100, 100, 100, 100], 200)).toEqual([50, 50, 50, 50]);
+  for (const needs of [[10, 200, 60, 90], [70], [500, 40], [40, 60, 100]]) {
+    const high = shares(needs, 200);
+    expect(high.reduce((sum, height) => sum + height)).toBeCloseTo(200, 5);
+    high.forEach((height, n) => expect(height >= needs[n]! - 1e-9 || height >= Math.max(...high) - 1e-9).toBe(true)); // only the highest ones scroll
+  }
 });
 
 test("for less motion there are no transitions at all: with a very short one, letters that are made to fit are measured as they were before", async () => {
@@ -150,4 +193,13 @@ test("the scrollbars are the site's own with a mouse, and are seen on whatever t
     const mixed = `#${rgb(of(on)).map((c) => Math.round((c * .35 + .65) * 255).toString(16).padStart(2, "0")).join("")}`;
     expect({ on, seen: contrast(mixed, of(on)) > 3 }).toEqual({ on, seen: true });
   }
+});
+
+test("the browser moves every bar of time by itself: one that the page moves with each of its drawings stands still in between", async () => {
+  const pages = (await Promise.all(["ui", "phone", "pages/screen", "report"].map((f) => Bun.file(`src/client/${f}.tsx`).text()))).join("\n");
+  expect(pages.match(/<TimeBar\b/g)!.length).toBeGreaterThanOrEqual(3); // the phone, the big screen, and the window for reporting
+  expect(pages.match(/class=\{?["`]time\b/g)).toHaveLength(1); // drawn in one place
+  const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, of]) => /\.time\b|\.go\b/.test(of!));
+  expect(rules.length).toBeGreaterThan(8);
+  expect(rules.filter(([, , says]) => /var\(--part|transition:[^;]*(width|left|transform)/.test(says!)).map(([, of]) => of!.trim())).toEqual([]);
 });

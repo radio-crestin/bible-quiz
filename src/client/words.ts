@@ -1,6 +1,9 @@
+import { isEnglish, languageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
+import { MAKE } from "./words-make";
+import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
@@ -9,7 +12,9 @@ import { TEAMS } from "./words-teams";
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...LOOK,
+  ...MAKE,
   ...ONLINE,
+  ...MEDIA,
   ...TEAMS,
   ...SHARE,
   back: ["Înapoi", "Back"],
@@ -23,7 +28,7 @@ const WORDS = {
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
   musicTitle: ["Muzica pe ecranul mare", "Music on the big screen"],
-  musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoane.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the phones stay silent."],
+  musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoanele celorlalți.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the other phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
   gameMusic: ["Muzica jocului", "The game's own music"],
   gameMusicHint: ["Doar cât intră jucătorii.", "Only while people join."],
@@ -57,11 +62,15 @@ const WORDS = {
   clear: ["Șterge ce ai scris", "Clear"],
   themes: ["Subiect", "About"],
   allThemes: ["Toate", "All"],
+  general: ["Generale", "General"],
+  made: ["De la jucători", "From players"],
   books: ["Cărți ale Bibliei", "Books of the Bible"],
   people: ["Oameni", "People"],
   events: ["Întâmplări", "Events"],
   topics: ["Teme", "Topics"],
   publicOnes: ["Pentru toți", "For everyone"],
+  madeAll: ["Toate de la jucători", "All from players"],
+  generalAll: ["Toate cele generale", "All the general ones"],
   booksAll: ["Toate cărțile", "All the books"],
   peopleAll: ["Toți oamenii", "All the people"],
   eventsAll: ["Toate întâmplările", "All the events"],
@@ -79,7 +88,8 @@ const WORDS = {
   searchAll: ["Caută în toate temele", "Search all the themes"],
   showAll: ["Arată-le pe toate", "Show them all"],
   more: ["Încarcă mai multe concursuri", "Load more quizzes"],
-  credit: ["Cele mai multe întrebări sunt de la", "Most of the questions are from"],
+  credit: ["Întrebările concursurilor noastre sunt de la", "The questions of our own quizzes are from"],
+  and: ["și", "and"],
   noPublic: ["Încă nu există concursuri publice.", "There are no public quizzes yet."],
   start: ["Pornește", "Start"],
   source: ["Sursa întrebărilor:", "Questions from:"],
@@ -239,7 +249,7 @@ const WORDS = {
   signInAgain: ["Ai intrat în cont acum mai mult de o zi. Ieși din cont, intră din nou și apoi șterge-l.", "You signed in more than a day ago. Sign out, sign in again, and then delete it."],
   privacy: ["Politica de confidențialitate", "Privacy policy"],
   terms: ["Termeni de folosire", "Terms of use"],
-  openSource: ["Codul e open source, pe GitHub", "The code is open source, on GitHub"],
+  openSource: ["Cod open source pe GitHub", "Open source on GitHub"],
   badSignIn: ["Adresa de email sau parola este greșită.", "The email or the password is wrong."],
   forgot: ["Ai uitat parola?", "Forgot your password?"],
   forgotTitle: ["Alege o parolă nouă", "Choose a new password"],
@@ -312,6 +322,7 @@ const WORDS = {
   edit: ["Modifică", "Edit"],
   copy: ["Fă o copie", "Make a copy"],
   remove2: ["Șterge", "Delete"],
+  forYou: ["Te așteaptă", "Waiting for you"],
   reports: ["Întrebări raportate", "Reported questions"],
   reportsHint: ["Jucătorii cred că răspunsul e altul. Verifică, apoi corectează întrebarea sau respinge raportul.", "Players think the answer is another one. Check, then correct the question or dismiss the report."],
   inQuizzes: ["În:", "In:"],
@@ -425,9 +436,14 @@ const WORDS = {
 
 type Word = keyof typeof WORDS;
 
-const stored = localStorage.getItem("bq:lang");
-export const lang = store<Lang>(stored === "ro" || stored === "en" ? stored : navigator.languages.some((l) => l.startsWith("ro")) ? "ro" : "en");
-lang.watch(() => localStorage.setItem("bq:lang", lang.value));
+const known = (what?: string | null) => (what === "ro" || what === "en" ? what : null);
+/** The installed app opens at "?app=en": the language it was installed in. That is a choice too, kept until another is made. */
+const installed = known(/^\?app=(\w+)$/.exec(location.search)?.[1]);
+if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("bq:lang", installed);
+/** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
+export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
+/** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
+export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
@@ -454,6 +470,7 @@ const COUNTED = {
   waiting: [["persoană așteaptă", "persoane așteaptă"], ["person waiting", "people waiting"]],
   here: [["persoană aici", "persoane aici"], ["person here", "people here"]],
   team: [["echipă", "echipe"], ["team", "teams"]],
+  chose: [["jucător a ales asta", "jucători au ales asta"], ["player chose this", "players chose this"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   game: [["joc", "jocuri"], ["game", "games"]],
   robot: [["robot", "roboți"], ["robot", "robots"]],
@@ -503,7 +520,7 @@ const MISTAKES: Record<string, readonly [string, string]> = {
   options: ["trebuie să aibă 2, 3 sau 4 variante de răspuns.", "it needs 2, 3 or 4 answer options."],
   seconds: ["timpul (seconds) trebuie să fie un număr întreg, de la 5 la 240.", "its time (seconds) must be a whole number from 5 to 240."],
   points: ["punctele (points) trebuie să fie un număr întreg, de la 0 la 5.000.", "its points must be a whole number from 0 to 5,000."],
-  type: ["tipul slide-ului (type) poate fi doar question sau info.", "its type can only be question or info."],
+  type: ["tipul slide-ului (type) poate fi doar question, info sau video.", "its type can only be question, info or video."],
   slides: ["Lista de slide-uri (slides) lipsește sau are peste 100 de slide-uri.", "The list of slides is missing, or has over 100 slides."],
   title: ["Lipsește titlul (title).", "The title is missing."],
   url: ["Adresa sursei (source, url) trebuie să înceapă cu https:// sau http://", "The source's address (source, url) must start with https:// or http://"],

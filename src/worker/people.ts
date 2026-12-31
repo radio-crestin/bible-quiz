@@ -19,11 +19,12 @@ export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const of = <T>(sql: string) => db.prepare(sql).bind(who.id);
-  const [user, accounts, sessions, assistants] = await db.batch<Record<string, any>>([
+  const [user, accounts, sessions, assistants, files] = await db.batch<Record<string, any>>([
     of('SELECT email, name, "onTop", "createdAt" FROM "user" WHERE id = ?'),
     of('SELECT "providerId", "accountId", "createdAt" FROM account WHERE "userId" = ?'),
     of('SELECT "createdAt", "expiresAt" FROM session WHERE "userId" = ?'),
     of('SELECT c.name, o.scopes::text AS scopes, o."createdAt" FROM "oauthConsent" o JOIN "oauthClient" c ON c."clientId" = o."clientId" WHERE o."userId" = ?'),
+    of("SELECT id, kind, state, sent, made_at FROM media WHERE owner_id = ? ORDER BY made_at"),
   ]);
   const { email, name, onTop, createdAt } = user!.results[0]!;
   return {
@@ -33,6 +34,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
     },
     signedIn: sessions!.results.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants!.results.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
+    files: files!.results.map((f) => ({ id: f.id, kind: f.kind, state: f.state, bytes: f.sent, since: new Date(f.made_at).toISOString() })),
   };
 }
 
@@ -80,6 +82,7 @@ export async function forget(db: Database, now: number) {
   await db.batch([
     db.prepare('DELETE FROM "rateLimit" WHERE "lastRequest" < ?').bind(now - HOUR), // holds addresses
     db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
+    db.prepare("DELETE FROM wish WHERE day < ?").bind(dayOf(now)),
     db.prepare("DELETE FROM game WHERE began < ?").bind(now - HISTORY_DAYS * 24 * HOUR),
     ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "expiresAt" < ?`).bind(past)),
   ]);

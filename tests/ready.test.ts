@@ -1,25 +1,55 @@
 import { Glob } from "bun";
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
-import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
-import { everyReady } from "../scripts/ready/load";
-import { putReady } from "../src/worker/shelf";
+import { type Made, type Ready, asked, collection, compose } from "../scripts/quizzes/compose";
+import { composeEbiblia, ebiblia, pack, second as packed } from "../scripts/quizzes/ebiblia";
+import { everyReady } from "../scripts/quizzes/load";
+import { hasEbiblia, putReady } from "../src/worker/shelf";
 import { table } from "./database";
-import { lookAlikes } from "../scripts/ready/same";
+import { lookAlikes } from "../scripts/quizzes/same";
 
 setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const all = await collection();
 const made = compose(all);
 const translated = all.filter((q) => q.en);
+/** The second source: only what the first doesn't have. None where the setting with them is not there, as in the public code. */
+const second = packed().questions;
+const both = [...all, ...second];
+const lines = async (file: string) => (await Bun.file(`content/${file}`).text()).trim().split("\n").map((l) => l.split("\t"));
 
 describe("the questions of Resurse Creștine", () => {
+  test("and of ebiblia.pro are the only ones the site offers, each with their name and their options: three, or two where the third was only a dash", async () => {
+    const from = { "Resurse Creștine": new Set(all.map((q) => q.id)), "ebiblia.pro": new Set(second.map((q) => q.id)) };
+    for (const { id, quiz } of await everyReady()) {
+      const name = id.startsWith("rc-") ? "Resurse Creștine" : "ebiblia.pro", theirs = from[name];
+      expect([id, quiz.source?.name]).toEqual([id, name]);
+      expect([id, quiz.slides.filter((s) => s.type !== "question" || !theirs.has(s.id!))]).toEqual([id, []]);
+    }
+    expect(both.filter((q) => !q.from.some((at) => q.id === `rc-${at}` || q.id === `eb-${at}`) || !(q.ro.o.length === 3 || (q.ro.o.length === 2 && q.right.length === 1))).map((q) => q.id)).toEqual([]);
+  });
+
+  test("are written with the right letters and signs, in both languages", () => {
+    // What a machine can see; the words themselves were read one by one.
+    const wrong: [string, RegExp][] = [
+      ["old letters, straight quotes, or signs of another alphabet", /[şţŞŢ"'`àáãèìòùǎĭ]/], ["two spaces, or one at an edge", /\s\s|^\s|\s$/], ["a space before a sign, or none after it", /\s[,.;:?!”»]|[\p{L}][,;?!][\p{L}]/u],
+      ["dots instead of …", /\.\./], ["a gap that is not six underscores", /(?<!_)(_{1,5}|_{7,})(?!_)/], ["a small letter at the start", /^\p{Ll}/u],
+    ];
+    const said = both.flatMap((q) => [q.ro, q.en!].flatMap((w) => [w.q, ...w.o].map((s) => [q.id, s] as const)));
+    for (const [why, sign] of wrong) expect([why, said.filter(([, s]) => sign.test(s))]).toEqual([why, []]);
+    expect(both.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => o.endsWith(".")).map((o) => [q.id, o]))).toEqual([]);
+    expect(both.filter((q) => q.ro.q.split("______").length !== q.en!.q.split("______").length).map((q) => q.id)).toEqual([]);
+    const romanian = both.flatMap((q) => [q.ro.q, ...q.ro.o].map((s) => [q.id, s] as const));
+    expect(romanian.filter(([, s]) => /\bcap\. ?\d|\b(V\.T|N\.T|Prov)\.|\b\d{1,3} \d{3}\b|(?<![\d.,])\d{4}/.test(s))).toEqual([]); // capitolul, Vechiul Testament; 10.000
+    expect(both.flatMap((q) => [...q.ro.o, ...q.en!.o].filter((o) => !/[\p{L}\d]/u.test(o)).map((o) => [q.id, o]))).toEqual([]); // an option says something
+    for (const [open, close] of ["„”", "«»", "“”"].map((s) => [...s] as [string, string])) expect(both.filter((q) => [q[open === "“" ? "en" : "ro"]!].some((w) => [w.q, ...w.o].some((s) => s.split(open).length !== s.split(close).length))).map((q) => [open, q.id])).toEqual([]);
+  });
+
   test("each is there once: what looks like a copy was read, and is another question", async () => {
-    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
-    const asked = all.flatMap((q) => q.from);
-    expect(new Set(asked).size).toBe(asked.length);
-    const read = new Set((await Bun.file("content/resurse-crestine/different.txt").text()).trim().split("\n"));
-    expect(lookAlikes(translated).filter((pair) => !read.has(pair))).toEqual([]);
+    expect(new Set(both.map((q) => q.id)).size).toBe(both.length);
+    for (const some of [all, second]) expect(new Set(some.flatMap((q) => q.from)).size).toBe(some.flatMap((q) => q.from).length);
+    const read = new Set((await lines("resurse-crestine/different.txt")).flat()); // none of ebiblia.pro's looks like another one
+    expect(lookAlikes(both).filter((pair) => !read.has(pair))).toEqual([]);
   });
 
   test("none of the 19,557 read is missing: each is a question here, a copy of one, or left out with the reason", async () => {
@@ -46,11 +76,63 @@ describe("the questions of Resurse Creștine", () => {
   });
 
   test("their options and right ones are whole in both languages", () => {
-    for (const q of translated) {
+    for (const q of both) {
       expect(q.en!.o.length).toBe(q.ro.o.length);
       expect([...q.ro.o, ...q.en!.o, q.ro.q, q.en!.q].every((s) => s.trim())).toBe(true);
       expect(q.right.every((k) => k < q.ro.o.length)).toBe(true);
     }
+  });
+});
+
+describe("the setting with the quizzes of ebiblia.pro", () => {
+  const made = (id: string) => ({ ...all.find((q) => q.en && q.right.length === 1)!, id });
+  const two = { questions: [made("eb-1"), made("eb-2")], plans: [{ id: "eb-made-up", theme: "topics" as const, title: { ro: "Unu", en: "One" }, about: { ro: "a", en: "a" }, description: { ro: "b", en: "b" }, keywords: [{ ro: "c", en: "c" }], questions: ["eb-1", "eb-2"] }] };
+
+  test("holds them whole, and without it there are none; one that is cut off counts as none", () => {
+    expect(packed(pack(two))).toEqual(two);
+    expect(composeEbiblia(packed(pack(two))).map((m) => [m.id, m.quiz.slides.length, m.quiz.source?.name])).toEqual([["eb-made-up", 2, "ebiblia.pro"]]);
+    expect(packed("")).toEqual({ questions: [], plans: [] });
+    const say = spyOn(console, "warn").mockImplementation(() => {});
+    expect(packed(pack(two).slice(0, 80))).toEqual({ questions: [], plans: [] });
+    expect(say.mock.calls).toEqual([[expect.stringContaining("EBIBLIA_QUIZZES can't be read")]]);
+    say.mockRestore();
+  });
+
+  test("when it is forgotten, a new version leaves the quizzes that are online, and their leaderboards", async () => {
+    const { db, d1, quizzes } = await table();
+    const first = compose(all).slice(0, 2), theirs = composeEbiblia(two), online = async () => (await quizzes.list()).map((q) => q.id).sort();
+    await putReady(d1, first);
+    expect(await hasEbiblia(d1)).toBe(false);
+    await putReady(d1, [...first, ...theirs]);
+    await db.query("INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES ('eb-made-up', 'p', 'n', 1, 1, 1)").run();
+    await putReady(d1, first.slice(0, 1));
+    expect(await online()).toEqual(["eb-made-up", first[0]!.id].sort());
+    expect(await hasEbiblia(d1)).toBe(true); // so the page goes on naming them
+    expect((await db.query("SELECT 1 FROM result WHERE quiz_id = 'eb-made-up'").all()).length).toBe(1);
+    await putReady(d1, [first[0]!, { ...theirs[0]!, id: "eb-another" }]); // it is there again, with another quiz
+    expect(await online()).toEqual(["eb-another", first[0]!.id].sort());
+  });
+});
+
+describe.skipIf(!second.length)("the quizzes with the questions of ebiblia.pro", () => {
+  test("have each question once in all, are of a good length, name their source with a link, and share no name with another", async () => {
+    const [theirs, title] = [await ebiblia(), new Set(made.flatMap((m) => [m.quiz.title.ro, m.quiz.title.en]))];
+    expect(theirs.flatMap((m) => m.questions).sort()).toEqual(second.map((q) => q.id).sort());
+    for (const { id, quiz } of theirs) {
+      expect([id, quizProblems(quiz)]).toEqual([id, []]);
+      expect([id, /^eb-[a-z][a-z-]*[a-z]$/.test(id), quiz.slides.length >= 8 && quiz.slides.length <= 20]).toEqual([id, true, true]);
+      expect([id, quiz.source]).toEqual([id, { name: "ebiblia.pro", url: "https://ebiblia.pro/#quiz" }]);
+      expect([id, quiz.keywords!.length >= 3, Boolean(quiz.theme && quiz.about)]).toEqual([id, true, true]);
+      for (const words of [quiz.title, quiz.description, quiz.about!, ...quiz.keywords!]) expect([id, Boolean(words.ro && words.en)]).toEqual([id, true]);
+      for (const words of [quiz.title.ro!, quiz.title.en!]) { expect([words, title.has(words)]).toEqual([words, false]); if (quiz.title.ro !== quiz.title.en || words === quiz.title.ro) title.add(words); }
+    }
+  });
+
+  test("are found by the words that the site's other quizzes and filters use", async () => {
+    const { d1, quizzes } = await table();
+    await putReady(d1, await ebiblia());
+    for (const [typed, id] of [["profeți isaia ezechiel osea", "eb-wise-words-and-visions"], ["împărații", "eb-solomon-to-exile-and-back"], ["samariteanul milostiv", "eb-words-and-parables-of-jesus"], ["Nașterea Domnului", "eb-from-the-manger-to-the-trial"], ["kings", "eb-solomon-to-exile-and-back"]])
+      expect([typed, (await quizzes.search(typed!))[0]?.id]).toEqual([typed!, id]);
   });
 });
 
@@ -67,7 +149,7 @@ describe("the quizzes made from them", () => {
     expect(new Set(made.map((m) => m.quiz.title.ro)).size).toBe(made.length);
     for (const { id, quiz } of made) {
       expect([id, quizProblems(quiz)]).toEqual([id, []]);
-      expect([id, quiz.slides.length >= 5 && quiz.slides.length <= 24]).toEqual([id, true]);
+      expect([id, quiz.slides.length >= 8 && quiz.slides.length <= 24]).toEqual([id, true]);
       expect(quiz.source).toMatchObject({ url: expect.stringContaining("resursecrestine.ro"), license: { name: "CC BY-NC-SA 3.0" } });
       expect(quiz.keywords!.length).toBeGreaterThan(0);
       for (const words of [quiz.title, quiz.description, ...quiz.keywords!]) expect([id, Boolean(words.ro && words.en)]).toEqual([id, true]);
@@ -127,11 +209,11 @@ describe("Nașterea Domnului Isus", () => {
 
   test("comes to the quizzes already online too: their links and leaderboards stay, and so does what people wrote", async () => {
     const { db, d1, quizzes } = await table();
-    const ready = (await everyReady()).filter((r) => ["christmas", "easy-start", "rc-events-nativity-1", "rc-events-nativity-2"].includes(r.id));
+    const ready = (await everyReady()).filter((r) => ["rc-events-nativity-1", "rc-events-nativity-2", "rc-events-nativity-3", "rc-events-nativity-4"].includes(r.id));
     expect(ready.length).toBe(4);
     await putReady(d1, ready.map((r) => ({ ...r, quiz: JSON.parse(old(r.quiz)) })));
     const changed = ready.at(-1)!.id; // by the site's owner: the next version leaves it as it is, but for this name
-    await db.query("UPDATE quiz SET data = replace(data, '(2)', '(al meu)'), version = 2 WHERE id = ?").run(changed);
+    await db.query("UPDATE quiz SET data = replace(data, '(4)', '(al meu)'), version = 2 WHERE id = ?").run(changed);
     const { id: mine } = await quizzes.create({ title: { ro: "De Crăciun" }, keywords: [{ ro: "Crăciun", en: "Christmas" }], slides: [] });
     const written = async (id: string) => (await db.query("SELECT data FROM quiz WHERE id = ?").get(id)).data as string;
     const before = await written(mine);
@@ -145,7 +227,7 @@ describe("Nașterea Domnului Isus", () => {
     for (const { id } of ready) expect([id, (await written(id)).includes("Crăciun")]).toEqual([id, false]);
     expect(await written(mine)).toBe(before);
     expect(await db.query("SELECT count(*) AS n FROM result").get()).toEqual({ n: 4 });
-    for (const typed of ["Crăciun", "craciu", "Crăciunul", "nasterea domnului isus"]) expect([typed, (await quizzes.search(typed)).map((q) => q.id)]).toEqual([typed, expect.arrayContaining(["christmas", changed])]);
+    for (const typed of ["Crăciun", "craciu", "Crăciunul", "nasterea domnului isus"]) expect([typed, (await quizzes.search(typed)).map((q) => q.id)]).toEqual([typed, expect.arrayContaining(["rc-events-nativity-1", changed])]);
   });
 });
 
@@ -197,6 +279,24 @@ describe("the database", () => {
     expect(await db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(first.id)).toEqual({ games: 4, ended: 3, score: 1500 });
   });
 
+  test("keeps the leaderboard of one whose words were only corrected or whose questions only changed places, and starts it again where another option is right now", async () => {
+    const { db, d1 } = await table();
+    const [first, second, third] = made as [Made, Made, Made];
+    await putReady(d1, ready([first, second, third]));
+    for (const { id } of [first, second, third]) {
+      await db.query("INSERT INTO result VALUES (?, 'someone', 'Miriam27', 900, 1, 1)").run(id);
+      await db.query("INSERT INTO play VALUES (?, 4, 3, 1500)").run(id);
+    }
+    const change = (m: Made, to: (s: Extract<Made["quiz"]["slides"][number], { type: "question" }>) => object): Made => ({ ...m, quiz: { ...m.quiz, slides: m.quiz.slides.map((s, i) => (i || s.type !== "question" ? s : { ...s, ...to(s) })) } as Made["quiz"] });
+    const words = change(first, (s) => ({ text: { ro: "Altă literă?", en: "Another letter?" }, options: s.options.map((o) => ({ ...o, text: { ro: `${o.text.ro}!`, en: `${o.text.en}!` } })) }));
+    const right = change(second, (s) => ({ options: s.options.map((o) => ({ ...o, correct: !o.correct })) }));
+    const order = { ...third, quiz: { ...third.quiz, slides: third.quiz.slides.toReversed() } };
+    expect(await putReady(d1, ready([words, right, order]))).toBe(true);
+    expect((await db.query("SELECT data::json #>> '{slides,0,text,ro}' AS ro FROM quiz WHERE id = ?").get(first.id))).toEqual({ ro: "Altă literă?" });
+    expect((await db.query("SELECT quiz_id AS id FROM result ORDER BY quiz_id").all()).map((r) => r.id)).toEqual([first.id, third.id].sort());
+    expect((await db.query("SELECT quiz_id AS id FROM play WHERE ended = 3 ORDER BY quiz_id").all()).map((r) => r.id)).toEqual([first.id, third.id].sort());
+  });
+
   test("has all of them, each question once in the search, in the order of the list", async () => {
     const { db, d1, quizzes } = await table();
     const all = await everyReady();
@@ -205,6 +305,10 @@ describe("the database", () => {
     expect(await n("SELECT count(*) AS n FROM quiz")).toBe(all.length);
     expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
     expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
+    // The words of each are in its row, but for the few too long for any row: from anywhere else, a search takes twenty times as long.
+    const outside = "FROM quiz_search WHERE pg_column_toast_chunk_id(words) IS NOT NULL";
+    expect(await n(`SELECT count(*) AS n ${outside} AND pg_column_size(words) < 8000`)).toBe(0);
+    expect(await n(`SELECT count(*) AS n ${outside}`)).toBeLessThan(5);
     expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
   }, 120_000);
 });

@@ -1,14 +1,16 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mailbox } from "../scripts/mailbox";
+import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
+import type { Question } from "../src/shared/quiz";
 import { Alone } from "../src/worker/alone";
+import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
 import { HISTORY_DAYS, forget } from "../src/worker/people";
 import { noteGame } from "../src/worker/plays";
 import { Reports } from "../src/worker/reports";
 import { tellOwner } from "../src/worker/waiting";
 import { table, viewer } from "./database";
-import { Person, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
+import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -21,7 +23,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "quizzes/easy-start"];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -45,7 +47,8 @@ describe("whose the admin area is", () => {
     const nowhere = await new Person().send("GET", "/api/nothing-here");
     const refused = async (person: Person) => {
       for (const way of ["/api/", "/-/"]) for (const path of ADMIN) expect(await person.send("GET", `${way}admin/${path}`)).toEqual(nowhere);
-      for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/easy-start/${act}`, { version: 1 })).toEqual(nowhere);
+      for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/${READY}/${act}`, { version: 1 })).toEqual(nowhere);
+      for (const act of ["decide", "undo"]) expect(await person.send("POST", `/api/admin/doubts/${act}`, { id: "rc-2011-05-69", decision: "out" })).toEqual(nowhere);
     };
     expect(nowhere).toMatchObject({ status: 404, body: { error: "missing" } });
     for (const person of [new Person(), ana, thief]) await refused(person);
@@ -302,14 +305,33 @@ describe("sharing a quiz", () => {
     expect((await owner.send("POST", `/api/admin/quizzes/${good.id}/approve`, { version })).body.error).toBe("problems");
   });
 
+  test("a doubtful question is decided on the site: the next game has it so, everybody's list says so, and it can be taken back", async () => {
+    const list = async () => (await owner.send("GET", "/api/admin/doubts")).body as Doubts;
+    const before = await list(), waits = async () => (await owner.send("GET", "/api/me")).body.doubts as number;
+    const { id, question, proposal, quiz: at, quizzes } = before.open[0]!;
+    expect(await waits()).toBe(before.open.length);
+    expect((await ana.send("GET", "/api/me")).body.doubts).toBeUndefined();
+    const asked = async () => ((await ana.send("GET", `/api/quizzes/${at}`)).body.quiz.slides as Question[]).find((s) => s.id === id);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "taken", was: question })).body.quizzes).toBeGreaterThanOrEqual(quizzes); // an untouched copy in somebody's account is corrected too
+    expect((await asked())!.options).toEqual(proposal.options);
+    expect(await waits()).toBe(before.open.length - 1);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "kept", was: question })).status).toBe(409);
+    expect((await owner.send("POST", "/api/admin/doubts/undo", { id })).status).toBe(200);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "out", was: question })).body).toEqual({ quizzes });
+    expect(await asked()).toBeUndefined();
+    expect((await owner.send("POST", "/api/admin/doubts/undo", { id })).status).toBe(200);
+    expect((await asked())!.options).toEqual(question.options);
+    expect((await list()).open.map((d) => d.id)).toEqual(before.open.map((d) => d.id));
+  });
+
   test("the owner's own is public at once, and leaves when they say so; a ready one can't be refused", async () => {
     const { id } = (await owner.send("POST", "/api/quizzes", quiz(own()))).body;
     expect((await owner.send("PUT", `/api/quizzes/${id}/share`, true)).body).toMatchObject({ public: true, shared: { standing: "public" } });
     const changed = (await owner.send("GET", `/api/quizzes/${id}`)).body;
     expect((await owner.send("PUT", `/api/quizzes/${id}`, { version: changed.version, quiz: quiz("Schimbat") })).body.public).toBe(true);
     expect((await owner.send("PUT", `/api/quizzes/${id}/share`, false)).body).toMatchObject({ public: false, shared: { standing: "private", asked: true } });
-    const { version } = (await owner.send("GET", "/api/admin/quizzes/easy-start")).body;
-    expect((await owner.send("POST", "/api/admin/quizzes/easy-start/refuse", { version })).status).toBe(409);
+    const { version } = (await owner.send("GET", `/api/admin/quizzes/${READY}`)).body;
+    expect((await owner.send("POST", `/api/admin/quizzes/${READY}/refuse`, { version })).status).toBe(409);
   });
 
   /** In a database of its own, with one public quiz of Dan's. */

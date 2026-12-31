@@ -1,13 +1,17 @@
 import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
+import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
+import type { Decision, Doubts } from "../worker/doubts";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropGame, keepPass, passOf, passes } from "./live";
 import { go } from "./route";
 import { tell, tellSaved } from "./steps";
 import { store, useStore } from "./store";
 import { notRight, t } from "./words";
+import { WRITE_TO } from "../shared/media";
+import { fill } from "./words-look";
 
 export type { QuizCard, QuizFull, Subject, Viewer };
 
@@ -18,7 +22,8 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
+      big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -41,14 +46,17 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; mail: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; /** Whether it has the quizzes from ebiblia.pro. */ ebiblia: boolean; files: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
+/** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
+export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }
+export interface Chosen { title: Text; wanted: number; questions: Picked[]; sources: NonNullable<Quiz["source"]>[] }
 /** Where the site's code can be read, once everyone can. */
 export const source = store<string | null>(null);
 export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});
 
 /** Who is signed in: undefined until the server says. */
-export type Me = Viewer & { reports: number; waiting?: number }; // reports: the questions reported to them; waiting: for the site's owner alone, the quizzes that wait for their yes
+export type Me = Viewer & { reports: number; waiting?: number; doubts?: number }; // reports: the questions reported to them; for the site's owner alone, waiting: the quizzes that wait for their yes, doubts: the questions that do
 export const me = store<Me | null | undefined>(undefined);
 export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me").catch(() => null));
 /** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
@@ -78,6 +86,8 @@ export const quizzes = {
   some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
+  /** Of the questions that are here, by their ids. */
+  make: (title: Text, questions: string[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),
   /** The quiz as it would be saved, and what is still to be finished in it. */
   check: (quiz: unknown) => call<{ quiz: Quiz; problems: QuizFull["problems"] }>("POST", "/api/quizzes/check", quiz),
@@ -91,6 +101,13 @@ export const reports = {
   list: () => call<Report[]>("GET", "/api/reports"),
   dismiss: (ids: number[]) => call<null>("POST", "/api/reports/dismiss", ids),
   correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
+};
+
+/** The questions that are wrong or doubtful, for the site's owner. */
+export const doubts = {
+  list: () => call<Doubts>("GET", "/api/admin/doubts"),
+  decide: (id: string, decision: Decision, was: Question, own?: Question) => call<{ quizzes: number }>("POST", "/api/admin/doubts/decide", { id, decision, was, own }),
+  undo: (id: string) => call<null>("POST", "/api/admin/doubts/undo", { id }),
 };
 
 /** Another quiz in the same room: everyone in it stays. */
