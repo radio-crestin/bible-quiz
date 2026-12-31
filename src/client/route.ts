@@ -1,11 +1,12 @@
 import { options } from "preact";
 import { useEffect } from "preact/hooks";
 import { addressIn, pageOf } from "../shared/address";
+import { FROM_APP } from "../shared/app";
 import { store } from "./store";
 import { lang } from "./words";
 
-/** In the app from a store, which says so after the browser's own name: app/. */
-export const inStoreApp = /\bBibleQuizApp\//.test(navigator.userAgent);
+/** In the app from a store: app/. */
+export const inStoreApp = FROM_APP.test(navigator.userAgent);
 /** Opened as an app, from its own icon: there, no browser button goes back. */
 export const inApp = inStoreApp || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 

@@ -56,10 +56,10 @@ class Quiz : Activity() {
         setContentView(web)
         if (SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
-            // The page leaves room for the phone's bars, but web views before 136 don't tell it of them, nor of the keyboard before 139.
+            // Blue stays behind the clock, where a page that is scrolled would hide it. At the other edges the page leaves room itself, but web views before 136 don't tell it how much.
             val old = (WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0) < 136
             (web.parent as View).setOnApplyWindowInsetsListener { around, room ->
-                val ours = room.getInsets(if (old) Type.ime() or Type.systemBars() or Type.displayCutout() else Type.ime())
+                val ours = room.getInsets(if (old) Type.ime() or Type.systemBars() or Type.displayCutout() else Type.ime() or Type.statusBars())
                 around.setPadding(ours.left, ours.top, ours.right, ours.bottom)
                 room.inset(ours)
             }
@@ -104,7 +104,7 @@ class Quiz : Activity() {
             outside(request.url)
             return true
         }
-        override fun onPageCommitVisible(view: WebView, url: String) {
+        override fun onPageFinished(view: WebView, url: String) {
             if (drawn) return
             drawn = true
             view.invalidate()

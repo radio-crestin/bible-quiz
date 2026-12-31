@@ -40,8 +40,9 @@ final class Quiz: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownlo
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
-        web.scrollView.contentInsetAdjustmentBehavior = .never // the page leaves room for the phone's bars itself
+        web.scrollView.contentInsetAdjustmentBehavior = .never // at the lower edge and the sides the page leaves room itself
         web.scrollView.showsVerticalScrollIndicator = false
+        web.scrollView.showsHorizontalScrollIndicator = false
         web.isOpaque = false // blue, as the launch screen, until the page is there
         web.backgroundColor = UIColor(named: "Blue")
         return web
@@ -51,9 +52,16 @@ final class Quiz: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownlo
     private let touch = UIImpactFeedbackGenerator()
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
-    override func loadView() { view = web }
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Blue stays behind the clock, where a page that is scrolled would hide it.
+        view.backgroundColor = web.backgroundColor
+        view.addSubview(web)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
         // The screen stays lit during a game, as useAwake asks of a browser.
         place = web.observe(\.url) { web, _ in
             UIApplication.shared.isIdleTimerDisabled = web.url?.path.range(of: #"/\d{6}$"#, options: .regularExpression) != nil

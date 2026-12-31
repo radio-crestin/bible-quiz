@@ -24,9 +24,10 @@ afterAll(async () => {
 });
 
 /** Somebody at a browser of their own, from an address of their own: the site counts the sign-ups from each. */
-async function visit(run: (page: Page) => Promise<void>) {
+async function visit(run: (page: Page) => Promise<void>, { userAgent }: { userAgent?: string } = {}) {
   const context = await browser.newContext({ locale: "en-US", extraHTTPHeaders: { "cf-connecting-ip": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
   context.setDefaultTimeout(8000);
+  if (userAgent) await context.addInitScript((name) => Object.defineProperty(Navigator.prototype, "userAgent", { get: () => name }), userAgent); // Lightpanda keeps its own otherwise
   try {
     await run(await context.newPage());
   } finally {
@@ -2190,3 +2191,31 @@ test("a quiz without a picture has its name on its cover, away from the edges", 
   const space = await cover.evaluate((face) => { const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(face); return [paddingLeft, paddingRight, paddingBottom].map(parseFloat); });
   expect(Math.min(...space)).toBeGreaterThanOrEqual(12);
 }));
+
+describe("in the app for phones", () => {
+  const IN_APP = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 BibleQuizApp/1.0" };
+  const IN_SAFARI = { userAgent: IN_APP.userAgent.replace("BibleQuizApp/1.0", "Safari/604.1") };
+  const signIn = async (page: Page) => {
+    await page.route("**/site", (route) => route.fulfill({ json: { google: true, mail: true, ai: true, ebiblia: false, files: false, controller: "", contact: "" } }));
+    await page.goto(`${SITE}/en/login`);
+    await page.getByLabel("Password").waitFor();
+    return { google: await page.locator(".google").count(), choose: await page.getByRole("link", { name: "Choose a password" }).count() };
+  };
+  const offered = async (page: Page) => {
+    await page.goto(`${SITE}/en`);
+    await page.locator(".foot-top").waitFor();
+    return page.locator(".get-app").count();
+  };
+  test("Google's button is not there, as Google refuses it in an app, but a way to a password is; in a browser it is as before", async () => {
+    await visit(async (page) => expect(await signIn(page)).toEqual({ google: 0, choose: 1 }), IN_APP);
+    await visit(async (page) => expect(await signIn(page)).toEqual({ google: 1, choose: 0 }), IN_SAFARI);
+  });
+  test("nobody is told how to install what they are in", async () => {
+    await visit(async (page) => expect(await offered(page)).toBe(0), IN_APP);
+    await visit(async (page) => expect(await offered(page)).toBe(1), IN_SAFARI);
+  });
+  test("the first page comes without its words for a search, which would show for a moment before the page itself", async () => {
+    const words = async ({ userAgent }: { userAgent: string }) => (await (await fetch(`${SITE}/`, { headers: { "user-agent": userAgent, "accept-language": "ro" } })).text()).includes("<h1>Jocuri biblice pentru tine și prietenii tăi</h1>");
+    expect([await words(IN_APP), await words(IN_SAFARI)]).toEqual([false, true]);
+  });
+});
