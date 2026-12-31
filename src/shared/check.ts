@@ -1,7 +1,8 @@
 import type { Quiz, Slide } from "./quiz";
-import { filled } from "./text";
+import { filled, pick } from "./text";
+import { bare, numberOf } from "./typed";
 
-export type Problem = "title" | "empty" | "text" | "options" | "correct" | "video" | "file"; // `file`: one that could not be made ready, which only the site knows
+export type Problem = "title" | "empty" | "text" | "options" | "correct" | "answer" | "video" | "file"; // `file`: one that could not be made ready, which only the site knows
 
 /** What keeps one slide from being played. Options left empty are allowed: they are not shown. */
 export function slideProblems(slide: Slide): Problem[] {
@@ -10,7 +11,9 @@ export function slideProblems(slide: Slide): Problem[] {
   if (!filled(slide.text)) found.push("text");
   if (slide.type === "question") {
     const shown = slide.options.filter((o) => filled(o.text));
-    if (shown.length < 2) found.push("options");
+    if (slide.typed) {
+      if (slide.typed === "number" ? numberOf(slide) === null : !shown.some((o) => bare(pick(o.text, "ro")) || bare(pick(o.text, "en")))) found.push("answer");
+    } else if (shown.length < 2) found.push("options");
     else if (!shown.some((o) => o.correct) || slide.options.some((o) => o.correct && !filled(o.text))) found.push("correct");
   }
   return found;

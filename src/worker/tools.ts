@@ -34,7 +34,7 @@ const taken = z.strictObject({
 }).describe("A public question, taken as it is: the site puts it in whole, with its options, verse and source");
 const slides = z.array(z.discriminatedUnion("type", [question, info, video, taken])).max(LIMITS.slides);
 const quiz = quizSchema.extend({ slides }).describe(
-  "The whole quiz. A question that is already there goes in by its id; your own you write whole. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference.",
+  "The whole quiz. A question that is already there goes in by its id; your own you write whole. Write every text in Romanian (ro) and English (en). Give each question 2 to 4 options, at least one correct, and its Bible reference; or, with typed, only the right answer, which players then write themselves.",
 );
 const version = z.number().int().describe("The quiz's version, from get_quiz or from the answer to your last change. If the quiz changed since, read it again first");
 
@@ -151,6 +151,7 @@ export const TOOLS: Tool[] = [
 export const GUIDE = `Bible Quiz is a live game: people see each question on a big screen and answer on their phones.
 A quiz is a list of slides. Write every text in Romanian (ro) and in English (en), each as a native speaker says it.
 Keep questions under 95 characters and options under 28: they are read from far away. Longer ones are accepted, but hard to read. Give 2 to 4 options of the same kind, with the right one in a different place each time.
+Where the person wants players to write the answer, use typed: "number" for how many or in what year (the closer, the more points), "text" for one name or word with a single spelling, with its other accepted forms as options. Their options are only right answers.
 Check every answer against its Bible verse and give the verse as the reference. Leave out what depends on one translation or one church's teaching.
 A question may have an explanation: why the right answer is right, in a sentence or two, read by everyone after the answer. Write one where the answer surprises or teaches something, or when the person asks for it.
 Thousands of checked questions are here already: look with search_questions first (closest finds them for any subject), and put the fitting ones in by their id. Write your own for what is missing, or when the person asks for them.

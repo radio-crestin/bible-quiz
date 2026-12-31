@@ -145,6 +145,11 @@ export class Seat {
     this.say({ t: "answer", index: this.view!.index, choice });
   }
 
+  /** What they type, where the question asks for it. */
+  write(said: string) {
+    this.say({ t: "answer", index: this.view!.index, choice: said });
+  }
+
   async until(done: (seat: Seat) => boolean, ms = 8000): Promise<void> {
     const end = Date.now() + ms;
     while (!done(this)) {

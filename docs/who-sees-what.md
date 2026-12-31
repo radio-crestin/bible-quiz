@@ -182,7 +182,8 @@ The host is whoever has a key of the game: the browser that opened it and, where
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
 
 - The options come when the question opens. Only the host has them a few seconds before, to read them aloud.
-- The right answer, the verse and the explanation come once the question has closed, to the host too.
+- The right answer, the verse and the explanation come once the question has closed, to the host too. Where players type the answer there are no options before that either: they are the right answers.
+- What a player types as an answer goes back to them alone. The others, the host and the big screen are told only how many were right, close and far, and who.
 - Online, whoever did not agree to be shown is only counted, for everybody else, also among those who are away.
 
 ## Left so on purpose

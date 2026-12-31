@@ -113,7 +113,7 @@ export async function factsOf(db: Database, id: string): Promise<(QuizFacts & { 
   const at = like.findIndex((q) => q.id === id), rest = like.filter((q) => q.id !== id), from = Math.max(0, Math.min(at - NEXT / 2, rest.length - NEXT));
   return {
     id, title: card.title, description: card.description, questions: card.questions, theme, about, sources: kept && !sources.some((s) => s.name === EBIBLIA.name) ? [...sources, EBIBLIA] : sources, updatedAt: card.updatedAt, drawn, kept,
-    asks: open.map(({ text, options }) => ({ text, options: options.map((o) => o.text) })),
+    asks: open.map(({ text, options, typed }) => ({ text, options: typed ? [] : options.map((o) => o.text) })),
     others: rest.slice(from, from + NEXT).map(({ id, title, questions }) => ({ id, title, questions })),
   };
 }
@@ -235,7 +235,7 @@ export async function markdownFor(place: Place, page: string, lang: Lang): Promi
     ]),
     `## ${wordIn("asks", lang)}\n\n${[
       quiz.drawn && wordIn("drawn", lang), quiz.asks.length > 0 && wordIn("noAnswers", lang),
-      quiz.asks.map((q, i) => `${i + 1}. ${plain(pick(q.text, lang))}\n${q.options.map((o) => `   - ${plain(pick(o, lang))}`).join("\n")}`).join("\n"),
+      quiz.asks.map((q, i) => `${i + 1}. ${[plain(pick(q.text, lang)), ...q.options.map((o) => `   - ${plain(pick(o, lang))}`)].join("\n")}`).join("\n"),
       quiz.kept > 0 && keptIn(quiz.kept, lang),
     ].filter(Boolean).join("\n\n")}\n`,
     ...(quiz.others.length ? [`## ${wordIn("others", lang)}\n\n${linkList(home, lang, quiz.others)}\n`] : []),

@@ -2218,6 +2218,49 @@ describe("where a quiz is made", () => {
   }));
 });
 
+describe("a question whose answer players type", () => {
+  test("its maker chooses that, and what they wrote for another way waits; then it is played by typing", () => visit(async (page) => {
+    await signUp(page, "Lidia");
+    await button(page, "Create a new quiz").click();
+    await page.waitForURL(/panel\/./);
+    await page.getByLabel("Title", { exact: true }).first().fill("The flood");
+    await page.locator(".strip ol .strip-item").first().click();
+    await page.locator(".paper textarea, .paper input").first().fill("How many days did it rain?");
+    const options = page.locator(".options textarea");
+    for (const [i, text] of ["7", "40"].entries()) await options.nth(i).fill(text);
+    await page.locator(".options .tick").nth(1).click();
+    await button(page, "Type a number").click();
+    const right = page.getByLabel("The right number");
+    expect(await right.inputValue()).toBe("40"); // it was the right option
+    expect(await page.locator(".its-rule").innerText()).toContain("40 earns 1,000 points, 45 earns 750, and anything below 20 or above 60 earns nothing");
+    await right.fill("forty");
+    await page.getByText("Write the right answer.").first().waitFor();
+    await button(page, "Pick an option").click();
+    expect([await options.nth(0).inputValue(), await options.nth(1).inputValue(), await page.locator(".options .tick[aria-checked=true]").count()]).toEqual(["7", "40", 1]);
+    await button(page, "Type a number").click();
+    await right.fill("40");
+    await page.locator(".status.saved").waitFor();
+    const id = /panel\/([^?]+)/.exec(page.url())![1]!;
+    const { quiz } = await page.evaluate((id) => fetch(`/-/quizzes/${id}`).then((r) => r.json()), id);
+    expect(quiz.slides[0]).toMatchObject({ typed: "number", options: [{ text: { ro: "40", en: "40" }, correct: true }] });
+
+    const { code, token } = await page.evaluate((quizId) => fetch("/-/games", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId, alone: true }) }).then((r) => r.json()), id);
+    await page.evaluate(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: id, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const field = page.getByLabel("Type a number"), send = button(page, "Send");
+    await field.waitFor();
+    await field.fill("many");
+    await page.getByText("Digits only, such as 40.").waitFor();
+    expect(await send.isDisabled()).toBe(true);
+    await field.fill("38");
+    await send.click();
+    await page.locator(".turn.told").waitFor();
+    expect(await page.locator(".typed-tile .tile-text").allTextContents()).toEqual(["40", "38"]);
+    expect(await page.locator(".wash.almost").count()).toBe(1);
+    await page.getByText("+900").first().waitFor();
+  }));
+});
+
 describe("a picture or a video of a question", () => {
   /** The first question of a new quiz, open in the editor. `choose`: a file as it comes from the person's own computer; a large one only says that it is. */
   const editor = async (page: Page, run: (choose: (name: string, bytes: number[], size?: number) => Promise<void>, sent: string[]) => Promise<void>) => {

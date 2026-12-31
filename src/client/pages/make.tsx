@@ -90,7 +90,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const create = () => {
     if (!by) return sign("create");
     return saves.act(async () => {
-      const { id } = await quizzes.make(title.ro || title.en ? title : unnamed(), list.map((q) => (q.wrote ? { text: q.wrote.text, options: q.wrote.options, reference: q.wrote.reference, explanation: q.wrote.explanation } : q.id)));
+      const { id } = await quizzes.make(title.ro || title.en ? title : unnamed(), list.map((q) => (q.wrote ? { text: q.wrote.text, options: q.wrote.options, typed: q.wrote.typed, reference: q.wrote.reference, explanation: q.wrote.explanation } : q.id)));
       left.drop();
       go(`/make/${id}`, { replace: true });
     });

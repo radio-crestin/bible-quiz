@@ -19,7 +19,7 @@ export interface QuizFacts extends Titled {
   theme?: Theme;
   about?: Text;
   sources: NonNullable<Quiz["source"]>[];
-  asks: { text: Text; options: Text[] }[];
+  asks: { text: Text; options: Text[] }[]; // no options where players write the answer: they would be the right ones
   /** How many of its questions are read only in the game: those of ebiblia.pro. */
   kept: number;
   /** Each game of it has other questions. */
@@ -120,7 +120,7 @@ export const asksClosed = (quiz: Pick<QuizFacts, "asks">, lang: Lang) => (quiz.a
 export const linksTo = (quizzes: Titled[], lang: Lang) =>
   `<ul class="quiz-links">${quizzes.map((q) => `<li><a href="${addressIn(lang, `/quiz/${q.id}`)}">${safe(pick(q.title, lang) || "…")}</a> <small>${questionsIn(q.questions, lang)}</small></li>`).join("")}</ul>`;
 const asksOf = (quiz: Pick<QuizFacts, "asks">, lang: Lang) =>
-  `<ol class="quiz-text">${quiz.asks.map((q) => `<li><p>${safe(pick(q.text, lang))}</p><ul>${q.options.map((o) => `<li>${safe(pick(o, lang))}</li>`).join("")}</ul></li>`).join("")}</ol>`;
+  `<ol class="quiz-text">${quiz.asks.map((q) => `<li><p>${safe(pick(q.text, lang))}</p>${q.options.length ? `<ul>${q.options.map((o) => `<li>${safe(pick(o, lang))}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>`;
 export const sourcesOf = (quiz: Pick<QuizFacts, "sources">) => {
   const link = (words: string, to: string) => (/^https?:\/\//.test(to) ? `<a href="${safe(to)}" target="_blank" rel="noopener noreferrer">${safe(words)}</a>` : safe(words));
   return quiz.sources.map(({ name, url, license }) => link(name, url) + (license ? ` (${link(license.name, license.url)})` : "")).join(", ");

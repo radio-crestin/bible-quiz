@@ -12,6 +12,7 @@ import "./styles/make.css";
 import "./styles/suggested.css";
 import "./styles/listed.css";
 import "./styles/warm-up.css";
+import "./styles/typed.css";
 import { render } from "preact";
 import { AdminPages } from "./admin";
 import { loadMe } from "./api";
