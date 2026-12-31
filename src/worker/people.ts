@@ -82,6 +82,7 @@ export async function forget(db: Database, now: number) {
   await db.batch([
     db.prepare('DELETE FROM "rateLimit" WHERE "lastRequest" < ?').bind(now - HOUR), // holds addresses
     db.prepare("DELETE FROM mail WHERE day < ?").bind(dayOf(now)),
+    db.prepare("DELETE FROM wish WHERE day < ?").bind(dayOf(now)),
     db.prepare("DELETE FROM game WHERE began < ?").bind(now - HISTORY_DAYS * 24 * HOUR),
     ...["session", "verification", "oauthAccessToken", "oauthRefreshToken", "oauthClientAssertion"].map((table) => db.prepare(`DELETE FROM "${table}" WHERE "expiresAt" < ?`).bind(past)),
   ]);

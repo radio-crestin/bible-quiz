@@ -9,8 +9,10 @@ import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
+import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
-import { LIMITS, question } from "../shared/quiz";
+import { LIMITS, question, quizSchema } from "../shared/quiz";
+import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
 import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
@@ -18,6 +20,7 @@ import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
+import { WISH, grant, hasAI } from "./choose";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
@@ -27,6 +30,7 @@ import { playingNow } from "./playing";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
@@ -93,6 +97,12 @@ const madeByAssistant = (c: Context<App>, tool: string) => void (tool === "creat
 // It is wide enough for the biggest game, all from one address. What must stay rarer has a limit of its own: sign-in (Better Auth's), emails, new games.
 app.use("/api/*", async (c, next) => ((await inPace(c, c.env.REQUESTS)) ? next() : c.json({ error: "slow" }, 429)));
 
+// Many of these answers are one person's own, and all of them change: nothing on the way, nor the browser, keeps one that doesn't say that it may.
+app.use("/api/*", async (c, next) => {
+  await next();
+  if (c.res.status !== 101 && !c.res.headers.has("cache-control")) c.header("cache-control", "no-store"); // a socket's answer has to stay the very same one: src/host/live.ts
+});
+
 let ticking = false; // once is enough: the clock then goes on by itself
 /** Before anything is kept that must go later, the hourly clean-up is going. */
 const clock = (c: Context<App>) => void (!ticking && c.executionCtx.waitUntil(c.env.VAULT.get(c.env.VAULT.idFromName("clock")).tick().then(() => void (ticking = true))));
@@ -119,6 +129,16 @@ async function resetOf(c: Context<App>, asked: Request): Promise<{ request: Requ
   const { minPasswordLength: least, maxPasswordLength: most } = (await authFor(c.env, originOf(c)).$context).password.config;
   return { request, works: Boolean(data && data.newPassword.length >= least && data.newPassword.length <= most && (await linkWorks(c, data.token))) };
 }
+/**
+ * All of the sign-in library that is open here: what our pages ask it, Google's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
+ * and some of which hand a page the keys of the person's sessions; and a new version of it may bring more. Each one is in docs/who-sees-what.md, with who may use it.
+ */
+const SIGN_IN = new Set([
+  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "GET .well-known/oauth-authorization-server", "GET jwks", "POST oauth2/register", "GET oauth2/authorize", "POST oauth2/authorize", "GET oauth2/public-client", "POST oauth2/consent",
+  "POST oauth2/token", "POST oauth2/revoke", "POST oauth2/introspect",
+]);
+app.use("/api/auth/*", async (c, next) => (SIGN_IN.has(`${c.req.method} ${new URL(c.req.url).pathname.slice("/api/auth/".length)}`) ? next() : c.json({ error: "missing" }, 404)));
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
   const { pathname } = new URL(c.req.url), asked = c.req.raw;
@@ -141,8 +161,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
@@ -263,6 +283,26 @@ app.on(["GET", "HEAD"], "/media/:id{[0-9a-f]{32}}/:name", async (c) => {
   return url ? c.body(null, 302, { location: url, "cache-control": "private, max-age=1800", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }) : c.notFound();
 });
 
+/** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
+app.post("/api/wish", async (c) => {
+  const who = await meOf(c);
+  if (!hasAI(c.env)) throw new Refused("ai");
+  const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
+  clock(c);
+  const chosen = await grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
+  // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
+  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+});
+/** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
+app.post("/api/made", async (c) => {
+  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.string().max(64)).min(1).max(LIMITS.slides) }).parse(await body(c));
+  const quizzes = await quizzesFor(c);
+  const quiz = { title, theme: MADE, slides: questions.map((id) => ({ type: "public", id })) };
+  const made = await quizzes.create(await quizzes.whole(quiz), { waits: true });
+  clock(c);
+  await keepHome(c.env, homeOf(c));
+  return c.json(made);
+});
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
@@ -290,13 +330,15 @@ app.delete("/api/quizzes/:id", async (c) => {
 });
 
 const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string) => {
-  const { quiz, mine } = await new Quizzes(c.env.DB, viewer).toPlay(id);
+  const { DB, MEDIA } = c.env, own = await drawn(DB, id);
+  if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files };
+  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  const { files, waits, bad } = await c.env.MEDIA.toPlay(quiz.slides);
+  const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
   // Whoever made it can wait a minute, or put another one: they are told before the room sees that it is not there. Anybody else plays without it.
   if (mine && bad) throw new Refused("problems");
   if (mine && waits) throw new Refused("preparing");
-  const slides = playable(quiz).filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
+  const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
   return { quizId: id, title: quiz.title, slides, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
@@ -369,6 +411,7 @@ app.post("/api/online", async (c) => {
 
 app.get("/api/quizzes/:id/top", async (c) => {
   const id = c.req.param("id");
+  if (isRandom(id)) throw new Refused("missing"); // each game has other questions: there is nothing to compare
   const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });
@@ -537,3 +580,5 @@ function byItsName(request: Request): Request {
   return new Request(url, request);
 }
 export default { fetch: (request: Request, env: Env, ctx?: ExecutionContext) => app.fetch(byItsName(request), env, ctx) };
+/** Every address there is, as "GET /api/me": tests/who.test.ts holds them against docs/who-sees-what.md. The sign-in library's are named one by one. */
+export const addresses = () => [...new Set([...app.routes.map((r) => `${r.method} ${r.path}`), ...[...SIGN_IN].map((a) => a.replace(" ", " /api/auth/"))])];

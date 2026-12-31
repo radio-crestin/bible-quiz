@@ -18,7 +18,7 @@ const ask = async (steps: PostHog, body: unknown, { at = HOME, headers = {}, ope
   (await site.fetch(new Request(`${at}/-/steps`, { method: "POST", headers: { origin: at, "cf-connecting-ip": "203.0.113.9", "user-agent": "Mozilla/5.0 Firefox/140.0", cookie: "session=secret", ...headers }, body: JSON.stringify(body) }), { STEPS: steps, TOLD: { limit: async () => ({ success: open }) } } as unknown as Env)).status;
 
 test("an address becomes the kind of page it is: no code, quiz, or key in it", () => {
-  for (const [path, page] of [["/", "/"], ["/123456", "/game"], ["/host/123456", "/host"], ["/screen/123456", "/screen"], ["/top/easy-start", "/top"], ["/panel", "/panel"], ["/panel/0a1b-2c", "/panel/quiz"], ["/privacy", "/privacy"], ["/ana@example.com", "/other"], ["/constructor", "/other"], ["/1234567", "/other"], ["/login/ana", "/other"]] as const)
+  for (const [path, page] of [["/", "/"], ["/123456", "/game"], ["/host/123456", "/host"], ["/screen/123456", "/screen"], ["/top/easy-start", "/top"], ["/panel", "/panel"], ["/panel/0a1b-2c", "/panel/quiz"], ["/privacy", "/privacy"], ["/ana@example.com", "/other"], ["/constructor", "/other"], ["/1234567", "/other"], ["/login/ana", "/other"], ["/make", "/make"], ["/make/0a1b-2c", "/make"]] as const)
     expect([path, pageOf(path)]).toEqual([path, page]);
   for (const page of PAGES) expect(page).not.toMatch(/\d/);
 });

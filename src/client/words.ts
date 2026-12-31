@@ -1,6 +1,7 @@
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
+import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
 import { SHARE } from "./words-share";
@@ -10,6 +11,7 @@ import { TEAMS } from "./words-teams";
 const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...LOOK,
+  ...MAKE,
   ...ONLINE,
   ...MEDIA,
   ...TEAMS,
@@ -59,11 +61,15 @@ const WORDS = {
   clear: ["Șterge ce ai scris", "Clear"],
   themes: ["Subiect", "About"],
   allThemes: ["Toate", "All"],
+  general: ["Generale", "General"],
+  made: ["De la jucători", "From players"],
   books: ["Cărți ale Bibliei", "Books of the Bible"],
   people: ["Oameni", "People"],
   events: ["Întâmplări", "Events"],
   topics: ["Teme", "Topics"],
   publicOnes: ["Pentru toți", "For everyone"],
+  madeAll: ["Toate de la jucători", "All from players"],
+  generalAll: ["Toate cele generale", "All the general ones"],
   booksAll: ["Toate cărțile", "All the books"],
   peopleAll: ["Toți oamenii", "All the people"],
   eventsAll: ["Toate întâmplările", "All the events"],
