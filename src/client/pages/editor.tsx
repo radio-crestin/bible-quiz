@@ -413,7 +413,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {files && (files.bring
-        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
+        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await quizzes.save(first.id, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <StartDialog quiz={{ ...first, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
       {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}

@@ -32,4 +32,4 @@ export const playable = (quiz: Pick<Quiz, "slides">): Slide[] =>
 /** A question as it is added: only its time or points may have been set. */
 export const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.media && !s.options.some((o) => filled(o.text) || o.correct);
 /** Nothing is written in the quiz yet: a file that comes in replaces nothing. */
-export const isEmpty = (q: Quiz) => !filled(q.title) && !filled(q.description) && !q.source && q.slides.every(isBlank);
+export const isEmpty = (q: Quiz) => !filled(q.title) && !filled(q.description) && !q.source && !q.warmUp && q.slides.every(isBlank);

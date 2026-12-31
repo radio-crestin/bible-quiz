@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
 import { LIMITS } from "../src/shared/limits";
-import type { Phase } from "../src/shared/protocol";
+import type { } from "../src/shared/protocol";
 import type { Question } from "../src/shared/quiz";
 import type { WarmUp } from "../src/shared/warm-up";
 import { Alone } from "../src/worker/alone";
@@ -439,67 +439,64 @@ describe("warm-up questions", () => {
     expect([turned.on, texts(turned)]).toEqual([true, ["Alta?", "Prima?"]]);
     for (const bad of [{ ...ask("Fără răspuns?"), options: [{ text: t("Da") }, { text: t("Nu") }] }, ask(""), { ...ask("Cu fișier?"), media: { id: "a".repeat(32), kind: "picture" } }])
       expect((await put({ questions: [bad] as Question[] }, turned)).status).toBe(422);
-    expect((await put({ questions: Array.from({ length: LIMITS.warmUp + 1 }, (_, i) => ask(`A ${i}-a?`)) as Question[] }, turned)).status).toBe(422);
+    expect((await put({ questions: Array.from({ length: LIMITS.warmUpSet + 1 }, (_, i) => ask(`A ${i}-a?`)) as Question[] }, turned)).status).toBe(422);
     expect(await now()).toEqual(turned);
     expect((await put({ questions: [] }, turned)).body).toMatchObject({ on: false, questions: [] });
   });
 
-  test("every kind of game that is opened while they are on begins with them; off, none does", async () => {
-    const { body: on } = await put({ on: true, questions: [ask("De încălzire?")] as Question[] }, await now());
-    const first = async (how: object) => {
-      const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, ...how })).body;
-      const alone = "alone" in how, player = alone ? await Seat.open(code, { role: "player", host: token }) : await Seat.player(code, { host: "friends" in how ? token : undefined });
-      const host = alone || "friends" in how ? player : await Seat.open(code, { role: "host", token });
-      await host.until((s) => s.view !== null);
-      if (!alone) host.next();
-      await player.phase("ready");
-      return player.view!;
-    };
-    for (const how of [{}, { friends: true }, { alone: true }]) expect(await first(how)).toMatchObject({ warmUp: { n: 1, all: 1 }, slide: { text: t("De încălzire?"), points: 0 } });
+  /** What a player who asks for the warm-up in this game's lobby is given; null where there is none. */
+  const given = async (quizId: string, how: object = {}, by = new Person()) => {
+    const { code, token } = (await by.send("POST", "/api/games", { quizId, ...how })).body;
+    const player = await Seat.player(code, { host: "friends" in how ? token : undefined });
+    return { code, token, player, asked: await warmed(player) };
+  };
+  const warmed = async (player: Seat): Promise<string[] | null> => {
+    if (player.view!.warmUp === undefined) return null;
+    const before = player.heard.length, of = () => player.heard.slice(before).map((m) => JSON.parse(m)).find((m) => m.t === "warmUp");
+    player.say({ t: "warmUp" });
+    await player.until(() => of() !== undefined);
+    expect(of().questions.every((q: Question) => q.id === undefined && q.options.some((o) => o.correct))).toBe(true);
+    return of().questions.map((q: Question) => q.text.ro);
+  };
+
+  test("a quiz's own come before the site's, of which each game draws some at random; off for the quiz or for the site, there are none", async () => {
+    const set = Array.from({ length: LIMITS.warmUp + 5 }, (_, i) => `Site ${i}?`);
+    await put({ on: true, questions: set.map((q) => ask(q)) as Question[] }, await now());
+    const make = async (warmUp?: object) => (await ana.send("POST", "/api/quizzes", { ...quiz(own(), [ask("Una?")]), warmUp })).body.id as string;
+    const [without, its, none] = [await make(), await make({ on: true, questions: [ask("A mea?"), ask("Și a mea?")] }), await make({ on: false, questions: [ask("Oprită?")] })];
+    const drawn = [(await given(without, {}, ana)).asked!, (await given(READY)).asked!, (await given(READY, { friends: true })).asked!];
+    for (const some of drawn) {
+      expect(new Set(some).size).toBe(LIMITS.warmUp);
+      expect(set).toEqual(expect.arrayContaining(some));
+    }
+    expect(new Set(drawn.map((some) => some.join())).size).toBe(3); // each game has others, in another order
+    expect((await given(its, {}, ana)).asked).toEqual(["A mea?", "Și a mea?"]);
+    expect((await given(none, {}, ana)).asked).toBeNull();
     const { code } = (await new Person().send("POST", "/api/online", { quizId: READY })).body;
-    const [one, other] = [await Seat.player(code), await Seat.player(code)];
-    for (const seat of [one, other]) seat.say({ t: "ready" });
-    await one.phase("ready");
-    expect(one.view).toMatchObject({ warmUp: { n: 1, all: 1 } });
-    await put({ on: false }, on);
-    for (const how of [{}, { friends: true }, { alone: true }]) expect((await first(how)).warmUp).toBeUndefined();
+    expect(await warmed(await Seat.player(code))).toHaveLength(LIMITS.warmUp);
+    await put({ on: false }, await now());
+    expect((await given(READY)).asked).toBeNull();
+    expect((await given(its, {}, ana)).asked).toEqual(["A mea?", "Și a mea?"]);
   });
 
-  test("a game is counted, and its questions can be reported, only from the quiz's own first question; played again it has none", async () => {
-    const id = (await ana.send("POST", "/api/quizzes", quiz(own(), [ask("Una?", crypto.randomUUID()), ask("Alta?", crypto.randomUUID())]))).body.id;
-    await put({ on: true, questions: [ask("De încălzire?", "w")] as Question[] }, await now());
-    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
-    const host = await Seat.open(code, { role: "host", token }), player = await Seat.player(code);
-    const step = async (phase: Phase) => (host.next(), await host.phase(phase), await player.phase(phase));
-    const answers = async () => (await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now()) + 50), player.answer(0), await player.phase("reveal"), await host.phase("reveal"));
-    const shown = async () => (await new Person().send("POST", `/api/games/${code}/shown`, player.joined)).body;
-    await step("ready");
-    await step("open");
-    expect(player.view!.slide!.id).toBeUndefined();
-    const asked = (await sql(`SELECT data::json -> 'slides' -> 0 ->> 'id' AS id FROM quiz WHERE id = '${id}'`))[0].id;
-    expect((await new Person().send("POST", `/api/games/${code}/reports`, { ...player.joined, question: asked, answer: "Altul" })).status).toBe(404); // it was not asked yet
-    await answers();
-    expect(player.view!.me).toMatchObject({ score: 0, hits: 0, result: { right: true, points: 0 } });
-    expect(await shown()).toEqual([]);
-    await step("info");
-    expect(player.view).toMatchObject({ warmUp: { n: 0, all: 1 }, index: -1 });
-    expect(await sql(`SELECT 1 FROM game WHERE quiz_id = '${id}' UNION ALL SELECT 1 FROM play WHERE quiz_id = '${id}'`)).toEqual([]);
-    await step("ready");
-    expect(player.view).toMatchObject({ index: 0, me: { result: null } });
+  test("whoever leads sends everybody there, also who comes later; once the game starts nobody is given them, and it counts as any other", async () => {
+    const id = (await ana.send("POST", "/api/quizzes", { ...quiz(own(), [ask("Una?")]), warmUp: { on: true, questions: [ask("Caldă?")] } })).body.id;
+    const { code, token, player } = await given(id, {}, ana), host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });
+    player.say({ t: "warmAll", on: true }); // not theirs to say
+    await host.until((s) => s.view?.players === 1);
+    expect(player.view!.warmUp).toBe(false);
+    host.say({ t: "warmAll", on: true });
+    await Promise.all([player, host, screen].map((s) => s.until((s) => s.view?.warmUp === true)));
+    expect((await Seat.player(code)).view!.warmUp).toBe(true);
+    await host.until((s) => s.view!.players === 2);
+    host.next();
+    await player.phase("ready");
+    expect(player.view).toMatchObject({ index: 0, slide: { text: t("Una?") } });
     expect(player.view!.warmUp).toBeUndefined();
-    await step("open");
-    await answers();
-    expect(player.view!.me).toMatchObject({ hits: 1, result: { right: true } });
-    expect(player.view!.me!.score).toBeGreaterThan(500);
-    expect(await shown()).toHaveLength(1);
-    for (const phase of ["board", "ready", "open"] as const) await step(phase);
-    await answers();
-    await step("podium");
-    for (let i = 0; i < 50 && !(await sql(`SELECT 1 FROM game WHERE quiz_id = '${id}' AND how = 'finished'`)).length; i++) await Bun.sleep(100);
-    expect(await sql(`SELECT questions, seen, score, players FROM game WHERE quiz_id = '${id}'`)).toEqual([{ questions: 2, seen: 2, score: 1000, players: 1 }]);
-    host.say({ t: "again" });
-    await host.phase("lobby");
-    await step("ready");
-    expect(player.view).toMatchObject({ index: 0 });
+    const heard = player.heard.length;
+    player.say({ t: "warmUp" });
+    player.say({ t: "clock", c: 7 });
+    await player.until((s) => s.heard.slice(heard).some((m) => m.includes('"t":"clock"')));
+    expect(player.heard.slice(heard).filter((m) => m.includes('"t":"warmUp"'))).toEqual([]);
   });
 });
