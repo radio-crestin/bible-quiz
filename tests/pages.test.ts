@@ -467,10 +467,10 @@ describe("in a game", () => {
     expect(await play(3, 1)).toEqual([second.at(-1)!]);
   }), 45_000);
 
-  test("with others the own place stands under the points, changes only as the new points land there, and opens the leaderboard", () => visit(async (page) => {
+  test("with others the own place always stands beside the points, changes only as the new points land there, says how far it went up or down, and opens the leaderboard", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
     const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
-    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, { ...ask, points: 3000 }] })).body.id;
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, { ...ask, points: 3000 }, { ...ask, points: 5000 }] })).body.id;
     const { code, token } = (await maker.send("POST", "/api/games", { quizId })).body;
     const host = await Seat.open(code, { role: "host", token }), ana = await Seat.player(code, { name: "Ana" });
     await page.goto(`${SITE}/${code}`);
@@ -484,24 +484,37 @@ describe("in a game", () => {
     await page.locator("button.tile").nth(1).click(); // wrong: second
     await page.locator(".turn.told").waitFor();
     await place.getByText("2nd place").waitFor({ timeout: 5000 });
-    host.next();
-    await page.locator(".mine-foot .nth > :first-child", { hasText: /^2\// }).waitFor({ state: "attached" });
-    await ready.waitFor();
-    // The places that stood there, one after another, and whether the new points had landed as each came.
-    await page.evaluate(() => {
-      const seen: [string, boolean][] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
-      const look = () => { const now = slot.querySelector(".long")!.textContent!; if (now !== seen.at(-1)?.[0]) seen.push([now, slot.matches(".landed")]); };
-      look();
-      new MutationObserver(look).observe(slot, { childList: true, subtree: true, characterData: true });
-    });
-    await page.locator("button.tile").first().click(); // right, and worth more than all that Ana has: first
-    ana.answer(1);
-    await page.locator(".turn.told").waitFor();
-    await Bun.sleep(3000);
-    expect(await page.evaluate(() => (window as any).seen)).toEqual([["2nd place", false], ["1st place", true]]);
+    expect(await place.locator(".by").count()).toBe(0); // the first place of all is no move
+    /** The next question, and every place that stood there from its answers on: whether the new points had landed as it came, and by how many places it says that it moved. */
+    const next = async (n: number, mine: number, hers: number) => {
+      host.next();
+      await page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached" });
+      await ready.waitFor();
+      await page.evaluate(() => {
+        const seen: string[] = ((window as any).seen = []), card = document.querySelector("header .my-score")!;
+        const look = () => {
+          const its = card.querySelector(".its-place"), by = its?.querySelector(".by")?.textContent;
+          const now = [its?.querySelector(".long")?.textContent ?? "none", card.matches(".landed") && "landed", by && `${its!.matches(".went-up") ? "up" : its!.matches(".went-down") ? "down" : "?"} ${by}`].filter(Boolean).join(", ");
+          if (now !== seen.at(-1)) seen.push(now);
+        };
+        look();
+        new MutationObserver(look).observe(card, { childList: true, subtree: true, characterData: true, attributes: true });
+      });
+      await page.locator("button.tile").nth(mine).click();
+      ana.answer(hers);
+      await page.locator(".turn.told").waitFor();
+      await Bun.sleep(3000);
+      return page.evaluate(() => (window as any).seen as string[]);
+    };
+    const up = await next(2, 0, 1); // right, and worth more than all that Ana has
+    expect([up[0], up.at(-1)]).toEqual(["2nd place", "1st place, landed, up 1"]);
+    expect(up.filter((now) => now.startsWith("1st") && !now.includes("landed"))).toEqual([]);
+    const down = await next(3, 1, 0);
+    expect([down[0], down.at(-1)]).toEqual(["1st place", "2nd place, down 1"]);
+    expect([...up, ...down].filter((now) => now.startsWith("none"))).toEqual([]);
     await place.click();
     await page.locator(".live-board .rows li.me", { hasText: "Rut" }).waitFor({ timeout: 5000 });
-  }), 30_000);
+  }), 45_000);
 
   test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });

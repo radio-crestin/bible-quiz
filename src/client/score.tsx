@@ -15,7 +15,7 @@ const FLY_MS = 650, COINS = 8, COIN_MS = 40; // each coin starts so much after t
 const COUNT_MS = 550; // all of it is over before the leaderboard comes, BOARD_AFTER_MS before the next question
 
 /**
- * The player's points, in the middle of the top bar for the whole game, and with others (`game`) their place under them. Once the answer is told: how many right ones there are in a row, then the points as they were, and the new ones fly up into them.
+ * The player's points, in the middle of the top bar for the whole game, and with others (`game`) their place beside them. Once the answer is told: how many right ones there are in a row, then the points as they were, and the new ones fly up into them.
  * All that belongs to one question, whatever else changes meanwhile: a pause, or the clock after somebody was away. Whoever opens the page after the answer finds the new points there.
  */
 export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live, "say" | "places"> }) {
@@ -44,8 +44,10 @@ export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live
   const rows = told && stage === "row";
   return (
     <div class={`my-score ${rows ? "rows-now" : landed ? "landed" : ""}`}>
-      {rows ? <span key="row" class={`in-a-row ${row > 9 ? "long" : ""}`} role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
-        : <b key="points" ref={pill}>{num(score)}<span class="spoken"> {unit(score, "point")}</span></b>}
+      <span class="its-points" data-wide={fill(t.inARow, { n: view.index < 9 ? 8 : 88 })}>
+        {rows ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
+          : <b key="points" ref={pill}>{num(score)}<span class="spoken"> {unit(score, "point")}</span></b>}
+      </span>
       <span ref={sky} class="flight" aria-hidden="true" />
       {game && <MyPlace view={view} game={game} waits={closed && Boolean(me.result) && stage !== "in"} />}
     </div>
