@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
-import { type Browser, type Page, chromium } from "playwright-core";
+import { type Browser, type Locator, type Page, chromium } from "playwright-core";
 import { Person, READY, SITE, Seat, sql, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
@@ -1642,6 +1642,60 @@ describe("the questions with problems", () => {
     await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL WHERE decided_at = 1");
     await sql(`DELETE FROM report WHERE quiz_id = '${READY}' AND answer = 'Noe'`);
     expect((await lent.send("GET", "/api/admin/doubts")).status).toBe(404);
+  }));
+
+  test("the owner notes something under a question, finds it again, and loses none of it by pressing another button", () => asOwner(async (page) => {
+    const press = (at: Locator, name: string) => at.getByRole("button", { name, exact: true }).dispatchEvent("click");
+    const card = (n: number) => page.locator(".slides > li").nth(n), note = page.locator(".own-note > p"), field = page.locator(".own-note textarea");
+    const kept = async () => Object.values(await page.evaluate(() => fetch("/api/admin/notes").then((r) => r.json()))).map((n: any) => n.said).sort();
+    await sql("DELETE FROM question_note");
+    try {
+      await page.goto(`${SITE}/admin/quizzes/${READY}`);
+      await card(1).waitFor();
+      expect(await page.locator(".noted-ones").count()).toBe(0);
+      await press(card(1), "Add a note");
+      await field.fill("Ask the pastor");
+      await press(card(1), "Save");
+      await note.waitFor();
+      await page.reload();
+      await note.waitFor();
+      expect([await card(1).locator(".own-note > p").innerText(), await page.locator(".noted-ones a").allInnerTexts()]).toEqual(["Ask the pastor", ["2"]]);
+      // In another window it says something else by now: nothing is written over it unseen.
+      await press(card(1), "Change");
+      await field.fill("Mine");
+      await sql("UPDATE question_note SET said = 'Theirs'");
+      await press(card(1), "Save");
+      await page.getByText("It now says: Theirs").waitFor();
+      expect([await field.inputValue(), await kept()]).toEqual(["Mine", ["Theirs"]]);
+      await press(card(1), "Save");
+      await note.waitFor();
+      expect(await kept()).toEqual(["Mine"]);
+      // Under a doubtful question: the owner decides about it before they save what they wrote.
+      await page.goto(`${SITE}/admin/questions`);
+      const doubtful = page.locator(".doubtful");
+      await doubtful.waitFor();
+      await press(doubtful, "Add a note");
+      await field.fill("Kept, as the verse says so");
+      await press(page.locator(".decide"), "Keep it");
+      await page.getByRole("button", { name: "With notes (2)" }).dispatchEvent("click");
+      await page.locator(".noted").nth(1).waitFor();
+      expect(await note.allInnerTexts()).toEqual(["Kept, as the verse says so", "Mine"]);
+      // Deleted by mistake, and back.
+      const first = page.locator(".noted").first();
+      await press(first, "Delete");
+      await page.getByText("The note is deleted.").waitFor();
+      expect(await kept()).toEqual(["Mine"]);
+      await press(first, "Undo");
+      await first.locator(".own-note").waitFor();
+      expect(await kept()).toEqual(["Kept, as the verse says so", "Mine"]);
+      // From the list to the question in its quiz.
+      await page.locator(".noted").nth(1).locator("small a").dispatchEvent("click");
+      await card(1).waitFor();
+      expect(await page.evaluate(() => [location.hash.length > 3, document.activeElement?.id === location.hash.slice(1)])).toEqual([true, true]);
+    } finally {
+      await sql("DELETE FROM question_note");
+      await sql("UPDATE doubt SET decision = NULL, decided_at = NULL, was = NULL, became = NULL, places = NULL WHERE decision = 'kept'");
+    }
   }));
 });
 

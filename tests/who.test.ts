@@ -30,8 +30,8 @@ const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "PO
 
 const t = (s: string) => ({ ro: s, en: s });
 const word = (of: string) => `${of}${crypto.randomUUID().replace(/[^a-z]/g, "")}`.slice(0, 18);
-/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. */
-const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete") };
+/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. `note`: what the site's owner noted about her question, which not even she is told. */
+const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete"), note: word("notita") };
 const slide = (id: string): Slide => ({ type: "question", id, text: t(hers.question), options: [{ text: t(hers.option), correct: true }, { text: t("Nu"), correct: false }], points: 1000, reference: t(hers.verse), explanation: t(hers.why), showText: true });
 const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz/1", title: t(title), description: t(""), autoAdvance: false, slides });
 
@@ -70,6 +70,7 @@ beforeAll(async () => {
   owner = new Person();
   await owner.send("POST", "/api/auth/sign-in/email", { email: OWNER, password: "numai-a-mea" });
   expect((await owner.send("GET", "/api/me")).body.owner).toBe(true);
+  expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz, said: hers.note, was: "" })).status).toBe(200);
 }, 60_000);
 
 // ---------------------------------------------------------------- the addresses
@@ -162,6 +163,9 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
+  "GET /api/admin/notes": () => ["/api/admin/notes"],
+  "GET /api/admin/notes/list": () => ["/api/admin/notes/list"],
+  "PUT /api/admin/notes": () => ["/api/admin/notes", { id: her.asked, said: hers.note, was: "" }], // it says so already
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts
@@ -192,6 +196,40 @@ const everythingOf = async (person: Person) => {
   const { signedIn: _, ...data } = (await person.send("GET", "/api/me/data")).body;
   return { data, reports: (await person.send("GET", "/api/reports")).body };
 };
+
+describe("what the owner notes about a question", () => {
+  test("is in nothing but the admin: not for its maker, nor in a game, nor on a public quiz's pages, nor for an assistant", async () => {
+    // A quiz of its own, as it is public for a while, and the site remembers what it found among the public ones.
+    const asked = crypto.randomUUID(), question = word("notata"), note = word("nota");
+    const { id } = (await ana.send("POST", "/api/quizzes", quizOf([{ ...slide(asked), text: t(question) }], word("cunota")))).body;
+    expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz: id, said: note, was: "" })).body.said).toBe(note);
+    const said: [string, string][] = [], ask = async (who: string, person: Person, method: string, path: string, body?: unknown) => {
+      const answer = await person.raw(method, path, body), text = await answer.text();
+      expect([who, path, answer.status]).toEqual([who, path, 200]);
+      said.push([`${who}: ${path}`, text]);
+    };
+    await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
+    try {
+      for (const [who, person] of [["its maker", ana], ["another person", dan], ["the owner, outside the admin", owner]] as const)
+        for (const path of [`/api/quizzes/${id}`, `/api/quizzes?ids=${id}`, "/api/quizzes?mine", "/api/reports", "/api/me"]) await ask(who, person, "GET", path);
+      for (const path of [`/api/quizzes/${id}/page`, `/quiz/${id}`, `/quiz/${id}.md`, "/admin", `/admin/quizzes/${id}`]) await ask("a visitor", new Person(), "GET", path);
+      for (const [tool, input] of [["get_quiz", { id }], ["search_questions", { words: question }]] as const) for (const [who, person] of [["its maker", ana], ["another person", dan]] as const) await ask(who, person, "POST", `/api/tools/${tool}`, input);
+      const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+      const [host, screen, player] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "screen" }), await Seat.player(code)];
+      await host.until((s) => s.view!.players === 1);
+      host.next();
+      await host.phase("ready");
+      host.next();
+      await answers(player, 0);
+      await Promise.all([host, screen, player].map((s) => s.phase("reveal")));
+      for (const [who, seat] of [["the host", host], ["the big screen", screen], ["a player", player]] as const) said.push([who, seat.heard.join("")]);
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${id}'`);
+    }
+    expect(said.filter(([, text]) => text.includes(note)).map(([where]) => where)).toEqual([]);
+    expect(said.filter(([where, text]) => /^the (host|big screen)|its maker: \/api\/quizzes\/|get_quiz/.test(where) && !text.includes(question)).map(([where]) => where)).toEqual([]); // the question itself is where it is looked for
+  });
+});
 
 describe("the addresses", () => {
   test("the list has each one, and says who may use it", () => {
@@ -233,6 +271,7 @@ describe("the addresses", () => {
     expect(wrong).toEqual([]);
     expect(await everythingOf(ana)).toEqual(before);
     expect(told(before)).toContain("wrote"); // the words are looked for where they are
+    expect(told(before)).not.toContain("note"); // all that is kept about her, too: it may be asked for only a few times
   });
 
   test("no answer that is somebody's own may be kept on the way, or by the browser", async () => {
