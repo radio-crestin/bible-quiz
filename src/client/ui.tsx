@@ -13,11 +13,11 @@ import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
-import { everyFew, lang, leaderboardIn, t } from "./words";
+import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
-export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+export const Icon = ({ name, look = "" }: { name: IconName; look?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
@@ -110,6 +110,9 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
     </>
   );
 }
+
+/** The page's own title in the browser, while it is open; null: the site's name. */
+export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTitle.set(title), () => pageTitle.set(null)), [title]);
 
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);
@@ -240,6 +243,22 @@ export function LinkLost({ link }: { link: LinkState }) {
   return link === "lost" ? <p class="lost" role="status">{t.lost}</p> : null;
 }
 
+/** On the name of whoever is away: they looked at something else, or lost the line. */
+export const IsAway = () => <><Icon name="pause" look="is-away" /><span class="spoken">({t.paused})</span></>;
+
+/** The letters of the names that the big screen's lower line holds beside the rest: a name more is counted instead, as a line that is cut hides who else is away. */
+const LETTERS = 28;
+/** Who is away while the game goes on for the others: so many by name, and how many more. It stands where nothing else moves for it. */
+export function AwayNow({ view, most }: { view: View; most: number }) {
+  const { names = [], more = 0 } = view.paused ?? {};
+  const others = names.filter((p) => p.id !== view.me?.id);
+  if (!others.length && !more) return null;
+  let shown = 0;
+  for (let letters = 0; shown < Math.min(most, others.length) && (letters += others[shown]!.name.length + 2) && (!shown || letters <= LETTERS); ) shown++;
+  const rest = more + others.length - shown;
+  return <p class="away-now" role="status"><Icon name="pause" /><span class="away-who"><span>{t.onPause}&nbsp;</span><span>{others.slice(0, shown).map((p) => p.name).join(", ") || counted(more, "player")}</span></span>{others.length > 0 && rest > 0 && <span class="away-more">+{num(rest)}</span>}</p>;
+}
+
 /** Runs `then` when the game reaches a new moment; not for the one it is in when the page opens. */
 export function useMoment(view: View | null, then: (view: View, before: View) => void) {
   const before = useRef<View | null>(null);
@@ -308,4 +327,20 @@ export function TimeBar({ way, since, until, label, children }: { way: "fills" |
   useGlide(bar, since, until, { back: goes, short: goes ? "1.1em" : "0px", on });
   useGlide(ride, since, until, { back: true, on: goes });
   return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
+}
+
+const FITS_MS = 320;
+
+/** A box as wide as its one line of words, which grows or shrinks smoothly to the new ones when `words` change, and takes what stands beside it along. */
+export function useFits(words: string | number) {
+  const box = useRef<HTMLSpanElement>(null), wide = useRef(0), grows = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const line = box.current?.firstElementChild as HTMLElement | null;
+    if (!line) return;
+    const from = grows.current?.playState === "running" ? box.current!.offsetWidth : wide.current, to = (wide.current = line.offsetWidth);
+    if (!from || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grows.current?.cancel();
+    grows.current = box.current!.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: FITS_MS, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+  }, [words]);
+  return box;
 }

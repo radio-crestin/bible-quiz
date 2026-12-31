@@ -12,10 +12,9 @@ import { Graph } from "./graph";
 import { isNext } from "./keys";
 import { Look } from "./film";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
-import { MyPlace } from "./place";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
-import { Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
+import { AwayNow, Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
 import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -26,14 +25,11 @@ export const useTold = (view: View) => !useHeld(view) && (view.phase === "reveal
 
 const HURRY_MS = 700; // two presses closer than this are one
 const ROOM_MS = 350; // the answers make room for the graph, before its first column rises
-const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
+export const PAID_MS = 1300; // alone, the right answer is looked at first, then its points come
 
-/** Who plays here, and with how many points: along the lower edge, from the first question to the last. New points are counted in once the answer is told. `action`: what the thumb presses there; null keeps its place. `others`: their place among them, too. */
-export function Mine({ view, me, children, action, others }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren; others?: Others }) {
-  const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
-  const before = me.score - (closed && me.result ? me.result.points : 0);
-  const score = useCount(closed && !told ? before : me.score, before, 750, view.way === "alone" ? PAID_MS : 250);
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}{others && <MyPlace view={view} game={others} />}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
+/** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. */
+export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} most={1} /><span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
@@ -144,14 +140,15 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
       }
       const note = box.querySelector<HTMLElement>(".turn-note"), line = note?.querySelector<HTMLElement>("p:not(.reported)");
       if (line) words(line, note!);
-      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
-      if (sheet) { const asks = sheet.querySelector("h1")!; words(asks, asks.parentElement!, least()); }
+      // First of all in the middle: the question over it has the room that this leaves.
       const why = box.querySelector<HTMLElement>(".why-sheet");
       if (why) {
         why.style.fontSize = "";
         const usual = parseFloat(getComputedStyle(why).fontSize); // never under 16 px: a longer one is read by scrolling
         largest((part) => (why.style.fontSize = `${Math.max(16, usual * part)}px`), () => why.scrollHeight <= why.clientHeight);
       }
+      const sheet = box.querySelector<HTMLElement>(".sheet"), says = box.querySelector<HTMLElement>(".says");
+      if (sheet) { const asks = sheet.querySelector("h1")!; words(asks, asks.parentElement!, least()); }
       if (says) largest((part) => says.style.setProperty("--fit", `${part}`), () => { const all = [...says.children] as HTMLElement[]; return Math.max(...all.map((e) => e.offsetTop + e.offsetHeight)) - Math.min(...all.map((e) => e.offsetTop)) <= says.clientHeight; });
       for (const [text, at] of read) text.scrollTop = at;
     };
@@ -163,7 +160,7 @@ function useLetters(scene: RefObject<HTMLElement | null>, again: unknown[]) {
   }, again);
 }
 
-/** When the answer is told, what stands under the graph glides from its old place to its new one. The letters already have their last size. */
+/** When the answer is told, what stands under the graph and the verse glides from its old place to its new one. The letters already have their last size. */
 function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
   const were = useRef(new Map<Element, DOMRect>());
   const parts = () => [...scene.current!.querySelectorAll<HTMLElement>(".turn-mid, .tile")];
@@ -186,9 +183,9 @@ function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
 }
 
 /**
- * One scene from the question to its answer. The four answers stay where the thumb is, and the verdict takes the question's place. Where the graph needs more room than the question had, the answers glide out of its way: nothing jumps.
+ * One scene from the question to its answer. The four answers stay where the thumb is, and the verdict takes the question's place. Where the graph and the verse need more room than the question had, the answers glide out of their way: nothing jumps.
  * Alone the question stays: the right answer is marked, then the points come, then the next question.
- * An explanation has its place above the answers from the start, with the question alone, or else with the verdict; the leaderboard waits until it was read.
+ * Why it is right, and the verse, come in the middle, between the verdict and the answers; the leaderboard waits until an explanation was read.
  * With others a graph of what everybody chose comes there too, under the verdict. Only then do the answers, which nobody presses any more, make room for it: while they are read they are as large as they can be.
  * `standing`: what is said under the points instead of the own place, such as the team's. The leaderboard, once it is there, says the own place itself. `after`: what the phone shows in the answers' place once they were seen, such as the leaderboard. `goOn`: alone, the way to the next question. `pause`: for whoever may stop the game to read. `team`: beside their name. `others`: once the answer is told, the graph says how many chose each option, and both it and the options open who they are.
  */
@@ -249,8 +246,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
   const why = told && !seen && slide.explanation && (
-    <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<Why slide={slide} /></div>
+    <div class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}><Why slide={slide} /></div>
   );
+  const line = <div class="turn-note"><p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p></div>;
   const scene = useRef<HTMLElement>(null);
   useLetters(scene, [open, told, seen, Boolean(mine), lang.value, slide.options]);
   useLayoutEffect(() => { // where the answers will stand, before they glide there
@@ -266,19 +264,18 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const send = slide.many && (goes && !mine ? <button type="button" class="btn go" disabled={!chosen.length} onClick={() => give(chosen)}>{t.send}</button> : null);
   return (
     <>
-    <main ref={scene} class={`turn ${told ? "told" : ""}`} style={{ "--part-top": ask }}>
+    <main ref={scene} class={`turn ${told ? "told" : ""} ${why ? "reasoned" : ""}`} style={{ "--part-top": ask }}>
       <div class={`wash ${told ? (result!.right ? "good" : "bad") : ""}`} style={{ "--x": `${from[0]}%`, "--y": `${from[1]}%` }} aria-hidden="true" />
-      <div class={`turn-top ${why ? "explained" : ""} ${graphed ? "graphed" : ""}`}>
-        {why && goOn ? why : told && !goOn ? (<>
+      <div class={`turn-top ${graphed ? "graphed" : ""}`}>
+        {told && !goOn ? (<>
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
             {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
           {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} correct={slide.correct!} mine={mine ?? undefined} /></div>}
-          {why}
         </>) : (
-          <div key="sheet" class={`sheet ${media ? "pictured" : ""}`}>{media && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
+          <div key="sheet" class={`sheet ${media && !why ? "pictured" : ""}`}>{media && !why && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
@@ -287,6 +284,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         </TimeBar>}
         {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}
       </div>
+      {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (
         <div key="tiles" ref={tiles} class={`tiles ${others ? "voted" : ""} of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
           {open && slide.options!.map((o, n) => (
@@ -298,10 +296,10 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           ))}
         </div>
       )}
-      <div class="turn-note"><p key={`${told}${Boolean(mine)}`} class="pop" aria-live="polite">{note}</p></div>
+      {!told && line}
       <canvas ref={canvas} class="sky over" />
     </main>
-    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)} others={others}>{team}</Mine>
+    <Mine view={view} me={me} action={told && (goOn || pause) ? <>{pause}{goOn}</> : send || (goOn || pause || slide.many ? null : undefined)}>{team}</Mine>
     {asks && votes && <WhoChose view={view} me={me} {...others} left={next} onClose={() => setAsks(false)} />}
     </>
   );

@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { type ToServer, type View, isSolo } from "../shared/protocol";
 import { LIMIT, type MAX_TEAMS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { Invite } from "./online";
-import { Dialog, Icon, Medal, QR, joinAddress } from "./ui";
+import { Dialog, Icon, IsAway, Medal, QR, joinAddress } from "./ui";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
 
@@ -25,6 +25,15 @@ export function namesOf(team: Team, most: number, me?: Me | null): string {
   return shown.length ? shown.join(", ") + (more > 0 ? ` +${num(more)}` : "") : team.size ? counted(team.size, "player") : t.noneInTeam; // in the middle of a game nobody is told who is in the others
 }
 
+/** The same before the start, with a sign at whoever is away. */
+function Gathered({ view, team, most, me }: { view: View; team: Team; most: number; me?: Me | null }) {
+  const away = new Set(view.phase === "lobby" ? view.names?.filter((p) => !p.here && p.id !== me?.id).map((p) => p.id) : []);
+  const others = (team.members ?? []).filter((m) => m.id !== me?.id), shown = me?.team === team.n ? [{ id: me.id, name: me.name }, ...others].slice(0, most) : others.slice(0, most);
+  if (!shown.some((m) => away.has(m.id))) return <p>{namesOf(team, most, me)}</p>;
+  const more = team.size - shown.length;
+  return <p>{shown.map((m, i) => <span key={m.id}>{i > 0 && ", "}{m.name}{away.has(m.id) && <IsAway />}</span>)}{more > 0 && ` +${num(more)}`}</p>;
+}
+
 /** Every team with who is in it: on a phone, and on the host's page at the end. Before the start, how many each has; then its place and points. */
 export function TeamList({ view, me }: { view: View; me?: Me | null }) {
   const waiting = view.phase === "lobby";
@@ -33,7 +42,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
       {inGame(view).map((team) => (
         <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""}`} aria-current={me?.team === team.n || undefined}>
           {!waiting && <Medal place={placeOf(view, team)} />}
-          <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><p>{namesOf(team, 6, me)}</p></div>
+          <div><strong>{teamName(team.n)}{me?.team === team.n && <small> · {t.yourTeam}</small>}</strong><Gathered view={view} team={team} most={6} me={me} /></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
       ))}
@@ -96,7 +105,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
     return (
       <section class="team-door">
         {refused && <p class="error" role="alert">{t.teamGone}</p>}
-        <ol class="team-list"><li class={`${teamLook(own.n)} mine`}><div><strong>{teamName(own.n)}<small> · {t.yourTeam}</small></strong><p>{namesOf(own, limit, me)}</p></div><b>{own.size}/{limit}</b></li></ol>
+        <ol class="team-list"><li class={`${teamLook(own.n)} mine`}><div><strong>{teamName(own.n)}<small> · {t.yourTeam}</small></strong><Gathered view={view} team={own} most={limit} me={me} /></div><b>{own.size}/{limit}</b></li></ol>
         <div aria-live="polite">
           {own.size < limit && me.own!.asking.map((p) => (
             <div key={p.id} class="card asks">
@@ -129,7 +138,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
           const asked = me.asks === team.n, full = team.size >= limit;
           return (
             <li key={team.n} class={`${teamLook(team.n)} ${full ? "full" : ""}`}>
-              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong><p>{asked ? t.askedHint : namesOf(team, NAMED)}</p></div>
+              <div><strong>{teamName(team.n)}<small> · {team.size}/{limit}</small></strong>{asked ? <p>{t.askedHint}</p> : <Gathered view={view} team={team} most={NAMED} />}</div>
               {full ? <span>{t.teamFull}</span>
                 : <button type="button" class="btn small quiet" aria-label={`${asked ? t.cancelAsk : t.askIn}: ${teamName(team.n)}`} onClick={() => say({ t: "ask", team: asked ? null : team.n })}>{asked ? t.cancelAsk : t.askIn}</button>}
             </li>
@@ -150,7 +159,7 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
     <ul>
       {view.names!.filter((p) => p.team === team).map((p) => (
         <li key={p.id} class={p.here ? "" : "away"}>
-          <span>{p.name}{!p.here && <small>{t.away}</small>}</span>
+          <span>{p.name}{!p.here && <small>{p.gone ? t.away : t.paused}</small>}</span>
           {view.phase !== "lobby" && <b>{num(p.score)}</b>}
           {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
           {kicks && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}

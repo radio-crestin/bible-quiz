@@ -7,6 +7,7 @@
  */
 import { Database } from "./host/db";
 import { LiveHost } from "./host/live";
+import { missing } from "./host/migrate";
 import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
@@ -38,7 +39,7 @@ const roomsOf = (kind: string, env: () => Env) => ({ ROOMS: live.namespace(`${ki
 const { protocol } = new URL(settings.MOVED_TO);
 const others = sitesIn(settings.SITES, [...(hosts ?? []), new URL(settings.MOVED_TO).host, settings.MOVED_FROM]);
 /** Each domain's files are written down in its own part of the database; the room for all of them together is one. */
-const everywhere = ["public", ...others.map(({ host }) => host)].map((part) => `"${part}".media`);
+const everywhere = ["public", ...others.map(({ host }) => host)];
 const mediaOf = (db: Database) => new Media(db, MEDIA_URL, MEDIA_SECRET, undefined, everywhere);
 const env: Env = {
   ...settings,
@@ -79,9 +80,9 @@ for (const { host, settings: own } of others) {
   const home = `${protocol}//${host}`;
   const DB = new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }); // few, as every domain has its own: PostgreSQL there takes 50 in all
   const its: Env = {
-    ...env, ...own, SITE: host, OTHERS: new Map(),
-    DB, MEDIA: mediaOf(DB),
+    ...env, ...own, SITE: host, OTHERS: new Map(), MAIN: { DB: env.DB, MOVED_TO: env.MOVED_TO }, DB,
     ...roomsOf(`${host}/`, () => its),
+    MEDIA: mediaOf(DB),
     STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
     MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
   };
@@ -91,6 +92,13 @@ const all = [env, ...env.OTHERS.values()];
 /** The site at the address that was asked for. Any address that is neither the main one's nor in SITES was refused before this: `hosts` below. */
 const answer: Handler<Env> = (request, _, ctx) => (app.fetch as Handler<Env>)(request, env.OTHERS.get(new URL(request.url).host) ?? env, ctx);
 const shut = CLOSED === "1";
+// Its tables come first: src/prepare.ts. Until they are there it answers nobody, whoever started it, and takes no game from the version before.
+for (let told = false; !shut; await Bun.sleep(1000)) {
+  const files = await missing(saving, `${import.meta.dir}/../migrations`, [...env.OTHERS.keys()]);
+  if (!files.length) break;
+  if (!told) console.error(`The database is not ready for this version: waiting until src/prepare.ts has run ${files.join(", ")}`);
+  told = true;
+}
 if (!shut) await live.start();
 
 const site = serve({
@@ -109,7 +117,7 @@ const site = serve({
     refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
   },
   hosts: hosts && [...hosts, ...env.OTHERS.keys()],
-  ready: shut ? undefined : () => saving.prepare("SELECT 1").first(),
+  ready: shut ? undefined : () => saving.pool.query("SELECT 1"),
 });
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 

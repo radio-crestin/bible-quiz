@@ -27,9 +27,11 @@ export const dropPass = (code: string, as: "host" | "player") => localStorage.re
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
-/** The server's clock: every screen counts by it, whatever this device thinks the time is. */
-let offset = 0;
-export const serverNow = () => Date.now() + offset;
+/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, from `frozen` until the server says that the game goes on. */
+let offset = 0, frozen = 0;
+export const serverNow = () => frozen || Date.now() + offset;
+export const isFrozen = () => frozen > 0;
+const isHidden = () => document.visibilityState === "hidden";
 
 export interface Live {
   view: View | null;
@@ -71,7 +73,7 @@ export function useLive(code: string, role: Role): Live {
         best = Infinity;
         const pass = passOf(code, as);
         // Among friends the one who opened the game plays too: their phone has both passes.
-        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value });
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value, away: isHidden() || undefined });
         for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
         beat = setInterval(() => {
           if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
@@ -94,9 +96,11 @@ export function useLive(code: string, role: Role): Live {
           if (joined) tellStep({ step: "game joined", way: m.way });
           if (step) tellStep({ step, way: m.way });
           joined = false;
+          if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
+        else if (m.t === "paused") setView((v) => v && { ...v, paused: m });
         else if (m.t === "chosen") setChosen(m);
         else if (m.t === "places") setPlaces(m);
         else if (m.t === "joined") {
@@ -125,9 +129,12 @@ export function useLive(code: string, role: Role): Live {
       again = setTimeout(open, Math.min(400 * 2 ** tries++, 5000) * (0.7 + Math.random() * 0.6));
     };
     // A phone that wakes up, or finds its network again, does not wait for the next try.
+    // Looking away pauses its player, and coming back ends that.
     const wake = () => {
-      if (over || document.visibilityState === "hidden") return;
-      const ws = socket.current;
+      if (over) return;
+      const ws = socket.current, away = isHidden();
+      if (ws?.readyState === WebSocket.OPEN && role === "player") ws.send(JSON.stringify({ t: "away", on: away } satisfies ToServer));
+      if (away) return void (seen?.way === "alone" && seen.phase !== "podium" && (frozen ||= serverNow()));
       if (!ws) return open();
       if (ws.readyState !== WebSocket.OPEN) return;
       const asked = Date.now();
@@ -136,12 +143,15 @@ export function useLive(code: string, role: Role): Live {
     };
     open();
     addEventListener("online", wake);
+    addEventListener("focus", wake); // some browsers say only this when they come back
     document.addEventListener("visibilitychange", wake);
     return () => {
       over = true;
+      frozen = 0;
       clearTimeout(again);
       clearInterval(beat);
       removeEventListener("online", wake);
+      removeEventListener("focus", wake);
       document.removeEventListener("visibilitychange", wake);
       const ws = socket.current;
       socket.current = null;

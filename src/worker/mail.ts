@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { eq, lt, sql } from "drizzle-orm";
+import { mail, user } from "../db/schema";
 import { netOf } from "../host/held";
 import { addressIn } from "../shared/address";
 import type { Lang } from "../shared/text";
@@ -17,9 +19,9 @@ export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
-/** One more of the day's `what`, unless there were `most` already: then false. One statement, so that of many who ask at the same moment no more get through than may. */
-export const oneMore = async (env: Pick<Env, "DB">, now: number, what: string, most: number) =>
-  (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, most).first()) !== null;
+/** One more of the day's `what`, unless there were `most` already: then false. One statement, so that of many who ask at the same moment, at any domain, no more get through than may. */
+export const oneMore = async (env: Pick<Env, "DB">, now: number, what: string, most: number): Promise<boolean> =>
+  (await env.DB.write((db) => db.insert(mail).values({ day: dayOf(now), what, n: 1 }).onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + 1` }, setWhere: lt(mail.n, most) }).returning({ n: mail.n }))).length > 0;
 
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
@@ -30,11 +32,9 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE
   // Counted for any address that is typed, with an account or without.
   if (!(await oneMore(env, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
-  const taken = await env.DB.prepare(
-    `INSERT INTO public.mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
-     ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
-     RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
-  ).bind(dayOf(now), email, allOf(env)).first<{ known: number }>();
+  const known = sql<number>`(SELECT count(*) FROM ${user} WHERE ${eq(user.email, email)})`;
+  const [taken] = await env.DB.write((db) => db.insert(mail).values({ day: dayOf(now), what: "all", n: known })
+    .onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + excluded.n`, asked: sql`${mail.asked} + 1` }, setWhere: lt(mail.n, allOf(env)) }).returning({ known }));
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
 }

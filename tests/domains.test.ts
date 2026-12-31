@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { is } from "drizzle-orm";
+import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
 import { mailbox } from "../scripts/local/mailbox";
-import { Database } from "../src/host/db";
+import * as schema from "../src/db/schema";
 import { migrate } from "../src/host/migrate";
-import { freshDatabase } from "../src/host/testing";
+import { TestDatabase, freshDatabase } from "../src/host/testing";
 import { INVITED } from "../src/shared/protocol";
-import { makeRoomFor, secretOf, sitesIn } from "../src/sites";
+import { secretOf, sitesIn } from "../src/sites";
+import { WISHES } from "../src/worker/choose";
+import { Media } from "../src/worker/media";
 import { tellOwner } from "../src/worker/waiting";
 import { cloudflare } from "./cloudflare";
-import { Media } from "../src/worker/media";
 import { table, viewer } from "./database";
 import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
@@ -122,6 +125,16 @@ describe("each domain is a site of its own", () => {
     await sql("DELETE FROM mail");
   });
 
+  test("the day's wishes for a quiz are one limit for all domains too: one owner pays for them", async () => {
+    await sql("DELETE FROM wish");
+    const ask = (site: string) => new Person(site).send("POST", "/api/wish", { wish: "5 despre Moise" });
+    expect((await ask(EB)).status).toBe(200);
+    expect(await sql("SELECT n FROM wish WHERE who = 'all'")).toEqual([{ n: 1 }]);
+    await sql(`UPDATE wish SET n = ${WISHES.all} WHERE who = 'all'`);
+    for (const site of [SITE, EB, RC]) expect(await ask(site)).toMatchObject({ status: 429, body: { error: "ai-full" } });
+    await sql("DELETE FROM wish");
+  });
+
   test("a shared link's picture and other addresses are those of its domain", async () => {
     const page = await (await fetch(`${EB}/en/privacy`)).text();
     expect(page).toContain(`content="${EB}/share.png"`);
@@ -131,7 +144,9 @@ describe("each domain is a site of its own", () => {
     expect([foreign.status, foreign.body.error]).toEqual([403, "origin"]); // the main one is as foreign here as any other
   });
 
-  test("nothing that the site asks its database names another part of it, but for the counts of emails and of quizzes asked of the AI", async () => {
+  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, and the games being played", async () => {
+    const shared = Object.values(schema).flatMap((t) => (is(t, PgTable) && getTableConfig(t).schema ? [getTableConfig(t).name] : []));
+    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "wish"]);
     const named = new Set<string>();
     for await (const file of new Bun.Glob("**/*.ts").scan({ cwd: "src/worker", absolute: true })) for (const [, what] of (await Bun.file(file).text()).matchAll(/\bpublic\.("?\w+)/g)) named.add(what!);
     expect([...named].sort()).toEqual(["mail", "wish"]);
@@ -273,7 +288,7 @@ describe("who looks after a domain", () => {
     const { d1, db } = await table(["ana", "dan", "olga"]);
     const box = mailbox(0);
     try {
-      const env = { DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as Env;
+      const env = { DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as unknown as Env;
       const on = (day: number) => Date.UTC(2026, 6, day, 9);
       const told = async () => ((await (await fetch(`${box.url.origin}/mails`)).json()) as { to: string[]; text_body: string }[]);
       const share = (id: string, when: number) => db.query("INSERT INTO quiz (id, owner_id, questions, data, created_at, updated_at, share, shared_at) VALUES (?, 'dan', 1, ?, 0, 0, 'waiting', ?)").run(id, JSON.stringify(quiz(id)), when);
@@ -351,12 +366,11 @@ describe("pictures and videos", () => {
 
   test("the room for all the files is one, whichever domain they were sent at; a person's is their own", async () => {
     const { db, url } = await freshDatabase("migrations"), HOST = "b.example";
-    await makeRoomFor(db, { host: HOST, settings: {} });
-    const there = new Database(url, { schema: HOST });
-    await migrate(there, "migrations");
+    await migrate(db, "migrations", [HOST]);
+    const there = new TestDatabase(url, { schema: HOST });
     const who = { ...viewer, id: "ana", owner: false };
     for (const part of [db, there]) await part.prepare('INSERT INTO "user" (id, name, email, "emailVerified") VALUES (?, ?, ?, false)').bind("ana", "ana", "ana@example.com").run();
-    const [one, two] = [db, there].map((part) => new Media(part, "http://127.0.0.1:9", "known", { person: 3000, all: 4000 }, ['"public".media', `"${HOST}".media`]));
+    const [one, two] = [db, there].map((part) => new Media(part, "http://127.0.0.1:9", "known", { person: 3000, all: 4000 }, ["public", HOST]));
     await one!.begin(who, 1000); // each may grow to 1,500
     await two!.begin(who, 1000);
     await expect(two!.begin(who, 1000)).rejects.toBeDefined();
@@ -422,10 +436,8 @@ describe("behind a proxy, at real names", () => {
   const MAIN = "concurs.principal.test", OTHER = "concurs.altul.test";
   beforeAll(async () => {
     const { db, url } = await freshDatabase("migrations");
-    await makeRoomFor(db, { host: OTHER, settings: {} });
-    const its = new Database(url, { schema: OTHER });
-    await migrate(its, "migrations");
-    await Promise.all([db.close(), its.close()]);
+    await migrate(db, "migrations", [OTHER]);
+    await db.close();
     const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret", HOSTS: MAIN, MOVED_FROM: "", MOVED_TO: `https://${MAIN}`, SITES: JSON.stringify({ [OTHER]: {} }) };
     running = Bun.spawn(["bun", "--preload", "./tests/google-fake.ts", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
     let said = "";

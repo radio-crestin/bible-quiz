@@ -81,6 +81,11 @@ const TRY: Record<string, () => Ask> = {
   "GET /*": () => ["/", undefined, 200],
   "GET /healthz": () => ["/healthz", undefined, 200],
   "GET /readyz": () => ["/readyz", undefined, 200],
+  "GET /robots.txt": () => ["/robots.txt", undefined, 200],
+  "GET /sitemap.xml": () => ["/sitemap.xml", undefined, 200],
+  "GET /llms.txt": () => ["/llms.txt", undefined, 200],
+  "GET /:page": () => [`/quiz/${her.quiz}.md`, undefined, 404],
+  "GET /pictures/:name": () => ["/pictures/people-david.webp", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
@@ -98,6 +103,9 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/me/top": () => [`/api/me/top?of=${her.id}`, { onTop: true }],
   "GET /api/me/data": () => [`/api/me/data?of=${her.id}`],
   "GET /api/quizzes": () => [`/api/quizzes?ids=${her.quiz}`, undefined, 200],
+  "GET /api/quizzes/:id/page": () => [`/api/quizzes/${her.quiz}/page`, undefined, 404],
+  "GET /api/listed": () => ["/api/listed", undefined, 200],
+  "GET /api/listed/:theme": () => ["/api/listed/people", undefined, 200],
   "GET /api/subjects": () => ["/api/subjects", undefined, 200],
   "GET /api/order": () => [`/api/order?sort=played&search=${hers.title}`, undefined, 200],
   "POST /api/quizzes": () => ["/api/quizzes", quizOf([], "Al altcuiva")],
@@ -278,13 +286,13 @@ const TOLD: Record<keyof View, Kind[]> = {
   names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],
-  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"],
+  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
@@ -304,7 +312,7 @@ function heardOnlyTheirs(kind: Kind, seat: Seat, secret: string[] = []) {
   for (const raw of seat.heard) {
     const m = JSON.parse(raw) as ToClient;
     for (const name of secret) expect(raw, kind).not.toContain(name);
-    if (m.t === "chosen" || m.t === "places") expect(PLAY, m.t).toContain(kind);
+    if (m.t === "chosen" || m.t === "places" || m.t === "paused") expect(PLAY, m.t).toContain(kind);
     if (m.t === "chosen") expect(closed.has(m.index), "who chose what, before the question is over").toBe(true);
     if (m.t !== "view") continue;
     for (const field of Object.keys(m) as (keyof View)[]) expect(TOLD[field], `${kind}: ${field}`).toContain(kind);
@@ -420,6 +428,10 @@ describe.concurrent("a game", () => {
     phone.say({ t: "leave" });
     for (const s of [seen, hidden]) s.say({ t: "ready" });
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
+    for (const on of [true, false]) { // looks away, which the other one hears without a name
+      hidden.say({ t: "away", on });
+      await seen.until((s) => s.heard.some((m) => m.startsWith('{"t":"paused"') && m.includes(`"more":${Number(on)}`)));
+    }
     await Promise.all([answers(seen, 0), answers(hidden, 1)]);
     await Promise.all([seen, hidden, phone].map((s) => s.phase("reveal", 0)));
     for (const t of ["whoChose", "places"] as const) for (const s of [seen, hidden]) s.say({ t });

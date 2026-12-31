@@ -30,6 +30,7 @@ if (!code) {
     if (!up) await Bun.sleep(300);
   }
   if (!up) console.error("The site did not start.");
+  Object.assign(env, { TEST_STARTED: "1" });
   code = up ? await run("bun", "test", ...(only.length ? only : ["src/host", "tests", "home"])) : 1;
   stop();
 }

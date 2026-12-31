@@ -104,6 +104,11 @@ export function Film({ view, say }: { view: View; say: Live["say"] }) {
     video.muted = true;
     load(wall ? film!.large : film!.small);
     box.current!.prepend(video);
+    // Whoever was away from the others comes back to where they are now, and keeps nobody waiting.
+    if (view.way !== "alone") document.addEventListener("visibilitychange", () => {
+      const now = (serverNow() - view.since) / 1000;
+      if (document.visibilityState === "visible" && !stopped.current && !done.current && video.duration && now > video.currentTime + LATE_S) video.currentTime = Math.min(now, video.duration - 0.1);
+    }, { signal: at.signal });
     return () => {
       at.abort();
       clearInterval(look);

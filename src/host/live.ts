@@ -4,8 +4,10 @@
  * So there may be only one such process for a database: a second one waits until the first has stopped. Whoever holds the lock is the
  * one, and saves go over the very connection that holds it: a process that lost the lock cannot write over what the next one keeps.
  */
+import { and, eq, sql } from "drizzle-orm";
 import type { Client, PoolClient } from "pg";
-import type { Database } from "./db";
+import { live, liveAlarm } from "../db/schema";
+import { type Database, list } from "./db";
 
 export const SAVE_MS = 250;
 const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
@@ -22,9 +24,6 @@ const ONLY_ONE = 7_015_003;
 const LAST_MS = 5000; // when it stops, for alarms under way
 /** A machine that died says no goodbye: the database asks after 10 quiet seconds, and lets go of its lock 15 later. As it is set usually, that takes two hours. */
 const ALIVE = "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3";
-const TABLES = `
-  CREATE TABLE IF NOT EXISTS live (kind TEXT NOT NULL, name TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, name, key));
-  CREATE TABLE IF NOT EXISTS live_alarm (kind TEXT NOT NULL, name TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (kind, name));`;
 
 // ---------------------------------------------------------------- sockets
 
@@ -454,12 +453,11 @@ export class LiveHost {
 
   /** Waits until no other process has these objects, then goes on with their alarms. */
   async start() {
-    await this.db.pool.query(TABLES);
     await this.guardIt();
-    const { rows: [stop] } = await this.db.pool.query<{ at: number }>("DELETE FROM live_alarm WHERE kind = '' RETURNING at"); // when the process before this one stopped
+    const [stop] = await this.db.write((db) => db.delete(liveAlarm).where(eq(liveAlarm.kind, "")).returning({ at: liveAlarm.at })); // when the process before this one stopped
     this.started = Date.now();
     this.gap = stop ? Math.max(0, this.started - stop.at) : 0;
-    const { rows } = await this.db.pool.query<{ kind: string; name: string; at: number }>("SELECT kind, name, at FROM live_alarm");
+    const rows = await this.db.read.select().from(liveAlarm);
     for (const { kind, name, at } of rows) if (this.makers.has(kind)) this.plan(kind, name, at, 0);
     this.sweeper = setInterval(() => this.sweep(), 5000);
     let last = performance.now();
@@ -487,7 +485,7 @@ export class LiveHost {
     await Promise.race([Promise.allSettled([...this.waiting]), new Promise((ok) => setTimeout(ok, LAST_MS))]);
     try {
       await this.save();
-      await this.held().query("INSERT INTO live_alarm (kind, name, at) VALUES ('', '', $1) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [this.left]);
+      await this.db.over(this.held()).insert(liveAlarm).values({ kind: "", name: "", at: this.left }).onConflictDoUpdate({ target: [liveAlarm.kind, liveAlarm.name], set: { at: this.left } });
     } finally {
       this.guard?.release(true);
       this.guard = null;
@@ -557,7 +555,7 @@ export class LiveHost {
   async stored(kind: string, name: string) {
     // An object that has just left the memory may still be on its way to the database.
     if ([...this.dirty, ...this.writing].some((cell) => cell.kind === kind && cell.id.name === name)) await this.save();
-    return (await this.db.pool.query<{ key: string; value: string }>("SELECT key, value FROM live WHERE kind = $1 AND name = $2", [kind, name])).rows;
+    return this.db.often("live", (read) => read.select({ key: live.key, value: live.value }).from(live).where(and(eq(live.kind, sql.placeholder("kind")), eq(live.name, sql.placeholder("name")))), { kind, name });
   }
 
   unsaved(cell: Cell) {
@@ -650,11 +648,14 @@ export class LiveHost {
     const times = [...alarms].map(([key, { kind, name }]) => ({ kind, name, at: this.alarms.get(key)?.at ?? null }));
     const [set, unset] = [times.filter((a) => a.at !== null), times.filter((a) => a.at === null)];
     try {
+      // Each column is one value, however many rows there are: thousands of values take the database longer to read than to keep.
+      const rows = (columns: unknown[][], ...types: string[]) => sql`unnest(${sql.join(columns.map((column, i) => sql`${list(column)}::${sql.raw(types[i] ?? "text")}[]`), sql`, `)})`;
       await this.db.transaction(async (client) => {
-        if (gone[0]!.length) await client.query("DELETE FROM live USING unnest($1::text[], $2::text[], $3::text[]) AS gone (kind, name, key) WHERE live.kind = gone.kind AND live.name = gone.name AND live.key = gone.key", gone);
-        if (put[0]!.length) await client.query("INSERT INTO live (kind, name, key, value) SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value", put);
-        if (unset.length) await client.query("DELETE FROM live_alarm USING unnest($1::text[], $2::text[]) AS gone (kind, name) WHERE live_alarm.kind = gone.kind AND live_alarm.name = gone.name", [unset.map((a) => a.kind), unset.map((a) => a.name)]);
-        if (set.length) await client.query("INSERT INTO live_alarm (kind, name, at) SELECT * FROM unnest($1::text[], $2::text[], $3::bigint[]) ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at", [set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)]);
+        const db = this.db.over(client);
+        if (gone[0]!.length) await db.execute(sql`DELETE FROM ${live} USING ${rows(gone)} AS gone (kind, name, key) WHERE ${live.kind} = gone.kind AND ${live.name} = gone.name AND ${live.key} = gone.key`);
+        if (put[0]!.length) await db.execute(sql`INSERT INTO ${live} (kind, name, key, value) SELECT * FROM ${rows(put)} ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value`);
+        if (unset.length) await db.execute(sql`DELETE FROM ${liveAlarm} USING ${rows([unset.map((a) => a.kind), unset.map((a) => a.name)])} AS gone (kind, name) WHERE ${liveAlarm.kind} = gone.kind AND ${liveAlarm.name} = gone.name`);
+        if (set.length) await db.execute(sql`INSERT INTO ${liveAlarm} (kind, name, at) SELECT * FROM ${rows([set.map((a) => a.kind), set.map((a) => a.name), set.map((a) => a.at)], "text", "text", "bigint")} ON CONFLICT (kind, name) DO UPDATE SET at = excluded.at`);
       }, guard);
     } catch (error) {
       for (const { cell, keys } of taken) for (const key of keys) cell.unsaved.add(key);

@@ -1,0 +1,16 @@
+/* A quiz's own page: its picture beside the ways to play it, as in the window where a game starts. */
+.quiz-page { width: min(940px, 100%); }
+.quiz-play { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
+.quiz-play > :is(.picture, .face) { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 16px; object-fit: cover; }
+.quiz-play > .face { padding: 16px 20px; }
+@media (max-width: 759px) { .quiz-play { grid-template-columns: minmax(0, 1fr); gap: 16px; } .quiz-play > :is(.picture, .face) { aspect-ratio: auto; height: clamp(130px, 24dvh, 260px); } }
+.quiz-page > .card { padding: 20px; } .quiz-page > .card > h2 + * { margin-top: 10px; }
+.quiz-asks { display: grid; gap: 12px; } .quiz-asks summary { width: fit-content; padding: 8px 0; font: 800 1.15rem var(--loud); color: var(--blue6); cursor: pointer; }
+.quiz-text { display: grid; gap: 18px; margin-top: 14px; padding-left: 1.7em; list-style: decimal; } .quiz-text > li::marker { font-weight: 800; color: var(--soft); } .quiz-text p { font-weight: 700; overflow-wrap: anywhere; }
+.quiz-text ul { display: grid; gap: 4px; margin-top: 6px; } .quiz-text ul li { padding-left: 16px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+
+/* The lists of all quizzes: names under what they are about, in as many columns as there is room for. */
+.listed { width: min(1100px, 100%); } .listed > .card, .listed-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } .listed .card { padding: 18px 20px; scroll-margin-top: 16px; } .listed h2 a { color: inherit; }
+.quiz-links, .subject-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr)); gap: 0 20px; margin-top: 6px; }
+@media (max-width: 759px) { .quiz-links, .subject-links { grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); } } .listed .card:focus { outline: none; }
+:is(.quiz-links, .subject-links) li { padding: 8px 0; line-height: 1.3; overflow-wrap: anywhere; } :is(.quiz-links, .subject-links) a { color: var(--blue6); font-weight: 700; } .quiz-links small { display: block; color: var(--soft); }
