@@ -158,7 +158,7 @@ const privacy: Paper = {
           text: [["Un singur cont, al proprietarului site-ului, are o pagină de administrare. Acolo vede:", "A single account, the site owner's, has an admin page. There they see:"]],
           list: [
             ["conturile: emailul, porecla, când a fost făcut contul, dacă intri cu parolă sau cu Google, câte concursuri ai și dacă ești conectat acum, de când și pe câte dispozitive;", "the accounts: the email, the nickname, when the account was made, whether you sign in with a password or Google, how many quizzes you have, and whether you are signed in now, since when and on how many devices;"],
-            ["toate concursurile, și pe cele care nu sunt publice, cu întrebările lor și cine le-a făcut;", "all the quizzes, also those that are not public, with their questions and who made them;"],
+            ["toate concursurile, și pe cele care nu sunt publice, cu întrebările lor și cine le-a făcut. Le poate și corecta;", "all the quizzes, also those that are not public, with their questions and who made them. They can correct them too;"],
             ["câți joacă acum, la ce concursuri, și istoricul jocurilor, fără numele jucătorilor.", "how many are playing now, on which quizzes, and the history of the games, without the players' names."],
           ],
           soft: ["Nu vede nicio parolă, niciun cod de intrare în cont, codul niciunui joc și nici cine joacă. Folosește ce vede doar ca să aibă grijă de site și să hotărască ce intră în lista publică.", "They see no password, no sign-in code, no game's code, and not who is playing. They use what they see only to look after the site and to decide what goes in the public list."],

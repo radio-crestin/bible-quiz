@@ -549,6 +549,10 @@ app.get("/api/admin/people", async (c) => {
 });
 app.get("/api/admin/quizzes", async (c) => c.json(await admin(c).quizzes(z.object({ from, search, show: z.enum(SHOW).optional(), sort: z.enum(QUIZ_SORTS).optional(), lang: z.enum(["ro", "en"]).optional() }).parse(c.req.query()))));
 app.get("/api/admin/quizzes/:id", async (c) => c.json(await admin(c).quiz(c.req.param("id"))));
+app.put("/api/admin/quizzes/:id", async (c) => {
+  const { version, quiz } = ASKS.CHANGE.parse(await body(c));
+  return c.json(await (await quizzesFor(c)).correct(c.req.param("id"), version, quiz));
+});
 app.post("/api/admin/quizzes/:id/approve", async (c) => {
   const { version } = z.object({ version: z.number().int() }).parse(await body(c));
   const quiz = await admin(c).approve(c.req.param("id"), version);

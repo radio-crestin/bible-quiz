@@ -869,26 +869,31 @@ async function asOwner(page: Page, run: () => Promise<void>) {
 }
 
 describe("the owner's page of a quiz", () => {
-  test("their own quiz opens in the editor from its page there, and somebody else's does not", () => visit(async (page) => {
-    const quiz = (title: string) => ({ format: "bible-quiz/1", title: { ro: title, en: title }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] });
-    const other = (await (await Person.signedUp("other")).send("POST", "/api/quizzes", quiz("Not theirs"))).body.id;
+  test("anybody's quiz opens in the editor from its page there, and what the owner changes is saved in it", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), quiz = { format: "bible-quiz/1", title: { ro: "Arca", en: "The ark" }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] };
+    const { id } = (await maker.send("POST", "/api/quizzes", quiz)).body;
     await signUp(page, "Eva");
-    const own = await page.evaluate((q) => fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(q) }).then((r) => r.json()), quiz("The ark")).then((q) => q.id);
+    // To anybody else its address in the editor shows nothing.
+    await page.goto(`${SITE}/panel/${id}`);
+    await page.locator("main.notice h1").waitFor();
     await asOwner(page, async () => {
-      const edits = page.locator(".stand-row").getByRole("link", { name: "Open in the editor" });
-      for (const [id, links] of [[other, 0], [own, 1], [READY, 1]] as const) {
-        await page.goto(`${SITE}/admin/quizzes/${id}`);
-        await page.locator(".stand-row").waitFor();
-        expect([id, await edits.count()]).toEqual([id, links]);
+      for (const one of [READY, id]) {
+        await page.goto(`${SITE}/admin/quizzes/${one}`);
+        await page.locator(".stand-row").getByRole("link", { name: "Open in the editor" }).click();
+        await page.waitForURL(`**/panel/${one}`);
+        await page.locator(".strip .about").click();
+        await page.locator("main.desk input").first().waitFor();
+        expect([one, await page.getByText("This quiz is somebody else's.").count()]).toEqual([one, one === id ? 1 : 0]);
       }
-      await page.goto(`${SITE}/admin/quizzes/${own}`);
-      await edits.click();
-      await page.waitForURL(`**/panel/${own}`);
-      await page.locator("main input").first().waitFor(); // the editor itself, not the page that only offers a copy
-      // The menu leads to the list of what they made, under the list's own name.
+      await page.locator("main.desk input").first().fill("The ark of Noah");
+      await button(page, "Done").click();
+      await page.waitForURL(`**/admin/quizzes/${id}`);
+      await page.locator(".stand-row").waitFor();
+      expect((await maker.send("GET", `/api/quizzes/${id}`)).body).toMatchObject({ mine: true, public: false, quiz: { title: { en: "The ark of Noah" } } });
+      // It is still its maker's: the owner's own list, where the menu leads, doesn't have it.
       await page.locator(".menu").getByRole("link", { name: "My quizzes" }).click();
-      await page.locator(".quiz-list").getByText("The ark").waitFor();
-      expect(await page.locator(".quiz-list").getByText("Not theirs").count()).toBe(0);
+      await page.locator(".make-ways").waitFor();
+      expect(await page.locator(".quiz-list").getByText("The ark").count()).toBe(0);
     });
   }));
 });

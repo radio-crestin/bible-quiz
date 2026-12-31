@@ -11,7 +11,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
 | A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
-| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played | Which quizzes are public, the site's own quizzes, and a wrong question in every quiz that has it |
+| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played | Which quizzes are public, what is in any quiz, from its page in Admin, and a wrong question in every quiz that has it |
 
 An assistant (ChatGPT, Claude) that a person let in works on that person's quizzes. It learns neither their name nor their email.
 
@@ -81,6 +81,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, and how many quizzes they have | |
 | `GET /api/admin/quizzes` | owner | All quizzes, private ones too, each with its maker | |
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
+| `PUT /api/admin/quizzes/:id` | owner | The quiz as saved | Any quiz, whoever made it: it stays theirs, and public or private as it was |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
 | `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
