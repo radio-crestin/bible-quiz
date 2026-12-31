@@ -13,7 +13,7 @@ export const MAKE = {
   wishTwo: ["Nașterea Domnului Isus", "The birth of Jesus"],
   wishThree: ["Călătoriile lui Pavel", "Paul's journeys"],
   wishSend: ["Alege întrebările", "Choose the questions"],
-  stepVerses: ["Căutăm versete potrivite din Biblie", "Looking for related Bible verses"],
+  stepVerses: ["Căutăm versete potrivite", "Looking for related Bible verses"],
   stepQuestions: ["Căutăm printre întrebări", "Searching the questions"],
   stepChoosing: ["Alegem și ordonăm întrebările", "Choosing and ordering the questions"],
   stepDone: ["gata", "done"],

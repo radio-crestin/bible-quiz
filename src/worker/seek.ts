@@ -21,6 +21,8 @@ const WORTH = { tag: 6, passage: 7, chapter: 4, book: 2, inQuestion: 1, inVerse:
 const MORE_WORDS = 0.25;
 /** Of those that come equally close other ones are taken each time, so that the same wish brings another quiz. */
 const CHANCE = 1.5;
+/** A word that more verses or questions have says nothing of the subject: the search goes no further with it. */
+const COMMON = 2000;
 const EVERY = 12_000; // about how many questions there are
 
 /** From one verse to another, as numbers: chapter and verse, both ends. A whole book also has the questions that name no more than the book. */
@@ -46,9 +48,9 @@ export async function seek(db: Database, { tags = [], passages = [], words = [],
   const hits = sql`(
     WITH asked AS (SELECT * FROM unnest(${list(said.map((s) => s.question))}::text[]::tsquery[], ${list(said.map((s) => s.verse))}::text[]::tsquery[], ${list(said.map((s) => s.quiz))}::text[]::tsquery[]) WITH ORDINALITY AS a (question, verse, quiz, i)),
     by_word AS (
-      SELECT i, ${WORTH.inQuestion}::float AS worth, s.n FROM asked JOIN ${questionSearch} s ON s.words @@ asked.question
+      SELECT i, ${WORTH.inQuestion}::float AS worth, s.n FROM asked CROSS JOIN LATERAL (SELECT s.n FROM ${questionSearch} s WHERE s.words @@ asked.question LIMIT ${COMMON}) s
       UNION ALL
-      SELECT DISTINCT i, ${WORTH.inVerse}::float, q.n FROM asked JOIN ${verse} v ON v.words @@ asked.verse JOIN ${questionVerse} q ON q.chapter = v.at / 1000 AND v.at % 1000 BETWEEN q.first AND q.last AND q.last < 999
+      SELECT DISTINCT i, ${WORTH.inVerse}::float, q.n FROM asked CROSS JOIN LATERAL (SELECT v.at FROM ${verse} v WHERE v.words @@ asked.verse LIMIT ${COMMON}) v JOIN ${questionVerse} q ON q.chapter = v.at / 1000 AND v.at % 1000 BETWEEN q.first AND q.last AND q.last < 999
       UNION ALL
       SELECT DISTINCT i, ${WORTH.inQuiz}::float, s.n FROM asked JOIN ${quizSearch} z ON z.words @@ asked.quiz CROSS JOIN LATERAL unnest(z.asks) AS ask (id) JOIN ${questionSearch} s ON s.id = ask.id
     )
