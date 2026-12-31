@@ -14,7 +14,7 @@ import { Look } from "./film";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
-import { Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
+import { AwayNow, Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
 import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -29,7 +29,7 @@ export const PAID_MS = 1300; // alone, the right answer is looked at first, then
 
 /** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. */
 export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} most={1} /><span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */

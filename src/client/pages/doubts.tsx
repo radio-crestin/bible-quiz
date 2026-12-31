@@ -3,8 +3,9 @@ import type { Question } from "../../shared/quiz";
 import type { View } from "../../shared/protocol";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import type { Decision, Doubts, Open, Settled } from "../../worker/doubts";
-import { Failed, doubts, loadMe, me, wordsOf } from "../api";
+import { Failed, call, loadMe, me, wordsOf } from "../api";
 import { Reading, Verse } from "../bible";
+import { ofDomain, shown } from "../domain";
 import { useStore } from "../store";
 import { Icon, Loading, Words } from "../ui";
 import { counted, lang, num } from "../words";
@@ -13,6 +14,13 @@ import { fill } from "../words-look";
 import { Choices, dayOf, useAsked } from "./admin";
 import { LanguageTabs } from "./editor";
 import { Correct, ReportedQuestions } from "./reports";
+
+/** The questions that are wrong or doubtful, for whoever looks after the domain that is shown. */
+const doubts = {
+  list: () => call<Doubts>("GET", ofDomain("/api/admin/doubts")),
+  decide: (id: string, decision: Decision, was: Question, own?: Question) => call<{ quizzes: number }>("POST", ofDomain("/api/admin/doubts/decide"), { id, decision, was, own }),
+  undo: (id: string) => call<null>("POST", ofDomain("/api/admin/doubts/undo"), { id }),
+};
 
 const DID = { taken: "didTaken", written: "didWritten", kept: "didKept", out: "didOut" } as const;
 /** The window that shows a verse in its chapter was made for a game: here nothing goes on behind it. */
@@ -43,11 +51,12 @@ export function Questions() {
   };
   useEffect(() => void load(), []);
   if (!list) return failed ? <p class="error" role="alert">{failed}</p> : <Loading />;
-  const reported = who?.reports ?? 0, at = show || first;
+  // What players reported at another domain is for its own owners.
+  const here = !shown(), reported = who?.reports ?? 0, at = here || (show || first) !== "reported" ? show || first : "doubtful";
   return (
     <div class="to-settle">
       <Choices
-        of={[["doubtful", a.doubtful, list.open.length], ["reported", a.reported, reported], ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`]]}
+        of={[["doubtful", a.doubtful, list.open.length], ...(here ? [["reported", a.reported, reported] as const] : []), ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`]]}
         value={at} onChange={(now) => change({ show: now })}
       />
       {at === "reported" ? <ReportedQuestions none={<p class="card quiet-note">{a.noneReported}</p>} />

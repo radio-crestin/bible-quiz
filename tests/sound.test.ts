@@ -336,6 +336,22 @@ test("alone, nothing is heard with the sound off, behind another tab, or once th
   expect([sources.length, page.listeners.size]).toEqual([0, 0]);
 }));
 
+test("alone, back on the page nothing is heard until the server says that the game goes on, and then the tension ends with the time that was left", async () => {
+  touch(); await settle();
+  let stands = false;
+  const sounds = aloneSound(() => 0, () => stands), show = async (closesAt: number) => { sounds.show(aloneAt("open", 0, { closesAt })); await settle(); };
+  await show(20_000);
+  stands = true;
+  page.visibilityState = "hidden"; page.listeners.forEach((l) => l());
+  sources.length = 0;
+  page.visibilityState = "visible"; page.listeners.forEach((l) => l()); await settle();
+  expect(sources).toEqual([]);
+  stands = false;
+  await show(12_000);
+  expect(heard()).toEqual([["think", 0, 7.04], ["last", 7, 13.5]]);
+  sounds.show(null);
+});
+
 test("whoever plays with others from somewhere else hears the same as alone; with a big screen open, the answer only after its breath", () => playsAlone(async (show) => {
   touch(); await settle();
   for (const way of ["hall", "friends", "online"]) {

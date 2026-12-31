@@ -70,6 +70,8 @@ export class GameRoom extends LiveObject<Env> {
   private untold = false;
   private calm = { left: AT_ONCE, at: 0 };
   private counting: ReturnType<typeof setTimeout> | null = null;
+  /** Somebody looked away or came back in the middle of a game, and the phones were not told yet. */
+  private looked = false;
   private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
 
   constructor(ctx: LiveState, env: Env) {
@@ -324,6 +326,19 @@ export class GameRoom extends LiveObject<Env> {
         else player.invited = m.sent ? now : undefined;
         return this.crowd(now);
       }
+      case "away": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || typeof m.on !== "boolean" || m.on === Boolean(player.away)) return;
+        player.away = m.on ? now : undefined;
+        if (!game.alone) {
+          this.looked = true;
+          return void (this.allWatched(now) || this.crowd(now)); // the others may have waited for them alone
+        }
+        if (m.on) game.pause(now);
+        else game.resume(now);
+        this.save();
+        return this.show(ws, now);
+      }
       case "answer":
         if (!seat.id || !Array.isArray(m.choice) || !game.answer(seat.id, m.index, m.choice, now)) return;
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
@@ -443,11 +458,13 @@ export class GameRoom extends LiveObject<Env> {
     if (known) {
       player.left = 0;
       player.gone = undefined;
-      this.game!.resume(now);
+      player.away = m.away === true ? player.away || now : undefined; // a page behind another one finds the line again, too
+      if (!player.away) this.game!.resume(now);
+      this.looked = true;
     }
     const { way } = this.game!.state;
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
-    if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
+    if (way === "alone" && !known) return opened ? this.alone(ws, now, m.away === true) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
     this.show(ws, now);
     if (back) this.tell(now); // whoever was left alone has company again
@@ -456,18 +473,19 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** Whoever opened a game to play it alone has its only place, with no name, and it begins when they come. Also when their browser never heard which place that is. */
-  private alone(ws: LiveSocket, now: number) {
+  private alone(ws: LiveSocket, now: number, away: boolean) {
     const game = this.game!;
     const token = newSecret();
     const [before] = game.players.values();
     const player = before ?? game.join(`${game.state.code}-${crypto.randomUUID()}`, "", secretHash(token), this.here(), now);
     if (typeof player === "string") return;
     for (const [other, s] of this.seats) if (s.id === player.id) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
-    Object.assign(player, { secret: secretHash(token), left: 0 });
+    Object.assign(player, { secret: secretHash(token), left: 0, away: away ? now : undefined });
     this.sit(ws, { role: "player", id: player.id, host: true });
     send(ws, { t: "joined", id: player.id, token });
     game.next("lobby", -1, now);
     game.resume(now);
+    if (away) game.pause(now); // another app was opened while the page came
     this.changed(now);
   }
 
@@ -495,9 +513,9 @@ export class GameRoom extends LiveObject<Env> {
 
   /** A video goes on until every page that plays it has seen it: in one room the big screens, where there are any, and else the players'. */
   private allWatched(now: number): boolean {
-    const { state, spread } = this.game!;
+    const { state, spread, players } = this.game!;
     if (state.phase !== "watch") return false;
-    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens)));
+    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens) && !players.get(s.id)?.away));
     if (!plays.length || plays.some((s) => s.watched !== state.since) || !this.game!.watched(now)) return false;
     this.changed(now);
     return true;
@@ -511,7 +529,8 @@ export class GameRoom extends LiveObject<Env> {
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
       player.left = now;
-      this.game.pause();
+      this.looked = true;
+      this.game.pause(now);
       this.save();
     }
     if (!this.allWatched(now)) this.crowd(now); // the others may have waited for them alone
@@ -601,6 +620,11 @@ export class GameRoom extends LiveObject<Env> {
     this.ctx.waitUntil(noteGame(this.env.DB, note).catch(console.error));
   }
 
+  /** Whether it is on this domain. */
+  at(env: Env) {
+    return this.env === env;
+  }
+
   /** What is going on here right now, for the site's owner: see playing.ts. */
   live(): Live | null {
     if (!this.game) return null;
@@ -643,7 +667,7 @@ export class GameRoom extends LiveObject<Env> {
     say(ws, `${once.sent},"me":${JSON.stringify(me)}}`);
   }
 
-  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none, and while teams gather. */
+  /** Someone came, left or looked away, or a projector did: told to the host and the projector, or to everyone where there are none, and while teams gather. */
   private crowd(now: number) {
     const game = this.game!;
     const inLobby = game.state.phase === "lobby";
@@ -662,10 +686,14 @@ export class GameRoom extends LiveObject<Env> {
     }, COUNT_MS);
   }
 
-  /** To whoever opened the game and the big screens, from which the sound may now have to come or go. */
+  /** To whoever opened the game and the big screens, from which the sound may now have to come or go. The other phones only hear who is away, when that changed. */
   private showBig(now: number) {
-    const once: Once = {};
-    for (const ws of new Set([...this.big, ...this.hosts])) this.show(ws, now, once);
+    const once: Once = {}, big = new Set([...this.big, ...this.hosts]);
+    for (const ws of big) this.show(ws, now, once);
+    if (!this.looked) return;
+    this.looked = false;
+    const paused = JSON.stringify({ t: "paused", ...this.game!.paused(this.here()) } satisfies ToClient);
+    for (const [ws, seat] of this.seats) if (seat.id && !big.has(ws)) say(ws, paused);
   }
 
   private tally() {

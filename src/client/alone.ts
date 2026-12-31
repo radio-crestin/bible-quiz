@@ -16,14 +16,14 @@ export const soundWaits = store(false);
 const HAND = 1.6; // the tune is made for a hall: from the small speaker of a phone it would be lost
 const LATE_MS = 3000; // whoever comes to a moment that began longer ago than this, as from another app, is not told of it any more
 
-/** Of one page: `sounds` in what the server tells it. `clock`: the server's time. */
-export function aloneSound(clock: () => number) {
+/** Of one page: `sounds` in what the server tells it. `clock`: the server's time, and whether it `stands` still until the game goes on. */
+export function aloneSound(clock: () => number, stands = () => false) {
   let view: View | null = null, told = "", on = false;
   let leave: (() => void)[] = [];
   const hidden = () => document.visibilityState === "hidden";
   const now = () => {
     // Nothing from a tab behind another one, or from a pocket.
-    const wanted = Boolean(view) && !lone.value.off && !hidden(), may = wanted && sound.awake, anew = may && !on;
+    const wanted = Boolean(view) && !lone.value.off && !hidden() && !stands(), may = wanted && sound.awake, anew = may && !on;
     soundWaits.set(wanted && sound.waits);
     if (on && !may) cues.silence();
     on = may;

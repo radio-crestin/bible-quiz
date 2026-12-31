@@ -4,7 +4,7 @@ import type { Slide } from "../src/shared/quiz";
 
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
 const { GameRoom } = await import("../src/worker/room");
-const { ALONE_READY_MS, ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
+const { ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
 const { secretHash } = await import("../src/worker/hashes");
 
@@ -355,18 +355,19 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   expect(now(again)).toMatchObject({ phase: "reveal", index: 0, players: 1, me: { score } });
   await says(room, again, { t: "next", phase: "reveal", index: 0 });
   expect(now(again)).toMatchObject({ phase: "ready", index: 1 });
-  // In the middle of a question it waits as well, and asks it anew; also when the site stops meanwhile.
+  // In the middle of a question it waits as well, with the time that was left; when the site stopped without a word, with all of it.
   await pass(room, 10_000);
   expect(now(again).phase).toBe("open");
+  const left = now(again).closesAt - Date.now();
   await drops(room, again);
   await pass(room, 3_600_000);
   const third = await returns(room, again);
-  expect(now(third)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS });
-  await pass(room, 10_000);
+  expect(now(third)).toMatchObject({ phase: "open", index: 1, closesAt: Date.now() + left });
+  await pass(room, 1000);
   room.sockets = [];
   await pass(room, 3_600_000);
   const last = await returns(room, again);
-  expect(now(last)).toMatchObject({ phase: "ready", index: 1, opensAt: Date.now() + ALONE_READY_MS, me: { score } });
+  expect(now(last)).toMatchObject({ phase: "open", index: 1, since: Date.now(), me: { score } });
   await pass(room, 26_000);
   expect(now(last)).toMatchObject({ phase: "reveal", me: { result: { answered: false } } });
   await pass(room, 10_000);

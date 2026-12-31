@@ -25,8 +25,11 @@ const later = ({ state }: Row) => state === "coming" || state === "making";
 export class Media {
   private readonly links = new Map<string, { url: string; until: number }>();
 
-  /** `url`, `secret`: of the program that keeps the files. Without them people can add none; the site is the same otherwise. */
-  constructor(private readonly db: Database, private readonly url: string, private readonly secret: string, private readonly free = { person: PER_PERSON, all: FOR_ALL }) {}
+  /**
+    * `url`, `secret`: of the program that keeps the files. Without them people can add none; the site is the same otherwise.
+   * `everywhere`: the tables of all the domains, which share the room for all. Two files begun at two domains in the same moment may pass it, by their own size.
+   */
+  constructor(private readonly db: Database, private readonly url: string, private readonly secret: string, private readonly free = { person: PER_PERSON, all: FOR_ALL }, private readonly everywhere: readonly string[] = ["media"]) {}
 
   get on() {
     return Boolean(this.url && this.secret);
@@ -46,7 +49,7 @@ export class Media {
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join(""), room = Math.ceil(size * GROWS), now = Date.now();
     const take = () => this.db.prepare(
       `INSERT INTO media (id, owner_id, state, sent, size, made_at) SELECT ?1, ?2, 'coming', ?3::bigint, ?4::bigint, ?5::bigint
-       WHERE (SELECT coalesce(sum(size), 0) FROM media WHERE owner_id = ?2) + ?4::bigint <= ?6::bigint AND (SELECT coalesce(sum(size), 0) FROM media) + ?4::bigint <= ?7::bigint
+       WHERE (SELECT coalesce(sum(size), 0) FROM media WHERE owner_id = ?2) + ?4::bigint <= ?6::bigint AND (SELECT coalesce(sum(size), 0) FROM (${this.everywhere.map((table) => `SELECT size FROM ${table}`).join(" UNION ALL ")}) kept) + ?4::bigint <= ?7::bigint
          AND (SELECT count(*) FROM media WHERE owner_id = ?2 AND state IN ('coming', 'making')) < ${AT_ONCE}`,
     ).bind(id, who, size, room, now, this.free.person, this.free.all).run();
     if ((await take()).meta.changes) return id;

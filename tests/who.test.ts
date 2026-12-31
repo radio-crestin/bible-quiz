@@ -24,7 +24,7 @@ const listed = (heading: string) => {
 const ADDRESSES = listed("The addresses"), TOOL = listed("The tools"), MESSAGE = listed("In a game");
 
 /** What stands before many addresses, and answers nobody by itself. */
-const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*"];
+const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*", "ALL /api/admin/sites", "ALL /api/admin/owners"];
 
 // ---------------------------------------------------------------- the people
 
@@ -35,6 +35,7 @@ const hers = { title: word("titlu"), question: word("intrebare"), option: word("
 const slide = (id: string): Slide => ({ type: "question", id, text: t(hers.question), options: [{ text: t(hers.option), correct: true }, { text: t("Nu"), correct: false }], points: 1000, reference: t(hers.verse), explanation: t(hers.why), showText: true });
 const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz/1", title: t(title), description: t(""), autoAdvance: false, slides });
 
+const LOOKS_AFTER = `${word("numit")}@example.com`;
 const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
 let ana: Person, dan: Person, owner: Person, visitor: Person;
 let her: { id: string; quiz: string; asked: string; code: string; report: number; file: string };
@@ -140,6 +141,9 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/sites": () => ["/api/admin/sites"],
+  "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
+  "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
@@ -274,13 +278,13 @@ const TOLD: Record<keyof View, Kind[]> = {
   names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],
-  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"],
+  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
@@ -300,7 +304,7 @@ function heardOnlyTheirs(kind: Kind, seat: Seat, secret: string[] = []) {
   for (const raw of seat.heard) {
     const m = JSON.parse(raw) as ToClient;
     for (const name of secret) expect(raw, kind).not.toContain(name);
-    if (m.t === "chosen" || m.t === "places") expect(PLAY, m.t).toContain(kind);
+    if (m.t === "chosen" || m.t === "places" || m.t === "paused") expect(PLAY, m.t).toContain(kind);
     if (m.t === "chosen") expect(closed.has(m.index), "who chose what, before the question is over").toBe(true);
     if (m.t !== "view") continue;
     for (const field of Object.keys(m) as (keyof View)[]) expect(TOLD[field], `${kind}: ${field}`).toContain(kind);
@@ -416,6 +420,10 @@ describe.concurrent("a game", () => {
     phone.say({ t: "leave" });
     for (const s of [seen, hidden]) s.say({ t: "ready" });
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
+    for (const on of [true, false]) { // looks away, which the other one hears without a name
+      hidden.say({ t: "away", on });
+      await seen.until((s) => s.heard.some((m) => m.startsWith('{"t":"paused"') && m.includes(`"more":${Number(on)}`)));
+    }
     await Promise.all([answers(seen, 0), answers(hidden, 1)]);
     await Promise.all([seen, hidden, phone].map((s) => s.phase("reveal", 0)));
     for (const t of ["whoChose", "places"] as const) for (const s of [seen, hidden]) s.say({ t });

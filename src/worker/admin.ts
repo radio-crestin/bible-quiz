@@ -3,6 +3,7 @@ import { quizProblems } from "../shared/check";
 import type { Shown } from "../shared/media";
 import { type Quiz, quizSchema } from "../shared/quiz";
 import type { Text } from "../shared/text";
+import { PROVEN } from "./auth";
 import { wordsOf } from "./find";
 import { Media } from "./media";
 import type { Note } from "./plays";
@@ -10,6 +11,8 @@ import { Refused, type Standing, quizOf, standingOf } from "./quizzes";
 
 /** How many of a list come at a time. */
 const PAGE = 40;
+/** So many may look after one domain. */
+const OWNERS = 20;
 /** How far back the charts go: 12 whole weeks. */
 const DAYS = 84;
 
@@ -22,6 +25,11 @@ export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "see
 export interface AdminDay { day: string; games: number; players: number }
 export interface Some<T> { some: T[]; total: number }
 export interface Totals { people: number; signedIn: number; quizzes: number; public: number; waiting: number; games: number }
+
+/** Who was named to look after a domain. "proven": they can; "unproven": there is an account with this email, and nothing shows yet that it is theirs; "none": no account there yet. */
+export interface AdminOwner { email: string; name: string; state: "proven" | "unproven" | "none" }
+/** One of the domains, for the one who sees them all. */
+export interface AdminSite { site: string; main: boolean; sender: string; owners: AdminOwner[]; totals: Totals }
 
 export const SHOW = ["all", "waiting", "public", "private", "refused"] as const;
 export const QUIZ_SORTS = ["newest", "played", "title"] as const;
@@ -51,6 +59,30 @@ export class Admin {
          (SELECT count(*) FROM quiz) AS quizzes, (SELECT count(*) FROM quiz WHERE public = 1) AS public, (SELECT count(*) FROM quiz q WHERE ${IS.waiting}) AS waiting,
          (SELECT coalesce(sum(games), 0) FROM play) AS games`,
     ).bind(new Date(now).toISOString()).first<Totals>())!;
+  }
+
+  async owners(): Promise<AdminOwner[]> {
+    const { results } = await this.db.prepare(
+      `SELECT o.email, coalesce(u.name, '') AS name, CASE WHEN u.id IS NULL THEN 'none' WHEN ${PROVEN} THEN 'proven' ELSE 'unproven' END AS state
+       FROM owner o LEFT JOIN "user" u ON lower(u.email) = o.email ORDER BY o.added_at, o.email`,
+    ).all<AdminOwner>();
+    return results;
+  }
+
+  /** From then on, whoever proves this email at this domain looks after it. Once more changes nothing. */
+  async addOwner(email: string, now = Date.now()) {
+    const { meta } = await this.db.prepare(
+      `INSERT INTO owner (email, added_at) SELECT ?1, ?2::bigint WHERE (SELECT count(*) FROM owner WHERE email <> ?1) < ${OWNERS} ON CONFLICT (email) DO UPDATE SET email = excluded.email`,
+    ).bind(email, now).run();
+    if (!meta.changes) throw new Refused("full");
+  }
+
+  /** At once: who they are is asked again with each thing they do. Their account and their quizzes stay theirs. */
+  async removeOwner(email: string) {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM owner WHERE email = ?").bind(email),
+      this.db.prepare("DELETE FROM verification WHERE identifier LIKE 'look-after:%' AND value = ?").bind(email), // nor does an older link work, should they be named again
+    ]);
   }
 
   async waiting(): Promise<number> {

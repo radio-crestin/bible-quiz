@@ -48,7 +48,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/consent$/, () => <Consent />, "stage"],
   [/^\/make$/, () => <Make />, "page"],
   [/^\/make\/([\w-]+)$/, (id) => <Made key={id} id={id!} />, "page"],
-  [/^\/admin(?:\/(quizzes|questions|people|games|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
+  [/^\/admin(?:\/(quizzes|questions|people|games|domains|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
   [/^\/panel$/, () => <Panel />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];

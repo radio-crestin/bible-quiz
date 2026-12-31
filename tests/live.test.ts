@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
 import { everyReady } from "../scripts/quizzes/load";
 import { GONE } from "../src/worker/shelf";
-import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
+import { OLD_SITE, Person, READY, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -480,6 +480,80 @@ describe.concurrent("a live game", () => {
     await starter.until((s) => s.view!.teams!.some((x) => x.n === team && x.size === 2));
     expect(starter.view!.me!.team).toBe(team);
   }, 20_000);
+
+  test("whoever looks away is shown to all the others as paused, for whom the game goes on, and plays on once back", async () => {
+    const { code, token } = await game(await Person.signedUp("ioana")); // each may open only so many games a minute
+    const host = await Seat.open(code, { role: "host", token }), [ion, eva] = [await Seat.player(code), await Seat.player(code)];
+    const late = await Seat.open(code, { role: "player" });
+    const screen = await Seat.open(code, { role: "screen" });
+    const listed = (s: Seat, who: Seat) => s.view?.names?.find((p) => p.id === who.joined!.id)?.here;
+    const told = (s: Seat, name: string | null) => s.until((s) => { const m = s.heard.map((m) => JSON.parse(m)).findLast((m) => m.t === "paused" || m.t === "view"); return ((m.t === "paused" ? m : m.paused)?.names?.[0]?.name ?? null) === name; });
+    // In the lobby they keep their place.
+    ion.say({ t: "away", on: true });
+    await Promise.all([host, screen, eva].map((s) => s.until((s) => listed(s, ion) === false)));
+    ion.say({ t: "away", on: false });
+    await Promise.all([host, screen, eva].map((s) => s.until((s) => listed(s, ion) === true)));
+
+    host.next();
+    await host.phase("ready", 0);
+    host.next();
+    await Promise.all([host, ion, eva].map((s) => s.phase("open", 0)));
+    const { closesAt } = eva.view!;
+    ion.say({ t: "away", on: true });
+    await Promise.all([told(eva, ion.name), told(screen, ion.name), host.until((s) => listed(s, ion) === false)]);
+    expect([eva.view!.phase, host.view!.closesAt, ion.closed]).toEqual(["open", closesAt, null]);
+    host.next();
+    await eva.phase("reveal", 0);
+    expect(eva.view!.paused?.names).toEqual([{ id: ion.joined!.id, name: ion.name }]);
+    // The phone lets go meanwhile, finds the line again while nobody looks, and then they are back.
+    ion.leave();
+    const back = await Seat.open(code, { role: "player", id: ion.joined!.id, token: ion.joined!.token, away: true });
+    await back.phase("reveal", 0);
+    await told(eva, ion.name);
+    back.say({ t: "away", on: false });
+    await Promise.all([told(eva, null), told(screen, null), host.until((s) => listed(s, ion) === true)]);
+    while (host.view!.index < 2) { const { phase, index } = host.view!; host.next(); await host.until((s) => s.view!.phase !== phase || s.view!.index !== index); }
+    host.next();
+    await back.phase("open", 2);
+    await Bun.sleep(Math.max(0, back.view!.opensAt - Date.now()) + 50);
+    back.answer(0);
+    await back.until((s) => s.view!.me!.choice !== null);
+    expect(late.heard.join("")).not.toContain(ion.name); // only the code, and no name yet
+  }, 30_000);
+
+  test("alone, looking away stops the clock, also when the line falls, and coming back goes on with the time that was left", async () => {
+    const maker = await Person.signedUp("ioana");
+    const { id } = (await maker.send("POST", "/api/quizzes", quick)).body;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId: id, alone: true })).body;
+    const me = await Seat.open(code, { role: "player", host: token });
+    await me.phase("open", 0);
+    await Bun.sleep(Math.max(0, me.view!.opensAt - Date.now()) + 1000);
+    const { closesAt } = me.view!;
+    me.say({ t: "away", on: true });
+    await me.until((s) => s.view!.frozen !== undefined);
+    const left = closesAt - me.view!.frozen!;
+    me.leave();
+    await Bun.sleep(5500); // its 5 seconds would be over
+    const back = await Seat.open(code, { role: "player", id: me.joined!.id, token: me.joined!.token, host: token, away: true });
+    await back.until((s) => s.view !== null);
+    expect(back.view).toMatchObject({ phase: "open", index: 0, closesAt, frozen: me.view!.frozen! });
+    back.say({ t: "away", on: false });
+    await back.until((s) => s.view!.frozen === undefined);
+    expect(back.view!.closesAt - back.view!.now).toBe(left);
+    back.answer(1);
+    await back.phase("reveal", 0);
+    expect(back.view!.me!.result!.right).toBe(true);
+  }, 30_000);
+
+  test("alone, a game whose page is hidden already when it first connects waits too", async () => {
+    const { code, token } = (await (await Person.signedUp("ioana")).send("POST", "/api/games", { quizId: READY, alone: true })).body;
+    const me = await Seat.open(code, { role: "player", host: token, away: true }); // another app was opened while it loaded
+    await me.until((s) => s.view !== null);
+    expect(me.view!.frozen).toBeGreaterThan(0);
+    me.say({ t: "away", on: false });
+    await me.until((s) => s.view!.frozen === undefined);
+    await me.phase("open", 0);
+  });
 
   test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;
