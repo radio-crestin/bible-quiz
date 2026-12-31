@@ -17,33 +17,31 @@ export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
+/** One more of the day's `what`, unless there were `most` already: then false. One statement, so that of many who ask at the same moment no more get through than may. */
+export const oneMore = async (env: Pick<Env, "DB">, now: number, what: string, most: number) =>
+  (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, most).first()) !== null;
+
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
- * Each count is one statement, so that of many who ask at the same moment no more get through than may.
  * Refused or not, the answer is the same with an account and without: whoever asks must not learn which addresses have one.
  */
 export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, ip: string, now: number): Promise<boolean> {
-  const day = dayOf(now);
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
-  const count = (what: string, max: number) =>
-    env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(day, what, max).first();
   // Counted for any address that is typed, with an account or without.
-  if (!(await count(`from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await count(`to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
+  if (!(await oneMore(env, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const taken = await env.DB.prepare(
     `INSERT INTO public.mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
      ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
      RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
-  ).bind(day, email, allOf(env)).first<{ known: number }>();
+  ).bind(dayOf(now), email, allOf(env)).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
 }
 
 /** One of the day's emails, for somebody that an owner names: it counts for their address and among all, as above. */
 export async function takeFor(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, now: number): Promise<boolean> {
-  const count = async (what: string, max: number) =>
-    (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, max).first()) !== null;
-  return (await count(`to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await count("all", allOf(env)));
+  return (await oneMore(env, now, `to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await oneMore(env, now, "all", allOf(env)));
 }
 
 const INVITE = {
@@ -142,6 +140,18 @@ ${total && p(total)}
 ${linkButton(link, button)}
 ${bareLink(link, RESET.ro.copy)}`);
   return { to, name, subject, html, text: `${name}, ${hostOf(link)}\n\n${why}\n${lines.map((l) => `- ${l}`).join("\n")}\n\n${total && `${total}\n\n`}${button}:\n${link}\n` };
+}
+
+/** To the site's owner, in the site's first language: `used` of the `all` quizzes that the AI may choose in a day were asked for, at all domains together. `home`: the main one. */
+export function nearlyMail(to: string, used: number, all: number, home: string): Mail {
+  const { name } = RESET.ro, [some, most] = [used, all].map((n) => n.toLocaleString("ro-RO"));
+  const subject = `Azi s-au cerut deja ${some} din cele ${most} de concursuri cu AI`;
+  const lines = [
+    `Astăzi s-au cerut deja ${some} din cele ${most} de concursuri pe care AI-ul le poate alege într-o zi, pe toate site-urile împreună.`,
+    `Dacă se ajunge la ${most}, până la miezul nopții concursurile se mai pot face doar căutând întrebările. Mâine numărătoarea începe din nou.`,
+    "Nu trebuie să faci nimic. Primești cel mult un astfel de email pe zi.",
+  ];
+  return { to, name, subject, html: letter("ro", subject, name, home, lines.map((l) => p(l)).join("\n")), text: `${name}, ${hostOf(home)}\n\n${lines.join("\n\n")}\n` };
 }
 
 /** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. True once it is handed in. */

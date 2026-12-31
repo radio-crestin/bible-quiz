@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import { mailbox } from "../scripts/local/mailbox";
 import { MOST_CHOSEN, RESURSE_CRESTINE } from "../src/shared/limits";
 import { Admin } from "../src/worker/admin";
-import { AT_ONCE, WISHES, choose, grant, takeWish } from "../src/worker/choose";
+import { AT_ONCE, WISHES, choose, grant, takeWish, tellNearlyAll } from "../src/worker/choose";
 import { dayOf } from "../src/worker/mail";
 import { forget } from "../src/worker/people";
 import { settings } from "../src/settings";
@@ -255,6 +256,37 @@ describe("a day's wishes", () => {
     expect(JSON.stringify(await db.query("SELECT who FROM wish").all())).not.toContain("10.");
     await db.run("DELETE FROM wish");
     expect(count(await got(Array.from({ length: AT_ONCE + 3 }, () => grant(env, null, "10.0.0.9", "Moise", []))))).toEqual({ ok: AT_ONCE, slow: 3 });
+  });
+
+  test("are 1000 in all; once 800 were asked for, the owner alone gets one email, whichever domain the last came from, and one again the next day", async () => {
+    expect([WISHES.all, WISHES.tell]).toEqual([1000, 800]); // the user, 2026-12-31: "increase 500 to 1000 and send me an email when reaching 80%"
+    const { env, db } = await site(), box = mailbox(0);
+    try {
+      const main = { ...env, SITE: "", OWNER_EMAIL: " stapan@example.com ", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin } as Env;
+      const other = { ...main, SITE: "quiz.example.net", MAIL_FROM: "quiz@example.net", CONTACT: "contact@example.net", MOVED_TO: "https://quiz.example.net" } as Env;
+      const mails = async () => (await (await fetch(`${box.url.origin}/mails`)).json()) as Record<string, any>[];
+      const asked = async (n: number, on: Env, now = NOW) => {
+        await db.run("DELETE FROM wish");
+        await db.query("INSERT INTO wish (day, who, n) VALUES (?, 'all', ?)").run(dayOf(now), n - 1);
+        await takeWish(on, "ana", "10.0.0.1", now);
+        await Promise.all(Array.from({ length: 5 }, () => tellNearlyAll(on, now)));
+        return (await mails()).length;
+      };
+      expect(await asked(799, main)).toBe(0);
+      expect(await asked(800, { ...main, OWNER_EMAIL: "" } as Env)).toBe(0); // there is nobody to tell
+      expect(await asked(800, other)).toBe(1);
+      const [mail] = await mails();
+      expect(mail).toMatchObject({ to: ["stapan@example.com"], from: settings.MAIL_FROM, reply_to: settings.CONTACT, subject: "Azi s-au cerut deja 800 din cele 1.000 de concursuri cu AI" });
+      for (const body of [mail!.text_body, mail!.html_body]) {
+        expect(body).toContain(new URL(settings.MOVED_TO).host);
+        expect(body).not.toMatch(/example\.net|ana|10\.0/); // nothing about who asked, or where
+      }
+      expect([await asked(801, main), await asked(1000, main)]).toEqual([1, 1]);
+      expect(await asked(800, main, NOW + 24 * 3_600_000)).toBe(2);
+      expect(await db.query("SELECT day, what, n FROM mail ORDER BY day, what").all()).toEqual(["2026-12-30", "2026-12-31"].flatMap((day) => [{ day, what: "all", n: 1 }, { day, what: "wishes", n: 1 }])); // among the day's 100
+    } finally {
+      await box.stop(true);
+    }
   });
 
   test("nothing says who asked, and it goes the next day", async () => {

@@ -1,5 +1,5 @@
 import { NAMED, OWNER } from "./auth";
-import { allOf, dayOf, hasMail, send, waitingMail } from "./mail";
+import { allOf, hasMail, oneMore, send, waitingMail } from "./mail";
 
 /** From this hour on, in Romania, so that no email comes at night. */
 const FROM_HOUR = 8;
@@ -27,13 +27,10 @@ export async function tellOwner(env: Env, now: number) {
   const { results: owners } = await env.DB.prepare(`SELECT email FROM "user" u WHERE ${env.SITE ? `?1::text IS NOT NULL AND ${NAMED}` : OWNER} ORDER BY "createdAt"`).bind(first).all<{ email: string }>();
   const to = owners.length || !env.SITE || !first ? owners.map((o) => o.email) : [first];
   if (!to.length) return;
-  // One statement for each count, so that two who ask at the same moment never send two.
-  const one = (what: string, most: number) =>
-    env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?1, ?2, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ?3 RETURNING n").bind(dayOf(now), what, most).first();
-  if (!(await one(env.SITE ? `waiting ${env.SITE}` : "waiting", 1))) return;
+  if (!(await oneMore(env, now, env.SITE ? `waiting ${env.SITE}` : "waiting", 1))) return;
   const home = (await env.DB.prepare("SELECT value FROM site WHERE key = 'home'").first<{ value: string }>())?.value ?? env.MOVED_TO;
   let sent = false;
-  for (const email of to) if (await one("all", allOf(env))) sent = (await send(env, waitingMail(email, fresh.map((q) => q.title), results.length, `${home}/login?waiting`))) || sent;
+  for (const email of to) if (await oneMore(env, now, "all", allOf(env))) sent = (await send(env, waitingMail(email, fresh.map((q) => q.title), results.length, `${home}/login?waiting`))) || sent;
   if (sent)
     await env.DB.prepare(keep).bind("told", String(Math.max(...fresh.map((q) => q.at)))).run();
 }

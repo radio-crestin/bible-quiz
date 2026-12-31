@@ -50,7 +50,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/media/:id` | signed in | How much of it has come | The next piece of one's own file |
 | `DELETE /api/media/:id` | signed in | | Deletes one's own file, unless a quiz has it. Another person's stays, and they are not told so |
 | `GET /media/:id/:name`, `HEAD /media/:id/:name` | anyone | The way to a file, by a link that ends: to whoever has its id, which only those who are shown the file are told | |
-| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in | One more of the day's wishes is counted |
+| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in | One more of the day's wishes is counted; when they are nearly used up, the site's owner gets an email that says how many |
 | `POST /api/made` | signed in | The new quiz | Makes a private quiz of public questions, which then waits for the owner's approval |
 | `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
