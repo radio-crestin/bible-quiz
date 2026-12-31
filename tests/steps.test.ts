@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { tell } from "../src/client/steps";
 import { PAPERS, wordsOf } from "../src/shared/papers";
 import { PAGES, pageOf, stepOf } from "../src/shared/steps";
 import site from "../src/worker/index";
@@ -21,6 +22,32 @@ test("an address becomes the kind of page it is: no code, quiz, or key in it", (
   for (const [path, page] of [["/", "/"], ["/123456", "/game"], ["/host/123456", "/host"], ["/screen/123456", "/screen"], ["/top/easy-start", "/top"], ["/panel", "/panel"], ["/panel/0a1b-2c", "/panel/quiz"], ["/privacy", "/privacy"], ["/ana@example.com", "/other"], ["/constructor", "/other"], ["/1234567", "/other"], ["/login/ana", "/other"], ["/make", "/make"], ["/make/0a1b-2c", "/make"]] as const)
     expect([path, pageOf(path)]).toEqual([path, page]);
   for (const page of PAGES) expect(page).not.toMatch(/\d/);
+});
+
+test("a page tells its steps one after another, as each may reach another copy of the site: none passes the one before it, and one that fails holds up none", async () => {
+  const answers: ((r: Response | Error) => void)[] = [], sent: string[] = [];
+  const ask = spyOn(globalThis, "fetch").mockImplementation((async (_: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)).step);
+    const answer = await new Promise<Response | Error>((ok) => answers.push(ok));
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }) as unknown as typeof fetch);
+  try {
+    tell({ step: "game joined", way: "alone" });
+    tell({ step: "game started", way: "alone" });
+    tell({ step: "game finished", way: "alone" });
+    await Bun.sleep(5);
+    expect(sent).toEqual(["game joined"]);
+    answers[0]!(new Error("no network"));
+    await Bun.sleep(5);
+    expect(sent).toEqual(["game joined", "game started"]);
+    answers[1]!(new Response(null, { status: 204 }));
+    await Bun.sleep(5);
+    expect(sent).toEqual(["game joined", "game started", "game finished"]);
+    answers[2]!(new Response(null, { status: 204 }));
+  } finally {
+    ask.mockRestore();
+  }
 });
 
 test("somebody's game starts and finishes once, also after a reload, for who comes late and for who plays again", () => {

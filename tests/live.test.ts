@@ -433,6 +433,8 @@ describe.concurrent("a live game", () => {
     const [maker, invited, asker, other] = [await Seat.player(code), await Seat.player(code), await Seat.player(code), await Seat.player(code)];
     asker.say({ t: "create" }); // nobody asked for teams yet
     asker.say({ t: "limit", players: 5 }); // and this is the host's to say
+    asker.say({ t: "enter", key: "guess" }); // its answer says that the two before it were heard: between two people's messages there is no order
+    await asker.until((s) => s.heard.some((m) => m.includes('"why":"team"')));
     host.say({ t: "limit", players: 3 });
     await Promise.all([maker, invited, asker, other].map((s) => s.until((s) => s.view!.teamLimit === 3)));
     expect(asker.view!.teams).toEqual([]);
