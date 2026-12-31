@@ -3,7 +3,8 @@
 .next-ones .pick-list button[aria-pressed="true"] { background: var(--pale); } .next-ones [aria-pressed="true"] .votes { background: var(--blue6); color: #fff; }
 .next-ones .pick-list small { overflow-wrap: anywhere; } .next-ones .more-suggested { margin-top: 8px; color: var(--soft); }
 .host-main .suggested { text-align: left; }
-.suggested-below { position: fixed; z-index: 3; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50%; max-width: calc(100vw - 24px); animation: rise .3s var(--out); } @media (min-width: 900px) { .suggested-below { left: auto; right: 24px; translate: none; } } /* beside the buttons, not over them */
+.suggested-below { position: fixed; z-index: 3; top: calc(74px + env(safe-area-inset-top)); left: 50%; width: max-content; max-width: calc(100vw - 24px); translate: -50%; animation: rise .3s var(--out); } /* under the bar, where nothing else is pressed: at the lower edge of a phone it lay over "Play again" */
+@media (min-width: 900px) { .suggested-below { top: auto; bottom: 14px; left: auto; right: 24px; translate: none; } }
 /* Over the winners: two rows of it end above the tallest of them, that of a team. A name has two lines, as what tells it from another is its number, at the end. */
 .wall-suggested { position: absolute; z-index: 2; inset: calc(var(--u) * 1.2) calc(var(--u) * 2.4) auto; display: grid; gap: calc(var(--u) * .8); justify-items: center; text-align: center; animation: rise .5s var(--out); }
 .wall-suggested header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 calc(var(--u) * 1.6); } .wall-suggested h2 { font-size: calc(var(--u) * 2.6); font-weight: 900; text-shadow: 0 .08em 0 #06135e; } .wall-suggested p { font-size: calc(var(--u) * 1.5); font-weight: 600; }
