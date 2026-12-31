@@ -1276,12 +1276,12 @@ describe("a picture or a video of a question", () => {
   })));
 });
 
-test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+test("the end of the first page has the three smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
-  expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
-  for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+  expect(await links.allInnerTexts()).toEqual(["All quizzes", "Create a quiz with ChatGPT or Claude", "Privacy policy"]);
+  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
@@ -1380,4 +1380,49 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await button(page, "Delete for good").click();
   await page.waitForURL(`${SITE}/en/`);
   expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
+}));
+
+test("a quiz's own page says its name in the browser, keeps its questions closed until asked for, and starts a game; the lists lead to it", () => visit(async (page) => {
+  // A subject in the list of all of them opens the list it is in at that subject, not at its top.
+  await page.goto(`${SITE}/en/quizzes`);
+  await page.locator('.subject-links a[href="/en/quizzes/people#joseph-son-of-jacob"]').click();
+  await page.waitForFunction(() => document.activeElement?.id === "joseph-son-of-jacob");
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/en/quizzes/people#joseph-son-of-jacob");
+  // Back from a quiz, they are where they were in the list, though it is asked for again. This browser draws nothing, so it is told where it stands, and says where it was sent.
+  await page.evaluate(() => {
+    Object.defineProperty(window, "scrollY", { value: 1234, configurable: true });
+    Object.assign(window, { sent: [], scrollTo: (_: number, y: number) => void (window as any).sent.push(y) });
+  });
+  const it = page.locator(`.quiz-links a[href="/en/quiz/${READY}"]`), asks = page.locator(".quiz-asks details");
+  await it.click();
+  await asks.waitFor();
+  await page.goBack();
+  await it.waitFor();
+  await page.waitForFunction(() => (window as any).sent.at(-1) === 1234);
+  await it.click();
+  await asks.waitFor();
+  const name = await page.locator("h1").innerText();
+  expect([await page.title(), await asks.locator("li p").first().isVisible()]).toEqual([expect.stringMatching(new RegExp(`^${name.replace(/[()]/g, "\\$&")}: \\d+ Bible questions · Bible Quiz$`)), false]);
+  await asks.locator("summary").click();
+  expect(await asks.locator("li p").first().isVisible()).toBe(true);
+  // Opened by its address, it is drawn from what came with it: nothing about the quiz is asked for again.
+  const asked: string[] = [];
+  page.on("request", (r) => void (/\/quizzes\/[^/]+\/page/.test(r.url()) && asked.push(r.url())));
+  await page.reload();
+  await asks.waitFor();
+  expect(asked).toEqual([]);
+  await asksHow(page, "How do you want to play?");
+  await choose(page, "Just me");
+  await button(page, "Play").click();
+  await page.waitForURL(/\/en\/\d{6}$/);
+}));
+
+test("a quiz without a picture has its name on its cover, away from the edges", () => visit(async (page) => {
+  const { body } = await (await Person.signedUp("ana")).send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Iona", en: "Jonah" }, slides: [{ type: "question", text: { ro: "Cine?", en: "Who?" }, options: [{ text: { ro: "Iona", en: "Jonah" }, correct: true }, { text: { ro: "Ilie", en: "Elijah" } }] }] });
+  await sql(`UPDATE quiz SET public = 1 WHERE id = '${body.id}'`);
+  await page.goto(`${SITE}/en/quiz/${body.id}`);
+  const cover = page.locator(".quiz-play > .face");
+  expect(await cover.innerText()).toBe("Jonah");
+  const space = await cover.evaluate((face) => { const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(face); return [paddingLeft, paddingRight, paddingBottom].map(parseFloat); });
+  expect(Math.min(...space)).toBeGreaterThanOrEqual(12);
 }));
