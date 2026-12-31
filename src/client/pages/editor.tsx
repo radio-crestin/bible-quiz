@@ -7,7 +7,7 @@ import type { Question, Quiz, Slide } from "../../shared/quiz";
 import { type Lang, type Text, filled, pick } from "../../shared/text";
 import { Failed, type QuizFull, me, quizzes, siteFacts, wordsOf } from "../api";
 import { OptionIcon, TILES, icons } from "../art";
-import { Source } from "../find";
+import { Source, namesSources } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion, newVideo } from "../files";
 import { MediaBox } from "../media";
 import { COMING, type Upload, askStandings, notes, replaced as before, standings, uploadOf, whyFailed } from "../uploads";
@@ -655,7 +655,7 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
         <label class="why">{t.explanation}<Field of={slide.explanation ?? { ro: "", en: "" }} lg={lg} max={LIMITS.explanation} hint={t.explanationHint} label={t.explanation} lines="one" onChange={(text) => put({ explanation: filled(text) ? text : undefined })} /><small>{t.explanationWhen}</small><Room used={slide.explanation?.[lg].length ?? 0} max={LIMITS.explanation} /></label>
         {!wordsOnly && <Switch on={slide.showText} title={t.showText} hint={slide.showText ? t.showTextOn : t.showTextOff} onChange={(showText) => put({ showText })} />}
       </div>
-      {slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
+      {namesSources && slide.source?.name && <p class="fine">{t.questionSource} <Source of={slide.source} /></p>}
     </>
   );
 }

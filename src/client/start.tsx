@@ -6,7 +6,7 @@ import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
 import { Failed, type QuizCard, me, quizzes, startGame } from "./api";
 import { Cover, Picture } from "./art";
-import { Source } from "./find";
+import { Source, namesSources } from "./find";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { go, useHold } from "./route";
@@ -110,7 +110,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
   const copy = async () => go(`/panel/${(await quizzes.create((await quizzes.get(quiz.id)).quiz)).id}`);
   const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
   const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><span>{counted(quiz.questions, "question")}</span></>;
-  const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || quiz.sources);
+  const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || (namesSources && quiz.sources));
   return (
     <Dialog onClose={onClose} onBack={asksRoom ? leaveRoom : undefined} label={asksRoom ? t.roomAsk : t.howToPlay}>
       <form {...sends} class="quiz-dialog">
@@ -131,7 +131,7 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
               <details>
                 <summary>{t.aboutQuiz}</summary>
                 {quiz.keywords?.length ? <p>{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
-                {quiz.sources && <p>{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
+                {namesSources && quiz.sources && <p>{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
               </details>
             )}
           </section>

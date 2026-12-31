@@ -10,7 +10,7 @@ import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
-import { type Link as LinkState, serverNow, useLeft } from "./live";
+import { type Link as LinkState, isFrozen, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
 import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
@@ -307,6 +307,11 @@ export function useGlide(what: RefObject<HTMLElement | null>, since: number, unt
   // Told when it began, it is in its place from its first picture on, however late that comes; and told again when the server's clock turns out to be another than it seemed.
   useLayoutEffect(() => {
     if (!on || !goes.current) return;
+    if (isFrozen()) { // the clock stands still, and so does the bar
+      goes.current.pause();
+      goes.current.currentTime = serverNow() - since;
+      return void (fresh.current = null);
+    }
     const began = since - serverNow() + performance.now();
     if (fresh.current !== goes.current || Math.abs(Number(goes.current.startTime) - began) > 200) goes.current.startTime = began;
     fresh.current = goes.current;

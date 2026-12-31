@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { pageOf } from "../../shared/address";
+import { isEbibliaSite } from "../../shared/limits";
 import { Failed, call, loadMe, me, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { address, go } from "../route";
@@ -77,7 +78,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
         <button type="submit" class="btn big" disabled={busy}>{isNew ? t.signUp : t.signIn}</button>
         {!isNew && site.mail && <a class="link forgot" href={`/forgot${asked ? `?${asked}` : ""}`}>{t.forgot}</a>}
         <button type="button" class="btn quiet other-way" onClick={() => (setNew(!isNew), setFailed(""))}>{isNew ? t.haveAccount : t.signUp}</button>
-        <p class="fine">{isNew && <>{t.from16} <a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
+        <p class="fine">{isNew && <>{t.from16} </>}{(isNew || isEbibliaSite(location.host)) && <><a href="/terms">{t.terms}</a> · </>}<a href="/privacy">{t.privacy}</a></p>
     </Sheet>
   );
 }

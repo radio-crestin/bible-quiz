@@ -70,9 +70,11 @@ export function Play({ code }: { code: string }) {
   useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null, held), [view, link, held]);
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
   const reports = useReports(code, view && held ? { ...view, slide: { ...view.slide!, correct: undefined, reference: undefined, explanation: undefined } } : view, link === "gone");
-  // Alone nobody else waits, so the game waits for whoever writes a report, reads a verse in its chapter, or is asked whether to leave, with the answer in front of them.
+  // Alone nobody else waits, so the game stands still for whoever writes a report, also while a question's clock runs, and goes on with the time that was left.
+  useEffect(() => game.stand(reports.holds), [reports.holds]);
+  // It also waits for whoever reads a verse in its chapter, or is asked whether to leave, with the answer in front of them.
   const reads = useStore(reading) !== null;
-  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving || reads), holds = useRef(false), wasReading = useRef(false);
+  const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (leaving || reads), holds = useRef(false), wasReading = useRef(false);
   useEffect(() => {
     if (busy ? view.held : !holds.current) return; // paused already, and not by a window
     holds.current = busy;
