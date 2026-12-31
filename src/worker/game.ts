@@ -305,6 +305,7 @@ export class Game {
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
   restarted(here: ReadonlySet<string>, now: number, away = 0) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
+    if (this.state.reading) this.showsVerse(false, now); // the host's page says it again, if it is still there
     // Alone it waits from when the site stopped. Where nobody knows when that was, what was on has its whole time again.
     if (!here.size) this.pause(this.due && this.due < now - away ? this.state.since : now - away);
     if (!away || this.state.frozen) return;

@@ -671,6 +671,12 @@ describe("while the host shows a verse on the big screen", () => {
     game.showsVerse(false, now + 1100);
     expect([game.state.held, game.state.reading, game.due !== null]).toEqual([false, undefined, true]);
   });
+  test("a new version of the site that starts meanwhile leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.restarted(new Set(), now + 5000, 2000);
+    expect([game.state.held, game.state.reading, game.due! > now + 5000]).toEqual([false, undefined, true]);
+  });
   test("a game that waits for its host, or that they paused, is not started by closing it; without a big screen nothing waits", () => {
     const led = revealed(false);
     led.game.showsVerse(true, led.now);
