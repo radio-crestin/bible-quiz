@@ -58,9 +58,10 @@ class Player {
     this.ws.onopen = () => (this.say({ t: "hello", role: "player", lang: "en" }), this.say({ t: "join", name }));
   }
   say(m: ToServer) { this.ws.send(JSON.stringify(m)); }
-  answer(right: boolean) {
-    const { index, slide } = this.view!, good = questions[index]!.right;
-    this.say({ t: "answer", index, choice: right ? good : [slide!.options!.findIndex((_, n) => !good.includes(n))] });
+  /** `wrong`: which one of the wrong answers, from 0; none: the right one. */
+  answer(wrong?: number) {
+    const { index, slide } = this.view!, good = questions[index]!.right, bad = slide!.options!.map((_, n) => n).filter((n) => !good.includes(n));
+    this.say({ t: "answer", index, choice: wrong === undefined ? good : [bad[wrong % bad.length]!] });
   }
 }
 
@@ -123,7 +124,7 @@ const viewOf = (page: Page) => page.evaluate(() => (window as any).game.view as 
 const seen = (page: Page, what: string, is: (view: View) => boolean) => until(what, async () => { const view = await viewOf(page); return view && is(view) ? view : null; });
 const shot = async (page: Page) => `data:image/png;base64,${(await page.screenshot()).toString("base64")}`;
 
-const [wall, lead, phone] = await Promise.all([open(`/screen/${code}`, 1280, 800), open(`/host/${code}`, 1080, 560), open(`/${code}`, 390, 780, true)]);
+const [wall, lead, phone] = await Promise.all([open(`/screen/${code}`, 1280, 800), open(`/host/${code}`, 1340, 680), open(`/${code}`, 390, 780, true)]);
 /** The host goes on from what is on now, to the next thing there is. */
 async function next() {
   const before = (await viewOf(lead))!;
@@ -165,16 +166,16 @@ for (const [index, { right }] of questions.entries()) {
   await until("the question for everyone", () => others.every((p) => p.view?.phase === "open" && p.view.index === index));
   await Bun.sleep(Math.max(0, opened.opensAt - Date.now()) + 700); // the answers land
   /** Each a little later than the one before, so that no two have the same points. */
-  const answer = async (some: Player[], wrong: number) => { for (const [n, p] of some.entries()) p.answer((n + index) % 4 !== wrong), await Bun.sleep(90); };
+  const answer = async (some: Player[], isWrong: (n: number) => boolean) => { for (const [n, p] of some.entries()) p.answer(isWrong(n) ? n : undefined), await Bun.sleep(90); };
   const tap = () => phone.locator("button.tile").nth(right[0]!).click();
   if (index !== PICTURED) await tap();
-  await answer(others.slice(0, 4), index === PICTURED ? -1 : 1); // so that Ana is on the podium, but not first
+  await answer(others.slice(0, 4), (n) => index === PICTURED || (n + index) % 4 === 1); // there the quick ones are wrong: the graph has all its columns, and Ana stays first
   if (index === PICTURED) {
     await Bun.sleep(400);
     await draw("game", ...(await Promise.all([shot(wall), shot(phone)])));
     await tap();
   }
-  await answer(others.slice(4), 1);
+  await answer(others.slice(4), (n) => (n + index) % 4 === 1);
   await seen(lead, "the answer", (v) => v.phase === "reveal" && v.index === index);
   if (index !== PICTURED) continue;
   await Bun.sleep(4800); // the graph rises, the points fly in and are counted
