@@ -4,7 +4,7 @@ import { type Context, type ExecutionContext, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { netOf } from "../host/held";
-import { Away } from "../host/link";
+import { Away, Unheard } from "../host/link";
 import { Crowded } from "../host/live";
 import { addressIn, isEnglish, languageOf, pageOf } from "../shared/address";
 import { chaptersIn } from "../shared/bible";
@@ -96,7 +96,8 @@ const inWidePace = async (c: Context<App>, by: Limit) => (await by.limit({ key: 
 
 app.onError((error, c) => {
   if (error instanceof Crowded) return c.json({ error: "slow" }, 429);
-  if (error instanceof Away) return c.json({ error: "server" }, 503); // the game is at another copy of the site, which cannot be asked for a moment: a page tries again by itself
+  // The game is at another copy of the site, which cannot be asked for a moment. `again`: nothing was done, and the next try may come to that copy itself; a page tries by itself (call in src/client/api.ts).
+  if (error instanceof Away) return c.json({ error: "server", ...(error instanceof Unheard && { again: true }) }, 503);
   if (error instanceof Refused) return c.json({ error: error.fault, detail: error.detail, at: error.at }, error.status);
   if (error instanceof z.ZodError) return c.json({ error: "invalid", detail: z.prettifyError(error) }, 422);
   console.error(error);

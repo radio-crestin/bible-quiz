@@ -1,7 +1,7 @@
 /** Some of the people of the load test, in a process of their own: run.ts starts as many as it needs and tells each what to do. */
 import type { Lang } from "../../src/shared/text";
 import type { View, Way } from "../../src/shared/protocol";
-import { Notes, Phone, type Where, ask, headersOf, now } from "./phone";
+import { Notes, Phone, type Where, ask, askOn, headersOf, now } from "./phone";
 
 /** A game, or the part of a large one that this process has. `lead`: whoever opened it is here. */
 export interface Part { way: Way; code?: string; token?: string; quizId: string; seats: number; of: number; lead: boolean; from: string; screens: number }
@@ -30,15 +30,15 @@ async function arrive(part: Part, lang: Lang, joined: () => void, first: boolean
     const page = await ask(at(), "GET", home ? "/" : `/${code}`, undefined, { "accept-language": lang });
     if (page.status !== 200) notes.bad(`page: ${page.status}`);
     await Promise.all(["me", ...(home ? ["source", "subjects", "order?sort=mixed&count=24"] : [])].map(async (path) => {
-      const { status } = await ask(at(), "GET", `/-/${path}`);
+      const { status } = await askOn(at, "GET", `/-/${path}`);
       if (status !== 200) notes.bad(`arriving, ${path}: ${status}`);
     }));
     if (part.way === "online") {
-      const met = await ask<{ code: string }>(at(), "POST", "/-/online", { quizId: part.quizId });
+      const met = await askOn<{ code: string }>(at, "POST", "/-/online", { quizId: part.quizId });
       if (met.status !== 200) return notes.bad(`online: ${met.status}`), null;
       code = met.body.code;
     } else {
-      const game = await ask(at(), "GET", `/-/games/${code}`);
+      const game = await askOn(at, "GET", `/-/games/${code}`);
       if (game.status !== 200) return notes.bad(`the game's code: ${game.status}`), null;
     }
   } catch (error) {

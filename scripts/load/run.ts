@@ -1,8 +1,8 @@
 /**
- * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,noise,list] [--more 2000,4000] [--questions 3] [--copies 1] [--image <one>] [--profile <folder>] [--limit <seconds>] [--cpus 2] [--memory 10]
+ * Very many people at once, on a copy of the site with the limits it has online: bun run load [--people 1000] [--only play,halls,lost,restart,kill,redis,full,noise,list] [--away 60] [--more 2000,4000] [--questions 3] [--copies 1] [--image <one>] [--profile <folder>] [--limit <seconds>] [--cpus 2] [--memory 10]
  * They come in, answer, and see the end; then all of them lose their connection at once, and the site starts again under them; then others only look through the list
  * and search. --more: with so many people, one after another, to see where it ends. Each answer, point and place is checked. --questions: in each game, 0 for whole quizzes. --cpus: how many processors the site may use, to see what more would bring.
- * --copies: so many copies of the site, with a Redis between them, and each person at any of them. Then the site "starts again" one copy after another, and with "kill" one of them ends without a word.
+ * --copies: so many copies of the site, with a Redis between them, and each person at any of them. Then the site "starts again" one copy after another, and with "kill" one of them ends without a word. With "redis" Redis ends in the middle of the games and stays away for --away seconds, while others come and play; with "full" it is full, and throws away old keys or refuses new ones.
  * --memory: it stops by itself once all of it, the people too, takes so many GB of this machine.
  * It takes some minutes, needs Docker, and writes a table and a JSON file. It never asks any other site: it starts its own copy (copy.ts). For a real site, a hall that behaves well: scripts/hall.ts.
  */
@@ -199,6 +199,31 @@ try {
       await copy.kill(tellAll);
       return 2;
     });
+  if (wants("redis") && COPIES > 1) {
+    const some = Math.floor(people / 2 / HALL), lose = () => { for (const c of children) c.tell({ t: "lose" }); }, away = 1000 * Number(said("away") ?? 60);
+    let gone = 0;
+    await stage("Redis ends in the middle of the games", people, some, async (joined) => {
+      await settled(joined);
+      lose();
+      await copy.redisGoes();
+      gone = now();
+    });
+    while (now() - gone < away) await stage(`Redis is away since ${Math.round((now() - gone) / 1000)} s`, people, some, async () => lose());
+    await stage("Redis comes back in the middle of the games", people, some, async (joined) => {
+      lose();
+      await settled(joined);
+      console.log(`Redis was away for ${Math.round((now() - gone) / 1000)} s`);
+      await copy.redisComes();
+    });
+    await stage("and after that", people, some);
+  }
+  if (wants("full") && COPIES > 1) for (const policy of ["allkeys-lru", "noeviction"] as const) {
+    let over = false;
+    const filling = (async () => { let last = ""; while (!over) last = await copy.redisFull(policy), await Bun.sleep(500); return last; })();
+    await stage(`Redis is full, ${policy}`, people, Math.floor(people / 2 / HALL));
+    over = true;
+    console.log(await filling);
+  }
   if (wants("noise"))
     await stage("a stranger joins and leaves without end", people, 1, async (joined) => {
       await settled(joined);

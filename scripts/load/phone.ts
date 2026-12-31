@@ -20,6 +20,14 @@ export class Notes {
 
 export interface Where { at: string; origin: string; from: string }
 export const headersOf = ({ origin, from }: Where) => ({ host: new URL(origin).host, origin, "x-forwarded-proto": "https", "cf-connecting-ip": from });
+/** As `call` in src/client/api.ts: while Redis is away a game is only at one copy, and whoever came to another asks again. */
+export async function askOn<T>(where: () => Where, ...asked: Parameters<typeof ask> extends [any, ...infer R] ? R : never) {
+  for (let tries = 1; ; tries++) {
+    const said = await ask<T>(where(), ...asked);
+    if (said.status !== 503 || tries >= 12 || !(said.body as { again?: boolean }).again) return said;
+    await Bun.sleep(300);
+  }
+}
 export async function ask<T>(where: Where, method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<{ status: number; body: T; headers: Headers }> {
   const answer = await fetch(where.at + path, { method, redirect: "manual", headers: { ...headersOf(where), ...(body !== undefined && { "content-type": "application/json" }), ...more }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
   const text = await answer.text();

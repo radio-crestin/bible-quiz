@@ -1,5 +1,6 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { freshDatabase } from "../src/host/testing";
+import { inTurns } from "../scripts/local/several";
+import { freshDatabase, startRedis } from "../src/host/testing";
 import { everyReady } from "../scripts/quizzes/load";
 import { putReady } from "../src/worker/shelf";
 import { Person, READY, Seat } from "./support";
@@ -9,8 +10,8 @@ const running: Bun.Subprocess[] = [];
 afterAll(async () => { for (const p of running) p.kill("SIGKILL"); });
 
 /** The site as it runs online, on a database of its own. */
-async function start(url: string, port = "0") {
-  const env = { ...process.env, DATABASE_URL: url, PORT: port, HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef" };
+async function start(url: string, port = "0", more: Record<string, string> = {}) {
+  const env = { ...process.env, DATABASE_URL: url, PORT: port, HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", REDIS_URL: "", ...more };
   const site = Bun.spawn(["bun", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
   running.push(site);
   let said = "", at = "";
@@ -88,3 +89,66 @@ test("a game also goes on after the site dies in the middle of a question, with 
   expect(await after.stop()).toBe(0);
   await db.close();
 });
+
+test("from one copy to three and back, step by step as on the servers, and without Redis for a while: the same game goes on, with everyone's place and answers", async () => {
+  const { db, url } = await freshDatabase("migrations"), ready = await everyReady();
+  await putReady(db, ready.filter((r) => r.id === READY));
+  const { slides } = ready.find((r) => r.id === READY)!.quiz, rightOf = (index: number) => { const s = slides[index]!; return s.type === "question" ? s.options.findIndex((o) => o.correct) : -1; };
+  const redis = startRedis(), shared = { REDIS_URL: redis.url };
+  type Site = Awaited<ReturnType<typeof start>>;
+  let sites: Site[] = [await start(url)];
+  const door = inTurns(0, () => sites.map((s) => Number(s.port))), at = `http://127.0.0.1:${door.port}`; // each connection to the next copy
+  /** As a phone does it: until it comes to the copy that has the game. */
+  const come = async (hello: Parameters<typeof Seat.open>[1]) => {
+    for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(100)) {
+      const seat = await Seat.open(code, hello, at).catch(() => null);
+      if (await seat?.until((s) => s.view !== null, 2000).then(() => true, () => false)) return seat!;
+    }
+    throw new Error("the game was not found again");
+  };
+  const { code, token } = (await new Person(at).send("POST", "/api/games", { quizId: READY })).body;
+  let host = await come({ role: "host", token }), seats = await Promise.all(Array.from({ length: 6 }, () => Seat.player(code, {}, at)));
+  const passes = seats.map((s) => s.joined!);
+  let answers = 0;
+  /** Everybody finds their place again, and a whole question goes well. */
+  const goesOn = async () => {
+    host = await come({ role: "host", token });
+    seats = await Promise.all(passes.map(({ id, token }) => come({ role: "player", id, token })));
+    expect(seats.map((s) => s.view!.me?.hits)).toEqual(passes.map(() => answers));
+    while (host.view!.phase !== "open") { const { phase, index } = host.view!; host.next(); await host.until((s) => s.view!.phase !== phase || s.view!.index !== index, 20_000); }
+    const { index, opensAt, now } = host.view!;
+    await Promise.all(seats.map((s) => s.phase("open", index)));
+    await Bun.sleep(Math.max(0, opensAt - now) + 100);
+    for (const seat of seats) seat.answer(rightOf(index));
+    await Promise.all([host, ...seats].map((s) => s.phase("reveal", index)));
+    answers++;
+    expect(seats.map((s) => s.view!.me!.hits)).toEqual(passes.map(() => answers));
+  };
+  await goesOn();
+
+  await sites[0]!.stop(); // still one copy, and the old one goes first
+  sites = [await start(url, "0", shared)];
+  await goesOn();
+  sites.push(...(await Promise.all([start(url, "0", shared), start(url, "0", shared)])));
+  await goesOn();
+
+  redis.stop();
+  await goesOn(); // each phone tries until it is at the right copy
+  const begins = async () => { for (;;) { const said = await new Person(at).send("POST", "/api/games", { quizId: READY }); if (!said.body.again) return said.status; } }; // as call in src/client/api.ts
+  expect(await Promise.all(Array.from({ length: 6 }, begins))).toEqual(Array(6).fill(201));
+  const looks = await Promise.all(sites.map((s) => new Person(s.at).send("GET", `/api/games/${code}`)));
+  expect(looks.map((l) => l.status).sort()).toEqual([200, 503, 503]);
+  expect(looks.filter((l) => l.status === 503).map((l) => l.body)).toEqual([{ error: "server", again: true }, { error: "server", again: true }]);
+  redis.start();
+  await goesOn();
+
+  await Promise.all(sites.splice(1).map((s) => s.stop())); // and back: one copy first
+  await goesOn();
+  await sites[0]!.stop();
+  sites = [await start(url)];
+  await goesOn();
+  await sites[0]!.stop();
+  door.stop(true);
+  redis.stop();
+  await db.close();
+}, 120_000);

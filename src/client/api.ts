@@ -30,16 +30,23 @@ export class Failed extends Error {
 }
 export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
 
+/** With three copies of the site, all but 1 in 100 come to the right one in so many. */
+const TRIES = 12, AGAIN_MS = 300;
+
 export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = { method, signal };
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
-  let response: Response;
-  try {
-    response = await fetch(ownWay(url), init);
-  } catch {
-    throw new Failed("offline");
+  for (let tries = 1; ; tries++) {
+    let response: Response;
+    try {
+      response = await fetch(ownWay(url), init);
+    } catch {
+      throw new Failed("offline");
+    }
+    // Nothing was done: the game is at another copy of the site, and the next try may come to that one.
+    if (response.status === 503 && tries < TRIES && ((await response.clone().json().catch(() => null)) as { again?: boolean } | null)?.again) await new Promise((ok) => setTimeout(ok, AGAIN_MS));
+    else return answerOf<T>(response);
   }
-  return answerOf<T>(response);
 }
 async function answerOf<T>(response: Response): Promise<T> {
   const type = response.headers.get("content-type") ?? "";
