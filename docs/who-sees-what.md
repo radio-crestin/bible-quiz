@@ -6,7 +6,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 
 | Who | What the server gives them | What they may change |
 |---|---|---|
-| Visitor | The public quizzes' titles, subjects and how often each is played, never a right answer; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
+| Visitor | The public quizzes' titles, subjects and how often each is played; for a quiz they describe, the questions found, each with its verse. Never the options or which is right, though now and then the verse gives it away; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
 | Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
@@ -49,6 +49,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/media/:id` | signed in | How much of it has come | The next piece of one's own file |
 | `DELETE /api/media/:id` | signed in | | Deletes one's own file, unless a quiz has it. Another person's stays, and they are not told so |
 | `GET /media/:id/:name`, `HEAD /media/:id/:name` | anyone | The way to a file, by a link that ends: to whoever has its id, which only those who are shown the file are told | |
+| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in | One more of the day's wishes is counted |
+| `POST /api/made` | signed in | The new quiz | Makes a private quiz of public questions, which then waits for the owner's approval |
 | `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
 | `PUT /api/quizzes/:id/public` | signed in | The quiz | The public list: refused to all but the owner |
