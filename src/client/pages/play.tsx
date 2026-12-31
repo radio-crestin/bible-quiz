@@ -9,6 +9,7 @@ import { Logo } from "../art";
 import { Watch, useSoon } from "../film";
 import { feelAnswer, feelMoved, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
+import { MapScene } from "../battle";
 import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
@@ -95,6 +96,7 @@ export function Play({ code }: { code: string }) {
   const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
   const skips = me?.leads && view.phase === "watch" && (alone || !view.spread || (!view.movesAt && !view.stopped)); // its button needs the room of their place
   // Whoever leads and takes each step has the next one where the pause is in a game that moves by itself. Alone there is nothing to pause then.
+  const onMap = me && view.phase === "map" && view.battle?.land ? me : null, picks = Boolean(onMap && view.battle!.pick); // the winners choose their region: nothing to press past them
   const steps = !view.held && !view.movesAt, hold = !me?.leads ? undefined : alone ? !(steps && closed) && <Pause view={view} say={game.say} /> : view.next ? <GoOn view={view} say={game.say} label={t.goNext} /> : <Pause view={view} say={game.say} words />;
   const waiting = !inside || view.phase === "lobby";
   return (
@@ -103,7 +105,7 @@ export function Play({ code }: { code: string }) {
       {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
-        {me && slide && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
+        {me && (slide || onMap) && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 && !view.battle ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
         <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} live={link === "live"} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
@@ -114,6 +116,7 @@ export function Play({ code }: { code: string }) {
         : warm.on ? <WarmUp view={view} warm={warm} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
+        : onMap ? <MapScene view={view} me={onMap} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
@@ -127,6 +130,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} say={game.say} />}
           </main>
         )}
+      {onMap && <Mine view={view} me={onMap} action={picks ? (me!.leads ? null : undefined) : alone ? <GoOn view={view} say={game.say} label={view.index < 0 ? t.mapStart : undefined} /> : hold}>{!view.battle!.alone && <TeamTag view={view} n={onMap.team!} />}</Mine>}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!(alone && steps) && hold}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} say={!alone && passOf(code, "host") ? game.say : undefined} live={link === "live"} />
@@ -158,6 +162,7 @@ const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button ty
 
 /** What stands beside the answer: the own place, or the team's; and the leaderboard, when it is time for it. */
 function scores(view: View, me: NonNullable<View["me"]>) {
+  if (view.battle) return { standing: <></>, after: undefined }; // the map comes next, and says it
   if (view.teams?.some((team) => team.members)) return { standing: <></>, after: <TeamList view={view} me={me} /> };
   return { standing: view.teams && <TeamStanding view={view} me={me} />, after: view.top && <Board view={view} me={me} always={view.phase === "board"} /> };
 }

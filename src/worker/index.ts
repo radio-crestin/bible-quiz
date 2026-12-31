@@ -15,7 +15,9 @@ import { titled } from "../shared/listed";
 import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
-import { isGeneral, isRandom } from "../shared/random";
+import { COUNTRIES, LEAST_QUESTIONS, asksFor } from "../shared/battle";
+import { NEAR } from "../shared/near";
+import { drawName, drawOf, isGeneral, isRandom } from "../shared/random";
 import { nameOf } from "../shared/names";
 import { warmUpSchema } from "../shared/warm-up";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
@@ -68,7 +70,7 @@ const ASKS = {
   ON_TOP: z.object({ onTop: z.boolean() }),
   ORDER: z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }),
   CHANGE: z.object({ version: z.number().int(), quiz: z.unknown() }),
-  GAME: z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }),
+  GAME: z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false), battle: z.enum(COUNTRIES).optional() }),
   OTHER_QUIZ: z.object({ quizId: z.string(), token: z.string() }),
   CORRECTION: z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }),
   QUIZ: z.object({ quizId: z.string() }),
@@ -433,6 +435,12 @@ app.delete("/api/quizzes/:id", async (c) => {
   return c.body(null, 204);
 });
 
+/** The country that Cloudflare says a request comes from, so that a battle begins on a map they know. It is told to them alone and kept nowhere; null where it isn't said. */
+app.get("/api/where", (c) => {
+  const said = c.req.header("cf-ipcountry") ?? "";
+  return c.json({ country: /^[A-Z]{2}$/.test(said) && said !== "XX" ? said : null }, 200, { "cache-control": "no-store" });
+});
+
 const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
   if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
@@ -454,13 +462,15 @@ async function opener(c: Context<App>) {
 }
 app.post("/api/games", async (c) => {
   const came = await opener(c), viewer = came?.who ?? null;
-  const { quizId, friends, alone, apart } = ASKS.GAME.parse(await body(c));
-  const quiz = await toPlay(c, viewer, quizId);
+  const { quizId, friends, alone, apart, battle } = ASKS.GAME.parse(await body(c));
+  const random = battle && drawOf(quizId); // as many questions as the map asks for
+  const quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : quizId);
+  if (battle && quiz.slides.filter((s) => s.type === "question").length < LEAST_QUESTIONS) throw new Refused("invalid", "too few questions for a map");
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
   const by = alone ? undefined : viewer; // alone there is one place, and nobody to run it for
-  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id, by ? came?.from : undefined);
+  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id, by ? came?.from : undefined, battle);
   if (by) await keepHosting(c.env, code, by).catch(console.error); // the game goes on, on this device at least
   return c.json({ code, token, hosts }, 201);
 });

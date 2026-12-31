@@ -1,3 +1,4 @@
+import type { BattleView, Country } from "./battle";
 import type { Place } from "./bible";
 import type { Shown } from "./media";
 import type { Question } from "./quiz";
@@ -5,8 +6,8 @@ import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
 import type { QuizCard } from "../worker/quizzes";
 
-/** `watch`: a video, before the time to answer it begins, or on a page of its own. */
-export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
+/** `watch`: a video, before the time to answer it begins, or on a page of its own. `map`: in a battle, before the first question and after each. */
+export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "map" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
 /**
  * How a game is played. With others by its link, in one room or anywhere: whoever opened it plays too ("friends"), or just hosts it ("hall"), and may change that until the start. With whoever is online. Or by one person alone.
@@ -88,7 +89,7 @@ export interface View {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   warmUp?: boolean; // in the lobby, where there are warm-up questions: whether whoever leads sent everybody to them
-  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
+  next: "start" | "skip" | "options" | "close" | "board" | "map" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
@@ -100,7 +101,8 @@ export interface View {
   held?: boolean; // among friends and alone: somebody paused it, to read
   frozen?: number; // alone, while its player is away: when the clock stopped (server time)
   paused?: Paused; // with others, from the first question to the last: who is away
-  boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
+  boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question, or in a battle the map
+  battle?: BattleView; // a game for the regions of a map: its sides are `teams`, whose score is how many they have
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector, and to every device of the host: what they chose for it
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
@@ -175,6 +177,8 @@ export type ToServer =
   // `names`: those that the host wrote for an earlier game, for one that has none yet
   | { t: "teams"; teams: number; names?: string[] } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
   | { t: "limit"; players: number; names?: string[] } // before the start: players make their own teams, with at most so many in one
+  | { t: "battle"; country: Country | null } // before the start: for the map of this country; null: for points
+  | { t: "take"; region: number } // in a battle, a player of the side that chooses now: this one
   | { t: "teamNames"; names: string[] } // before the start: what the teams are called, the first one first; "" for a ready name
   | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
   // A player, about their own team, before the start:

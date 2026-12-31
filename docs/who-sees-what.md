@@ -37,6 +37,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
 | `POST /.well-known/*` | anyone | Nothing | |
 | `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
+| `GET /api/where` | anyone | The country that Cloudflare sees the asker in, for the map of a battle: theirs alone, and kept nowhere | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
 | `POST /api/steps` | anyone | Nothing, not even whether it was counted | Counts a step, with nothing about who took it |
@@ -74,7 +75,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/reports` | signed in | What players reported in one's own quizzes, without who wrote it | |
 | `POST /api/reports/dismiss` | signed in | | Those reports |
 | `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
-| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz or one's own |
+| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz or one's own, for points or for a country's map |
 | `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
 | `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
@@ -163,7 +164,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `hello`, `lang`, `clock` | anyone |
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
-| `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `ready`, `invited`, `answer`, `take`, `gone`, `leave` | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |
@@ -171,7 +172,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
-| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
+| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `battle`, `move`, `end` | host |
 
 The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 

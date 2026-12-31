@@ -12,6 +12,11 @@ export interface Taken { region: number; side: number; from: number }
 
 export const sizeOf = (owners: readonly number[], side: number) => owners.filter((owner) => owner === side).length;
 
+/** The fewest questions that a map can be played for. */
+export const LEAST_QUESTIONS = 10;
+/** How many are drawn for a map of so many regions, where nobody chose a quiz: about one for each, in a game that is not too long. */
+export const asksFor = (regions: number) => Math.min(20, Math.max(12, regions));
+
 /** At most so many sides fight for a map: a team each, or a player each while there are no more. */
 export const MOST_SIDES = 4;
 

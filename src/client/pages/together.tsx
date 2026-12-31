@@ -7,6 +7,7 @@ import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, onTopNow, setOnTop, useName, useOnTop } from "../mine";
+import { MapEnd, mapWon } from "../battle";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
@@ -213,9 +214,10 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
+  const map = view.battle?.land && mapWon(view, me);
   return (
-    <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
-      {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
+    <Finish view={view} me={me} won={map ? (map.won ? map.title : null) : teamEnd(view, me)} says={map ? map.title : undefined} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+      {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
           {failed && <p class="error" role="alert">{failed}</p>}

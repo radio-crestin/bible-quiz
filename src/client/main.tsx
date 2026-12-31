@@ -12,6 +12,7 @@ import "./styles/make.css";
 import "./styles/suggested.css";
 import "./styles/listed.css";
 import "./styles/warm-up.css";
+import "./styles/battle.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";

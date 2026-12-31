@@ -9,13 +9,13 @@ Every sound of a game, but for the hymns ([hymns.md](hymns.md)): the waiting tun
 | File | When |
 |---|---|
 | `lobby` | While people wait in the lobby, on the big screen or on each one's own page; goes round after 19.2 seconds |
-| `join` | Someone comes in |
+| `join` | Someone comes in; in a battle for the map, a region is won |
 | `question`, `answers` | A question appears, then its answers |
 | `think` | While they think: one heartbeat a second; goes round after 8 seconds |
 | `last` | The last five seconds, up to the stroke at zero |
 | `hold`, `right` | The breath before the answer, and the answer |
 | `wrong` | Alone: the answer, when theirs was not right |
-| `board`, `climb` | The table, and the places changing |
+| `board`, `climb` | The table, or the map of a battle, and the places changing |
 | `roll`, `third`, `second`, `roll-long`, `win` | The podium |
 | `boom1` to `boom4` | One firework each |
 

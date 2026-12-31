@@ -1,0 +1,43 @@
+/* A battle for a map. The map: free regions are a blue of the stage, those of a side have its colour, and gold is what may be taken now. */
+.land-map { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.land-map .under { fill: #0b1a78; stroke: #0b1a78; stroke-width: 10; stroke-linejoin: round; }
+.land-map .region { fill: #4561e6; stroke: #1a2fae; stroke-width: 5; stroke-linejoin: round; transition: fill .45s; } .land-map [class*="team-"] { fill: var(--c); }
+.land-map .gold { fill: var(--gold); cursor: pointer; outline: none; animation: calls 1s ease-in-out infinite alternate; } @keyframes calls { to { fill: #ffd65c; } } .land-map .gold:focus-visible { fill: #fff; }
+.land-map .edge, .land-map .fresh { fill: none; stroke: #fff; stroke-width: 7; stroke-linejoin: round; pointer-events: none; } .land-map .edge.mine { stroke: var(--ink); stroke-width: 12; }
+.land-map .fresh { stroke: var(--gold); stroke-width: 14; stroke-dasharray: none; animation: won .5s var(--out) backwards; } @keyframes won { from { stroke-width: 60; opacity: 0; } }
+.land-map .castle, .land-map .chosen { fill: var(--ink); pointer-events: none; } .land-map.picks .region:not(.gold), .land-map.picks .castle { opacity: .72; }
+@media (forced-colors: active) { .land-map .region { stroke: CanvasText; } .land-map .gold { fill: Highlight; } }
+
+/* How much each side has */
+.sides { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: min(560px, 100%); }
+.sides li { min-width: 0; display: grid; justify-items: center; padding: 7px 6px 11px; border-radius: 12px; background: var(--c); color: var(--on); box-shadow: inset 0 -5px 0 #00000026; line-height: 1.1; text-align: center; }
+.sides b { font: 900 1.7rem/1.05 var(--loud); font-variant-numeric: tabular-nums; animation: pop .35s var(--spring); } .sides span { max-width: 100%; } .sides strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .95rem/1.25 var(--loud); } .sides small { font-size: .85rem; font-weight: 600; }
+.sides .me { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* On a phone: what happens, the time to choose, the map with all the room there is, the sides. Nothing moves from one moment to the next. */
+.map-scene { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; gap: 10px; width: min(680px, 100%); margin: 0 auto; padding: 6px 14px 16px; text-align: center; }
+.play:has(.map-scene) { flex: none; height: 100dvh; min-height: 0; }
+.map-says { display: grid; align-content: center; gap: 4px; min-height: 98px; } .map-says h1 { font-size: 1.95rem; font-weight: 900; line-height: 1.08; text-shadow: 0 .08em 0 #06135e; text-wrap: balance; } .map-says .some { font-size: 1.6rem; } .map-says .long { font-size: 1.3rem; } .map-says p { font-size: 1.05rem; line-height: 1.25; color: var(--pale); font-weight: 600; }
+.map-time { display: grid; align-items: center; width: min(420px, 92%); height: 44px; } .map-scene .land-map { max-height: 560px; }
+.map-scene.suspense { grid-template-rows: auto minmax(0, 1fr); } .map-end { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 14px; width: 100%; min-height: 0; } .finish .map-end .land-map { height: auto; max-height: 44dvh; }
+@media (max-width: 359px) { .map-says h1 { font-size: 1.6rem; } .map-says .some { font-size: 1.35rem; } .map-says .long { font-size: 1.15rem; } }
+@media (max-height: 620px) { .map-says { min-height: 74px; } .map-says h1 { font-size: 1.5rem; } .map-says .some { font-size: 1.25rem; } .map-says .long { font-size: 1.1rem; } .map-says p { font-size: .95rem; } .map-time { height: 38px; } .sides b { font-size: 1.35rem; } .sides li { padding-block: 4px 8px; } .map-scene { gap: 6px; padding-bottom: 10px; } }
+/* A phone held sideways: the map at the left with the whole height, the rest beside it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .map-scene { grid-template: "land says" minmax(0, 1fr) "land time" auto "land sides" auto / minmax(0, 1.25fr) minmax(0, 1fr); gap: 6px 18px; width: min(900px, 100%); padding: 2px 16px 8px; } .map-scene > .land-map { grid-area: land; } .map-says { grid-area: says; min-height: 0; } .map-time { grid-area: time; } .map-scene > .sides { grid-area: sides; }
+  .map-scene.suspense { grid-template: "end" minmax(0, 1fr) / 1fr; } .map-scene.suspense > .map-says { display: none; } .map-scene .map-end { grid-template: minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; } .finish .map-end .land-map { max-height: 70dvh; }
+}
+
+/* The host's page, and the country in the settings */
+.host-map { justify-items: center; text-align: center; } .host-map .land-map { height: auto; max-height: 46dvh; } .host-card .sides { margin-top: 10px; } .host-card .land-map { max-height: 46dvh; } :is(.card, .dialog-in) .sides .team-2 { box-shadow: inset 0 0 0 2px var(--line), inset 0 -5px 0 var(--line); }
+.of-country { display: flex; align-items: center; gap: 10px; } .of-country b { flex: 1; min-width: 0; } .of-country .icon { color: var(--blue6); width: 26px; height: 26px; }
+.countries { display: grid; gap: 12px; margin-top: 12px; text-align: left; } .find-country { position: relative; } .find-country input { width: 100%; padding-left: 48px; } .find-country .icon { position: absolute; left: 16px; top: 50%; translate: 0 -50%; color: var(--soft); }
+.countries ul { display: grid; gap: 4px; } .countries li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border-radius: 12px; text-align: left; font-size: 1.08rem; } .countries li button:hover { background: #2432bd0d; } .countries li b { flex: 1; } .countries li .icon:first-child { width: 24px; height: 24px; color: var(--blue6); } .countries [aria-pressed="true"] { background: var(--mist); }
+
+/* The big screen */
+.wall-map .scene-in { display: grid; grid-template: "says says" auto "land sides" minmax(0, 1fr) / minmax(0, 1fr) calc(var(--u) * 25); gap: calc(var(--u) * 1) calc(var(--u) * 3); }
+.wall-map header { grid-area: says; min-height: calc(var(--u) * 7.6); display: grid; align-content: center; text-align: center; } .wall-map h1 { font-size: calc(var(--u) * 4.2); font-weight: 900; line-height: 1.08; text-shadow: 0 .08em 0 #06135e; } .wall-map h1.long { font-size: calc(var(--u) * 3.1); } .wall-map header p { font-size: calc(var(--u) * 2); color: var(--pale); font-weight: 600; }
+.wall-map .land-map { grid-area: land; } .wall-map .sides { grid-area: sides; grid-auto-flow: row; align-content: center; gap: calc(var(--u) * 1.1); width: 100%; }
+.wall-map .sides li { grid-template-columns: calc(var(--u) * 6) minmax(0, 1fr); align-items: center; justify-items: start; padding: calc(var(--u) * .7) calc(var(--u) * 1.4) calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1.1); text-align: left; box-shadow: inset 0 calc(var(--u) * -.5) 0 #00000026; } .wall-map .sides b { font-size: calc(var(--u) * 4.6); justify-self: center; } .wall-map .sides strong { font-size: calc(var(--u) * 2.1); } .wall-map .sides small { font-size: calc(var(--u) * 1.4); }
+.wall-map.ended .scene-in { grid-template: "says" auto "end" minmax(0, 1fr) / minmax(0, 1fr); padding-bottom: calc(var(--u) * 5); } .wall-map .map-end { display: grid; grid-template: "land sides" minmax(0, 1fr) / minmax(0, 1fr) calc(var(--u) * 25); gap: calc(var(--u) * 3); } .wall-map.ended > :not(.sky) { position: relative; }
+@media (prefers-reduced-motion: no-preference) { :is(.wall-map.drums, .suspense) .map-end .land-map { animation: rumble 2.6s linear 1s both; --most: .25; --tilt: 0; } }

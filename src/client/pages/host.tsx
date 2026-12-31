@@ -19,6 +19,8 @@ import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
+import { LEAST_QUESTIONS } from "../../shared/battle";
+import { BattleChoice, LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
 import { useSuspense } from "../reveal";
 import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -29,7 +31,7 @@ import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>, solo?: boolean) =>
-  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
+  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, map: t.nextMap, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
 
 /** The controls of whoever just hosts the game: lets people in and moves it on. */
 export function Host({ code }: { code: string }) {
@@ -78,7 +80,7 @@ export function Host({ code }: { code: string }) {
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   // An open question goes by its own clock, paused or not. Where they play too, only what there is to read is paused, and only in a game that moves by itself.
-  const reads = view.phase === "reveal" || view.phase === "board" || view.slide?.type === "info";
+  const reads = view.phase === "reveal" || view.phase === "board" || (view.phase === "map" && !view.battle!.pick) || view.slide?.type === "info";
   const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
@@ -88,10 +90,11 @@ export function Host({ code }: { code: string }) {
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
         {view.phase !== "lobby" && view.screens! > 0 && <div class="music-line"><MusicStop /></div>}
         {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
+          : view.phase === "map" ? <HostMap view={view} />
           : view.phase === "podium" ? <>
             <div class="card host-card">
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
-              {suspense ? <p class="host-waits">{t.whoWon}</p> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+              {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
               <div class="row">
                 <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                 <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -244,6 +247,7 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
             <Pace view={view} say={say} />
           </section>
         )}
+        {early && !(view.me && passOf(code, "host") === null) && <section><h3>{t.mapOf}</h3><BattleChoice battle={view.battle} enough={view.questions >= LEAST_QUESTIONS} say={say} /></section>}
         {early && hosts && <section><h3>{t.inTeams}</h3><TeamChoice view={view} say={say} /></section>}
         <section><h3>{t.roomAsk}</h3><RoomChoice view={view} say={say} /></section>
         <section><h3>{t.soundPanel}</h3>{hears && <OwnSound />}<MusicButton /></section>
@@ -288,7 +292,7 @@ export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
 const Pace = ({ view, say }: { view: View; say: Live["say"] }) => (
   <>
     <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-    <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+    {!view.battle && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
   </>
 );
 
@@ -336,6 +340,12 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
       {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
     </>
   );
+}
+
+/** The map of a battle, as the players see it. */
+function HostMap({ view }: { view: View }) {
+  const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
+  return <div class="card host-card host-map"><h1>{title}</h1>{hint && <p>{hint}</p>}<LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} /><Sides view={view} /></div>;
 }
 
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */

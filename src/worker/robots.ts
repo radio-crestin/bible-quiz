@@ -10,10 +10,10 @@ const NUMBERS = 60;
 const between = (least: number, most: number) => least + Math.random() * (most - least);
 const oneOf = (some: number[]) => some[Math.floor(Math.random() * some.length)]!;
 
-/** A few of them. `robot`: how often it is right, so some are easy to beat and some are not. */
-export function someRobots(): (Pick<Player, "id" | "name" | "secret"> & { robot: number })[] {
+/** A few of them, or so many. `robot`: how often it is right, so some are easy to beat and some are not. */
+export function someRobots(many = Math.floor(between(FEWEST, MOST + 1))): (Pick<Player, "id" | "name" | "secret"> & { robot: number })[] {
   const numbers = new Set<number>();
-  for (const count = Math.floor(between(FEWEST, MOST + 1)); numbers.size < count; ) numbers.add(Math.floor(between(1, NUMBERS + 1)));
+  while (numbers.size < many) numbers.add(Math.floor(between(1, NUMBERS + 1)));
   // The name is the same in both languages, and no person can take one like it. Nobody has the secret, so nobody can come in as one.
   return [...numbers].map((n) => ({ id: `${ROBOT}${n}`, name: `Robot ${n}`, secret: secretHash(newSecret()), robot: between(0.35, 0.85) }));
 }

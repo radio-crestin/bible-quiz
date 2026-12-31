@@ -102,6 +102,9 @@ export const cues = {
   },
   board: () => (sound.duck(1.6), one("board")),
   climb: () => void start("climb"),
+  /** In a battle: the map comes, and a region is won. */
+  map: () => (sound.duck(1.6), brief("board")),
+  taken: () => void start("join"),
   /** Drums that end in `seconds`, when a place shows. */
   roll(seconds: number) {
     quiet();

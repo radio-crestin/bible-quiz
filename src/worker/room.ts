@@ -2,6 +2,7 @@ import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, We
 import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { type Place, isPlace } from "../shared/bible";
 import { nameOf } from "../shared/names";
+import { type Country, isCountry } from "../shared/battle";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
@@ -113,10 +114,10 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = ""): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
-    this.game = Game.create(code, quiz, Date.now(), way, apart);
+    this.game = Game.create(code, quiz, Date.now(), way, apart, country);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
     this.by = by;
@@ -507,6 +508,14 @@ export class GameRoom extends LiveObject<Env> {
         if (!seat.host || !game.setLimit(m.players)) return;
         game.setTeamNames(m.names, true);
         return this.changed(now);
+      case "battle":
+        if (seat.host && (m.country === null || isCountry(m.country)) && game.setBattle(m.country)) this.changed(now);
+        return;
+      case "take":
+        if (!seat.id || !game.take(seat.id, m.region, now)) return;
+        this.save();
+        this.show(ws, now);
+        return void this.closeIfDone(now);
       case "teamNames":
         if (seat.host && game.setTeamNames(m.names)) this.changed(now);
         return;
@@ -660,8 +669,8 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private closeIfDone(now: number): boolean {
-    if (!this.game?.allAnswered(this.here())) return false;
-    this.game.close(now);
+    if (this.game?.allAnswered(this.here())) this.game.close(now);
+    else if (!this.game?.allTook(this.here(), now)) return false;
     this.changed(now);
     return true;
   }
@@ -745,7 +754,7 @@ export class GameRoom extends LiveObject<Env> {
   private mayPress(seat: Seat, phase: Phase): boolean {
     const game = this.game!;
     if (game.led) return seat.host;
-    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch" || (game.waits && (phase === "reveal" || phase === "board" || phase === "info")));
+    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "map" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch" || (game.waits && ["reveal", "board", "map", "info"].includes(phase)));
   }
 
   /** Who leads a game among friends: whoever opened it or, once they are gone, the first one here. */
