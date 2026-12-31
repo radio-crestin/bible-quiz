@@ -836,7 +836,7 @@ describe("the place among the others", () => {
     expect(game.view("player", 5_000, new Set(), "ana").me!.solo).toBeUndefined();
     const teams = make("friends");
     join(teams, ["ana", "dan", "eva"]);
-    teams.setTeams(2);
+    teams.setTeams(2, 0);
     expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBeUndefined();
     for (const p of teams.players.values()) p.team = 1;
     expect(teams.view("player", 0, new Set(), "ana").me!.solo).toBe(true);
