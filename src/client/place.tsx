@@ -39,8 +39,8 @@ function useMoved(rank: number | string): number {
   return moved;
 }
 
-/** The own place, or the team's, beside the points for the whole game, and a press away the leaderboard, which follows the points. While a big screen holds its breath both stay as they were: a place that moves would tell the answer. `waits`: the new points are still on their way up, and the place changes with them. */
-export function MyPlace({ view, game, waits }: { view: View; game: Pick<Live, "say" | "places">; waits: boolean }) {
+/** The own place, or the team's, beside the points for the whole game (`chip`), and a press away the leaderboard (`board`), which follows the points: it goes outside the card, whose letters are not its own. While a big screen holds its breath both stay as they were: a place that moves would tell the answer. `waits`: the new points are still on their way up, and the place changes with them. */
+export function useMyPlace(view: View, game: Pick<Live, "say" | "places"> | undefined, waits: boolean) {
   const [open, setOpen] = useState(false);
   const held = useHeld(view), last = useRef<View | null>(null), shown = useRef<View | null>(null);
   if (!held) last.current = view;
@@ -49,19 +49,19 @@ export function MyPlace({ view, game, waits }: { view: View; game: Pick<Live, "s
   const then = shown.current ?? now;
   const mine = then?.me, own = then?.teams?.find((team) => team.n === mine?.team);
   const rank = own ? placeOf(then!, own) : mine && (mine.score > 0 || mine.rank > 1) ? mine.rank : "–", moved = useMoved(rank), words = useFits(rank);
-  if (isSolo(view)) return null; // the others left, or did not agree to be shown: there is nobody to compare with
+  if (!game || isSolo(view)) return null; // the others left, or did not agree to be shown: there is nobody to compare with
   const said = `${own ? `${t.yourTeam}: ` : ""}${typeof rank === "number" ? place(rank) : t.noPlaceYet}`;
-  return (
-    <>
+  return {
+    chip: (
       <button type="button" class="my-place" aria-haspopup="dialog" aria-label={`${said}. ${t.boardNow}`} title={t.boardNow} onClick={() => setOpen(true)}>
         <span class={`its-place ${typeof rank === "number" && rank < 4 ? `m${rank}` : ""} ${moved > 0 ? "went-up" : moved < 0 ? "went-down" : ""}`}>
           <Icon name={own ? "people" : "cup"} /><span ref={words} class="fits"><span key={rank} class="rank-now">{typeof rank === "number" ? <><span class="long">{place(rank)}</span><span class="brief">{rank}</span></> : rank}</span></span>
           {moved !== 0 && <span class="by" aria-hidden="true">{Math.abs(moved)}</span>}
         </span>
       </button>
-      {open && now && me && <LiveBoard view={now} me={me} held={held} game={game} onClose={() => setOpen(false)} />}
-    </>
-  );
+    ),
+    board: open && now && me && <LiveBoard view={now} me={me} held={held} game={game} onClose={() => setOpen(false)} />,
+  };
 }
 
 /** It lies over the game, which goes on: while a question waits for an answer, its time is on top. */

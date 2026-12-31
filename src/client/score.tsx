@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
 import type { Live } from "./live";
 import { PAID_MS, useTold } from "./phone";
-import { MyPlace } from "./place";
+import { useMyPlace } from "./place";
 import { useCount, useFits } from "./ui";
 import { num, streak, t, unit } from "./words";
 import { fill } from "./words-look";
@@ -42,15 +42,19 @@ export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live
     if (landed && !matchMedia("(prefers-reduced-motion: reduce)").matches) card.current?.animate([{ scale: "1" }, { scale: "1.1", offset: 0.25 }, { scale: ".98", offset: 0.6 }, { scale: "1" }], { duration: 480, easing: "ease-out" });
   }, [landed]);
   const rows = told && stage === "row", said = rows ? fill(t.inARow, { n: row }) : num(score), words = useFits(said);
+  const waits = closed && Boolean(me.result) && stage !== "in", place = useMyPlace(view, game, waits);
   return (
-    <div ref={card} class={`my-score ${rows ? "rows-now" : landed ? "landed" : ""}`}>
-      <span ref={words} class="fits its-points">
-        {rows ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{said}</span>
-          : <b key="points" ref={pill}>{said}<span class="spoken"> {unit(score, "point")}</span></b>}
-      </span>
+    <>
+      <div ref={card} class={`my-score ${waits ? "waits" : ""} ${rows ? "rows-now" : landed ? "landed" : ""}`}>
+        <span ref={words} class="fits its-points">
+          {rows ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{said}</span>
+            : <b key="points" ref={pill}>{said}<span class="spoken"> {unit(score, "point")}</span></b>}
+        </span>
+        {place?.chip}
+      </div>
       <span ref={sky} class="flight" aria-hidden="true" />
-      {game && <MyPlace view={view} game={game} waits={closed && Boolean(me.result) && stage !== "in"} />}
-    </div>
+      {place?.board}
+    </>
   );
 }
 

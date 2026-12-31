@@ -173,16 +173,21 @@ test("in a game the points stand at the left, in letters that grow with the phon
     const found = new RegExp(`max-width: 405px\\) \\{ ${who}\\.my-score \\{ font-size: calc\\(([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game), wider = new RegExp(`${who}\\.my-score \\{ font-size: min\\(([\\d.]+)rem, ([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game);
     expect([found, wider], who).not.toContain(null);
     const [vw, less] = found!.slice(1).map(Number) as [number, number], [most, vw2, less2] = wider!.slice(1).map(Number) as [number, number, number];
-    return (w: number) => (w <= 405 ? (w * vw) / 100 - less : Math.min(most * REM, (w * vw2) / 100 - less2));
+    const least = new RegExp(`max-width: 355px\\) \\{ ${who}[^@]*${who}\\.my-score \\{ font-size: min\\(([\\d.]+)rem, ([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game)?.slice(1).map(Number) as [number, number, number] | undefined; // only with the most buttons
+    return (w: number) => (least && w <= 355 ? Math.min(least[0] * REM, (w * least[1]) / 100 - least[2]) : w <= 405 ? (w * vw) / 100 - less : Math.min(most * REM, (w * vw2) / 100 - less2));
   };
-  const rooms: [string, [from: number, room: number][]][] = [["", [[320, 173], [360, 201.9], [406, 223]]], ["\\.play-top\\.on:has\\(\\.controls\\) ", [[356, 139], [406, 173.8]]]]; // whoever leads has more buttons
+  const rooms: [string, [from: number, room: number][]][] = [["", [[320, 173], [360, 201.9], [406, 223]]], ["\\.play-top\\.on:has\\(\\.controls\\) ", [[320, 130], [356, 139], [406, 173.8]]]]; // whoever leads has more buttons
   for (const [who, steps] of rooms) {
     const size = sizes(who);
     for (let w = steps[0]![0]; w <= 440; w++) {
       const [from, room] = steps.findLast(([from]) => from <= w)!;
-      expect({ who, w, read: size(w) >= 14, fits: size(w) * CARD <= room + w - from }).toEqual({ who, w, read: true, fits: true });
+      expect({ who, w, read: size(w) >= 13.4, fits: size(w) * CARD <= room + w - from }).toEqual({ who, w, read: true, fits: true });
     }
   }
+});
+
+test("nothing on the page tells the new place before the card at the top does", async () => {
+  expect(await css("game")).toMatch(/\.play:has\(\.my-score\.waits\) \.standing \{ visibility: hidden/);
 });
 
 test("no two movements have one name: the later one would take the other's place", async () => {

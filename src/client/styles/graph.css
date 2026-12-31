@@ -22,10 +22,16 @@
 @media (max-height: 500px), (min-aspect-ratio: 1/1) {
   .turn.reasoned, .turn.reasoned:has(.graphed) { --answers: 40%; grid-template: minmax(0, 1fr) auto var(--answers) / minmax(0, 1fr) minmax(0, 1fr); } .reasoned > .turn-why { grid-area: 1 / 2 / 3 / 3; align-content: center; } .reasoned > .tiles { grid-column: 1 / -1; } .reasoned .turn-top.graphed { min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
 }
-@media (max-height: 500px) and (max-aspect-ratio: 1/1) { .reasoned .bar b { font-size: .88em; } .reasoned .graph-feet > span:has(.tick, .oops) .symbol { display: none; } } /* no room under a column for both */
+@media (max-height: 500px) and (max-aspect-ratio: 1/1) { .reasoned > .turn-why { grid-area: 1 / 2; } .reasoned > .turn-mid { grid-column: 1 / -1; } .reasoned .bar b { font-size: .88em; } .reasoned .graph-feet > span:has(.tick, .oops) .symbol { display: none; } } /* an upright one: what stands over the answers needs the whole width; no room under a column for both signs */
+@media (max-height: 560px) and (max-aspect-ratio: 1/1) { .turn.reasoned:has(.graphed) { --answers: 28%; } @media (min-height: 500.1px) { .reasoned .turn-top.graphed { grid-template-rows: auto minmax(74px, 1fr); } } } @media (max-height: 600px) and (max-aspect-ratio: 1/1) { .turn .turn-why .turn-note { height: 28px; font-size: 1rem; } .turn.reasoned .why-sheet { padding-block: 6px 8px; font-size: 1rem; } } /* room to read the explanation */
 /* A phone held sideways: the verdict and the graph in one row. There is no height for a row of signs: they stand beside the numbers, and the right number itself is marked. */
 @media (orientation: landscape) and (max-height: 520px) {
   .turn.reasoned .turn-top.graphed { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .graph-feet { display: none; } .graph { padding-bottom: 3px; }
   .reasoned .bar b { font-size: .84em; } .reasoned .bar b .symbol { margin-right: .1em; }
   .bar b .symbol { display: inline-block; width: .95em; height: .95em; margin-right: .2em; vertical-align: -.12em; color: var(--c); } .bar.is-right b { inset-inline: 0; width: fit-content; margin-inline: auto; padding: .1em .55em; border-radius: 99px; background: var(--good); color: #fff; } .bar.is-right b .symbol { color: inherit; }
 }
+/* Held sideways, a verse with no explanation has no row of its own: it stands beside the key to who chose what, and the answers keep their height. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .turn.told:not(.reasoned):has(.graphed) { --mid: 36px; } .turn.told:not(.reasoned):has(.graphed) > .turn-why:has(.verse-key) { width: 45%; height: var(--mid); margin-top: calc(-1 * var(--mid) - var(--gap)); align-content: center; } .turn.told:not(.reasoned):has(.graphed) > .turn-why .turn-note:has(.verse-key) { text-align: left; } .turn.told:not(.reasoned):has(.graphed):has(> .turn-why .verse-key) > .turn-mid { margin-left: calc(45% + 12px); }
+}
+@media (orientation: landscape) and (max-height: 380px) { .turn.told:not(.reasoned):has(.graphed) { --mid: 28px; } }

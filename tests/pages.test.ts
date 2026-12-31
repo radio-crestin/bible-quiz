@@ -439,9 +439,9 @@ describe("in a game", () => {
       await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 10_000 });
       await page.evaluate(() => {
         const seen: string[] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
-        const look = () => { for (const now of [slot.querySelector(".flying") ? "fly" : "", slot.firstElementChild!.textContent!.replace(/ points?$/, "")]) if (now && now !== seen.at(-1) && !(now === "fly" && seen.includes("fly"))) seen.push(now); };
+        const look = () => { for (const now of [document.querySelector("header .flying") ? "fly" : "", slot.firstElementChild!.textContent!.replace(/ points?$/, "")]) if (now && now !== seen.at(-1) && !(now === "fly" && seen.includes("fly"))) seen.push(now); };
         look();
-        new MutationObserver(look).observe(slot, { childList: true, subtree: true, characterData: true });
+        new MutationObserver(look).observe(slot.parentElement!, { childList: true, subtree: true, characterData: true });
       });
       await page.locator("button.tile").nth(choice).click();
       await page.locator(".turn.told").waitFor();
@@ -494,7 +494,7 @@ describe("in a game", () => {
         const seen: string[] = ((window as any).seen = []), card = document.querySelector("header .my-score")!;
         const look = () => {
           const its = card.querySelector(".its-place"), by = its?.querySelector(".by")?.textContent;
-          const now = [its?.querySelector(".long")?.textContent ?? "none", card.matches(".landed") && "landed", by && `${its!.matches(".went-up") ? "up" : its!.matches(".went-down") ? "down" : "?"} ${by}`].filter(Boolean).join(", ");
+          const now = [its?.querySelector(".long")?.textContent ?? "none", card.matches(".waits") && "waits", card.matches(".landed") && "landed", by && `${its!.matches(".went-up") ? "up" : its!.matches(".went-down") ? "down" : "?"} ${by}`].filter(Boolean).join(", ");
           if (now !== seen.at(-1)) seen.push(now);
         };
         look();
@@ -509,11 +509,13 @@ describe("in a game", () => {
     const up = await next(2, 0, 1); // right, and worth more than all that Ana has
     expect([up[0], up.at(-1)]).toEqual(["2nd place", "1st place, landed, up 1"]);
     expect(up.filter((now) => now.startsWith("1st") && !now.includes("landed"))).toEqual([]);
+    expect(up).toContain("2nd place, waits"); // so long the line under the verdict, which knows the new place, is not shown either
     const down = await next(3, 1, 0);
     expect([down[0], down.at(-1)]).toEqual(["1st place", "2nd place, down 1"]);
     expect([...up, ...down].filter((now) => now.startsWith("none"))).toEqual([]);
     await place.click();
     await page.locator(".live-board .rows li.me", { hasText: "Rut" }).waitFor({ timeout: 5000 });
+    expect(await page.locator(".my-score :is(dialog, .flight)").count()).toBe(0); // in the card they would have its letters, which never break, and move with it
   }), 45_000);
 
   test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
