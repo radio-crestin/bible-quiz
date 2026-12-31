@@ -12,7 +12,7 @@ import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, IsAway, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
 import { counted, num, place, t } from "../words";
@@ -157,7 +157,6 @@ function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
       )}
       {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
-      {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
   );

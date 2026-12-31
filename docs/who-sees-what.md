@@ -28,6 +28,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /sitemap.xml` | anyone | The addresses of the pages that a search may show: the public quizzes, the lists of them, and the pages that are only text | |
 | `GET /llms.txt` | anyone | What the site is and where those pages are, for an assistant | |
 | `GET /:page` | anyone | Any of those pages as Markdown, by its address with `.md` after it. Of a quiz, what `GET /api/quizzes/:id/page` gives | |
+| `GET /site.webmanifest` | anyone | The name, colours and icons that the site is installed with | |
 | `GET /pictures/:name` | anyone | The picture of what a ready quiz is about | |
 | `GET /top/:id` | anyone | The page of a leaderboard; for a quiz that is gone, the way to the one in its place | |
 | `GET /en/top/:id` | anyone | The same in English | |

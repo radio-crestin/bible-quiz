@@ -82,7 +82,7 @@ export async function tellNearlyAll(env: Env, now: number) {
   const main = { ...env, SITE: "", MAIL_FROM: settings.MAIL_FROM, CONTACT: settings.CONTACT }, to = env.OWNER_EMAIL.trim();
   if (!to || !hasMail(main)) return;
   const [asked] = await env.DB.read.select({ n: wish.n }).from(wish).where(and(eq(wish.day, dayOf(now)), eq(wish.who, "all"), gte(wish.n, WISHES.tell)));
-  if (asked && (await oneMore(env, now, "wishes", 1)) && (await oneMore(env, now, "all", allOf(main)))) await send(main, nearlyMail(to, asked.n, WISHES.all, settings.MOVED_TO));
+  if (asked && (await oneMore(env, now, "wishes", 1)) && (await oneMore(env, now, "all", allOf(main)))) await send(main, nearlyMail(to, settings.APP_NAME, asked.n, WISHES.all, settings.MOVED_TO));
 }
 
 const TAGS = [...PEOPLE.values(), ...Object.values(FEASTS), ...EVENTS.values(), ...TOPICS.values()];

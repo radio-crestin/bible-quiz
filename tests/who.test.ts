@@ -85,6 +85,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /sitemap.xml": () => ["/sitemap.xml", undefined, 200],
   "GET /llms.txt": () => ["/llms.txt", undefined, 200],
   "GET /:page": () => [`/quiz/${her.quiz}.md`, undefined, 404],
+  "GET /site.webmanifest": () => ["/site.webmanifest", undefined, 200],
   "GET /pictures/:name": () => ["/pictures/people-david.webp", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
@@ -289,7 +290,7 @@ const TOLD: Record<keyof View, Kind[]> = {
   names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
   suggested: NAMED, moreSuggested: NAMED,
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };

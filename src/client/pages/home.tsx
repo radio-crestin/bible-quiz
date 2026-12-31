@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { HOME_TITLE, inList } from "../../shared/listed";
+import { homeTitle, inList } from "../../shared/listed";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, loadSource, source, wordsOf } from "../api";
@@ -14,11 +14,11 @@ import { StartDialog } from "../start";
 import { Create } from "../create";
 import { useStore } from "../store";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
-import { counted, lang, t } from "../words";
+import { NAME, counted, lang, t } from "../words";
 
 export function Home() {
   const [open, setOpen] = useState<QuizCard | null>(null);
-  useTitle(HOME_TITLE[lang.value]);
+  useTitle(homeTitle(lang.value, NAME));
   return (
     <>
       <TopBar />

@@ -71,7 +71,7 @@ export const quizSchema = z.strictObject({
   autoAdvance: z
     .boolean()
     .default(true)
-    .describe("true: after Start the game moves on by itself, from each question to its answer and the next slide. false: the host presses for each step"),
+    .describe("true: after Start the game moves on by itself, from each question to its answer and the next slide. false: after each answer whoever leads the game presses to go on. Each question keeps its own time either way. Online every game moves on by itself"),
   leaderboardEvery: z.number().int().min(0).max(LIMITS.slides).optional()
     .describe("After how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Left out: about every 10 questions, and once in the middle of a shorter quiz"),
   icons: z.boolean().optional().describe("true: each option also carries a small icon (a flame, a fish, a star, a leaf), for people who can't tell its colour. Left out: none"),

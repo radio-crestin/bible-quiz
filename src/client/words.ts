@@ -9,9 +9,12 @@ import { WARM } from "./words-warm-up";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
+/** What the site is called in Romanian: each domain may have its own, which the server writes in the page. */
+export const NAME = document.documentElement.dataset?.name ?? "Concurs Biblic";
+
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
-  appName: ["Concurs Biblic", "Bible Quiz"],
+  appName: [NAME, "Bible Quiz"],
   ...LOOK,
   ...MAKE,
   ...WARM,
@@ -185,7 +188,7 @@ const WORDS = {
   nextSlide: ["Continuă", "Continue"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["Jocul continuă automat. Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
+  autoHint: ["Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe. Fiecare întrebare își păstrează timpul, iar viteza contează.", "Off: after each answer, you press to go on. Each question keeps its own time, and speed still counts."],
   pause: ["Pauză", "Pause"],
   isPaused: ["Jocul e în pauză", "The game is paused"],
   goOn: ["Continuă automat", "Go on by itself"],
@@ -288,7 +291,7 @@ const WORDS = {
   install: ["Instalează aplicația", "Install the app"],
   installShort: ["O deschizi dintr-o atingere, pe tot ecranul", "Opens with one tap, on the whole screen"],
   installTitle: ["Ia jocul cu tine", "Take the game with you"],
-  installWhy: ["Pune Concurs Biblic printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.", "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
+  installWhy: [`Pune ${NAME} printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.`, "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
   installShare: ["Atinge „Partajați”. Dacă nu vezi butonul, deschide întâi meniul paginii, de lângă adresă.", "Tap “Share”. If you don't see its icon, first open the page menu, next to the address."],
   installAdd: ["Alege „Adăugați la ecranul principal”.", "Choose “Add to Home Screen”."],
   installDone: ["Atinge „Adăugați”. Gata!", "Tap “Add”. That's it!"],

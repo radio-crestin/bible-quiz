@@ -389,7 +389,7 @@ describe("the email about quizzes that wait", () => {
     const box = mailbox(0);
     try {
       const { db, d1 } = await table();
-      const env = { DB: d1, OWNER_EMAIL: "ana@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.org" } as unknown as Env;
+      const env = { APP_NAME: "Concurs Biblic", DB: d1, OWNER_EMAIL: "ana@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.org" } as unknown as Env;
       const mails = async () => (await (await fetch(`${box.url.origin}/mails`)).json()) as { to: string[]; subject: string; text_body: string; html_body: string }[];
       const share = (id: string, title: string, when: number) => db.query("INSERT INTO quiz (id, owner_id, questions, data, created_at, updated_at, share, shared_at) VALUES (?, 'dan', 1, ?, 0, 0, 'waiting', ?)").run(id, JSON.stringify(quiz(title)), when);
       const tick = async (when: number) => (await tellOwner(env, when), (await mails()).length);
