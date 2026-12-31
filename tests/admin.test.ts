@@ -1,9 +1,11 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import type { PoolClient } from "pg";
 import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
 import { LIMITS } from "../src/shared/limits";
 import type { Question } from "../src/shared/quiz";
 import type { WarmUp } from "../src/shared/warm-up";
+import { Across } from "../src/host/locks";
 import { Alone } from "../src/worker/alone";
 import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
@@ -109,6 +111,91 @@ describe("whose the admin area is", () => {
     await Promise.all([others, ...flood]);
     await expect(gate.alone(async () => { throw new Error("no"); })).rejects.toThrow("no");
     expect(await gate.among(async () => "in")).toBe("in"); // one that fails leaves the way open
+  });
+
+  test("the same holds between the copies of the site, on one connection each: a new password at one is alone also with those who sign in at the others, and what a copy held goes with it", async () => {
+    const { d1 } = await table(), across = [new Across(d1), new Across(d1), new Across(d1)], gates = across.map((one) => new Alone(one)), inside = new Set<string>();
+    let together = 0, turns = 0;
+    const work = (who: string) => async () => {
+      inside.add(who);
+      together = Math.max(together, inside.size);
+      if (who.startsWith("alone")) expect(inside.size).toBe(1);
+      await Bun.sleep(3);
+      expect([...inside].some((one) => one.startsWith("alone") && one !== who)).toBe(false);
+      inside.delete(who);
+      turns++;
+    };
+    await Promise.all(Array.from({ length: 150 }, (_, i) => (i % 25 === 7 ? gates[i % 3]!.alone(work(`alone ${i}`)) : gates[i % 3]!.among(work(`${i}`)))));
+    expect(turns).toBe(150);
+    expect(together).toBeGreaterThan(gates.length); // many at a time, at one copy and between them
+    expect((await d1.pool.query("SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 7015006")).rows).toEqual([{ n: 0 }]);
+    // One that ends in the middle keeps nobody out.
+    let begun = () => {};
+    const began = new Promise<void>((ok) => (begun = ok));
+    void gates[0]!.alone(async () => { begun(); await Bun.sleep(300); }).catch(() => {});
+    await began;
+    const waits = gates[1]!.among(async () => Date.now()), from = Date.now();
+    await Bun.sleep(60);
+    await across[0]!.close();
+    expect((await waits) - from).toBeLessThan(290);
+    await expect(gates[2]!.alone(async () => { throw new Error("no"); })).rejects.toThrow("no");
+    expect(await gates[1]!.among(async () => "in")).toBe("in");
+    for (const one of across) await one.close();
+  });
+
+  test("a question to PostgreSQL that got no answer leaves no lock behind, and one that nobody ever gives back keeps nobody from signing in: whoever changes a password waits, then says so", async () => {
+    const { d1 } = await table(), across = [new Across(d1), new Across(d1)], [a, b] = across.map((one) => new Alone(one)) as [Alone, Alone];
+    const held = async () => (await d1.pool.query<{ n: number }>("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 7015006")).rows[0]!.n;
+    const soon = <T>(work: Promise<T>, ms = 2000) => Promise.race([work, Bun.sleep(ms).then(() => "still waits")]);
+    // The database stalls: it does what it was asked, but later than anybody waits for it.
+    let lost = "";
+    const connect = d1.pool.connect.bind(d1.pool) as (...given: unknown[]) => Promise<PoolClient>, spy = spyOn(d1.pool, "connect").mockImplementation((async (...given: unknown[]) => {
+      if (given.length) return connect(...given); // the pool's own
+      const client = await connect(), query = client.query.bind(client) as (...given: unknown[]) => Promise<unknown>;
+      client.query = (async (...given: unknown[]) => {
+        const answer = await query(...given);
+        if (!lost || !String(given[0]).includes(lost)) return answer;
+        lost = "";
+        throw new Error("Query read timeout");
+      }) as never;
+      return client;
+    }) as never);
+    try {
+      for (const kind of ["among", "alone"] as const) for (const what of [kind === "alone" ? "try_advisory_lock($1, 0)" : "try_advisory_lock_shared($1, 0)", ...(kind === "alone" ? ["try_advisory_lock($1, 1)"] : []), "SELECT pg_advisory_unlock"]) {
+        lost = what;
+        const said = await a[kind](async () => "in").catch((error: Error) => error.message);
+        expect([what, lost, said]).toEqual([what, "", what.startsWith("SELECT") ? "in" : "Query read timeout"]);
+        expect(await soon(b.alone(async () => "changed"))).toBe("changed");
+        expect(await a.among(async () => "in")).toBe("in");
+        expect(await held()).toBe(0);
+      }
+      // Whoever is inside at that moment is so until they are out.
+      let end = () => {}, out = false;
+      const inside = a.among(() => new Promise<void>((ok) => (end = () => (out = true, ok()))));
+      await Bun.sleep(50);
+      lost = "try_advisory_lock_shared($1, 0)";
+      await expect(a.among(async () => {})).rejects.toThrow("Query read timeout");
+      const changes = b.alone(async () => out);
+      expect(await soon(changes, 300)).toBe("still waits");
+      end();
+      expect(await soon(changes)).toBe(true);
+      await inside;
+    } finally { spy.mockRestore(); }
+    // A copy whose whole server has gone: PostgreSQL still counts it as inside.
+    const dead = await d1.pool.connect();
+    await dead.query("SELECT pg_advisory_lock_shared(7015006, 1)");
+    for (const one of across) one.doorFor = 200;
+    const changes = b.alone(async () => "changed");
+    await Bun.sleep(50);
+    for (const gate of [a, b, a, b]) expect(await soon(gate.among(async () => "in"))).toBe("in");
+    b.patience = 100;
+    let ran = false;
+    await expect(b.alone(async () => { ran = true; })).rejects.toThrow("another copy");
+    expect(ran).toBe(false);
+    dead.release(true);
+    expect(await soon(changes)).toBe("changed");
+    for (const one of across) await one.close();
+    expect(await held()).toBe(0);
   });
 
   test("made-up links for a new password hold up nobody's sign-in, and no assistant's own address is asked while people wait", async () => {

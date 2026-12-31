@@ -21,6 +21,10 @@ Every sound of a game, but for the hymns ([hymns.md](hymns.md)): the waiting tun
 
 On a player's own page, `right` comes at once, with no breath before it; at the end comes `win`, or `board` for whoever has no points, then `lobby` until the next game.
 
+**A game played alone has calmer ones** (2026-12-31): `alone-` before the name, for `lobby`, `question`, `answers`, `think`, `last`, `right`, `wrong`, `board` and `win`. They are for a harp, a celesta, slow strings and at the end a far choir, with no drums and no brass, and are softer too. Each comes at the same moment as the other: `alone-lobby` goes round after 19.2 seconds, `alone-think` after 8, and the soft chord of `alone-last` falls at five seconds, when the time is up. Everybody who plays with others, wherever they are, hears the usual ones, and so does the big screen.
+
 `lobby`, `think` and `last` have the volume of the music, all the others that of the effects.
 
-`lobby` and `think` have a quarter of a second more at both ends, so that the round can be cut inside the file.
+The big screen starts at 40 for the music and 55 for the effects, and so does a player's page on a computer; on a phone or a tablet it is 20 and 25 (`src/client/music.ts`). Whoever moves a volume keeps theirs.
+
+`lobby` and `think`, and their calmer ones, have a quarter of a second more at both ends, so that the round can be cut inside the file.

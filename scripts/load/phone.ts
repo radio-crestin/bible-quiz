@@ -32,10 +32,13 @@ export class Phone {
   pass: { id: string; token: string } | null = null;
   refused: string | null = null;
   over = false;
+  /** A copy of the site is about to end without a word: whoever was there loses the connection, and that is no fault. */
+  static mayLose = false;
   /** When it was dropped on purpose, or by the site's restart: until it sees its place again. */
   private dropped = 0;
   private ws: WebSocket | null = null;
   private tries = 0;
+  private patience = 8000;
   private heard = 0;
   private beat: ReturnType<typeof setInterval> | undefined;
   private sent: { index: number; choice: number[]; at: number; seen: boolean } | null = null;
@@ -51,9 +54,16 @@ export class Phone {
 
   open() {
     if (this.over) return;
-    const where = this.where();
+    const where = this.where(), began = now();
     const ws = (this.ws = new WebSocket(`${where.at.replace("http", "ws")}/-/games/${this.code}/ws`, { headers: headersOf(where) } as unknown as string[])); // Bun takes headers here
+    setTimeout(() => {
+      if (ws.readyState !== WebSocket.CONNECTING || this.ws !== ws) return;
+      this.patience = Math.min(this.patience * 2, 32_000);
+      this.notes.time("gave up connecting", now() - began);
+      this.lost(ws);
+    }, this.patience);
     ws.onopen = () => {
+      this.patience = 8000;
       this.heard = Date.now();
       this.say({ t: "hello", role: this.role, id: this.pass?.id, token: this.role === "player" ? this.pass?.token : this.host, host: this.role === "player" ? this.host : undefined, lang: this.lang });
       for (let i = 0; i < 4; i++) setTimeout(() => this.ws === ws && this.say({ t: "clock", c: Date.now() }), i * 250);
@@ -77,7 +87,7 @@ export class Phone {
       if (code === CLOSED.gone && this.view?.phase === "podium") this.over = true;
       else if (Object.values(CLOSED).includes(code as 4001)) (this.over = true), this.bad(`thrown out: ${code}`);
       else {
-        if (code === 1012) this.dropped ||= now();
+        if (code === 1012 || Phone.mayLose) this.dropped ||= now();
         else if (!this.dropped) this.bad(this.view ? `connection lost: ${code}` : `not let in: ${code}`);
         this.lost(ws);
       }
@@ -160,7 +170,11 @@ export class Phone {
         this.sent.seen = true;
         this.notes.time("answer", now() - this.sent.at);
         if (!sameChoice(me.choice, this.sent.choice)) this.bad("another answer than the one given");
-      } else if (!me.choice && this.sent.seen && view.phase === "open") this.bad("answer lost");
+      } else if (!me.choice && this.sent.seen && view.phase === "open") {
+        // Games are saved four times a second: what came right before a copy was killed is given once more, as the question has its time again.
+        if (!Phone.mayLose) this.bad("answer lost");
+        else this.notes.time("had to answer again", now() - this.sent.at), (this.sent.seen = false), this.again(this.sent, view);
+      }
       else if (!me.choice && this.returns && view.phase === "open") this.again(this.sent, view); // it was on its way when the connection went
     }
     if (view.phase === "open") this.returns = false; // alone, the question is asked anew first

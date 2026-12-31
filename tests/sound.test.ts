@@ -1,5 +1,6 @@
 import { plugin } from "bun";
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { HOLD_MS } from "../src/client/pace";
 import type { View } from "../src/shared/protocol";
 
@@ -195,7 +196,9 @@ test("the host stops the music at any moment and starts it again: the hymn and t
   expect(playing()).toEqual(["amazing-grace.mp3"]);
 });
 
-const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
+/** Which moment a sound is for: alone each has a calmer one, `alone-` and the same name (a test of its own below). */
+const cueOf = (source: Source) => source.buffer.name.replace(/^alone-/, "");
+const heard = () => sources.map((source) => [cueOf(source), source.at, source.until] as const).map(([name, at, until]) => [name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
 test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
   touch(); await settle();
   const [, band, hits] = gains;
@@ -294,7 +297,7 @@ test("the sound under a question goes on like music and has the music's volume, 
 
 /** A game played alone, as its player's page sees it. */
 const aloneAt = (phase: View["phase"], index: number, more: object = {}) => ({ way: "alone", sounds: true, phase, index, opensAt: 0, closesAt: 0, me: { score: 0, result: null }, ...more }) as unknown as View;
-const names = () => sources.map((s) => s.buffer.name), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map((s) => s.buffer.name);
+const names = () => sources.map(cueOf), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map(cueOf);
 async function playsAlone(run: (show: (view: View | null, held?: boolean) => Promise<void>) => Promise<void>) {
   const sounds = aloneSound(() => 0);
   try {
@@ -326,6 +329,31 @@ test("whoever plays alone hears the question, its answers, the tension, whether 
   await show(aloneAt("ready", 0)); // once more
   expect(going()).toEqual(["question"]);
 }));
+
+test("alone every sound is the calmer one, from the first question to the end; with others, and on the big screen after it, none is", async () => {
+  touch(); await settle();
+  const files = readdirSync("src/client/sounds");
+  const whole = (way: string) => playsAlone(async (show) => {
+    sources.length = 0;
+    if (way === "alone") { wakeAlone(); await settle(); }
+    await show(aloneAt("lobby", -1, { way }));
+    for (const [index, right] of [true, false].entries()) {
+      await show(aloneAt("ready", index, { way }));
+      await show(aloneAt("open", index, { way, closesAt: 20_000 }));
+      await show(aloneAt("reveal", index, { way, me: { score: 0, result: { right, answered: true } } }));
+    }
+    for (const score of [900, 0]) { await show(aloneAt("board", 1, { way })); await show(aloneAt("podium", score, { way, me: { score } })); }
+  });
+  for (const way of ["alone", "friends", "online", "alone"]) {
+    await whole(way);
+    const all = new Set(sources.map((s) => s.buffer.name)), start = way === "alone" ? "alone-" : "";
+    expect([way, [...all].sort()]).toEqual([way, ["answers", "board", "last", "lobby", "question", "right", "think", "win", "wrong"].map((name) => start + name)]);
+    for (const name of all) expect(files).toContain(`${name}.mp3`);
+  }
+  sources.length = 0;
+  cues.question(); await settle();
+  expect(sources.map((s) => s.buffer.name)).toEqual(["question"]);
+});
 
 test("alone, nothing is heard with the sound off, behind another tab, or once they left; back again, the tension ends with the time as before", () => playsAlone(async (show) => {
   touch(); await settle();
@@ -580,6 +608,39 @@ test("who never set the volume starts at 40 for the music and 55 for the effects
       expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud, effects }, { loud, effects }]);
     }
   } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }
+});
+
+test("a phone starts quieter than the big screen, in all that it plays itself; the big screen opened from it does not, and a volume that was moved stays", async () => {
+  const keys = ["bq:music", "bq:alone"], before = keys.map((key) => kept.get(key)), real = globalThis.matchMedia;
+  sound.renew();
+  const [, band, hits] = (await sound.wake(), gains.slice(-4)); // out, band, hits, tension
+  const gain = () => [band!.gain.last!, hits!.gain.last!];
+  try {
+    for (const phone of [false, true]) {
+      (globalThis as any).matchMedia = (query: string) => ({ matches: phone && query === "(pointer: coarse)" });
+      const own = phone ? [20, 25] : [40, 55];
+      for (const [i, [saved, music, lone]] of ([
+        [undefined, [40, 55], own],
+        [{ off: true, loud: 50, effects: 70 }, [40, 55], own], [{ off: true, loud: 40, effects: 55, v: 2 }, [40, 55], own], // only the switch was used
+        [{ loud: 40, effects: 60, v: 2 }, [40, 60], [40, 60]], [{ loud: 40, effects: 55, v: 3 }, [40, 55], [40, 55]],
+      ] as const).entries()) {
+        for (const key of keys) saved ? kept.set(key, JSON.stringify(saved)) : kept.delete(key);
+        const opened = (await import(`../src/client/music?device=${phone ? "phone" : "computer"}-${i}`)) as typeof import("../src/client/music");
+        expect([opened.music.value.loud, opened.music.value.effects, opened.lone.value.loud, opened.lone.value.effects]).toEqual([...music, ...lone]);
+        if (i) continue;
+        const tried = gain(), hall = opened.wallMusic(), big = gain();
+        hall.stop();
+        opened.playsAlone(true);
+        const played = gain();
+        opened.playsAlone(false);
+        expect(big.map((n) => n.toFixed(3))).toEqual(["0.253", "0.408"]);
+        for (const heard of [tried, played]) heard.forEach((n, part) => (phone ? expect(n).toBeLessThan(big[part]! / 2) : expect(n).toBeCloseTo(big[part]!)));
+      }
+    }
+  } finally {
+    globalThis.matchMedia = real;
+    keys.forEach((key, i) => (before[i] === undefined ? kept.delete(key) : kept.set(key, before[i]!)));
+  }
 });
 
 test("another device of the host tells the room only what was changed on it, and keeps a song that is not there", async () => {

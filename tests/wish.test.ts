@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mailbox } from "../scripts/local/mailbox";
+import { atOnce } from "../src/host/serve";
 import { MOST_CHOSEN, RESURSE_CRESTINE } from "../src/shared/limits";
 import { Admin } from "../src/worker/admin";
-import { AT_ONCE, WISHES, choose, grant, takeWish, tellNearlyAll } from "../src/worker/choose";
+import { AT_ONCE, LONGEST, WISHES, choose, grant, takeWish, tellNearlyAll } from "../src/worker/choose";
 import { dayOf } from "../src/worker/mail";
 import { forget } from "../src/worker/people";
 import { settings } from "../src/settings";
@@ -42,7 +43,7 @@ async function site(ready = [...Array.from({ length: 12 }, (_, i) => about(`m${i
   const t = await table();
   const { id } = await t.quizzes.create({ title: both("Toate"), slides: ready, source: RESURSE_CRESTINE });
   await t.quizzes.publish(id, true);
-  const env = { ...settings, DB: t.d1, BETTER_AUTH_SECRET: "s".repeat(32), OPENROUTER_URL: ai.url.origin, OPENROUTER_API_KEY: "the-key" } as unknown as Env;
+  const env = { ...settings, DB: t.d1, BETTER_AUTH_SECRET: "s".repeat(32), OPENROUTER_URL: ai.url.origin, OPENROUTER_API_KEY: "the-key", WISHING: atOnce(LONGEST) } as unknown as Env;
   return { ...t, env, ready };
 }
 const idsOf = (questions: { id: string }[]) => questions.map((q) => q.id);

@@ -1,7 +1,7 @@
 import type { Quiz } from "../shared/quiz";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { EBIBLIA, RESURSE_CRESTINE, TELLING, THEMES } from "../shared/limits";
+import { EBIBLIA, RESURSE_CRESTINE, TELLING, THEMES, isEbibliaSite } from "../shared/limits";
 import { type Order, SORTS, type Sort } from "../shared/protocol";
 import { pick } from "../shared/text";
 import { type QuizCard, type Subject, quizzes, siteFacts, wordsOf } from "./api";
@@ -112,10 +112,13 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
       )}
       {trouble}
       {!failed && !busy && rest > 0 && <p class="more"><button type="button" class="btn quiet" onClick={() => void more()}><Icon name="down" />{t.more} ({num(rest)})</button></p>}
-      <Credit />
+      {namesSources && <Credit />}
     </>
   );
 }
+
+/** Whether the pages say where questions are from. */
+export const namesSources = !isEbibliaSite(location.host);
 
 /** Who our own quizzes are from. A site started from the public code alone has none from ebiblia.pro; any doubt names them too. */
 function Credit() {

@@ -500,7 +500,7 @@ describe("in a game", () => {
     expect(await bug.getAttribute("aria-label")).toBe("Report a mistake");
   }));
 
-  test("a Bible verse opens in its chapter once the answer is shown, and closing it leaves the same answer on the screen", () => visit(async (page) => {
+  test("a Bible verse opens alone once the answer is shown, in its chapter for whoever asks for the context, and closing it leaves the same answer on the screen", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
     const asks = (words: string, more: object) => ({ type: "question", text: both(words), seconds: 60, ...more, options: [{ text: both("Yes"), correct: true }, { text: both("No") }] });
     const quizId = (await maker.send("POST", "/api/quizzes", {
@@ -520,11 +520,21 @@ describe("in a game", () => {
       await tile.click();
       await page.locator(".go").waitFor({ timeout: 10_000 });
     };
-    const read = async (key: string, chapter: string) => {
+    const verses = () => dialog.locator(".bible-text > p:not(.fine)"), title = async () => (await dialog.locator("h2").innerText()).replaceAll("\u2060", ""); // a reference never breaks at its hyphen
+    /** Opens it: only what the reference names is there. Then the context, with the same verses marked in it, and back. */
+    const read = async (key: string, reference: string, chapter: string, only: string) => {
       await page.locator(key).click();
       await dialog.locator(".meant").first().waitFor();
-      expect(await dialog.locator("h2").innerText()).toBe(chapter);
+      const count = await verses().count();
+      expect([await title(), await dialog.locator(".meant").count()]).toEqual([reference, count]);
+      await button(page, "Show the context").click();
+      await button(page, only).waitFor();
+      expect([await title(), await dialog.locator(".meant").count()]).toEqual([chapter, count]);
+      expect(await verses().count()).toBeGreaterThan(count);
       const marked = await dialog.locator(".meant b").allInnerTexts();
+      await button(page, only).dispatchEvent("click"); // under a whole chapter, which this browser lays out in its full height
+      await button(page, "Show the context").waitFor();
+      expect([await title(), await verses().count()]).toEqual([reference, count]);
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await dialog.waitFor({ state: "detached" });
       return marked;
@@ -532,7 +542,7 @@ describe("in a game", () => {
     await number(1);
     await answer();
     expect(await page.locator(".turn > :is(.turn-top, .turn-mid, .turn-why, .tiles, .turn-note)").evaluateAll((parts) => parts.map((part) => part.className.split(" ")[0]))).toEqual(["turn-top", "turn-mid", "turn-why", "tiles"]); // the verse in the middle, right above the answers
-    expect(await read(".turn-why .verse-key", "John 3")).toEqual(["16", "17"]);
+    expect(await read(".turn-why .verse-key", "John 3:16-17", "John 3", "Show only the verses")).toEqual(["16", "17"]);
     const closed = Date.now();
     await number(2);
     expect(Date.now() - closed).toBeGreaterThan(2000); // the answer has its whole time again, and does not make way at once
@@ -541,8 +551,26 @@ describe("in a game", () => {
     await page.locator(".go").click();
     await number(3);
     await answer();
-    expect(await read(".why-sheet .opens", "Psalms 23")).toEqual(["1"]);
+    expect(await read(".why-sheet .opens", "Psalms 23:1", "Psalms 23", "Show only the verse")).toEqual(["1"]);
     expect(await page.locator(".mine-foot .nth > :first-child").innerText()).toBe("3/3");
+  }));
+
+  test("a Bible reference over two chapters opens all its verses, and one that names no verse there is opens the chapter", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("Verses"), slides: [{ type: "question", text: both("First?"), seconds: 60, reference: both("John 3:36-4:2; Psalm 23:99"), options: [{ text: both("Yes"), correct: true }, { text: both("No") }] }] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
+    await page.locator(".turn-why .verse-key").click({ timeout: 10_000 });
+    const dialog = page.locator("dialog"), verses = dialog.locator(".bible-text > p:not(.fine)");
+    await dialog.locator(".meant").first().waitFor();
+    expect(await verses.locator("b").allInnerTexts()).toEqual(["36", "4:1", "4:2"]);
+    await dialog.getByRole("button", { name: "Psalms 23:99" }).click();
+    await dialog.locator("h2", { hasText: /^Psalms 23$/ }).waitFor();
+    await verses.first().waitFor();
+    expect([await verses.count(), await dialog.locator(".meant").count(), await dialog.locator("footer").count()]).toEqual([6, 0, 0]); // the whole psalm, and never an empty window
   }));
 
   test("the points stand at the top; new ones fly into them once the answer is told, after how many right ones there are in a row, and a wrong answer brings neither", () => visit(async (page) => {
@@ -792,6 +820,63 @@ describe("in a game", () => {
     expect(await seconds()).toBeWithin(left - 1, left + 1);
     await Bun.sleep(2500);
     expect(await seconds()).toBeWithin(left - 4, left - 1); // it goes again
+  }));
+
+  test("a connection that a failed server never answers is given up after some seconds, and the next one brings the game", () => visit(async (page) => {
+    // It takes every connection and says nothing, as a server whose power went looks from outside.
+    const silent = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+    try {
+      const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+      await page.addInitScript((silent) => {
+        const Real = WebSocket, wait = setTimeout, w = window as unknown as { asked: number; WebSocket: unknown; setTimeout: unknown };
+        w.asked = 0;
+        w.WebSocket = new Proxy(Real, { construct: (_, [url]) => new Real(w.asked++ ? url : silent) });
+        w.setTimeout = (run: () => void, ms = 0) => wait(run, ms > 5000 ? ms / 10 : ms); // the test has less time than a person
+      }, `ws://127.0.0.1:${silent.port}`);
+      await page.goto(`${SITE}/${code}`);
+      await button(page, "I'm in!").waitFor();
+      expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(2);
+    } finally {
+      silent.stop(true);
+    }
+  }));
+
+  test("alone, the game stands still while a report is written, also when its player looks away meanwhile, and goes on with the time that was left", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, alone: true })).body;
+    await page.addInitScript(([key, pass]) => {
+      localStorage.setItem(key!, pass!);
+      let state = "visible";
+      Object.defineProperty(document, "visibilityState", { get: () => state });
+      (globalThis as any).look = (to: string) => ((state = to), document.dispatchEvent(new Event("visibilitychange")));
+    }, [`bq:host:${code}`, JSON.stringify({ token, quizId: READY, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const clock = page.locator(".time.goes b"), seconds = async () => Number(await clock.innerText()), look = (to: string) => page.evaluate((to) => (globalThis as any).look(to), to);
+    const dialog = page.locator("dialog"), report = () => page.locator("header .report-open").click();
+    const close = async () => (await dialog.getByRole("button", { name: "Close", exact: true }).first().click(), await dialog.waitFor({ state: "detached" }));
+    await clock.waitFor();
+    await Bun.sleep(1200);
+    await report();
+    await dialog.getByText("The game is paused").waitFor();
+    const left = await seconds();
+    await look("hidden");
+    await look("visible"); // back in the window, and not in the game
+    await Bun.sleep(3500);
+    expect(await seconds()).toBeWithin(left - 1, left + 1);
+    await close();
+    await Bun.sleep(2500);
+    expect(await seconds()).toBeWithin(left - 4, left - 1); // it goes again, from there
+
+    await page.locator("button.tile:not([disabled])").first().click();
+    await page.locator(".go").waitFor();
+    await report();
+    await page.locator("#report-answer").fill("Noah");
+    await dialog.getByRole("button", { name: "Send", exact: true }).click();
+    await dialog.getByText("Thank you, it's sent!").waitFor();
+    await Bun.sleep(9000); // longer than an answer stays
+    const number = page.locator(".mine-foot .nth > :first-child");
+    expect(await number.innerText()).toStartWith("1/");
+    await close();
+    await page.locator(".mine-foot .nth > :first-child", { hasText: /^2\// }).waitFor({ state: "attached", timeout: 10_000 }); // by itself
   }));
 
   test("whoever is away stands on the others' phones as paused, until they are back", () => visit(async (page) => {
@@ -2049,6 +2134,60 @@ test("the end of the first page has the three smaller links on a line of their o
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
+}));
+
+test("eBiblia's site has no footer, not even before the script runs; its account page has the privacy policy and the terms, signed in or not", () => visit(async (page) => {
+  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), links = page.locator(".card .link, .card .fine a");
+  const papers = async () => {
+    await page.goto(`${there}/en/account`);
+    for (const paper of ["/privacy", "/terms"]) await links.and(page.locator(`[href="/en${paper}"]`)).waitFor();
+  };
+  for (const lang of ["ro", "en"]) {
+    expect(await (await fetch(there, { headers: { "accept-language": lang } })).text()).not.toMatch(/href="[^"]*\/(terms|privacy|assistants)"/);
+    expect(await (await fetch(SITE, { headers: { "accept-language": lang } })).text()).toMatch(/href="[^"]*\/terms"/);
+  }
+  await page.goto(there);
+  for (const [lang, width] of [["ro", 390], ["en", 1280]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate((to) => localStorage.setItem("bq:lang", to), lang);
+    await page.goto(there);
+    await page.locator(`html[lang=${lang}]`).waitFor({ state: "attached" });
+    await page.locator(".covers li").first().waitFor();
+    expect(await page.locator(".home-foot").count()).toBe(0);
+  }
+  await papers();
+  await page.locator(".other-way").click();
+  await page.fill("[name=email]", `${crypto.randomUUID()}@example.com`);
+  await page.fill("[name=password]", "o-parola-buna");
+  await page.locator("button[type=submit]").click();
+  await page.locator('.my-account a[href="/en/results"]').waitFor(); // signed in, on the same page
+  await papers();
+  await links.and(page.locator('[href="/en/terms"]')).click();
+  await page.locator("h1", { hasText: "Terms of use" }).waitFor();
+}));
+
+test("eBiblia's site names the source of the questions only in its terms; the main one, on each page as before", () => visit(async (page) => {
+  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), source = page.locator("a[href*='resursecrestine.ro']"), id = "rc-people-moses-1";
+  const cases: [path: string, shown: (page: Page) => Promise<unknown>][] = [
+    ["/en/", (p) => p.locator(".covers li").first().waitFor()],
+    [`/en/quiz/${id}`, (p) => p.locator(".quiz-asks details, .quiz-asks li").first().waitFor({ state: "attached" })],
+    ["/en/make/random", (p) => p.locator(".make .card").waitFor()],
+  ];
+  for (const [path, shown] of cases) {
+    for (const [site, named] of [[there, false], [SITE, true]] as const) {
+      if (path !== "/en/make/random") expect([site, path, (await (await fetch(site + path)).text()).includes("<a href=\"https://biblia.resursecrestine.ro")]).toEqual([site, path, named && path !== "/en/"]);
+      await page.goto(site + path);
+      await shown(page);
+      if (named) await source.first().waitFor({ state: "attached" });
+      expect([site, path, (await source.count()) > 0]).toEqual([site, path, named]);
+    }
+  }
+  // The window where a game starts.
+  await page.goto(`${there}/en/`);
+  await page.locator(".cover").first().click();
+  await page.locator(".quiz-dialog").waitFor();
+  expect(await source.count()).toBe(0);
+  for (const [site, count] of [[there, 1], [SITE, 0]] as const) expect((await (await fetch(`${site}/en/terms`)).text()).split('href="https://biblia.resursecrestine.ro').length - 1).toBe(count);
 }));
 
 describe("the admin area, with more than one domain", () => {
