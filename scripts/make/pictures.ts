@@ -4,7 +4,7 @@
  *   bun run dev                       # in another terminal, until it says where the site is
  *   bun scripts/make/pictures.ts      # with another address than http://127.0.0.1:8787, name it: bun scripts/make/pictures.ts http://127.0.0.1:9000
  *
- * It needs Google Chrome, and takes less than a minute. The pages are opened as concurs.versete-biblice.ro, so that the pictures show the address people know: only this Chrome takes that name for this machine.
+ * It needs Google Chrome or Playwright's own (bunx playwright-core install chromium), and takes less than a minute. The pages are opened as concurs.versete-biblice.ro, so that the pictures show the address people know: only this browser takes that name for this machine.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -94,7 +94,8 @@ const front = Bun.serve<Line>({
   },
 });
 await rm(folder, { recursive: true });
-const chrome = await chromium.launch({ channel: "chrome", args: [`--host-resolver-rules=MAP * 127.0.0.1:${front.port}`] }); // whatever a page asks for, it asks this machine
+const args = [`--host-resolver-rules=MAP * 127.0.0.1:${front.port}`]; // whatever a page asks for, it asks this machine
+const chrome = await chromium.launch({ channel: "chrome", args }).catch(() => chromium.launch({ args }));
 process.on("exit", () => void chrome.close());
 
 /** A page of the game: what the site told it last is in `game.view`, and what it can say to the site in `game.say`. */
@@ -182,7 +183,8 @@ for (const [index, { right }] of questions.entries()) {
   await draw("host", onLead);
 }
 while ((await viewOf(lead))!.phase !== "podium") await next();
-await Bun.sleep(8500); // third, second, first, and the fireworks
+await wall.locator(".stand.s1.up").waitFor({ timeout: 20_000 }); // the winner is told last, after the drums
+await Bun.sleep(2200); // the fireworks, and the phones, which wait for the big screen
 await draw("end", ...(await Promise.all([shot(wall), shot(phone)])));
 for (const [name, picture] of drawn) console.log(`${OUT}/${name}.webp: ${Math.round((await Bun.write(`${OUT}/${name}.webp`, picture)) / 1024)} KB`);
 await chrome.close();
