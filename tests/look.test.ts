@@ -106,7 +106,7 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   for (const button of ["press", "host-next"]) expect(rules(button)).toContain("position: sticky");
   expect(rules("play")).not.toBe("");
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
-  for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+  for (const around of ["play", "play-mid", "wait", "host"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
 
 test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {

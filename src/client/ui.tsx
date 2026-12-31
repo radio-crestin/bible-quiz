@@ -73,8 +73,8 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
-/** `corner`: beside the language. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
-export function TopBar({ children, corner, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+/** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
@@ -93,7 +93,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
           {places.slice(-1).map(link)}
         </nav>
       )}
-      {corner}<LanguageButton />
+      {corner}<LanguageButton />{last}
     </header>
   );
 }
