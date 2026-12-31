@@ -188,6 +188,7 @@ export function useLive(code: string, role: Role): Live {
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
+      setRefused(null);
       setLink("joining");
       setRound((n) => n + 1);
     },
