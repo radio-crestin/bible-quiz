@@ -41,7 +41,7 @@ async function proves(email: string, site: string) {
   return person;
 }
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
 let boss: Person, maria: Person;
 const MARIA = at("maria");
 beforeAll(async () => {
@@ -415,6 +415,18 @@ test("the questions to look at are each domain's own: what is decided at one sta
   expect([(await list(EBIBLIA)).open.length, (await list()).open.length]).toEqual([there.open.length - 1, here.open.length]);
   expect((await boss.send("POST", `/api/admin/doubts/undo?site=${EBIBLIA}`, { id: one.id })).status).toBe(200);
   expect((await list(EBIBLIA)).open.length).toBe(there.open.length);
+});
+
+test("a note on a question is of the domain where it was written, also on a question that every domain has", async () => {
+  const [mine, theirs] = [at("nota-mea"), at("nota-lor")], notes = async (person: Person, site = "") => (await person.send("GET", `/api/admin/notes${site}`)).body[id]?.said;
+  const id = (await sql(`SELECT data::json #>> '{slides,0,id}' AS id FROM quiz WHERE id = '${READY}'`))[0].id, write = (person: Person, said: string, was = "", site = "") => person.send("PUT", `/api/admin/notes${site}`, { id, quiz: READY, said, was });
+  expect((await write(boss, mine)).status).toBe(200);
+  expect(await notes(maria)).toBeUndefined();
+  expect((await write(maria, theirs)).status).toBe(200);
+  expect((await write(maria, "", mine, `?site=${new URL(SITE).host}`)).status).toBe(404);
+  // The site's owner sees theirs when they look at that domain, as all else there.
+  expect([await notes(boss), await notes(maria), await notes(boss, `?site=${EBIBLIA}`), await notes(boss, `?site=${RESURSE}`)]).toEqual([mine, theirs, theirs, undefined]);
+  expect([(await write(boss, "", mine)).status, (await write(maria, "", theirs)).status]).toEqual([200, 200]);
 });
 
 describe("through its owner's Cloudflare, as they find it", () => {

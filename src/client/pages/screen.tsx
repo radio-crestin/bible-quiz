@@ -26,6 +26,7 @@ import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
 import { WallSuggestions } from "../suggested";
 import { nextWords } from "./host";
+import { browser } from "../tune";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },
@@ -82,11 +83,12 @@ export function BigScreen({ code }: { code: string }) {
     return () => (band.current?.stop(), (band.current = null));
   }, [on]);
   useEffect(() => void band.current?.play(view?.phase === "lobby"), [on, view?.phase]);
-  // What the host chooses at another computer comes with the game. In the host's own browser it is here already, and sooner.
+  // What the host chooses at another computer comes with the game. What was chosen in this very browser is here already, and sooner.
   useEffect(() => {
-    if (!view?.music || passOf(code, "host")) return;
+    if (!view?.music) return;
     const last = JSON.parse(sessionStorage.getItem("bq:said") ?? "{}") as { code?: string; music?: Tune }; // also from before a reload
     sessionStorage.setItem("bq:said", JSON.stringify({ code, music: view.music }));
+    if (view.music.by ? view.music.by === browser() : passOf(code, "host")) return;
     follow(view.music, last.code === code ? last.music : undefined);
   }, [view]);
   const people = view?.players ?? 0;
@@ -250,6 +252,7 @@ function Lobby({ view }: { view: View }) {
   return (
     <div class={`scene lobby ${view.teams ? "in-teams" : names.length > MANY ? "many" : names.length ? "" : "nobody"}`}>
       <Join view={view} />
+      {view.warmUp && names.length > 0 && <p class="pill warm-up warm-now">{t.warmAllNow}</p>}
       {view.teams ? <TeamBoxes view={view} />
         : names.length ? <div class="lobby-people"><NameList names={names} /></div>
         : <div class="lobby-empty"><h1><Words of={view.title} /></h1><p>{t.waiting}</p></div>}

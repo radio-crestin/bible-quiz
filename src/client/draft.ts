@@ -1,8 +1,9 @@
+import type { Question } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import type { Picked } from "./api";
 
-/** `own`: found by the person themselves, so it stays when the rest is chosen again. */
-export type Item = Picked & { own?: boolean };
+/** `own`: added by the person themselves, so it stays when the rest is chosen again. `wrote`: it is their own question, whole, and not one of ours. */
+export type Item = Picked & { own?: boolean; wrote?: Question };
 export interface Draft {
   wish: string; title: Text; list: Item[];
   /** Questions they took out: they don't come back. */
@@ -11,8 +12,10 @@ export interface Draft {
   /** They gave it a name themselves. */
   named?: boolean;
   asked: boolean;
-  /** To be done as soon as the page opens: the wish was sent on another one; or they pressed Create, and had to sign in first. */
-  next?: "choose" | "create";
+  /** A question they have begun to write. */
+  writing?: Question;
+  /** To be done as soon as the page opens: the wish was sent on another one; or they pressed Create, or wanted to write a question, and had to sign in first. */
+  next?: "choose" | "create" | "write";
 }
 export const EMPTY: Draft = { wish: "", title: { ro: "", en: "" }, list: [], out: [], said: {}, asked: false };
 

@@ -122,6 +122,9 @@ export const doubt = pgTable("doubt", {
   question: text().primaryKey(), position: integer().notNull().default(0), doubt: text(), decision: text().$type<"taken" | "written" | "kept" | "out">(), decidedAt: whole("decided_at"), was: text(), became: text(), places: text(),
 });
 
+/** What an owner notes for themselves about a question: migrations/0012_question_note.sql. Only src/worker/notes.ts asks for it. */
+export const questionNote = pgTable("question_note", { question: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), said: text().notNull(), at: whole().notNull() });
+
 /** The pictures and videos of people's quizzes. What each part says: migrations/0007_media.sql. */
 export const media = pgTable("media", {
   id: text().primaryKey(), ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }), state: text().$type<Standing["state"]>().notNull(), why: text().$type<Wrong>(), kind: text().$type<MediaKind>(), sent: whole().notNull(), size: whole().notNull(),
@@ -140,6 +143,9 @@ export const mail = shared.table("mail", { day: text().notNull(), what: text().n
 
 export const live = shared.table("live", { kind: text().notNull(), name: text().notNull(), key: text().notNull(), value: text().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name, t.key] })]);
 export const liveAlarm = shared.table("live_alarm", { kind: text().notNull(), name: text().notNull(), at: whole().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name] })]);
+
+/** Which account opened each running game: src/worker/hosting.ts. */
+export const hosting = pgTable("hosting", { code: text().primaryKey(), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), at: whole().notNull() }, (t) => [index("hosting_user").on(t.userId)]);
 
 // ---------------------------------------------------------------- the two searches: the database fills them itself, migrations/0003_search.sql
 

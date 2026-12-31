@@ -441,9 +441,9 @@ test("whoever opened a game goes from playing to hosting and back; nobody else c
   expect(now(host)).toMatchObject({ way: "hall", next: "start", screens: 0, players: 1 });
   expect(now(dan).me!.leads).toBe(false);
 
-  // And back. The host's page is told no more than a big screen.
+  // And back. The host's page still leads it, and is told no answer before a big screen is.
   await says(room, host, { t: "lead", plays: true });
-  expect(now(host)).toMatchObject({ way: "friends", role: "screen" });
+  expect(now(host)).toMatchObject({ way: "friends", role: "host", next: "start" });
   const ana = await comesIn("Ana", { host: true });
   expect(now(ana).me!.leads).toBe(true);
 
@@ -538,6 +538,8 @@ test("among friends whoever leads takes each step where the game doesn't move on
       return phone;
     };
     const [ana, dan, eva] = [await comesIn("Ana", true), await comesIn("Dan"), await comesIn("Eva")], presses = (phone: Phone) => says(room, phone, { t: "next", phase: now(phone).phase, index: now(phone).index });
+    const laptop = line(room, { role: null, id: null, host: false });
+    await says(room, laptop, { t: "hello", role: "host", token });
     if (how.endsWith("on")) await says(room, line(room, { role: null, id: null, host: false }), { t: "hello", role: "screen", token });
     expect([ana, dan].map((p) => now(p).auto)).toEqual([true, undefined]); // only whoever leads has the switch
     await says(room, dan, { t: "auto", on: false });
@@ -555,6 +557,9 @@ test("among friends whoever leads takes each step where the game doesn't move on
     await says(room, eva, { t: "away", on: true });
     if (how === "looks away") await says(room, ana, { t: "away", on: true });
     else await drops(room, ana);
+    await pass(room, away + 1000);
+    expect([how, now(dan).me!.leads]).toEqual([how, false]); // they still lead it from another device of theirs
+    await drops(room, laptop);
     await pass(room, away - 1000);
     await presses(dan);
     expect([how, now(dan).me!.leads, now(dan).phase]).toEqual([how, false, "reveal"]);

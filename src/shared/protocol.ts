@@ -87,6 +87,7 @@ export interface View {
   hereToo?: boolean; // and whether their own page sounds beside a big screen
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
+  warmUp?: boolean; // in the lobby, where there are warm-up questions: whether whoever leads sent everybody to them
   next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
@@ -101,7 +102,7 @@ export interface View {
   paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
-  music?: Tune; // to a projector: what the host chose for it
+  music?: Tune; // to a projector, and to every device of the host: what they chose for it
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
   lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
@@ -156,6 +157,8 @@ export type ToServer =
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back
   | { t: "answer"; index: number; choice: number[] }
+  | { t: "warmUp" } // a player in the lobby: asks for the warm-up questions, which their page then asks by itself
+  | { t: "warmAll"; on: boolean } // whoever leads, in the lobby: everybody to the warm-up, or back
   | { t: "whoChose" } // a player, once the question is over
   | { t: "places" } // a player, in the middle of a game
   | { t: "suggest"; quizId: string | null } // a player, at the end of a game that has a host: what they would like next, one at a time; null: nothing any more
@@ -184,8 +187,8 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
-export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), whether all its sound is off, and whether the music alone is stopped. `by`: the browser it was chosen in, which has it already. A page opened before there were two volumes sends one. */
+export interface Tune { choice: string; loud: number; effects?: number; off: boolean; stopped?: boolean; by?: string }
 
 export type Refusal = "taken" | "full" | "host" | "started" | "team";
 
@@ -194,6 +197,7 @@ export type ToClient =
   | { t: "joined"; id: string; token: string }
   | Chosen
   | Places
+  | { t: "warmUp"; questions: Question[] }
   | { t: "tally"; players: number; answered: number }
   | ({ t: "paused" } & Paused) // to phones, in the middle of a game
   | { t: "refused"; why: Refusal }

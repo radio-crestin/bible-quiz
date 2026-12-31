@@ -8,6 +8,7 @@ import { account, accounts, owner, session, site, user } from "../db/schema";
 import type { Database } from "../host/db";
 import { secretOf } from "../sites";
 import { addressIn } from "../shared/address";
+import { takeKeys } from "./hosting";
 import { resetMail, send } from "./mail";
 import { lockOut } from "./people";
 
@@ -54,7 +55,7 @@ function create(env: Env, origin: string) {
       deleteUser: {
         enabled: true,
         // Their email leaves the list of who looks after this domain too, if it was theirs: whoever only typed it takes nobody off.
-        beforeDelete: async ({ id }) => void (await env.DB.write((db) => db.delete(owner).where(sql`${owner.email} = (SELECT lower(${user.email}) FROM ${user} WHERE ${user.id} = ${id} AND ${PROVEN})`))),
+        beforeDelete: async ({ id }) => void (await takeKeys(env, id), await env.DB.write((db) => db.delete(owner).where(sql`${owner.email} = (SELECT lower(${user.email}) FROM ${user} WHERE ${user.id} = ${id} AND ${PROVEN})`))),
         // The rest goes with the account's row: every table that points to it says "on delete cascade".
         afterDelete: async ({ id }) => void (await env.DB.write((db) => db.delete(site).where(and(eq(site.key, "owner"), eq(site.value, id))))),
       },
@@ -70,7 +71,10 @@ function create(env: Env, origin: string) {
       },
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
-      onPasswordReset: ({ user }) => lockOut(env.DB, user.id),
+      onPasswordReset: async ({ user }) => {
+        await lockOut(env.DB, user.id);
+        await takeKeys(env, user.id);
+      },
     },
     verification: { storeIdentifier: { default: "plain", overrides: { "reset-password:": "hashed" } } } as BetterAuthOptions["verification"], // who reads the database cannot use the links
     // Whoever made an account with a password never proved that its email is theirs. So a Google account with that email is
@@ -93,7 +97,10 @@ function create(env: Env, origin: string) {
     databaseHooks: {
       // The nickname is chosen in the panel, right after this: no name is taken from here or from Google.
       user: { create: { before: async (user) => ({ data: { ...user, name: "", image: null } }) } },
-      session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
+      session: {
+        create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) },
+        delete: { after: async (session) => void (await takeKeys(env, session.userId, session.id).catch(console.error)) }, // signed out: the games they run are not run from there any more
+      },
       // Only who they are is asked of Google, so the keys it gives to their account there are not kept.
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
     },
@@ -178,8 +185,14 @@ export async function viewerById(env: Env, id: string, came?: string): Promise<V
   return all && !env.SITE ? { ...viewer, all: true } : viewer;
 }
 
-export async function viewerOf(env: Env, request: Request, origin: string): Promise<Viewer | null> {
+/** Somebody, and which of their sign-ins they come with: never told to a page. */
+export interface SignedIn { who: Viewer; from: string }
+
+export async function signedIn(env: Env, request: Request, origin: string): Promise<SignedIn | null> {
   if (!request.headers.has("cookie")) return null;
   const session = await authFor(env, origin).api.getSession({ headers: request.headers });
-  return session && viewerById(env, session.user.id, session.session.id);
+  const who = session && (await viewerById(env, session.user.id, session.session.id));
+  return who && { who, from: session.session.id };
 }
+
+export const viewerOf = async (env: Env, request: Request, origin: string): Promise<Viewer | null> => (await signedIn(env, request, origin))?.who ?? null;

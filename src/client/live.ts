@@ -4,6 +4,7 @@ import { heldUntil } from "./pace";
 import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
 import { lang, speakAs, speakOwn } from "./words";
+import type { Question } from "../shared/quiz";
 import { stepOf } from "../shared/steps";
 import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
@@ -24,6 +25,10 @@ export const passes = () => Object.keys(localStorage).flatMap((k) => {
   return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+/** The games taken off this browser's list: one of the account's own would else come back to it, as the server still has it. */
+const LEFT = "bq:left";
+export const leftGames = (): string[] => JSON.parse(localStorage.getItem(LEFT) ?? "[]");
+export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.stringify([...leftGames().filter((c) => c !== code), code].slice(-20)));
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
@@ -39,6 +44,7 @@ export interface Live {
   refused: Refusal | null;
   chosen: Chosen | null; // who chose what, once this player asked
   places: Places | null; // and the leaderboard
+  warmUps: Question[] | null; // and the warm-up questions, in the lobby
   say(message: ToServer): void;
   retry(): void;
 }
@@ -49,6 +55,7 @@ export function useLive(code: string, role: Role): Live {
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
+  const [warmUps, setWarmUps] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
 
@@ -110,7 +117,8 @@ export function useLive(code: string, role: Role): Live {
           joined = true; // the picture that comes next says which game it is
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else setRefused(m.why);
+        } else if (m.t === "warmUp") setWarmUps(m.questions);
+        else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
         if (socket.current !== ws) return;
@@ -181,13 +189,14 @@ export function useLive(code: string, role: Role): Live {
   }, [shown]);
 
   return {
-    view, link, refused, chosen, places,
+    view, link, refused, chosen, places, warmUps,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (m.t === "gone" || m.t === "end") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
+      setRefused(null);
       setLink("joining");
       setRound((n) => n + 1);
     },

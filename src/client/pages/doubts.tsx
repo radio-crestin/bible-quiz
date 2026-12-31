@@ -13,6 +13,7 @@ import { a } from "../words-admin";
 import { fill } from "../words-look";
 import { Choices, dayOf, useAsked } from "./admin";
 import { LanguageTabs } from "./editor";
+import { OwnNote, WithNotes, loadNotes, notes } from "./notes";
 import { Correct, ReportedQuestions } from "./reports";
 
 /** The questions that are wrong or doubtful, for whoever looks after the domain that is shown. */
@@ -34,14 +35,14 @@ const inOrder = (now: Doubts, was: Open[]): Doubts => {
 
 /** The questions with problems: those we know are doubtful, one at a time, those that players reported, and what was decided. */
 export function Questions() {
-  const who = useStore(me);
+  const who = useStore(me), noted = Object.keys(useStore(notes)?.all ?? {}).length;
   const [list, setList] = useState<Doubts | null>(null);
   const [failed, setFailed] = useState("");
   const [first, setFirst] = useState(""); // what the page opens with; it stays there when the last doubt is decided
   const [{ show }, change] = useAsked<{ show: string }>({ show: "" });
   const load = async () => {
     try {
-      const now = await doubts.list();
+      const [now] = await Promise.all([doubts.list(), loadNotes()]);
       setList((was) => inOrder(now, was?.open ?? []));
       setFirst((was) => was || (!now.open.length && me.value?.reports ? "reported" : "doubtful"));
     } catch (e) {
@@ -56,10 +57,11 @@ export function Questions() {
   return (
     <div class="to-settle">
       <Choices
-        of={[["doubtful", a.doubtful, list.open.length], ...(here ? [["reported", a.reported, reported] as const] : []), ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`]]}
+        of={[["doubtful", a.doubtful, list.open.length], ...(here ? [["reported", a.reported, reported] as const] : []), ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`], ["noted", `${a.withNotes}${noted ? ` (${num(noted)})` : ""}`]]}
         value={at} onChange={(now) => change({ show: now })}
       />
-      {at === "reported" ? <ReportedQuestions none={<p class="card quiet-note">{a.noneReported}</p>} />
+      {at === "reported" ? <ReportedQuestions none={<p class="card quiet-note">{a.noneReported}</p>} under={(r) => r.question.id && <OwnNote id={r.question.id} quiz={r.quizzes[0]!.id} />} />
+        : at === "noted" ? <WithNotes />
         : at === "settled" ? <Decided all={list.settled} onUndone={load} />
         : <OneByOne list={list} setList={setList} load={load} />}
       <Reading view={STILL} />
@@ -154,7 +156,7 @@ function OneByOne({ list, setList, load }: { list: Doubts; setList: (change: (wa
 }
 
 /** One question: as it is, what is wrong with it, and what is proposed, with the changed words marked. */
-function Doubtful({ of: { kind, why, question, proposal } }: { of: Open }) {
+function Doubtful({ of: { id, kind, why, question, proposal, quiz } }: { of: Open }) {
   const [lg, setLg] = useState<Lang>(lang.value);
   const sameQuestion = question.text[lg] === proposal.text[lg];
   const said = (q: Question) => JSON.stringify([q.text[lg], q.options.map((o) => [o.text[lg], o.correct])]);
@@ -176,6 +178,7 @@ function Doubtful({ of: { kind, why, question, proposal } }: { of: Open }) {
         {said(question) === said(proposal) ? <p class="only-other">{lg === "ro" ? a.onlyEnglish : a.onlyRomanian}</p> : sameQuestion ? <p class="fine">{a.sameText}</p> : <h3 lang={lg}><mark>{proposal.text[lg]}</mark></h3>}
         <Options of={proposal} lg={lg} before={question} />
       </section>
+      <OwnNote id={id} quiz={quiz} />
     </article>
   );
 }
@@ -217,12 +220,13 @@ function Decided({ all, onUndone }: { all: Settled[]; onUndone: () => Promise<vo
       {!all.length ? <p class="card quiet-note">{a.noneDecided}</p> : (
         <ul class="card ad-rows">
           {all.map(({ id, decision, at, was, became }) => (
-            <li key={id}>
+            <li key={id} class="noted">
               <span>
                 <strong><Words of={(became ?? was).text} /></strong>
                 <small>{a[decision]} · {dayOf(at)}{became && <> · {rights(became).map((o) => pick(o, lang.value)).join(", ")}</>}</small>
               </span>
               <button type="button" class="btn small quiet" disabled={Boolean(busy)} aria-label={`${a.undo}: ${pick(was.text, lang.value)}`} onClick={() => void undo(id)}>{a.undo}</button>
+              <OwnNote id={id} />
             </li>
           ))}
         </ul>

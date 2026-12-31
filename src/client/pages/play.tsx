@@ -18,6 +18,7 @@ import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
+import { WarmUp, useWarmUp } from "../warm-up";
 import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
@@ -29,6 +30,7 @@ export function Play({ code }: { code: string }) {
   const game = useLive(code, "player");
   const { view, link } = game;
   const [missing, setMissing] = useState(false);
+  const warm = useWarmUp(game);
   useAwake();
   useSoon(view);
   useEffect(() => {
@@ -57,10 +59,10 @@ export function Play({ code }: { code: string }) {
   const leave = () => setLeaving(true);
   useHold(inside && !leaving, leave);
 
-  // Whoever opened the game may just host it: once the room knows, they go to its controls.
+  // Whoever opened the game may just host it: once the room knows, they go to its controls, also where they chose it on another device of theirs.
   const hosting = useRef(false);
   const host = () => (view?.way === "hall" ? takePlace(code, false) : ((hosting.current = true), game.say({ t: "lead", plays: false })));
-  useEffect(() => void (hosting.current && view?.way === "hall" && takePlace(code, false)), [view]);
+  useEffect(() => void ((hosting.current || passOf(code, "host")?.plays) && view?.way === "hall" && takePlace(code, false)), [view]);
 
   // An online game's room closes soon after its end, while people may still be looking at it.
   const over = view?.way === "online" && view.phase === "podium";
@@ -107,7 +109,8 @@ export function Play({ code }: { code: string }) {
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
-        : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
+        : warm.on ? <WarmUp view={view} warm={warm} />
+        : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />

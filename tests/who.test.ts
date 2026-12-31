@@ -30,8 +30,8 @@ const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "PO
 
 const t = (s: string) => ({ ro: s, en: s });
 const word = (of: string) => `${of}${crypto.randomUUID().replace(/[^a-z]/g, "")}`.slice(0, 18);
-/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. */
-const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete") };
+/** What is Ana's alone, each a word that is nowhere else: none of them may be in an answer to anybody else. `note`: what the site's owner noted about her question, which not even she is told. */
+const hers = { title: word("titlu"), question: word("intrebare"), option: word("varianta"), verse: word("verset"), why: word("explicatie"), wrote: word("raspuns"), name: word("ana"), email: `${word("ana")}@example.com`, player: word("oaspete"), note: word("notita") };
 const slide = (id: string): Slide => ({ type: "question", id, text: t(hers.question), options: [{ text: t(hers.option), correct: true }, { text: t("Nu"), correct: false }], points: 1000, reference: t(hers.verse), explanation: t(hers.why), showText: true });
 const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz/1", title: t(title), description: t(""), autoAdvance: false, slides });
 
@@ -70,6 +70,7 @@ beforeAll(async () => {
   owner = new Person();
   await owner.send("POST", "/api/auth/sign-in/email", { email: OWNER, password: "numai-a-mea" });
   expect((await owner.send("GET", "/api/me")).body.owner).toBe(true);
+  expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz, said: hers.note, was: "" })).status).toBe(200);
 }, 60_000);
 
 // ---------------------------------------------------------------- the addresses
@@ -112,6 +113,7 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/quizzes": () => ["/api/quizzes", quizOf([], "Al altcuiva")],
   "POST /api/quizzes/check": () => ["/api/quizzes/check", quizOf([], "Al altcuiva")],
   "POST /api/wish": () => ["/api/wish", { wish: "5 despre Moise" }, 200],
+  "POST /api/questions": () => ["/api/questions", { words: hers.question }, 200],
   "POST /api/made": () => ["/api/made", { title: t("Al altcuiva"), questions: [her.asked] }],
   "GET /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`],
   "PUT /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`, { version: 1, quiz: quizOf([], "Luat") }],
@@ -131,6 +133,8 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
+  "GET /api/games": () => ["/api/games"],
+  "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}],
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
@@ -151,12 +155,17 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/warm-up": () => ["/api/admin/warm-up"],
+  "PUT /api/admin/warm-up": () => ["/api/admin/warm-up", { on: false, questions: [], version: 1_000_000 }], // not the one that is there: nothing changes
   "GET /api/admin/sites": () => ["/api/admin/sites"],
   "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
   "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
+  "GET /api/admin/notes": () => ["/api/admin/notes"],
+  "GET /api/admin/notes/list": () => ["/api/admin/notes/list"],
+  "PUT /api/admin/notes": () => ["/api/admin/notes", { id: her.asked, said: hers.note, was: "" }], // it says so already
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts
@@ -188,6 +197,40 @@ const everythingOf = async (person: Person) => {
   return { data, reports: (await person.send("GET", "/api/reports")).body };
 };
 
+describe("what the owner notes about a question", () => {
+  test("is in nothing but the admin: not for its maker, nor in a game, nor on a public quiz's pages, nor for an assistant", async () => {
+    // A quiz of its own, as it is public for a while, and the site remembers what it found among the public ones.
+    const asked = crypto.randomUUID(), question = word("notata"), note = word("nota");
+    const { id } = (await ana.send("POST", "/api/quizzes", quizOf([{ ...slide(asked), text: t(question) }], word("cunota")))).body;
+    expect((await owner.send("PUT", "/api/admin/notes", { id: asked, quiz: id, said: note, was: "" })).body.said).toBe(note);
+    const said: [string, string][] = [], ask = async (who: string, person: Person, method: string, path: string, body?: unknown) => {
+      const answer = await person.raw(method, path, body), text = await answer.text();
+      expect([who, path, answer.status]).toEqual([who, path, 200]);
+      said.push([`${who}: ${path}`, text]);
+    };
+    await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
+    try {
+      for (const [who, person] of [["its maker", ana], ["another person", dan], ["the owner, outside the admin", owner]] as const)
+        for (const path of [`/api/quizzes/${id}`, `/api/quizzes?ids=${id}`, "/api/quizzes?mine", "/api/reports", "/api/me"]) await ask(who, person, "GET", path);
+      for (const path of [`/api/quizzes/${id}/page`, `/quiz/${id}`, `/quiz/${id}.md`, "/admin", `/admin/quizzes/${id}`]) await ask("a visitor", new Person(), "GET", path);
+      for (const [tool, input] of [["get_quiz", { id }], ["search_questions", { words: question }]] as const) for (const [who, person] of [["its maker", ana], ["another person", dan]] as const) await ask(who, person, "POST", `/api/tools/${tool}`, input);
+      const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
+      const [host, screen, player] = [await Seat.open(code, { role: "host", token }), await Seat.open(code, { role: "screen" }), await Seat.player(code)];
+      await host.until((s) => s.view!.players === 1);
+      host.next();
+      await host.phase("ready");
+      host.next();
+      await answers(player, 0);
+      await Promise.all([host, screen, player].map((s) => s.phase("reveal")));
+      for (const [who, seat] of [["the host", host], ["the big screen", screen], ["a player", player]] as const) said.push([who, seat.heard.join("")]);
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${id}'`);
+    }
+    expect(said.filter(([, text]) => text.includes(note)).map(([where]) => where)).toEqual([]);
+    expect(said.filter(([where, text]) => /^the (host|big screen)|its maker: \/api\/quizzes\/|get_quiz/.test(where) && !text.includes(question)).map(([where]) => where)).toEqual([]); // the question itself is where it is looked for
+  });
+});
+
 describe("the addresses", () => {
   test("the list has each one, and says who may use it", () => {
     const real = [...addresses(), ...Object.keys(CHECKS).map((path) => `GET ${path}`)].map((a) => a.replace(/\{[^/]*\}/g, "")).filter((a) => !DOORS.includes(a)).sort();
@@ -209,7 +252,7 @@ describe("the addresses", () => {
       };
       const title = address === "GET /api/games/:code" ? ["title"] : []; // whoever has the code of her game
       const others: [string, Person][] = [["another person", dan], ["the owner", owner]];
-      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id);
+      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id) || address === "POST /api/games/:code/host";
       if (who === "anyone") {
         await ask("a visitor", new Person(), (s) => s === open, title);
         if (!/sign-(out|up)/.test(path)) for (const [name, person] of others) await ask(name, person, (s) => s < 500, title);
@@ -228,6 +271,7 @@ describe("the addresses", () => {
     expect(wrong).toEqual([]);
     expect(await everythingOf(ana)).toEqual(before);
     expect(told(before)).toContain("wrote"); // the words are looked for where they are
+    expect(told(before)).not.toContain("note"); // all that is kept about her, too: it may be asked for only a few times
   });
 
   test("no answer that is somebody's own may be kept on the way, or by the browser", async () => {
@@ -284,18 +328,18 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 /** Every field of what a live game says, and who is ever told it. A new one does not compile until it is here. */
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
-  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
+  players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
-  quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
+  quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
