@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { isEbibliaSite } from "../../shared/limits";
 import { nameOf } from "../../shared/names";
 import { Failed, type Me, call, me, signedOut, wordsOf } from "../api";
 import { setOnTop, useName, useOnTop } from "../mine";
@@ -65,6 +66,7 @@ export function MyAccount({ who, out }: { who: Me; /** The way out of the accoun
           <Row name={t.deleteAccount} hint={t.deleteAccountHint}><button type="button" class="btn small quiet" aria-label={t.deleteAccount} onClick={() => setLeaving(true)}><Icon name="trash" /></button></Row>
         </ul>
         <a class="link" href="/privacy">{t.privacy}</a>
+        {isEbibliaSite(location.host) && <a class="link" href="/terms">{t.terms}</a>}
       </section>
       {renaming && <Rename who={who} onClose={() => setRenaming(false)} />}
       {leaving && <DeleteAccount who={who} onClose={() => setLeaving(false)} />}

@@ -2051,6 +2051,36 @@ test("the end of the first page has the three smaller links on a line of their o
   }
 }));
 
+test("eBiblia's site has no footer, not even before the script runs; its account page has the privacy policy and the terms, signed in or not", () => visit(async (page) => {
+  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), links = page.locator(".card .link, .card .fine a");
+  const papers = async () => {
+    await page.goto(`${there}/en/account`);
+    for (const paper of ["/privacy", "/terms"]) await links.and(page.locator(`[href="/en${paper}"]`)).waitFor();
+  };
+  for (const lang of ["ro", "en"]) {
+    expect(await (await fetch(there, { headers: { "accept-language": lang } })).text()).not.toMatch(/href="[^"]*\/(terms|privacy|assistants)"/);
+    expect(await (await fetch(SITE, { headers: { "accept-language": lang } })).text()).toMatch(/href="[^"]*\/terms"/);
+  }
+  await page.goto(there);
+  for (const [lang, width] of [["ro", 390], ["en", 1280]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate((to) => localStorage.setItem("bq:lang", to), lang);
+    await page.goto(there);
+    await page.locator(`html[lang=${lang}]`).waitFor({ state: "attached" });
+    await page.locator(".covers li").first().waitFor();
+    expect(await page.locator(".home-foot").count()).toBe(0);
+  }
+  await papers();
+  await page.locator(".other-way").click();
+  await page.fill("[name=email]", `${crypto.randomUUID()}@example.com`);
+  await page.fill("[name=password]", "o-parola-buna");
+  await page.locator("button[type=submit]").click();
+  await page.locator('.my-account a[href="/en/results"]').waitFor(); // signed in, on the same page
+  await papers();
+  await links.and(page.locator('[href="/en/terms"]')).click();
+  await page.locator("h1", { hasText: "Terms of use" }).waitFor();
+}));
+
 describe("the admin area, with more than one domain", () => {
   test("whoever looks after them all chooses one; after them, in the same tab, another owner of the main one finds their own", () => visit(async (page) => {
     const boss = process.env.OWNER_EMAIL ?? "stapan@example.com", second = `${crypto.randomUUID()}@example.com`, other = new URL(SITE).host.replace("127.0.0.1", "ebiblia.localhost");

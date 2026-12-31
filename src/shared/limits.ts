@@ -22,6 +22,8 @@ export const RESURSE_CRESTINE = {
 };
 /** The second place they come from. It names no licence. */
 export const EBIBLIA = { name: "ebiblia.pro", url: "https://ebiblia.pro/#quiz" };
+/** Whether this address (a host, with or without its port) is eBiblia's own site: concurs.ebiblia.pro, or ebiblia.localhost on this machine. They want no footer there, so the account page has its links. */
+export const isEbibliaSite = (host: string) => /(^|\.)ebiblia\.(pro|localhost)$/.test(host.replace(/:\d+$/, ""));
 /** The most a right answer earns, where the quiz does not say. */
 export const USUAL_POINTS = 1000;
 /** How files from before said it. */
