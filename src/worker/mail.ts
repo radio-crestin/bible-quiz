@@ -1,7 +1,6 @@
 import { createHmac } from "node:crypto";
 import { eq, lt, sql } from "drizzle-orm";
 import { mail, user } from "../db/schema";
-import type { Database } from "../host/db";
 import { netOf } from "../host/held";
 import { addressIn } from "../shared/address";
 import type { Lang } from "../shared/text";
@@ -20,9 +19,9 @@ export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
-/** One more of `what` today, unless there are so many. It is one statement, so that of many who ask at the same moment, at any domain, no more get through than may. */
-export const oneMore = async (db: Database, now: number, what: string, most: number): Promise<boolean> =>
-  (await db.write((db) => db.insert(mail).values({ day: dayOf(now), what, n: 1 }).onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + 1` }, setWhere: lt(mail.n, most) }).returning({ n: mail.n }))).length > 0;
+/** One more of the day's `what`, unless there were `most` already: then false. One statement, so that of many who ask at the same moment, at any domain, no more get through than may. */
+export const oneMore = async (env: Pick<Env, "DB">, now: number, what: string, most: number): Promise<boolean> =>
+  (await env.DB.write((db) => db.insert(mail).values({ day: dayOf(now), what, n: 1 }).onConflictDoUpdate({ target: [mail.day, mail.what], set: { n: sql`${mail.n} + 1` }, setWhere: lt(mail.n, most) }).returning({ n: mail.n }))).length > 0;
 
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
@@ -31,7 +30,7 @@ export const oneMore = async (db: Database, now: number, what: string, most: num
 export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, ip: string, now: number): Promise<boolean> {
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
   // Counted for any address that is typed, with an account or without.
-  if (!(await oneMore(env.DB, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env.DB, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
+  if (!(await oneMore(env, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const known = sql<number>`(SELECT count(*) FROM ${user} WHERE ${eq(user.email, email)})`;
   const [taken] = await env.DB.write((db) => db.insert(mail).values({ day: dayOf(now), what: "all", n: known })
@@ -42,7 +41,7 @@ export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE
 
 /** One of the day's emails, for somebody that an owner names: it counts for their address and among all, as above. */
 export async function takeFor(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, now: number): Promise<boolean> {
-  return (await oneMore(env.DB, now, `to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await oneMore(env.DB, now, "all", allOf(env)));
+  return (await oneMore(env, now, `to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await oneMore(env, now, "all", allOf(env)));
 }
 
 const INVITE = {
@@ -141,6 +140,18 @@ ${total && p(total)}
 ${linkButton(link, button)}
 ${bareLink(link, RESET.ro.copy)}`);
   return { to, name, subject, html, text: `${name}, ${hostOf(link)}\n\n${why}\n${lines.map((l) => `- ${l}`).join("\n")}\n\n${total && `${total}\n\n`}${button}:\n${link}\n` };
+}
+
+/** To the site's owner, in the site's first language: `used` of the `all` quizzes that the AI may choose in a day were asked for, at all domains together. `home`: the main one. */
+export function nearlyMail(to: string, used: number, all: number, home: string): Mail {
+  const { name } = RESET.ro, [some, most] = [used, all].map((n) => n.toLocaleString("ro-RO"));
+  const subject = `Azi s-au cerut deja ${some} din cele ${most} de concursuri cu AI`;
+  const lines = [
+    `Astăzi s-au cerut deja ${some} din cele ${most} de concursuri pe care AI-ul le poate alege într-o zi, pe toate site-urile împreună.`,
+    `Dacă se ajunge la ${most}, până la miezul nopții concursurile se mai pot face doar căutând întrebările. Mâine numărătoarea începe din nou.`,
+    "Nu trebuie să faci nimic. Primești cel mult un astfel de email pe zi.",
+  ];
+  return { to, name, subject, html: letter("ro", subject, name, home, lines.map((l) => p(l)).join("\n")), text: `${name}, ${hostOf(home)}\n\n${lines.join("\n\n")}\n` };
 }
 
 /** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. True once it is handed in. */

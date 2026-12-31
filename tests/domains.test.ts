@@ -306,6 +306,22 @@ describe("who looks after a domain", () => {
   });
 });
 
+test("the AI's quizzes of a day are counted for all domains together, and the user hears once when 80% of them were asked for", async () => {
+  const day = "to_char(now() AT TIME ZONE 'Europe/Bucharest', 'YYYY-MM-DD')", about = async () => (await mailsTo(OWNER)).filter((m) => m.subject.includes("concursuri cu AI"));
+  const wish = async (site: string) => expect((await new Person(site).send("POST", "/api/wish", { wish: "3 despre Moise" })).status).toBe(200);
+  await sql("DELETE FROM mail");
+  await sql(`INSERT INTO wish (day, who, n) VALUES (${day}, 'all', 798) ON CONFLICT (day, who) DO UPDATE SET n = 798`);
+  const before = (await about()).length;
+  await wish(SITE);
+  await wish(EB);
+  await wish(RC);
+  for (const end = Date.now() + 20_000; Date.now() < end && (await about()).length === before; ) await Bun.sleep(50);
+  expect((await sql("SELECT n FROM wish WHERE who = 'all'"))[0].n).toBe(801);
+  expect((await about()).slice(0, -before || undefined).map((m) => m.to)).toEqual([[OWNER]]);
+  await sql("DELETE FROM wish");
+  await sql("DELETE FROM mail");
+});
+
 describe("the setting", () => {
   test("names each domain as a browser does, never twice, and nothing it doesn't know", () => {
     expect(sitesIn(" ", ["a.example"])).toEqual([]);
