@@ -27,6 +27,9 @@ const WORDS = {
   soundIsOff: ["sunet oprit", "sound off"],
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
+  stopMusic: ["Oprește muzica", "Stop the music"],
+  startMusic: ["Pornește muzica", "Start the music"],
+  musicStopped: ["oprită", "stopped"],
   musicTitle: ["Muzica pe ecranul mare", "Music on the big screen"],
   musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoanele celorlalți.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the other phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
@@ -202,8 +205,8 @@ const WORDS = {
   nextNew: ["Pe acestea nu le-ai jucat încă.", "You haven't played these yet."],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
-  notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
-  notHostHint: ["Folosește browserul din care ai pornit jocul.", "Only the browser that started it can run it."],
+  notHost: ["Doar gazda poate conduce jocul.", "Only the host can run this game."],
+  notHostHint: ["Ești gazda? Intră în contul cu care ai pornit jocul sau folosește browserul din care l-ai pornit.", "Are you the host? Sign in to the account you started it with, or use the browser you started it in."],
 
   // Big screen
   fullScreen: ["Ecran complet", "Full screen"],

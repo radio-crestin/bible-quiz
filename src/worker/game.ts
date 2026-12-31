@@ -552,7 +552,7 @@ export class Game {
     if (s.phase === "watch") view.stopped = s.held || Boolean(s.frozen);
     if (role !== "host" && this.reads) view.soon = this.file(1);
     if (this.spread && (s.phase === "watch" || view.soon)) view.spread = true;
-    if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0 });
+    if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0, ...(s.phase === "podium" && { quizId: s.quizId }) });
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role !== "player" || me) {
       const paused = (once.paused ??= this.paused(here));
@@ -601,6 +601,15 @@ export class Game {
       else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
+  }
+
+  /** What the controls of whoever opened the game need, on a device beside the one they play on. */
+  beside(here: ReadonlySet<string>): Partial<View> {
+    const s = this.state;
+    return {
+      apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), held: s.held, names: this.everyone(here),
+      ...(s.phase === "lobby" && { leaderboardEvery: s.leaderboardEvery }), ...(s.phase === "podium" && { quizId: s.quizId }),
+    };
   }
 
   /** There may be hundreds of teams, and a phone for each of their players: each is told of its own team, and of some others, those with room first. */

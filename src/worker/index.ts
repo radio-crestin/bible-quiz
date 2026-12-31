@@ -32,6 +32,7 @@ import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
 import { playingNow } from "./playing";
+import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
@@ -397,7 +398,17 @@ app.post("/api/games", async (c) => {
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart), token, hosts }, 201);
+  const by = alone ? undefined : viewer; // alone there is one place, and nobody to run it for
+  const code = await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, by?.id);
+  if (by) await keepHosting(c.env, code, by).catch(console.error); // the game goes on, on this device at least
+  return c.json({ code, token, hosts }, 201);
+});
+/** The games this account runs, for its other devices. */
+app.get("/api/games", async (c) => c.json(await hostedBy(c.env, need(await viewerOf(c.env, c.req.raw, originOf(c))))));
+app.post(`${CODE}/host`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const lent = await lendKey(c.env, c.req.param("code"), need(await viewerOf(c.env, c.req.raw, originOf(c))));
+  return lent ? c.json(lent) : c.json({ error: "missing" }, 404);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();

@@ -18,7 +18,7 @@ type Hymn = keyof typeof HYMNS;
 const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?url", import: "default" });
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
-export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string } }
+export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean }
 const KEY = "bq:music";
 const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
@@ -33,9 +33,9 @@ const save = (key: string, value: object) => localStorage.setItem(key, JSON.stri
 
 function read(): Music {
   try {
-    const { choice, loud, effects, own } = saved<Music>(KEY);
+    const { choice, loud, effects, own, stopped } = saved<Music>(KEY);
     const known = choice && (Object.hasOwn(HYMNS, choice) || choice === "none" || (choice === "own" && own));
-    return { choice: known ? choice : USUAL.choice, loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), own };
+    return { choice: known ? choice : USUAL.choice, loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), own, stopped: stopped === true };
   } catch {
     return USUAL;
   }
@@ -59,8 +59,8 @@ export function setLone(change: Partial<Lone>) {
   lone.set({ ...lone.value, ...change });
   save(LONE, lone.value);
 }
-let alone = false;
-const loudness = () => { const { loud, effects } = alone ? lone.value : music.value; [sound.music, sound.effects] = [heard(loud), heard(effects)]; };
+let alone = false, tastes = false; // `tastes`: the host listens to one before choosing it, also while the big screen's is stopped
+const loudness = () => { const { loud, effects } = alone ? lone.value : music.value; [sound.music, sound.effects] = [!alone && !tastes && music.value.stopped ? 0 : heard(loud), heard(effects)]; };
 /** From here until told otherwise somebody plays alone in this window, and hears it as they chose. */
 export function playsAlone(on: boolean) {
   alone = on;
@@ -81,11 +81,12 @@ export function setMusic(change: Partial<Music>) {
  * The host, at another computer, chose this. Only what is new since `before` counts: what was picked at the big screen itself stays when the host moves the volume.
  * A song of theirs is not here: then nothing plays, unless this browser has one too.
  */
-export function follow({ choice, loud, effects, off }: Chosen, before?: Chosen) {
+export function follow({ choice, loud, effects, off, stopped = false }: Chosen, before?: Chosen) {
   const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
   if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none" });
   if (loud !== before?.loud) setMusic({ loud });
   if (effects !== undefined && effects !== before?.effects) setMusic({ effects });
+  if (stopped !== (before && before.stopped === true)) setMusic({ stopped });
   if (off !== before?.off) sound.mute(off);
 }
 
@@ -180,6 +181,8 @@ function put(choice: Music["choice"] | null, waits: boolean) {
 const windows = "BroadcastChannel" in globalThis ? new BroadcastChannel("bq:music") : null;
 let listening = false;
 export function listen(choice: Music["choice"] | null) {
+  tastes = Boolean(choice);
+  loudness();
   if (choice) {
     void sound.wake().then(() => listening && put(choice, true)); // the first time, it is awake only then
     ready();

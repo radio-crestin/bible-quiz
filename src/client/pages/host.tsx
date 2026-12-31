@@ -4,7 +4,7 @@ import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { aloneSound } from "../alone";
-import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, wordsOf } from "../api";
+import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, willPlay, wordsOf } from "../api";
 import { Window } from "../art";
 import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
@@ -15,26 +15,16 @@ import { openProjector } from "../projector";
 import { Find } from "../find";
 import { address, back, go, useHold } from "../route";
 import { tell } from "../steps";
-import { useStore } from "../store";
-import { music } from "../music";
+import { useTune } from "../tune";
+import { Beside, useOtherDevice } from "./beside";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
-import { MusicButton, SoundButton, SoundWaits, muted } from "./music";
+import { MusicButton, SoundButton, SoundWaits } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>, solo?: boolean) =>
   ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
-
-/** The big screens may be on another computer: they are told of the music chosen here. */
-function useTune(say: Live["say"], live: boolean) {
-  const { choice, loud, effects } = useStore(music), off = useStore(muted);
-  useEffect(() => {
-    if (!live) return;
-    const settled = setTimeout(() => say({ t: "music", choice, loud, effects, off }), 250); // not each step of the slider
-    return () => clearTimeout(settled);
-  }, [live, choice, loud, effects, off]);
-}
 
 /** The controls of whoever just hosts the game: lets people in and moves it on. */
 export function Host({ code }: { code: string }) {
@@ -45,15 +35,17 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
-  useTune(game.say, link === "live");
+  useTune(view, game.say, link === "live");
+  const asks = useOtherDevice(code, game);
   const hears = Boolean(view?.sounds && view.way !== "friends"); // unless a big screen makes the sound of the game
   const [sounds] = useState(() => aloneSound(serverNow));
   const held = useHeld(view ?? { phase: "lobby", since: 0 }); // heard beside a big screen, it tells the answer no sooner
   useEffect(() => sounds.show(hears && (link === "live" || link === "lost") ? view : null, held), [view, link, hears, held]);
   useEffect(() => () => sounds.show(null), []);
-  // Whoever plays too has their place among the players, not here.
-  useEffect(() => void (view?.way === "friends" && takePlace(code, true)), [view?.way]);
-  const quizId = passOf(code, "host")?.quizId;
+  // Whoever plays too has their place among the players, not here; but another device of theirs stays beside it, with the controls.
+  const beside = view?.way === "friends" && !passOf(code, "host")?.plays;
+  useEffect(() => void (view?.way === "friends" && !beside && takePlace(code, true)), [view?.way]);
+  const quizId = view?.quizId ?? passOf(code, "host")?.quizId; // another device may have changed it
   const isOn = Boolean(view) && link !== "gone" && !game.refused && view!.phase !== "podium" && (view!.phase !== "lobby" || view!.players > 0);
   const [leaving, setLeaving] = useState(false);
   const leave = () => setLeaving(true);
@@ -71,8 +63,10 @@ export function Host({ code }: { code: string }) {
     return () => removeEventListener("keydown", press);
   }, [view]);
 
+  if (game.refused === "host" && asks) return <><TopBar /><Loading /></>;
   if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn big" href="/">{t.home}</a></Notice>;
   if (link === "gone") return <Notice title={t.goneTitle}><a class="btn big" href="/">{t.home}</a></Notice>;
+  if (view && beside) return <Beside view={view} game={game} />;
   if (!view || view.way === "friends") return <><TopBar /><Loading /></>;
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
@@ -108,7 +102,7 @@ export function Host({ code }: { code: string }) {
         </section>
         <aside class="host-side">
           {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
-          {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
+          {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => (willPlay(code), game.say({ t: "lead", plays: true }))} /></div>}
           <div class={`card room-host ${view.phase === "lobby" ? "early" : ""}`}><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} /></div>
           <div class="card people">
             <h2>{counted(view.players, "player")}</h2>
@@ -244,7 +238,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
   const [open, setOpen] = useState(false);
   const [ending, setEnding] = useState(false);
   const { me, phase } = view, on = phase !== "lobby" && phase !== "podium";
-  useTune(say, true);
+  useTune(view, say, true);
   return (
     <>
       <button type="button" class="round controls" aria-haspopup="dialog" aria-label={t.controls} title={t.controls} onClick={() => setOpen(true)}><Icon name="gear" /></button>
@@ -304,7 +298,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
 }
 
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */
-function Now({ view }: { view: View }) {
+export function Now({ view }: { view: View }) {
   const { phase } = view;
   const slide = useHeld(view) && view.slide ? { ...view.slide, correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);

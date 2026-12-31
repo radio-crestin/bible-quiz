@@ -24,6 +24,10 @@ export const passes = () => Object.keys(localStorage).flatMap((k) => {
   return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+/** The games taken off this browser's list: one of the account's own would else come back to it, as the server still has it. */
+const LEFT = "bq:left";
+export const leftGames = (): string[] => JSON.parse(localStorage.getItem(LEFT) ?? "[]");
+export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.stringify([...leftGames().filter((c) => c !== code), code].slice(-20)));
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 

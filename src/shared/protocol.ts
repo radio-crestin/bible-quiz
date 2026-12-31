@@ -97,7 +97,7 @@ export interface View {
   paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
-  music?: Tune; // to a projector: what the host chose for it
+  music?: Tune; // to a projector, and to every device of the host: what they chose for it
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
   moreTeams?: number; // how many there are that this phone is not told of, before the start
@@ -168,8 +168,8 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
-export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), whether all its sound is off, and whether the music alone is stopped. `by`: the browser it was chosen in, which has it already. A page opened before there were two volumes sends one. */
+export interface Tune { choice: string; loud: number; effects?: number; off: boolean; stopped?: boolean; by?: string }
 
 export type Refusal = "taken" | "full" | "host" | "started" | "team";
 

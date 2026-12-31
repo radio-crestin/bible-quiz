@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, type QuizCard, call, loadSource, source, wordsOf } from "../api";
+import { Failed, type QuizCard, call, hosted, loadSource, me, source, wordsOf } from "../api";
 import { Cover, Logo, Picture } from "../art";
 import { Find } from "../find";
 import { InstallButton, InstallOffer } from "../install";
-import { dropGame, dropPass, passes } from "../live";
+import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow } from "../online";
 import { go } from "../route";
@@ -74,14 +74,21 @@ function OpenSource() {
   return url && <a class="link code-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" />{t.openSource}</a>;
 }
 
+/** Of the account's games, those opened on another device that this one doesn't know yet, and was not told to leave out. */
+const elsewhere = async (): Promise<MyGame[]> => {
+  const known = new Set([...passes().filter((p) => p.as === "host").map((p) => p.code), ...leftGames()]);
+  return (await hosted().catch(() => [])).filter((g) => !known.has(g.code)).map(({ code, title }) => ({ as: "host", code, plays: false, alone: false, title }));
+};
 interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }
 /** The way back into a game that this browser left while it was on, and an X for one they don't want to go back to: asked first where others are in it, as there is no way back. */
 function MyGames() {
   const [games, setGames] = useState<MyGame[]>([]);
   const [dropping, setDropping] = useState<MyGame | null>(null);
-  const drop = ({ code }: MyGame) => (dropGame(code), setGames((all) => all.filter((g) => g.code !== code)));
+  const drop = ({ code }: MyGame) => (dropGame(code), leaveOut(code), setGames((all) => all.filter((g) => g.code !== code)));
+  const who = useStore(me)?.id;
   useEffect(() => {
-    void Promise.all(passes().map(async (pass) => {
+    let over = false;
+    const look = () => void Promise.all([elsewhere(), ...passes().map(async (pass) => {
       try {
         const { title, over } = await call<{ title: Text; over: boolean }>("GET", `/api/games/${pass.code}`);
         return over && (pass.as === "player" || pass.alone) ? [] : [{ ...pass, title }];
@@ -89,8 +96,12 @@ function MyGames() {
         if (e instanceof Failed && e.fault === "missing") dropPass(pass.code, pass.as);
         return [];
       }
-    })).then((found) => setGames(found.flat()));
-  }, []);
+    })]).then(([others, ...found]) => over || setGames([...found.flat(), ...others!]));
+    look();
+    const seen = () => document.visibilityState === "visible" && look(); // a game was started on another device meanwhile
+    document.addEventListener("visibilitychange", seen);
+    return () => ((over = true), document.removeEventListener("visibilitychange", seen));
+  }, [who]);
   useLayoutEffect(() => void (games.length && scrollTo(0, 0)), [games]); // back from a game, the browser returns to where the list was
   if (!games.length) return null;
   return (

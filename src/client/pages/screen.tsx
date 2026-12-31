@@ -23,6 +23,7 @@ import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams"
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
 import { nextWords } from "./host";
+import { browser } from "../tune";
 
 const full = {
   get value() { return document.fullscreenElement !== null; },
@@ -78,11 +79,12 @@ export function BigScreen({ code }: { code: string }) {
     return () => (band.current?.stop(), (band.current = null));
   }, [on]);
   useEffect(() => void band.current?.play(view?.phase === "lobby"), [on, view?.phase]);
-  // What the host chooses at another computer comes with the game. In the host's own browser it is here already, and sooner.
+  // What the host chooses at another computer comes with the game. What was chosen in this very browser is here already, and sooner.
   useEffect(() => {
-    if (!view?.music || passOf(code, "host")) return;
+    if (!view?.music) return;
     const last = JSON.parse(sessionStorage.getItem("bq:said") ?? "{}") as { code?: string; music?: Tune }; // also from before a reload
     sessionStorage.setItem("bq:said", JSON.stringify({ code, music: view.music }));
+    if (view.music.by ? view.music.by === browser() : passOf(code, "host")) return;
     follow(view.music, last.code === code ? last.music : undefined);
   }, [view]);
   const people = view?.players ?? 0;
