@@ -300,7 +300,8 @@ export class Game {
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
   restarted(here: ReadonlySet<string>, now: number, away = 0) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
-    if (!here.size) this.pause(now - away);
+    // Alone it waits from when the site stopped. Where nobody knows when that was, what was on has its whole time again.
+    if (!here.size) this.pause(this.due && this.due < now - away ? this.state.since : now - away);
     if (!away || this.state.frozen) return;
     // The clock stood still while the site was away, and until the phones are back: nobody loses a question to it.
     for (const time of ["opensAt", "closesAt", "movesAt"] as const) if (this.state[time]) this.state[time] += away + BACK_MS;

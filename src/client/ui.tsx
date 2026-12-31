@@ -243,12 +243,12 @@ export function LinkLost({ link }: { link: LinkState }) {
 /** On the name of whoever is away: they looked at something else, or lost the line. */
 export const IsAway = () => <><Icon name="pause" /><span class="spoken">({t.paused})</span></>;
 
-/** Who is away while the game goes on for the others. It stands where nothing else moves for it. */
-export function AwayNow({ view }: { view: View }) {
+/** Who is away while the game goes on for the others: so many by name, and how many more. It stands where nothing else moves for it. */
+export function AwayNow({ view, most }: { view: View; most: number }) {
   const { names = [], more = 0 } = view.paused ?? {};
-  const others = names.filter((p) => p.id !== view.me?.id);
+  const others = names.filter((p) => p.id !== view.me?.id), rest = more + Math.max(0, others.length - most);
   if (!others.length && !more) return null;
-  return <p class="away-now" role="status"><Icon name="pause" /><span><span class="long">{t.onPause} </span>{others.map((p) => p.name).join(", ") || counted(more, "player")}</span>{others.length > 0 && more > 0 && <b>+{num(more)}</b>}</p>;
+  return <p class="away-now" role="status"><Icon name="pause" /><span><span class="long">{t.onPause} </span>{others.slice(0, most).map((p) => p.name).join(", ") || counted(more, "player")}</span>{others.length > 0 && rest > 0 && <span class="away-more">+{num(rest)}</span>}</p>;
 }
 
 /** Runs `then` when the game reaches a new moment; not for the one it is in when the page opens. */

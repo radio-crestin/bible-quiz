@@ -482,11 +482,11 @@ describe.concurrent("a live game", () => {
   }, 20_000);
 
   test("whoever looks away is shown to all the others as paused, for whom the game goes on, and plays on once back", async () => {
-    const { code, token } = await game(ana);
+    const { code, token } = await game(await Person.signedUp("ioana")); // each may open only so many games a minute
     const host = await Seat.open(code, { role: "host", token }), [ion, eva] = [await Seat.player(code), await Seat.player(code)];
     const late = await Seat.open(code, { role: "player" });
     const screen = await Seat.open(code, { role: "screen" });
-    const listed = (s: Seat, who: Seat) => s.view!.names!.find((p) => p.id === who.joined!.id)?.here;
+    const listed = (s: Seat, who: Seat) => s.view?.names?.find((p) => p.id === who.joined!.id)?.here;
     const told = (s: Seat, name: string | null) => s.until((s) => { const m = s.heard.map((m) => JSON.parse(m)).findLast((m) => m.t === "paused" || m.t === "view"); return ((m.t === "paused" ? m : m.paused)?.names?.[0]?.name ?? null) === name; });
     // In the lobby they keep their place.
     ion.say({ t: "away", on: true });
@@ -507,7 +507,7 @@ describe.concurrent("a live game", () => {
     expect(eva.view!.paused?.names).toEqual([{ id: ion.joined!.id, name: ion.name }]);
     // The phone lets go meanwhile, finds the line again while nobody looks, and then they are back.
     ion.leave();
-    const back = await Seat.open(code, { role: "player", ...ion.joined!, away: true });
+    const back = await Seat.open(code, { role: "player", id: ion.joined!.id, token: ion.joined!.token, away: true });
     await back.phase("reveal", 0);
     await told(eva, ion.name);
     back.say({ t: "away", on: false });
@@ -522,8 +522,9 @@ describe.concurrent("a live game", () => {
   }, 30_000);
 
   test("alone, looking away stops the clock, also when the line falls, and coming back goes on with the time that was left", async () => {
-    const { id } = (await ana.send("POST", "/api/quizzes", quick)).body;
-    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, alone: true })).body;
+    const maker = await Person.signedUp("ioana");
+    const { id } = (await maker.send("POST", "/api/quizzes", quick)).body;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId: id, alone: true })).body;
     const me = await Seat.open(code, { role: "player", host: token });
     await me.phase("open", 0);
     await Bun.sleep(Math.max(0, me.view!.opensAt - Date.now()) + 1000);
@@ -533,7 +534,7 @@ describe.concurrent("a live game", () => {
     const left = closesAt - me.view!.frozen!;
     me.leave();
     await Bun.sleep(5500); // its 5 seconds would be over
-    const back = await Seat.open(code, { role: "player", ...me.joined!, host: token, away: true });
+    const back = await Seat.open(code, { role: "player", id: me.joined!.id, token: me.joined!.token, host: token, away: true });
     await back.until((s) => s.view !== null);
     expect(back.view).toMatchObject({ phase: "open", index: 0, closesAt, frozen: me.view!.frozen! });
     back.say({ t: "away", on: false });

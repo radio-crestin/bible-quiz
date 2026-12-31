@@ -32,7 +32,7 @@ export function Mine({ view, me, children, action, others }: { view: View; me: M
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const before = me.score - (closed && me.result ? me.result.points : 0);
   const score = useCount(closed && !told ? before : me.score, before, 750, view.way === "alone" ? PAID_MS : 250);
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} />{others && <MyPlace view={view} game={others} />}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} most={1} />{others && <MyPlace view={view} game={others} />}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */

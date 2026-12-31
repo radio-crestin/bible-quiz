@@ -146,7 +146,7 @@ function useIdle() {
 
 /** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. It never grows: `full`, a long reference takes the address's room. */
 const Foot = ({ view, full, children }: { view: View; full?: boolean; children?: ComponentChildren }) => (
-  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} />{children}</footer>
+  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
 );
 
 /** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
