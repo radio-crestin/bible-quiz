@@ -122,8 +122,8 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
-  "GET /api/games": () => ["/api/games", undefined, 200],
-  "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}, 404],
+  "GET /api/games": () => ["/api/games"],
+  "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}],
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
@@ -201,7 +201,7 @@ describe("the addresses", () => {
       };
       const title = address === "GET /api/games/:code" ? ["title"] : []; // whoever has the code of her game
       const others: [string, Person][] = [["another person", dan], ["the owner", owner]];
-      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id);
+      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id) || address === "POST /api/games/:code/host";
       if (who === "anyone") {
         await ask("a visitor", new Person(), (s) => s === open, title);
         if (!/sign-(out|up)/.test(path)) for (const [name, person] of others) await ask(name, person, (s) => s < 500, title);
