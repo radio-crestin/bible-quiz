@@ -49,4 +49,4 @@ Then read and tick the seven statements, and **Submit**. Once it is approved, pr
 The plugin in `plugin/` can be listed beside it (**Plugin bundle**), which adds the guide for writing good questions. For that, Claude's directory wants its files in a public GitHub repository. The connector alone has all the tools, and the short form of the guide.
 
 ## 3. The open MCP registry
-Other directories copy from it, among them Glama and mcp.directory. Nobody has to press anything: see the README.
+Other directories copy from it, among them Glama and mcp.directory. Nobody has to press anything: see [assistants.md](assistants.md).

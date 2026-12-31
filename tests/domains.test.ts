@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { is } from "drizzle-orm";
 import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
-import { mailbox } from "../scripts/mailbox";
+import { mailbox } from "../scripts/local/mailbox";
 import * as schema from "../src/db/schema";
 import { migrate } from "../src/host/migrate";
 import { TestDatabase, freshDatabase } from "../src/host/testing";

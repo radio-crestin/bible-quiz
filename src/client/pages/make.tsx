@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
@@ -32,7 +32,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
-  useEffect(() => left.keep(by, draft), [draft]);
+  useLayoutEffect(() => left.keep(by, draft), [draft]); // at once: whoever leaves right after a tap finds it done, too
 
   // Once the page is as tall as it stays: what is above the questions grows shorter when the wait is over.
   // Only to questions that just came: when none did, what is said about it stands above them.

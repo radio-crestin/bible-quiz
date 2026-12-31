@@ -24,8 +24,8 @@ async function version(more?: string) {
   await Promise.all(["node_modules", "package.json", "tsconfig.json", "server.json", "content"].map((name) => symlink(join(process.cwd(), name), join(at, name))));
   const word = { ro: "Cine?", en: "Who?" }, options = [{ text: word, correct: true }, { text: { ro: "Altul", en: "Another" }, correct: false }];
   const ready = ["one", "two"].map((id) => ({ id, quiz: { title: word, description: word, slides: [{ type: "question", id: `q-${id}`, text: word, options, reference: { ro: "", en: "" }, seconds: 20, points: "standard" }] } }));
-  await unlink(join(at, "scripts/ready/load.ts"));
-  await Bun.write(join(at, "scripts/ready/load.ts"), `export const everyReady = async () => ${JSON.stringify(ready)};`);
+  await unlink(join(at, "scripts/quizzes/load.ts"));
+  await Bun.write(join(at, "scripts/quizzes/load.ts"), `export const everyReady = async () => ${JSON.stringify(ready)};`);
   if (more) await Bun.write(join(at, "migrations/9999_next.sql"), more);
   return at;
 }

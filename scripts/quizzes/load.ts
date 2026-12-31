@@ -1,4 +1,4 @@
-/** All the ready quizzes: those made from the questions of Resurse Creștine, then those from ebiblia.pro, and the general ones, and no others (the first twelve are in content/removed). */
+/** All the ready quizzes: those made from the questions of Resurse Creștine, then those from ebiblia.pro, and the general ones, and no others. */
 import type { Ready } from "../../src/worker/shelf";
 import { collection, compose } from "./compose";
 import { ebiblia } from "./ebiblia";

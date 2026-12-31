@@ -1,4 +1,4 @@
-/** The recorded sounds of a game (SOUNDS.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
+/** The recorded sounds of a game (docs/sounds.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
 import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
 

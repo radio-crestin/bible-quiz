@@ -150,6 +150,23 @@ describe("the address says the language", () => {
     expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
 
+  test("Back pressed at the very moment a window closes still leads to the page before", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/assistants`);
+    await page.locator('.leaflet a[href="/en/terms"]').click();
+    await at(page, "/en/terms");
+    for (const close of ["#language-ro", ".dialog-close"]) {
+      await page.locator("header .language").click();
+      await page.locator(`dialog[open] ${close}`).waitFor();
+      await page.waitForFunction("history.state?.held === 1");
+      // A slow phone takes a while to put the window's own step away: here the press comes before it has begun.
+      await page.evaluate((close) => (document.querySelector<HTMLElement>(`dialog[open] ${close}`)!.click(), history.back()), close);
+      await at(page, "/assistants");
+      expect(await page.locator("dialog").count()).toBe(0);
+      await page.locator('.leaflet a[href="/terms"]').click();
+      await at(page, "/terms");
+    }
+  }));
+
   test("an address with /en/ is in English for who chose Romanian too, and their choice stays; the installed app goes by the choice", () => visit(async (page) => {
     const lang = () => page.evaluate("document.documentElement.lang");
     await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
@@ -302,6 +319,73 @@ describe("in a game", () => {
     await answer();
     expect(await read(".why-sheet .opens", "Psalms 23")).toEqual(["1"]);
     expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
+  }));
+
+  test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: ["Moses", "Noah, the son of a man called Lamech", "Abraham", "David"].map((name, n) => ({ text: both(name), correct: n === 1 })) };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, ask] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId })).body;
+    const host = await Seat.open(code, { role: "host", token }), others = await Promise.all(Array.from({ length: 4 }, () => Seat.player(code)));
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Rut");
+    await page.locator("form.join button[type=submit]").click();
+    await page.locator("form.join").waitFor({ state: "detached" });
+    host.next();
+    await Promise.all(others.map((seat) => seat.phase("open", 0)));
+    await Bun.sleep(Math.max(0, host.view!.opensAt - Date.now()) + 50);
+    others.forEach((seat, n) => seat.answer(n ? 1 : 3)); // three are right, one says David
+    await host.until((s) => s.view!.answered === 4 || s.heard.at(-1)!.includes('"answered":4'));
+    const tile = page.locator("button.tile:not([disabled])").first();
+    await tile.waitFor();
+    expect(await page.locator(".graph, .bar").count()).toBe(0); // four have answered, and this phone hears nothing of what
+    const shared = Number(await page.locator("main.turn").evaluate((turn) => (turn as HTMLElement).style.getPropertyValue("--part-top")));
+    expect(shared).toBeCloseTo(0.3 + "Who built the ark?".length / 900, 5); // the graph to come takes nothing from the answers while they are read: long ones got small on a low phone
+    await tile.click();
+    await page.locator(".graph").waitFor();
+    await page.locator(".graph .bar.is-right b", { hasText: "3" }).waitFor(); // they count up from 0, the last column's a little later
+    await page.locator(".graph .bar.purple b", { hasText: "1" }).waitFor();
+    expect(await page.locator(".graph .bar b").allInnerTexts()).toEqual(["1", "3", "0", "1"]);
+    expect(await page.locator(".graph .bar").evaluateAll((bars) => bars.map((bar) => [bar.classList[1], Number((bar as HTMLElement).style.getPropertyValue("--part")).toFixed(2)]))).toEqual([["pink", "0.33"], ["orange", "1.00"], ["mint", "0.00"], ["purple", "0.33"]]);
+    const marks = page.locator(".graph-feet > span");
+    expect([await marks.nth(1).locator(".tick").count(), await marks.nth(0).locator(".oops").count(), await page.locator(".graph-feet :is(.tick, .oops)").count()]).toEqual([1, 1, 2]); // the right one, and their own
+    host.next();
+    await page.locator(".turn-after").waitFor();
+    expect(await page.locator(".turn-after").getAttribute("style")).toBeNull(); // not the answers' own rows, too low for a leaderboard: the verse then lay over it
+    expect(await page.locator(".graph").count()).toBe(0);
+    host.say({ t: "end" });
+  }));
+
+  test("the big screen shows the graph too, and a phone whose player has nobody beside them shows none", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), { code, token } = (await maker.send("POST", "/api/games", { quizId: READY })).body;
+    const host = await Seat.open(code, { role: "host", token });
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Rut");
+    await page.locator("form.join button[type=submit]").click();
+    await page.locator("form.join").waitFor({ state: "detached" });
+    host.next();
+    await page.locator("button.tile:not([disabled])").first().click();
+    await page.locator(".turn.told").waitFor();
+    expect(await page.locator(".graph, .who-key").count()).toBe(0);
+    host.say({ t: "end" });
+
+    const hall = (await maker.send("POST", "/api/games", { quizId: READY })).body, leads = await Seat.open(hall.code, { role: "host", token: hall.token });
+    const seats = await Promise.all(Array.from({ length: 5 }, () => Seat.player(hall.code)));
+    await page.goto(`${SITE}/screen/${hall.code}`);
+    leads.next();
+    await leads.phase("open", 0);
+    await page.locator(".tile").first().waitFor();
+    seats.slice(1).forEach((seat) => seat.answer(0));
+    await leads.until((s) => s.heard.at(-1)!.includes('"answered":4'));
+    expect(await page.locator(".graph, .bar").count()).toBe(0);
+    seats[0]!.answer(1);
+    await page.locator(".bars .graph").waitFor();
+    await page.locator(".bar.pink b", { hasText: "4" }).waitFor();
+    await page.locator(".bar.orange b", { hasText: "1" }).waitFor();
+    expect((await page.locator(".bar b").allInnerTexts()).slice(0, 2)).toEqual(["4", "1"]);
+    expect(await page.locator(".bar").evaluateAll((bars) => bars.slice(0, 2).map((bar) => (bar as HTMLElement).style.getPropertyValue("--part")))).toEqual(["1", "0.25"]); // the highest one takes all the room
+    expect(await page.locator(".graph-feet .tick").count()).toBe(1);
+    leads.say({ t: "end" });
   }));
 
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
@@ -493,6 +577,16 @@ describe("a quiz of one's own from our questions", () => {
     await page.locator(".picked li").first().waitFor();
     expect([await rows(page), await page.locator(".picked b").count()]).toEqual([8, 8]); // with the right answers, for whoever has an account
     const [first, second] = await texts(page);
+    // Whoever leaves right after a tap finds it done, too: the moment the list on the page changes, it is kept.
+    await page.evaluate(() => {
+      const seen = { changes: 0, late: 0 };
+      new MutationObserver(() => {
+        const shown = document.querySelectorAll(".picked li:not(.took-out)").length;
+        seen.changes++;
+        if (JSON.parse(sessionStorage.getItem("bq:make")!).draft.list.length !== shown) seen.late++;
+      }).observe(document.querySelector(".picked")!, { childList: true });
+      Object.assign(window, { seen });
+    });
     // The way back stands right where the question was: a second tap there takes out no other.
     const cross = page.locator(".picked .round").first(), { x, y, width, height } = (await cross.boundingBox())!;
     for (const _ of [1, 2]) await page.mouse.click(x + width / 2, y + height / 2);
@@ -504,6 +598,7 @@ describe("a quiz of one's own from our questions", () => {
     expect(await rows(page)).toBe(8);
     const left = await texts(page);
     expect(left).not.toContain(first!);
+    expect(await page.evaluate(() => (window as unknown as { seen: object }).seen)).toEqual({ changes: 4, late: 0 });
     // Loaded again, or left and come back to: nothing of it is lost.
     await page.reload();
     await page.locator(".picked li").first().waitFor();

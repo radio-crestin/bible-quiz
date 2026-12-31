@@ -1,6 +1,6 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { collection, compose } from "../scripts/ready/compose";
-import { ebiblia } from "../scripts/ready/ebiblia";
+import { collection, compose } from "../scripts/quizzes/compose";
+import { ebiblia } from "../scripts/quizzes/ebiblia";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";

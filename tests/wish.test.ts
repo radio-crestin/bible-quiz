@@ -270,7 +270,7 @@ describe("a day's wishes", () => {
   });
 });
 
-/** On the site itself, where scripts/pretend-ai.ts has the model's place. */
+/** On the site itself, where scripts/local/pretend-ai.ts has the model's place. */
 describe("on the site", () => {
   test("whoever has no account sees the questions without their answers, and keeps none; only a short text is taken", async () => {
     // Without an account, what is asked is all they see: never which answer is right, nor anything of what it was found by.

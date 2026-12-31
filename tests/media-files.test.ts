@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Desk } from "../src/files/desk";
 import { Unfit, fitted, make } from "../src/files/make";
 import { Bucket } from "../src/files/store";
-import { KEYS, bucket } from "../scripts/bucket";
+import { KEYS, bucket } from "../scripts/local/bucket";
 import { PIECE, kindOf } from "../src/shared/media";
 
 /** What the program that keeps people's pictures and videos does with real files, made here by ffmpeg. */
@@ -72,7 +72,8 @@ describe("a video", () => {
       expect(start.indexOf("moov")).toBeLessThan(start.indexOf("mdat"));
       for (const words of [SECRET, "46.7712", "location"]) expect(await has(join(to, name), words)).toBe(false);
     }
-    expect(told.every((n, i) => n > 0 && n < 1 && n >= (told[i - 1] ?? 0))).toBe(true);
+    // The first may be exactly 0 on a busy machine: it shows as 0%, as before anything is said.
+    expect(told.every((n, i) => n >= 0 && n < 1 && n >= (told[i - 1] ?? 0))).toBe(true);
   }, 60_000);
 
   test("held upright stays upright, one with no sound is taken, and WebM too", async () => {

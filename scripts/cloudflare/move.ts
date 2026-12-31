@@ -1,18 +1,18 @@
 /**
  * Moves the site's data between Cloudflare's D1, where it was, and PostgreSQL (DATABASE_URL). Needs `bunx wrangler login`.
- *   bun scripts/move.ts in        empties PostgreSQL's tables and fills them from D1; kept only if every row is the same. Refused once
+ *   bun scripts/cloudflare/move.ts in        empties PostgreSQL's tables and fills them from D1; kept only if every row is the same. Refused once
  *                                 people made something here that D1 does not have: --replace deletes that too
- *   bun scripts/move.ts compare   says what differs, and changes nothing
- *   bun scripts/move.ts back      makes D1 the same as PostgreSQL again; without --yes it only says how many statements that takes
+ *   bun scripts/cloudflare/move.ts compare   says what differs, and changes nothing
+ *   bun scripts/cloudflare/move.ts back      makes D1 the same as PostgreSQL again; without --yes it only says how many statements that takes
  * --local <folder>: a D1 on this machine, in Wrangler's --persist-to folder, for a rehearsal.
  */
 import { rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Ask, type Choice, compare, copyIn, wayBack } from "../src/host/copy";
-import { Database } from "../src/host/db";
-import { written } from "../src/worker/quizzes";
+import { type Ask, type Choice, compare, copyIn, wayBack } from "../../src/host/copy";
+import { Database } from "../../src/host/db";
+import { written } from "../../src/worker/quizzes";
 
 const [what] = Bun.argv.slice(2);
 const local = Bun.argv.includes("--local") ? Bun.argv[Bun.argv.indexOf("--local") + 1] : undefined;
@@ -26,7 +26,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal
 let read = 0; // On Cloudflare's free plan 5 million rows a day are read for all databases of the account together; past that, the sites have none.
 const wrangler = async (...args: string[]) => {
   const where = local ? ["--local", "--persist-to", local] : ["--remote"];
-  const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/old-site/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_LOG_PATH: join(folder, "logs"), WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn(["bunx", "wrangler@4.177.0", "d1", "execute", "DB", ...where, "--json", "--yes", "--config", `${import.meta.dir}/wrangler.jsonc`, ...args], { env: { ...process.env, WRANGLER_LOG_PATH: join(folder, "logs"), WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1" }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   if (await p.exited) throw new Error(`D1: ${(out + err).slice(0, 2000)}`);
   const answers = JSON.parse(out) as { results: Record<string, unknown>[]; meta?: { rows_read?: number } }[];
