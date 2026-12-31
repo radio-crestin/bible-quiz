@@ -44,7 +44,7 @@ export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live
   const rows = told && stage === "row";
   return (
     <div class={`my-score ${rows ? "rows-now" : landed ? "landed" : ""}`}>
-      {rows ? <span key="row" class="in-a-row" role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
+      {rows ? <span key="row" class={`in-a-row ${row > 9 ? "long" : ""}`} role="status" title={streak(row)}>{fill(t.inARow, { n: row })}</span>
         : <b key="points" ref={pill}>{num(score)}<span class="spoken"> {unit(score, "point")}</span></b>}
       <span ref={sky} class="flight" aria-hidden="true" />
       {game && <MyPlace view={view} game={game} waits={closed && Boolean(me.result) && stage !== "in"} />}
