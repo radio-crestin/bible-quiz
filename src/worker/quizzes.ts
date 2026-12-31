@@ -109,7 +109,7 @@ function named(quiz: Quiz, before?: Quiz): Quiz {
 }
 
 const count = (quiz: Quiz) => quiz.slides.filter((s) => s.type === "question").length;
-export const need = (viewer: Viewer | null): Viewer => {
+export const need = <T extends object = Viewer>(viewer: T | null): T => {
   if (!viewer) throw new Refused("signin");
   return viewer;
 };

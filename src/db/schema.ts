@@ -141,6 +141,9 @@ export const mail = shared.table("mail", { day: text().notNull(), what: text().n
 export const live = shared.table("live", { kind: text().notNull(), name: text().notNull(), key: text().notNull(), value: text().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name, t.key] })]);
 export const liveAlarm = shared.table("live_alarm", { kind: text().notNull(), name: text().notNull(), at: whole().notNull() }, (t) => [primaryKey({ columns: [t.kind, t.name] })]);
 
+/** Which account opened each running game: src/worker/hosting.ts. */
+export const hosting = pgTable("hosting", { code: text().primaryKey(), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), at: whole().notNull() }, (t) => [index("hosting_user").on(t.userId)]);
+
 // ---------------------------------------------------------------- the two searches: the database fills them itself, migrations/0003_search.sql
 
 export const quizSearch = pgTable("quiz_search", { id: text().primaryKey(), theme: text(), words: tsvector().notNull(), asks: text().array().notNull() }, (t) => [index("quiz_search_words").using("gin", t.words), index("quiz_search_asks").using("gin", t.asks)]);
