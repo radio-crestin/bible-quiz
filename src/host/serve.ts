@@ -149,8 +149,12 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
   return { server, metrics, stop };
 }
 
-/** The built files, with the rules of their _headers file, as Cloudflare serves them. All are known at the start: a new version is a new process. */
-export async function files(folder: string) {
+const KEPT_S = 7 * 24 * 3600;
+/**
+ * The built files, with the rules of their _headers file, as Cloudflare serves them. All are known at the start: a new version is a new process.
+ * `link`: to other copies of the site. While a new version comes, a page that one version gave may ask the other one for its files: those under /assets/, whose names change with what is in them, are lent to all.
+ */
+export async function files(folder: string, link?: Link) {
   const known = new Map<string, { path: string; tag: string; headers: Record<string, string> }>();
   const rules = rulesOf(await Bun.file(join(folder, "_headers")).text().catch(() => ""));
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
@@ -163,10 +167,22 @@ export async function files(folder: string) {
     if (at.endsWith("/index.html")) known.set(at.slice(0, -"index.html".length), file);
     else if (at.endsWith(".html")) known.set(at.slice(0, -".html".length), file);
   }
+  const lent = /^\/assets\//;
+  const lend = async () => {
+    for (const [at, { path, tag, headers }] of known) if (lent.test(at)) {
+      const file = Bun.file(path);
+      await link!.put(`file:${at}`, JSON.stringify({ headers: { etag: tag, "content-type": file.type, ...headers }, body: Buffer.from(await file.arrayBuffer()).toString("base64") }), KEPT_S);
+    }
+  };
+  if (link) (link.back = () => void lend().catch((error) => console.error("the pages' files are not lent:", error)))();
   return {
     async fetch(asked: Request | URL | string): Promise<Response> {
       const request = asked instanceof Request ? asked : new Request(asked);
-      const file = known.get(decoded(new URL(request.url).pathname));
+      const at = decoded(new URL(request.url).pathname), file = known.get(at);
+      if (!file && link && lent.test(at) && request.method === "GET") {
+        const other = await link.get(`file:${at}`);
+        if (other) return (({ headers, body }) => new Response(Buffer.from(body, "base64"), { headers }))(JSON.parse(other) as { headers: Record<string, string>; body: string });
+      }
       if (!file) return new Response(null, { status: 404 });
       if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
       const body = Bun.file(file.path); // Bun sends it from the disk, also the part that a browser asks for: Safari plays a film or a song only so
@@ -209,14 +225,14 @@ function rulesOf(text: string) {
 
 /**
  * At most `limit` times in each `period` seconds for one key. The keys are forgotten when their time is over, and are kept nowhere else.
- * `link`: to other copies of the site. All of them count together then, under this `name`; while Redis is away each counts for itself.
+ * `together`: with the other copies of the site, under this name. While Redis is away each counts for itself.
  */
-export function limiter({ limit, period, name = "", link }: { limit: number; period: number; name?: string; link?: Link }) {
+export function limiter({ limit, period }: { limit: number; period: number }, together?: { name: string; link: Link }) {
   let counts = new Map<string, number>(), until = 0;
   return {
     async limit({ key }: { key: string }): Promise<{ success: boolean }> {
-      const together = link?.up ? await link.count(`${name} ${key}`, period) : null;
-      if (together !== null) return { success: together <= limit };
+      const all = together?.link.up ? await together.link.count(`${together.name} ${key}`, period) : null;
+      if (all !== null) return { success: all <= limit };
       const now = Date.now();
       if (now >= until) [counts, until] = [new Map(), now + period * 1000];
       const n = (counts.get(key) ?? 0) + 1;

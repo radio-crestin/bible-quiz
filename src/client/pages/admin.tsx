@@ -61,7 +61,7 @@ function useWaiting() {
 
 // ---------------------------------------------------------------- at a glance
 
-type Now = ReturnType<typeof playingNow> & { totals: Totals };
+type Now = Awaited<ReturnType<typeof playingNow>> & { totals: Totals };
 const EVERY_MS = 10_000;
 
 function Overview() {

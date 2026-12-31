@@ -125,6 +125,31 @@ export function toJson(value: unknown): string {
   return json;
 }
 
+/**
+ * What goes to an object of another copy, or comes from it: as toJson, but a field that is there and undefined stays so, as within one process. Of a quiz without pictures that takes the place of one with them, just that has to arrive.
+ * It is written as a text that begins with a zero; one of somebody's own that begins so gets one more, so nobody can write it for us.
+ */
+export function pack(value: unknown): string {
+  return JSON.stringify({ value }, function (this: any, key, short) {
+    const real = this[key];
+    if (real === undefined) return "\0";
+    if (typeof real === "string") return real.startsWith("\0") ? `\0${real}` : real;
+    if (real === null || typeof real === "boolean" || (typeof real === "number" && Number.isFinite(real)) || Array.isArray(real) || Object.getPrototypeOf(real) === Object.prototype) return short;
+    throw new TypeError(`Not for another copy: "${key}" is ${real?.constructor?.name ?? typeof real}`);
+  });
+}
+export function unpack(text: string): any {
+  const all = JSON.parse(text) as { value: unknown };
+  const put = (of: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(of)) {
+      if (typeof value === "string" && value.startsWith("\0")) of[key] = value.length === 1 ? undefined : value.slice(1);
+      else if (typeof value === "object" && value !== null) put(value as Record<string, unknown>);
+    }
+  };
+  if (text.includes('"\\u0000')) put(all);
+  return all.value;
+}
+
 export interface ListOptions { prefix?: string; start?: string; startAfter?: string; end?: string; reverse?: boolean; limit?: number }
 
 /** `kv` answers at once; the other calls are the same with promises. */
@@ -416,8 +441,8 @@ class Cell {
 
 const keyOf = (kind: string, name: string) => `${kind}\n${name}`;
 
-/** How another copy answers: with something, with nothing, that it went wrong, or that the object is not there any more. */
-const [SAID, DONE, FAILED, GONE] = [1, 2, 3, 4];
+/** How another copy answers: with something, that it went wrong, or that the object is not there any more. */
+const [SAID, FAILED, GONE] = [1, 2, 3];
 const MOVED = Symbol("moved");
 
 export class LiveHost {
@@ -517,9 +542,9 @@ export class LiveHost {
     }
   }
 
-  /** One of an object's methods, here. What is handed over is a copy: neither side can change the other's. With other copies of the site it is only what JSON keeps, wherever the object is. */
+  /** One of an object's methods, here. What is handed over is a copy: neither side can change the other's. With other copies of the site it is only what `pack` takes, wherever the object is. */
   private call(kind: string, id: LiveId, method: string, given: unknown[]): Promise<unknown> {
-    const copy = <V>(value: V): V => (this.link ? JSON.parse(toJson(value)) : structuredClone(value));
+    const copy = <V>(value: V): V => (this.link ? unpack(pack(value)) : structuredClone(value));
     const own = method === "fetch" ? <V>(value: V) => value : <V>(value: V) => (typeof value === "object" && value !== null ? copy(value) : value);
     const copies = given.map(own);
     return this.cell(kind, id).enter(async (object) => {
@@ -1039,22 +1064,15 @@ export class LiveHost {
       for (const n of shares) this.seen.holders[n] = from;
       this.tellNews();
     };
-    on.call = (from, text, n: number, kind: string, name: string, method: string, without: number[]) => {
-      const given = JSON.parse(text) as unknown[];
-      for (const i of without) given[i] = undefined;
-      void this.forAnother(from, n, kind, name, async () => {
-        const said = await this.call(kind, { name }, method, given);
-        link.answer(from, n, said === undefined ? DONE : SAID, said === undefined ? "" : toJson(said));
-      });
-    };
+    on.call = (from, text, n: number, kind: string, name: string, method: string) => void this.forAnother(from, n, kind, name, async () => link.answer(from, n, SAID, pack(await this.call(kind, { name }, method, unpack(text)))));
     on.open = (from, text, n: number, id: number, kind: string, name: string) => void this.forAnother(from, n, kind, name, async () => {
       const { url, headers, net } = JSON.parse(text) as { url: string; headers: [string, string][]; net: string };
       const answer = (await this.call(kind, { name }, "fetch", [new Request(url, { headers })])) as Response, socket = socketOf(answer);
-      if (!socket) return link.answer(from, n, SAID, JSON.stringify({ status: answer.status }));
+      if (!socket) return link.answer(from, n, SAID, pack({ status: answer.status }));
       const key = `${from} ${id}`, { answersItself: reply } = this.cell(kind, { name });
       socket.from = net;
       this.afar.set(key, socket);
-      link.answer(from, n, SAID, JSON.stringify({ status: 101, reply }));
+      link.answer(from, n, SAID, pack({ status: 101, reply: reply && { ...reply } }));
       socket.opened({
         send: (data) => {
           if (typeof data !== "string") throw new TypeError("Between copies of the site a socket says text only");
@@ -1072,8 +1090,8 @@ export class LiveHost {
     };
     on.hears = (_, text, ...ids: number[]) => { for (const id of ids) try { this.fronts.get(id)?.ws.send(text); } catch { /* it is closing */ } };
     on.closes = (_, reason, id: number, code?: number) => this.fronts.get(id)?.ws.close(code, reason);
-    on.all = (from, text, n: number, name: string) => void (async () => this.answers.get(name)?.(...(JSON.parse(text) as unknown[])))()
-      .then((said) => link.answer(from, n, SAID, toJson(said ?? null)), (error) => (console.error(`${name}, for another copy:`, error), link.answer(from, n, FAILED, "{}")));
+    on.all = (from, text, n: number, name: string) => void (async () => pack(await this.answers.get(name)?.(...(unpack(text) as unknown[]))))()
+      .then((said) => link.answer(from, n, SAID, said), (error) => (console.error(`${name}, for another copy:`, error), link.answer(from, n, FAILED, pack({}))));
   }
 
   /** Something that another copy asks of an object which is here, as far as that copy knows. */
@@ -1084,21 +1102,20 @@ export class LiveHost {
       await work();
     } catch (error) {
       const { name: _, message, stack: __, ...more } = error as Error;
-      link.answer(from, n, FAILED, JSON.stringify({ ...more, message, is: (error as Error).constructor?.name }));
+      link.answer(from, n, FAILED, JSON.stringify({ value: { ...more, message, is: (error as Error).constructor?.name } })); // whatever else such an error has, it must not fail here too
     }
   }
 
   private said({ how, text }: { how: number; text: string }) {
     if (how === FAILED) {
-      const { is, ...error } = JSON.parse(text) as { is: string; message: string };
+      const { is, ...error } = unpack(text) as { is: string; message: string };
       throw Object.hasOwn(this.errors, is) ? this.errors[is]!(error) : new Error(error.message ?? "it failed at another copy of the site");
     }
-    return how === GONE ? MOVED : how === DONE ? undefined : JSON.parse(text);
+    return how === GONE ? MOVED : unpack(text);
   }
 
   private async callThere(at: string, kind: string, name: string, method: string, given: unknown[]) {
-    const without = given.flatMap((value, i) => (value === undefined ? [i] : []));
-    return this.said(await this.link!.ask(at, "call", toJson(given.map((value) => value ?? null)), [kind, name, method, without]));
+    return this.said(await this.link!.ask(at, "call", pack(given), [kind, name, method]));
   }
 
   /** A browser's socket whose object is at another copy. What each side says goes on to the other, and pings are answered here. */
@@ -1135,7 +1152,7 @@ export class LiveHost {
 
   /** Asks all copies, this one too. One that does not answer soon is left out. */
   async askAll<T>(name: string, ...asked: unknown[]): Promise<T[]> {
-    const { link } = this, text = toJson(asked);
+    const { link } = this, text = pack(asked);
     const others = link ? [...this.seen.there].filter((copy) => copy !== link.me) : [];
     const said = await Promise.allSettled([(async () => this.answers.get(name)?.(...asked))(), ...others.map(async (copy) => this.said(await link!.ask(copy, "all", text, [name], 1000)))]);
     return said.flatMap((one) => (one.status === "fulfilled" && one.value != null ? [one.value as T] : []));

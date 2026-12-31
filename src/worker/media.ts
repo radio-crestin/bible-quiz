@@ -34,7 +34,7 @@ export class Media {
   private readonly links = new Map<string, { url: string; until: number }>();
 
   /**
-   * `url`, `secret`: of the program that keeps the files. Without them people can add none; the site is the same otherwise.
+   * `url`, `secret`: of the program that keeps the files; with commas between them, of several that share the work. Without them people can add none; the site is the same otherwise.
    * `everywhere`: the parts of the database of all the domains, which share the room for all. Two files begun at two domains in the same moment may pass it, by their own size.
    */
   constructor(private readonly db: Database, private readonly url: string, private readonly secret: string, private readonly free = { person: PER_PERSON, all: FOR_ALL }, private readonly everywhere: readonly string[] = ["public"]) {}
@@ -43,10 +43,33 @@ export class Media {
     return Boolean(this.url && this.secret);
   }
 
-  private ask(path: string, init: RequestInit = { method: "POST" }, ms = ASK_MS) {
-    return fetch(`${this.url}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${this.secret}` }, signal: AbortSignal.timeout(ms) });
+  /** Those programs, from the one that this file has. Each has a disk of its own for the files on their way, so all of one file goes to the same one, whichever others come or go. */
+  private placesOf(id: string) {
+    return this.url.split(",").map((url) => ({ url, by: Bun.hash.xxHash32(`${id} ${url}`) })).sort((a, b) => b.by - a.by).map(({ url }) => url);
   }
-  private tell = (path: string, ids: string[]) => this.ask(path, { method: "POST", body: JSON.stringify({ ids }), headers: { "content-type": "application/json" } });
+  private ask(at: string, path: string, init: RequestInit = { method: "POST" }, ms = ASK_MS) {
+    return fetch(`${at}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${this.secret}` }, signal: AbortSignal.timeout(ms) });
+  }
+  private tell = (at: string, path: string, ids: string[]) => this.ask(at, path, { method: "POST", body: JSON.stringify({ ids }), headers: { "content-type": "application/json" } });
+  /** Each program with those of the files that it has. */
+  private byPlace(ids: string[]) {
+    const all = new Map<string, string[]>();
+    for (const id of ids) { const [at] = this.placesOf(id); all.set(at!, [...(all.get(at!) ?? []), id]); }
+    return [...all];
+  }
+  /** How these are doing, null when one of the programs does not say. One that has nothing of a file may be new: whoever began it knows, or the bucket. */
+  private async stands(ids: string[]): Promise<Record<string, Stand> | null> {
+    const ask = async (at: string, some: string[]) => { const answer = await this.tell(at, "/stands", some).catch(() => null); return answer?.ok ? ((await answer.json()) as Record<string, Stand>) : null; };
+    const said = await Promise.all(this.byPlace(ids).map(([at, some]) => ask(at, some)));
+    if (said.includes(null)) return null;
+    const all = Object.assign({}, ...said) as Record<string, Stand>, gone = ids.filter((id) => all[id]?.state === "gone"), urls = this.url.split(",");
+    if (!gone.length || urls.length === 1) return all;
+    for (const more of await Promise.all(urls.map((at) => ask(at, gone)))) {
+      if (!more) return null; // it may be the one that has it
+      for (const id of gone) if (more[id] && more[id].state !== "gone") all[id] = more[id];
+    }
+    return all;
+  }
 
   /** Room for a file of so many bytes. All limits are looked at in the statement that takes it, so that many at once cannot pass them. */
   async begin(viewer: Viewer | null, size: number): Promise<string> {
@@ -79,7 +102,7 @@ export class Media {
     if (!row) throw new Refused("missing");
     if (!bytes.byteLength || bytes.byteLength > PIECE || !Number.isInteger(at) || at < 0) throw new Refused("invalid", "a piece has 1 byte to 2 MB");
     if (row.state !== "coming") return { at: row.sent }; // one that came twice
-    const answer = await this.ask(`/piece?id=${id}&size=${row.sent}&at=${at}&by=${secretHash(`files of ${viewer!.id}`).slice(0, 16)}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
+    const answer = await this.ask(this.placesOf(id)[0]!, `/piece?id=${id}&size=${row.sent}&at=${at}&by=${secretHash(`files of ${viewer!.id}`).slice(0, 16)}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
     const said = (await answer?.json().catch(() => null)) as { at: number; error?: string } | null;
     if (!answer || !said) throw new Refused("away");
     if (answer.ok && said.at === row.sent) {
@@ -106,9 +129,9 @@ export class Media {
   /** Asks how those on their way are doing, and writes down what is new. `stands`: null when nobody answers. */
   private async settle(ids: string[]): Promise<{ stands: Record<string, Stand> | null; news: boolean }> {
     if (!ids.length || !this.on) return { stands: this.on ? {} : null, news: false };
-    const answer = await this.tell("/stands", ids).catch(() => null);
-    if (!answer?.ok) return { stands: null, news: false };
-    const stands = (await answer.json()) as Record<string, Stand>, write: [id: string, was: SQL, now: Partial<typeof files.$inferInsert>][] = [];
+    const stands = await this.stands(ids);
+    if (!stands) return { stands: null, news: false };
+    const write: [id: string, was: SQL, now: Partial<typeof files.$inferInsert>][] = [];
     for (const [id, s] of Object.entries(stands)) {
       if (s.state === "making") write.push([id, or(eq(files.state, "coming"), and(eq(files.state, "making"), isNull(files.kind)))!, { state: "making", kind: s.kind }]);
       if (s.state === "ready") write.push([id, COMING, (({ kind, bytes, width, height, seconds, sound }: Facts) => ({ state: "ready" as const, kind, size: bytes, width, height, seconds: seconds ?? null, sound: sound === undefined ? null : Number(sound) }))(s.facts)]);
@@ -156,7 +179,8 @@ export class Media {
     if (!this.on || !(NAMES as readonly string[]).includes(name)) return null;
     const key = `${id}/${name}`, now = Date.now(), known = this.links.get(key);
     if (known && known.until > now) return known.url;
-    const answer = await this.ask(`/link?id=${id}&name=${name}`).catch(() => null);
+    let answer: Response | null = null;
+    for (const at of this.placesOf(id)) if (!answer?.ok) answer = await this.ask(at, `/link?id=${id}&name=${name}`).catch(() => null); // each of them can say it: one that is away hides no picture
     if (!answer?.ok) throw new Refused("away");
     const { url } = (await answer.json()) as { url: string };
     if (this.links.size > 5000) this.links.clear();
@@ -166,7 +190,7 @@ export class Media {
 
   private async drop(ids: string[]) {
     if (!ids.length) return;
-    if (!(await this.tell("/drop", ids)).ok) throw new Error("the files could not be deleted"); // they stay written down, and it is tried again
+    if ((await Promise.all(this.byPlace(ids).map(([at, some]) => this.tell(at, "/drop", some)))).some((answer) => !answer.ok)) throw new Error("the files could not be deleted"); // they stay written down, and it is tried again
     for (const id of ids) for (const name of [...NAMES, FACTS]) this.links.delete(`${id}/${name}`);
     await this.db.write((db) => db.delete(files).where(and(these(ids), sql`NOT ${used()}`)));
   }

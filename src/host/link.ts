@@ -35,6 +35,8 @@ export class Link {
   readonly on: Record<string, Hear> = {};
   /** What went on with this copy is over, null for all of them. */
   lost: (who: string | null) => void = () => {};
+  /** Redis is there again, and has forgotten all it had. */
+  back = () => {};
   private ends: { listens: RedisClient; says: RedisClient } | null = null;
   private readonly out = new Map<string, { frames: Frame[]; texts: string[]; letters: number }>();
   private readonly asked = new Map<number, { of: string; what: string; ok: (said: { how: number; text: string }) => void; no: (why: Error) => void; timer: ReturnType<typeof setTimeout> }>();
@@ -84,10 +86,11 @@ export class Link {
       for (const one of Object.values(ends)) one.onclose = nothing, one.close();
       return this.later((error as Error).message);
     }
-    if (this.tries) console.log("Redis is back");
+    const again = this.tries > 0;
     this.tries = 0;
     [this.ends, this.up, this.heard, this.looked] = [ends, true, Date.now(), Date.now()];
     this.say(EVERYONE, "new"); // first of all: whatever the others still had under way with us is over
+    if (again) console.log("Redis is back"), this.back();
   }
 
   private later(why = "") {

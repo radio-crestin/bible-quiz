@@ -32,7 +32,7 @@ class Counter extends LiveObject<{ made: string[] }> {
   async all() { return this.told; }
   async away() { return this.ctx.away; }
   async slow(ms: number, n: number) { await Bun.sleep(ms); return this.add(n); }
-  async given(a?: string, b = "usual", c?: { x?: number }) { return [a ?? "none", b, c ?? null]; }
+  async given(a?: string, b = "usual", c?: { x?: number }) { return [a ?? "none", b, c]; }
   async nothing() {}
   async full() { throw new Crowded(); }
   async wrong() { throw new Error("on purpose"); }
@@ -134,8 +134,10 @@ describe("several copies", () => {
   test("what an object is given and gives back is the same from another copy: what was left out, nothing at all, and errors by their kind", async () => {
     const [a, b] = await copies(2), there = a!.counters.getByName(at(b!)), here = b!.counters.getByName(at(b!));
     for (const counter of [there, here]) {
-      expect(await counter.given()).toEqual(["none", "usual", null]);
-      expect(await counter.given(undefined, undefined, { x: undefined })).toEqual(["none", "usual", {}]);
+      expect(await counter.given()).toStrictEqual(["none", "usual", undefined]);
+      expect(await counter.given(undefined, undefined, { x: undefined })).toStrictEqual(["none", "usual", { x: undefined }]); // the field is there: put over another one, it takes that one's away
+      expect(await counter.given("\0", "\0\0b", { x: 1 })).toStrictEqual(["\0", "\0\0b", { x: 1 }]); // nobody can write our way to say so
+      await expect(counter.given(new Map() as never)).rejects.toThrow("Not for another copy");
       expect(await counter.given("ș\n\"", "b", { x: 1 })).toEqual(["ș\n\"", "b", { x: 1 }]);
       expect(await counter.nothing()).toBeUndefined();
       await expect(counter.full()).rejects.toBeInstanceOf(Crowded);
@@ -290,7 +292,7 @@ describe("several copies", () => {
   test("a Redis that keeps its connections and says nothing counts as gone after some seconds, and nobody waits for it: neither a visitor nor a limit", async () => {
     const where = await place(), [a, b] = (await copies(2, where)) as [Copy, Copy];
     if (!where.redis) return;
-    const few = limiter({ limit: 2, period: 60, name: "few", link: a.link }), there = await listen(b, at(a));
+    const few = limiter({ limit: 2, period: 60 }, { name: "few", link: a.link }), there = await listen(b, at(a));
     where.redis.freeze(true);
     const from = Date.now();
     expect(await few.limit({ key: "x" })).toEqual({ success: true });
@@ -305,7 +307,7 @@ describe("several copies", () => {
   test("a limit is one for all copies, for each key and each limit by itself; while Redis is away each copy counts alone", async () => {
     const where = await place(), links = [new Link(where.at, where.name), new Link(where.at, where.name), new Link(where.at, where.name)];
     for (const link of links) await link.start(), stops.push(() => link.close());
-    const [few, other] = ["few", "other"].map((name) => links.map((link) => limiter({ limit: 10, period: 1, name, link })));
+    const [few, other] = ["few", "other"].map((name) => links.map((link) => limiter({ limit: 10, period: 1 }, { name, link })));
     const ask = async (key: string, by = few!) => (await Promise.all(Array.from({ length: 45 }, (_, i) => by[i % 3]!.limit({ key })))).filter((said) => said.success).length;
     expect(await Promise.all([ask("a"), ask("b"), ask("a", other)])).toEqual([10, 10, 10]);
     await Bun.sleep(1100);
