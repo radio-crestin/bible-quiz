@@ -734,6 +734,64 @@ describe("in a game", () => {
     leads.say({ t: "end" });
   }));
 
+  test("after a game alone whoever has no account may sign in and has that game kept; on the leaderboard only after a yes with a name, which the next games then use", () => visit(async (page) => {
+    const quizId = `test-solo-${crypto.randomUUID().slice(0, 8)}`, text = (s: string) => ({ ro: s, en: s });
+    await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ('${quizId}', 1, 1, '${JSON.stringify({ format: "bible-quiz/1", title: text("The ark"), description: text(""), slides: [{ type: "question", text: text("Who built it?"), showText: true, seconds: 60, points: 1000, reference: text(""), options: [{ text: text("Noah"), correct: true }, { text: text("Lot"), correct: false }] }] })}', 0, 0)`);
+    try {
+      const { code, token } = (await new Person().send("POST", "/api/games", { quizId, alone: true })).body, board = async () => (await new Person().send("GET", `/api/quizzes/${quizId}/top`)).body.top;
+      await page.goto(`${SITE}/en/`);
+      await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+      await page.goto(`${SITE}/en/${code}`);
+      const end = page.locator(".solo-end"), kept = end.locator("[role=status]");
+      const play = async () => {
+        await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 10_000 });
+        await end.waitFor({ timeout: 15_000 });
+      };
+      await play();
+      // It asks for nothing: the next game, or another one, is there as well.
+      await button(page, "Play again").waitFor();
+      await end.getByRole("button", { name: "Put me on the leaderboard" }).waitFor();
+      await end.getByRole("button", { name: "Sign in" }).click();
+      await page.getByText("Your result is kept as soon as you sign in.").waitFor();
+      await page.locator(".top .back").click(); // not now
+      await end.getByRole("button", { name: "Sign in" }).click();
+      await button(page, "Create a new account").click();
+      const email = `solo-${crypto.randomUUID()}@example.com`;
+      await page.locator("input[name=email]").fill(email);
+      await page.locator("input[name=password]").fill("o-parola-buna");
+      await page.locator("form.sign-in button[type=submit]").click();
+      await kept.waitFor();
+      expect(await kept.innerText()).toContain("This result is kept in My results");
+      expect(await sql(`SELECT s.hits FROM solo_game s JOIN "user" u ON u.id = s.user_id WHERE u.email = '${email}'`)).toEqual([{ hits: 1 }]);
+      expect(await board()).toEqual([]);
+      await end.getByRole("button", { name: "Put me on the leaderboard" }).click();
+      await page.locator("dialog #name").fill("Clever Fox");
+      await page.locator("dialog button[type=submit]").click();
+      await end.getByText("1st place").waitFor();
+      const [row, ...more] = await board();
+      expect([row.name, row.alone, more]).toEqual(["Clever Fox", true, []]);
+      expect(row.score).toBeWithin(200, 501);
+      // Removed, it does not come back with the page; the next game goes there by itself, under the name they chose.
+      await page.evaluate((id) => fetch(`/api/results?quiz=${id}`, { method: "DELETE" }), quizId);
+      await page.reload();
+      await end.getByRole("button", { name: "Put me on the leaderboard" }).waitFor({ timeout: 15_000 });
+      expect(await board()).toEqual([]);
+      await button(page, "Play again").click();
+      await play();
+      await end.getByText("1st place").waitFor();
+      expect((await board()).map((r: any) => r.name)).toEqual(["Clever Fox"]);
+      await page.goto(`${SITE}/en/results`);
+      await page.locator(".own").nth(1).locator("li").nth(1).waitFor(); // both games
+      expect(await page.locator(".own").first().innerText()).toContain("played alone");
+      // Google sent them back without signing them in: the way to their game is still there.
+      await page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
+      await page.goto(`${SITE}/en/login?game=${code}&error=access_denied`);
+      expect(await page.getByRole("link", { name: "Back to the result" }).getAttribute("href")).toContain(`/${code}`);
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${quizId}'`);
+    }
+  }), 60_000);
+
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), text = (ro: string, en: string) => ({ ro, en });
     const quizId = (await maker.send("POST", "/api/quizzes", {

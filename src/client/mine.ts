@@ -1,4 +1,4 @@
-import type { OwnResult } from "../shared/results";
+import type { OwnResult, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
 import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
 import { store, useStore } from "./store";
@@ -10,6 +10,18 @@ const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURICompon
 export const keyFor = async (quizId: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId })).key;
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
 export const removeResults = (quizId?: string) => call("DELETE", of(quizId));
+
+/** What the account played alone. */
+export const soloGames = () => call<SoloGame[]>("GET", "/api/me/alone");
+export const removeSolo = (of: string, game?: string) => call("DELETE", `/api/me/alone?of=${of}${game ? `&game=${encodeURIComponent(game)}` : ""}`);
+
+const TOP_NAME = "bq:top-name";
+/** The name this person last chose for the leaderboard, in this browser and with this account or none. Only that one is ever put there without asking: the last name played with may have been meant for friends. */
+export const topName = (): string | null => {
+  const { of, name } = JSON.parse(localStorage.getItem(TOP_NAME) ?? "{}") as { of?: string; name?: string };
+  return of === (me.value?.id ?? "") ? (name ?? null) : null;
+};
+export const keepTopName = (name: string) => localStorage.setItem(TOP_NAME, JSON.stringify({ of: me.value?.id ?? "", name }));
 
 const TOP = "bq:top";
 /** The name last played with in this browser: the next game begins with it, and so nobody types theirs each time. */

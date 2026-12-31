@@ -46,6 +46,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/me/name` | signed in | | Their nickname |
 | `POST /api/me/top` | signed in | | Whether they want to be on the leaderboards |
 | `GET /api/me/data` | signed in | All that is kept about them | |
+| `GET /api/me/alone` | signed in | The finished games they played alone, that their own account keeps | |
+| `DELETE /api/me/alone` | signed in | | One of those games of theirs, or all |
 | `GET /api/quizzes` | anyone | Cards of the public quizzes, without the questions. With `mine`, one's own: signed in only | |
 | `GET /api/quizzes/:id/page` | anyone | What the page of a public quiz says: its title, subject, sources, and its questions with their options. Never which is right, nor the verse or the explanation; of a question of ebiblia.pro, only that there is one | |
 | `GET /api/listed` | anyone | How many public quizzes there are of each theme, and what they are about | |
@@ -79,6 +81,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/games/:code/quiz` | host | | The game's next quiz |
 | `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
+| `POST /api/games/:code/keep` | signed in | Whether their account has it now: a finished game that they played alone, as whoever has its player's key | Keeps it with their account |
+| `POST /api/games/:code/top` | player | This browser's cookie for its own results | Puts their finished game played alone on the quiz's leaderboard, under the name they chose. The points come from the game |
 | `GET /api/online` | anyone | The public quizzes where people wait to play, and how many | |
 | `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz |
 | `POST /api/results/key` | anyone | This browser's key for its own result of one quiz | |

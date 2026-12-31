@@ -11,7 +11,7 @@ const HOUR = 3_600_000;
 const KEPT_MS = KEPT_DAYS * 24 * HOUR;
 const SHOWN = 50;
 
-/** One finished online game of someone who agreed to be on the leaderboard. */
+/** One finished game of someone who agreed to be on the leaderboard, with the points it counts for. */
 export interface NewResult extends Place { player: string }
 /** A quiz, and the hash of a browser's key for it. */
 export type Mine = [quizId: string, player: string];
@@ -32,8 +32,8 @@ export class Results {
     await this.db.write(async (db) => {
       const same = await db.select({ id: quizzes.id }).from(quizzes).where(and(eq(quizzes.id, quizId), eq(quizzes.version, quiz.version), eq(quizzes.public, 1))).for("key share"); // it cannot be deleted meanwhile
       if (!same.length) return;
-      await db.insert(result).values([...best.values()].map(({ player, name, score, hits, at }) => ({ quizId, player, name, score, hits, at }))).onConflictDoUpdate({
-        target: [result.quizId, result.player], set: { name: sql`excluded.name`, score: sql`excluded.score`, hits: sql`excluded.hits`, at: sql`excluded.at` },
+      await db.insert(result).values([...best.values()].map(({ player, name, score, hits, alone, at }) => ({ quizId, player, name, score, hits, alone, at }))).onConflictDoUpdate({
+        target: [result.quizId, result.player], set: { name: sql`excluded.name`, score: sql`excluded.score`, hits: sql`excluded.hits`, alone: sql`excluded.alone`, at: sql`excluded.at` },
         setWhere: or(sql`excluded.score > ${result.score}`, lte(result.at, now - KEPT_MS)),
       });
     });
@@ -41,7 +41,7 @@ export class Results {
 
   async top(quizId: string, now: number): Promise<Place[]> {
     const { placeholder: place } = sql;
-    return this.db.often("top", (read) => read.select({ name: result.name, score: result.score, hits: result.hits }).from(result)
+    return this.db.often("top", (read) => read.select({ name: result.name, score: result.score, hits: result.hits, alone: result.alone }).from(result)
       .where(and(eq(result.quizId, place("quizId")), gt(result.at, place("since")))).orderBy(desc(result.score), result.at).limit(place("most")), { quizId, since: now - KEPT_MS, most: SHOWN });
   }
 
@@ -55,7 +55,7 @@ export class Results {
     if (!mine.length) return [];
     const kept = now - KEPT_MS, other = alias(result, "other");
     const rows = await this.db.read.select({
-      quizId: result.quizId, name: result.name, score: result.score, hits: result.hits, at: result.at, title: sql<string>`${quizzes.card}::json ->> 'title'`,
+      quizId: result.quizId, name: result.name, score: result.score, hits: result.hits, alone: result.alone, at: result.at, title: sql<string>`${quizzes.card}::json ->> 'title'`,
       place: sql<number>`(SELECT count(*) + 1 FROM ${result} ${other} WHERE ${other.quizId} = ${result.quizId} AND ${other.at} > ${kept} AND (${other.score} > ${result.score} OR (${other.score} = ${result.score} AND ${other.at} < ${result.at})))`,
     }).from(result).innerJoin(quizzes, eq(quizzes.id, result.quizId)).where(and(these(mine), gt(result.at, kept))).orderBy(desc(result.at));
     return rows.map(({ at, title, ...r }) => ({ ...r, title: JSON.parse(title), until: at + KEPT_MS }));

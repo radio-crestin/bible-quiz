@@ -7,7 +7,7 @@ import { changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
+import { keepName, keepTopName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
@@ -18,6 +18,9 @@ import { WarmAll } from "../warm-up";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
+import { useHold } from "../route";
+import { SoloEnd, useKept } from "../solo-end";
+import { Login } from "./account";
 import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -56,6 +59,7 @@ export function Entry({ view, game }: { view: View; game: Live }) {
     const key = !shown ? undefined : random ? anyKey() : await keyFor(view.quizId!);
     keepName(name!);
     setTried(name!);
+    if (shown && !random) keepTopName(name!);
     game.say({ t: "join", name: name!, key });
   };
   const enter = () => ready && (onTop === null ? setAsks("join") : void act(async () => {
@@ -215,10 +219,12 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
+  const kept = useKept(view, view.way === "alone"), [signs, setSigns] = useState(false);
+  useHold(signs && kept.who === null, () => setSigns(false));
   if (waiting) return <Suspense view={view} />;
+  if (signs && kept.who === null) return <Login stay lead={t.soloSign} onBack={() => setSigns(false)} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
-      {view.way === "alone" && <p class="fine">{t.notKept}</p>}
       {view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
@@ -233,6 +239,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
+      {view.way === "alone" && <SoloEnd view={view} score={me.score} kept={kept} onSign={() => setSigns(true)} />}
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}

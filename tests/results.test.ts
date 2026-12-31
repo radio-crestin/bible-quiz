@@ -1,7 +1,8 @@
 import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import type { Slide } from "../src/shared/quiz";
-import { KEPT_DAYS } from "../src/shared/results";
+import { KEPT_DAYS, countedAlone } from "../src/shared/results";
 import { type NewResult, Results } from "../src/worker/results";
+import { MOST_KEPT, keepGame, keptGames } from "../src/worker/solo";
 import { Media } from "../src/worker/media";
 import { Vault } from "../src/worker/vault";
 import { table } from "./database";
@@ -20,7 +21,7 @@ async function tables() {
   for (const id of ["one", "two"]) await (await db.query("INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) VALUES (?, 'ana', 1, 1, ?, 0, 0)").run(id, JSON.stringify(quiz())));
   return { db, d1, results: new Results(d1), quizzes };
 }
-const won = (player: string, score: number, hits = 1): NewResult => ({ player, name: `Name of ${player}`, score, hits });
+const won = (player: string, score: number, hits = 1): NewResult => ({ player, name: `Name of ${player}`, score, hits, alone: false });
 
 test("the board is by points, with one row for each player: their best game", async () => {
   const { results } = await tables();
@@ -34,6 +35,37 @@ test("the board is by points, with one row for each player: their best game", as
   const top = await results.top("one", NOW);
   for (const m of mine) expect(top[m.place - 1]!.name).toBe(m.name);
   expect(await results.top("two", NOW)).toEqual([]); // each quiz has its own
+});
+
+test("a game played alone and one with others share a player's row: the better one stays, and says which it was", async () => {
+  const { results } = await tables(), alone = (score: number) => ({ ...won("a", score), alone: true });
+  const row = async () => (await results.top("one", NOW)).map((r) => [r.score, r.alone]);
+  await results.save("one", slides(), [alone(400)], NOW);
+  expect(await row()).toEqual([[400, true]]);
+  await results.save("one", slides(), [won("a", 700)], NOW);
+  expect(await row()).toEqual([[700, false]]);
+  await results.save("one", slides(), [alone(500)], NOW); // a game with others is never replaced by a lesser one alone
+  expect(await row()).toEqual([[700, false]]);
+  expect(await results.mine([["one", "a"]], NOW)).toMatchObject([{ score: 700, alone: false }]);
+});
+
+test("whatever a game brings with others, the same one alone brings less, and never a part of a point", () => {
+  for (const score of [1, 2, 999, 1000, 13_535, 100_000]) {
+    expect(countedAlone(score)).toBeLessThan(score);
+    expect(Number.isInteger(countedAlone(score))).toBe(true);
+  }
+});
+
+test("an account keeps its newest games played alone, up to a limit, and another account's are left as they are", async () => {
+  const { d1 } = await tables();
+  const game = (n: number, id = `g${n}`) => ({ id, quizId: "one", title: t("Quiz"), score: n, hits: 1, questions: 1, at: NOW + n });
+  await d1.pool.query("INSERT INTO solo_game SELECT 'old' || n, 'ana', 'one', '{}', 1, 1, 1, n FROM generate_series(1, $1) AS n", [MOST_KEPT]);
+  expect(await keepGame(d1, "dan", game(0, "his"))).toBe(true);
+  expect(await keepGame(d1, "ana", game(1))).toBe(true);
+  const kept = await keptGames(d1, "ana");
+  expect([kept.length, kept[0]!.id, kept.at(-1)!.id]).toEqual([MOST_KEPT, "g1", "old2"]);
+  expect(await keepGame(d1, "ana", game(0, "his"))).toBe(false);
+  expect((await keptGames(d1, "dan")).map((g) => g.id)).toEqual(["his"]);
 });
 
 test("only a public quiz has a board", async () => {
@@ -53,8 +85,8 @@ test("a quiz saved before points were numbers has a board too", async () => {
 test("nothing says whose a result is", async () => {
   const { db, results } = await tables();
   await results.save("one", slides(), [won("a", 900)], NOW);
-  expect(Object.keys((await db.query("SELECT * FROM result").get()) as object).sort()).toEqual(["at", "hits", "name", "player", "quiz_id", "score"]);
-  expect(Object.keys((await results.top("one", NOW))[0]!).sort()).toEqual(["hits", "name", "score"]);
+  expect(Object.keys((await db.query("SELECT * FROM result").get()) as object).sort()).toEqual(["alone", "at", "hits", "name", "player", "quiz_id", "score"]);
+  expect(Object.keys((await results.top("one", NOW))[0]!).sort()).toEqual(["alone", "hits", "name", "score"]);
 });
 
 test("a player sees and removes their own results, and nobody else's", async () => {

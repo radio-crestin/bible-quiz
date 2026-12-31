@@ -4,6 +4,7 @@ import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, So
 import { WORDY } from "../shared/limits";
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
+import type { Finished } from "./solo";
 import { robotAnswer, someRobots } from "./robots";
 import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
@@ -420,7 +421,15 @@ export class Game {
 
   /** For the leaderboard: those who agreed to be on it and have something to show, best first. */
   results(): NewResult[] {
-    return this.order().flatMap((p) => (p.key && p.score ? [{ player: p.key, name: p.name, score: p.score, hits: p.hits }] : []));
+    return this.order().flatMap((p) => (p.key && p.score ? [{ player: p.key, name: p.name, score: p.score, hits: p.hits, alone: false }] : []));
+  }
+
+  /** Alone, once every slide was played: how it went for the one who played it. Null: it is not that far, was ended before, or is somebody else's. */
+  finished(id: string): Finished | null {
+    const { code, phase, index, slides, since, quizId, title } = this.state, player = this.players.get(id);
+    if (!this.alone || phase !== "podium" || index !== slides.length - 1 || !player) return null;
+    // One room plays many games, and its number is given again later: only both together are this game.
+    return { id: `${code}-${since}`, quizId, title, score: player.score, hits: player.hits, questions: slides.filter((s) => s.type === "question").length, at: since };
   }
 
   /**

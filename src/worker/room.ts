@@ -6,7 +6,7 @@ import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
-import { RESULT_KEY } from "../shared/results";
+import { RESULT_KEY, countedAlone } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
@@ -15,6 +15,7 @@ import { type Live, rooms } from "./playing";
 import { type QuizCard, Quizzes } from "./quizzes";
 import { draw } from "./random";
 import { Results } from "./results";
+import type { Finished } from "./solo";
 import { matches, newSecret, secretHash } from "./hashes";
 import { meeting } from "./stubs";
 
@@ -792,6 +793,20 @@ export class GameRoom extends LiveObject<Env> {
   private async keep(now: number) {
     const { quizId, slides } = this.game!.state;
     if (quizId && !isRandom(quizId)) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
+  }
+
+  /** A finished game played alone, to keep with its player's account. Null: there is none here, or it is not theirs. */
+  async finished(id: string, token: string): Promise<Finished | null> {
+    const player = this.game?.players.get(id);
+    return player && matches(token, player.secret) ? this.game!.finished(id) : null;
+  }
+
+  /** Puts it on the quiz's leaderboard, for a part of its points, under a name that its player chose for that. `key`: theirs for this quiz, as online. False: there is no such game, or no leaderboard for it. */
+  async rankAlone(id: string, token: string, name: string, key: string): Promise<boolean> {
+    const game = await this.finished(id, token), slides = this.game?.state.slides;
+    if (!game?.quizId || isRandom(game.quizId) || !slides) return false;
+    await new Results(this.env.DB).save(game.quizId, slides, [{ player: secretHash(key), name, score: countedAlone(game.score), hits: game.hits, alone: true }].filter((r) => r.score), game.at);
+    return true;
   }
 
   /** Every game counts for its quiz, whoever plays it. The game goes on even if that fails. */

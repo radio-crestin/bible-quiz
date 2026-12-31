@@ -12,9 +12,9 @@ const quiz = {
   slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: 1000, reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
 };
 const run = crypto.randomUUID().slice(0, 8);
-const [MEET, EMPTY, PLAY, HIDE, EDIT] = ["meet", "empty", "play", "hide", "edit"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string];
+const [MEET, EMPTY, PLAY, HIDE, EDIT, SOLO] = ["meet", "empty", "play", "hide", "edit", "solo"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string, string];
 beforeAll(async () => {
-  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
+  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT, SOLO].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
 });
 afterAll(async () => {
   if (local) await sql(`DELETE FROM quiz WHERE id LIKE 'test-%-${run}'`);
@@ -122,7 +122,7 @@ describe.skipIf(!local).concurrent("online", () => {
     expect((await board()).map((r: any) => r.name)).toEqual([names[0]]);
     // What is in the database about the one left.
     const [row] = await sql(`SELECT * FROM result WHERE quiz_id = '${PLAY}'`);
-    expect(Object.keys(row).sort()).toEqual(["at", "hits", "name", "player", "quiz_id", "score"]);
+    expect(Object.keys(row).sort()).toEqual(["alone", "at", "hits", "name", "player", "quiz_id", "score"]);
     expect(JSON.stringify(row)).not.toContain(keys[0]!);
     await ana.send("DELETE", "/api/results");
     expect(await board()).toEqual([]);
@@ -185,6 +185,99 @@ test("alone, the first question comes at once, the game goes on by itself or as 
   await counted(body.id, 1, 1, 500);
   await answers(seat, 0, 1);
   await counted(body.id, 2, 1, 500); // the second one is played as well, but not to its end
+});
+
+describe.skipIf(!local).concurrent("a finished game played alone", () => {
+  /** Plays a quiz alone, up to the end or not, and gives what its page then sends to the site. */
+  const alone = async (who: Person, quizId: string, choices = [0, 0], ends = true) => {
+    const { code, token } = (await who.send("POST", "/api/games", { quizId, alone: true })).body;
+    const seat = await Seat.open(code, { role: "player", host: token });
+    const go = async () => {
+      for (const [index, choice] of choices.entries()) {
+        await answers(seat, index, choice);
+        await seat.phase("reveal", index);
+        if (index < choices.length - 1 || ends) seat.next();
+      }
+      if (ends) await seat.phase("podium");
+      return { score: seat.view!.me!.score, hits: seat.view!.me!.hits };
+    };
+    return { code, seat, ...(await go()), pass: seat.joined!, go };
+  };
+  const mine = async (who: Person) => (await who.send("GET", "/api/me/alone")).body;
+
+  test("is kept once, by the account of whoever played it, also when they signed in only after its end, and goes with the account", async () => {
+    const visitor = new Person(), game = await alone(visitor, SOLO, [0, 1]);
+    const keep = (who: Person, body: object = game.pass) => who.send("POST", `/api/games/${game.code}/keep`, body);
+    expect((await keep(visitor)).status).toBe(401);
+    // They sign in on that very page, in the same browser.
+    const email = `solo-${crypto.randomUUID()}@example.com`, password = "o parola buna";
+    expect((await visitor.send("POST", "/api/auth/sign-up/email", { name: "", email, password })).status).toBe(200);
+    expect(await mine(visitor)).toEqual([]);
+    for (const again of [1, 2]) expect((await keep(visitor)).body, String(again)).toEqual({ kept: true });
+    const [kept, ...more] = await mine(visitor);
+    expect(more).toEqual([]);
+    expect(kept).toEqual({ id: expect.any(String), quizId: SOLO, title: quiz.title, score: game.score, hits: 1, questions: 2, at: expect.any(Number) });
+    expect((await visitor.send("GET", "/api/me/data")).body.gamesAlone).toMatchObject([{ points: game.score, right: 1, questions: 2 }]);
+    // Whoever has the page next, on the same computer, has their own games only; and nobody gets in by the number of the game.
+    const other = await Person.signedUp("solo");
+    expect((await keep(other)).body).toEqual({ kept: false });
+    expect((await keep(other, { ...game.pass, token: "nu-e-al-lui" })).status).toBe(404);
+    await other.send("DELETE", `/api/me/alone?game=${kept.id}`);
+    expect(await mine(other)).toEqual([]);
+    expect(await mine(visitor)).toHaveLength(1);
+    // The next one in the same room is another game.
+    game.seat.say({ t: "again" });
+    await game.seat.phase("ready", 0);
+    expect((await keep(visitor)).status).toBe(404); // it is not over
+    await game.go();
+    expect((await keep(visitor)).body).toEqual({ kept: true });
+    expect(await mine(visitor)).toHaveLength(2);
+    expect((await visitor.send("DELETE", `/api/me/alone?game=${kept.id}`)).status).toBe(204);
+    expect((await mine(visitor)).map((g: any) => g.id)).not.toContain(kept.id);
+    const { id } = (await visitor.send("GET", "/api/me")).body;
+    expect((await visitor.send("POST", `/api/auth/delete-user?of=${id}`, { password })).status).toBe(200);
+    expect(await sql(`SELECT id FROM solo_game WHERE user_id = '${id}'`)).toEqual([]);
+  });
+
+  test("counts for half on the leaderboard, by the points of the game itself, and only after a yes with a name", async () => {
+    const ana = new Person(), game = await alone(ana, SOLO);
+    const put = (body: object) => ana.send("POST", `/api/games/${game.code}/top`, { ...game.pass, ...body });
+    const board = async () => (await ana.send("GET", `/api/quizzes/${SOLO}/top`)).body.top;
+    expect(game.score).toBeGreaterThan(1000);
+    expect(await board()).toEqual([]);
+    for (const [body, status] of [[{}, 422], [{ name: " " }, 422], [{ name: "Robot 2" }, 409], [{ name: "Ana", token: "altul" }, 404], [{ name: "Ana", id: "altul" }, 404]] as const) expect((await put(body)).status, JSON.stringify(body)).toBe(status);
+    expect(await board()).toEqual([]);
+    expect((await put({ name: "  Ana ", score: 999_999, hits: 99, alone: false })).status).toBe(204); // what else the page says is not heard
+    const half = { name: "Ana", score: Math.floor(game.score / 2), hits: 2, alone: true };
+    expect(await board()).toEqual([half]);
+    await put({ name: "Ana" });
+    expect(await board()).toEqual([half]);
+    expect((await ana.send("GET", `/api/results?quiz=${SOLO}`)).body).toMatchObject([{ ...half, place: 1 }]); // found again, and removed, like any other
+    expect((await ana.send("DELETE", `/api/results?quiz=${SOLO}`)).status).toBe(204);
+    expect(await board()).toEqual([]);
+  });
+
+  test("goes nowhere before its end, nor when it was ended early, nor from a game with others", async () => {
+    const ana = await Person.signedUp("solo2"), game = await alone(ana, SOLO, [0], false);
+    const both = (code: string, pass: object) => Promise.all([ana.send("POST", `/api/games/${code}/keep`, pass), ana.send("POST", `/api/games/${code}/top`, { ...pass, name: "Ana" })]).then((all) => all.map((r) => r.status));
+    expect(await both(game.code, game.pass)).toEqual([404, 404]);
+    game.seat.say({ t: "end" });
+    await game.seat.phase("podium");
+    expect(await both(game.code, game.pass)).toEqual([404, 404]);
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: SOLO, friends: true })).body, seat = await Seat.player(code, { host: token });
+    expect(await both(code, seat.joined!)).toEqual([404, 404]);
+    expect(await mine(ana)).toEqual([]);
+  });
+
+  test("of a quiz of one's own is kept, and is on no leaderboard", async () => {
+    const ana = await Person.signedUp("solo3"), { id } = (await ana.send("POST", "/api/quizzes", quiz)).body, game = await alone(ana, id);
+    expect((await ana.send("POST", `/api/games/${game.code}/keep`, game.pass)).body).toEqual({ kept: true });
+    expect((await ana.send("POST", `/api/games/${game.code}/top`, { ...game.pass, name: "Ana" })).status).toBe(204);
+    expect(await sql(`SELECT * FROM result WHERE quiz_id = '${id}'`)).toEqual([]);
+    expect(await mine(ana)).toMatchObject([{ quizId: null, title: quiz.title, score: game.score }]); // there is no public page to go to
+    await ana.send("DELETE", `/api/quizzes/${id}`);
+    expect(await mine(ana)).toHaveLength(1); // what they played stays theirs
+  });
 });
 
 describe.concurrent("with friends", () => {

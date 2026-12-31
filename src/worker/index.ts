@@ -15,6 +15,7 @@ import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
+import { likeRobot, nameOf } from "../shared/names";
 import { KEPT_DAYS } from "../shared/results";
 import { warmUpSchema } from "../shared/warm-up";
 import { Alone } from "./alone";
@@ -45,6 +46,7 @@ import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { forgetGames, keepGame, keptGames } from "./solo";
 import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
@@ -530,14 +532,17 @@ app.get("/api/quizzes/:id/top", async (c) => {
  */
 const OWN = "results";
 const keyFor = (secret: string, quizId: string) => secretHash(`${secret} ${quizId}`);
-app.post("/api/results/key", async (c) => {
+/** This browser's key for its result of one quiz, and the cookie it is made from. */
+const ownKey = (c: Context<App>, quizId: string) => {
   if (isOldAddress(c)) throw new Refused("missing"); // its cookie would stay there, where no page can show the result or remove it
-  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   clock(c);
-  const { quizId } = ASKS.QUIZ.parse(await body(c));
   const secret = getCookie(c, OWN, "host") || newSecret();
   setCookie(c, OWN, secret, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: (KEPT_DAYS + 1) * 24 * 3600 });
-  return c.json({ key: keyFor(secret, quizId) });
+  return keyFor(secret, quizId);
+};
+app.post("/api/results/key", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  return c.json({ key: ownKey(c, ASKS.QUIZ.parse(await body(c)).quizId) });
 });
 /** This browser's place among the players of each quiz, or of the one that is asked for. */
 const ownResults = async (c: Context<App>): Promise<Mine[]> => {
@@ -549,6 +554,27 @@ const ownResults = async (c: Context<App>): Promise<Mine[]> => {
 };
 app.get("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownResults(c), Date.now()), 200, { "cache-control": "no-store" }));
 app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownResults(c)), c.body(null, 204)));
+
+// A finished game played alone. The page only says which one it is and shows that it was theirs: what they answered and what it brought is in the game's room.
+app.post(`${CODE}/keep`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const who = need(await meOf(c)), { id, token } = seat.parse(await body(c));
+  const game = await roomOf(c.env, c.req.param("code")).finished(id, token);
+  if (!game) throw new Refused("missing");
+  return c.json({ kept: await keepGame(c.env.DB, who.id, game) });
+});
+app.post(`${CODE}/top`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const { id, token, name: typed } = seat.extend({ name: z.string() }).parse(await body(c)), name = nameOf(typed), room = roomOf(c.env, c.req.param("code"));
+  if (!name) throw new Refused("invalid", "no name");
+  if (likeRobot(name)) return c.json({ error: "taken" }, 409);
+  const quizId = (await room.finished(id, token))?.quizId;
+  if (!quizId || !(await room.rankAlone(id, token, name, ownKey(c, quizId)))) throw new Refused("missing");
+  return c.body(null, 204);
+});
+/** What an account played alone, for its own person. */
+app.get("/api/me/alone", async (c) => c.json(await keptGames(c.env.DB, need(await meOf(c)).id), 200, { "cache-control": "no-store" }));
+app.delete("/api/me/alone", async (c) => (await forgetGames(c.env.DB, whoseThis(c, need(await meOf(c))).id, c.req.query("game")), c.body(null, 204)));
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

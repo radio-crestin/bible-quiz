@@ -103,7 +103,13 @@ export const quiz = pgTable("quiz", {
 
 export const result = pgTable("result", {
   quizId: text("quiz_id").notNull().references(() => quiz.id, { onDelete: "cascade" }), player: text().notNull(), name: text().notNull(), score: integer().notNull(), hits: integer().notNull(), at: whole().notNull(),
+  alone: boolean().notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.quizId, t.player] }), index("result_place").on(t.quizId, t.score.desc(), t.at), index("result_at").on(t.at)]);
+
+export const soloGame = pgTable("solo_game", {
+  id: text().primaryKey(), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }),
+  title: text().notNull(), score: integer().notNull(), hits: integer().notNull(), questions: integer().notNull(), at: whole().notNull(),
+}, (t) => [index("solo_game_user").on(t.userId, t.at.desc()), index("solo_game_quiz").on(t.quizId)]);
 
 export const lower = (what: AnyPgColumn | SQL): SQL<string> => sql`lower(${what})`;
 export const report = pgTable("report", {
