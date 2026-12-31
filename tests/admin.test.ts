@@ -23,7 +23,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", "notes", "notes/list", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -261,6 +261,57 @@ describe("what the owner sees", () => {
     await noteGame(d1, { ...note, end: { at: 2000, how: "finished" } });
     await noteGame(d1, { ...note, players: 1, seen: 0, score: null });
     expect((await new Admin(d1).games()).some).toMatchObject([{ began: 1000, ended: 2000, how: "finished", players: 4, seen: 3, score: 700 }]);
+  });
+});
+
+describe("the owner's own notes on questions", () => {
+  const all = async () => (await owner.send("GET", "/api/admin/notes")).body as Record<string, { said: string; at: number }>;
+  const write = (id: string, said: string, was = "", quiz?: string) => owner.send("PUT", "/api/admin/notes", { id, quiz, said, was });
+  const listed = async (id: string) => (await owner.send("GET", "/api/admin/notes/list")).body.some.find((n: any) => n.id === id);
+
+  test("written, changed and taken away on any question, a private quiz's too; listed with the question as it is now, the last written first", async () => {
+    const title = own(), asked = ask("Cine?", crypto.randomUUID()), other = ask("Unde?", crypto.randomUUID());
+    const { id } = (await ana.send("POST", "/api/quizzes", quiz(title, [asked, other]))).body, before = (await owner.send("GET", "/api/admin/notes/list")).body.total;
+    expect(await write(asked.id!, "  De verificat.\nPentru tabără  ", "", id)).toMatchObject({ status: 200, body: { said: "De verificat.\nPentru tabără", at: expect.any(Number) } });
+    await write(other.id!, "Prea grea", "", id);
+    expect((await all())[asked.id!]!.said).toBe("De verificat.\nPentru tabără");
+    const { some, total } = (await owner.send("GET", "/api/admin/notes/list")).body;
+    expect([total, some.slice(0, 2).map((n: any) => n.id)]).toEqual([before + 2, [other.id, asked.id]]);
+    // Its words are corrected: the note stays with it.
+    const read = (await ana.send("GET", `/api/quizzes/${id}`)).body;
+    expect((await ana.send("PUT", `/api/quizzes/${id}`, { version: read.version, quiz: { ...read.quiz, slides: [{ ...read.quiz.slides[0], text: t("Cine anume?") }, read.quiz.slides[1]] } })).status).toBe(200);
+    expect(await listed(asked.id!)).toMatchObject({ said: "De verificat.\nPentru tabără", question: { text: t("Cine anume?") }, quiz: { id, title: t(title) } });
+    expect((await write(asked.id!, "Verificat", "De verificat.\nPentru tabără")).body.said).toBe("Verificat");
+    expect((await listed(asked.id!)).quiz.id).toBe(id); // where it was written is still known
+    expect(await write(other.id!, " ", "Prea grea")).toMatchObject({ status: 200, body: null });
+    expect(Object.keys(await all())).not.toContain(other.id!);
+    // The quiz is deleted: what the owner wrote is not.
+    await ana.send("DELETE", `/api/quizzes/${id}`);
+    expect(await listed(asked.id!)).toMatchObject({ said: "Verificat", question: null, quiz: null });
+    await write(asked.id!, "", "Verificat");
+  });
+
+  test("what another window wrote meanwhile is not lost, and the same words twice are no trouble", async () => {
+    const id = crypto.randomUUID();
+    await write(id, "Prima");
+    expect(await write(id, "A doua")).toMatchObject({ status: 409, body: { error: "changed" } });
+    expect((await write(id, "", "Alta")).status).toBe(409);
+    expect((await write(id, "Prima")).status).toBe(200);
+    expect((await all())[id]!.said).toBe("Prima");
+    expect((await write(id, "", "Prima")).status).toBe(200);
+    expect((await write(id, "Din nou", "Prima")).status).toBe(409); // deleted in the other one
+    expect((await write(id, "x".repeat(2001))).status).toBe(422);
+    expect((await write(id, "O\0 \u{1F54A}", "", "nu-exista")).body.said).toBe("O \u{1F54A}");
+    await write(id, "", "O \u{1F54A}");
+  });
+
+  test("a question of the ready quizzes keeps its note once it is taken out of them, and is still shown", async () => {
+    const id = crypto.randomUUID(), was = ask("Scoasă?", id);
+    await write(id, "De ce am scos-o", "", READY);
+    await sql(`INSERT INTO doubt (question, decision, decided_at, was) VALUES ('${id}', 'out', 1, '${JSON.stringify(was)}')`);
+    expect(await listed(id)).toMatchObject({ said: "De ce am scos-o", question: { text: was.text }, quiz: null });
+    await sql(`DELETE FROM doubt WHERE question = '${id}'`);
+    await write(id, "", "De ce am scos-o");
   });
 });
 
