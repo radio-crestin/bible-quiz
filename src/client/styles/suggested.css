@@ -1,0 +1,11 @@
+/* What the players would like next, at the end of a game: on the phones and the host's page, and on the big screen (measured there in --u, as all of it) */
+.votes { flex: none; display: inline-grid; place-items: center; min-width: 2.1em; height: 2.1em; padding: 0 .55em; border-radius: 99px; background: var(--mist); color: var(--blue6); font-family: var(--loud); font-weight: 800; font-variant-numeric: tabular-nums; } .votes > span:first-child { display: flex; align-items: center; gap: .25em; }
+.next-ones .pick-list button[aria-pressed="true"] { background: var(--pale); } .next-ones [aria-pressed="true"] .votes { background: var(--blue6); color: #fff; }
+.next-ones .pick-list small { overflow-wrap: anywhere; } .next-ones .more-suggested { margin-top: 8px; color: var(--soft); }
+.host-now .suggested { text-align: left; }
+.wall-suggested { position: absolute; z-index: 2; inset: calc(var(--u) * 1.4) calc(var(--u) * 3) auto; display: grid; gap: calc(var(--u) * .9); justify-items: center; text-align: center; animation: rise .5s var(--out); }
+.wall-suggested h2 { font-size: calc(var(--u) * 2.6); font-weight: 900; text-shadow: 0 .08em 0 #06135e; } .wall-suggested > p { font-size: calc(var(--u) * 1.5); font-weight: 600; }
+.wall-suggested ul { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); width: 100%; }
+.wall-suggested li { display: flex; align-items: center; gap: calc(var(--u) * .9); width: calc(var(--u) * 29); height: calc(var(--u) * 5.4); padding: 0 calc(var(--u) * 1); border-radius: calc(var(--u) * 1); background: #fff; color: var(--ink); text-align: left; }
+.wall-suggested li .window { flex: none; width: calc(var(--u) * 5.4); height: calc(var(--u) * 3.7); } .wall-suggested li > span:not(.window) { flex: 1; min-width: 0; }
+.wall-suggested :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; } .wall-suggested strong { font-size: calc(var(--u) * 1.75); font-weight: 800; } .wall-suggested small { font-size: calc(var(--u) * 1.4); color: var(--soft); } .wall-suggested .votes { font-size: calc(var(--u) * 1.6); }
