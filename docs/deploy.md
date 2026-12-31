@@ -53,7 +53,7 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 | | |
 |---|---|
 | A copy is told to stop | It goes on for 3 seconds, while nobody new is sent to it any more. Then it saves its games, the others have them at once, and its browsers connect again by themselves |
-| A copy is killed | The others have its games within about 2 seconds, as they were at most a quarter of a second before. If its whole server is gone, PostgreSQL needs up to 25 seconds to notice |
+| A copy is killed | The others have its games within about 2 seconds, as they were at most a quarter of a second before. If its whole server is gone, PostgreSQL needs up to 25 seconds to notice; a phone that is still led to it gives up after 8 seconds and tries again |
 | Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one. Limits count for each copy by itself until Redis is back |
 | PostgreSQL | The games go on in memory, and are saved once it is back |
 

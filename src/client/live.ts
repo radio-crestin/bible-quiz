@@ -11,6 +11,8 @@ import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClien
 export type Link = "joining" | "live" | "lost" | "gone" | "removed" | "elsewhere";
 const FOR_GOOD: Record<number, Link> = { [CLOSED.gone]: "gone", [CLOSED.removed]: "removed", [CLOSED.elsewhere]: "elsewhere" };
 const BEAT_MS = 10_000;
+/** So long a connection may take to open. One that was led to a server that has just failed would wait for minutes. */
+const OPEN_MS = 8000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
 interface Pass { id?: string; token: string; quizId?: string; /** Whoever opened the game plays in it, too. */ plays?: boolean; alone?: boolean; /** The account that started the game, if any. */ by?: string }
@@ -62,6 +64,7 @@ export function useLive(code: string, role: Role): Live {
   useEffect(() => {
     let over = false;
     let tries = 0;
+    let patience = OPEN_MS;
     let again: ReturnType<typeof setTimeout> | undefined;
     let beat: ReturnType<typeof setInterval> | undefined;
     let heard = 0;
@@ -76,7 +79,13 @@ export function useLive(code: string, role: Role): Live {
       const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}${ownWay(`/api/games/${code}/ws`)}`);
       socket.current = ws;
       const tell = (m: ToServer) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+      setTimeout(() => {
+        if (ws.readyState !== WebSocket.CONNECTING) return;
+        patience = Math.min(patience * 2, 4 * OPEN_MS); // it may be a slow network, or very many at the site's door, where whoever tries again is the last in line
+        lost(ws);
+      }, patience);
       ws.onopen = () => {
+        patience = OPEN_MS;
         heard = Date.now();
         best = Infinity;
         const pass = passOf(code, as);

@@ -117,6 +117,7 @@ async function play(part: Part, joined: () => void) {
       const { view } = leader;
       if (leader.over || view?.phase === "podium") break; // over: also when the time of the test is
       const at = `${view?.phase} ${view?.index}`;
+      if (at !== last) last = ""; // after a copy was killed the game may be a moment earlier than it was, and come to the same step again
       // A question shows by itself and closes when all have answered, or at its end.
       if (view && at !== last && (host ? ["lobby", "info", "reveal", "board"].includes(view.phase) || (view.phase === "ready" && !view.opensAt) : view.phase === "lobby")) {
         await Bun.sleep(orders.pace);
