@@ -223,3 +223,12 @@ test("a long passage goes in parts that each fit the screen, with every verse in
     starts.forEach((from, n) => { const some = heights.slice(from, starts[n + 1]); expect(some.reduce((a, b) => a + b + 4, -4)).toBeLessThanOrEqual(100); expect(some.length).toBeGreaterThan(0); });
   }
 });
+
+test("on the big screen's first page the address never breaks, whatever its length", async () => {
+  const game = await css("game");
+  expect(game).toMatch(/\.join-where > p \{[^}]*white-space: nowrap;/);
+  expect(game).toMatch(/\.join-card \.join-host \{[^}]*font-size: calc\(var\(--u\) \* min\(4, \d+ \/ var\(--letters\)\)\)/); // a longer one is smaller
+  const qr = Number(game.match(/\.lobby \{ --qr: (\d+)/)![1]);
+  expect(qr).toBeGreaterThanOrEqual(2 * 13); // it was 13 hundredths of the width
+  expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right
+});

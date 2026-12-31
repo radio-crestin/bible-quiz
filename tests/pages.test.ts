@@ -309,6 +309,24 @@ describe("the address says the language", () => {
     expect(await page.locator("svg.qr").getAttribute("aria-label")).toEndWith(` ${SITE}/${hall}`);
   }));
 
+  test("the big screen has the address in one piece, the QR code, then the game's code, and a button that copies the link to this very game", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "en" });
+    await page.goto(`${SITE}/screen/${code}`);
+    await page.locator(".big-start .link").click();
+    await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void (window.copied = text) } })");
+    expect(await page.locator(".join-host").evaluate((el) => [el.textContent, el.childElementCount])).toEqual([new URL(SITE).host, 0]); // nowhere to break it
+    expect(await page.locator(".join-ways").evaluate((el) => [...el.children].map((one) => one.classList[0] ?? one.getAttribute("class")))).toEqual(["join-scan", "qr", "join-with"]);
+    await page.locator(".join-where button").click();
+    await page.getByText("Link copied").waitFor();
+    expect(await page.evaluate("window.copied")).toBe(`${SITE}/en/${code}`);
+    const people = await Promise.all(Array.from({ length: 3 }, () => Seat.player(code)));
+    await page.waitForFunction(() => document.querySelectorAll(".lobby-people li").length === 3);
+    host.say({ t: "teams", teams: 2 }); // the teams take the room: all of it is still there
+    await page.waitForFunction(() => document.querySelectorAll(".lobby-teams section").length === 2);
+    expect(await page.locator(".join-ways").evaluate((el) => [...el.children].map((one) => one.classList[0] ?? one.getAttribute("class")))).toEqual(["join-where", "qr", "join-with"]);
+    for (const seat of [host, ...people]) seat.leave();
+  }));
+
   test("an invitation to a team carries the language too, and lets in whoever changes it on the way", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
     const host = await Seat.open(code, { role: "host", token });

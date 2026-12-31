@@ -11,6 +11,7 @@ import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } fro
 import { PLACES_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
+import { CopyLink } from "../online";
 import { sound } from "../sound";
 import { WallVerse } from "../wall-verse";
 import { Walls } from "../walls";
@@ -152,7 +153,7 @@ const Foot = ({ view, full, children }: { view: View; full?: boolean; children?:
   <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
 );
 
-/** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted above. */
+/** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted. */
 function NameList({ names, small }: { names: NonNullable<View["names"]>; small?: boolean }) {
   const [unseen, setUnseen] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -160,7 +161,7 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
     const ul = list.current!;
     const all = [...ul.children] as HTMLElement[], fits = (li: HTMLElement) => li.offsetTop + li.offsetHeight <= ul.clientHeight && li.scrollWidth <= li.clientWidth;
     const fit = () => {
-      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : [])]) {
+      for (const size of ["3", "2.6", "2.2", "1.9", "1.7", ...(small ? ["1.4", "1.2", "1.05"] : names.length > 40 ? ["1.5"] : [])]) {
         ul.style.setProperty("--size", size);
         if (all.every(fits)) break;
       }
@@ -176,7 +177,7 @@ function NameList({ names, small }: { names: NonNullable<View["names"]>; small?:
   return (
     <>
       <ul ref={list}>{names.toReversed().slice(0, 60).map((p) => <li key={p.id} class={p.here ? "" : "away"}>{p.name}{!p.here && <IsAway />}</li>)}</ul>
-      {small && unseen > 0 && <b class="team-more">+{num(unseen)}</b>}
+      {unseen > 0 && <b class={small ? "team-more" : "more-people"}>+{num(unseen)}</b>}
     </>
   );
 }
@@ -225,16 +226,29 @@ function TeamBoxes({ view }: { view: View }) {
   );
 }
 
+const MANY = 14; // names: from here on the QR code gives them some of its room
+
+/** How to come in: the address on one line, the QR code in the middle of the screen, and the game's code at its right. Teams need the room below: then the address stands beside the QR code. */
+function Join({ view }: { view: View }) {
+  const link = joinAddress(view.code);
+  const where = <div class="join-where" style={{ "--letters": location.host.length }}><p>{t.goTo}</p><p class="join-host">{location.host}</p><CopyLink text={link} look="btn small quiet" /></div>;
+  return (
+    <section class="join-card" aria-label={t.scan}>
+      {!view.teams && where}
+      <div class="join-ways">
+        {view.teams ? where : <p class="join-scan"><Icon name="phone" />{t.scan}</p>}
+        <QR text={link} label={`${t.scan}: ${link}`} />
+        <div class="join-with"><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
+      </div>
+    </section>
+  );
+}
+
 function Lobby({ view }: { view: View }) {
   const names = view.names!;
-  const [first, ...rest] = location.host.split(".");
   return (
-    <div class="scene lobby">
-      <div class="join-bar">
-        <div><p>{t.goTo}</p><p class="join-host">{rest.length > 1 && !/^\d/.test(first!) ? <>{first}.<wbr />{rest.join(".")}</> : location.host}</p></div>
-        <div><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
-        <QR text={joinAddress(view.code)} label={`${t.scan}: ${joinAddress(view.code)}`} />
-      </div>
+    <div class={`scene lobby ${view.teams ? "in-teams" : names.length > MANY ? "many" : names.length ? "" : "nobody"}`}>
+      <Join view={view} />
       {view.teams ? <TeamBoxes view={view} />
         : names.length ? <div class="lobby-people"><NameList names={names} /></div>
         : <div class="lobby-empty"><h1><Words of={view.title} /></h1><p>{t.waiting}</p></div>}
