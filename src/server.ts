@@ -36,6 +36,11 @@ const live = new LiveHost(saving);
 const pages = process.env.PAGES ?? "dist";
 /** What the site needs to work at one address. `kind`: how its rooms are kept apart from those of the other domains. */
 const roomsOf = (kind: string, env: () => Env) => ({ ROOMS: live.namespace(`${kind}room`, GameRoom, env), VAULT: live.namespace(`${kind}vault`, Vault, env), ONLINE: live.namespace(`${kind}online`, Online, env) });
+const { protocol } = new URL(settings.MOVED_TO);
+const others = sitesIn(settings.SITES, [...(hosts ?? []), new URL(settings.MOVED_TO).host, settings.MOVED_FROM]);
+/** Each domain's files are written down in its own part of the database; the room for all of them together is one. */
+const everywhere = ["public", ...others.map(({ host }) => host)];
+const mediaOf = (db: Database) => new Media(db, MEDIA_URL, MEDIA_SECRET, undefined, everywhere);
 const env: Env = {
   ...settings,
   SITE: "",
@@ -44,7 +49,7 @@ const env: Env = {
   // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
   ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ...roomsOf("", () => env),
-  MEDIA: new Media(db, MEDIA_URL, MEDIA_SECRET),
+  MEDIA: mediaOf(db),
   // Files that one person begins to send in an hour, and all of a neighbourhood.
   UPLOADS: limiter({ limit: 60, period: 3600 }),
   UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }),
@@ -71,20 +76,19 @@ const env: Env = {
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
 };
-const { protocol } = new URL(settings.MOVED_TO);
-for (const { host, settings: own } of sitesIn(settings.SITES, [...(hosts ?? []), new URL(settings.MOVED_TO).host, settings.MOVED_FROM])) {
+for (const { host, settings: own } of others) {
   const home = `${protocol}//${host}`;
   const DB = new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }); // few, as every domain has its own: PostgreSQL there takes 50 in all
   const its: Env = {
     ...env, ...own, SITE: host, OTHERS: new Map(), DB,
     ...roomsOf(`${host}/`, () => its),
-    MEDIA: new Media(DB, MEDIA_URL, MEDIA_SECRET),
+    MEDIA: mediaOf(DB),
     STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
     MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
   };
   (env.OTHERS as Map<string, Env>).set(host, its);
 }
-const everywhere = [env, ...env.OTHERS.values()];
+const all = [env, ...env.OTHERS.values()];
 /** The site at the address that was asked for. Any address that is neither the main one's nor in SITES was refused before this: `hosts` below. */
 const answer: Handler<Env> = (request, _, ctx) => (app.fetch as Handler<Env>)(request, env.OTHERS.get(new URL(request.url).host) ?? env, ctx);
 const shut = CLOSED === "1";
@@ -118,4 +122,4 @@ const site = serve({
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void site.stop().then(() => Promise.all([saving.close(), ...everywhere.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void site.stop().then(() => Promise.all([saving.close(), ...all.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

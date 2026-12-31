@@ -40,8 +40,9 @@ export function Admin({ part = "" }: { part?: string }) {
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
-  const who = useStore(me), all = who?.all;
-  const news: Record<string, number> = { quizzes: useWaiting(), questions: shown() ? 0 : (who?.doubts ?? 0) + (who?.reports ?? 0) }; // of another domain it is not known here
+  const who = useStore(me), waiting = useWaiting(), all = who?.all;
+  // Of another domain only the quizzes are counted here: its page of questions says how many wait.
+  const news: Record<string, number> = { quizzes: waiting, questions: shown() ? 0 : (who?.doubts ?? 0) + (who?.reports ?? 0) };
   const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games]] as const;
   return (
     <Page title={a.title} look="admin" more={<>
@@ -79,7 +80,7 @@ function Overview() {
     <>
       {failed && <p class="error" role="alert">{failed}</p>}
       {totals.waiting > 0 && <a class="card to-approve" href={ofDomain("/admin/quizzes?show=waiting")}><b class="count">{num(totals.waiting)}</b><span>{t.waitingForYou}</span><Icon name="next" /></a>}
-      <QuestionsToRead />
+      {!shown() && <QuestionsToRead />}
       <section class="card" aria-labelledby="now">
         <h2 id="now">{a.now}</h2>
         <dl class="figures">

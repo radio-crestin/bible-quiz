@@ -540,7 +540,7 @@ const admin = (c: Context<App>) => new Admin(c.get("at").DB, c.get("at").MEDIA);
 app.use("/api/admin/sites", async (c, next) => (c.get("all") ? next() : missing(c)));
 app.use("/api/admin/owners", async (c, next) => (c.get("all") ? next() : missing(c)));
 app.get("/api/admin/sites", async (c) => c.json(await Promise.all(([[mainOf(c.env), c.env], ...c.env.OTHERS] as [string, Env][]).map(async ([site, env]): Promise<AdminSite> => {
-  const its = new Admin(env.DB);
+  const its = new Admin(env.DB, env.MEDIA);
   const [owners, totals] = await Promise.all([its.owners(), its.totals()]);
   return { site, main: env === c.env, sender: hasMail(env) ? env.MAIL_FROM : "", owners, totals };
 }))));

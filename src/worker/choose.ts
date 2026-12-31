@@ -23,7 +23,7 @@ import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
 /**
- * How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network.
+ * How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network. All domains together: they count in the main one's table, public.wish.
  * Whoever has no account can't be told from the others on their network: together they have as many as one account, and all of them everywhere half of the day's, so that they leave enough for the rest.
  */
 export const WISHES = { all: 500, each: 20, from: 100, nobody: 250 };

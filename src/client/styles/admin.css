@@ -30,17 +30,8 @@
 .slides p.fine { display: flex; gap: 8px; } .explains { padding-left: 12px; border-left: 4px solid var(--mist); font-weight: 500; }
 .decide { position: sticky; z-index: 3; bottom: 12px; display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 2px var(--line), 0 8px 24px #12173533; } .decide div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 760px) { .decide { bottom: calc(80px + env(safe-area-inset-bottom)); } } /* over the four places */
-@media (max-width: 620px) { .band-in > .domain-choice { width: 100%; } .domain-choice select { width: 100%; } .domain-choice label > .icon { display: none; } .band-in > .admin-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, auto); gap: 4px; } .admin-tabs a { justify-content: center; padding: 0 5px; font-size: .9rem; white-space: nowrap; } .admin-tabs .count { display: none; } /* the menu below has it */ .figures .main-one { grid-column: 1 / -1; } .slides > li { padding: 56px 16px 16px; } .slides .nth { top: 16px; } .ad-rows.card { padding: 4px 16px; } .ad-rows > li > a { flex-direction: column; align-items: flex-start; gap: 7px; } }
+@media (max-width: 620px) { .band-in > .domain-choice { width: 100%; } .domain-choice select { width: 100%; } .domain-choice label > .icon { display: none; } .band-in > .admin-tabs { width: 100%; gap: 4px; } .admin-tabs a { flex: 1 1 30%; justify-content: center; padding: 0 5px; font-size: .9rem; white-space: nowrap; } .admin-tabs .count { display: none; } /* the menu below has it */ .figures .main-one { grid-column: 1 / -1; } .slides > li { padding: 56px 16px 16px; } .slides .nth { top: 16px; } .ad-rows.card { padding: 4px 16px; } .ad-rows > li > a { flex-direction: column; align-items: flex-start; gap: 7px; } }
 @media (max-width: 350px) { .band-in > .admin-tabs { gap: 3px; } .admin-tabs a { padding: 0 3px; font-size: .8rem; } }
-
-/* The domains, for the one who looks after them all. */
-.domain-choice, .domain-choice label { display: flex; align-items: center; gap: 8px; min-width: 0; color: #fff; --focus: var(--gold); } .domain-choice label { flex: 1 1 auto; } .domain-choice select { min-height: 44px; min-width: 0; max-width: 100%; font-weight: 700; text-overflow: ellipsis; }
-.domain-choice a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff8c; border-radius: 12px; color: #fff; font: 700 1rem var(--loud); text-decoration: none; } .domain-choice a:not([aria-current]):hover { background: #00000038; } .domain-choice [aria-current] { background: #fff; color: var(--blue6); }
-.band-in > .domain-choice { margin-left: auto; } .band-in > .domain-choice + .admin-tabs { width: 100%; }
-.domain { display: grid; gap: 10px; } .domain header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .domain h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; } .domain p { margin: 0; } .domain .email { overflow-wrap: anywhere; }
-.owners { display: grid; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--line); } .owners h3 { margin: 0; } .owners [role="status"]:empty { display: none; }
-.owners .link { padding-inline: 0; }
-.add-owner { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .add-owner label { flex: 1 1 230px; min-width: 0; } .add-owner input { width: 100%; }
 
 /* The questions with problems, one at a time */
 .to-settle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } @media (max-width: 620px) { .to-settle .themes { display: flex; flex-wrap: wrap; gap: 6px; } .to-settle .theme { flex: 1 1 auto; padding-inline: 6px; font-size: .86rem; } }
@@ -55,3 +46,12 @@
 @media (min-width: 761px) { .doubtful { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; } .doubt-top { grid-column: 1 / -1; } .doubtful .is-now { grid-row: 2 / 4; } .doubtful section { align-content: start; } .decide.four { grid-template-columns: 1.3fr 2fr; } .decide.four > .error { grid-column: 1 / -1; } } /* one row of buttons: a laptop shows the question, the reason and the proposal over them */
 @media (min-width: 1100px) { .admin:has(.to-settle) { width: min(1140px, 100%); } .doubtful { grid-template-columns: 1fr .85fr 1fr; grid-template-rows: auto auto; } .doubtful .is-now { grid-row: 2; } .doubtful .why-not { align-self: start; } } /* side by side, so that none of the three is behind the buttons */
 @media (max-width: 760px) { .decide.four { position: static; } .decide.four .icon { display: none; } } /* read to its end first: over the question it would hide half of it */
+
+/* The domains, for the one who looks after them all. */
+.domain-choice, .domain-choice label { display: flex; align-items: center; gap: 8px; min-width: 0; color: #fff; --focus: var(--gold); } .domain-choice label { flex: 1 1 auto; } .domain-choice select { min-height: 44px; min-width: 0; max-width: 100%; font-weight: 700; text-overflow: ellipsis; }
+.domain-choice a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff8c; border-radius: 12px; color: #fff; font: 700 1rem var(--loud); text-decoration: none; } .domain-choice a:not([aria-current]):hover { background: #00000038; } .domain-choice [aria-current] { background: #fff; color: var(--blue6); }
+.band-in > .domain-choice { margin-left: auto; } .band-in > .domain-choice + .admin-tabs { width: 100%; }
+.domain { display: grid; gap: 10px; } .domain header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .domain h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; } .domain p { margin: 0; } .domain .email { overflow-wrap: anywhere; }
+.owners { display: grid; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--line); } .owners h3 { margin: 0; } .owners [role="status"]:empty { display: none; }
+.owners .link { padding-inline: 0; }
+.add-owner { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .add-owner label { flex: 1 1 230px; min-width: 0; } .add-owner input { width: 100%; }

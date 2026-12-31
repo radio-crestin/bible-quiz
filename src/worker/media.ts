@@ -1,5 +1,6 @@
 /** The pictures and videos of people's quizzes, as the site knows them: whose each one is, how far it is, and which quizzes have it. The files are kept by a program of its own (src/files.ts), which this asks. */
 import { type SQL, and, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { media as files, quiz as quizzes } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { FACTS, NAMES } from "../files/store";
@@ -32,8 +33,11 @@ const later = ({ state }: Row) => state === "coming" || state === "making";
 export class Media {
   private readonly links = new Map<string, { url: string; until: number }>();
 
-  /** `url`, `secret`: of the program that keeps the files. Without them people can add none; the site is the same otherwise. */
-  constructor(private readonly db: Database, private readonly url: string, private readonly secret: string, private readonly free = { person: PER_PERSON, all: FOR_ALL }) {}
+  /**
+   * `url`, `secret`: of the program that keeps the files. Without them people can add none; the site is the same otherwise.
+   * `everywhere`: the parts of the database of all the domains, which share the room for all. Two files begun at two domains in the same moment may pass it, by their own size.
+   */
+  constructor(private readonly db: Database, private readonly url: string, private readonly secret: string, private readonly free = { person: PER_PERSON, all: FOR_ALL }, private readonly everywhere: readonly string[] = ["public"]) {}
 
   get on() {
     return Boolean(this.url && this.secret);
@@ -53,8 +57,9 @@ export class Media {
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join(""), room = Math.ceil(size * GROWS), now = Date.now();
     // Writes come one after another, so many at once cannot pass a limit.
     const take = () => this.db.write(async (db) => {
-      const taken = (whose?: SQL) => db.select({ n: sql<number>`coalesce(sum(${files.size}), 0)::bigint` }).from(files).where(whose);
-      const [[own], [all], [busy]] = [await taken(eq(files.ownerId, who)), await taken(), await db.select({ n: counted }).from(files).where(and(eq(files.ownerId, who), COMING))];
+      const taken = (from: PgTable | SQL, whose?: SQL) => db.select({ n: sql<number>`coalesce(sum(size), 0)::bigint` }).from(from).where(whose);
+      const kept = sql.join(this.everywhere.map((part) => sql`SELECT size FROM ${sql.identifier(part)}.${files}`), sql` UNION ALL `);
+      const [[own], [all], [busy]] = [await taken(files, eq(files.ownerId, who)), await taken(sql`(${kept}) kept`), await db.select({ n: counted }).from(files).where(and(eq(files.ownerId, who), COMING))];
       if (own!.n + room > this.free.person || all!.n + room > this.free.all || busy!.n >= AT_ONCE) return false;
       await db.insert(files).values({ id, ownerId: who, state: "coming", sent: size, size: room, madeAt: now });
       return true;
