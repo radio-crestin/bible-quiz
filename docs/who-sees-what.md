@@ -25,6 +25,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /healthz` | anyone | "ok": the site runs | |
 | `GET /readyz` | anyone | "ok" or "not ready": whether the site can answer now | |
 | `GET /top/:id` | anyone | The page of a leaderboard; for a quiz that is gone, the way to the one in its place | |
+| `GET /en/top/:id` | anyone | The same in English | |
 | `GET /.well-known/openai-apps-challenge` | anyone | The proof for ChatGPT's directory that the address is ours | |
 | `GET /.well-known/mcp-registry-auth` | anyone | The same, for the MCP registry | |
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |

@@ -12,7 +12,7 @@ import { isNext } from "../keys";
 import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
-import { back, go, useHold } from "../route";
+import { address, back, go, useHold } from "../route";
 import { tell } from "../steps";
 import { useStore } from "../store";
 import { music } from "../music";
@@ -291,9 +291,9 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   return (
     <>
       <p>{t.wallHint}</p>
-      <p class="address"><b>{location.host}/screen/{code}</b></p>
+      <p class="address"><b>{location.host}{address(`/screen/${code}`)}</b></p>
       <div class="row">
-        <CopyLink text={`${location.origin}/screen/${code}`} label={t.copyScreen} said={t.copiedScreen} />
+        <CopyLink text={location.origin + address(`/screen/${code}`)} label={t.copyScreen} said={t.copiedScreen} />
         {inHand && here}
       </div>
       {!inHand && <><p>{t.openScreenHint}</p>{here}</>}
