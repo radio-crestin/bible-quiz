@@ -49,7 +49,7 @@ const empty = (): Text => ({ ro: "", en: "" });
 
 /** The languages that the quiz has words in, the person's own first. */
 function spoken(quiz: Quiz, lang: Lang): Lang[] {
-  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...(s.explanation ? [s.explanation] : []), ...s.options.map((o) => o.text)]))];
+  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "video" ? [s.text] : s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...(s.explanation ? [s.explanation] : []), ...s.options.map((o) => o.text)]))];
   const used = [lang, lang === "ro" ? "en" as const : "ro" as const].filter((l) => texts.some((t) => t[l]));
   return used.length ? used : [lang];
 }
@@ -71,7 +71,7 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     [],
   ];
   const columns = COLUMNS.flatMap((c) => (c.field === "option" ? [1, 2, 3, 4] : [0]).flatMap((n) => (c.worded ? langs : [lang]).map((l) => ({ field: c.field, n, l, name: named(n ? `${c.name[me]} ${n}` : c.name[me], l) }))));
-  const cell = (s: Slide, { field, n, l }: (typeof columns)[number]): string | number => {
+  const cell = (s: Exclude<Slide, { type: "video" }>, { field, n, l }: (typeof columns)[number]): string | number => {
     if (field === "text") return s.text[l];
     if (s.type === "info") return field === "body" ? s.body[l] : field === "type" ? "text" : "";
     switch (field) {
@@ -92,7 +92,7 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     }
   };
   const head = rows.length;
-  return { rows: [...rows, columns.map((c) => c.name), ...quiz.slides.map((s) => columns.map((c) => cell(s, c)))], head };
+  return { rows: [...rows, columns.map((c) => c.name), ...quiz.slides.flatMap((s) => (s.type === "video" ? [] : [columns.map((c) => cell(s, c))]))], head };
 }
 
 interface Place { field: Name; n: number; lang: Lang | null; at: number; name: string }

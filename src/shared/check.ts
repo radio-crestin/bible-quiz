@@ -1,11 +1,12 @@
 import type { Quiz, Slide } from "./quiz";
 import { filled } from "./text";
 
-export type Problem = "title" | "empty" | "text" | "options" | "correct";
+export type Problem = "title" | "empty" | "text" | "options" | "correct" | "video" | "file"; // `file`: one that could not be made ready, which only the site knows
 
 /** What keeps one slide from being played. Options left empty are allowed: they are not shown. */
 export function slideProblems(slide: Slide): Problem[] {
   const found: Problem[] = [];
+  if (slide.type === "video") return slide.media ? [] : ["video"];
   if (!filled(slide.text)) found.push("text");
   if (slide.type === "question") {
     const shown = slide.options.filter((o) => filled(o.text));
@@ -29,6 +30,6 @@ export const playable = (quiz: Quiz): Slide[] =>
   quiz.slides.map((s) => (s.type === "question" ? { ...s, options: s.options.filter((o) => filled(o.text)) } : s));
 
 /** A question as it is added: only its time or points may have been set. */
-export const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.options.some((o) => filled(o.text) || o.correct);
+export const isBlank = (s: Slide) => s.type === "question" && !filled(s.text) && !filled(s.reference) && !s.explanation && !s.media && !s.options.some((o) => filled(o.text) || o.correct);
 /** Nothing is written in the quiz yet: a file that comes in replaces nothing. */
 export const isEmpty = (q: Quiz) => !filled(q.title) && !filled(q.description) && !q.source && q.slides.every(isBlank);

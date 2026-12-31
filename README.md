@@ -34,7 +34,7 @@ For a room with a projector or a TV, open the big screen from the game's page. T
 
 ### Start it locally
 
-You need [Bun](https://bun.sh) 1.4 or newer, on Linux or a Mac with an Apple chip. PostgreSQL comes with the packages.
+You need [Bun](https://bun.sh) 1.4 or newer, on Linux or a Mac with an Apple chip. PostgreSQL comes with the packages. To add pictures and videos to a quiz, it also needs [ffmpeg](https://ffmpeg.org).
 
 ```sh
 git clone https://github.com/radio-crestin/bible-quiz.git
