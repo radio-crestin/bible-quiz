@@ -58,7 +58,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/media/:id` | signed in | How much of it has come | The next piece of one's own file |
 | `DELETE /api/media/:id` | signed in | | Deletes one's own file, unless a quiz has it. Another person's stays, and they are not told so |
 | `GET /media/:id/:name`, `HEAD /media/:id/:name` | anyone | The way to a file, by a link that ends: to whoever has its id, which only those who are shown the file are told | |
-| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in | One more of the day's wishes is counted; when they are nearly used up, the site's owner gets an email that says how many |
+| `POST /api/wish` | anyone | Questions of the public quizzes for what the person describes, each with its verse; the options and right answers only to whoever is signed in. Meanwhile, what is being done: which step, and nothing about it | One more of the day's wishes is counted; when they are nearly used up, the site's owner gets an email that says how many |
 | `POST /api/made` | signed in | The new quiz | Makes a private quiz of public questions, which then waits for the owner's approval |
 | `GET /api/quizzes/:id` | signed in | A quiz with its right answers: one's own, or a public one | |
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
@@ -86,7 +86,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/now` | owner | How many play now, and which quizzes. Neither the codes nor the names | |
 | `GET /api/admin/days` | owner | Games and players of each day | |
 | `GET /api/admin/games` | owner | The games of the last year, without who played | |
-| `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, and how many quizzes they have | |
+| `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, how many quizzes they have, and how many they may describe in a day | |
+| `PUT /api/admin/people/searches` | owner | How many it is now | How many quizzes a day one person of that domain may describe |
 | `GET /api/admin/quizzes` | owner | All quizzes, private ones too, each with its maker | |
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |

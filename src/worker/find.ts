@@ -19,6 +19,15 @@ export function matching(typed: string, places: Places, loose = false): string {
   }).join(" & ");
 }
 
+/** Something a question or a verse may say, in any of its endings: "numără zilele" also finds "numere zile". Small words that stand beside others are left out, as nearly every verse has them. Nothing where no word is left. */
+export function saying(typed: string, places: Places): string {
+  const words = wordsOf(typed.slice(0, 100)).filter((w) => !w.startsWith("xq")), long = words.filter((w) => w.length > 3);
+  return (long.length ? long : words).slice(0, 4).map((w) => {
+    const word = w.length > 3 ? `'${w.length > 4 ? w.replace(/[aeiou]{1,2}$/u, "") : w}':*${places}` : `'${w}':${places}`;
+    return isChristmas(w) ? any([word, `'christmas':*${places}`]) : word;
+  }).join(" & ");
+}
+
 /** These words next to each other, whole. */
 export const phrase = (said: string, places: Places) => wordsOf(said).map((w) => `'${w}':${places}`).join(" <-> ");
 export const any = (parts: string[]) => `(${parts.join(" | ")})`;
