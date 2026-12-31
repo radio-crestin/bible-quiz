@@ -166,6 +166,31 @@ test("the name, with or without the way back, leaves the language button its who
   }
 });
 
+test("in a game the points stand at the left, in letters that grow with the phone, and leave the buttons their place: also as \"12 in a row\", with a place of two digits", async () => {
+  const game = await css("game"), REM = 18, CARD = 9.6; // the widest card in its letters' size, and the room between the way back and the buttons in px, as a browser measured them
+  expect(game).not.toMatch(/\.play-top\.on \{[^}]*(grid|justify-content)/); // one after another from the left
+  const sizes = (who: string) => {
+    const found = new RegExp(`max-width: 405px\\) \\{ ${who}\\.my-score \\{ font-size: calc\\(([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game), wider = new RegExp(`${who}\\.my-score \\{ font-size: min\\(([\\d.]+)rem, ([\\d.]+)vw - ([\\d.]+)px\\)`).exec(game);
+    expect([found, wider], who).not.toContain(null);
+    const [vw, less] = found!.slice(1).map(Number) as [number, number], [most, vw2, less2] = wider!.slice(1).map(Number) as [number, number, number];
+    return (w: number) => (w <= 405 ? (w * vw) / 100 - less : Math.min(most * REM, (w * vw2) / 100 - less2));
+  };
+  const rooms: [string, [from: number, room: number][]][] = [["", [[320, 173], [360, 201.9], [406, 223]]], ["\\.play-top\\.on:has\\(\\.controls\\) ", [[356, 139], [406, 173.8]]]]; // whoever leads has more buttons
+  for (const [who, steps] of rooms) {
+    const size = sizes(who);
+    for (let w = steps[0]![0]; w <= 440; w++) {
+      const [from, room] = steps.findLast(([from]) => from <= w)!;
+      expect({ who, w, read: size(w) >= 14, fits: size(w) * CARD <= room + w - from }).toEqual({ who, w, read: true, fits: true });
+    }
+  }
+});
+
+test("no two movements have one name: the later one would take the other's place", async () => {
+  const names = (await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))))).flatMap((sheet) => [...sheet.matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name!));
+  expect(names.length).toBeGreaterThan(10);
+  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+});
+
 test("nothing steps aside when a scrollbar comes: the page, and every part that scrolls by itself, keeps its place", async () => {
   const sheets = await Promise.all([...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => css(file.slice(0, -4))));
   const rules = sheets.flatMap((sheet) => [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => [of!.trim(), says!] as const));

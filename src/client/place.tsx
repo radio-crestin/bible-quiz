@@ -3,7 +3,7 @@ import { type Ranked, type View, isSolo } from "../shared/protocol";
 import { type Live, useHeld } from "./live";
 import { Row } from "./online";
 import { TeamList, placeOf } from "./teams";
-import { Dialog, Icon, Loading, TimeLeft } from "./ui";
+import { Dialog, Icon, Loading, TimeLeft, useFits } from "./ui";
 import { num, place, t } from "./words";
 
 type Me = NonNullable<View["me"]>;
@@ -48,14 +48,14 @@ export function MyPlace({ view, game, waits }: { view: View; game: Pick<Live, "s
   const now = last.current, me = now?.me; // none: the page was opened in that very breath
   const then = shown.current ?? now;
   const mine = then?.me, own = then?.teams?.find((team) => team.n === mine?.team);
-  const rank = own ? placeOf(then!, own) : mine && (mine.score > 0 || mine.rank > 1) ? mine.rank : "–", moved = useMoved(rank);
+  const rank = own ? placeOf(then!, own) : mine && (mine.score > 0 || mine.rank > 1) ? mine.rank : "–", moved = useMoved(rank), words = useFits(rank);
   if (isSolo(view)) return null; // the others left, or did not agree to be shown: there is nobody to compare with
   const said = `${own ? `${t.yourTeam}: ` : ""}${typeof rank === "number" ? place(rank) : t.noPlaceYet}`;
   return (
     <>
       <button type="button" class="my-place" aria-haspopup="dialog" aria-label={`${said}. ${t.boardNow}`} title={t.boardNow} onClick={() => setOpen(true)}>
-        <span class={`its-place ${typeof rank === "number" && rank < 4 ? `m${rank}` : ""} ${moved > 0 ? "went-up" : moved < 0 ? "went-down" : ""}`} style={{ "--digits": `${view.teams?.length ?? view.players}`.length }}>
-          <Icon name={own ? "people" : "cup"} /><span key={rank} class="rank-now">{typeof rank === "number" ? <><span class="long">{place(rank)}</span><span class="brief">{rank}</span></> : rank}</span>
+        <span class={`its-place ${typeof rank === "number" && rank < 4 ? `m${rank}` : ""} ${moved > 0 ? "went-up" : moved < 0 ? "went-down" : ""}`}>
+          <Icon name={own ? "people" : "cup"} /><span ref={words} class="fits"><span key={rank} class="rank-now">{typeof rank === "number" ? <><span class="long">{place(rank)}</span><span class="brief">{rank}</span></> : rank}</span></span>
           {moved !== 0 && <span class="by" aria-hidden="true">{Math.abs(moved)}</span>}
         </span>
       </button>
