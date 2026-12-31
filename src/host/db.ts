@@ -12,7 +12,7 @@ const numbers: PoolConfig["types"] = {
   getTypeParser: ((oid: number, format: "text") => ([types.builtins.INT8, types.builtins.NUMERIC] as number[]).includes(oid) ? Number : types.getTypeParser(oid, format)) as typeof types.getTypeParser,
 };
 
-/** The one who writes holds this lock until its transaction ends. Other programs on this database may write beside it. */
+/** The one who writes holds this lock until its transaction ends. Other programs on this database may write beside it, and so may each other part of it. */
 const WRITES = 7_015_001;
 const ONLY_READS = /^\s*(SELECT|VALUES)\b/i;
 
@@ -59,9 +59,12 @@ export class Statement {
 export class Database {
   readonly pool: Pool;
   private readonly known = new Map<string, ReturnType<typeof placed>>();
+  private readonly writes: { text: string; values: unknown[] };
 
-  constructor(url: string, options: PoolConfig = {}) {
-    this.pool = new Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
+  /** `schema`: the part of the database it works in. It then finds no table of another part, unless a statement names that part. */
+  constructor(url: string, { schema, ...options }: PoolConfig & { schema?: string } = {}) {
+    this.pool = new Pool({ ...(schema && { options: `-c search_path="${schema}"` }), connectionString: url, max: 10, connectionTimeoutMillis: 10_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000, types: numbers, ...options });
+    this.writes = schema ? { text: "SELECT pg_advisory_xact_lock(hashtextextended($1, $2))", values: [schema, WRITES] } : { text: "SELECT pg_advisory_xact_lock($1)", values: [WRITES] };
     // Here, so that it holds for every query on this pool, also those of a library that is given it.
     this.pool.on("connect", (client) => {
       const query = client.query.bind(client) as (...given: unknown[]) => unknown;
@@ -85,7 +88,7 @@ export class Database {
     if (statements.length === 1 && ONLY_READS.test(statements[0]!.sql)) return [await this.ask<T>(this.pool, statements[0]!)];
     const reads = statements.every((s) => ONLY_READS.test(s.sql));
     return this.transaction(async (client) => {
-      if (!reads) await client.query("SELECT pg_advisory_xact_lock($1)", [WRITES]);
+      if (!reads) await client.query(this.writes);
       const all: Result<T>[] = [];
       for (const statement of statements) all.push(await this.ask<T>(client, statement));
       return all;

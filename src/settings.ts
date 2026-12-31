@@ -5,6 +5,7 @@ export const SETTINGS = {
   CONTACT: "contact@radiocrestin.ro",
   /**
    * The email of the site's owner, who alone sees /admin and says what goes in the public list. Set it where the site runs, never here: this file is public.
+   * They alone also see the other domains, from the main one, and name who looks after each. At another domain the same email makes them an owner of that one alone.
    * An account with this email becomes the owner's once it is proven to be theirs: by Google, or by a new password through an emailed link (src/worker/auth.ts). Empty: whoever `bun src/owner.ts` named.
    */
   OWNER_EMAIL: "",
@@ -24,12 +25,18 @@ export const SETTINGS = {
   AI_MODEL: "anthropic/claude-haiku-5.5",
   /**
    * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
-   * Only what is told at MOVED_TO is passed on, so a copy of the site sends nothing. Empty: never.
+   * Only what is told at MOVED_TO, or at a domain in SITES, is passed on, so a copy of the site sends nothing. Empty: never.
    */
   POSTHOG_URL: "https://eu.i.posthog.com",
   POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",
   /** Where the Romanian text of the Bible is asked for, a chapter at a time: the interface at versete-biblice.ro, with the translation's name. */
   BIBLE_RO: "https://versete-biblice.ro/api/v1/bible/vdcc",
+  /**
+   * Other domains, each a site of its own with its own people, quizzes, games and owners: src/sites.ts. As JSON, with what is not as at the main one:
+   * {"quiz.example.org": {"MAIL_FROM": "quiz@example.org", "CONTACT": "contact@example.org", "CONTROLLER": "Example"}, "quiz.example.net": {}}.
+   * Without a MAIL_FROM of its own, a domain's emails come from the one above, with its own name and links in them.
+   */
+  SITES: "",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",

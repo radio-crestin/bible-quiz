@@ -37,7 +37,8 @@ docker run --env-file settings -p 8080:8080 quiz
 ```
 It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` and `src/settings.ts` have the rest:
 - `DATABASE_URL`, and `BETTER_AUTH_SECRET`: a long random text that signs the sign-in cookies. Another one signs everyone out.
-- `PORT`, and `HOSTS`: the site's addresses, with commas. It answers for no other, as the links in its emails are made from them.
+- `PORT`, and `HOSTS`: the main site's addresses, with commas. It answers for no other but those in `SITES`, as the links in its emails are made from them.
+- `SITES`: other domains, if there are any: see [More than one domain](#more-than-one-domain).
 - `BEHIND_PROXY=1` behind a proxy that sets `X-Forwarded-Proto` and `CF-Connecting-IP`, and only if nothing else can reach the site.
 - `OWNER_EMAIL`: whose the site is, see below.
 - `METRICS_PORT`: numbers for Prometheus, on a port of their own. Never open it to the internet.
@@ -45,6 +46,15 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 
 Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
+
+### More than one domain
+`SITES='{"quiz.example.org": {"MAIL_FROM": "quiz@example.org"}, "quiz.example.net": {}}'` makes each of these a site of its own. It has its own accounts, quizzes, games, results and history, in a part of the same database named after it (a PostgreSQL schema), so nothing that is asked at one domain can reach another's. `src/prepare.ts` makes that part and puts the ready quizzes in it; the database's user must be allowed to make schemas. One more domain is one more name there, with no new code. Everything from before stays with the main site.
+
+- A domain may have its own `MAIL_FROM`, `CONTACT` (where answers go) and `CONTROLLER` (who the privacy page names). Without its own `MAIL_FROM` its emails come from the main one's, with its own name and links in them. The 100 emails a day are for all domains together, and the last 20 for the main one; so are the quizzes that may be asked of the AI in a day.
+- Google sign-in needs `https://<domain>/api/auth/callback/google` among the client's redirect addresses.
+- The proxy in front must set `CF-Connecting-IP` for each domain by itself. Whoever holds a domain's DNS could stand in the way there: so nothing that signs somebody in at one domain is good at another.
+- Its owner may keep every usual setting of their Cloudflare. The pages of these domains ask it not to change them (`no-transform`): it would hide email addresses, hold scripts back and add its own count of visitors.
+- To take a domain off, take its name out. Its part of the database stays until you drop it.
 
 It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
 
@@ -66,7 +76,9 @@ To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_
 
 The owner has **Admin** beside the other pages, at `/admin`: who plays right now and how that went by day and by week, every quiz, the accounts, and the history of games for a year. Under Questions are those with problems: the doubtful ones of the ready quizzes one at a time, each with what is wrong, its verse and a proposal, and those that players reported. One tap takes the proposal, keeps the question or takes it out of the ready quizzes, or the owner writes their own; any of it can be undone, and every new version keeps it. To everyone else there is nothing at that address, nor at `/api/admin/`. It never has passwords, sign-in codes, codes of games or players' names.
 
-**The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, the owner gets one email a day at most, after 8 in the morning in Romania, among the site's 100.
+**With more than one domain**, whoever `OWNER_EMAIL` names has all of them, from the main one: the pages of **Admin** show the domain they choose there, and under **Domains** they name by email who looks after each. The site writes to them, and the link in that email lets them choose a password and in; or they sign in with Google there. They see and change that domain alone. At another domain, `OWNER_EMAIL` is an owner of that one like the others.
+
+**The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, each owner of that domain gets one email a day at most, after 8 in the morning in Romania, among the site's 100.
 
 ## ChatGPT, Claude and other assistants
 The site is an MCP server at `https://<your site>/mcp`. Whoever connects an assistant signs in and allows it; it then works on that person's quizzes only, and learns nothing else about them. In Chrome, the page itself offers the same tools through web MCP, which Chrome is still trying out (`chrome://flags/#enable-webmcp-testing`).
@@ -83,7 +95,7 @@ Which steps people take: a page visited, a quiz opened, made, saved and shared, 
 
 Each player and the host count as one: ten who play a game are ten "game joined". "quiz saved" counts once for each time the quiz is opened to be changed.
 
-Only what is told at `MOVED_TO` is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
+Only what is told at `MOVED_TO`, or at a domain in `SITES`, is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
 
 ## What online games keep
 Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.

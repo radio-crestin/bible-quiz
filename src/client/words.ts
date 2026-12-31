@@ -270,6 +270,7 @@ const WORDS = {
   newPasswordNow: ["Intră cu noua parolă.", "Now sign in with it."],
   linkOver: ["Linkul nu mai merge", "This link no longer works"],
   linkOverWhy: ["A fost folosit deja, a trecut o oră sau parola s-a schimbat între timp. Cere altul.", "It was used already, an hour has passed, or the password was changed since. Ask for another one."],
+  inviteOverWhy: ["Ai deja acces? Intră în cont. Altfel, cere-i celui care te-a adăugat să îți trimită emailul din nou.", "Do you have access already? Sign in. If not, ask whoever added you to send you the email again."],
   linkAgain: ["Cere alt link", "Ask for another link"],
   emailTaken: ["Există deja un cont cu acest email.", "There is already an account with this email."],
   install: ["Instalează aplicația", "Install the app"],
@@ -459,6 +460,7 @@ dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
 const COUNTED = {
+  account: [["cont", "conturi"], ["account", "accounts"]],
   quiz: [["concurs", "concursuri"], ["quiz", "quizzes"]],
   player: [["jucător", "jucători"], ["player", "players"]],
   person: [["persoană", "persoane"], ["person", "people"]],

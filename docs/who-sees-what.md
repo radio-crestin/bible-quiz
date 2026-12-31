@@ -17,7 +17,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 
 ## The addresses
 
-"Anyone" needs nothing. "Signed in" answers 401 to a visitor. "Player" and "host" need the key that their browser was given when they joined or opened the game. "Owner" answers everyone else as an address that does not exist.
+"Anyone" needs nothing. "Signed in" answers 401 to a visitor. "Player" and "host" need the key that their browser was given when they joined or opened the game. "Owner" answers everyone else as an address that does not exist: it is whoever looks after the domain that is asked, for that domain alone. Only the site's owner, on the main site, may ask it about another domain, with `?site=`.
 
 | Address | Who | What it gives | What it changes |
 |---|---|---|---|
@@ -83,6 +83,9 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
+| `POST /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Names somebody, who gets an email with a link |
+| `DELETE /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Takes somebody off the list, at once |
 | `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
 | `POST /api/admin/doubts/decide` | owner | How many quizzes changed | Corrects that question, keeps it, or takes it out of the ready quizzes |
 | `POST /api/admin/doubts/undo` | owner | | Takes such a decision back |
