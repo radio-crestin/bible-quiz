@@ -445,14 +445,14 @@ describe("a quiz of one's own from our questions", () => {
     await page.fill("#wish", "8 questions about Moses");
     await page.keyboard.press("Enter");
     await page.locator(".picked li").first().waitFor();
-    expect([new URL(page.url()).pathname, await rows(page), await page.locator(".picked b").count(), await page.locator(".ways").count()]).toEqual(["/make", 8, 0, 0]);
+    expect([new URL(page.url()).pathname, await rows(page), await page.locator(".picked b").count(), await page.locator(".ways").count()]).toEqual(["/en/make", 8, 0, 0]);
     const chosen = await texts(page);
     await button(page, "Create the quiz").click();
     await page.locator("input[type=email]").waitFor();
     await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
     await page.reload(); // as Google sends people back
     await page.getByText("How do you want to play?").waitFor();
-    const id = /^\/make\/([\w-]{36})$/.exec(new URL(page.url()).pathname)![1]!;
+    const id = /^\/en\/make\/([\w-]{36})$/.exec(new URL(page.url()).pathname)![1]!;
     const kept = await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()), id);
     expect([kept.quiz.slides.map((s: { text: { en: string } }) => s.text.en), kept.quiz.theme, kept.public, kept.problems]).toEqual([chosen, "made", false, []]);
     // It waits for the owner by itself; whoever wants it for themselves says so here.
@@ -463,7 +463,7 @@ describe("a quiz of one's own from our questions", () => {
     expect(await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()).shared.standing, id)).toBe("private");
     // The way back leads to the first page, not to a list that is a quiz already.
     await page.goBack();
-    await page.waitForURL(`${SITE}/`);
+    await page.waitForURL(`${SITE}/en/`);
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
@@ -483,7 +483,7 @@ describe("a quiz of one's own from our questions", () => {
     await page.reload();
     await page.locator(".picked li").first().waitFor();
     await Bun.sleep(400);
-    expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/make", 8, 0]);
+    expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/en/make", 8, 0]);
   }));
 
   test("some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
@@ -851,7 +851,7 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await button(page, "Create a new account").click();
   await type("o-parola-buna");
   await button(page, "Sign out").click();
-  await page.waitForURL(`${SITE}/`);
+  await page.waitForURL(`${SITE}/en/`);
 
   const back = `${SITE}/privacy`;
   const { client_id } = (await new Person().send("POST", "/api/auth/oauth2/register", { client_name: "Un asistent", redirect_uris: [back], token_endpoint_auth_method: "none" })).body;
@@ -861,12 +861,12 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await type("o-parola-buna");
   await page.getByText("Un asistent").waitFor();
   await button(page, "Allow").click();
-  await page.waitForURL((url) => url.pathname === "/privacy" && url.searchParams.has("code"));
+  await page.waitForURL((url) => url.pathname === "/en/privacy" && url.searchParams.has("code"));
 
   await page.goto(`${SITE}/account`);
   await button(page, "Delete my account").click();
   await page.fill("dialog [name=password]", "o-parola-buna");
   await button(page, "Delete for good").click();
-  await page.waitForURL(`${SITE}/`);
+  await page.waitForURL(`${SITE}/en/`);
   expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
 }));
