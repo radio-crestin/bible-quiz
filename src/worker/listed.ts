@@ -170,7 +170,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   const { updatedAt, ...given } = quiz, at = await homeFor(place, quiz.id), langs = langsOf(quiz.title), name = pick(quiz.title, lang), lead = quizLead(quiz, lang), its = quiz.theme ?? MADE, drawn = pictureFor(quiz.id), picture = drawn ? { src: at + drawn, alt: name } : undefined;
   return {
     title: titled(quizTitle(quiz, lang), lang, env.APP_NAME), lead, look: "page", home: at, langs, picture, given: { page, what: given },
-    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads, env.APP_NAME)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
+    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads, env.APP_NAME)}<div class="page-in quiz-page">${detailsOf(isEbibliaSite(env.SITE) ? { ...quiz, sources: [] } : quiz, reads)}</div></main>`,
     facts: [
       {
         "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? at + sharePicture(env.APP_NAME),

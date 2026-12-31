@@ -2081,6 +2081,30 @@ test("eBiblia's site has no footer, not even before the script runs; its account
   await page.locator("h1", { hasText: "Terms of use" }).waitFor();
 }));
 
+test("eBiblia's site names the source of the questions only in its terms; the main one, on each page as before", () => visit(async (page) => {
+  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), source = page.locator("a[href*='resursecrestine.ro']"), id = "rc-people-moses-1";
+  const cases: [path: string, shown: (page: Page) => Promise<unknown>][] = [
+    ["/en/", (p) => p.locator(".covers li").first().waitFor()],
+    [`/en/quiz/${id}`, (p) => p.locator(".quiz-asks details, .quiz-asks li").first().waitFor({ state: "attached" })],
+    ["/en/make/random", (p) => p.locator(".make .card").waitFor()],
+  ];
+  for (const [path, shown] of cases) {
+    for (const [site, named] of [[there, false], [SITE, true]] as const) {
+      if (path !== "/en/make/random") expect([site, path, (await (await fetch(site + path)).text()).includes("<a href=\"https://biblia.resursecrestine.ro")]).toEqual([site, path, named && path !== "/en/"]);
+      await page.goto(site + path);
+      await shown(page);
+      if (named) await source.first().waitFor({ state: "attached" });
+      expect([site, path, (await source.count()) > 0]).toEqual([site, path, named]);
+    }
+  }
+  // The window where a game starts.
+  await page.goto(`${there}/en/`);
+  await page.locator(".cover").first().click();
+  await page.locator(".quiz-dialog").waitFor();
+  expect(await source.count()).toBe(0);
+  for (const [site, count] of [[there, 1], [SITE, 0]] as const) expect((await (await fetch(`${site}/en/terms`)).text()).split('href="https://biblia.resursecrestine.ro').length - 1).toBe(count);
+}));
+
 describe("the admin area, with more than one domain", () => {
   test("whoever looks after them all chooses one; after them, in the same tab, another owner of the main one finds their own", () => visit(async (page) => {
     const boss = process.env.OWNER_EMAIL ?? "stapan@example.com", second = `${crypto.randomUUID()}@example.com`, other = new URL(SITE).host.replace("127.0.0.1", "ebiblia.localhost");
