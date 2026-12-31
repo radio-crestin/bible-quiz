@@ -1,6 +1,7 @@
 import type { Slide } from "../shared/quiz";
 import type { Shown } from "../shared/media";
 import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
+import { WORDY } from "../shared/limits";
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
@@ -647,6 +648,8 @@ export class Game {
       points: slide.points, many: right.length > 1,
     };
     if (slide.explanation && role === "player") view.explains = true;
+    const letters = Math.max(...(["ro", "en"] as const).map((lang) => slide.options.reduce((sum, o) => sum + o.text[lang].length, 0)));
+    if (letters > WORDY && role === "player") view.wordy = letters;
     if (media && (media.kind === "picture" || phase === "watch")) view.media = media;
     if (host || (phase !== "ready" && phase !== "watch")) view.options = slide.options.map((o) => o.text);
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen

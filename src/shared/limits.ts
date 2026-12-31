@@ -1,5 +1,7 @@
 /** Apart from quiz.ts, so that the pages can read them without the schema's code. */
 export const FORMAT = "bible-quiz/1";
+/** Answers with more letters than this, all together, get more of a phone's height. */
+export const WORDY = 160;
 export const LIMITS = { slides: 100, options: 4, title: 80, question: 240, option: 120, body: 600, explanation: 400, report: 200, why: 300, bytes: 250_000, points: 5000, keywords: 12, keyword: 40, tags: 12 };
 /** What a ready quiz is about, for the buttons above the public list. "general": nothing in particular, and other questions each time (random.ts). The last one: what people made here of our questions, whatever it is about. */
 export const MADE = "made";
