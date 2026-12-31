@@ -19,6 +19,8 @@
 
 A quiz as JSON is described in [the plugin's guide](../plugin/skills/bible-quiz/SKILL.md).
 
+Who is given what by the server, and may change what, is in [who-sees-what.md](who-sees-what.md): a new address, tool or game message goes there too, or the tests fail.
+
 ## Questions in doubt
 These questions are on the site as they are; the lists say what is in doubt by the Bible text. They are for people to decide from: neither the site nor a script reads them.
 
