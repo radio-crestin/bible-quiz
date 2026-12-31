@@ -11,7 +11,7 @@ const slides: Slide[] = [1, 2].map((n) => ({ type: "question", id: crypto.random
 let ana: Person, dan: Person, quizId: string;
 beforeAll(async () => {
   [ana, dan] = [await Person.signedUp("ana"), await Person.signedUp("dan")];
-  quizId = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: t("Doua telefoane"), description: t(""), autoAdvance: false, slides })).body.id;
+  quizId = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: t("Doua telefoane"), description: t(""), autoAdvance: false, slides, warmUp: { on: true, questions: [{ ...slides[0]!, id: crypto.randomUUID(), text: t("De incalzire") }] } })).body.id;
 });
 const open = async (who: Person, more: object = {}) => (await who.send("POST", "/api/games", { quizId, ...more })).body as { code: string; token: string };
 /** Another device of theirs asks for its own key. */
@@ -211,6 +211,7 @@ const before: Record<string, (someone: string) => [Step, Step?]> = {
   teamNames: () => [{ say: { t: "teamNames", names: ["Leii", ""] }, seen: (v) => v.namesWritten?.[0] === "Leii" && Object.values(v.teamNames ?? {}).includes("Leii") }, { say: { t: "teamNames", names: ["Vulturii", ""] }, seen: (v) => v.namesWritten?.[0] === "Vulturii" }],
   move: (id) => [{ say: { t: "move", id, team: 0 }, seen: (v) => v.names?.find((p) => p.id === id)?.team === 0 }, { say: { t: "move", id, team: 1 }, seen: (v) => v.names?.find((p) => p.id === id)?.team === 1 }],
   limit: () => [{ say: { t: "limit", players: 3 }, seen: (v) => v.teamLimit === 3 }, { say: { t: "limit", players: 4 }, seen: (v) => v.teamLimit === 4 }],
+  warmAll: () => [{ say: { t: "warmAll", on: true }, seen: (v) => v.warmUp === true }, { say: { t: "warmAll", on: false }, seen: (v) => v.warmUp === false }],
   kick: (id) => [{ say: { t: "kick", id }, seen: (v) => !v.names?.some((p) => p.id === id) }],
 };
 /** These move the game itself, and are pressed in the tests above and below. */
