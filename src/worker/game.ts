@@ -75,6 +75,7 @@ export interface State extends Played {
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
+  lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
   countedTo?: number; // until when the games counted in this room would last, one for each PLAY_MS

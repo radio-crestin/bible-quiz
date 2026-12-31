@@ -800,3 +800,37 @@ describe("a whole hall behind one address", () => {
     expect((await statuses(45, "games", { quizId: "none" })).filter((status) => status === 429).length).toBeGreaterThanOrEqual(5); // a minute may end between them, and the count with it
   });
 });
+
+describe("the language of a game", () => {
+  test("is its host's, for the projector and every player, also for those who come later; and follows when the host changes theirs", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    const early = await Seat.open(code, { role: "screen", lang: "en" });
+    expect(early.view?.lang).toBeUndefined(); // nobody has said
+    const host = await Seat.open(code, { role: "host", token, lang: "ro" });
+    const player = await Seat.player(code), screen = await Seat.open(code, { role: "screen", token, lang: "en" }); // from the host's own browser
+    for (const seat of [early, player, screen]) await seat.until((s) => s.view?.lang === "ro");
+    player.say({ t: "lang", lang: "en" }); // for themselves alone
+    screen.say({ t: "lang", lang: "en" });
+    host.say({ t: "leaderboard", every: 3 });
+    await host.until((s) => s.view?.leaderboardEvery === 3);
+    for (const seat of [player, screen]) expect(seat.heard.join("")).not.toContain('"lang":"en"');
+    host.say({ t: "lang", lang: "en" });
+    for (const seat of [early, player, screen]) await seat.until((s) => s.view?.lang === "en");
+    expect(host.heard.join("")).not.toContain('"lang":'); // theirs is their own
+    const second = await Seat.open(code, { role: "host", token, lang: "ro" }); // another device of theirs does not turn the hall around by coming
+    await second.until((s) => s.view !== null);
+    expect((await Seat.player(code)).view?.lang).toBe("en");
+    host.next();
+    await player.phase("ready");
+    expect([player.view?.me?.name, player.view?.lang]).toEqual([player.name, "en"]);
+    for (const seat of [early, host, second, player, screen]) seat.leave();
+  });
+
+  test("among friends it is that of whoever opened the game", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    const opener = await Seat.open(code, { role: "player", host: token, lang: "en" }), friend = await Seat.open(code, { role: "player", lang: "ro" });
+    await friend.until((s) => s.view?.lang === "en");
+    expect(opener.view?.lang).toBeUndefined();
+    for (const seat of [opener, friend]) seat.leave();
+  });
+});

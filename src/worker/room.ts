@@ -301,7 +301,9 @@ export class GameRoom extends LiveObject<Env> {
       case "hello":
         return this.hello(ws, m, now);
       case "lang":
-        if (seat.role && isLang(m.lang)) this.sit(ws, { ...seat, lang: m.lang });
+        if (!seat.role || !isLang(m.lang)) return;
+        this.sit(ws, { ...seat, lang: m.lang });
+        if (seat.host && seat.role !== "screen") this.speak(m.lang, now);
         return;
       case "join": {
         const name = nameOf(m.name);
@@ -436,6 +438,22 @@ export class GameRoom extends LiveObject<Env> {
     }
   }
 
+  /** The game's language is its host's: everyone who has chosen none sees it in this one. */
+  private speak(lang: Lang, now: number) {
+    const { state } = this.game!;
+    if (state.lang === lang) return;
+    state.lang = lang;
+    this.save();
+    this.tell(now);
+  }
+
+  /** Whoever opened the game is here: it speaks as they do, unless they are here on another device already, which says it. */
+  private greet(ws: LiveSocket, now: number) {
+    const { lang } = this.seats.get(ws)!;
+    const others = [...this.hosts].some((other) => other !== ws && this.seats.get(other)!.role !== "screen");
+    if (lang && !(others && this.game!.state.lang)) this.speak(lang, now);
+  }
+
   private hello(ws: LiveSocket, m: Extract<ToServer, { t: "hello" }>, now: number) {
     const seat = this.seats.get(ws);
     if (seat?.role) return; // said once: a socket is one person
@@ -446,6 +464,7 @@ export class GameRoom extends LiveObject<Env> {
       const host = matches(m.token, this.hostHash);
       if (m.role === "host" && !host) return send(ws, { t: "refused", why: "host" });
       this.sit(ws, { role: m.role, id: null, host });
+      if (m.role === "host") this.greet(ws, now);
       this.show(ws, now);
       if (m.role === "screen") this.crowd(now);
       return;
@@ -466,6 +485,7 @@ export class GameRoom extends LiveObject<Env> {
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
     if (way === "alone" && !known) return opened ? this.alone(ws, now, m.away === true) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
+    if (opened) this.greet(ws, now);
     this.show(ws, now);
     if (back) this.tell(now); // whoever was left alone has company again
     if (known) this.save();
@@ -660,9 +680,10 @@ export class GameRoom extends LiveObject<Env> {
     if (view.me) view.me.leads = this.leads(seat);
     if (!this.mayPress(seat, game.state.phase)) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen") view.music = this.music;
+    if (seat.role === "screen" || !seat.host) view.lang = game.state.lang;
     const { me, ...rest } = view;
     // Every phone is told the same but for its own part. Not so for whoever leads, and in teams, where each has some of its own.
-    if (!once || seat.role !== "player" || !me || me.leads || view.teams) return send(ws, view);
+    if (!once || seat.role !== "player" || !me || me.leads || seat.host || view.teams) return send(ws, view);
     once.sent ??= JSON.stringify(rest).slice(0, -1);
     say(ws, `${once.sent},"me":${JSON.stringify(me)}}`);
   }

@@ -98,6 +98,7 @@ export interface View {
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
+  lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
   moreTeams?: number; // how many there are that this phone is not told of, before the start
