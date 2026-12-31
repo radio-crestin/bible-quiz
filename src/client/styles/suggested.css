@@ -10,3 +10,4 @@
 .wall-suggested li .window { flex: none; width: calc(var(--u) * 5.4); height: calc(var(--u) * 3.7); } .wall-suggested li > span:not(.window) { flex: 1; min-width: 0; }
 .wall-suggested :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; } .wall-suggested strong { font-size: calc(var(--u) * 1.75); font-weight: 800; } .wall-suggested small { font-size: calc(var(--u) * 1.4); color: var(--soft); } .wall-suggested .votes { font-size: calc(var(--u) * 1.6); }
 .wall-suggested ul:not(:has(li:nth-child(4))) li { height: calc(var(--u) * 7); } .wall-suggested ul:not(:has(li:nth-child(4))) strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.12; } /* few: a long name has two lines */
+@media (hover: none) { .next-ones .pick-list button:hover:not([aria-pressed="true"]) { background: none; } } /* what a finger touched last is not what they chose */
