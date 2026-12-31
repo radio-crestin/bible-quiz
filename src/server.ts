@@ -85,7 +85,7 @@ for (const { host, settings: own } of others) {
     ...roomsOf(`${host}/`, () => its),
     MEDIA: mediaOf(DB),
     STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
-    MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
+    MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "", APPLE_TEAM: "", ANDROID_KEYS: "",
   };
   (env.OTHERS as Map<string, Env>).set(host, its);
 }

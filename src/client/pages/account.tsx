@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { pageOf } from "../../shared/address";
 import { Failed, call, loadMe, me, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
-import { address, go } from "../route";
+import { address, go, inStoreApp } from "../route";
 import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
 import { useStore } from "../store";
@@ -28,7 +28,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
   useEffect(() => void (toWaiting && owns && go("/admin/quizzes?show=waiting", { replace: true })), [owns]);
   const joins = error === "account_not_linked";
   const [site, setSite] = useState<Partial<Site> | null>(null);
-  const google = site?.google;
+  const google = site?.google && !inStoreApp; // Google lets nobody sign in inside an app's own window: docs/app.md
   const [isNew, setNew] = useState(false);
   const [failed, setFailed] = useState(joins ? (asked ? t.emailTaken : t.googleJoin) : error && error !== "access_denied" ? t.googleFailed : "");
   const [busy, setBusy] = useState(false);
@@ -70,6 +70,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
             <p class="or"><span>{t.orEmail}</span></p>
           </>
         )}
+        {inStoreApp && !isNew && site.google && site.mail && <p class="fine">{t.googleInApp} <a href="/forgot">{t.choosePassword}</a>.</p>}
         <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus defaultValue={typed.value} onInput={(e) => typed.set(e.currentTarget.value)} /></label>
         <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
         <p class="error" role="alert">{failed}</p>

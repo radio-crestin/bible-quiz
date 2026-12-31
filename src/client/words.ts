@@ -303,6 +303,8 @@ const WORDS = {
   notNow: ["Nu acum", "Not now"],
   google: ["Continuă cu Google", "Continue with Google"],
   orEmail: ["sau cu email", "or with email"],
+  googleInApp: ["Pe site intri cu Google? În aplicație intri cu emailul și o parolă.", "Do you use Google on the site? In the app you sign in with your email and a password."],
+  choosePassword: ["Alege-ți o parolă", "Choose a password"],
   googleJoin: ["Ai deja un cont cu această adresă. Intră acum cu parola, apoi vei putea folosi și Google.", "You already have an account with this email. Sign in with its password now, and next time Google works too."],
   googleStuck: ["Nu știi parola sau nu ai făcut tu contul? Scrie-ne la", "Don't know the password, or didn't make that account? Write to us at"],
   googleFailed: ["Nu am reușit cu Google. Încearcă din nou sau folosește emailul.", "It didn't work with Google. Try again, or use your email."],

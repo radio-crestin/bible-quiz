@@ -4,8 +4,10 @@ import { addressIn, pageOf } from "../shared/address";
 import { store } from "./store";
 import { lang } from "./words";
 
+/** In the app from a store, which says so after the browser's own name: app/. */
+export const inStoreApp = /\bBibleQuizApp\//.test(navigator.userAgent);
 /** Opened as an app, from its own icon: there, no browser button goes back. */
-export const inApp = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export const inApp = inStoreApp || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 /** The page that is open. The site knows its pages by this, without a language: "/panel" is also what is open at /en/panel. */
 const here = () => pageOf(location.pathname).replace(/\/+$/, "") || "/";

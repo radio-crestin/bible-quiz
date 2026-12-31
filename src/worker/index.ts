@@ -33,6 +33,7 @@ import { newRoom } from "./online";
 import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
+import { APP, APP_LINKS } from "../shared/app";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
@@ -124,6 +125,17 @@ app.use("*", async (c, next) => {
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
+
+// Which links a phone may open in the app, and that the app may fill in the passwords kept for the site: app/, docs/app.md.
+app.get("/.well-known/apple-app-site-association", (c) => {
+  const its = `${c.env.APPLE_TEAM}.${APP}`;
+  return c.env.APPLE_TEAM ? c.json({ applinks: { details: [{ appIDs: [its], components: APP_LINKS.map((link) => ({ "/": link })) }] }, webcredentials: { apps: [its] } }) : c.notFound();
+});
+app.get("/.well-known/assetlinks.json", (c) => {
+  const keys = c.env.ANDROID_KEYS.split(",").map((key) => key.trim()).filter(Boolean);
+  const relation = ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"];
+  return keys.length ? c.json([{ relation, target: { namespace: "android_app", package_name: APP, sha256_cert_fingerprints: keys } }]) : c.notFound();
+});
 
 /** A step somebody took, for PostHog. Before the limit below, so that it takes no place of theirs in it; and with no word of whether it was counted. */
 app.post("/api/steps", async (c) => {

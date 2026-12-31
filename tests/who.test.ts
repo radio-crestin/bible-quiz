@@ -92,6 +92,8 @@ const TRY: Record<string, () => Ask> = {
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
   "GET /.well-known/openai-apps-challenge": () => ["/.well-known/openai-apps-challenge", undefined, 200],
   "GET /.well-known/mcp-registry-auth": () => ["/.well-known/mcp-registry-auth", undefined, 200],
+  "GET /.well-known/apple-app-site-association": () => ["/.well-known/apple-app-site-association", undefined, 404], // the app is in no store yet
+  "GET /.well-known/assetlinks.json": () => ["/.well-known/assetlinks.json", undefined, 404],
   "GET /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", undefined, 200],
   "POST /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", {}, 405],
   "GET /api/site": () => ["/api/site", undefined, 200],
