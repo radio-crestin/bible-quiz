@@ -20,6 +20,7 @@ const codes = async (who: Person) => ((await who.send("GET", "/api/games")).body
 test("another device of the same account finds the game and runs it, and what one does shows on the other", async () => {
   const { code, token } = await open(ana);
   expect(await codes(ana)).toContain(code);
+  expect((await ana.send("GET", "/api/me/data")).body.gamesOpened.map((g: { code: string }) => g.code)).toContain(code); // it is kept about her, so she can read it
   const lent = await keyOf(ana, code);
   expect(lent.status).toBe(200);
   expect(lent.body.quizId).toBe(quizId);
