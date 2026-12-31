@@ -18,6 +18,7 @@ import { address, back, go, useHold } from "../route";
 import { tell } from "../steps";
 import { useStore } from "../store";
 import { music } from "../music";
+import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, OwnSound, SoundWaits, muted } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
@@ -85,7 +86,7 @@ export function Host({ code }: { code: string }) {
       {link === "live" && <SoundWaits />}
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
         {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
-          : view.phase === "podium" ? (
+          : view.phase === "podium" ? <>
             <div class="card host-card">
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
               {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
@@ -94,7 +95,8 @@ export function Host({ code }: { code: string }) {
                 <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
               </div>
             </div>
-          )
+            <Suggestions view={view} chooses say={game.say} />
+          </>
           : <Now view={view} />}
       </main>
       {view.next && (
