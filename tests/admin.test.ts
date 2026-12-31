@@ -428,6 +428,7 @@ describe("warm-up questions", () => {
   afterAll(async () => void (await put({ on: false, questions: [] }, await now()))); // the other tests' games have none
 
   test("off and none at first; the owner writes, orders, changes and removes them, and what is not complete or was changed elsewhere is refused", async () => {
+    await sql("DELETE FROM site WHERE key = 'warm-up'"); // as on a new site, whichever tests ran before
     expect(await now()).toEqual({ on: false, questions: [], version: 0 });
     expect((await put({ on: true }, await now())).body).toMatchObject({ on: false }); // there is nothing to turn on
     const first = await now();
