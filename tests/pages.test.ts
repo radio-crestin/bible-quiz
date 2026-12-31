@@ -150,6 +150,23 @@ describe("the address says the language", () => {
     expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
 
+  test("Back pressed at the very moment a window closes still leads to the page before", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/assistants`);
+    await page.locator('.leaflet a[href="/en/terms"]').click();
+    await at(page, "/en/terms");
+    for (const close of ["#language-ro", ".dialog-close"]) {
+      await page.locator("header .language").click();
+      await page.locator(`dialog[open] ${close}`).waitFor();
+      await page.waitForFunction("history.state?.held === 1");
+      // A slow phone takes a while to put the window's own step away: here the press comes before it has begun.
+      await page.evaluate((close) => (document.querySelector<HTMLElement>(`dialog[open] ${close}`)!.click(), history.back()), close);
+      await at(page, "/assistants");
+      expect(await page.locator("dialog").count()).toBe(0);
+      await page.locator('.leaflet a[href="/terms"]').click();
+      await at(page, "/terms");
+    }
+  }));
+
   test("an address with /en/ is in English for who chose Romanian too, and their choice stays; the installed app goes by the choice", () => visit(async (page) => {
     const lang = () => page.evaluate("document.documentElement.lang");
     await page.goto(`${SITE}/?app=ro`); // the first time the app is opened: nothing is chosen in it yet
