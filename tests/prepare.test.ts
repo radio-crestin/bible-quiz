@@ -6,7 +6,7 @@ import { freshDatabase } from "../src/host/testing";
 
 setDefaultTimeout(60_000);
 const { db, url } = await freshDatabase();
-async function prepare(more: Record<string, string>, script = "src/prepare.ts") {
+async function prepare(more: Record<string, string>, script: string) {
   const { TELNYX_API_KEY: _, MAIL_FROM: __, ...env } = process.env;
   const p = Bun.spawn(["bun", script], { env: { ...env, DATABASE_URL: url, ...more }, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
@@ -14,33 +14,9 @@ async function prepare(more: Record<string, string>, script = "src/prepare.ts") 
 }
 const tables = async () => (await db.pool.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")).rows.length;
 
-test("without a key for its emails a new version does not start, and says what to do; with one, or with no address to send from, it does", async () => {
-  for (const more of [{}, { TELNYX_API_KEY: "" }, { TELNYX_API_KEY: " " }] as Record<string, string>[]) {
-    const { code, said } = await prepare(more);
-    expect(code).not.toBe(0);
-    expect(said).toContain("Nothing was changed. Set the key");
-    expect(said).toContain("empty MAIL_FROM");
-    expect(await tables()).toBe(0);
-  }
-  const given = await prepare({ TELNYX_API_KEY: "a-new-key" });
-  expect([given.code, given.said.includes("a-new-key")]).toEqual([0, false]);
-  expect(await tables()).toBeGreaterThan(5);
-  expect(await prepare({ MAIL_FROM: "" })).toMatchObject({ code: 0, said: expect.stringContaining("are there already") });
-});
-
-test("told to stop, it stops by itself at once: as the first program in its container it would else work on for half a minute, while the next one waits for it", async () => {
-  const other = await db.pool.connect();
-  await other.query("SELECT pg_advisory_lock(7015004)"); // somebody is at work
-  const job = Bun.spawn(["bun", "src/prepare.ts"], { env: { ...process.env, DATABASE_URL: url, MAIL_FROM: "" }, stdout: "pipe" });
-  for await (const said of job.stdout.pipeThrough(new TextDecoderStream())) if (said.includes("Another one is at work")) job.kill("SIGTERM");
-  await job.exited;
-  expect([job.exitCode, job.signalCode]).toEqual([1, null]);
-  other.release(true);
-});
-
 const made: string[] = [];
 afterAll(() => Promise.all(made.map((at) => rm(at, { recursive: true, force: true }))));
-/** A version of the site with two ready quizzes, so that three domains are filled at once: this one, or a next one with a migration more. */
+/** A version of the site with two ready quizzes in place of all of them, which take PostgreSQL half a minute (tests/ready.test.ts puts them all in): this one, or a next one with a migration more. */
 async function version(more?: string) {
   const at = await mkdtemp(join(tmpdir(), "next-"));
   made.push(at);
@@ -53,6 +29,33 @@ async function version(more?: string) {
   if (more) await Bun.write(join(at, "migrations/9999_next.sql"), more);
   return at;
 }
+
+test("without a key for its emails a new version does not start, and says what to do; with one, or with no address to send from, it does", async () => {
+  const script = join(await version(), "src/prepare.ts");
+  for (const more of [{}, { TELNYX_API_KEY: "" }, { TELNYX_API_KEY: " " }] as Record<string, string>[]) {
+    const { code, said } = await prepare(more, script);
+    expect(code).not.toBe(0);
+    expect(said).toContain("Nothing was changed. Set the key");
+    expect(said).toContain("empty MAIL_FROM");
+    expect(await tables()).toBe(0);
+  }
+  const given = await prepare({ TELNYX_API_KEY: "a-new-key" }, script);
+  expect([given.code, given.said.includes("a-new-key")]).toEqual([0, false]);
+  expect(await tables()).toBeGreaterThan(5);
+  expect(given.said).toContain("2 ready quizzes put in the database");
+  expect(await prepare({ MAIL_FROM: "" }, script)).toMatchObject({ code: 0, said: expect.stringContaining("2 ready quizzes are there already") });
+});
+
+test("told to stop, it stops by itself at once: as the first program in its container it would else work on for half a minute, while the next one waits for it", async () => {
+  const other = await db.pool.connect();
+  await other.query("SELECT pg_advisory_lock(7015004)"); // somebody is at work
+  const job = Bun.spawn(["bun", "src/prepare.ts"], { env: { ...process.env, DATABASE_URL: url, MAIL_FROM: "" }, stdout: "pipe" });
+  for await (const said of job.stdout.pipeThrough(new TextDecoderStream())) if (said.includes("Another one is at work")) job.kill("SIGTERM");
+  await job.exited;
+  expect([job.exitCode, job.signalCode]).toEqual([1, null]);
+  other.release(true);
+});
+
 /** The site itself, on this database: what it says, and where it is once it answers. */
 function start(at: string, more: Record<string, string>) {
   const env = { ...process.env, DATABASE_URL: url, HOST: "127.0.0.1", PORT: "0", PAGES: "tests", MOVED_FROM: "", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", ...more };
