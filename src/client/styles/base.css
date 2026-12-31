@@ -231,7 +231,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 .music { display: grid; gap: 14px; } .music ul { display: grid; gap: 2px; } .music li { display: flex; align-items: center; gap: 8px; border-radius: 8px; padding-right: 8px; } .music li:hover { background: #f0f5fe; } .music li.chosen { background: var(--mist); }
 .music li label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 50px; cursor: pointer; } .music li small { display: block; font-weight: 500; color: var(--soft); } .music li span { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 .music input[type="radio"] { flex: none; width: 22px; height: 22px; min-height: 0; } .music li .round { background: #fff; } .music li .round[aria-pressed="true"] { background: var(--blue6); color: #fff; }
-.own-song { display: grid; gap: 8px; } .music-now { max-width: 100%; min-width: 0; } .music-now span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-song { display: grid; gap: 8px; } .music-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-width: 0; max-width: 100%; } .music-now { max-width: 100%; min-width: 0; } .music-now span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A page of text */
 .leaflet .note-soft { color: var(--soft); } .leaflet .card a { overflow-wrap: anywhere; } .leaflet .cards { display: grid; gap: 16px; } .leaflet .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-weight: 500; } .leaflet .card :is(b, strong, h2) { font-weight: 800; } .leaflet :is(ol, .cards ul) { display: grid; gap: 10px; } .leaflet ol { counter-reset: step; }

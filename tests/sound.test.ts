@@ -178,6 +178,23 @@ test("the effects have a volume of their own; pulled down to nothing, the music 
   expect([music.value.loud, music.value.effects]).toEqual([60, 40]);
 });
 
+test("the host stops the music at any moment and starts it again: the hymn and the tension are silent, the effects go on, and it stays so until then", async () => {
+  wall = wallMusic();
+  touch(); await settle();
+  const [, band, hits] = gains.map((g) => g.gain);
+  const said = { choice: "amazing-grace", loud: 100, effects: 25, off: false };
+  follow(said); await settle();
+  follow({ ...said, stopped: true }, said);
+  expect([band!.last, hits!.last, sound.muted]).toEqual([0, 0.125, false]);
+  sound.duck(1); // an effect, for which the music steps back and comes again
+  setMusic({ loud: 80 });
+  expect(band!.last).toBe(0);
+  follow(said, { ...said, stopped: true });
+  setMusic({ loud: 100 });
+  expect(band!.last).toBe(1);
+  expect(playing()).toEqual(["amazing-grace.mp3"]);
+});
+
 const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
 test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
   touch(); await settle();
@@ -539,4 +556,14 @@ test("who never set the volume starts at 40 for the music and 55 for the effects
       expect([opened.music.value, opened.lone.value]).toMatchObject([{ loud, effects }, { loud, effects }]);
     }
   } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }
+});
+
+test("another device of the host tells the room only what was changed on it, and keeps a song that is not there", async () => {
+  const { changed, heard: merged } = await import("../src/client/tune");
+  const room = { choice: "own", loud: 40, effects: 55, off: false, stopped: false, by: "one" }, agreed = { choice: "none", loud: 40, effects: 55, off: false, stopped: false };
+  expect(changed(agreed, agreed, room)).toBeNull();
+  expect(changed({ ...agreed, stopped: true }, agreed, room)).toEqual({ ...room, stopped: true });
+  expect(changed(agreed, agreed, undefined)).toEqual(agreed); // the first word is the device's that opened it
+  // A volume moved here this very moment is not taken back by what comes meanwhile.
+  expect(merged({ ...room, choice: "silent-night", loud: 20 }, { ...agreed, loud: 90 }, agreed)).toMatchObject({ choice: "silent-night", loud: 90 });
 });
