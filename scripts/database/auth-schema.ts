@@ -1,6 +1,6 @@
 /**
  * Prints the tables Better Auth needs, from the settings in src/worker/auth.ts, as in migrations/0001_accounts.sql: bun scripts/database/auth-schema.ts
- * After an upgrade that needs more columns, compare and add them in a new migration.
+ * After an upgrade that needs more columns, compare, add them in a new migration, and say them in src/db/schema.ts.
  */
 import { getMigrations } from "better-auth/db/migration";
 import { Database } from "../../src/host/db";
