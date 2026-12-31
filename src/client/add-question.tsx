@@ -50,6 +50,12 @@ export const ChangeQuestion = ({ start, onSave, onClose }: { start: Question; on
   </Dialog>
 );
 
+/** Without the spaces around its words, as the server keeps them: a space alone is no text. */
+const trimmed = (q: Question): Question => {
+  const trim = (text: Question["text"]) => ({ ro: text.ro.trim(), en: text.en.trim() });
+  return { ...q, text: trim(q.text), reference: trim(q.reference), options: q.options.map((o) => ({ ...o, text: trim(o.text) })), ...(q.explanation && { explanation: trim(q.explanation) }) };
+};
+
 /** Where a question is written, in the language of the page. What is missing is said once they want to go on. */
 function Write({ start, send, onLeft, onSend }: { start: Question; send: string; onLeft?: (q: Question) => void; onSend: (q: Question) => void }) {
   const [now, setNow] = useState(start);
@@ -60,13 +66,13 @@ function Write({ start, send, onLeft, onSend }: { start: Question; send: string;
     setNow(next);
     onLeft?.(next);
   };
-  const problems = slideProblems(now);
+  const done = trimmed(now), problems = slideProblems(done);
   return (
     <>
       <div class="add-body correct"><QuestionForm slide={now} lg={lg} put={put} wordsOnly /></div>
       <footer>
         <div role="alert">{asked && problems.map((p) => <p key={p} class="error">{problemWords(p)}</p>)}</div>
-        <button type="button" class="btn" onClick={() => (problems.length ? setAsked(true) : onSend({ ...now, options: now.options.filter((o) => filled(o.text)) }))}>{send}</button>
+        <button type="button" class="btn" onClick={() => (problems.length ? setAsked(true) : onSend({ ...done, options: done.options.filter((o) => filled(o.text)) }))}>{send}</button>
       </footer>
     </>
   );
@@ -80,18 +86,21 @@ export const Asked = ({ q }: { q: Picked }) => (
   </span>
 );
 
-interface Found { total: number | string; next?: number; questions: Picked[]; sources: Chosen["sources"] }
+/** `cut`: there are more, but whoever has no account sees only so many. */
+interface Found { total: number | string; next?: number; cut?: number; questions: Picked[]; sources: Chosen["sources"] }
 /** Our questions with some words, to add one by one. */
 function Ours({ has, full, hidden, onPick, onClose }: { has: Set<string>; full: boolean; hidden: boolean; onPick: (q: Picked) => void; onClose: () => void }) {
   const [typed, setTyped] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const [failed, setFailed] = useState("");
+  const [stuck, setStuck] = useState(""); // why no more of them came: said beside the button that asks for them
   const [busy, setBusy] = useState(false);
   const words = typed.trim(), last = useRef(""), box = useRef<HTMLDivElement>(null);
   const look = (from = 0) => call<Found>("POST", "/api/questions", { words, from, count: PAGE });
   useEffect(() => {
     last.current = words;
     setFailed("");
+    setStuck("");
     if (!words) return void (setFound(null), setBusy(false));
     setBusy(true);
     // Only the answer to the last thing typed counts, however late an earlier one comes.
@@ -101,7 +110,8 @@ function Ours({ has, full, hidden, onPick, onClose }: { has: Set<string>; full: 
   }, [words]);
   const more = async () => {
     setBusy(true);
-    await look(found!.next).then((f) => last.current === words && setFound((now) => now && { ...f, questions: [...now.questions, ...f.questions] }), (e) => setFailed(wordsOf(e)));
+    setStuck("");
+    await look(found!.next).then((f) => last.current === words && setFound((now) => now && { ...f, questions: [...now.questions, ...f.questions] }), (e) => last.current === words && setStuck(wordsOf(e)));
     setBusy(false);
   };
   return (
@@ -125,7 +135,9 @@ function Ours({ has, full, hidden, onPick, onClose }: { has: Set<string>; full: 
                 return <li key={q.id}><Asked q={q} /><button type="button" class={`round ${isIn ? "is-in" : ""}`} disabled={full && !isIn} aria-disabled={isIn} title={says} aria-label={`${says}: ${pick(q.text, lang.value)}`} onClick={() => !isIn && onPick(q)}><Icon name={isIn ? "check" : "plus"} /></button></li>;
               })}
             </ul>
-            {found.next !== undefined && <button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.more}</button>}
+            {found.next !== undefined && <button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.moreQuestions}</button>}
+            {stuck && <p class="error" role="alert">{stuck}</p>}
+            {found.cut && <p class="notice-box" role="status">{t.onlyFirst.replace("{n}", String(found.cut))}</p>}
             <p class="fine">{t.source} {found.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>
           </>
         )}

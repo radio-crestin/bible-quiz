@@ -49,6 +49,8 @@ export const MAKE = {
   findIdea1: ["Goliat", "Goliath"],
   findIdea2: ["dragoste", "love"],
   findIdea3: ["Ioan 3", "John 3"],
+  moreQuestions: ["Încarcă mai multe întrebări", "Load more questions"],
+  onlyFirst: ["Fără cont se văd primele {n} de întrebări. Pentru altele, caută cu alte cuvinte sau intră în cont.", "Without an account you see the first {n} questions. For others, search with other words or sign in."],
   noQuestion: ["Nicio întrebare cu aceste cuvinte. Încearcă unul singur.", "No question has these words. Try a single one."],
   add: ["Adaugă", "Add"],
   isAdded: ["Adăugată", "Added"],

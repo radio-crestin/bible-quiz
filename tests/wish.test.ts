@@ -438,7 +438,7 @@ const made = await ana.send("POST", "/api/made", { title: body.title, questions:
     expect([...new Set(theirs.questions.flatMap((q: any) => Object.keys(q)))].sort()).toEqual(["id", "options", "reference", "text"]);
     expect([theirs.questions.flatMap((q: any) => q.options), hers.questions.every((q: any) => q.options.some((o: any) => o.correct))]).toEqual([[], true]);
     const [last, past] = [await look(guest, { from: 90, count: 50 }), await look(guest, { from: 100 })];
-    expect([last.questions.length, last.next, past.questions]).toEqual([10, undefined, []]);
+    expect([last.questions.length, last.next, last.cut, past.questions, theirs.cut]).toEqual([10, undefined, 100, [], undefined]); // and that there are more is said
     expect((await look(ana, { from: 100 })).questions.length).toBe(10);
     for (const words of ["", "x".repeat(101)]) expect((await guest.send("POST", "/api/questions", { words })).status).toBe(422);
   });

@@ -1244,12 +1244,33 @@ describe("a quiz of one's own from our questions", () => {
     expect(await texts(page)).toEqual(left);
   }));
 
+  test("the list of found questions: a lost connection is said beside the button for more, which then goes on, and without an account it says why it ends at 100", () => visit(async (page) => {
+    await page.goto(`${SITE}/make`);
+    await page.locator(".add-row").click();
+    await page.fill(".add-one input[type=search]", "Jesus");
+    const more = button(page, "Load more questions"), shown = () => page.locator(".to-pick li").count(), ends = page.locator(".add-body .notice-box");
+    await more.waitFor();
+    await page.route(/\/questions$/, (route) => route.abort());
+    await more.click();
+    await page.locator(".add-body .btn + .error").waitFor();
+    expect([await shown(), await page.locator(".add-body .error").count(), await ends.count()]).toEqual([10, 1, 0]);
+    await page.unroute(/\/questions$/);
+    for (let n = 20; n <= 100; n += 10) {
+      await more.click();
+      await page.waitForFunction((n) => document.querySelectorAll(".to-pick li").length === n, n);
+      expect(await page.locator(".add-body .error").count()).toBe(0);
+    }
+    expect([await more.count(), await ends.textContent()]).toEqual([0, "Without an account you see the first 100 questions. For others, search with other words or sign in."]);
+  }));
+
   test("a question of their own: what is missing is said, half of one is still there after a reload, it can be changed in the list, and the quiz is kept with it", () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.goto(`${SITE}/make`);
     await wantsToWrite(page); // also before there is any list
-    await goOn(page).click();
-    expect(await page.locator(".add-one [role=alert] p").allTextContents()).toEqual(["The text is missing.", "Write at least two options."]);
+    const missing = async () => { await goOn(page).click(); expect(await page.locator(".add-one [role=alert] p").allTextContents()).toEqual(["The text is missing.", "Write at least two options."]); };
+    await missing();
+    for (const [name, words] of [["Write the question here", " "], ["Option 1", "Noah"], ["Option 2", " "]] as const) await field(page, name).fill(words); // a space alone is no text
+    await missing();
     await field(page, "Write the question here").fill("Who built");
     await page.reload();
     await wantsToWrite(page);

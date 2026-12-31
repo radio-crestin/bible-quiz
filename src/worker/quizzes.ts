@@ -272,12 +272,12 @@ export class Quizzes {
     return searching(() => findQuestions(this.db, asked));
   }
 
-  /** The same search for whoever puts a quiz together on the page. Without an account they see what the questions are, never which answer is right, nor a tag, which may be the answer; and only the first of them. */
-  async toPick(words: string, from: number, count: number): Promise<Found> {
+  /** The same search for whoever puts a quiz together on the page. Without an account they see what the questions are, never which answer is right, nor a tag, which may be the answer; and only the first of them; `cut` says after how many, where there are more. */
+  async toPick(words: string, from: number, count: number): Promise<Found & { cut?: number }> {
     if (this.viewer) return this.questions({ words, from, count });
     if (from >= TO_GUESTS) return { total: 0, questions: [], sources: [] };
     const { next, ...found } = await searching(() => findQuestions(this.db, { words, from, count: Math.min(count, TO_GUESTS - from) }));
-    return { ...found, ...(next !== undefined && next < TO_GUESTS && { next }), questions: found.questions.map(withoutAnswer) };
+    return { ...found, ...(next !== undefined && (next < TO_GUESTS ? { next } : { cut: TO_GUESTS })), questions: found.questions.map(withoutAnswer) };
   }
 
   /** The questions that come closest to a subject, as short as an assistant needs them to choose. No model of ours is asked: it is one itself. */
