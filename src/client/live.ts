@@ -32,7 +32,7 @@ export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.string
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
-/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, from `frozen` until the server says that the game goes on. */
+/** The server's clock: every screen counts by it, whatever this device thinks the time is. Alone it stands still while nobody looks, or while a window has their whole attention, from `frozen` until the server says that the game goes on. */
 let offset = 0, frozen = 0;
 export const serverNow = () => frozen || Date.now() + offset;
 export const isFrozen = () => frozen > 0;
@@ -46,6 +46,7 @@ export interface Live {
   places: Places | null; // and the leaderboard
   warmUps: Question[] | null; // and the warm-up questions, in the lobby
   say(message: ToServer): void;
+  stand(still: boolean): void; // alone: a window is open for which the game and its clock wait, as they do while the page is hidden
   retry(): void;
 }
 
@@ -58,6 +59,7 @@ export function useLive(code: string, role: Role): Live {
   const [warmUps, setWarmUps] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
+  const still = useRef(false), stands = useRef(() => {});
 
   useEffect(() => {
     let over = false;
@@ -70,6 +72,7 @@ export function useLive(code: string, role: Role): Live {
     let joined = false;
     let spoken: string | undefined;
     const as = role === "player" ? "player" : "host";
+    const isAway = () => isHidden() || still.current;
 
     const open = () => {
       clearTimeout(again);
@@ -81,7 +84,7 @@ export function useLive(code: string, role: Role): Live {
         best = Infinity;
         const pass = passOf(code, as);
         // Among friends the one who opened the game plays too: their phone has both passes.
-        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value, away: isHidden() || undefined });
+        tell({ t: "hello", role, id: pass?.id, token: pass?.token, host: role === "player" ? passOf(code, "host")?.token : undefined, lang: lang.value, away: isAway() || undefined });
         for (let i = 0; i < 4; i++) setTimeout(() => tell({ t: "clock", c: Date.now() }), i * 250);
         beat = setInterval(() => {
           if (Date.now() - heard > BEAT_MS * 2) return lost(ws);
@@ -105,7 +108,7 @@ export function useLive(code: string, role: Role): Live {
           if (joined) tellStep({ step: "game joined", way: m.way });
           if (step) tellStep({ step, way: m.way });
           joined = false;
-          if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
+          if (m.frozen || !isAway()) frozen = m.frozen ?? 0;
           if (m.phase !== "reveal" && m.phase !== "board") setChosen(null); // the next game in this room has a question with the same number
           setView((seen = m));
           setLink("live");
@@ -140,12 +143,18 @@ export function useLive(code: string, role: Role): Live {
       again = setTimeout(open, Math.min(400 * 2 ** tries++, 5000) * (0.7 + Math.random() * 0.6));
     };
     // A phone that wakes up, or finds its network again, does not wait for the next try.
-    // Looking away pauses its player, and coming back ends that.
+    // Looking away pauses its player, and coming back ends that, but not while a window is open for which the game waits.
+    const look = () => {
+      const ws = socket.current, away = isAway();
+      if (ws?.readyState === WebSocket.OPEN && role === "player") ws.send(JSON.stringify({ t: "away", on: away } satisfies ToServer));
+      if (away && seen?.way === "alone" && seen.phase !== "podium") frozen ||= serverNow();
+    };
+    stands.current = () => over || look();
     const wake = () => {
       if (over) return;
-      const ws = socket.current, away = isHidden();
-      if (ws?.readyState === WebSocket.OPEN && role === "player") ws.send(JSON.stringify({ t: "away", on: away } satisfies ToServer));
-      if (away) return void (seen?.way === "alone" && seen.phase !== "podium" && (frozen ||= serverNow()));
+      look();
+      if (isHidden()) return;
+      const ws = socket.current;
       if (!ws) return open();
       if (ws.readyState !== WebSocket.OPEN) return;
       const asked = Date.now();
@@ -194,6 +203,11 @@ export function useLive(code: string, role: Role): Live {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (m.t === "gone" || m.t === "end") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
+    },
+    stand: (on) => {
+      if (still.current === on) return;
+      still.current = on;
+      stands.current();
     },
     retry: () => {
       setRefused(null);

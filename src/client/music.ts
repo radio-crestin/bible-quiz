@@ -2,7 +2,7 @@ import type { Tune as Chosen } from "../shared/protocol";
 import type { Text } from "../shared/text";
 import { cues } from "./cues";
 import { sound } from "./sound";
-import { store } from "./store";
+import { inHand, store } from "./store";
 
 /** Where each comes from, and that it is free to use: docs/hymns.md. */
 export const HYMNS = {
@@ -21,13 +21,15 @@ const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?
 export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean; /** A song of the host's own plays, which is on another device of theirs. */ elsewhere?: boolean }
 const KEY = "bq:music";
 const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
+/** What a phone itself plays starts quieter: it is near the ear, and the big screen has a hall to fill. */
+const OWN = inHand() ? { loud: 20, effects: 25 } : { loud: USUAL.loud, effects: USUAL.effects };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
 
-/** Whatever was chosen, both volumes were kept with it. Until 2026-12-30 these were the usual ones: they say that nobody had moved them, and now they are lower. */
-const WAS = { loud: 50, effects: 70 }, SINCE = 2;
+/** Whatever was chosen, both volumes were kept with it. These were the usual ones, by the version they were kept with: they say that nobody had moved them, and the usual ones of today count. */
+const WAS: Record<number, { loud: number; effects: number }> = { 0: { loud: 50, effects: 70 }, 2: { loud: 40, effects: 55 } }, SINCE = 3;
 function saved<T extends { loud: number; effects: number }>(key: string): Partial<T> {
-  const { v, ...kept } = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T> & { v?: number };
-  return !v && kept.loud === WAS.loud && kept.effects === WAS.effects ? { ...kept, loud: undefined, effects: undefined } as Partial<T> : kept as Partial<T>;
+  const { v = 0, ...kept } = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T> & { v?: number }, was = WAS[v];
+  return was && kept.loud === was.loud && kept.effects === was.effects ? { ...kept, loud: undefined, effects: undefined } as Partial<T> : kept as Partial<T>;
 }
 const save = (key: string, value: object) => localStorage.setItem(key, JSON.stringify({ ...value, v: SINCE }));
 
@@ -49,9 +51,9 @@ const LONE = "bq:alone";
 function readLone(): Lone {
   try {
     const { loud, effects, off } = saved<Lone>(LONE);
-    return { loud: volume(loud, USUAL.loud), effects: volume(effects, USUAL.effects), off: off === true };
+    return { loud: volume(loud, OWN.loud), effects: volume(effects, OWN.effects), off: off === true };
   } catch {
-    return { loud: USUAL.loud, effects: USUAL.effects, off: false };
+    return { ...OWN, off: false };
   }
 }
 export const lone = store<Lone>(readLone());
@@ -59,8 +61,12 @@ export function setLone(change: Partial<Lone>) {
   lone.set({ ...lone.value, ...change });
   save(LONE, lone.value);
 }
-let alone = false, tastes = false; // `tastes`: the host listens to one before choosing it, also while the big screen's is stopped
-const loudness = () => { const { loud, effects } = alone ? lone.value : music.value; [sound.music, sound.effects] = [!alone && !tastes && music.value.stopped ? 0 : heard(loud), heard(effects)]; };
+let alone = false, tastes = false, walls = 0; // `tastes`: the host listens to one before choosing it, also while the big screen's is stopped; `walls`: this window is the big screen
+const loudness = () => {
+  const { loud, effects } = alone ? lone.value : music.value, near = !alone && !walls; // the big screen's volume, tried out on the host's own device: on a phone as much quieter as all that it plays
+  sound.music = !alone && !tastes && music.value.stopped ? 0 : heard(near ? (loud * OWN.loud) / USUAL.loud : loud);
+  sound.effects = heard(near ? (effects * OWN.effects) / USUAL.effects : effects);
+};
 /** From here until told otherwise somebody plays alone in this window, and hears it as they chose. */
 export function playsAlone(on: boolean) {
   alone = on;
@@ -195,6 +201,8 @@ addEventListener("pagehide", () => listening && listen(null));
 /** The big screen's music, from here until `stop`. `waits`: people are joining. */
 export function wallMusic() {
   let waits = false, held: ReturnType<typeof setTimeout> | undefined, open = true;
+  walls++;
+  loudness();
   const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, waits));
   const hold = ({ data }: MessageEvent<boolean>) => {
     clearTimeout(held);
@@ -207,6 +215,6 @@ export function wallMusic() {
   const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now())), () => document.removeEventListener("visibilitychange", seen)];
   return {
     play: (next: boolean) => ((waits = next), now()),
-    stop: () => ((open = false), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
+    stop: () => (open && walls--, (open = false), loudness(), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
   };
 }
