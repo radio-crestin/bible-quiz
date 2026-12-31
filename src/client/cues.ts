@@ -1,8 +1,8 @@
 /** The recorded sounds of a game (docs/sounds.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
 import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
+import { bufferOf } from "./sound-files";
 
-const FILES = import.meta.glob<string>("./sounds/*.mp3", { eager: true, query: "?url", import: "default" });
 const CUES = ["lobby", "join", "question", "answers", "think", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
 const ALONE = ["question", "answers", "think", "last", "right", "wrong", "board", "win", "lobby"] as const;
 export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
@@ -21,7 +21,7 @@ function load(cue: Cue): Promise<AudioBuffer | null> {
   const name = calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue;
   let file = files.get(name);
   if (!file) {
-    file = fetch(FILES[`./sounds/${name}.mp3`]!).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((all) => audio.decodeAudioData(all)).catch(() => (files.delete(name), null)); // asked for again the next time
+    file = bufferOf(name, audio).catch(() => (files.delete(name), null)); // asked for again the next time
     files.set(name, file);
   }
   return file;

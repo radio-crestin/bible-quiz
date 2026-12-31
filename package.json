@@ -3,6 +3,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "workspaces": [
+    "app"
+  ],
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "vite build",

@@ -497,8 +497,10 @@ export const pageTitle = store<string | null>(null);
 const dress = () => {
   document.documentElement.lang = lang.value;
   document.title = pageTitle.value ?? t.appName;
-  document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
-  document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
+  const named = document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]"), installs = document.querySelector<HTMLLinkElement>("link[rel=manifest]");
+  if (!named || !installs) return; // the app from a store has neither
+  named.content = t.appName;
+  installs.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
 pageTitle.watch(dress);

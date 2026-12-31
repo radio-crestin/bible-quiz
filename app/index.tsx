@@ -1,0 +1,52 @@
+/** @jsxImportSource react */
+import { media, canGoBack, ground, scrolls } from "./browser";
+import "./sound";
+import { registerRootComponent } from "expo";
+import { type ComponentType, useEffect, useMemo, useReducer, useRef } from "react";
+import { BackHandler, ScrollView, type ScrollViewInstance, StatusBar, View, useWindowDimensions } from "react-native";
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
+import { loadMe } from "../src/client/api";
+import { App } from "../src/client/app";
+import type { Sheet } from "./css";
+import { type Around, OverHost, Where, Worlds, boxOf, hasIn } from "./elements";
+import { Ground } from "./ground";
+import { Handle, page as drawn } from "./handle";
+import { openedBy } from "./links";
+import { nodeOf, worldOf } from "./look";
+
+const sheet = require("./.made/sheet.json") as Sheet, Site = App as unknown as ComponentType;
+
+/** The website's screens, in place of a page: what is under them, they themselves, and what lies over them. */
+function Screen() {
+  const { width, height } = useWindowDimensions(), { top: edge, right, bottom, left } = useSafeAreaInsets(), [, draw] = useReducer((n: number) => n + 1, 0), page = useRef<ScrollViewInstance>(null), moved = useRef(0);
+  const world = useMemo(() => worldOf(sheet, { width, height, top: edge, right, bottom, left }), [width, height, edge, right, bottom, left]);
+  media.meets = world.meets;
+  scrolls.to = (y) => page.current?.scrollTo({ y, animated: false });
+  useEffect(() => (ground.addEventListener("look", draw), () => ground.removeEventListener("look", draw)), []);
+  useEffect(() => BackHandler.addEventListener("hardwareBackPress", () => { if (!canGoBack()) return false; history.back(); return true; }).remove, []);
+  // What a page has around all of it: rules ask what is in it, as in any other element.
+  const top = useMemo(() => new Handle(null, draw), []), has = useRef(["", "", ""]), look = ground.look;
+  const [html, body, app] = useMemo(() => { const [a, b, c] = has.current.map((one) => (one ? { ":has": one } : undefined)), html = nodeOf(null, world, "html", "", a), body = nodeOf(html, world, "body", look, b); return [html, body, nodeOf(body, world, "div", "", { id: "app", ...c })]; }, [world, look, ...has.current]);
+  top.node = app;
+  drawn.top = top;
+  top.does.look = () => { const now = [html, body, app].map((node) => hasIn(top, node)); if (now.join() !== has.current.join()) (has.current = now), draw(); };
+  top.does.show = (one: Handle) => page.current?.scrollTo({ y: Math.max(0, moved.current + one.getBoundingClientRect().top - edge - 16), animated: true });
+  const where = useMemo<Around>(() => ({ node: app, inWords: false, in: top }), [app]);
+  return (
+    <Worlds.Provider value={world}>
+      <Where.Provider value={where}>
+        <StatusBar barStyle="light-content" />
+        <Ground look={look} screen={world.screen} />
+        <OverHost>
+          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => { moved.current = nativeEvent.contentOffset.y; Object.assign(globalThis, { scrollY: moved.current }); }} scrollEventThrottle={100}>
+            <View style={boxOf(app.look)}><Site /></View>
+          </ScrollView>
+        </OverHost>
+      </Where.Provider>
+    </Worlds.Provider>
+  );
+}
+
+openedBy();
+void loadMe();
+registerRootComponent(() => <SafeAreaProvider initialMetrics={initialWindowMetrics}><Screen /></SafeAreaProvider>);

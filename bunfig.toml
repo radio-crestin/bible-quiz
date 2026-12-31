@@ -1,0 +1,2 @@
+[install]
+linker = "hoisted" # Expo's tools look for every package beside the others

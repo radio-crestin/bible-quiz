@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Concurs Biblic",
+    "slug": "concurs-biblic",
+    "scheme": "concurs",
+    "version": "1.0.0",
+    "runtimeVersion": "1",
+    "orientation": "portrait",
+    "icon": "./pictures/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#1020a1",
+    "primaryColor": "#1020a1",
+    "platforms": ["ios", "android"],
+    "updates": { "url": "https://concurs.versete-biblice.ro/-/app/updates", "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0 },
+    "ios": {
+      "bundleIdentifier": "ro.versetebiblice.concurs",
+      "supportsTablet": true,
+      "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:concurs.versete-biblice.ro", "webcredentials:concurs.versete-biblice.ro"],
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "ro.versetebiblice.concurs",
+      "adaptiveIcon": { "foregroundImage": "./pictures/icon-front.png", "backgroundColor": "#1020a1" },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+      "intentFilters": [
+        { "action": "VIEW", "autoVerify": true, "category": ["BROWSABLE", "DEFAULT"], "data": [{ "scheme": "https", "host": "concurs.versete-biblice.ro", "pathPattern": "/......" }, { "scheme": "https", "host": "concurs.versete-biblice.ro", "pathPattern": "/en/......" }, { "scheme": "https", "host": "concurs.versete-biblice.ro", "pathPrefix": "/quiz/" }, { "scheme": "https", "host": "concurs.versete-biblice.ro", "pathPrefix": "/en/quiz/" }] }
+      ]
+    },
+    "plugins": [
+      ["expo-font", {
+        "ios": { "fonts": ["./fonts/Loud-700.ttf", "./fonts/Loud-800.ttf", "./fonts/Loud-900.ttf", "./fonts/Calm-500.ttf", "./fonts/Calm-600.ttf", "./fonts/Calm-700.ttf", "./fonts/Calm-800.ttf"] },
+        "android": { "fonts": [
+          { "fontFamily": "Loud", "fontDefinitions": [{ "path": "./fonts/Loud-700.ttf", "weight": 700 }, { "path": "./fonts/Loud-800.ttf", "weight": 800 }, { "path": "./fonts/Loud-900.ttf", "weight": 900 }] },
+          { "fontFamily": "Calm", "fontDefinitions": [{ "path": "./fonts/Calm-500.ttf", "weight": 500 }, { "path": "./fonts/Calm-600.ttf", "weight": 600 }, { "path": "./fonts/Calm-700.ttf", "weight": 700 }, { "path": "./fonts/Calm-800.ttf", "weight": 800 }] }
+        ] }
+      }],
+      ["expo-splash-screen", { "image": "./pictures/icon-front.png", "imageWidth": 160, "backgroundColor": "#1020a1" }],
+      ["expo-build-properties", { "android": { "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true } }],
+      "expo-apple-authentication",
+      "expo-notifications",
+      "expo-video"
+    ]
+  }
+}

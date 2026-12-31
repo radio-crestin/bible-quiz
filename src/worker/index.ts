@@ -53,6 +53,7 @@ import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
+import { updateFor } from "./updates";
 import { chapterIn } from "./verses";
 import { version } from "../../server.json";
 
@@ -226,6 +227,9 @@ app.use("/api/*", async (c, next) => {
   if (c.req.method !== "GET" && !from) return c.json({ error: "origin" }, 403);
   await next();
 });
+
+/** Whether the site has a newer version of the app's screens than the app that asks: src/worker/updates.ts. */
+app.get("/api/app/updates", (c) => updateFor(c.req.raw, (path) => c.env.ASSETS.fetch(new Request(new URL(path, originOf(c)))), originOf(c)));
 
 /** What the pages say about the site itself: whether Google and Apple sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
 app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), apple: Boolean(c.env.APPLE), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
@@ -774,6 +778,11 @@ app.get("/site.webmanifest", async (c) => {
 app.get("/pictures/:name", (c) => {
   const file = pictureFile(c.req.param("name"));
   return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
+});
+/** The hymns, in the same way: the app has none in itself, and asks for the one that is chosen. */
+app.get("/hymns/:name", async (c) => {
+  const name = c.req.param("name"), file = /^[a-z-]+\.mp3$/.test(name) ? Bun.file(`${import.meta.dir}/../client/hymns/${name}`) : null;
+  return file && (await file.exists()) ? new Response(file, { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } }) : c.notFound();
 });
 /** A page as Markdown, at its own address with ".md" after it: /quiz/rc-people-david-1.md, /en/privacy.md, and /index.md for the first one. */
 const asMarkdown = async (c: Context<App>, address: string) => {

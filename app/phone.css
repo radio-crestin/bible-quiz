@@ -1,0 +1,2 @@
+/* What the phone's own views need said in other words than a browser, after the website's style sheets: app/css.ts leaves out what they have no word for. */
+button, .btn { display: flex; align-items: center; justify-content: center; }

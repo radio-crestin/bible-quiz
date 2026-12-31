@@ -1,0 +1,363 @@
+/** @jsxImportSource react */
+/** Each element of the website's screens as a part of the phone itself: a box, words, a key to press, a picture. What it looks like is in app/look.ts. */
+import { Children, Fragment, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Image, Keyboard, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
+import Animated, { cubicBezier, steps } from "react-native-reanimated";
+import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import { leaves, windows } from "./browser";
+import { Handle, type Made, type Moving } from "./handle";
+import { type Look, type Node, type Play, type Way, type World, meets, nodeOf, playOf } from "./look";
+import { localPicture } from "./pictures";
+import { Sky } from "./sky";
+
+type Props = Record<string, any>;
+export interface Around { node: Node | null; inWords: boolean; in: Handle | null }
+/** What an element is in. */
+export const Where = createContext<Around>({ node: null, inWords: false, in: null });
+export const Worlds = createContext<World>(null!);
+
+/** What lies over the page, wherever it was written: a window, a line at the top. */
+export const Over = createContext<{ put(key: string, what: ReactNode): void }>({ put: () => {} });
+export function OverHost({ children }: { children: ReactNode }) {
+  const [all, setAll] = useState<[string, ReactNode][]>([]);
+  const host = useMemo(() => ({ put: (key: string, what: ReactNode) => setAll((was) => { const at = was.findIndex(([one]) => one === key); return what === null ? was.filter(([one]) => one !== key) : at < 0 ? [...was, [key, what]] : was.with(at, [key, what]); }) }), []);
+  return <Over.Provider value={host}>{children}{all.map(([key, what]) => <Fragment key={key}>{what}</Fragment>)}</Over.Provider>;
+}
+/** Draws `what` over the page instead of here. */
+export function useOver(what: ReactNode) {
+  const { put } = useContext(Over), key = useId();
+  useLayoutEffect(() => put(key, what));
+  useLayoutEffect(() => () => put(key, null), []);
+}
+
+const curves = new Map<string, any>();
+/** A curve as CSS writes it, as Reanimated takes it. */
+export function curve(ease: string): any {
+  let is = curves.get(ease);
+  if (is === undefined) {
+    const n = ease.match(/-?(?:\d+\.?\d*|\.\d+)/g)?.map(Number) ?? [];
+    curves.set(ease, (is = ease.startsWith("cubic") ? cubicBezier(n[0]!, n[1]!, n[2]!, n[3]!) : ease.startsWith("steps") ? steps(n[0]!) : ease));
+  }
+  return is;
+}
+const dressed = new WeakMap<object, Props>();
+/** The style of a box for the phone, with its movements as Reanimated takes them. */
+export function boxOf({ box }: Look): Props {
+  let is = dressed.get(box);
+  if (!is) {
+    const { ways, goes, gridAlign: _, ...style } = box as Props & { ways?: Way[]; goes?: { name: string; ms: number; ease: string }[] };
+    is = {
+      ...style,
+      ...(ways && { animationName: ways.map((w) => w.frames), animationDuration: ways.map((w) => w.ms), animationDelay: ways.map((w) => w.wait), animationTimingFunction: ways.map((w) => curve(w.ease)), animationIterationCount: ways.map((w) => w.times), animationDirection: ways.map((w) => (w.turns ? "alternate" : "normal")), animationFillMode: ways.map((w) => w.fill) }),
+      ...(goes && { transitionProperty: goes.map((g) => g.name), transitionDuration: goes.map((g) => g.ms), transitionTimingFunction: goes.map((g) => curve(g.ease)) }),
+    };
+    dressed.set(box, is);
+  }
+  return is;
+}
+/** A movement that code began (app/handle.ts), as the phone's own. */
+function playing(moving: Moving, node: Pick<Node, "env" | "world" | "up">): Props {
+  const { frames, ms, wait, ease, fill, paused } = (moving.drawn ??= playOf(moving, node)) as Play;
+  return { animationName: frames, animationDuration: ms, animationDelay: wait, animationTimingFunction: curve(ease), animationFillMode: fill, animationIterationCount: 1, animationDirection: "normal", animationPlayState: paused ? "paused" : "running" };
+}
+/** Where a line of words lies is said to the words themselves, when nothing is drawn around them. */
+const DRAWN = ["backgroundColor", "boxShadow", "borderWidth", "borderTopWidth", "borderBottomWidth", "outlineWidth", "ways", "goes", "position", "height", "minHeight", "experimental_backgroundImage", "transform", "opacity", "overflow", "aspectRatio"];
+const isDrawn = ({ box, before, after }: Look) => Boolean(before || after) || DRAWN.some((name) => box[name] !== undefined && box[name] !== 0);
+
+const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", "sup", "br", "output", "cite", "label", "time"]);
+const isWord = (one: ReactNode): one is string | number => typeof one === "string" || typeof one === "number";
+/** The tag of an element of ours: app/jsx-runtime.ts gives each its own. */
+const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
+const goesWithWords = (one: ReactNode) => isWord(one) || (isValidElement(one) && (tagOf(one) === null || INLINE.has(tagOf(one)!)));
+
+/** All that is really drawn, in one row, and words that stand side by side as one. */
+function flat(children: ReactNode): ReactNode[] {
+  const all: ReactNode[] = [];
+  const add = (one: ReactNode) => {
+    if (one === null || one === undefined || typeof one === "boolean" || one === "") return;
+    if (Array.isArray(one)) return void Children.toArray(one).forEach(add);
+    if (isValidElement<Props>(one) && one.type === Fragment) return void Children.toArray(one.props.children).forEach(add);
+    if (isWord(one) && isWord(all.at(-1))) return void (all[all.length - 1] = `${all.at(-1)}${one}`);
+    all.push(one);
+  };
+  add(children as ReactNode);
+  return all;
+}
+const keyed = (all: ReactNode[]) => all.map((one, i) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one));
+
+/** Words, and what stands among them, in one line that breaks where it must. */
+const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode }) => {
+  const where = useMemo(() => ({ node, inWords: true, in: me }), [node]);
+  return <Text style={node.look.text} numberOfLines={node.look.lines}><Where.Provider value={where}>{children}</Where.Provider></Text>;
+};
+const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
+
+/** What is in a box, each at its place: words that lie bare in it get a line of their own. */
+function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
+  const { look } = node, all = flat(children), out: ReactNode[] = [];
+  if (look.mode === "flex" || look.mode === "grid") for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{one}</Line>); }
+  else for (let i = 0; i < all.length; ) {
+    let to = i;
+    while (to < all.length && goesWithWords(all[to])) to++;
+    const run = all.slice(i, to);
+    if (run.some(isWord) && !isBlank(run.filter(isWord))) (out.push(<Line key={`w${i}`} node={node} me={me}>{keyed(run)}</Line>), (i = to));
+    else if (to > i) (out.push(...run.filter((one) => !isWord(one))), (i = to));
+    else out.push(all[i++]);
+  }
+  const { before, after, columns } = look;
+  let placed: ReactNode[] = out;
+  if (columns && out.length) {
+    placed = [];
+    for (let i = 0; i < out.length; i += columns.length) placed.push(
+      <View key={`r${i}`} style={{ flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.shares && { flex: 1, minHeight: 0 }) }}>
+        {columns.map(({ flex, width }, n) => <View key={n} style={{ ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1 }), alignItems: (look.across ?? "stretch") as "stretch" }}>{out[i + n]}</View>)}
+      </View>,
+    );
+  }
+  return <>{me.made.filter((one) => one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}{before && <Extra key="before" look={before} />}{keyed(placed)}{after && <Extra key="after" look={after} />}{me.made.filter((one) => !one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}</>;
+}
+/** What a style sheet adds before or after what is in an element. */
+const Extra = ({ look }: { look: Look }) => (look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
+
+/** What code itself put here, on its way: app/handle.ts. */
+function Thrown({ one, up }: { one: Made; up: Node }) {
+  if (one.view) return one.view() as ReactNode;
+  const node = nodeOf(up, up.world, "span", one.className);
+  return <Animated.View pointerEvents="none" style={[boxOf(node.look), one.play && playing(one.play, node)]}>{one.textContent ? <Text style={node.look.text} numberOfLines={1}>{one.textContent}</Text> : null}</Animated.View>;
+}
+
+const ROLES: Record<string, string> = { button: "button", a: "link", h1: "heading", h2: "heading", h3: "heading", nav: "navigation", ul: "list", ol: "list", li: "listitem", main: "main", header: "banner", footer: "contentinfo", form: "form", dialog: "dialog" };
+/** What is said to whoever hears the screen instead of seeing it. */
+function heard(tag: string, props: Props): Props {
+  const out: Props = {}, role = props.role ?? ROLES[tag];
+  if (role) out.role = role === "timer" || role === "status" ? undefined : role;
+  if (role === "status" || props["aria-live"]) out["aria-live"] = props["aria-live"] ?? "polite";
+  for (const name of ["aria-label", "aria-hidden", "aria-expanded", "aria-checked", "aria-busy", "aria-disabled", "aria-modal"]) if (props[name] !== undefined) out[name] = props[name] === "true" ? true : props[name] === "false" ? false : props[name];
+  const selected = props["aria-pressed"] ?? props["aria-current"] ?? props["aria-selected"];
+  if (selected !== undefined) out["aria-selected"] = selected === true || (typeof selected === "string" && selected !== "false");
+  if (props.disabled) out["aria-disabled"] = true;
+  return out;
+}
+/** What the rules of the style sheets ask about an element. */
+function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World): Record<string, string> | undefined {
+  let out: Record<string, string> | undefined;
+  for (const name in props) if (world.attrs.has(name) && props[name] !== undefined && props[name] !== false && typeof props[name] !== "object" && typeof props[name] !== "function") (out ??= {})[name] = String(props[name]);
+  for (const name of world.attrs) if (name.startsWith("aria-") && props[name] === false) (out ??= {})[name] = "false";
+  if (props.disabled) (out ??= {})[":disabled"] = "";
+  if (state) (out ??= {})[state] = "";
+  if (has) (out ??= {})[":has"] = has;
+  if (tag === "p" && !flat(props.children).length) (out ??= {})[":empty"] = "";
+  return out;
+}
+const keysOf = ({ tag, classes }: Pick<Node, "tag" | "classes">) => [tag, ...classes.map((name) => `.${name}`)];
+/** Which of the things that style sheets ask about what is in this element are so: ":has(> .btn)". */
+export function hasIn(me: Handle, node: Node): string {
+  const { askers, asks } = node.world, names = new Set(keysOf(node).flatMap((key) => [...(askers.get(key) ?? [])]));
+  if (!names.size) return "";
+  const any = (one: Handle, is: (kid: Node) => boolean, deep: boolean): boolean => { for (const kid of one.kids) if ((kid.node && is(kid.node)) || (deep && any(kid, is, deep))) return true; return false; };
+  let all = "";
+  for (const name of names) { const parts = asks[name]!; if (any(me, (kid) => meets(kid, parts), !(parts.length === 1 && parts[0]!.up === ">"))) all += `|${name}|`; }
+  return all;
+}
+/** Everyone around hears that what is in them is another now. */
+const tellAround = (me: Handle) => { for (let one = me.up; one; one = one.up) one.does.look?.(); };
+
+/** An element's place among the others, and its look there. */
+function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
+  const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef("");
+  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, props, state, has.current, world);
+  const node = nodeOf(up.node, world, tag, props.class ?? props.className ?? "", attrs, Object.keys(me.own).length ? { ...props.style, ...me.own } : props.style);
+  const was = me.node;
+  me.node = node;
+  me.does.look = () => { const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
+  useLayoutEffect(() => {
+    up.in?.kids.add(me);
+    return () => { up.in?.kids.delete(me); tellAround(me); };
+  }, []);
+  useLayoutEffect(() => {
+    me.does.look();
+    if (was?.tag !== node.tag || was.classes !== node.classes) if (keysOf(node).some((key) => world.wanted.has(key)) || was?.classes.some((name) => world.wanted.has(`.${name}`))) tellAround(me);
+  }, [node]);
+  return { node, up, me };
+}
+
+/** What a page's code hears of a press: it may say that this was all of it. */
+const happened = (target: unknown) => { const event = { defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, target, currentTarget: target, button: 0 }; return event; };
+const Forms = createContext<{ send(): void; fields: Map<string, string> } | null>(null);
+/** What a press on a label does: the thing in it that is chosen. */
+const Labels = createContext<{ act: (() => void) | null } | null>(null);
+
+const SCROLLS = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "rowGap", "columnGap", "flexDirection", "alignItems", "justifyContent", "flexWrap", "alignContent"];
+/** A place that is read by moving it: what is around it, and what lies in it. */
+function apart(style: Props): [outer: Props, inner: Props] {
+  const outer: Props = {}, inner: Props = {};
+  for (const name in style) (SCROLLS.includes(name) ? inner : outer)[name] = style[name];
+  return [outer, inner];
+}
+const MovingKey = Animated.createAnimatedComponent(Pressable);
+
+/** Any element that has no part of its own below. */
+export function Part({ tag, children, ref, ...props }: Props) {
+  const [pressed, press] = useState(false), form = useContext(Forms), label = useRef<{ act: (() => void) | null }>({ act: null });
+  const { node, up, me } = useNode(tag, { ...props, children }, pressed ? ":active" : undefined), { look } = node, { world } = node;
+  useImperativeHandle(ref, () => me, []);
+  const boxed = useMemo<Around>(() => ({ node, inWords: false, in: me }), [node]), worded = useMemo<Around>(() => ({ node, inWords: true, in: me }), [node]);
+  const sends = tag === "button" && props.type === "submit", acts = Boolean(props.onClick || props.href || sends || tag === "label");
+  const act = (me.does.click = () => {
+    if (props.disabled) return;
+    const event = happened(me);
+    props.onClick?.(event);
+    if (event.defaultPrevented) return;
+    if (props.href) leaves.to(props.href);
+    if (sends) form?.send();
+    if (tag === "label") label.current.act?.();
+  });
+  me.does.words = () => { const all = (one: Handle): string => [one.does.said?.() ?? "", ...[...one.kids].map(all)].join(""); return all(me); };
+  me.does.said = () => flat(children).filter(isWord).join("");
+  const spoken = heard(tag, props), id = props.id ?? props.class, native = (one: any) => { me.native = one; };
+  const lift = (what: ReactNode) => (look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
+  if (look.hidden) return null;
+  if (tag === "br") return <Text>{"\n"}</Text>;
+  if (look.mode === "contents") return <Where.Provider value={boxed}>{inside(node, me, children)}</Where.Provider>;
+  const boxy = look.mode !== "block" || (look.box.width !== undefined && look.box.height !== undefined) || look.box.position === "absolute";
+  if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={look.text} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
+  const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every(goesWithWords);
+  const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
+  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
+  const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
+  const style = me.play ? { ...boxOf(look), ...playing(me.play, node) } : boxOf(look);
+  if (acts) {
+    const keys = { ref: native, testID: id, ...spoken, disabled: props.disabled, onPress: act, onPressIn: () => press(true), onPressOut: () => press(false), hitSlop: 4, style };
+    return lift(moves ? <MovingKey {...keys}>{what}</MovingKey> : <Pressable {...keys}>{what}</Pressable>);
+  }
+  if (look.scroll) {
+    const [outer, inner] = apart(style);
+    return lift(
+      <ScrollView ref={(one: any) => { me.native = one?.getNativeScrollRef?.() ?? one; me.does.scrollTo = (y: number) => one?.scrollTo({ y, animated: false }); }} testID={id} {...spoken} horizontal={look.scroll === "x"} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" nestedScrollEnabled style={outer} contentContainerStyle={inner}
+        onScroll={({ nativeEvent }) => { me.does.scrollTop = () => nativeEvent.contentOffset.y; props.onScroll?.(happened(me)); }} scrollEventThrottle={100} onContentSizeChange={(_, high) => { me.does.scrollHeight = () => high; }}>{what}</ScrollView>,
+    );
+  }
+  return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} style={style}>{what}</View>);
+}
+function Lifted({ children }: { children: ReactNode }) {
+  useOver(children);
+  return null;
+}
+
+const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|role|tag|children|style)/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));
+const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G };
+/** A drawing: an icon, a sign, a QR code. */
+export function Drawing({ tag: _, children, ...props }: Props) {
+  const { node: { look } } = useNode("svg", props), { width = props.width, height = props.height, ...box } = look.box, { viewBox } = props;
+  if (look.hidden) return null;
+  const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
+  return <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={props.fill === "currentColor" ? (look.text.color as string) : props.fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>;
+}
+
+export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
+  const { node: { look } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
+  if (look.hidden || !src) return null;
+  const known = props.width && props.height ? Number(props.width) / Number(props.height) : ratio;
+  return <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={[box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
+}
+
+const KEYBOARD: Record<string, string> = { email: "email-address", number: "number-pad", tel: "phone-pad", url: "url", search: "web-search" };
+/** One that is chosen or not: a press on the label around it does it. */
+function Chosen({ tag, ref, ...props }: Props) {
+  const label = useContext(Labels), { node: { look }, me } = useNode(tag, props, props.checked ? ":checked" : undefined);
+  const act = () => { if (props.disabled) return; const target = { value: props.value, checked: props.type === "radio" ? true : !props.checked }; props.onChange?.({ ...happened(target) }); props.onInput?.({ ...happened(target) }); };
+  useImperativeHandle(ref, () => me, []);
+  useLayoutEffect(() => { if (label) label.act = act; });
+  if (look.hidden) return null;
+  return <Pressable ref={(one) => { me.native = one; }} role={props.type} aria-checked={Boolean(props.checked)} aria-label={props["aria-label"]} disabled={props.disabled} onPress={act} style={[{ alignItems: "center", justifyContent: "center" }, boxOf(look)]}>{look.before && <Extra look={look.before} />}</Pressable>;
+}
+/** How much of something: a knob on its track. */
+function Slider({ tag, ref: _, ...props }: Props) {
+  const { node: { look }, me } = useNode(tag, props), [wide, setWide] = useState(0), [min, max] = [Number(props.min ?? 0), Number(props.max ?? 100)], part = Math.max(0, Math.min(1, (Number(props.value ?? min) - min) / (max - min))), room = Math.max(1, wide - 28);
+  const at = (x: number) => { if (props.disabled) return; const step = Number(props.step ?? 1), value = String(Math.round((min + Math.max(0, Math.min(1, (x - 14) / room)) * (max - min)) / step) * step), target = { value }; if (value !== String(props.value)) (props.onInput?.({ ...happened(target) }), props.onChange?.({ ...happened(target) })); };
+  if (look.hidden) return null;
+  return (
+    <View ref={(one) => { me.native = one; }} role="slider" aria-label={props["aria-label"]} aria-valuenow={Number(props.value)} aria-valuemin={min} aria-valuemax={max} onLayout={({ nativeEvent: { layout } }) => setWide(layout.width)} style={{ height: 34, justifyContent: "center", alignSelf: "stretch", opacity: props.disabled ? 0.5 : 1 }}
+      onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={({ nativeEvent }) => at(nativeEvent.locationX)} onResponderMove={({ nativeEvent }) => at(nativeEvent.locationX)}>
+      <View pointerEvents="none" style={{ height: 10, borderRadius: 99, backgroundColor: "#dfeaff" }}><View style={{ width: 14 + room * part, height: 10, borderRadius: 99, backgroundColor: "#2432bd" }} /></View>
+      <View pointerEvents="none" style={{ position: "absolute", left: room * part, width: 28, height: 28, borderRadius: 14, borderWidth: 4, borderColor: "#2432bd", backgroundColor: "#fff" }} />
+    </View>
+  );
+}
+export const Field = (props: Props) => (props.type === "radio" || props.type === "checkbox" ? <Chosen {...props} /> : props.type === "range" ? <Slider {...props} /> : props.type === "file" ? null : <Writing {...props} />);
+
+/** Where somebody writes. */
+function Writing({ tag, ref, ...props }: Props) {
+  const [text, setText] = useState(String(props.value ?? props.defaultValue ?? "")), [near, setNear] = useState(false), form = useContext(Forms), input = useRef<TextInputInstance>(null);
+  const { node: { look }, me } = useNode(tag, props), value = props.value === undefined ? text : String(props.value), now = useRef(value), target = me as any;
+  now.current = value;
+  Object.assign(me.does, { value: () => now.current, select: () => input.current?.setSelection(0, now.current.length), focus: () => input.current?.focus(), blur: () => input.current?.blur() });
+  useImperativeHandle(ref, () => me, []);
+  if (props.name && form) form.fields.set(props.name, value);
+  if (look.hidden) return null;
+  return <TextInput ref={(one) => { input.current = one; me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, textAlignVertical: tag === "textarea" ? "top" : "center" }, boxOf(look), near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }]} value={value} editable={!props.disabled} multiline={tag === "textarea"}
+    placeholder={props.placeholder} placeholderTextColor="#626f8b" maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} autoFocus={props.autoFocus} returnKeyType={props.enterKeyHint ?? (form ? "go" : undefined)}
+    onChangeText={(next) => { now.current = next; setText(next); props.onInput?.({ currentTarget: target, target }); props.onChange?.({ currentTarget: target, target }); }}
+    onFocus={() => { setNear(true); props.onFocus?.({ currentTarget: target, target }); }} onBlur={() => { setNear(false); props.onBlur?.({ currentTarget: target, target }); }}
+    onSubmitEditing={() => { props.onKeyDown?.({ ...happened(target), key: "Enter" }); form?.send(); }} />;
+}
+
+/** What is filled in and sent together. */
+export function Form({ children, onSubmit, ref, ...props }: Props) {
+  const fields = useRef(new Map<string, string>()).current, send = useRef(() => {}), own = useRef<Handle>(null);
+  useImperativeHandle(ref, () => own.current, []);
+  send.current = () => { Keyboard.dismiss(); if (own.current) own.current.does.fields = fields; onSubmit?.(happened(own.current)); };
+  const its = useMemo(() => ({ send: () => send.current(), fields }), []);
+  return <Forms.Provider value={its}><Part {...props} ref={own}>{children}</Part></Forms.Provider>;
+}
+
+/** One of several, chosen from a list that opens over the page. */
+export function Choice({ tag, children, ref, ...props }: Props) {
+  const { node } = useNode(tag, props), [open, setOpen] = useState(false), world = node.world;
+  const options = flat(children).filter((one) => tagOf(one) === "option").map((one) => (one as ReactElement<Props>).props), chosen = options.find((one) => String(one.value) === String(props.value)) ?? options[0];
+  const target = { value: "", blur() {}, focus() {} };
+  const pick = (value: unknown) => { setOpen(false); target.value = String(value); props.onChange?.({ currentTarget: target, target }); };
+  const list = open && (
+      <Pressable style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", justifyContent: "flex-end" }} onPress={() => setOpen(false)}>
+        <Animated.View style={{ backgroundColor: "#fff", borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: "70%", paddingBottom: world.screen.bottom + 8, animationName: { from: { transform: [{ translateY: 300 }] } }, animationDuration: 220 }}>
+          <ScrollView contentContainerStyle={{ padding: 10 }}>
+            {options.map((one, i) => <Pressable key={i} role="radio" aria-checked={one === chosen} onPress={() => pick(one.value)} style={{ minHeight: 52, justifyContent: "center", paddingHorizontal: 16, borderRadius: 12, backgroundColor: one === chosen ? "#dfeaff" : undefined }}><Text style={{ fontFamily: "Calm", fontWeight: "700", fontSize: 18, color: "#121735" }}>{flat(one.children).join("")}</Text></Pressable>)}
+          </ScrollView>
+        </Animated.View>
+      </Pressable>
+  );
+  useOver(list || null);
+  if (node.look.hidden) return null;
+  return <Pressable role="combobox" aria-label={props["aria-label"]} disabled={props.disabled} onPress={() => setOpen(true)} style={[boxOf(node.look), { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }]}><Text numberOfLines={1} style={[node.look.text, { flexShrink: 1 }]}>{chosen ? flat(chosen.children).join("") : ""}</Text><Text style={[node.look.text, { fontSize: 13 }]}>▾</Text></Pressable>;
+}
+
+/** A window over the page: src/client/ui.tsx opens and closes it as in a browser. */
+export function Window({ tag, children, ref, onClose, onCancel: _, onClick: __, ...props }: Props) {
+  const [open, setOpen] = useState(false), { node, me } = useNode(tag, { ...props, ...(open && { open: true }) }), { screen } = node.world, { box } = node.look, [keys, setKeys] = useState(0), is = useRef(false), where = useMemo<Around>(() => ({ node, inWords: false, in: me }), [node]);
+  const set = (on: boolean) => { is.current = on; windows.open += on ? 1 : -1; setOpen(on); };
+  const close = () => { if (!is.current) return; set(false); onClose?.(happened(me)); }, last = useRef(close);
+  last.current = close;
+  useImperativeHandle(ref, () => Object.defineProperty(Object.assign(me, { showModal: () => { if (!is.current) set(true); }, close: () => last.current() }), "open", { get: () => is.current, configurable: true }), []);
+  useEffect(() => {
+    const [up, down] = [Keyboard.addListener("keyboardDidShow", (e) => setKeys(e.endCoordinates.height)), Keyboard.addListener("keyboardDidHide", () => setKeys(0))];
+    return () => { up.remove(); down.remove(); if (is.current) windows.open--; };
+  }, []);
+  const whole = typeof box.height === "number", low = box.marginTop === "auto" && box.marginBottom === 0;
+  useOver(open ? (
+    <View style={{ position: "absolute", inset: 0, paddingBottom: keys }}>
+      <Animated.View style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", animationName: { from: { opacity: 0 } }, animationDuration: 200 }}><Pressable aria-hidden style={{ flex: 1 }} onPress={close} /></Animated.View>
+      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: low ? "flex-end" : "center", alignItems: "center", ...(!whole && { paddingTop: screen.top + 8, paddingBottom: screen.bottom + 8 }) }}>
+        <Animated.View role="dialog" aria-modal aria-label={props["aria-label"]} style={{ width: box.width ?? "100%", ...(whole ? { height: box.height, maxHeight: "100%" } : { maxHeight: "100%" }), animationName: low || whole ? { from: { transform: [{ translateY: screen.height / 2 }], opacity: 0 } } : { from: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.94 }] } }, animationDuration: 300, animationTimingFunction: curve(low || whole ? "cubic-bezier(.2, .8, .3, 1)" : "cubic-bezier(.3, 1.4, .5, 1)") }}><Where.Provider value={where}>{children}</Where.Provider></Animated.View>
+      </View>
+    </View>
+  ) : null);
+  return null;
+}
+/** What unfolds at a press on its first line. */
+export function Unfold({ tag, children, ...props }: Props) {
+  const [open, setOpen] = useState(false), all = flat(children);
+  return <Part {...props} tag={tag}>{all.map((one, i) => (tagOf(one) === "summary" ? <Fragment key={i}><Pressable role="button" aria-expanded={open} onPress={() => setOpen(!open)}>{one}</Pressable></Fragment> : open ? <Fragment key={i}>{one}</Fragment> : null))}</Part>;
+}
+
+export const Nothing = () => null;
+export const PARTS: Record<string, (props: Props) => ReactNode> = { svg: Drawing, img: Picture, input: Field, textarea: Field, select: Choice, form: Form, dialog: Window, details: Unfold, canvas: Sky, option: Nothing };
