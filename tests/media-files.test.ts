@@ -195,10 +195,41 @@ describe("the desk", () => {
     await one.stop();
   });
 
+  test("never takes another file in place of one that is ready, or that could not be made ready", async () => {
+    const { one, folder } = await desk(), first = await picture("first.jpg"), id = newId(), bad = newId(), broken = first.slice(0, 200);
+    // Of the same size and kind, so that only its bytes tell it: a drawing, with nothing after it.
+    const drawn = new Uint8Array(await Bun.file("public/icon-192.png").arrayBuffer()), other = new Uint8Array(first.length);
+    expect(drawn.length).toBeLessThan(first.length);
+    other.set(drawn);
+    await one.take(id, first.length, 0, first);
+    await one.take(bad, broken.length, 0, broken);
+    await until(async () => (await one.stands(id)).state === "ready" && (await one.stands(bad)).state === "failed");
+    const seen = async () => [await store.facts(id), Bun.hash(await (await fetch(store.link(id, "small.webp"))).arrayBuffer()), await one.stands(bad)], before = await seen();
+    const again = async (desk: Desk) => {
+      expect(await desk.take(id, other.length, 0, other)).toEqual({ at: other.length }); // as for a piece that came twice
+      expect(await desk.take(id, other.length, 0, other.slice(0, 1000))).toEqual({ at: other.length });
+      expect(await desk.take(id, other.length, 1000, other.slice(1000))).toEqual({ at: other.length });
+      expect(await desk.take(bad, first.length, 0, first)).toEqual({ at: first.length });
+      await Bun.sleep(600);
+      expect(await seen()).toEqual(before);
+    };
+    await again(one);
+    await one.stop();
+    const { one: next } = await desk(undefined, folder); // started again it remembers nothing, and the bucket does
+    await again(next);
+    place.trouble.down = true;
+    await expect(next.take(id, other.length, 0, other)).rejects.toThrow(); // nor when it cannot know
+    place.trouble.down = false;
+    await next.drop(id);
+    await next.drop(bad);
+    await next.stop();
+  }, 30_000);
+
   test("keeps a file it can't put away until the bucket answers again", async () => {
     const { one } = await desk(), bytes = await picture("later.jpg"), id = newId();
+    await one.take(id, bytes.length, 0, bytes.slice(0, 1000));
     place.trouble.down = true;
-    await one.take(id, bytes.length, 0, bytes);
+    await one.take(id, bytes.length, 1000, bytes.slice(1000));
     await Bun.sleep(1500);
     expect(await one.stands(id)).toMatchObject({ state: "making" });
     place.trouble.down = false;
@@ -261,7 +292,7 @@ describe("the desk", () => {
     await until(async () => begun === 2);
     const { one: third } = await desk(undefined, folder);
     await until(async () => (await third.stands(id)).state !== "making");
-    expect(await third.stands(id)).toEqual({ state: "failed", why: "kind" });
+    expect(await third.stands(id)).toEqual({ state: "failed", why: "kind", kind: "picture" });
     await third.drop(id);
     await third.stop();
   });

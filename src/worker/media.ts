@@ -1,5 +1,5 @@
 /** The pictures and videos of people's quizzes, as the site knows them: whose each one is, how far it is, and which quizzes have it. The files are kept by a program of its own (src/files.ts), which this asks. */
-import { type SQL, and, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { type SQL, and, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { media as files, quiz as quizzes } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { FACTS, NAMES } from "../files/store";
@@ -68,15 +68,20 @@ export class Media {
     throw new Refused(n >= AT_ONCE ? "busy" : "room");
   }
 
-  /** A piece of a file, from byte `at`. The answer is how many bytes are there now: the next piece goes on from it. */
+  /** A piece of a file, from byte `at`. The answer is how many bytes are there now: the next piece goes on from it. Once it is whole nothing more is passed on, so that it stays what others were shown. */
   async piece(viewer: Viewer | null, id: string, at: number, bytes: ArrayBuffer): Promise<{ at: number }> {
-    const [row] = await this.rows(and(eq(files.id, id), eq(files.ownerId, need(viewer).id), COMING));
+    const [row] = await this.rows(and(eq(files.id, id), eq(files.ownerId, need(viewer).id), ne(files.state, "failed")));
     if (!row) throw new Refused("missing");
     if (!bytes.byteLength || bytes.byteLength > PIECE || !Number.isInteger(at) || at < 0) throw new Refused("invalid", "a piece has 1 byte to 2 MB");
+    if (row.state !== "coming") return { at: row.sent }; // one that came twice
     const answer = await this.ask(`/piece?id=${id}&size=${row.sent}&at=${at}&by=${secretHash(`files of ${viewer!.id}`).slice(0, 16)}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
     const said = (await answer?.json().catch(() => null)) as { at: number; error?: string } | null;
     if (!answer || !said) throw new Refused("away");
-    if (answer.ok) return said.at === row.sent && (await this.settle([id])), { at: said.at };
+    if (answer.ok && said.at === row.sent) {
+      await this.db.write((db) => db.update(files).set({ state: "making" }).where(and(eq(files.id, id), eq(files.state, "coming"))));
+      await this.settle([id]);
+    }
+    if (answer.ok) return { at: said.at };
     if (answer.status === 415) await this.drop([id]);
     throw new Refused(({ 415: "kind", 409: "slow", 422: "invalid", 507: "away" } as Record<number, Fault>)[answer.status] ?? "away");
   }
@@ -100,9 +105,10 @@ export class Media {
     if (!answer?.ok) return { stands: null, news: false };
     const stands = (await answer.json()) as Record<string, Stand>, write: [id: string, was: SQL, now: Partial<typeof files.$inferInsert>][] = [];
     for (const [id, s] of Object.entries(stands)) {
-      if (s.state === "making") write.push([id, eq(files.state, "coming"), { state: "making", kind: s.kind }]);
+      if (s.state === "making") write.push([id, or(eq(files.state, "coming"), and(eq(files.state, "making"), isNull(files.kind)))!, { state: "making", kind: s.kind }]);
       if (s.state === "ready") write.push([id, COMING, (({ kind, bytes, width, height, seconds, sound }: Facts) => ({ state: "ready" as const, kind, size: bytes, width, height, seconds: seconds ?? null, sound: sound === undefined ? null : Number(sound) }))(s.facts)]);
-      if (s.state === "failed") write.push([id, COMING, { state: "failed", why: s.why, size: 0 }]);
+      // With its kind, as it may fail before anybody saw it being made: a quiz without one leaves it out, and whoever made it would never be told.
+      if (s.state === "failed") write.push([id, COMING, { state: "failed", why: s.why, kind: s.kind, size: 0 }]);
       // Whole once, and gone since, with the disk it waited on. One that is still being sent may have nothing there yet.
       if (s.state === "gone") write.push([id, eq(files.state, "making"), { state: "failed", why: "lost", size: 0 }]);
     }
