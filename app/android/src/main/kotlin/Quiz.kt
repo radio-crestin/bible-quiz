@@ -11,7 +11,6 @@ import android.os.Message
 import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
-import android.view.ViewTreeObserver
 import android.view.WindowInsets.Type
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -30,6 +29,7 @@ class Quiz : Activity() {
     private val site = Uri.parse(BuildConfig.SITE)
     private lateinit var web: WebView
     private var drawn = false
+    private var reveal = {}
     private var asked: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(saved: Bundle?) {
@@ -65,10 +65,8 @@ class Quiz : Activity() {
             }
         }
         if (SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0, ::back)
-        // The first thing seen is the page, not an empty window: until then the system shows the icon.
-        web.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw() = drawn.also { if (it) web.viewTreeObserver.removeOnPreDrawListener(this) }
-        })
+        // The icon stays over the page while that draws itself. (Holding back the window's first frame would do it for any other view, but a web view paints only once the window does.)
+        if (SDK_INT >= 31) splashScreen.setOnExitAnimationListener { icon -> if (drawn) icon.remove() else reveal = icon::remove }
         if (saved == null || web.restoreState(saved) == null) open(intent)
     }
 
@@ -104,16 +102,23 @@ class Quiz : Activity() {
             outside(request.url)
             return true
         }
-        override fun onPageFinished(view: WebView, url: String) {
-            if (drawn) return
-            drawn = true
-            view.invalidate()
-            reportFullyDrawn()
+        override fun onPageCommitVisible(view: WebView, url: String) = look(view)
+        override fun onPageFinished(view: WebView, url: String) = look(view)
+        /** Until the page has drawn itself, the icon stays. So nobody sees the web view's own page about an error, which comes for a moment before ours. */
+        private fun look(view: WebView) = view.evaluateJavascript("!!document.querySelector('#app > *, body > main')") {
+            if (!drawn && it == "true") view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(id: Long) {
+                    drawn = true
+                    reveal()
+                    reportFullyDrawn()
+                }
+            })
         }
         /** The screen stays lit during a game, as useAwake asks of a browser. */
         override fun doUpdateVisitedHistory(view: WebView, url: String, again: Boolean) {
             view.keepScreenOn = Regex("/\\d{6}$").containsMatchIn(Uri.parse(url).path ?: "")
         }
+        /** No internet. Once the site was open, its own service worker answers first: public/sw.js. */
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             val url = request.url.toString()

@@ -78,6 +78,7 @@ migrations/    the database's tables
 tests/         the tests
 scripts/       the local site, and the tools, each kind in its own folder
 plugin/        the plugin for ChatGPT and Claude
+app/           the app for iPhone and Android, which shows the site
 home/          the page at versete-biblice.ro
 docs/          everything below
 ```
@@ -91,6 +92,7 @@ Everybody is welcome, in Romanian or in English: report a problem, bring an idea
 - [The game, in detail](docs/game.md), and what it keeps about players
 - [Where things are in the code](docs/code.md), and [what each script does](scripts/README.md)
 - [Put it online](docs/deploy.md): Docker and the settings
+- [The app for iPhone and Android](docs/app.md), and what the stores still need
 - [ChatGPT, Claude and other assistants](docs/assistants.md), and [how to list the plugin](docs/directories.md)
 - [Hymns](docs/hymns.md) and [sounds](docs/sounds.md): where they come from
 

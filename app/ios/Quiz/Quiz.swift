@@ -1,4 +1,3 @@
-import SafariServices
 import UIKit
 import WebKit
 
@@ -14,6 +13,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: scene)
         window?.rootViewController = quiz
         window?.makeKeyAndVisible()
+        window?.layoutIfNeeded() // the page is drawn once, in its right size
         quiz.open(options.userActivities.first?.webpageURL ?? Quiz.site)
     }
 
@@ -89,10 +89,10 @@ final class Quiz: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownlo
         UIApplication.shared.open(url)
     }
 
-    /// A link that wants a window of its own: ours over the app, any other in the app it belongs to, or the browser.
+    /// A link that wants a window of its own: in the app it belongs to, or the browser. Ours go to the browser too, as an iPhone never sends an app its own links.
+    /// SafariServices would show them over the app, but only having it here makes every start 0.9 s longer.
     func webView(_: WKWebView, createWebViewWith _: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures _: WKWindowFeatures) -> WKWebView? {
-        guard let url = action.request.url, ["http", "https", "mailto"].contains(url.scheme) else { return nil }
-        if url.host() == Quiz.site.host() { present(SFSafariViewController(url: url), animated: true) } else { UIApplication.shared.open(url) }
+        if let url = action.request.url, ["http", "https", "mailto"].contains(url.scheme) { UIApplication.shared.open(url) }
         return nil
     }
 

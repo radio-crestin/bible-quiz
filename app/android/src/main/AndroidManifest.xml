@@ -4,11 +4,15 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Nothing is copied off the phone: what the page keeps there signs a person in. -->
     <application android:label="@string/name" android:icon="@mipmap/icon" android:theme="@style/Quiz" android:allowBackup="false" android:usesCleartextTraffic="${http}">
+        <!-- It opens only our own site: no list of dangerous ones to look through at every start, and nothing told to Google about it. -->
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <!-- Turned or resized, it goes on as it is: opened anew, a game would be joined again. -->
         <activity
             android:name=".Quiz"
             android:exported="true"
             android:launchMode="singleTask"
+            android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale">
             <intent-filter>
