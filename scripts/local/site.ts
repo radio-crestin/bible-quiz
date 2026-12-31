@@ -8,8 +8,11 @@ const freePort = () => new Promise<number>((ok) => {
   });
 });
 
+/** Two more domains, each a site of its own: browsers know that all of .localhost is this machine. The second has a name of its own, and no sender. */
+export const domains = (port: string) => JSON.stringify({ [`ebiblia.localhost:${port}`]: { MAIL_FROM: "concurs@ebiblia.example", CONTACT: "contact@ebiblia.example" }, [`resurse.localhost:${port}`]: { APP_NAME: "Joc Biblic" } });
+
 /** What the site and its tests are started with. */
-export async function settings() {
+export async function settings(): Promise<Record<string, string | undefined> & { PORT: string }> {
   const [port, mailPort, postgresPort, filesPort, bucketPort] = await Promise.all([freePort(), freePort(), freePort(), freePort(), freePort()]);
   // Its data is new each time and, where the system has a folder in memory, kept there: a game's clock waits for nothing on a busy disk.
   return { ...process.env, PORT: String(port), MAILBOX_PORT: String(mailPort), FILES_PORT: String(filesPort), BUCKET_PORT: String(bucketPort), TEST_URL: `http://127.0.0.1:${port}`, TEST_MAILBOX: `http://127.0.0.1:${mailPort}`, SITE_STATE: "none", OWNER_EMAIL: "stapan@example.com", POSTGRES_PORT: String(postgresPort), TEST_DATABASE_URL: `postgres://postgres:local@127.0.0.1:${postgresPort}/postgres` };

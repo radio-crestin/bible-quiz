@@ -1,8 +1,10 @@
 /**
  * What a release is tested with: bun run test:release. The types, the build, and the tests of what a mistake would hurt most: live games, the pages, the host's devices, teams, who sees what,
- * sign-in, the domains, the database's updates, describing a quiz. In parts, side by side, each on a site and a database of its own. Every test there is: bun run test:full.
+ * sign-in, the domains, the database's updates, describing a quiz. In parts, side by side, each on a site and a database of its own: filled once, and copied for each. Every test there is: bun run test:full.
  */
-import { settings, startSite } from "./local/site";
+import { Database } from "../src/host/db";
+import { startPostgres } from "../src/host/testing";
+import { domains, settings, startSite } from "./local/site";
 
 const files = (...names: string[]) => names.map((name) => `tests/${name}.test.ts`);
 const PARTS: Record<string, { files: string[]; site: boolean; env?: Record<string, string> }> = {
@@ -27,14 +29,39 @@ async function told(title: string, it: ReturnType<typeof run>, since = Date.now(
   return code;
 }
 
-const before = await Promise.all([told("bun run check", run(["bun", "run", "check"])), told("bunx vite build", run(["bunx", "vite", "build"]))]);
-if (before.some(Boolean)) process.exit(1);
+const needSite = parts.some(([, part]) => part.site);
+const postgres = needSite ? await startPostgres({ connections: 600 }) : null;
+/** SQL for one database of that server. */
+const ask = async (database: string, ...statements: string[]) => {
+  const db = new Database(postgres!.url(database), { max: 1 });
+  try { for (const statement of statements) await db.pool.query(statement); } finally { await db.close(); }
+};
+/** All that a site has before anybody comes, as src/prepare.ts puts it there: half a minute of work, so only once. Its two domains are those of port 1. */
+async function fill() {
+  await ask("postgres", "CREATE DATABASE filled");
+  return told("bun src/prepare.ts", run(["bun", "src/prepare.ts"], { ...process.env, DATABASE_URL: postgres!.url("filled"), SITES: domains("1"), MAIL_FROM: "" }));
+}
+/** A copy of it, where the two domains are those of this port. */
+let copies = 0, copying: Promise<unknown> = Promise.resolve();
+async function copy(port: string) {
+  const name = `site_${++copies}`;
+  await (copying = copying.then(() => ask("postgres", `CREATE DATABASE ${name} TEMPLATE filled STRATEGY FILE_COPY`))); // one at a time, as PostgreSQL wants it
+  await ask(name, ...Object.keys(JSON.parse(domains("1"))).map((host) => `ALTER SCHEMA "${host}" RENAME TO "${host.replace(/1$/, port)}"`));
+  return postgres!.url(name);
+}
 
-// As many at once as the machine gives cores for; the others wait for one to end.
+const before = await Promise.all([needSite ? fill() : 0, told("bun run check", run(["bun", "run", "check"])), told("bunx vite build", run(["bunx", "vite", "build"]))]);
+if (before.some(Boolean)) {
+  await postgres?.stop();
+  process.exit(1);
+}
+
+// Half as many again at once as there are cores to use: they wait for pages and clocks more than they compute. The others start as one ends.
 const waiting = [...parts], failed: string[] = [];
-await Promise.all(Array.from({ length: Math.max(2, Number(process.env.SF_TEST_WORKERS ?? navigator.hardwareConcurrency)) }, async () => {
+await Promise.all(Array.from({ length: Math.max(2, Math.ceil(1.5 * Number(process.env.SF_TEST_WORKERS ?? navigator.hardwareConcurrency))) }, async () => {
   for (let next; (next = waiting.shift()); ) {
     const [name, part] = next, env = { ...(await settings()), ...part.env }, since = Date.now();
+    if (part.site) env.SITE_DATABASE = env.TEST_DATABASE_URL = await copy(env.PORT);
     const site = part.site ? await startSite(env, { built: true }) : null;
     if (site) console.log(`${name}: the site ${site.up ? "answers" : "did not start"}, ${seconds(since)}`);
     const code = site?.up === false ? 1 : await told(`${name}: bun test ${part.files.join(" ")}`, run(["bun", "test", ...part.files], { ...env, ...(site && { TEST_STARTED: "1" }) }));
@@ -42,5 +69,6 @@ await Promise.all(Array.from({ length: Math.max(2, Number(process.env.SF_TEST_WO
     if (code) failed.push(name);
   }
 }));
+await postgres?.stop();
 console.log(`\n${parts.length} parts in ${seconds()}. ${failed.length ? `Failed: ${failed.join(", ")}` : "All passed."}`);
 process.exit(failed.length ? 1 : 0);

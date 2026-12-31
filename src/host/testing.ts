@@ -32,7 +32,7 @@ const watch = (data: string, forThisRun: boolean) => {
 };
 
 /** `folder`: where its data stays; without one, it goes when the server stops. `memory`: where that one is made. Never clear away another run's: a sandbox can't see whether that one still works. */
-export async function startPostgres({ folder, port, memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir() }: { folder?: string; port?: number; memory?: string } = {}): Promise<Server> {
+export async function startPostgres({ folder, port, memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir(), connections = 200 }: { folder?: string; port?: number; memory?: string; connections?: number } = {}): Promise<Server> {
   const data = folder ?? mkdtempSync(join(memory, "postgres-"));
   const made = existsSync(join(data, "PG_VERSION"));
   if (folder) mkdirSync(folder, { recursive: true });
@@ -41,7 +41,7 @@ export async function startPostgres({ folder, port, memory = existsSync("/dev/sh
   const make = (port: number) => new EmbeddedPostgres({
     databaseDir: data, port, user: "postgres", password: "local", persistent: true, authMethod: "password",
     initdbFlags: ["--encoding=UTF8", "--locale=C"], // as CloudNativePG makes its databases
-    postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", "max_connections=200", ...(folder ? [] : ["-c", "fsync=off", "-c", "full_page_writes=off"])],
+    postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", `max_connections=${connections}`, ...(folder ? [] : ["-c", "fsync=off", "-c", "full_page_writes=off"])],
     onLog: hear, onError: hear,
   });
   let at = port ?? (await freePort()), server = make(at);
