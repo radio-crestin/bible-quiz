@@ -12,6 +12,7 @@ import { PLACES_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { sound } from "../sound";
+import { WallVerse } from "../wall-verse";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
@@ -41,6 +42,7 @@ export function BigScreen({ code }: { code: string }) {
   const game = useLive(code, "screen");
   const { view, link } = game;
   const isFull = useStore(full);
+  const held = useHeld(view ?? { phase: "lobby", since: 0 });
   const heard = useStore(awake), noSong = useStore(refused);
   const [inWindow, setInWindow] = useState(false);
   const idle = useIdle();
@@ -107,6 +109,7 @@ export function BigScreen({ code }: { code: string }) {
           : view.phase === "info" ? <Info view={view} />
           : <Question view={view} />}
       </div>
+      {view.verse && !held && <WallVerse key={JSON.stringify(view.verse)} place={view.verse} />}
       <div class="big-controls">
         {view.next && (view.next !== "start" || view.players > 0) && <button type="button" class="btn small" onClick={next}>{nextWords(view.next, isSolo(view))}<Icon name="next" /></button>}
         <SoundButton /><LanguageButton />

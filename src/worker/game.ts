@@ -21,6 +21,7 @@ const AWAY_MS = 10_000; // someone gone for longer than this before a question o
 const LOOK_MS = 3000;
 /** How much longer than a video its place is kept, for a slow line; then the game goes on without whoever has not seen all of it. */
 export const WATCH_MORE_MS = 20_000;
+const AFTER_VERSE_MS = 3000; // once the host closes a verse that the big screen showed: a last look at the answer
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 const READ_MS = 4000; // before and after what there is to read
@@ -75,6 +76,7 @@ export interface State extends Played {
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
+  reading?: boolean; // a game that moves by itself waits, as its host shows a verse on the big screen
   lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -743,7 +745,8 @@ export class Game {
   }
 
   private go(phase: Phase, now: number) {
-    if (!this.led) this.state.held = false; // a pause there is for what is on now
+    if (!this.led || this.state.reading) this.state.held = false; // a pause there is for what is on now
+    this.state.reading = undefined;
     // What a lobby waits for ends with it: a time left behind in the past would wake the room again and again.
     Object.assign(this.state, { phase, since: now, frozen: 0, robotsAt: 0, goneAt: 0, expected: false });
     this.time(now);
@@ -763,6 +766,18 @@ export class Game {
     if (phase === "ready" && slide?.type === "question" && slide.showText && on === !opensAt) Object.assign(this.state, on ? { opensAt: now + this.readyMs, since: now } : { opensAt: 0 });
     this.time(now);
     if (wasRead) this.state.movesAt = now;
+  }
+
+  /** While the host shows a verse on the big screen a game that moves by itself waits, and goes on a moment after it is closed. */
+  showsVerse(on: boolean, now: number) {
+    const { state } = this;
+    if (on === Boolean(state.reading) || (on && !(this.screens && this.moves && state.movesAt))) return;
+    state.reading = on || undefined;
+    if (!on && !state.held) return; // let go on meanwhile
+    state.held = on;
+    if (on) Object.assign(state, { heldAt: now, movesAt: 0 });
+    else if (state.phase === "reveal" || state.phase === "board") state.movesAt = this.moves ? now + AFTER_VERSE_MS : 0;
+    else this.time(now); // the host went on with it open
   }
 
   /** What is on now is there to be read: whoever paused it goes on at once when they are done. */

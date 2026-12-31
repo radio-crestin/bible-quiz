@@ -1,3 +1,4 @@
+import type { Place } from "./bible";
 import type { Shown } from "./media";
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
@@ -98,6 +99,7 @@ export interface View {
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
+  verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
   lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
@@ -152,6 +154,7 @@ export type ToServer =
   | { t: "mute"; on: boolean } // and whether the players' pages are silent
   | { t: "hear"; on: boolean } // and whether their own page sounds beside a big screen
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
+  | { t: "read"; place: Place | null } // and has these verses open in the Bible, which the big screens then show; null: closed
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual

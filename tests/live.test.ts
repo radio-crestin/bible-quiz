@@ -834,3 +834,37 @@ describe("the language of a game", () => {
     for (const seat of [opener, friend]) seat.leave();
   });
 });
+
+test("the verse that the host opens is on the big screen alone, from the answer on, until they close it, leave the page or go on", async () => {
+  const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+  const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" }), player = await Seat.player(code);
+  const place = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } as never, shows = (on: boolean) => screen.until((s) => Boolean(s.view?.verse) === on);
+  host.say({ t: "auto", on: true });
+  host.next();
+  await host.phase("ready", 0);
+  host.say({ t: "read", place }); // too early: it may tell the answer
+  host.next();
+  await player.phase("open", 0);
+  await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now() + 20));
+  player.answer(0);
+  await screen.phase("reveal", 0);
+  expect(screen.heard.join("")).not.toContain('"verse"');
+  player.say({ t: "read", place }); // not theirs to show
+  screen.say({ t: "read", place });
+  host.say({ t: "read", place: { book: 99 } } as never);
+  host.say({ t: "read", place });
+  await shows(true);
+  expect(screen.view!.verse).toEqual(place);
+  await host.until((s) => s.view?.auto === false); // it waits
+  host.say({ t: "read", place: null });
+  await shows(false);
+  await host.until((s) => s.view?.auto === true);
+  host.say({ t: "read", place });
+  await shows(true);
+  host.leave(); // their page is gone, and nobody could close it
+  await player.until((s) => s.view!.phase !== "reveal", 12_000);
+  await shows(false);
+  for (const seat of [host, screen]) expect(seat.heard.filter((m) => m.includes('"verse"')).length > 0).toBe(seat === screen);
+  expect(player.heard.join("")).not.toContain('"verse"');
+  for (const seat of [screen, player]) seat.leave();
+});
