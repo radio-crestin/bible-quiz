@@ -45,6 +45,8 @@ export function Host({ code }: { code: string }) {
   const [picking, setPicking] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
+  const begun = Boolean(view) && view!.phase !== "lobby";
+  useEffect(() => void (begun && scrollTo(0, 0)), [begun]); // the last choice before the start is far down: the first question is at the top
   useTune(game.say, link === "live");
   const hears = Boolean(view?.sounds && view.way !== "friends"); // unless a big screen makes the sound of the game
   const [sounds] = useState(() => aloneSound(serverNow));
@@ -88,7 +90,7 @@ export function Host({ code }: { code: string }) {
               <div class="card host-card">
                 <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
                 {view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
-                {view.level && !view.teams ? <p class="fine">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
+                {view.level && !view.teams ? <p class="fine">{fill(t.levelMore, { n: num(view.level), place: view.top!.at(-1)!.rank })}</p> : null}
                 <div class="row">
                   <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                   <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>

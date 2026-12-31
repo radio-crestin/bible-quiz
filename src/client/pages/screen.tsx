@@ -339,7 +339,7 @@ function Board({ view }: { view: View }) {
         <ol style={{ "--rows": top.length }}>
           {top.map((p, i) => <Row key={p.id} p={p} row={moved ? i : before.indexOf(p)} moved={moved} solo={isSolo(view)} />)}
         </ol>
-        {view.level && moved ? <p class="level">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
+        {view.level && moved ? <p class="level">{fill(t.levelMore, { n: num(view.level), place: view.top!.at(-1)!.rank })}</p> : null}
       </div>
       <Foot view={view} />
     </div>
@@ -421,7 +421,7 @@ function Podium({ view }: { view: View }) {
       <i class="beam left" /><i class="beam" />
       <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
       {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
-      {view.level && age >= PLACES_MS[0] && !view.teams ? <p class="level pop">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
+      {view.level && age >= PLACES_MS[0] && !view.teams ? <p class="level pill pop">{fill(t.levelMore, { n: num(view.level), place: view.top!.at(-1)!.rank })}</p> : null}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];

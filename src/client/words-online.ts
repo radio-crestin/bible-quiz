@@ -40,7 +40,7 @@ export const ONLINE = {
   noRush: ["Fără grabă: viteza nu contează", "No rush: speed doesn't count"],
   goNext: ["Mai departe", "Next"],
   waitsForNext: ["Acum așteptăm.", "Now we wait."],
-  levelMore: ["și încă {n} pe același loc", "and {n} more in the same place"],
+  levelMore: ["și încă {n} pe locul {place}", "and {n} more in place {place}"],
   aboutQuiz: ["Despre întrebări", "About the questions"],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
