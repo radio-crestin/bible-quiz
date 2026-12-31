@@ -1,3 +1,5 @@
+import { address } from "./route";
+
 interface Screens { currentScreen: Place; screens: Place[] }
 interface Place { availLeft: number; availTop: number; availWidth: number; availHeight: number }
 declare global {
@@ -17,7 +19,7 @@ export async function openProjector(code: string): Promise<boolean> {
     }
   }
   const place = `popup,left=${at.availLeft},top=${at.availTop},width=${at.availWidth},height=${at.availHeight}`;
-  const opened = window.open(`/screen/${code}`, `bible-quiz-${code}-${Date.now()}`, place);
+  const opened = window.open(address(`/screen/${code}`), `bible-quiz-${code}-${Date.now()}`, place);
   opened?.focus();
   return opened !== null;
 }

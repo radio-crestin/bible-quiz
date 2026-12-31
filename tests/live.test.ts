@@ -527,6 +527,7 @@ describe.concurrent("quizzes", () => {
     for (const [was, now] of Object.entries(GONE)) {
       const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
       expect([was, status, headers.get("location")]).toEqual([was, 302, `/top/${now}`]);
+      expect((await fetch(`${SITE}/en/top/${was}`, { redirect: "manual" })).headers.get("location")).toBe(`/en/top/${now}`);
       expect([now, (await fetch(`${SITE}/api/quizzes/${now}/top`)).status]).toEqual([now, 200]);
       expect([was, (await fetch(`${SITE}/api/quizzes/${was}/top`)).status]).toEqual([was, 404]);
     }
@@ -584,11 +585,13 @@ describe.concurrent("quizzes", () => {
     expect((await ana.send("GET", "/api/order?sort=mixed&count=24")).body.ids.toSorted()).toEqual(every); // signed in, too
   });
 
-  test("a page names its picture by the address it was asked at, also once it is known, and a browser that has it is told so", async () => {
-    const at = [`${SITE}/`, `${OLD_SITE}/login?client_id=a`, `${SITE}/123456`]; // the old address keeps this one page: tests/moved.test.ts
+  test("a page names its picture at the site's own address, and itself in its own language, also once it is known, and a browser that has it is told so", async () => {
+    const at = [`${SITE}/`, `${OLD_SITE}/login?client_id=a`, `${SITE}/123456`, `${SITE}/en/123456`, `${SITE}/en/`]; // the old address keeps this one page: tests/moved.test.ts
     for (const url of [...at, ...at]) {
       const page = await fetch(url, { redirect: "manual" });
-      expect([url, page.status, /property="og:image" content="([^"]*)"/.exec(await page.text())?.[1]]).toEqual([url, 200, `${new URL(url).origin}/share.png`]);
+      const text = await page.text(), one = (pattern: RegExp) => pattern.exec(text)?.[1], here = new URL(url).pathname.replace(/^\/en/, "");
+      expect([url, page.status, one(/property="og:image" content="([^"]*)"/), one(/<html lang="(\w+)"/), one(/hreflang="ro" href="([^"]*)"/)])
+        .toEqual([url, 200, `${SITE}/share.png`, url.includes("/en/") ? "en" : "ro", SITE + here]);
       const tag = page.headers.get("etag")!, again = await fetch(url, { headers: { "if-none-match": tag }, redirect: "manual" }), head = await fetch(url, { method: "HEAD", redirect: "manual" });
       const known = new URL(url).pathname === "/"; // the others are no files of their own: they always come whole
       expect([again.status, Boolean(await again.text()), head.status, head.headers.get("etag")]).toEqual([known ? 304 : 200, !known, 200, tag]);

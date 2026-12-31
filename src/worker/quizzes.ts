@@ -2,20 +2,21 @@ import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
 import { EBIBLIA, MADE } from "../shared/limits";
 import { isGeneral } from "../shared/random";
-import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
+import { LIMITS, type Question, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
 import type { Viewer } from "./auth";
 import { matching } from "./find";
+import { Media } from "./media";
 import { line } from "./line";
 import { type OnShelf, inOrder } from "./plays";
 import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -55,7 +56,7 @@ const CARD = "quiz.id, owner_id, public, share, share_why, quiz.questions, updat
 /** A general quiz is found by what it says of itself, never by the questions it is kept with: a game of it has others. */
 const TOLD = "(theme IS DISTINCT FROM 'general' OR ts_filter(words, '{a,b,c}') @@ ?1::tsquery)";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
-export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
+export const written = (quiz: Quiz | Question) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 
 /** A quiz's title or what someone typed, as a name and chapters: "Ioan 3:16", "1 Samuel 16–17 (2)". Without Romanian letters and capitals. */
 function asName(text: string): { name: string; stem: string; chapter?: number; to?: number } | null {
@@ -118,7 +119,7 @@ const searching = line(4, 40);
 const subjectsOf = new WeakMap<OnShelf[], Subject[]>();
 
 export class Quizzes {
-  constructor(readonly db: Database, private readonly viewer: Viewer | null) {}
+  constructor(readonly db: Database, private readonly viewer: Viewer | null, private readonly media = new Media(db, "", "")) {}
 
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
@@ -273,10 +274,15 @@ export class Quizzes {
     return full(await this.readable(id), this.viewer);
   }
 
+  /** As it would be saved, with nothing saved. */
+  async check(input: unknown): Promise<Quiz> {
+    return this.media.allowed(parseQuiz(input), need(this.viewer));
+  }
+
   /** `waits`: it is for everyone once the site's owner has read it and says yes, whoever made it. Else it is theirs alone, until they share it. */
   async create(input: unknown, { waits = false } = {}): Promise<QuizFull> {
     const viewer = need(this.viewer);
-    const quiz = named(parseQuiz(input));
+    const quiz = await this.media.allowed(named(parseQuiz(input)), viewer);
     const now = Date.now();
     const id = crypto.randomUUID();
     // Counted in the same statement, so that many at once cannot pass the limit.
@@ -296,7 +302,7 @@ export class Quizzes {
     const row = await this.writable(id);
     const before = JSON.parse(row.data) as Quiz;
     // One put together from our questions stays one, however it is changed: it has a category of its own, and its questions are lent to nobody (migrations/0007_made.sql).
-    const quiz: Quiz = { ...named(parseQuiz(input), before), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
+    const quiz: Quiz = { ...(await this.media.allowed(named(parseQuiz(input), before), this.viewer!, before)), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
     const { owner } = this.viewer!;
     if (owner && row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed(`data = ?3::text, questions = ?4, updated_at = ?5::bigint${owner ? "" : `, ${backInLine("data::jsonb <> (?3::text)::jsonb", "?5::bigint")}`}`, id, version, written(quiz), count(quiz), Date.now());
