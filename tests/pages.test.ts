@@ -1181,12 +1181,12 @@ describe("a picture or a video of a question", () => {
   })));
 });
 
-test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+test("the end of the first page has the three smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
-  expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
-  for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+  expect(await links.allInnerTexts()).toEqual(["All quizzes", "Create a quiz with ChatGPT or Claude", "Privacy policy"]);
+  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
@@ -1285,4 +1285,25 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await button(page, "Delete for good").click();
   await page.waitForURL(`${SITE}/en/`);
   expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
+}));
+
+test("a quiz's own page says its name in the browser, keeps its questions closed until asked for, and starts a game; a list leads to it", () => visit(async (page) => {
+  await page.goto(`${SITE}/en/quizzes/people#joseph`);
+  await page.locator(`.quiz-links a[href="/en/quiz/${READY}"]`).click();
+  const asks = page.locator(".quiz-asks details");
+  await asks.waitFor();
+  const name = await page.locator("h1").innerText();
+  expect([await page.title(), await asks.locator("li p").first().isVisible()]).toEqual([expect.stringMatching(new RegExp(`^${name.replace(/[()]/g, "\\$&")}: \\d+ Bible questions · Bible Quiz$`)), false]);
+  await asks.locator("summary").click();
+  expect(await asks.locator("li p").first().isVisible()).toBe(true);
+  // Opened by its address, it is drawn from what came with it: nothing about the quiz is asked for again.
+  const asked: string[] = [];
+  page.on("request", (r) => void (/\/quizzes\/[^/]+\/page/.test(r.url()) && asked.push(r.url())));
+  await page.reload();
+  await asks.waitFor();
+  expect(asked).toEqual([]);
+  await asksHow(page, "How do you want to play?");
+  await choose(page, "Just me");
+  await button(page, "Play").click();
+  await page.waitForURL(/\/en\/\d{6}$/);
 }));

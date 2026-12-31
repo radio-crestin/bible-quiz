@@ -1,7 +1,6 @@
 /** The words of sharing a quiz with everyone: [Romanian, English]. */
 export const SHARE = {
   quizPage: ["Pagina concursului", "The quiz's own page"],
-  seeAsks: ["Vezi întrebările", "See the questions"],
   done: ["Gata", "Done"],
   shareQuiz: ["Fă-l public", "Make it public"],
   shareAsk: ["Vrei să fie public?", "Do you want it to be public?"],

@@ -680,8 +680,9 @@ app.get("*", async (c) => {
   }
   // An address without a language is in Romanian for a search and a chat; whoever opens it reads their own from the start.
   const lang = isEnglish(pathname) ? "en" : "ro", languages = c.req.header("accept-language"), home = homeOf(c);
-  const reads = isEnglish(pathname) || !languages ? lang : languageOf([languages.split(",")[0]!], c.req.header("user-agent") ?? "");
   const listed = /^\/quiz(zes)?(\/|$)/.test(here);
+  // A program that names no language reads the address for what it is; but the pages that are only text have always been in English for one, as the directories of assistants read them.
+  const reads = isEnglish(pathname) || (!languages && !isPaper(here)) ? lang : languageOf([(languages ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
   if ((listed || here === "/" || isPaper(here)) && c.req.header("accept")?.includes("text/markdown")) {
     const text = await asMarkdown(c, pathname);
     if (text) return text;

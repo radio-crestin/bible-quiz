@@ -8,8 +8,8 @@ import type { Database } from "../host/db";
 import { addressIn } from "../shared/address";
 import { EBIBLIA, MADE, THEMES } from "../shared/limits";
 import {
-  type Group, HOME_LEAD, HOME_TITLE, LISTS, type QuizFacts, SITE_NAME, type Subjects, type Theme, asksOf, groupsOf, inList, isTheme, keptIn, linksTo, listAt, questionsIn, quizLead, quizTitle, quizzesIn, safe, sourcesOf,
-  themesOf, titled, uncounted, wordIn,
+  type Group, HOME_LEAD, HOME_TITLE, LISTS, type QuizFacts, SITE_NAME, type Subjects, type Theme, asksClosed, groupsOf, inList, isTheme, keptIn, linksTo, listAt, questionsIn, quizLead, quizTitle, quizzesIn, safe, sourcesOf,
+  themesOf, titled, underTitle, wordIn,
 } from "../shared/listed";
 import { PAPERS, isPaper, paperAsMarkdown, wordsOf as paperWords } from "../shared/papers";
 import type { Question, Quiz } from "../shared/quiz";
@@ -143,7 +143,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   const { updatedAt, ...given } = quiz, at = await homeFor(place, quiz.id), langs = langsOf(quiz.title), name = pick(quiz.title, lang), lead = quizLead(quiz, lang), its = quiz.theme ?? MADE, drawn = pictureFor(quiz.id), picture = drawn ? { src: at + drawn, alt: name } : undefined;
   return {
     title: titled(quizTitle(quiz, lang), lang), lead, look: "page", home: at, langs, picture, given: { page, what: given },
-    words: `${band(pick(quiz.title, reads), uncounted(pick(quiz.description, reads)) || questionsIn(quiz.questions, reads), reads)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
+    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
     facts: [
       {
         "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? `${at}/share.png`,
@@ -155,10 +155,12 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     ],
   };
 }
-/** What the page of a quiz says below the ways to play it. The browser draws the same: src/client/pages/quiz.tsx. */
+/** What the page of a quiz says besides the ways to play it. The browser draws the same: src/client/pages/quiz.tsx. */
 function detailsOf(quiz: QuizFacts, lang: Lang): string {
-  const { asks, kept, drawn, others, sources, theme = MADE } = quiz;
-  return `<section class="card"><h2>${wordIn("asks", lang)}</h2>${drawn ? `<p>${wordIn("drawn", lang)}</p>` : ""}${asks.length ? `<p>${wordIn("noAnswers", lang)}</p>${asksOf(quiz, lang)}` : ""}${kept ? `<p>${keptIn(kept, lang)}</p>` : ""}${sources.length ? `<p class="fine">${wordIn("source", lang)} ${sourcesOf(quiz)}</p>` : ""}</section>`
+  const { kept, drawn, others, sources, theme = MADE } = quiz;
+  const drawing = pictureFor(quiz.id);
+  return (drawing ? `<section class="card quiz-play"><img class="picture" src="${drawing}" alt="" width="768" height="512" /></section>` : "")
+    + `<section class="card quiz-asks">${drawn ? `<p>${wordIn("drawn", lang)}</p>` : ""}${asksClosed(quiz, lang)}${kept ? `<p>${keptIn(kept, lang)}</p>` : ""}${sources.length ? `<p class="fine">${wordIn("source", lang)} ${sourcesOf(quiz)}</p>` : ""}</section>`
     + `<section class="card"><h2>${wordIn("others", lang)}</h2>${others.length ? linksTo(others, lang) : ""}<p><a href="${addressIn(lang, listAt(theme))}">${inList(theme, "title", lang)}</a></p></section>`;
 }
 

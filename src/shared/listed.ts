@@ -50,7 +50,7 @@ export const LISTS: Record<Theme | "all", { name: Pair; title: Pair; lead: Pair 
   },
   books: {
     name: ["Cărți ale Bibliei", "Books of the Bible"], title: ["Concursuri pe cărți ale Bibliei", "Quizzes on the books of the Bible"],
-    lead: ["Întrebări și răspunsuri din fiecare carte a Bibliei, pe capitole, de la Geneza la Apocalipsa.", "Questions from the books of the Bible, chapter by chapter, from Genesis to Revelation."],
+    lead: ["Întrebări din cărțile Bibliei, pe capitole, de la Geneza la Apocalipsa.", "Questions from the books of the Bible, chapter by chapter, from Genesis to Revelation."],
   },
   people: {
     name: ["Oameni", "People"], title: ["Concursuri despre oameni din Biblie", "Quizzes about people in the Bible"],
@@ -75,6 +75,7 @@ export const inList = (theme: Theme | "all", what: "name" | "title" | "lead", la
 
 export const PAGE_WORDS = {
   asks: ["Întrebările", "The questions"],
+  seeAsks: ["Vezi întrebările", "See the questions"],
   noAnswers: ["Răspunsul corect îl afli doar în joc, după fiecare întrebare.", "You find out the right answer only in the game, after each question."],
   drawn: ["La fiecare joc sunt alte întrebări.", "Each game has different questions."],
   others: ["Alte concursuri", "Other quizzes"],
@@ -84,14 +85,19 @@ export const PAGE_WORDS = {
 } as const satisfies Record<string, Pair>;
 export const wordIn = (word: keyof typeof PAGE_WORDS, lang: Lang) => say(PAGE_WORDS[word], lang);
 
-const ofMany = (n: number, lang: Lang, [one, many]: Pair) => `${n.toLocaleString(lang === "ro" ? "ro-RO" : "en-GB")} ${n === 1 ? one : lang === "ro" && n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? `de ${many}` : many}`;
-export const questionsIn = (n: number, lang: Lang) => ofMany(n, lang, lang === "ro" ? ["întrebare", "întrebări"] : ["question", "questions"]);
-export const quizzesIn = (n: number, lang: Lang) => ofMany(n, lang, lang === "ro" ? ["concurs", "concursuri"] : ["quiz", "quizzes"]);
+const ofMany = (n: number, lang: Lang, one: string, many: string) => `${n.toLocaleString(lang === "ro" ? "ro-RO" : "en-GB")} ${n === 1 ? one : lang === "ro" && n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? `de ${many}` : many}`;
+export const questionsIn = (n: number, lang: Lang) => (lang === "ro" ? ofMany(n, lang, "întrebare", "întrebări") : ofMany(n, lang, "question", "questions"));
+export const quizzesIn = (n: number, lang: Lang) => (lang === "ro" ? ofMany(n, lang, "concurs", "concursuri") : ofMany(n, lang, "quiz", "quizzes"));
 export const keptIn = (n: number, lang: Lang) =>
   lang === "ro" ? `${n === 1 ? "O întrebare este" : `${questionsIn(n, lang)} sunt`} de la ebiblia.pro și ${n === 1 ? "apare" : "apar"} doar în joc.` : `${questionsIn(n, lang)} from ebiblia.pro ${n === 1 ? "is" : "are"} shown only in the game.`;
 
 /** What a ready quiz says it is about, without the number of its questions, which stands beside it. */
 export const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]r[ei]|questions?): (?=\S)/, "");
+/** The line under its name on its page. A quiz with other questions each time says their number itself. */
+export function underTitle({ description, questions, drawn }: Pick<QuizFacts, "description" | "questions" | "drawn">, lang: Lang): string {
+  const about = uncounted(pick(description, lang));
+  return drawn && about ? about : questionsIn(questions, lang) + (about && ` · ${about}`);
+}
 /** "David (1): 20 de întrebări biblice". */
 export const quizTitle = ({ title, questions }: Titled, lang: Lang) =>
   `${pick(title, lang)}: ${lang === "ro" ? questionsIn(questions, lang) + (questions === 1 ? " biblică" : " biblice") : `${questions.toLocaleString("en-GB")} Bible ${questions === 1 ? "question" : "questions"}`}`;
@@ -105,11 +111,13 @@ export function quizLead(quiz: Pick<QuizFacts, "title" | "description" | "questi
 /** People write these words: none of them is HTML. */
 export const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** The questions with their options, closed until somebody wants to read them: whoever is about to play may not. */
+export const asksClosed = (quiz: Pick<QuizFacts, "asks">, lang: Lang) => (quiz.asks.length ? `<details><summary>${wordIn("seeAsks", lang)}</summary><p class="fine">${wordIn("noAnswers", lang)}</p>${asksOf(quiz, lang)}</details>` : "");
 /** A link to each, with how many questions it has. */
 export const linksTo = (quizzes: Titled[], lang: Lang) =>
   `<ul class="quiz-links">${quizzes.map((q) => `<li><a href="${addressIn(lang, `/quiz/${q.id}`)}">${safe(pick(q.title, lang) || "…")}</a> <small>${questionsIn(q.questions, lang)}</small></li>`).join("")}</ul>`;
-export const asksOf = (quiz: Pick<QuizFacts, "asks">, lang: Lang) =>
-  `<ol class="asks">${quiz.asks.map((q) => `<li><p>${safe(pick(q.text, lang))}</p><ul>${q.options.map((o) => `<li>${safe(pick(o, lang))}</li>`).join("")}</ul></li>`).join("")}</ol>`;
+const asksOf = (quiz: Pick<QuizFacts, "asks">, lang: Lang) =>
+  `<ol class="quiz-text">${quiz.asks.map((q) => `<li><p>${safe(pick(q.text, lang))}</p><ul>${q.options.map((o) => `<li>${safe(pick(o, lang))}</li>`).join("")}</ul></li>`).join("")}</ol>`;
 export const sourcesOf = (quiz: Pick<QuizFacts, "sources">) => {
   const link = (words: string, to: string) => (/^https?:\/\//.test(to) ? `<a href="${safe(to)}" target="_blank" rel="noopener noreferrer">${safe(words)}</a>` : safe(words));
   return quiz.sources.map(({ name, url, license }) => link(name, url) + (license ? ` (${link(license.name, license.url)})` : "")).join(", ");

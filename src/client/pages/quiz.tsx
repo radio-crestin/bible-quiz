@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { MADE } from "../../shared/limits";
-import { type Group, type QuizFacts, type Subjects, type Theme, asksOf, groupsOf, inList, isTheme, keptIn, linksTo, listAt, quizTitle, themesOf, titled, uncounted, wordIn } from "../../shared/listed";
-import { pick } from "../../shared/text";
+import { type Group, type QuizFacts, type Subjects, type Theme, asksClosed, groupsOf, inList, isTheme, keptIn, linksTo, listAt, quizTitle, themesOf, titled, underTitle, wordIn } from "../../shared/listed";
+import { subjectOf } from "../../shared/subjects";
 import { Failed, call, wordsOf } from "../api";
 import { Cover, Picture } from "../art";
 import { Source } from "../find";
@@ -9,7 +9,7 @@ import { pictureOf } from "../pictures";
 import { path, toPlace } from "../route";
 import { Ways } from "../start";
 import { Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
-import { counted, lang, t } from "../words";
+import { lang, t } from "../words";
 
 /** What the server put in the page beside its words, so that nothing is asked for twice and nothing jumps: src/worker/head.ts. Only for the page that was opened, and only once. */
 let given = ((written) => (written ? (JSON.parse(written) as { page: string; what: unknown }) : null))(document.getElementById("given")?.textContent);
@@ -33,17 +33,16 @@ export function QuizPage({ id }: { id: string }) {
   useTitle(quiz && titled(quizTitle(quiz, lang.value), lang.value));
   if (failed) return <Trouble why={failed} again={load} />;
   if (!quiz) return <Page title={t.appName}><Loading /></Page>;
-  const { title, description, questions, asks, kept, drawn, sources, others, theme = MADE } = quiz, src = pictureOf(id), l = lang.value;
-  const lead = uncounted(pick(description, l));
+  const { title, asks, kept, drawn, sources, others, theme = MADE } = quiz, l = lang.value;
   return (
-    <Page look="quiz-page" title={<Words of={title} />} lead={<>{counted(questions, "question")}{lead && ` · ${lead}`}</>}>
+    <Page look="quiz-page" title={<Words of={title} />} lead={underTitle(quiz, l)}>
       <section class="card quiz-play">
-        {src ? <Picture src={src} /> : <Cover seed={id}><Words of={title} /></Cover>}
+        {pictureOf(id) ? <Picture src={`/pictures/${subjectOf(id)}.webp`} /> /* as the server wrote it, so that it loads once */ : <Cover seed={id}><Words of={title} /></Cover>}
         <Ways quiz={{ id, public: true }} />
       </section>
       <section class="card quiz-asks">
         {drawn && <p>{wordIn("drawn", l)}</p>}
-        {asks.length > 0 && <details><summary>{t.seeAsks}</summary><p class="fine">{wordIn("noAnswers", l)}</p><div dangerouslySetInnerHTML={{ __html: asksOf(quiz, l) }} /></details>}
+        {asks.length > 0 && <div dangerouslySetInnerHTML={{ __html: asksClosed(quiz, l) }} />}
         {kept > 0 && <p>{keptIn(kept, l)}</p>}
         {sources.length > 0 && <p class="fine">{wordIn("source", l)} {sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
       </section>
