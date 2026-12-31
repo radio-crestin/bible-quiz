@@ -529,6 +529,7 @@ app.get("/api/quizzes/:id/top", async (c) => {
 });
 /** What an account's own page shows a game's room, for its result to be the account's. The name stood beside the words that it is shown on the leaderboard. */
 app.post("/api/results/key", async (c) => {
+  if (isOldAddress(c)) throw new Refused("missing"); // an online game is played at the new one
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const who = need(await meOf(c)), { quizId, name: typed } = ASKS.PLAYS_AS.parse(await body(c)), name = nameOf(typed);
   if (!name) throw new Refused("invalid", "no name");
