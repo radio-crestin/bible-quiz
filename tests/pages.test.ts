@@ -487,10 +487,10 @@ describe("in a game", () => {
     host.next();
     await page.locator(".mine-foot .nth > :first-child", { hasText: /^2\// }).waitFor({ state: "attached" });
     await ready.waitFor();
-    // Which points stood beside each place, one after another.
+    // The places that stood there, one after another, and whether the new points had landed as each came.
     await page.evaluate(() => {
-      const seen: [string, string][] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
-      const look = () => { const now: [string, string] = [slot.querySelector(".long")!.textContent!, slot.querySelector("b")?.textContent ?? ""]; if (String(now) !== String(seen.at(-1))) seen.push(now); };
+      const seen: [string, boolean][] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
+      const look = () => { const now = slot.querySelector(".long")!.textContent!; if (now !== seen.at(-1)?.[0]) seen.push([now, slot.matches(".landed")]); };
       look();
       new MutationObserver(look).observe(slot, { childList: true, subtree: true, characterData: true });
     });
@@ -498,10 +498,7 @@ describe("in a game", () => {
     ana.answer(1);
     await page.locator(".turn.told").waitFor();
     await Bun.sleep(3000);
-    const seen = await page.evaluate(() => (window as any).seen as [string, string][]);
-    expect([seen[0], seen.at(-1)![0]]).toEqual([["2nd place", "0 points"], "1st place"]);
-    expect(seen.filter(([was, points]) => was === "1st place" && points === "0 points")).toEqual([]); // the points were on their way
-    expect(seen.filter(([was]) => was === "2nd place")).toHaveLength(1);
+    expect(await page.evaluate(() => (window as any).seen)).toEqual([["2nd place", false], ["1st place", true]]);
     await place.click();
     await page.locator(".live-board .rows li.me", { hasText: "Rut" }).waitFor({ timeout: 5000 });
   }), 30_000);
