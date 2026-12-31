@@ -11,7 +11,7 @@
 .write-it input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px #ffc21a66; } .write-it input[aria-invalid="true"] { border-color: #ff8a9c; }
 .write-it .btn { min-height: 62px; min-width: 104px; font-size: 1.15rem; }
 .write-why { grid-column: 1 / -1; min-height: 1.35em; font-size: 1.02rem; font-weight: 700; text-align: center; }
-.turn .tile.typed-tile { padding-top: 24px; font-size: clamp(1.5rem, 5dvh, 2.7rem); } .turn .writes > .tile { flex: 0 1 132px; animation: none; }
+.turn.turn .tiles.tiles > .tile.typed-tile { padding-top: 25px; font-size: clamp(1.5rem, 5dvh, 2.7rem); } .turn .writes > .tile { flex: 0 1 132px; animation: none; }
 .turn .tile.typed-tile.own { --t: #fff; background: #0000004d; color: #fff; } .turn .tile.typed-tile.own.almost { box-shadow: inset 0 0 0 4px var(--gold); animation: none; } .turn .oops.almost { background: var(--gold); color: var(--ink); font: 900 1.25rem/1 var(--loud); }
 .turn .tiles.of-1 { grid-template-columns: 1fr; }
 /* A number that is close: neither right nor wrong */

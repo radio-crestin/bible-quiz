@@ -266,6 +266,33 @@ describe.concurrent("a live game", () => {
     expect(host.heard.join("")).not.toContain("\u202e");
   }, 30_000);
 
+  test("players type a number or a text: the closer number earns more, and until the question closes no screen hears the right one, nor ever what somebody typed", async () => {
+    const t = (s: string) => ({ ro: s, en: s }), typed = (kind: "number" | "text", ...right: string[]) => ({ type: "question", text: t("Cât?"), typed: kind, seconds: 60, options: right.map((r) => ({ text: t(r) })) });
+    const { code, token } = await game(ana, { format: "bible-quiz/1", title: t("Scris"), autoAdvance: false, slides: [typed("number", "73915"), typed("text", "Nabucodonosor")] });
+    const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });
+    const [p1, p2] = await Promise.all([1, 2].map(() => Seat.player(code))) as [Seat, Seat], all = [host, screen, p1, p2];
+    await host.until((s) => s.view?.names?.length === 2);
+    for (const [index, right, said] of [[0, "73915", ["70001", "60002"]], [1, "Nabucodonosor", ["nabucodonosor!", "Belșațar"]]] as const) {
+      host.next();
+      await together("open", index, ...all);
+      await Bun.sleep(Math.max(0, p1.view!.opensAt - Date.now()) + 50);
+      expect(p1.view!.slide).toMatchObject({ typed: index ? "text" : "number", options: [] });
+      p1.answer(0); // no option is there to pick
+      p1.write(said[0]);
+      await p1.until((s) => s.view!.me!.said === said[0]);
+      for (const seat of all) expect(seat.heard.join("")).not.toContain(right);
+      p2.write(said[1]);
+      await together("reveal", index, ...all);
+      for (const seat of all) expect(seat.view!.slide!.options).toEqual([t(right)]);
+      for (const [seat, other] of [[p1, said[1]], [p2, said[0]], [host, said[0]], [host, said[1]], [screen, said[0]], [screen, said[1]]] as const) expect(seat.heard.join("")).not.toContain(other);
+    }
+    const [one, two] = [p1, p2].map((s) => s.heard.map((m) => JSON.parse(m)).filter((m) => m.t === "view" && m.phase === "reveal").map((m) => m.me.result)) as [any[], any[]];
+    expect(one[0]).toMatchObject({ right: false, close: true });
+    expect(one[0].points).toBeGreaterThan(two[0].points);
+    expect(two[0].points).toBeGreaterThan(0);
+    expect([one.at(-1).right, two.at(-1).right, two.at(-1).points]).toEqual([true, false, 0]);
+  }, 30_000);
+
   test("the clock closes a question nobody answers", async () => {
     const { code, token } = await game(ana, quick);
     const host = await Seat.open(code, { role: "host", token });

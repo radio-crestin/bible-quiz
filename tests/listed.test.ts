@@ -93,6 +93,15 @@ describe("what a quiz's page tells", () => {
       seen.push(pages.map((page) => page.replaceAll(id, "ID").replace(/"dateModified":"[^"]*"/, "").replace(/<(script|link)[^>]+(src|href)="\/assets[^>]*>/g, "").replace(/[^]*?<ul class="quiz-links">|## (Alte concursuri|Other quizzes)[^]*/g, "")));
       await open(id, 0);
     }
+    // Where players write the answer there is nothing to choose from: the right one is told by none of the pages.
+    const typed = [word(), word(), word()], id = await make(ana, quizOf(title, [{ ...ask(title, more), typed: "text", options: typed.slice(0, 2).map((o) => ({ text: t(o) })) }, { type: "question", typed: "number", text: t(`${title} câți`), options: [{ text: t("73915") }] }]));
+    await open(id);
+    for (const path of pagesOf(id)) {
+      const { status, text } = await get(path);
+      expect([status, text.includes(`${title} câți`)], path).toEqual([200, true]);
+      for (const secret of [...typed, verse, why, "73915"]) expect(text, path).not.toContain(secret);
+    }
+    await open(id, 0);
     expect(seen[1]).toEqual(seen[0]!); // another right answer, and not a letter is different
     expect(seen[2]).toEqual(seen[0]!);
   });
