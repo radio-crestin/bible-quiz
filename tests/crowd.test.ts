@@ -55,7 +55,7 @@ test("in every way to play and at every step, each screen is told the same as if
     const players: Phone[] = [];
     for (let i = 0; i < 8; i++) {
       players.push(await connect(rooms, name, { role: "player", ...(way === "friends" && !i && { host: "host" }) }));
-      players[i]!.say({ t: "join", name: `Ana ${i}`, ...(shown(i) && { key: secretHash(`${i}`) }) });
+      players[i]!.say({ t: "join", name: `Ana ${i}`, shown: shown(i) });
       await until(() => Boolean(players[i]!.pass));
     }
     phones.push(...players);

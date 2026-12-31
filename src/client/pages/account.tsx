@@ -9,8 +9,7 @@ import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
 import { useStore } from "../store";
 import { t } from "../words";
-import { useOnTop } from "../mine";
-import { MyAccount, OnTop } from "./me";
+import { MyAccount } from "./me";
 import { typed } from "./password";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
@@ -87,10 +86,10 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
 
 /** What the person's account is, and the way out of it. */
 export function Account() {
-  const who = useWho(), onTop = useOnTop();
+  const who = useWho();
   const { act, failed } = useAct();
   if (who === undefined) return <Centre><Loading /></Centre>;
-  if (!who) return <Login stay after={onTop !== null && <section class="card my-account pop"><OnTop /></section>} />; // whoever plays without an account has answered it, too
+  if (!who) return <Login stay />;
   return (
     <Centre>
       <MyAccount key={who.id} who={who} out={<>{failed && <p class="error" role="alert">{failed}</p>}<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button></>} />

@@ -149,7 +149,7 @@ export interface Report { question: Question; quizzes: { id: string; title: Text
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
+  | { t: "join"; name: string; key?: string; shown?: boolean } // online: `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "ready" } // online, in the lobby
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all

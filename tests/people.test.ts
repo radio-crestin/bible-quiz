@@ -18,7 +18,7 @@ describe.concurrent("an account", () => {
     const email = at("nume");
     const person = new Person();
     expect((await person.send("POST", "/api/auth/sign-up/email", { name: "Ion Popescu", image: "https://example.com/me.jpg", email, password: PASSWORD })).status).toBe(200);
-    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", onTop: null, email, password: true, owner: false, reports: 0 });
+    expect((await person.send("GET", "/api/me")).body).toEqual({ id: expect.any(String), name: "", onTop: null, topName: null, email, password: true, owner: false, reports: 0 });
     expect((await person.send("POST", "/api/me/name", { name: "  Cămila\u200b   Grăbită " })).body).toEqual({ name: "Cămila Grăbită" });
     expect((await person.send("POST", "/api/auth/update-user", { name: "Ion Popescu" })).status).toBe(404);
     for (const nothing of ["", " \n", "\u200b", "…", 7]) expect((await person.send("POST", "/api/me/name", { name: nothing })).status).toBe(422);

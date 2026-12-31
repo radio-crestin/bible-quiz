@@ -1,27 +1,21 @@
-import type { OwnResult, SoloGame } from "../shared/results";
+import type { OwnResult, SoloGame, Standing } from "../shared/results";
 import { useState } from "preact/hooks";
 import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
 import { store, useStore } from "./store";
 
-/** This browser's results on the leaderboards. What says they are its own is a cookie that only the site reads: see src/worker/index.ts. */
+/** The account's results on the leaderboards, and those that this browser still has from before they belonged to accounts: src/worker/index.ts. */
 const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURIComponent(quizId)}` : ""}`;
 
-/** Asked for when a player says yes to the leaderboard, and never before. */
-export const keyFor = async (quizId: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId })).key;
+/** For the account's result of an online game, under a name that stood beside the words that it is shown on the leaderboard. */
+export const keyFor = async (quizId: string, name: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId, name })).key;
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
+/** Where the account stands among all. */
+export const myRank = () => call<Standing | null>("GET", "/api/me/rank");
 export const removeResults = (quizId?: string) => call("DELETE", of(quizId));
 
 /** What the account played alone. */
 export const soloGames = () => call<SoloGame[]>("GET", "/api/me/alone");
 export const removeSolo = (of: string, game?: string) => call("DELETE", `/api/me/alone?of=${of}${game ? `&game=${encodeURIComponent(game)}` : ""}`);
-
-const TOP_NAME = "bq:top-name";
-/** The name this person last chose for the leaderboard, in this browser and with this account or none. Only that one is ever put there without asking: the last name played with may have been meant for friends. */
-export const topName = (): string | null => {
-  const { of, name } = JSON.parse(localStorage.getItem(TOP_NAME) ?? "{}") as { of?: string; name?: string };
-  return of === (me.value?.id ?? "") ? (name ?? null) : null;
-};
-export const keepTopName = (name: string) => localStorage.setItem(TOP_NAME, JSON.stringify({ of: me.value?.id ?? "", name }));
 
 const TOP = "bq:top";
 /** The name last played with in this browser: the next game begins with it, and so nobody types theirs each time. */
@@ -35,22 +29,34 @@ export function useName(first = "") {
 
 const answered = () => ({ yes: true, no: false })[localStorage.getItem(TOP) ?? ""] ?? null;
 const here = store<boolean | null>(answered());
+/** Whether the first account after a no in this browser was told of it. */
+const TOLD = "bq:top-told";
+/** Before accounts were on the leaderboards by themselves, somebody said no in this browser: the first account that comes after it, and never had a name there, is theirs, and stays off. The next one may be somebody else's. */
+const saidNo = ({ onTop, topName }: Me) => onTop === null && topName === null && answered() === false && !localStorage.getItem(TOLD);
+let telling = false;
+me.watch(() => {
+  if (telling || !me.value || !saidNo(me.value)) return;
+  telling = true;
+  void setOnTop(false).then(() => localStorage.setItem(TOLD, "1"), () => {}).finally(() => (telling = false)); // else the next page tells it
+});
+const isOn = (who: Me | null) => (who ? (who.onTop ?? !saidNo(who)) : answered() !== false);
 /**
- * Whether this person wants to be on the online leaderboards. With an account only its own answer counts, and only this browser's without one:
- * on a computer that several people use, nobody is shown by somebody else's yes. null: never asked; undefined: not known yet.
+ * Whether this person is shown. With an account: on the online leaderboards, unless they took themselves off. Without one there is no place there for them,
+ * and it says only whether the others in an online game see their name. undefined: not known yet who they are.
  */
-export function useOnTop(): boolean | null | undefined {
-  const who = useStore(me), own = useStore(here);
-  return who === undefined ? undefined : who ? who.onTop : own;
+export function useOnTop(): boolean | undefined {
+  const who = useStore(me);
+  useStore(here);
+  return who === undefined ? undefined : isOn(who);
 }
 /** The same as it is at this moment: it may have been changed in another window, or on another device, since the page was drawn. */
-export async function onTopNow(): Promise<boolean | null> {
+export async function onTopNow(): Promise<boolean> {
   const who = await call<Me | null>("GET", "/api/me");
   me.set(who);
   here.set(answered());
-  return who ? who.onTop : answered();
+  return isOn(who);
 }
-/** The answer, asked for once: kept with the account, or without one in this browser. */
+/** Kept with the account, or without one in this browser. Off, an account's results leave the leaderboards at once. */
 export async function setOnTop(onTop: boolean) {
   const who = me.value;
   if (who) {

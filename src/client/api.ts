@@ -22,7 +22,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, taken: t.nameTaken, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
       big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing,
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
@@ -91,7 +91,7 @@ export const loadMe = async () => me.set(await call<Me | null>("GET", "/api/me")
 /** Who is signed in, looked at again on coming back from another window: someone else may have signed in there meanwhile, and the page is then theirs. */
 export function useWho() {
   useEffect(() => {
-    const look = () => call<Me | null>("GET", "/api/me").then((now) => (now?.id !== me.value?.id || now?.onTop !== me.value?.onTop) && me.set(now), () => {});
+    const look = () => call<Me | null>("GET", "/api/me").then((now) => (now?.id !== me.value?.id || now?.onTop !== me.value?.onTop || now?.topName !== me.value?.topName) && me.set(now), () => {});
     addEventListener("focus", look);
     return () => removeEventListener("focus", look);
   }, []);

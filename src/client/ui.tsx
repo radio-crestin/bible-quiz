@@ -196,6 +196,9 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
   );
 }
 
+/** Beside every name that the leaderboard shows, where it is typed or changed: none is there that did not stand beside it. */
+export const NameOnTop = ({ children }: { children?: ComponentChildren }) => <p class="fine on-top"><Icon name="cup" /> {t.nameOnTop}{children}</p>;
+
 export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
   return (
     <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>

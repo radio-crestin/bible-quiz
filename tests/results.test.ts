@@ -17,11 +17,12 @@ const slides = (seconds = 20): Slide[] => [{ type: "question", text: t("?"), sho
 const quiz = (seconds = 20) => ({ format: "bible-quiz/1", title: t("Quiz"), description: t(""), slides: slides(seconds) });
 
 async function tables() {
-  const { db, d1, quizzes } = await table();
+  const { db, d1, quizzes } = await table(["ana", "dan", "olga", "a", "b", "c", "d", "e", "old", "new"]);
   for (const id of ["one", "two"]) await (await db.query("INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) VALUES (?, 'ana', 1, 1, ?, 0, 0)").run(id, JSON.stringify(quiz())));
   return { db, d1, results: new Results(d1), quizzes };
 }
-const won = (player: string, score: number, hits = 1): NewResult => ({ player, name: `Name of ${player}`, score, hits, alone: false });
+const won = (userId: string, score: number, hits = 1): NewResult => ({ userId, name: `Name of ${userId}`, score, hits, alone: false });
+const of = (userId: string) => ({ userId, old: [] });
 
 test("the board is by points, with one row for each player: their best game", async () => {
   const { results } = await tables();
@@ -31,7 +32,7 @@ test("the board is by points, with one row for each player: their best game", as
   await results.save("one", slides(), [won("e", 100), won("d", 100)], NOW); // a tie keeps the game's order
   expect((await results.top("one", NOW)).slice(-2).map((r) => r.name)).toEqual(["Name of e", "Name of d"]);
   // Every row on the public list is where its own player is told it is.
-  const mine = await results.mine(["a", "b", "c", "d", "e"].map((p) => ["one", p]), NOW);
+  const mine = (await Promise.all(["a", "b", "c", "d", "e"].map((p) => results.mine(of(p), NOW)))).flat();
   const top = await results.top("one", NOW);
   for (const m of mine) expect(top[m.place - 1]!.name).toBe(m.name);
   expect(await results.top("two", NOW)).toEqual([]); // each quiz has its own
@@ -46,7 +47,7 @@ test("a game played alone and one with others share a player's row: the better o
   expect(await row()).toEqual([[700, false]]);
   await results.save("one", slides(), [alone(500)], NOW); // a game with others is never replaced by a lesser one alone
   expect(await row()).toEqual([[700, false]]);
-  expect(await results.mine([["one", "a"]], NOW)).toMatchObject([{ score: 700, alone: false }]);
+  expect(await results.mine(of("a"), NOW)).toMatchObject([{ score: 700, alone: false }]);
 });
 
 test("whatever a game brings with others, the same one alone brings less, and never a part of a point", () => {
@@ -82,27 +83,72 @@ test("a quiz saved before points were numbers has a board too", async () => {
   expect(await results.top("one", NOW)).toHaveLength(1);
 });
 
-test("nothing says whose a result is", async () => {
-  const { db, results } = await tables();
+test("a board says nothing of whose a result is but the name", async () => {
+  const { results } = await tables();
   await results.save("one", slides(), [won("a", 900)], NOW);
-  expect(Object.keys((await db.query("SELECT * FROM result").get()) as object).sort()).toEqual(["alone", "at", "hits", "name", "player", "quiz_id", "score"]);
   expect(Object.keys((await results.top("one", NOW))[0]!).sort()).toEqual(["alone", "hits", "name", "score"]);
 });
 
 test("a player sees and removes their own results, and nobody else's", async () => {
   const { db, results } = await tables();
   await results.save("one", slides(), [won("a", 900), won("b", 700)], NOW);
-  await results.save("two", slides(), [won("a2", 300)], NOW);
-  expect(await results.mine([["one", "a"], ["two", "a2"], ["two", "a"], ["one", "nobody"]], NOW)).toHaveLength(2);
-  await results.remove([["one", "a"], ["two", "b"]]);
-  expect((await db.query("SELECT quiz_id, player FROM result ORDER BY quiz_id").all())).toEqual([{ quiz_id: "one", player: "b" }, { quiz_id: "two", player: "a2" }]);
+  await results.save("two", slides(), [won("a", 300)], NOW);
+  await db.run(`INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES ('one', 'cookie', 'Old', 1, 1, ${NOW}), ('two', 'cookie2', 'Old', 1, 1, ${NOW})`); // from before they belonged to accounts
+  const left = async () => (await db.query("SELECT quiz_id || ' ' || player AS row FROM result ORDER BY 1").all()).map((r) => r.row);
+  expect(await results.mine(of("a"), NOW)).toHaveLength(2);
+  expect(await results.mine({ userId: "a", old: [["one", "cookie"], ["one", "b"], ["two", "cookie"]] }, NOW)).toHaveLength(3); // another account's row is not had by naming it
+  expect(await results.mine({ old: [["one", "b"]] }, NOW)).toEqual([]);
+  await results.remove({ userId: "a", quizId: "one", old: [["one", "cookie"], ["one", "b"]] });
+  expect(await left()).toEqual(["one b", "two a", "two cookie2"]);
+  await results.remove({ old: [] });
+  await results.remove(of("a"));
+  expect(await left()).toEqual(["one b", "two cookie2"]);
+});
+
+test("nobody who took themselves off is put on a board, also when a game was going on, nor an account that is gone", async () => {
+  const { db, results } = await tables();
+  await db.run(`UPDATE "user" SET "onTop" = false WHERE id = 'a'`);
+  await db.run(`UPDATE "user" SET "onTop" = true WHERE id = 'b'`);
+  await results.save("one", slides(), [won("a", 900), won("b", 700), won("nobody", 800), won("c", 600)], NOW);
+  expect((await results.top("one", NOW)).map((r) => r.name)).toEqual(["Name of b", "Name of c"]);
+  await db.run(`DELETE FROM "user" WHERE id = 'b'`);
+  expect((await results.top("one", NOW)).map((r) => r.name)).toEqual(["Name of c"]);
+});
+
+test("the place among all adds up each one's boards: an online game of another quiz raises it, the same points are the same place", async () => {
+  const { db, results } = await tables(), place = async (who: string) => { const got = await results.standing(who, NOW); return got && [got.points, got.place, got.of]; };
+  expect(await place("a")).toBeNull();
+  await results.save("one", slides(), [won("a", 900), won("b", 700), won("c", 700), won("d", 100)], NOW);
+  expect([await place("a"), await place("b"), await place("c"), await place("d")]).toEqual([[900, 1, 4], [700, 2, 4], [700, 2, 4], [100, 4, 4]]);
+  await results.save("two", slides(), [won("d", 850)], NOW);
+  expect([await place("d"), await place("a")]).toEqual([[950, 1, 4], [900, 2, 4]]);
+  await results.save("two", slides(), [won("d", 300)], NOW); // a worse game takes nothing away
+  expect(await place("d")).toEqual([950, 1, 4]);
+  // Neither what is too old, nor what no board shows any more, nor a row of nobody's.
+  await db.run(`INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES ('two', 'cookie', 'Old', 9999, 1, ${NOW})`);
+  await db.run("UPDATE quiz SET public = 0 WHERE id = 'two'");
+  expect(await place("d")).toEqual([100, 4, 4]);
+  expect(await results.standing("a", NOW + KEPT_DAYS * DAY)).toBeNull();
+});
+
+test("both places are found quickly among very many players", async () => {
+  const { db, results } = await tables();
+  await db.run(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") SELECT 'u' || n, '', 'u' || n || '@example.com', true, now(), now() FROM generate_series(1, 20000) n`);
+  await db.run(`INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) SELECT 'q' || n, 'ana', 1, 1, '${JSON.stringify(quiz())}', 0, 0 FROM generate_series(1, 9) n`);
+  await db.run(`INSERT INTO result (quiz_id, player, user_id, name, score, hits, at) SELECT 'q' || q, 'u' || n, 'u' || n, 'N', 20001 - n, 1, ${NOW} FROM generate_series(1, 20000) n, generate_series(1, 9) q`);
+  await db.run("ANALYZE result");
+  const began = performance.now();
+  const [[here], all] = await Promise.all([results.mine({ ...of("u19999"), quizId: "q3" }, NOW), results.standing("u19999", NOW)]), took = performance.now() - began;
+  console.log(`places among 20,000 people with 180,000 results: ${Math.round(took)} ms`);
+  expect([here!.place, all]).toEqual([19_999, { points: 18, place: 19_999, of: 20_000 }]);
+  expect(took).toBeLessThan(2000);
 });
 
 test("nothing is shown or kept for longer than promised", async () => {
   const { db, results } = await tables();
   const end = NOW + KEPT_DAYS * DAY;
   await results.save("one", slides(), [won("a", 900)], NOW);
-  expect((await results.mine([["one", "a"]], NOW))[0]!.until).toBe(end);
+  expect((await results.mine(of("a"), NOW))[0]!.until).toBe(end);
   await results.sweep(end - 2 * HOUR);
   expect(await results.top("one", end - 1)).toHaveLength(1);
   expect(await results.top("one", end)).toEqual([]);

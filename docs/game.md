@@ -30,13 +30,21 @@ Each player and the host count as one: ten who play a game are ten "game joined"
 
 Only what is told at `MOVED_TO`, or at a domain in `SITES`, is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
 
-## What online games keep
-Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.
+## Who is on the leaderboards
+Everybody with an account, by default, with their online games and those they play alone; nobody without one. A line beside the name says that it is displayed there, wherever that name is typed or changed: when an account is made, on the account page, before an online game. The account remembers the name that stood beside that line (`topName`), and no other one is ever put there. An account from before all this has none: it sees its name so where a game alone starts, or at its end, and comes on with that game; older ones are not published.
+
+Whoever has no account is made one offer at the end of a game, alone or online: to sign in, keep the score and be on the leaderboard, with that very game. A game counts for one account, once. In an online game itself the others see a guest's name, as the line beside it says, unless they hide it.
+
+Whoever takes themselves off, on the account page or before a game, leaves all the leaderboards at once, and no game puts them back. Whoever said no while it was still a question stays off.
+
+Each account has one row for each quiz, its best game: the name, the points, the right answers, the date, and whether it was played alone. It goes after 30 days, as soon as they remove it, or with the account. Rows from before belonged to a cookie of the browser; it can still see and remove them until they are too old.
 
 ## What games played alone keep
-A finished game is kept with the account of whoever played it, for them alone, until they delete it: the last 200 (`src/worker/solo.ts`). Without an account the last page offers to sign in, for the hour that the game's room stays open, and the game just played is then kept too. Nobody has to.
+A finished game is kept with the account of whoever played it, for them alone, until they delete it: the last 200 (`src/worker/solo.ts`).
 
-On the leaderboard it counts for half (`ALONE_COUNTS` in `src/shared/results.ts`), as whoever plays alone can stop the clock and think, or look an answer up. The row says that it was played alone, and it is that player's one row for the quiz like any other: the better of the two stays. Nobody is there before they said yes and saw the name that is shown; after that, somebody signed in is put there at the end of each game, under the same name. The page never says the points: it only names the game, and the room, where every answer was counted, gives them.
+On the leaderboard it counts for half (`ALONE_COUNTS` in `src/shared/results.ts`), as whoever plays alone can stop the clock and think, or look an answer up. The row says that it was played alone; the better of the two stays. The page never says the points: it only names the game, and the room, where every answer was counted, gives them.
 
 ## How a board is made
-A board is by points, which are more the faster a right answer is. Boards are never added up, and one starts again when anything in its quiz's questions, answers or points changes.
+A board is by points, which are more the faster a right answer is. One starts again when anything in its quiz's questions, answers or points changes.
+
+The place overall adds up each account's rows on the boards of all public quizzes: every quiz once, with its best game of the last 30 days. So an online game of another quiz always raises the points, a better one of the same quiz too, and one alone half as much. The same points are the same place. Each domain has its own.

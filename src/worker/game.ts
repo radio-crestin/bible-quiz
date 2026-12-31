@@ -117,7 +117,8 @@ export interface Player {
   asked?: number; // out of so many questions, while their phone was here
   plays?: boolean; // and has answered one: a phone that only lies there is not counted
   hidden: boolean; // online: did not agree to be shown to anybody
-  key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
+  account?: string; // online: whose result it is on the leaderboard
+  claimed?: string; // the one account that this finished game counts for
   ready: boolean; // online: need not wait for more people
   wants?: string; // which quiz they would like next, once this game is over
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
@@ -256,7 +257,7 @@ export class Game {
   }
 
   /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
-  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, key?: string): Player | "taken" | "full" | "started" {
+  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
     if (likeRobot(name) || this.hasName(name)) return "taken";
@@ -266,10 +267,10 @@ export class Game {
       this.players.delete(left.id);
       this.teams?.gone(left);
     }
-    return this.seat({ id, name, secret, came: now, hidden: online && !key, key: online ? key : undefined, ready: false });
+    return this.seat({ id, name, secret, came: now, hidden: online && !shown, account: online ? account : undefined, ready: false });
   }
 
-  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "key" | "ready" | "robot">): Player {
+  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "account" | "ready" | "robot">): Player {
     const rank = this.players.size + 1;
     const player: Player = { ...who, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0 };
     // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
@@ -419,15 +420,15 @@ export class Game {
     return !this.led && !this.alone && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
   }
 
-  /** For the leaderboard: those who agreed to be on it and have something to show, best first. */
+  /** For the leaderboard: those who play with an account and have something to show, best first. */
   results(): NewResult[] {
-    return this.order().flatMap((p) => (p.key && p.score ? [{ player: p.key, name: p.name, score: p.score, hits: p.hits, alone: false }] : []));
+    return this.order().flatMap((p) => (p.account && p.score ? [{ userId: p.account, name: p.name, score: p.score, hits: p.hits, alone: false }] : []));
   }
 
-  /** Alone, once every slide was played: how it went for the one who played it. Null: it is not that far, was ended before, or is somebody else's. */
+  /** Alone or online, once every slide was played: how it went for this player. Null: it is not that far, was ended before, or is somebody else's. */
   finished(id: string): Finished | null {
     const { code, phase, index, slides, since, quizId, title } = this.state, player = this.players.get(id);
-    if (!this.alone || phase !== "podium" || index !== slides.length - 1 || !player) return null;
+    if (this.hosted || phase !== "podium" || index !== slides.length - 1 || !player) return null;
     // One room plays many games, and its number is given again later: only both together are this game.
     return { id: `${code}-${since}`, quizId, title, score: player.score, hits: player.hits, questions: slides.filter((s) => s.type === "question").length, at: since };
   }
@@ -531,7 +532,7 @@ export class Game {
   again(now: number, other?: Partial<Played>) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined, claimed: undefined });
     for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false, suggested: undefined });
     this.teams?.again();

@@ -20,8 +20,10 @@ const shared = new PgSchema("public");
 export const user = pgTable("user", {
   id: text().primaryKey(), name: text().notNull(), email: text().notNull().unique("user_email_key"), emailVerified: boolean().notNull(), image: text(),
   createdAt: time().notNull().defaultNow(), updatedAt: time().notNull().defaultNow(),
-  /** Whether they want to be on the online leaderboards; null: not asked yet. */
+  /** Whether they want to be on the online leaderboards; null: they never said, and are. */
   onTop: boolean(),
+  /** The name that is shown there: the last one that stood beside the words that say so. */
+  topName: text(),
 });
 
 export const session = pgTable("session", {
@@ -103,8 +105,8 @@ export const quiz = pgTable("quiz", {
 
 export const result = pgTable("result", {
   quizId: text("quiz_id").notNull().references(() => quiz.id, { onDelete: "cascade" }), player: text().notNull(), name: text().notNull(), score: integer().notNull(), hits: integer().notNull(), at: whole().notNull(),
-  alone: boolean().notNull().default(false),
-}, (t) => [primaryKey({ columns: [t.quizId, t.player] }), index("result_place").on(t.quizId, t.score.desc(), t.at), index("result_at").on(t.at)]);
+  alone: boolean().notNull().default(false), userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.quizId, t.player] }), index("result_place").on(t.quizId, t.score.desc(), t.at), index("result_at").on(t.at), index("result_user").on(t.userId).where(sql`user_id IS NOT NULL`)]);
 
 export const soloGame = pgTable("solo_game", {
   id: text().primaryKey(), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }),

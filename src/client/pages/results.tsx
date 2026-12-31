@@ -1,9 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import type { OwnResult, Place, SoloGame } from "../../shared/results";
 import type { Text } from "../../shared/text";
-import { call, useWho, wordsOf } from "../api";
+import { Failed, call, useWho, wordsOf } from "../api";
 import { Window } from "../art";
-import { myResults, removeResults, removeSolo, soloGames, useOnTop } from "../mine";
+import { myRank, myResults, removeResults, removeSolo, soloGames, useOnTop } from "../mine";
 import { Row, playOnline, useAct } from "../online";
 import { Ask, Icon, Loading, Notice, Page, Words } from "../ui";
 import { counted, day, num, place, t } from "../words";
@@ -46,20 +46,20 @@ export function Top({ quizId }: { quizId: string }) {
 /** Everything the leaderboards keep about this browser's player, what their account played alone, and the way to remove each. */
 export function MyResults() {
   const onTop = useOnTop(), who = useWho();
-  const { got, failed, load } = useLoad(() => myResults());
+  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return null; })])), [got, rank] = found ?? [];
   const [removing, setRemoving] = useState<OwnResult | "all" | null>(null);
   const { act, busy, failed: notDone } = useAct();
   return (
     <>
       <Page title={t.myResults}>
-        {onTop != null && <section class="card"><OnTop /></section>}
-        <header class="own-head"><h2>{t.onBoards}</h2>{Boolean(got?.length) && <p>{t.myResultsHint}</p>}</header>
+        {who && <section class="card"><OnTop onChange={load} /></section>}
+        <header class="own-head"><h2>{t.onBoards}</h2>{rank && <p><strong>{t.rankAll}: {place(rank.place)}</strong> {fill(t.rankOf, { all: num(rank.of) })}, {counted(rank.points, "point")}. {t.rankHow}</p>}</header>
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
-        {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{t.noResults}</p><a class="btn" href="/">{t.pickOne}</a></div> : (
+        {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{who && onTop === false ? t.topOff : who ? t.noResults : t.noResultsGuest}</p><a class="btn" href="/">{t.pickOne}</a></div> : (
           <>
             <ul class="own">
               {got.map((r) => (
-                <li key={r.quizId} class="card">
+                <li key={`${r.quizId} ${r.until}`} class="card">
                   <a href={`/top/${r.quizId}`}><Window seed={r.quizId} /><span><strong><Words of={r.title} /></strong><small>{r.name}</small><small>{place(r.place)} · {counted(r.score, "point")} · {counted(r.hits, "rightAnswer")}{r.alone && ` · ${t.playedAlone}`}</small><small>{goesOn(r.until)}</small></span></a>
                   <button type="button" class="round" disabled={busy} title={t.removeResult} aria-label={t.removeResult} onClick={() => setRemoving(r)}><Icon name="trash" /></button>
                 </li>

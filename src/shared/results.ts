@@ -2,8 +2,6 @@ import type { Slide } from "./quiz";
 import type { Text } from "./text";
 
 export const KEPT_DAYS = 30;
-/** What the site gives a browser for one quiz, for a result there to be its own: see `keyFor` in src/worker/index.ts. */
-export const RESULT_KEY = /^[0-9a-f]{64}$/;
 
 /**
  * What a game played alone brings on the leaderboard, of the points that the same game brings with others: whoever plays alone can stop the clock, and has all the time to think or to look an answer up.
@@ -14,6 +12,9 @@ export const countedAlone = (score: number) => Math.floor(score * ALONE_COUNTS);
 
 /** A row of a quiz's public leaderboard: the name its player chose, the points, and how many right answers brought them. `alone`: in a game played alone, so the points are what it counts for. */
 export interface Place { name: string; score: number; hits: number; alone: boolean }
+
+/** Where somebody stands among all who are on the leaderboards: the points of their rows there, added up. */
+export interface Standing { place: number; of: number; points: number }
 
 /** A result as its own player sees it. */
 export interface OwnResult extends Place { quizId: string; title: Text; place: number; until: number }

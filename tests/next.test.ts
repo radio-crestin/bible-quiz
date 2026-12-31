@@ -52,28 +52,32 @@ test("the server is never told what was played", async () => {
   expect(JSON.stringify(asked)).not.toContain("q7");
 });
 
-test("nobody is on the leaderboard by somebody else's yes, and a yes taken back anywhere counts no more", async () => {
-  let who: { id: string; onTop: boolean | null } | null = null; // as the server has it now
+test("an account is on the leaderboard unless it said no; a no from before accounts were there by themselves stays, with the first account that comes, and with no other", async () => {
+  type Who = { id: string; onTop: boolean | null; topName: string | null };
+  let who: Who | null = null; // as the server has it now
+  const accounts = new Map<string, Who>();
   globalThis.fetch = (async (_: string, { method, body }: { method: string; body?: string }) => {
     if (method === "POST") who!.onTop = JSON.parse(body!).onTop;
     return method === "POST" ? new Response(null, { status: 204 }) : Response.json(who);
   }) as unknown as typeof fetch;
-  const comes = (id: string | null, onTop: boolean | null = null) => (who = id === null ? null : { id, onTop }, me.set(who && { ...who } as any));
-  comes(null);
-  expect(await onTopNow()).toBeNull();
-  await setOnTop(true);
-  expect(await onTopNow()).toBe(true); // without an account, in this browser
-  comes("ana");
-  expect(await onTopNow()).toBeNull(); // the account was never asked
-  await setOnTop(true);
-  expect(await onTopNow()).toBe(true);
-  who!.onTop = false; // on another device
-  expect([await onTopNow(), me.value!.onTop]).toEqual([false, false]);
-  comes("dan");
-  expect(await onTopNow()).toBeNull();
+  const comes = async (id: string | null, topName: string | null = null) => {
+    who = id === null ? null : accounts.get(id) ?? { id, onTop: null, topName };
+    if (who) accounts.set(who.id, who);
+    me.set(who && ({ ...who } as any));
+    await Bun.sleep(1); // what this browser has to tell the site
+    return onTopNow();
+  };
+  expect(await comes(null)).toBe(true); // the others in a game see a guest's name, as the page says beside it
+  expect(await comes("ana")).toBe(true);
   await setOnTop(false);
-  comes(null);
-  expect(await onTopNow()).toBe(true); // an account's no is its own, too
-  localStorage.setItem("bq:top", "no"); // in another tab
-  expect(await onTopNow()).toBe(false);
+  expect(await comes("dan")).toBe(true); // nobody by somebody else's answer
+  expect(await comes("ana")).toBe(false);
+  who!.onTop = true; // on another device
+  expect([await onTopNow(), me.value!.onTop]).toEqual([true, true]);
+  localStorage.setItem("bq:top", "no"); // said in this browser, before
+  expect(await comes(null)).toBe(false);
+  expect(await comes("eva", "Eva")).toBe(true); // has been there already: the no was not hers
+  expect([await comes("ion"), who!.onTop]).toEqual([false, false]);
+  expect(await comes("olga")).toBe(true);
+  expect(who!.onTop).toBeNull(); // nothing was said for her
 });
