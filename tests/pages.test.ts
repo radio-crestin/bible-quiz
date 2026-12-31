@@ -934,7 +934,7 @@ describe("a quiz of one's own from our questions", () => {
     expect([to.protocol, to.pathname, to.searchParams.get("body")?.endsWith(email)]).toEqual(["mailto:", contact, true]);
   }));
 
-  test("whoever turns back from signing in has made nothing: signing in later, for the search, only signs them in", () => visit(async (page) => {
+  test("whoever turns back from signing in has made nothing: signing in later, for something else, only signs them in", () => visit(async (page) => {
     await page.goto(`${SITE}/make`);
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
@@ -945,7 +945,7 @@ describe("a quiz of one's own from our questions", () => {
     await page.goto(`${SITE}/account`); // for something else
     await page.locator("input[type=email]").waitFor();
     await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
-    await page.reload();
+    await page.goto(`${SITE}/make`);
     await page.locator(".picked li").first().waitFor();
     await Bun.sleep(400);
     expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/en/make", 8, 0]);
