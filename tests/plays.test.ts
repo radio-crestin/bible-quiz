@@ -2,7 +2,8 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { TELLING } from "../src/shared/limits";
 import type { Slide } from "../src/shared/quiz";
 import { Game } from "../src/worker/game";
-import { type OnShelf, countPlay, inOrder } from "../src/worker/plays";
+import { front } from "../src/worker/front";
+import { type Note, type OnShelf, countPlay, inOrder, noteGame } from "../src/worker/plays";
 import { table } from "./database";
 
 setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
@@ -145,6 +146,39 @@ describe("the list that a page gets", () => {
     expect([await early("potop"), await early("A"), await early("zzz")]).toEqual([0, 1, 0]); // nothing found is not the same as too early to tell
   });
 
+  test("the home page's list is made some times and given to very many, and what changed or left the list is in nobody's from then on, however it happened", async () => {
+    const { d1, db, quizzes, ids } = await shelf();
+    const read = await quizzes.shelf();
+    const ask = async (times: number) => (await Promise.all(Array.from({ length: times }, () => front(d1, read)))).map((json) => JSON.parse(json) as { ids: string[]; some: { id: string; title: { ro: string } }[] });
+    const titles = async (times = 100) => {
+      const all = (await ask(times)).map(({ some }) => some.map((q) => q.title.ro).sort().join());
+      expect(new Set(all).size).toBe(1); // the same for everyone
+      return all[0];
+    };
+    for (const { ids: order, some } of await ask(100)) {
+      expect(order.toSorted()).toEqual(read.map((q) => q.id).toSorted());
+      expect(some.map((q) => q.id)).toEqual(order);
+    }
+    expect(new Set((await ask(100)).map(({ ids: order }) => order.join())).size).toBeGreaterThan(8); // of 24 orders that four can have
+
+    let asked = 0;
+    const ask1 = d1.pool.query.bind(d1.pool) as (...given: unknown[]) => unknown;
+    d1.pool.query = ((...given: unknown[]) => (asked++, ask1(...given))) as never;
+    expect(await titles(300)).toBe("A,B,C,D");
+    expect(asked).toBeLessThan(5); // they look together
+    d1.pool.query = ask1 as never;
+
+    const { version, quiz: was } = await quizzes.get(ids.A!);
+    await quizzes.update(ids.A!, version, { ...was, title: t("Altfel") });
+    expect(await titles()).toBe("Altfel,B,C,D");
+    await quizzes.publish(ids.B!, false);
+    expect(await titles()).toBe("Altfel,C,D");
+    await db.query("DELETE FROM quiz WHERE id = ?").run(ids.C!); // as with the account of whoever made it
+    expect(await titles()).toBe("Altfel,D");
+    await quizzes.publish(ids.B!, true);
+    expect(await titles()).toBe("Altfel,B,D");
+  });
+
   test("a sorted search keeps to the quizzes about what was typed, and goes into the questions only when there are none", async () => {
     const { quizzes, d1 } = await table();
     const make = async (title: string, keyword: string, question: string, games: number) => {
@@ -176,6 +210,41 @@ describe("the list that a page gets", () => {
     expect(await row()).toEqual({ games: 2, ended: 1, score: 500 });
     await quizzes.update(ids.A!, version + 1, { ...was, slides: [...was.slides, { ...was.slides[0]!, id: undefined }] });
     expect(await row()).toEqual({ games: 2, ended: 0, score: 0 });
+  });
+
+  test("many games that begin and end at the same moment are written together, and each one counts", async () => {
+    const { d1, db, ids } = await shelf();
+    const row = (title: string) => db.query("SELECT games, ended, score FROM play WHERE quiz_id = ?").get(ids[title]!);
+    const before = Object.fromEntries(await Promise.all(["A", "B"].map(async (title) => [title, { games: 0, ended: 0, score: 0, ...(await row(title)) }] as const)));
+    let writes = 0;
+    const write = d1.write.bind(d1);
+    d1.write = (work) => (writes++, write(work));
+    await Promise.all(Array.from({ length: 300 }, (_, i) => countPlay(d1, i % 3 ? ids.A! : i % 2 ? ids.B! : "gone", i % 2 ? { games: 1, score: null } : { games: 0, score: 500 })));
+    expect(writes).toBeLessThan(5);
+    d1.write = write;
+    expect(await row("A")).toEqual({ games: before.A!.games + 100, ended: before.A!.ended + 100, score: before.A!.score + 50_000 });
+    expect(await row("B")).toEqual({ games: before.B!.games + 50, ended: before.B!.ended, score: before.B!.score });
+  });
+
+  test("many games are noted together, and one whose begin and end come at the same moment is whole", async () => {
+    const { d1, db, ids } = await shelf();
+    const note = (i: number, more: Partial<Note> = {}): Note => ({ id: `game ${i}`, quizId: i ? ids.A! : "gone", way: "hall", began: 1000 + i, players: 5, seen: 0, questions: 3, score: null, ...more });
+    let writes = 0;
+    const write = d1.write.bind(d1);
+    d1.write = (work) => (writes++, write(work));
+    const end = { at: 9000, how: "finished" as const };
+    await Promise.all(Array.from({ length: 100 }, (_, i) => [noteGame(d1, note(i)), ...(i % 2 ? [noteGame(d1, note(i, { end, players: 4, seen: 3, score: 700 }))] : [])]).flat());
+    expect(writes).toBeLessThan(5);
+    d1.write = write;
+    const row = (i: number) => db.query("SELECT * FROM game WHERE id = ?").get(`game ${i}`);
+    expect(await row(0)).toEqual({ id: "game 0", quiz_id: null, way: "hall", began: 1000, ended: null, how: null, players: 5, seen: 0, questions: 3, score: null });
+    expect(await row(1)).toEqual({ id: "game 1", quiz_id: ids.A!, way: "hall", began: 1001, ended: 9000, how: "finished", players: 5, seen: 3, questions: 3, score: 700 });
+    expect((await db.query("SELECT count(*) AS n FROM game").get())).toEqual({ n: 100 });
+    // The end may come long after, or before a begin that was held up.
+    await noteGame(d1, note(2, { end, score: 300, seen: 2 }));
+    await noteGame(d1, note(1));
+    expect(await row(2)).toMatchObject({ ended: 9000, how: "finished", score: 300, seen: 2 });
+    expect(await row(1)).toMatchObject({ ended: 9000, how: "finished", score: 700, seen: 3 });
   });
 
   test("a game of a quiz deleted meanwhile counts for nothing, and is no error", async () => {

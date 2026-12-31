@@ -66,6 +66,7 @@ class Session extends NodePgSession<any, any> {
 
 /** The one who writes holds this lock until its transaction ends. Other programs on this database may write beside it, and so may each other part of it. */
 const WRITES = 7_015_001;
+const LONGEST_WAIT = 10_000; // as for a connection
 
 /** PostgreSQL says in an error's details what was in the row, such as somebody's email, and in its message the value that it could not read. Errors go to the log. */
 function withoutData(error: unknown) {
@@ -91,6 +92,7 @@ export class Database {
   readonly orm: Orm;
   private readonly orms = new WeakMap<PoolClient, Orm>();
   private readonly known = new WeakMap<Reader, Map<string, Known<unknown>>>();
+  private last: Promise<unknown> = Promise.resolve();
   /** Begins a write once the one before it is over, in one go: nobody else waits longer for the way there and back. */
   private readonly begin: string;
 
@@ -143,7 +145,18 @@ export class Database {
 
   /** All of it or nothing, once every write before it is over. */
   write<T>(work: (orm: Orm) => Promise<T>): Promise<T> {
-    return this.transaction((client) => work(this.over(client)), undefined, this.begin);
+    return this.inLine(() => this.transaction((client) => work(this.over(client)), undefined, this.begin));
+  }
+
+  /** Those who write wait here for one another, and not at the lock, where each would keep a connection meanwhile: some dozens of them would leave none for those who read. */
+  private inLine<T>(write: () => Promise<T>): Promise<T> {
+    const asked = Date.now();
+    const done = this.last.then(() => {
+      if (Date.now() - asked > LONGEST_WAIT) throw new Error("timeout: too many writes wait for the database");
+      return write();
+    });
+    this.last = done.catch(() => {});
+    return done;
   }
 
   /** `held`: on this connection, which its owner keeps. */

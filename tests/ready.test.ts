@@ -285,6 +285,8 @@ describe("the database", () => {
     expect(await n("SELECT count(*) AS n FROM quiz")).toBe(all.length);
     expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
     expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
+    // The words of all of them are in their rows: from anywhere else, a search takes twenty times as long.
+    expect(await n("SELECT pg_relation_size(reltoastrelid) AS n FROM pg_class WHERE relname = 'quiz_search'")).toBe(0);
     expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
   }, 120_000);
 });
