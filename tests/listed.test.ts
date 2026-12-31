@@ -2,7 +2,9 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { quizLead, quizTitle, safe } from "../src/shared/listed";
 import { paperAsMarkdown } from "../src/shared/papers";
-import { Person, READY, SITE, sql } from "./support";
+import { fromTables, toTable } from "../src/shared/table";
+import { pageOnce } from "../src/worker/listed";
+import { Person, READY, SITE, database, sql } from "./support";
 
 setDefaultTimeout(60_000);
 
@@ -64,6 +66,18 @@ describe("a quiz that is not public is nowhere", () => {
   });
 });
 
+test("a list's page is written once, however many ask for it, and anew when a public quiz changes", async () => {
+  const id = await make(await Person.signedUp("ana"), quizOf(word(), [ask("Cine?")])), name = word();
+  let written = 0;
+  const read = () => pageOnce(database, name, async () => `${++written}`);
+  await open(id);
+  expect([await read(), await read(), await read()]).toEqual(["1", "1", "1"]);
+  await open(id, 0);
+  expect([await read(), await read()]).toEqual(["2", "2"]);
+  // What isn't there is not kept: anybody can make up an address.
+  expect([await pageOnce(database, word(), async () => null), await read()]).toEqual([null, "2"]);
+});
+
 describe("what a quiz's page tells", () => {
   test("the questions and their options, and nothing that says which is right", async () => {
     const ana = await Person.signedUp("ana"), title = word(), [verse, why] = [word(), word()], more = { id: crypto.randomUUID(), reference: t(verse), explanation: t(why) };
@@ -100,6 +114,23 @@ describe("what a quiz's page tells", () => {
       expect([facts.kept, facts.asks.length]).toEqual([kept, open_]);
       expect(pages[2]!.text).toContain("ebiblia.pro");
       await open(id, 0);
+    }
+  });
+
+  test("a question of ebiblia.pro stays unread in a quiz that was a table in between, which has room for one source", async () => {
+    const [{ data }] = await sql(`SELECT data FROM quiz WHERE id = '${READY}'`), ready = JSON.parse(data), theirs = word(), ours = word(), at = `eb-${word()}`;
+    const mine = ask(theirs, { id: `${at}-1` }), site = { name: "ebiblia.pro", url: "https://ebiblia.pro/#quiz" };
+    await sql(`INSERT INTO quiz (id, public, position, questions, data, created_at, updated_at) VALUES ('${at}', 1, 9000, 1, '${JSON.stringify(quizOf(word(), [mine], { source: site }))}', 0, 0)`);
+    try {
+      const ana = await Person.signedUp("ana"), mixed = await make(ana, quizOf(word(), [ask(ours, { source: ready.source }), { ...mine, source: site }]));
+      const rows = toTable((await ana.send("GET", `/api/quizzes/${mixed}`)).body.quiz, "en").rows.map((cells, i) => ({ n: i + 1, cells: cells.map((cell) => String(cell ?? "")) }));
+      const id = await make(ana, JSON.parse(JSON.stringify(fromTables([rows])!.quiz)));
+      await open(id);
+      const pages = await Promise.all(pagesOf(id).map((path) => get(path)));
+      await open(id, 0);
+      expect(pages.map(({ status, text }) => [status, text.includes(ours), text.includes(theirs)])).toEqual(pages.map(() => [200, true, false]));
+    } finally {
+      await sql(`DELETE FROM quiz WHERE id = '${at}'`);
     }
   });
 
@@ -156,6 +187,15 @@ describe("a search", () => {
     for (const picture of new Set(said.map((s) => s.picture))) expect((await fetch(picture)).status).toBe(200);
   });
 
+  test("a quiz whose question the owner corrected, which is kept with no time (updated_at = 0), is not said to be from 1970", async () => {
+    const id = await make(await Person.signedUp("ana"), quizOf(word(), [ask(word())]));
+    await sql(`UPDATE quiz SET public = 1, updated_at = 0 WHERE id = '${id}'`);
+    const { text } = await get(`/quiz/${id}`);
+    await open(id, 0);
+    expect(text).toContain('"@type":"Quiz"');
+    expect(text).not.toContain('"dateModified":"1970');
+  });
+
   test("the lists lead to every public quiz, from the first page on", async () => {
     const links = async (path: string) => [...(await get(path)).text.matchAll(/href="(\/[^"#]*)"/g)].map((m) => m[1]!);
     expect(await links("/")).toContain("/quizzes");
@@ -194,6 +234,14 @@ describe("a search", () => {
     expect((await get("/robots.txt", {}, other)).text).toContain(`Sitemap: ${other}/sitemap.xml`);
     expect((await get("/llms.txt", {}, other)).text).not.toContain(SITE);
     expect((await get(`/quiz/${id}`)).status).toBe(404); // and is nobody's business at the main one
+  });
+
+  test("a list at another domain names a main address that is there and has what the list has", async () => {
+    const other = `http://resurse.localhost:${new URL(SITE).port}`, id = await make(await Person.signedUp("dan", undefined, other), quizOf(word(), [ask(word())]));
+    await sql(`UPDATE "resurse.localhost:${new URL(SITE).port}".quiz SET public = 1 WHERE id = '${id}'`);
+    const { status, text } = await get("/quizzes/made", {}, other), main = new URL(one(text, /rel="canonical" href="([^"]*)"/)!), there = await get(main.pathname, {}, main.origin);
+    await sql(`UPDATE "resurse.localhost:${new URL(SITE).port}".quiz SET public = 0 WHERE id = '${id}'`);
+    expect([status, there.status, there.text.includes(id)]).toEqual([200, 200, true]);
   });
 });
 
