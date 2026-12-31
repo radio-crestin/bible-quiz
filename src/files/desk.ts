@@ -53,7 +53,8 @@ export class Desk {
     this.busy.add(id);
     try {
       const file = this.at("in", id), here = await stat(file).then((s) => s.size, () => 0);
-      if (!here && (await this.job(id))) return { at: size };
+      // Whole already, on its way or finished: nothing ever takes its place, as somebody may have seen and approved it. The job goes only once the bucket has the file, so it is always in one of the two.
+      if (!here && ((await this.job(id)) || (await this.store.facts(id)) !== null)) return { at: size };
       if (at !== here) return { at: here };
       if (!piece.length || piece.length > PIECE || here + piece.length > size) return { wrong: "size" };
       if (!here && !kindOf(piece)) return { wrong: "kind" };

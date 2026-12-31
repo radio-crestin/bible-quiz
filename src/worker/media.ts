@@ -59,15 +59,20 @@ export class Media {
     throw new Refused(n >= AT_ONCE ? "busy" : "room");
   }
 
-  /** A piece of a file, from byte `at`. The answer is how many bytes are there now: the next piece goes on from it. */
+  /** A piece of a file, from byte `at`. The answer is how many bytes are there now: the next piece goes on from it. Once it is whole nothing more is passed on, so that it stays what others were shown. */
   async piece(viewer: Viewer | null, id: string, at: number, bytes: ArrayBuffer): Promise<{ at: number }> {
-    const row = await this.db.prepare("SELECT sent FROM media WHERE id = ? AND owner_id = ? AND state IN ('coming', 'making')").bind(id, need(viewer).id).first<{ sent: number }>();
+    const row = await this.db.prepare("SELECT sent, state FROM media WHERE id = ? AND owner_id = ? AND state <> 'failed'").bind(id, need(viewer).id).first<{ sent: number; state: Row["state"] }>();
     if (!row) throw new Refused("missing");
     if (!bytes.byteLength || bytes.byteLength > PIECE || !Number.isInteger(at) || at < 0) throw new Refused("invalid", "a piece has 1 byte to 2 MB");
+    if (row.state !== "coming") return { at: row.sent }; // one that came twice
     const answer = await this.ask(`/piece?id=${id}&size=${row.sent}&at=${at}&by=${secretHash(`files of ${viewer!.id}`).slice(0, 16)}`, { method: "PUT", body: bytes }, 50_000).catch(() => null);
     const said = (await answer?.json().catch(() => null)) as { at: number; error?: string } | null;
     if (!answer || !said) throw new Refused("away");
-    if (answer.ok) return said.at === row.sent && (await this.settle([id])), { at: said.at };
+    if (answer.ok && said.at === row.sent) {
+      await this.db.prepare("UPDATE media SET state = 'making' WHERE id = ? AND state = 'coming'").bind(id).run();
+      await this.settle([id]);
+    }
+    if (answer.ok) return { at: said.at };
     if (answer.status === 415) await this.drop([id]);
     throw new Refused(({ 415: "kind", 409: "slow", 422: "invalid", 507: "away" } as Record<number, Fault>)[answer.status] ?? "away");
   }
@@ -92,7 +97,7 @@ export class Media {
     const stands = (await answer.json()) as Record<string, Stand>, write: ReturnType<Database["prepare"]>[] = [];
     const set = (id: string, what: string, ...values: unknown[]) => write.push(this.db.prepare(`UPDATE media SET ${what} WHERE id = ?1 AND state IN ('coming', 'making')`).bind(id, ...values));
     for (const [id, s] of Object.entries(stands)) {
-      if (s.state === "making") write.push(this.db.prepare("UPDATE media SET state = 'making', kind = ? WHERE id = ? AND state = 'coming'").bind(s.kind, id));
+      if (s.state === "making") write.push(this.db.prepare("UPDATE media SET state = 'making', kind = ? WHERE id = ? AND (state = 'coming' OR (state = 'making' AND kind IS NULL))").bind(s.kind, id));
       if (s.state === "ready") set(id, "state = 'ready', kind = ?2, size = ?3, width = ?4, height = ?5, seconds = ?6, sound = ?7", ...((f: Facts) => [f.kind, f.bytes, f.width, f.height, f.seconds ?? null, f.sound === undefined ? null : Number(f.sound)])(s.facts));
       if (s.state === "failed") set(id, "state = 'failed', why = ?2, size = 0", s.why);
       // Whole once, and gone since, with the disk it waited on. One that is still being sent may have nothing there yet.
