@@ -2,6 +2,7 @@ import type { Database, Statement } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
+import { isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { line } from "./line";
@@ -28,6 +29,8 @@ const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.
  */
 export async function keepReport(db: Database, quizId: string, asked: Question, answer: string, mayAdd = async () => true): Promise<boolean> {
   if (!asked.id) return false;
+  // Of a quiz with other questions in each game: it is written down for a ready quiz that has this one, where it can be corrected.
+  if (isRandom(quizId)) quizId = (await db.prepare("SELECT quiz_id FROM question_search WHERE id = ?").bind(asked.id).first<{ quiz_id: string }>())?.quiz_id ?? quizId;
   const row = await db.prepare("SELECT data FROM quiz WHERE id = ?").bind(quizId).first<{ data: string }>();
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.
