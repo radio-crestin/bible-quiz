@@ -352,7 +352,7 @@ describe("in a game", () => {
     await page.goto(`${SITE}/${code}`);
     const bug = page.locator("header .report-open"), box = page.locator("#report-answer"), dialog = page.locator("dialog");
     const close = async () => (await dialog.getByRole("button", { name: "Close", exact: true }).click(), await dialog.waitFor({ state: "detached" }));
-    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+    const number = (n: number) => page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
     const answered = async () => {
       await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
       await page.locator(".go").waitFor({ timeout: 10_000 });
@@ -391,7 +391,7 @@ describe("in a game", () => {
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
     await page.goto(`${SITE}/${code}`);
     const keys = page.locator(".verse-key, .opens"), dialog = page.locator("dialog");
-    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 15_000 });
+    const number = (n: number) => page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 15_000 });
     const answer = async () => {
       const tile = page.locator("button.tile:not([disabled])").first();
       await tile.waitFor({ timeout: 10_000 });
@@ -410,7 +410,8 @@ describe("in a game", () => {
     };
     await number(1);
     await answer();
-    expect(await read(".turn-note .verse-key", "John 3")).toEqual(["16", "17"]);
+    expect(await page.locator(".turn > :is(.turn-top, .turn-mid, .turn-why, .tiles, .turn-note)").evaluateAll((parts) => parts.map((part) => part.className.split(" ")[0]))).toEqual(["turn-top", "turn-mid", "turn-why", "tiles"]); // the verse in the middle, right above the answers
+    expect(await read(".turn-why .verse-key", "John 3")).toEqual(["16", "17"]);
     const closed = Date.now();
     await number(2);
     expect(Date.now() - closed).toBeGreaterThan(2000); // the answer has its whole time again, and does not make way at once
@@ -420,8 +421,102 @@ describe("in a game", () => {
     await number(3);
     await answer();
     expect(await read(".why-sheet .opens", "Psalms 23")).toEqual(["1"]);
-    expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
+    expect(await page.locator(".mine-foot .nth > :first-child").innerText()).toBe("3/3");
   }));
+
+  test("the points stand at the top; new ones fly into them once the answer is told, after how many right ones there are in a row, and a wrong answer brings neither", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, reference: both("Genesis 6:14"), options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, ask, ask] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const said = () => page.locator("header .my-score > :first-child").innerText();
+    /** Everything that stood in the score's place from the press until it is quiet again, one after another; "fly" is when points set out for it. */
+    const play = async (n: number, choice: number) => {
+      await page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+      await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 10_000 });
+      await page.evaluate(() => {
+        const seen: string[] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
+        const look = () => { for (const now of [document.querySelector("header .flying") ? "fly" : "", slot.firstElementChild!.textContent!.replace(/ points?$/, "")]) if (now && now !== seen.at(-1) && !(now === "fly" && seen.includes("fly"))) seen.push(now); };
+        look();
+        new MutationObserver(look).observe(slot.parentElement!, { childList: true, subtree: true, characterData: true });
+      });
+      await page.locator("button.tile").nth(choice).click();
+      await page.locator(".turn.told").waitFor();
+      await page.locator(".hold-on").click(); // it waits, and the points come all the same
+      await Bun.sleep(3700);
+      return page.evaluate(() => (window as any).seen as string[]);
+    };
+    const on = () => page.locator(".go").click(), number = (words: string) => Number(words.replace(/\D/g, ""));
+    const first = await play(1, 0), won = number(await said());
+    expect(won).toBeGreaterThan(500);
+    expect(first.slice(0, 2)).toEqual(["0", "fly"]);
+    expect(number(first.at(-1)!)).toBe(won);
+    await on();
+    const second = await play(2, 0), had = first.at(-1)!, both2 = number(await said());
+    expect(second.slice(0, 4)).toEqual([had, "2 in a row", had, "fly"]);
+    expect(both2).toBeGreaterThan(won + 500);
+    expect(second.slice(4).map(number)).toEqual(second.slice(4).map(number).sort((a, b) => a - b)); // they only grow
+    await page.reload(); // opened again after the answer: the new points are there, and nothing flies a second time
+    await page.locator(".turn.told").waitFor();
+    expect([number(await said()), await page.locator(".in-a-row, .flying").count()]).toEqual([both2, 0]);
+    await Bun.sleep(750); // the button takes no press in its first moment
+    await on();
+    expect(await play(3, 1)).toEqual([second.at(-1)!]);
+  }), 45_000);
+
+  test("with others the own place always stands beside the points, changes only as the new points land there, says how far it went up or down, and opens the leaderboard", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, { ...ask, points: 3000 }, { ...ask, points: 5000 }] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId })).body;
+    const host = await Seat.open(code, { role: "host", token }), ana = await Seat.player(code, { name: "Ana" });
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Rut");
+    await goIn(page);
+    host.next();
+    const place = page.locator("header .my-score .my-place"), ready = page.locator("button.tile:not([disabled])").first();
+    await ready.waitFor();
+    expect(await place.innerText()).toContain("–"); // nobody has a point yet
+    ana.answer(0);
+    await page.locator("button.tile").nth(1).click(); // wrong: second
+    await page.locator(".turn.told").waitFor();
+    await place.getByText("2nd place").waitFor({ timeout: 5000 });
+    expect(await place.locator(".by").count()).toBe(0); // the first place of all is no move
+    /** The next question, and every place that stood there from its answers on: whether the new points had landed as it came, and by how many places it says that it moved. */
+    const next = async (n: number, mine: number, hers: number) => {
+      host.next();
+      await page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached" });
+      await ready.waitFor();
+      await page.evaluate(() => {
+        const seen: string[] = ((window as any).seen = []), card = document.querySelector("header .my-score")!;
+        const look = () => {
+          const its = card.querySelector(".its-place"), by = its?.querySelector(".by")?.textContent;
+          const now = [its?.querySelector(".long")?.textContent ?? "none", card.matches(".waits") && "waits", card.matches(".landed") && "landed", by && `${its!.matches(".went-up") ? "up" : its!.matches(".went-down") ? "down" : "?"} ${by}`].filter(Boolean).join(", ");
+          if (now !== seen.at(-1)) seen.push(now);
+        };
+        look();
+        new MutationObserver(look).observe(card, { childList: true, subtree: true, characterData: true, attributes: true });
+      });
+      await page.locator("button.tile").nth(mine).click();
+      ana.answer(hers);
+      await page.locator(".turn.told").waitFor();
+      await Bun.sleep(3000);
+      return page.evaluate(() => (window as any).seen as string[]);
+    };
+    const up = await next(2, 0, 1); // right, and worth more than all that Ana has
+    expect([up[0], up.at(-1)]).toEqual(["2nd place", "1st place, landed, up 1"]);
+    expect(up.filter((now) => now.startsWith("1st") && !now.includes("landed"))).toEqual([]);
+    expect(up).toContain("2nd place, waits"); // so long the line under the verdict, which knows the new place, is not shown either
+    const down = await next(3, 1, 0);
+    expect([down[0], down.at(-1)]).toEqual(["1st place", "2nd place, down 1"]);
+    expect([...up, ...down].filter((now) => now.startsWith("none"))).toEqual([]);
+    await place.click();
+    await page.locator(".live-board .rows li.me", { hasText: "Rut" }).waitFor({ timeout: 5000 });
+    expect(await page.locator(".my-score :is(dialog, .flight)").count()).toBe(0); // in the card they would have its letters, which never break, and move with it
+  }), 45_000);
 
   test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
@@ -1237,12 +1332,12 @@ describe("a picture or a video of a question", () => {
   })));
 });
 
-test("the end of the first page has the two smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+test("the end of the first page has the three smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
-  expect(await links.allInnerTexts()).toEqual(["Create a quiz with ChatGPT or Claude", "Privacy policy"]);
-  for (const [path, title] of [["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+  expect(await links.allInnerTexts()).toEqual(["All quizzes", "Create a quiz with ChatGPT or Claude", "Privacy policy"]);
+  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
@@ -1341,4 +1436,49 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await button(page, "Delete for good").click();
   await page.waitForURL(`${SITE}/en/`);
   expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
+}));
+
+test("a quiz's own page says its name in the browser, keeps its questions closed until asked for, and starts a game; the lists lead to it", () => visit(async (page) => {
+  // A subject in the list of all of them opens the list it is in at that subject, not at its top.
+  await page.goto(`${SITE}/en/quizzes`);
+  await page.locator('.subject-links a[href="/en/quizzes/people#joseph-son-of-jacob"]').click();
+  await page.waitForFunction(() => document.activeElement?.id === "joseph-son-of-jacob");
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/en/quizzes/people#joseph-son-of-jacob");
+  // Back from a quiz, they are where they were in the list, though it is asked for again. This browser draws nothing, so it is told where it stands, and says where it was sent.
+  await page.evaluate(() => {
+    Object.defineProperty(window, "scrollY", { value: 1234, configurable: true });
+    Object.assign(window, { sent: [], scrollTo: (_: number, y: number) => void (window as any).sent.push(y) });
+  });
+  const it = page.locator(`.quiz-links a[href="/en/quiz/${READY}"]`), asks = page.locator(".quiz-asks details");
+  await it.click();
+  await asks.waitFor();
+  await page.goBack();
+  await it.waitFor();
+  await page.waitForFunction(() => (window as any).sent.at(-1) === 1234);
+  await it.click();
+  await asks.waitFor();
+  const name = await page.locator("h1").innerText();
+  expect([await page.title(), await asks.locator("li p").first().isVisible()]).toEqual([expect.stringMatching(new RegExp(`^${name.replace(/[()]/g, "\\$&")}: \\d+ Bible questions · Bible Quiz$`)), false]);
+  await asks.locator("summary").click();
+  expect(await asks.locator("li p").first().isVisible()).toBe(true);
+  // Opened by its address, it is drawn from what came with it: nothing about the quiz is asked for again.
+  const asked: string[] = [];
+  page.on("request", (r) => void (/\/quizzes\/[^/]+\/page/.test(r.url()) && asked.push(r.url())));
+  await page.reload();
+  await asks.waitFor();
+  expect(asked).toEqual([]);
+  await asksHow(page, "How do you want to play?");
+  await choose(page, "Just me");
+  await button(page, "Play").click();
+  await page.waitForURL(/\/en\/\d{6}$/);
+}));
+
+test("a quiz without a picture has its name on its cover, away from the edges", () => visit(async (page) => {
+  const { body } = await (await Person.signedUp("ana")).send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Iona", en: "Jonah" }, slides: [{ type: "question", text: { ro: "Cine?", en: "Who?" }, options: [{ text: { ro: "Iona", en: "Jonah" }, correct: true }, { text: { ro: "Ilie", en: "Elijah" } }] }] });
+  await sql(`UPDATE quiz SET public = 1 WHERE id = '${body.id}'`);
+  await page.goto(`${SITE}/en/quiz/${body.id}`);
+  const cover = page.locator(".quiz-play > .face");
+  expect(await cover.innerText()).toBe("Jonah");
+  const space = await cover.evaluate((face) => { const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(face); return [paddingLeft, paddingRight, paddingBottom].map(parseFloat); });
+  expect(Math.min(...space)).toBeGreaterThanOrEqual(12);
 }));
