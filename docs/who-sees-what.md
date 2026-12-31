@@ -156,7 +156,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `suggest`: which public quiz they would like next, once the game is over. Which one is played only the host chooses | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
-| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
+| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
 
 The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 

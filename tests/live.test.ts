@@ -393,6 +393,9 @@ describe.concurrent("a live game", () => {
       s.say({ t: "teams", teams: 4 });
       s.say({ t: "move", id: third, team: 0 });
     }
+    host.say({ t: "teamNames", names: ["Leii"] });
+    await Promise.all([host, screen, ...phones].map((s) => s.until((s) => s.view!.teamNames?.[0] === "Leii")));
+    for (const s of [screen, ...phones]) s.say({ t: "teamNames", names: ["Altii"] });
     host.say({ t: "teams", teams: 7 });
     host.say({ t: "move", id: third, team: 2 });
     // Whoever comes next sees everyone's teams as they are, and joins the smaller one.
@@ -407,13 +410,15 @@ describe.concurrent("a live game", () => {
     all.forEach((s, i) => s.answer(i === 1 ? 0 : 1)); // all but the second are right
     await together("reveal", 0, host, screen, ...all);
     const points = new Map(host.view!.names!.map((p) => [p.id, p.score]));
-    const sums = [points.get(first)! + points.get(second)!, points.get(third)! + points.get(last.joined!.id)!];
-    expect(sums[1]).toBeGreaterThan(sums[0]!);
+    const averages = [points.get(first)! + points.get(second)!, points.get(third)! + points.get(last.joined!.id)!].map((sum) => Math.round(sum / 2));
+    expect(averages[1]).toBeGreaterThan(averages[0]!);
     host.next();
     await together("board", 0, host, screen, ...all);
     host.say({ t: "end" });
     await Promise.all([host, screen, ...all].map((s) => s.phase("podium")));
-    for (const s of [host, screen, ...all]) expect(s.view!.teams!.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: sums[1]! }, { n: 0, rank: 2, score: sums[0]! }]);
+    for (const s of [host, screen, ...all]) expect(s.view!.teams!.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: averages[1]! }, { n: 0, rank: 2, score: averages[0]! }]);
+
+    expect([host, screen, ...all].map((s) => s.view!.teamNames)).toEqual(Array(6).fill({ 0: "Leii" }));
 
     // Again, with the same teams, from zero.
     host.say({ t: "again" });

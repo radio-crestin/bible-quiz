@@ -535,6 +535,30 @@ test("whoever only hosts a game in different places hears it too, on the host's 
   }
 }));
 
+test("at the end the drums are heard before the winner is told, on every page that sounds, and not by whoever turned the sound off", async () => {
+  touch(); await settle();
+  for (const off of [false, true]) {
+    let now = 3350; // the drums begin at 3400, and the winner is told at 6000
+    const sounds = aloneSound(() => now), top = [{ score: 900, rank: 1 }, { score: 500, rank: 2 }];
+    setLone({ off });
+    sources.length = 0;
+    sounds.show(aloneAt("podium", 1, { way: "friends", since: 0, top, me: { score: 900 } })); await settle();
+    expect(names()).toEqual([]);
+    await Bun.sleep(90);
+    expect(names()).toEqual(off ? [] : ["roll-long"]);
+    sounds.show(null);
+    now = 5950;
+    sources.length = 0;
+    const later = aloneSound(() => now);
+    later.show(aloneAt("podium", 1, { way: "friends", since: 0, top, me: { score: 900 } })); await settle();
+    now = 6000;
+    await Bun.sleep(90);
+    expect(names()).toEqual(off ? [] : ["win", "lobby"]);
+    later.show(null);
+  }
+  setLone({ off: false });
+});
+
 test("a volume that somebody sets from now on stays, also the one that was usual before", async () => {
   const [set, own] = [kept.get("bq:music"), kept.get("bq:alone")];
   setMusic({ loud: 50, effects: 70 }); setLone({ loud: 50, effects: 70 });
