@@ -105,6 +105,9 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   const ofThem = await call(token, "create_quiz", { title: { ro: "Goliat", en: "Goliath" }, questions: near.value.questions.map((q: any) => q.id) });
   expect(ofThem.value).toMatchObject({ slides: 6, problems: [], public: false });
   expect((await ana.send("GET", `/api/quizzes/${ofThem.value.id}`)).body.quiz.slides.map((s: any) => s.id)).toEqual(near.value.questions.map((q: any) => q.id));
+  // A tag or a word with nothing in it finds nothing, and takes nothing from what stands beside it.
+  for (const tag of ["", ",", "!!!", ", David"]) expect([tag, await call(token, "search_questions", { closest: { tags: [tag], words: [tag] } })]).toEqual([tag, { error: false, value: expect.objectContaining({ questions: tag === ", David" ? expect.any(Array) : [] }) }]);
+  expect((await call(token, "search_questions", { closest: { tags: ["", "Goliath"] }, count: 3 })).value.questions.length).toBe(3);
   expect(await call(token, "search_questions", { closest: { passages: ["Narnia 3"] } })).toEqual({ error: true, value: expect.stringContaining("not one place in the Bible") });
   expect(await call(token, "create_quiz", { title: { ro: "Goliat", en: "Goliath" } })).toEqual({ error: true, value: expect.stringContaining("either quiz, or title and questions") });
   expect((await call(token, "list_question_tags", {})).value.people).toContainEqual({ ro: "Goliat", en: "Goliath" });
