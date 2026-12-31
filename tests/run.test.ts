@@ -2,7 +2,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sweep } from "../src/host/testing";
+import { startPostgres, sweep } from "../src/host/testing";
 
 setDefaultTimeout(60_000);
 
@@ -41,4 +41,10 @@ test("what a run that was cut short left in memory goes with the next one; a dat
   sweep(memory);
   expect(readdirSync(memory).sort()).toEqual(["postgres-atwork", "postgres-new", "somebody-elses"]);
   rmSync(memory, { recursive: true });
+});
+
+test("a database that does not start says why", async () => {
+  const taken = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+  await expect(startPostgres({ port: taken.port })).rejects.toThrow("Address already in use");
+  taken.stop();
 });

@@ -33,20 +33,30 @@ export function sweep(folder: string) {
 
 /** `folder`: where its data stays; without one, it goes when the server stops. */
 export async function startPostgres({ folder, port }: { folder?: string; port?: number } = {}): Promise<Server> {
-  const at = port ?? (await freePort());
   const memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
   if (!folder) sweep(memory);
   const data = folder ?? mkdtempSync(join(memory, "postgres-"));
   const made = existsSync(join(data, "PG_VERSION"));
   if (folder) mkdirSync(folder, { recursive: true });
-  const server = new EmbeddedPostgres({
-    databaseDir: data, port: at, user: "postgres", password: "local", persistent: true, authMethod: "password",
+  const said: unknown[] = [], hear = (line: unknown) => void (said.push(line) > 5 && said.shift());
+  const make = (port: number) => new EmbeddedPostgres({
+    databaseDir: data, port, user: "postgres", password: "local", persistent: true, authMethod: "password",
     initdbFlags: ["--encoding=UTF8", "--locale=C"], // as CloudNativePG makes its databases
     postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", "max_connections=200", ...(folder ? [] : ["-c", "fsync=off", "-c", "full_page_writes=off"])],
-    onLog: () => {}, onError: () => {},
+    onLog: hear, onError: hear,
   });
+  let at = port ?? (await freePort()), server = make(at);
   if (!made) await server.initialise();
-  await server.start();
+  // Somebody else may have taken a free port since it was found: then another one.
+  for (let tries = 1; ; tries++) {
+    try {
+      await server.start();
+      break;
+    } catch (error) {
+      if (port || tries === 3) throw new Error(`PostgreSQL does not start: ${said.join(" ")}`, { cause: error });
+      server = make((at = await freePort()));
+    }
+  }
   const clean = () => folder || rmSync(data, { recursive: true, force: true, maxRetries: 5 });
   // `bun test` ends without a word to anyone. This small program waits for that, however it comes, and then stops the server.
   const pid = readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0]!;
