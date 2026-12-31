@@ -130,10 +130,10 @@ describe("each domain is a site of its own", () => {
     expect([foreign.status, foreign.body.error]).toEqual([403, "origin"]); // the main one is as foreign here as any other
   });
 
-  test("nothing that the site asks its database names another part of it, but for the count of emails", async () => {
+  test("nothing that the site asks its database names another part of it, but for the counts of emails and of quizzes asked of the AI", async () => {
     const named = new Set<string>();
     for await (const file of new Bun.Glob("**/*.ts").scan({ cwd: "src/worker", absolute: true })) for (const [, what] of (await Bun.file(file).text()).matchAll(/\bpublic\.("?\w+)/g)) named.add(what!);
-    expect([...named]).toEqual(["mail"]);
+    expect([...named].sort()).toEqual(["mail", "wish"]);
     const parts = await sql(`SELECT table_schema AS part, count(*)::int AS n FROM information_schema.tables WHERE table_schema IN ('public', '${EBIBLIA}', '${RESURSE}') AND table_name NOT LIKE 'live%' GROUP BY 1 ORDER BY 1`);
     expect(parts.map((p) => p.part)).toEqual([EBIBLIA, "public", RESURSE]);
     expect(new Set(parts.map((p) => p.n)).size).toBe(1);

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { isRandom } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { wakeAlone } from "./alone";
 import { Failed, type QuizCard, call, startGame, wordsOf } from "./api";
@@ -77,7 +78,7 @@ export function Ways({ quiz, onProblems }: { quiz: Pick<QuizCard, "id" | "public
       {quiz.public && way("globe", t.wayOnline, t.wayOnlineHint, () => playOnline(quiz.id), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
       {way("person", t.wayAlone, t.wayAloneHint, () => (wakeAlone(), startGame(quiz.id, { alone: true })))}
       {failed && <p class="error" role="alert">{failed}</p>}
-      {quiz.public && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
+      {quiz.public && !isRandom(quiz.id) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
+import type { Database } from "../src/host/db";
 import { freshDatabase } from "../src/host/testing";
 import { Person } from "./support";
 
@@ -8,9 +9,10 @@ setDefaultTimeout(20_000);
 const OWNER_EMAIL = "stapan@example.com";
 let running: Bun.Subprocess<"ignore", "pipe", "inherit">;
 let site = "";
+let its: Database;
 beforeAll(async () => {
   const { db, url } = await freshDatabase("migrations");
-  await db.close();
+  its = db;
   const env = { ...process.env, DATABASE_URL: url, PORT: "0", HOST: "127.0.0.1", BEHIND_PROXY: "1", PAGES: "tests", BETTER_AUTH_SECRET: "only-for-this-test-0123456789abcdef", OWNER_EMAIL, GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" };
   running = Bun.spawn(["bun", "--preload", "./tests/google-fake.ts", "src/server.ts"], { env, stdin: "ignore", stdout: "pipe", stderr: "inherit" });
   let said = "";
@@ -20,6 +22,7 @@ beforeAll(async () => {
 afterAll(async () => {
   running.kill();
   await running.exited;
+  await its.close();
 });
 
 const at = (name: string) => `${name}-${crypto.randomUUID()}@example.com`;
@@ -53,9 +56,8 @@ test("somebody new signs in with Google, and finds the same quizzes on another m
   const made = await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Al meu", en: "Mine" }, slides: [] });
   expect(made.status).toBe(201);
   // What Google gave to reach their account there was not kept.
-  const [{ id: accountId }] = (await ana.send("GET", "/api/auth/list-accounts")).body;
-  const kept = await ana.send("POST", "/api/auth/get-access-token", { accountId });
-  expect(kept.body).toMatchObject({ accessToken: "", scopes: ["openid", "email"] });
+  const { rows } = await its.pool.query('SELECT "accessToken", "refreshToken", "idToken" FROM account a JOIN "user" u ON u.id = a."userId" WHERE u.email = $1', [who.email]);
+  expect(rows).toEqual([{ accessToken: null, refreshToken: null, idToken: null }]);
 
   const elsewhere = new Person(site);
   await throughGoogle(elsewhere, who);
