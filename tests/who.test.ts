@@ -137,6 +137,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/days": () => ["/api/admin/days"],
   "GET /api/admin/games": () => ["/api/admin/games"],
   "GET /api/admin/people": () => ["/api/admin/people"],
+  "PUT /api/admin/people/searches": () => ["/api/admin/people/searches", { email: OWNER, searches: 20 }],
   "GET /api/admin/quizzes": () => ["/api/admin/quizzes"],
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],

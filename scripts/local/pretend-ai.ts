@@ -15,8 +15,8 @@ export const pretendAI = (port = 0) => Bun.serve({
     const said = plain(wish), count = Number(/\d+/.exec(wish)?.[0] ?? 15);
     const about = [...PEOPLE.values(), ...EVENTS.values(), ...TOPICS.values()].filter((tag) => [tag.ro, tag.en].some((name) => said.includes(plain(name))));
     const answer = response_format.json_schema.name === "places"
-      ? { searches: about.length ? [{ count, tags: about.slice(0, 3).map((tag) => tag.en), kind: "any", passages: [], words: [], sure: false }] : [] }
-      : { best: questions!.map((_, i) => i + 1), good: [] };
+      ? { searches: about.length ? [{ about: "", count, tags: about.slice(0, 3).map((tag) => tag.en), kind: "any", passages: [], words: [], sure: false }] : [] }
+      : { fit: questions!.flatMap((line) => (/^\d/.test(line) ? [parseInt(line, 10)] : [])), near: [] };
     return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
   },
 });

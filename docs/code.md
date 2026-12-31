@@ -9,7 +9,7 @@
 | `src/server.ts`, `src/prepare.ts` | The site, and what comes before each new version of it |
 | `src/client` | The pages (Preact), the sounds (made in the browser, no files) and the drawings |
 | `content` | What the ready quizzes and the Bible in a game are made from |
-| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/make/bible.py`. The Romanian one (Cornilescu, corrected) is not here: `src/worker/chapters.ts` asks for it at versete-biblice.ro, a chapter at a time (`BIBLE_RO` in `src/settings.ts`), and remembers it until the site starts again |
+| `content/bible` | The English text of the Bible: the [Berean Standard Bible](https://berean.bible), in the public domain, made by `scripts/make/bible.py`. The Romanian one (Cornilescu, corrected) is not here, as nobody says that it may be given to everyone: the site that runs asks for it once at versete-biblice.ro (`BIBLE_RO` in `src/settings.ts`), about a hundred times in a minute, and then has it in its database, beside the English one (`src/worker/verses.ts`) |
 | `content/resurse-crestine` | The questions of [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic), each once, one to a line. Under their licence, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them with a link, nothing commercial, the same licence for what is made from it. The English, the subjects and the verses marked `ours` are added here. `left-out.tsv`: those that are not used, each with the reason. The doubtful ones are [listed](#questions-in-doubt). `doubts.json`: 80 of them, each with what is wrong and a proposal, for the site's owner to decide about in the admin (`scripts/quizzes/doubts.ts`). Until then a question stays as it is; what was decided is in the database and is put over every new version (`src/worker/decided.ts`). A change goes online with the next version (`src/worker/shelf.ts`); a quiz whose questions or right answers change starts its leaderboard again, one whose words are corrected keeps it |
 | `EBIBLIA_QUIZZES` | A setting, kept with the site's keys, and no folder: 95 questions of [ebiblia.pro](https://ebiblia.pro/#quiz) that Resurse Creștine doesn't have. Its makers let our site use them, but not everybody, so they are not in this repository. Without it a new site has only the quizzes of Resurse Creștine. `scripts/quizzes/pack.ts` makes it from two files, and the files from it |
 | `scripts/quizzes` | Makes the themed quizzes from those questions. They go online with the next version |
@@ -17,6 +17,23 @@
 | `migrations`, `src/db/schema.ts` | The database: what makes its tables, and what Drizzle knows of them. For a change, write a new file in `migrations` that only adds, as the version before goes on meanwhile and may come back, and say it in `schema.ts`: the tests compare the two. A file that has run online keeps its name and its text |
 | `plugin` | The plugin for ChatGPT and Claude |
 | `server.json` | How the site is listed in the open MCP registry |
+
+## How a described quiz finds its questions
+
+"The end of the year" is in none of our questions. So, in `src/worker/choose.ts`:
+
+1. A subject of ours, as "Moses", or the name of a public quiz brings its questions at once, and no model is asked.
+2. Else a model says where to look: places in the Bible, our subjects, words in both languages.
+3. The database gives the 50 questions that come closest (`src/worker/seek.ts`): by their verses, their subject, the words in the question, in its verses and in the public quizzes that ask it. `question_verse` says which verses a question is about; the database fills it itself.
+4. The model says which of the 50 fit. It is asked twice at the same moment, the second time with the list turned round: what both answers have comes first. That takes no longer than once, and fits about as well as letting it think, which took 5 seconds more. Where all that is in a place fits, as for "Exodus 1-5", it isn't asked again.
+
+The model never writes a word that anyone sees. An assistant that searches for itself (`closest` in `search_questions`) gets step 3 alone.
+
+After a change to the prompts, try narrow wishes several times with the real model, such as "Tihic", "măslini", "5 about Ruth, 5 about Esther, 5 about Deborah"; one good run proves nothing.
+
+Measured on 2026-12-31 on a fast PC, 17 wishes three times each: from 8.3 to 2.7 seconds in the middle, the slowest from 16.9 to 4.3, and from 0.15 to 0.09 US cents a search; the old way found nothing in 15 of 48 searches, this one always something.
+
+ Each step is told to the page as it begins (`src/worker/events.ts`).
 
 A quiz as JSON is described in [the plugin's guide](../plugin/skills/bible-quiz/SKILL.md).
 

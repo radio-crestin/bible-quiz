@@ -30,10 +30,12 @@ const ai = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
   return answer instanceof Response ? answer : raw(JSON.stringify(answer));
 } });
 afterAll(() => ai.stop(true));
-const search = (more: object) => ({ count: 5, tags: [], kind: "any", passages: [], words: [], sure: false, ...more });
+/** Of the list that it is shown, in which a line with # begins each subject. */
+const numbersIn = (lines: string[]) => lines.flatMap((l) => (/^\d+/.test(l) ? [parseInt(l, 10)] : []));
+const search = (more: object) => ({ about: "", count: 5, tags: [], kind: "any", passages: [], words: [], sure: false, ...more });
 beforeEach(() => {
   asked = [];
-  says = { places: () => ({ searches: [search({ tags: ["Moses"] })] }), fits: ({ questions }) => ({ best: questions.map((_: string, i: number) => i + 1), good: [] }) };
+  says = { places: () => ({ searches: [search({ tags: ["Moses"] })] }), fits: ({ questions }) => ({ fit: numbersIn(questions), near: [] }) };
 });
 
 async function site(ready = [...Array.from({ length: 12 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${i + 1}:1`)), ...Array.from({ length: 4 }, (_, i) => about(`d${i}`, DAVID, `1 Samuel ${i + 16}:1`))]) {
@@ -46,27 +48,43 @@ async function site(ready = [...Array.from({ length: 12 }, (_, i) => about(`m${i
 const idsOf = (questions: { id: string }[]) => questions.map((q) => q.id);
 
 describe("questions for a wish", () => {
-  test("are ours, word for word, and as many as were asked for, those that fit best before the others, as the Bible goes", async () => {
+  test("are ours, word for word, as the Bible goes: first those that both choices have, then some that only one has", async () => {
     const { env, ready } = await site();
-    let list: string[] = [];
-    says.fits = ({ questions }) => ((list = questions), { best: [9, 2, 5], good: [1, 3, 4, 7] });
+    const lists: string[][] = [], at = (list: string[], id: string) => parseInt(list.find((l) => l.includes(`Question ${id}?`))!, 10);
+    let own = [["m9", "m2", "m5", "m1"], ["m5", "m3", "m9", "m2"]];
+    says.fits = ({ questions }) => (lists.push(questions), { fit: own[(lists.length - 1) % 2]!.map((id) => at(questions, id)), near: [at(questions, "m7")] });
     const { title, wanted, questions, sources } = await choose(env, "5 întrebări despre Moise, pentru copii");
-    expect([wanted, questions.length, title, sources]).toEqual([5, 5, MOSES, [RESURSE_CRESTINE]]);
+    expect([wanted, questions.length, title, sources]).toEqual([5, 4, MOSES, [RESURSE_CRESTINE]]); // two thirds of what was asked for
+    expect([idsOf(questions).filter((id) => id !== "m1" && id !== "m3"), /m[13]/.test(idsOf(questions).join())]).toEqual([["m2", "m5", "m9"], true]); // m2 is from Exodus 3
     for (const q of questions) {
       const { text, options, reference } = ready.find((r) => r.id === q.id)!;
       expect(q).toMatchObject({ text, reference, options: options.map((o) => ({ text: o.text, ...(o.correct && { correct: true }) })) });
     }
-    const at = (n: number) => /Question (\w+)\?/.exec(list[n - 1]!)![1]!, [ids, best] = [idsOf(questions), [9, 2, 5].map(at)];
-    expect(best.every((id) => ids.includes(id))).toBe(true);
-    for (const own of [best, ids.filter((id) => !best.includes(id))]) expect(ids.filter((id) => own.includes(id))).toEqual(own.toSorted((a, b) => Number(a.slice(1)) - Number(b.slice(1)))); // m3 is from Exodus 4
+    // The second list goes the other way round, so that being first helps none.
+    const ids = lists.map((l) => l.filter((x) => /^\d/.test(x)).map((x) => /Question (\w+)\?/.exec(x)![1]));
+    expect(ids[1]).toEqual(ids[0]!.toReversed());
+    own = [["m9", "m2", "m5", "m1", "m4", "m6"], ["m9", "m2", "m5", "m1", "m4", "m6"]];
+    expect((await choose(env, "5 întrebări despre Moise, pentru copii")).questions.length).toBe(5);
   });
 
-  test("whatever the model says, nothing but numbers from the list counts", async () => {
+  test("whatever the model says, nothing but numbers from the list counts; and one answer is enough where the other fails", async () => {
     const { env } = await site();
-    says.fits = () => ({ best: [2, 2, 0, -1, 99, 1.5, 3], good: [3], title: "Something of its own", questions: ["A new question?"] });
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    let n = 0;
+    says.fits = () => (n++ % 2 ? new Response("no", { status: 500 }) : { fit: [2, 2, 0, -1, 99, 1.5, 3], near: [3], title: "Something of its own", questions: ["A new question?"] });
     const { title, questions } = await choose(env, "Moise la bătrânețe");
+    log.mockRestore();
     expect([title, questions.length, new Set(idsOf(questions)).size]).toEqual([MOSES, 2, 2]);
     expect(JSON.stringify(questions)).not.toContain("new question");
+  });
+
+  test("of two that ask the same of one verse only one comes, and one that asks something else of it stays", async () => {
+    const ask = (id: string, ro: string, right: string) => ({ ...about(id, MOSES, "Iosua 24:15"), text: both(ro), options: [{ text: both(right), correct: true }, { text: both("Nimeni") }] });
+    const { env } = await site([ask("a", "Cine a zis: „Eu și casa mea vom sluji Domnului”?", "Iosua"), ask("b", "Când a spus Iosua: „Eu și casa mea vom sluji Domnului”?", "La Sihem"), ask("c", "Pe cine slujeau părinții lor dincolo de Râu?", "Pe idoli")]);
+    for (const wish of ["Moise", "Moise la bătrânețe"]) {
+      const ids = idsOf((await choose(env, wish)).questions);
+      expect([wish, ids.includes("c"), ids.length]).toEqual([wish, true, 2]);
+    }
   });
 
   test("what people write is only data: it goes beside the rules, never into them", async () => {
@@ -82,6 +100,12 @@ describe("questions for a wish", () => {
       expect(body).toMatchObject({ model: "anthropic/claude-haiku-5.5", provider: { data_collection: "deny", only: ["anthropic"], max_price: { prompt: 0.3, completion: 1.5 } } });
       expect(body.max_tokens).toBeLessThanOrEqual(10_000);
     }
+  });
+
+  test("all there is on a subject comes from the books that tell of it, where they have enough", async () => {
+    const { env } = await site([...Array.from({ length: 30 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${i + 1}:1`)), about("law", MOSES, "Daniel 9:11")]);
+    for (let i = 0; i < 5; i++) expect(idsOf((await choose(env, "20 despre Moise")).questions)).not.toContain("law");
+    expect(idsOf((await choose(env, "31 despre Moise")).questions)).toContain("law");
   });
 
   test("too few fit: only those come, and never others", async () => {
@@ -106,7 +130,7 @@ describe("questions for a wish", () => {
       const { questions, title } = await choose(env, wish, [], tell);
       expect([wish, questions.every((q) => q.id.startsWith("m")), questions.length, title]).toEqual([wish, true, Number(/\d+/.exec(wish)?.[0] ?? 12), MOSES]);
     }
-    const { id } = await quizzes.create({ title: both("Tabăra de iarnă", "Winter camp"), slides: Array.from({ length: 9 }, (_, i) => about(`c${i}`, DAVID, "Psalmii 1:1")), source: RESURSE_CRESTINE });
+    const { id } = await quizzes.create({ title: both("Tabăra de iarnă", "Winter camp"), slides: Array.from({ length: 9 }, (_, i) => about(`c${i}`, DAVID, `Psalmii ${i + 1}:1`)), source: RESURSE_CRESTINE });
     says.places = () => ({ searches: [] });
     // One that is not public is nobody's to find, by its name or otherwise.
     expect((await choose(env, "Tabara de iarna", [], tell)).questions).toEqual([]);
@@ -124,7 +148,8 @@ describe("questions for a wish", () => {
     says.places = () => ({ searches: [search({ count: 3, passages: ["Exodus 2-4"] }), search({ count: 2, tags: ["David"], words: ["nowhere"] }), search({ count: 1, passages: ["Exodus 2-5"] })] });
     const { title, wanted, questions } = await choose(env, "ceva");
     const ids = idsOf(questions);
-    expect([wanted, ids.slice(0, 3), ids.slice(3, 5).every((id) => id.startsWith("d")), ids[5], title]).toEqual([6, ["m1", "m2", "m3"], true, "m4", DAVID]);
+    expect([wanted, ids.slice(0, 3), ids.slice(3, 5).every((id) => id.startsWith("d")), ids[5], title.en]).toEqual([6, ["m1", "m2", "m3"], true, "m4", "My quiz"]); // a subject beside words is only near what they want
+    expect((await choose(env, "ceva cu David")).title).toEqual(DAVID); // unless they named it
   });
 
   test("what was taken out does not come back, and the count stays within bounds", async () => {
@@ -140,7 +165,7 @@ describe("questions for a wish", () => {
   test("the model reads no more than the 50 best, and twice as many as are wanted for a big quiz; more than may be are told, and not chosen", async () => {
     const { env } = await site(Array.from({ length: 100 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${(i % 40) + 1}:1`)));
     let shown = 0;
-    says.fits = ({ questions }) => ((shown = questions.length), { best: questions.map((_: string, i: number) => i + 1), good: [] });
+    says.fits = ({ questions }) => ((shown = numbersIn(questions).length), { fit: numbersIn(questions), near: [] });
     says.places = () => ({ searches: [search({ count: 15, tags: ["Moses"] })] });
     await choose(env, "Moise la bătrânețe");
     expect(shown).toBe(50);
@@ -153,13 +178,12 @@ describe("questions for a wish", () => {
     const tihic = { ...about("t1", both("Pavel", "Paul"), "Efeseni 6:21"), text: both("Pe cine a trimis Pavel, pe Tihic?", "Whom did Paul send, Tychicus?") };
     const { env } = await site([...Array.from({ length: 70 }, (_, i) => about(`m${i}`, i % 2 ? MOSES : both("Pavel", "Paul"), "Exodul 2:1")), tihic]);
     let shown: string[] = [];
-    says.fits = ({ questions }) => ((shown = questions), { best: [], good: [] });
+    says.fits = ({ questions }) => ((shown = questions.filter((l: string) => /^\d/.test(l))), { fit: [], near: [] });
     for (const [wish, one] of [["un prieten bun", { tags: ["Paul"], words: ["Tihic"] }], ["un prieten bun", { tags: ["Tychicus"] }], ["20 de întrebări despre Tihic cel bun", { tags: ["Moses"] }]] as const) {
       shown = [];
       says.places = () => ({ searches: [search(one)] });
       const { title } = await choose(env, wish);
       expect([wish, shown.filter((q) => q.includes("Tychicus")).length]).toEqual([wish, 1]);
-      if ("words" in one) expect(shown[0]).toContain("Tychicus"); // what has more in common comes first
       if (one.tags[0] === "Tychicus") expect(title.en).toBe("My quiz");
     }
   });
@@ -176,7 +200,7 @@ describe("questions for a wish", () => {
       says.places = () => ({ searches: [search({ tags: ["Moses"] })] });
       says.fits = bad[0]!;
       expect(await choose(env, "secret-wish").catch((e) => e.fault)).toBe("ai");
-      expect(log).toHaveBeenCalledTimes(bad.length + 1);
+      expect(log).toHaveBeenCalledTimes(bad.length + 2);
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-wish|the-key/);
     } finally {
       log.mockRestore();
