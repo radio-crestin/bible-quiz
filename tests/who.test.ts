@@ -409,6 +409,7 @@ describe.concurrent("a game", () => {
     await friend.until((s) => s.view!.teamLimit === 2);
     friend.say({ t: "create" });
     await opener.until((s) => s.view!.teams?.length === 1);
+    await friend.until((s) => s.view!.me?.own !== undefined); // each hears of it on a line of their own, and theirs may be the later one
     const { key } = friend.view!.me!.own!;
     const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["phone", other], ["screen", screen], ["screen", wall]];
     await moveNothing(opener, others);
