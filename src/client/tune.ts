@@ -49,5 +49,5 @@ export function useTune(view: View | null, say: Live["say"], live: boolean) {
       [room.current, agreed.current] = [news, now];
     }, 250); // not each step of the slider
     return () => clearTimeout(settled);
-  }, [live, Boolean(view), chosen.choice, chosen.loud, chosen.effects, chosen.stopped, off]);
+  }, [live, Boolean(view), chosen.choice, chosen.elsewhere, chosen.loud, chosen.effects, chosen.stopped, off]);
 }

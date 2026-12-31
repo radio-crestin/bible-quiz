@@ -1057,6 +1057,13 @@ describe("the page a game is hosted from", () => {
     other.say({ t: "music", choice: "own", loud: 40, effects: 55, off: false, stopped: false, by: "other" });
     await button(page, "Stop the music").first().click();
     await wall.until((s) => s.view!.music?.stopped === true && s.view!.music.choice === "own");
+    await button(page, "Start the music").first().click();
+    await wall.until((s) => s.view!.music!.stopped === false && s.view!.music!.choice === "own");
+    // While it plays, no music at all is chosen there instead.
+    await button(page, "Game settings").click();
+    await page.locator(".host-settings .music-now", { hasText: "Your own song" }).dispatchEvent("click");
+    await page.locator("dialog li", { hasText: "No music" }).locator("input").dispatchEvent("click");
+    await wall.until((s) => s.view!.music!.choice === "none");
     other.say({ t: "end" });
   }), 40_000);
 
