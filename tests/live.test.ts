@@ -800,3 +800,71 @@ describe("a whole hall behind one address", () => {
     expect((await statuses(45, "games", { quizId: "none" })).filter((status) => status === 429).length).toBeGreaterThanOrEqual(5); // a minute may end between them, and the count with it
   });
 });
+
+describe("the language of a game", () => {
+  test("is its host's, for the projector and every player, also for those who come later; and follows when the host changes theirs", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    const early = await Seat.open(code, { role: "screen", lang: "en" });
+    expect(early.view?.lang).toBeUndefined(); // nobody has said
+    const host = await Seat.open(code, { role: "host", token, lang: "ro" });
+    const player = await Seat.player(code), screen = await Seat.open(code, { role: "screen", token, lang: "en" }); // from the host's own browser
+    for (const seat of [early, player, screen]) await seat.until((s) => s.view?.lang === "ro");
+    player.say({ t: "lang", lang: "en" }); // for themselves alone
+    screen.say({ t: "lang", lang: "en" });
+    host.say({ t: "leaderboard", every: 3 });
+    await host.until((s) => s.view?.leaderboardEvery === 3);
+    for (const seat of [player, screen]) expect(seat.heard.join("")).not.toContain('"lang":"en"');
+    host.say({ t: "lang", lang: "en" });
+    for (const seat of [early, player, screen]) await seat.until((s) => s.view?.lang === "en");
+    expect(host.heard.join("")).not.toContain('"lang":'); // theirs is their own
+    const second = await Seat.open(code, { role: "host", token, lang: "ro" }); // another device of theirs does not turn the hall around by coming
+    await second.until((s) => s.view !== null);
+    expect((await Seat.player(code)).view?.lang).toBe("en");
+    host.next();
+    await player.phase("ready");
+    expect([player.view?.me?.name, player.view?.lang]).toEqual([player.name, "en"]);
+    for (const seat of [early, host, second, player, screen]) seat.leave();
+  });
+
+  test("among friends it is that of whoever opened the game", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    const opener = await Seat.open(code, { role: "player", host: token, lang: "en" }), friend = await Seat.open(code, { role: "player", lang: "ro" });
+    await friend.until((s) => s.view?.lang === "en");
+    expect(opener.view?.lang).toBeUndefined();
+    for (const seat of [opener, friend]) seat.leave();
+  });
+});
+
+test("the verse that the host opens is on the big screen alone, from the answer on, until they close it, leave the page or go on", async () => {
+  const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+  const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" }), player = await Seat.player(code);
+  const place = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } as never, shows = (on: boolean) => screen.until((s) => Boolean(s.view?.verse) === on);
+  host.say({ t: "auto", on: true });
+  host.next();
+  await host.phase("ready", 0);
+  host.say({ t: "read", place }); // too early: it may tell the answer
+  host.next();
+  await player.phase("open", 0);
+  await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now() + 20));
+  player.answer(0);
+  await screen.phase("reveal", 0);
+  expect(screen.heard.join("")).not.toContain('"verse"');
+  player.say({ t: "read", place }); // not theirs to show
+  screen.say({ t: "read", place });
+  host.say({ t: "read", place: { book: 99 } } as never);
+  host.say({ t: "read", place });
+  await shows(true);
+  expect(screen.view!.verse).toEqual(place);
+  await host.until((s) => s.view?.auto === false); // it waits
+  host.say({ t: "read", place: null });
+  await shows(false);
+  await host.until((s) => s.view?.auto === true);
+  host.say({ t: "read", place });
+  await shows(true);
+  host.leave(); // their page is gone, and nobody could close it
+  await player.until((s) => s.view!.phase !== "reveal", 12_000);
+  await shows(false);
+  for (const seat of [host, screen]) expect(seat.heard.filter((m) => m.includes('"verse"')).length > 0).toBe(seat === screen);
+  expect(player.heard.join("")).not.toContain('"verse"');
+  for (const seat of [screen, player]) seat.leave();
+});

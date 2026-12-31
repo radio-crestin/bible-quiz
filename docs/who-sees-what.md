@@ -156,7 +156,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
-| `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
+| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
 
