@@ -674,6 +674,11 @@ const placeOf = (c: Context<App>) => ({ env: c.env, home: homeOf(c) });
 app.get("/robots.txt", (c) => readable(c, robotsTxt(homeOf(c)), "text/plain"));
 app.get("/llms.txt", async (c) => (await mayLook(c), readable(c, await llmsTxt(placeOf(c)), "text/plain")));
 app.get("/sitemap.xml", async (c) => (await mayLook(c), readable(c, await sitemap(placeOf(c)), "application/xml")));
+/** What a phone or a computer calls the app once it is installed. In English every domain's is the same file. */
+app.get("/site.webmanifest", async (c) => {
+  const app = (await (await c.env.ASSETS.fetch(new URL("/site.webmanifest", c.req.url))).json()) as object;
+  return readable(c, JSON.stringify({ ...app, name: c.env.APP_NAME, short_name: c.env.APP_NAME }), "application/manifest+json");
+});
 app.get("/pictures/:name", (c) => {
   const file = pictureFile(c.req.param("name"));
   return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
@@ -717,10 +722,10 @@ app.get("*", async (c) => {
     const tag = page.headers.get("etag");
     const write = async () => {
       const about = await pageFor(placeOf(c), here, lang, reads);
-      return about && headIn(lang, home, here, about).transform(page).text();
+      return about && headIn(lang, c.env.APP_NAME, home, here, about).transform(page).text();
     };
     const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
-    const answer = html === null ? headIn(lang, home, here).transform(page) : new Response(html, page);
+    const answer = html === null ? headIn(lang, c.env.APP_NAME, home, here).transform(page) : new Response(html, page);
     const headers = new Headers(answer.headers);
     headers.delete("etag"); // the file's own: what is in this one changes with the quiz
     headers.set("cache-control", "no-cache");
@@ -735,7 +740,7 @@ app.get("*", async (c) => {
     const kept = (answer: Response) => (first ? answer.headers.set("vary", "accept, accept-language, user-agent") : answer.headers.set("x-robots-tag", "noindex"), answer);
     const key = `${lang} ${first ? reads : ""} ${home} ${here}`, known = drawnOnce.get(key);
     if (tag && known?.tag === tag) return kept(new Response(known.html, page));
-    const whole = headIn(lang, home, here, first ? (await pageFor(placeOf(c), here, lang, reads))! : undefined).transform(page);
+    const whole = headIn(lang, c.env.APP_NAME, home, here, first ? (await pageFor(placeOf(c), here, lang, reads))! : undefined).transform(page);
     if (!tag) return kept(new Response(whole.body, whole));
     const html = await whole.text();
     if (drawnOnce.size >= 200) drawnOnce.clear(); // each room has an address of its own, and anybody can make one up
@@ -745,9 +750,9 @@ app.get("*", async (c) => {
   // A page that is only text can be read without running the script: see shared/papers.ts.
   const paper = PAPERS[here];
   const [title, lead] = [paper.title, paper.lead].map((words) => words[reads === "ro" ? 0 : 1]) as [string, string];
-  const words = paperWords(paper, reads, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
-  const answer = headIn(reads, home, here, {
-    title: titled(title, reads), lead,
+  const words = paperWords(paper, reads, { name: c.env.APP_NAME, site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const answer = headIn(reads, c.env.APP_NAME, home, here, {
+    title: titled(title, reads, c.env.APP_NAME), lead,
     words: `<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`,
   }, lang).transform(page);
   if (!isEnglish(pathname)) answer.headers.append("vary", "accept, accept-language, user-agent");
