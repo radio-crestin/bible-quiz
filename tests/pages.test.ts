@@ -447,6 +447,15 @@ describe("the address says the language", () => {
     await at(page, "/panel");
     expect(await page.evaluate("document.documentElement.lang")).toBe("ro");
   }));
+
+  test("a domain with a name of its own has it at the top of the page and in its title, in Romanian; in English all have one", () => visit(async (page) => {
+    const names = () => page.evaluate(() => [document.querySelector("header .logo")!.textContent, document.title, document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content]);
+    await page.goto(`${SITE.replace("127.0.0.1", "resurse.localhost")}/quizzes?app=ro`);
+    await page.locator("header .language").waitFor();
+    expect(await names()).toEqual(["Joc Biblic", expect.stringMatching(/ · Joc Biblic$/), "Joc Biblic"]);
+    await speakOn(page, "en");
+    expect(await names()).toEqual(["Bible Quiz", expect.stringMatching(/ · Bible Quiz$/), "Bible Quiz"]);
+  }));
 });
 
 describe("in a game", () => {

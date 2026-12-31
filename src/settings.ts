@@ -1,5 +1,7 @@
 /** What whoever runs the site may set, each with a variable of the same name in its environment. None of it is a secret. */
 export const SETTINGS = {
+  /** The site's name in Romanian: on its pages, in its emails, in a search and as an installed app. In English it is always Bible Quiz. */
+  APP_NAME: "Concurs Biblic",
   /** Whoever puts the site online: the privacy page names them, and where to write to them. */
   CONTROLLER: "Radio Creștin",
   CONTACT: "contact@radiocrestin.ro",
@@ -35,7 +37,7 @@ export const SETTINGS = {
   WEBMCP_TRIAL: "",
   /**
    * Other domains, each a site of its own with its own people, quizzes, games and owners: src/sites.ts. As JSON, with what is not as at the main one:
-   * {"quiz.example.org": {"MAIL_FROM": "quiz@example.org", "CONTACT": "contact@example.org", "CONTROLLER": "Example"}, "quiz.example.net": {}}.
+   * {"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org", "CONTACT": "contact@example.org", "CONTROLLER": "Example"}, "quiz.example.net": {}}.
    * Without a MAIL_FROM of its own, a domain's emails come from the one above, with its own name and links in them.
    */
   SITES: "",

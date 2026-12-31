@@ -85,6 +85,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /sitemap.xml": () => ["/sitemap.xml", undefined, 200],
   "GET /llms.txt": () => ["/llms.txt", undefined, 200],
   "GET /:page": () => [`/quiz/${her.quiz}.md`, undefined, 404],
+  "GET /site.webmanifest": () => ["/site.webmanifest", undefined, 200],
   "GET /pictures/:name": () => ["/pictures/people-david.webp", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],

@@ -3,6 +3,7 @@ import { eq, lt, sql } from "drizzle-orm";
 import { mail, user } from "../db/schema";
 import { netOf } from "../host/held";
 import { addressIn } from "../shared/address";
+import { nameIn } from "../shared/listed";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
@@ -62,10 +63,10 @@ const INVITE = {
     not: "Don't know what this is about? You don't need to do anything. Don't give the link to anyone.",
   },
 };
-/** `home`: the domain they are to look after. `google`: whether one can sign in with Google there. */
-export function inviteMail(to: string, lang: Lang, home: string, token: string, google: boolean): Mail {
+/** `ro`: the site's name in Romanian. `home`: the domain they are to look after. `google`: whether one can sign in with Google there. */
+export function inviteMail(to: string, lang: Lang, ro: string, home: string, token: string, google: boolean): Mail {
   const { host } = new URL(home), words = Object.fromEntries(Object.entries(INVITE[lang]).map(([k, w]) => [k, w.replace("{host}", host)])) as (typeof INVITE)["ro"];
-  const { subject, why, button, ends, not } = words, { name, copy } = RESET[lang];
+  const { subject, why, button, ends, not } = words, { copy } = RESET[lang], name = nameIn(lang, ro);
   const link = `${home}${addressIn(lang, "/new-password")}#${token}`, signIn = `${home}${addressIn(lang, "/login")}`;
   const html = letter(lang, subject, name, link, `${p(why)}
 ${linkButton(link, button)}
@@ -78,8 +79,7 @@ ${bareLink(link, copy)}`);
 
 const RESET = {
   ro: {
-    name: "Concurs Biblic",
-    subject: "Alege o parolă nouă pentru Concurs Biblic",
+    subject: "Alege o parolă nouă pentru {name}",
     why: "Am primit o cerere de schimbare a parolei pentru contul tău.",
     button: "Alege parola nouă",
     copy: "Dacă butonul nu merge, deschide această adresă:",
@@ -87,8 +87,7 @@ const RESET = {
     not: "Nu ai cerut schimbarea parolei? Nu trebuie să faci nimic. Parola rămâne aceeași. Nu da linkul nimănui.",
   },
   en: {
-    name: "Bible Quiz",
-    subject: "Choose a new password for Bible Quiz",
+    subject: "Choose a new password for {name}",
     why: "We received a request to change your account password.",
     button: "Choose a new password",
     copy: "If the button doesn't work, open this address:",
@@ -107,15 +106,15 @@ const hostOf = (link: string) => new URL(link).host;
 const letter = (lang: Lang, subject: string, name: string, link: string, body: string) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${safe(subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f1f4fc;color:#121735;font:16px/1.5 Arial,Helvetica,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:12px">
-${p(`${name}<br><span style="font-size:14px;font-weight:normal;color:#505d79">${hostOf(link)}</span>`, "font-size:20px;font-weight:bold;color:#132998")}
+${p(`${safe(name)}<br><span style="font-size:14px;font-weight:normal;color:#505d79">${hostOf(link)}</span>`, "font-size:20px;font-weight:bold;color:#132998")}
 ${body}
 </div></body></html>`;
 const linkButton = (link: string, words: string) => p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2432bd;color:#ffffff;font-weight:bold;text-decoration:none">${words}</a>`, "padding:4px 0");
 const bareLink = (link: string, words: string) => p(`${words}<br><a href="${link}" style="color:#2432bd;word-break:break-all">${link}</a>`, "margin-bottom:0;font-size:14px;color:#505d79");
 
 /** `link` is made by this site alone, of letters, digits and - only: nothing in it needs escaping. */
-export function resetMail(to: string, lang: Lang, link: string): Mail {
-  const { name, subject, why, button, copy, ends, not } = RESET[lang];
+export function resetMail(to: string, lang: Lang, ro: string, link: string): Mail {
+  const name = nameIn(lang, ro), subject = RESET[lang].subject.replace("{name}", () => name), { why, button, copy, ends, not } = RESET[lang];
   const html = letter(lang, subject, name, link, `${p(why)}
 ${linkButton(link, button)}
 ${p(`<b>${ends}</b>`)}
@@ -126,8 +125,8 @@ ${bareLink(link, copy)}`);
 
 const NAMED = 10;
 /** To the site's owner, in the site's first language: the quizzes that people have shared since the last such email, by their names, and how many wait in all. */
-export function waitingMail(to: string, titles: string[], all: number, link: string): Mail {
-  const n = titles.length, [name, button] = [RESET.ro.name, "Citește și aprobă"];
+export function waitingMail(to: string, name: string, titles: string[], all: number, link: string): Mail {
+  const n = titles.length, button = "Citește și aprobă";
   const count = (k: number) => (k === 1 ? "Un concurs nou așteaptă" : `${k}${k % 100 > 0 && k % 100 < 20 ? "" : " de"} concursuri noi așteaptă`);
   const subject = `${count(n)} aprobarea ta`;
   const why = `${count(n)} aprobarea ta pentru lista publică:`;
@@ -143,8 +142,8 @@ ${bareLink(link, RESET.ro.copy)}`);
 }
 
 /** To the site's owner, in the site's first language: `used` of the `all` quizzes that the AI may choose in a day were asked for, at all domains together. `home`: the main one. */
-export function nearlyMail(to: string, used: number, all: number, home: string): Mail {
-  const { name } = RESET.ro, [some, most] = [used, all].map((n) => n.toLocaleString("ro-RO"));
+export function nearlyMail(to: string, name: string, used: number, all: number, home: string): Mail {
+  const [some, most] = [used, all].map((n) => n.toLocaleString("ro-RO"));
   const subject = `Azi s-au cerut deja ${some} din cele ${most} de concursuri cu AI`;
   const lines = [
     `Astăzi s-au cerut deja ${some} din cele ${most} de concursuri pe care AI-ul le poate alege într-o zi, pe toate site-urile împreună.`,

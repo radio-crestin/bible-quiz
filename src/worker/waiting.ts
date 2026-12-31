@@ -32,7 +32,7 @@ export async function tellOwner(env: Env, now: number) {
   if (!(await oneMore(env, now, env.SITE ? `waiting ${env.SITE}` : "waiting", 1))) return;
   const [kept] = await env.DB.read.select({ home: site.value }).from(site).where(eq(site.key, "home"));
   let sent = false;
-  for (const email of to) if (await oneMore(env, now, "all", allOf(env))) sent = (await send(env, waitingMail(email, fresh.map((q) => q.title), results.length, `${kept?.home ?? env.MOVED_TO}/login?waiting`))) || sent;
+  for (const email of to) if (await oneMore(env, now, "all", allOf(env))) sent = (await send(env, waitingMail(email, env.APP_NAME, fresh.map((q) => q.title), results.length, `${kept?.home ?? env.MOVED_TO}/login?waiting`))) || sent;
   if (sent)
     await keep(env, "told", String(Math.max(...fresh.map((q) => q.at))));
 }
