@@ -4,7 +4,9 @@ import type { View } from "../shared/protocol";
 import { sameChoice } from "../shared/score";
 import { filled } from "../shared/text";
 import { type Live, useLeft } from "./live";
+import { goodness } from "../shared/typed";
 import { inRows } from "./phone";
+import { Told, Write } from "./typed";
 import { Icon, Switch, Tile, Words } from "./ui";
 import { t } from "./words";
 
@@ -40,18 +42,19 @@ function One({ question, last, onNext }: { question: Question; last: boolean; on
   const [chosen, setChosen] = useState<number[]>([]), [told, setTold] = useState(false);
   const right = question.options.flatMap((o, n) => (o.correct ? [n] : [])), many = right.length > 1;
   const pick = (n: number) => (many ? setChosen(chosen.includes(n) ? chosen.filter((c) => c !== n) : [...chosen, n]) : (setChosen([n]), setTold(true)));
-  const good = sameChoice(chosen, right);
+  const [wrote, setWrote] = useState<string | null>(null), typed = question.typed, how = wrote === null ? 0 : goodness(question, wrote);
+  const good = typed ? how === 1 : sameChoice(chosen, right), close = !good && how > 0;
   return (
     <>
       <div class="card paper pop"><h1><Words of={question.text} /></h1></div>
-      <div class={`tiles ${inRows(question.options.map((o) => o.text)) ? "stacked" : ""}`}>
+      {typed ? <div class="tiles writes">{told ? <Told typed={typed} right={question.options.map((o) => o.text)} said={wrote ?? undefined} result={{ right: good, close }} /> : <Write typed={typed} free onSend={(said) => (setWrote(said), setTold(true))} />}</div> : <div class={`tiles ${inRows(question.options.map((o) => o.text)) ? "stacked" : ""}`}>
         {question.options.map((o, n) => <Tile key={n} n={n} text={o.text} onPick={() => pick(n)} idle={told} pressed={chosen.includes(n)} own={told && !o.correct && chosen.includes(n)} state={!told ? (chosen.includes(n) ? "mine" : undefined) : o.correct ? "right" : "dim"} />)}
-      </div>
+      </div>}
       <div class="warm-told" role="status">
-        {told && <><h2>{good ? t.right : t.wrong}</h2>{filled(question.reference) && <p><Words of={question.reference} /></p>}{question.explanation && <p><Words of={question.explanation} /></p>}{last && <p class="fine">{t.warmUpAll}</p>}</>}
+        {told && <><h2>{good ? t.right : close ? t.isClose : t.wrong}</h2>{filled(question.reference) && <p><Words of={question.reference} /></p>}{question.explanation && <p><Words of={question.explanation} /></p>}{last && <p class="fine">{t.warmUpAll}</p>}</>}
       </div>
       {told ? <button type="button" class="btn big" onClick={onNext}>{last ? t.warmUpAgain : t.warmUpNext}<Icon name={last ? "again" : "next"} /></button>
-        : many && <button type="button" class="btn big" disabled={!chosen.length} onClick={() => setTold(true)}>{t.warmUpSend}</button>}
+        : many && !typed && <button type="button" class="btn big" disabled={!chosen.length} onClick={() => setTold(true)}>{t.warmUpSend}</button>}
     </>
   );
 }

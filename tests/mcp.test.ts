@@ -97,6 +97,11 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect((await call(token, "update_quiz", { id, version: 1, quiz })).value.version).toBe(2);
   expect(await call(token, "update_quiz", { id, version: 1, quiz })).toEqual({ error: true, value: expect.stringContaining("Read it again with get_quiz") });
   expect(await call(token, "add_slides", { id, version: 2, slides: [{ type: "question", text: "?", options: [], points: 9999 }] })).toEqual({ error: true, value: expect.stringContaining("points") });
+  // Questions whose answer players write: only the right ones are given, and what can't be an answer is named.
+  const typed = (kind: string, ...right: string[]) => ({ type: "question", typed: kind, text: { ro: "Cât?", en: "How many?" }, options: right.map((text) => ({ text })) });
+  const wrote = await call(token, "create_quiz", { quiz: { title: "Scris", slides: [typed("number", "40"), typed("text", "Sinai", "Horeb"), typed("number", "forty")] } });
+  expect(wrote).toMatchObject({ error: false, value: { slides: 3, problems: [{ slide: 3, problem: "answer" }] } });
+  expect((await call(token, "get_quiz", { id: wrote.value.id })).value.quiz.slides[1]).toMatchObject({ typed: "text", options: [{ correct: true }, { correct: true }] });
   // From questions that are there, and one of the assistant's own, to a game.
   const found = await call(token, "search_questions", { tags: ["Goliath"], bible: "1 Samuel 17", count: 2 });
   expect([found.value.next, found.value.questions.length, found.value.questions.every((q: any) => q.id && q.options.some((o: any) => o.correct))]).toEqual([2, 2, true]);

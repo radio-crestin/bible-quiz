@@ -26,6 +26,7 @@ import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, MusicStop, OwnSound, SoundWaits } from "./music";
 import { WarmAll } from "../warm-up";
+import { HowMany, RightOne } from "../typed";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -351,7 +352,7 @@ function HostMap({ view }: { view: View }) {
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */
 export function Now({ view }: { view: View }) {
   const { phase } = view;
-  const slide = useHeld(view) && view.slide ? { ...view.slide, correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
+  const slide = useHeld(view) && view.slide ? { ...view.slide, ...(view.slide.typed && { options: undefined }), correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
   const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
   if (!slide) return null;
   const aloud = slide.aloud && phase === "ready";
@@ -370,7 +371,8 @@ export function Now({ view }: { view: View }) {
       {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}
-      {slide.options && (
+      {slide.typed && (slide.options?.length ? <><div class="tiles small-tiles"><RightOne typed={slide.typed} right={slide.options} /></div>{slide.counts && <HowMany typed={slide.typed} counts={slide.counts} />}</> : <p class="tag">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</p>)}
+      {slide.options && !slide.typed && (
         <div class="tiles small-tiles">
           {slide.options.map((o, n) => (
             <Tile key={n} n={n} text={o} state={slide.correct?.length ? (slide.correct.includes(n) ? "right" : "dim") : undefined}>

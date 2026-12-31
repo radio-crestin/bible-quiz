@@ -13,7 +13,7 @@ export async function decided(db: Database): Promise<Decided> {
 }
 
 /** Its words and what is right. Its time, points and place are each quiz's own. */
-export const worded = (slide: Question, { text, options, reference, explanation }: Question): Question => ({ ...slide, text, options, reference, explanation });
+export const worded = (slide: Question, { text, options, typed, reference, explanation }: Question): Question => ({ ...slide, text, options, typed, reference, explanation });
 
 /** The descriptions of the ready quizzes begin with how many questions they have. */
 const recounted = (said: string, was: number, now: number) => said.replace(new RegExp(`^${was}(?: de)? (întrebări|questions)\\b`, "u"), (_, what: string) => `${now}${what === "questions" || now < 20 ? "" : " de"} ${what}`);

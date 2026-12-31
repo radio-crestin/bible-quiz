@@ -9,6 +9,7 @@ import { ONLINE } from "./words-online";
 import { WARM } from "./words-warm-up";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
+import { TYPING } from "./words-typed";
 
 /** What the site is called in Romanian: each domain may have its own, which the server writes in the page. */
 export const NAME = document.documentElement.dataset?.name ?? "Concurs Biblic";
@@ -23,6 +24,7 @@ const WORDS = {
   ...MEDIA,
   ...TEAMS,
   ...BATTLE,
+  ...TYPING,
   ...SHARE,
   back: ["Înapoi", "Back"],
   close: ["Închide", "Close"],

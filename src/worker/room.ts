@@ -445,7 +445,7 @@ export class GameRoom extends LiveObject<Env> {
         return this.show(ws, now);
       }
       case "answer":
-        if (!seat.id || !Array.isArray(m.choice) || !game.answer(seat.id, m.index, m.choice, now)) return;
+        if (!seat.id || !game.answer(seat.id, m.index, m.choice, now)) return;
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
         return this.closeIfDone(now) || this.tally();

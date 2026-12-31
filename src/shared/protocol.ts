@@ -4,6 +4,7 @@ import type { Shown } from "./media";
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
 import type { Lang, Text } from "./text";
+import type { Typed } from "./typed";
 import type { QuizCard } from "../worker/quizzes";
 
 /** `watch`: a video, before the time to answer it begins, or on a page of its own. `map`: in a battle, before the first question and after each. */
@@ -35,9 +36,10 @@ export interface SlideView {
   id?: string; // the question's own, on a phone from the moment it opens: to report it
   body?: Text;
   media?: Shown; // a picture, from the question to its answer; a video only while it is on
+  typed?: Typed; // players write the answer: `options` are then the right ones, and none until the question closed
   options?: Text[]; // from the moment the question opens
   correct?: number[]; // once it closed, for everyone (the host's page: empty until then)
-  counts?: number[]; // how many chose each option, once it closed; not to somebody who plays alone
+  counts?: number[]; // how many chose each option or, of what they wrote, how many were right, close and far (typed.ts), once it closed; not to somebody who plays alone
   reference?: Text;
   explanation?: Text; // why, where the quiz's maker wrote it
   explains?: boolean; // to phones, from the start: there will be one, so that its place is kept and the answers never move
@@ -47,13 +49,14 @@ export interface SlideView {
   aloud?: boolean; // the host's panel alone: they read it aloud
 }
 
-export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
+/** `close`: a number near the right one, which earns a part of the points. */
+export interface Result { right: boolean; close?: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
 
 /** Who looks at something else now, or has lost the line, while the game goes on: the last few by name, and how many there are besides. */
 export interface Paused { names: { id: string; name: string }[]; more: number }
 /** Some of the players: whoever asks first, then the best placed. `more` have a name too, `unnamed` did not agree to be shown. */
 export interface Some { names: { id: string; name: string }[]; more: number; unnamed: number }
-/** Who chose what, for a player who asks once the question is over: at each of its options, and whoever gave no answer. */
+/** Who chose what, for a player who asks once the question is over: at each of its options (or, where they wrote it, who was right, close and far, and not what they wrote), and whoever gave no answer. */
 export interface Chosen { t: "chosen"; index: number; options: Some[]; none: Some }
 /** The leaderboard as it is now, for a player who opens it: the best, and how many come after them. */
 export interface Places { t: "places"; top: Ranked[]; more: number }
@@ -116,7 +119,7 @@ export interface View {
   namesWritten?: string[]; // to whoever opened the game, before the start: all the names they wrote, also those that no team has yet
   teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
-    id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
+    id: string; name: string; score: number; rank: number; choice: number[] | null; /** What they wrote themselves: `choice` is then empty. */ said?: string; result: Result | null;
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
@@ -158,7 +161,7 @@ export type ToServer =
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back
-  | { t: "answer"; index: number; choice: number[] }
+  | { t: "answer"; index: number; choice: number[] | string } // a text: what they wrote, where the question asks for that
   | { t: "warmUp" } // a player in the lobby: asks for the warm-up questions, which their page then asks by itself
   | { t: "warmAll"; on: boolean } // whoever leads, in the lobby: everybody to the warm-up, or back
   | { t: "whoChose" } // a player, once the question is over
