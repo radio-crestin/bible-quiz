@@ -638,14 +638,14 @@ app.get("*", async (c) => {
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
   if (!isPaper(here)) {
-    // The page that the script draws is the same for all who come by one address, so it is written once for each version of it.
-    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null, key = `${homeOf(c)} ${pathname}`;
-    const known = tag && drawnOnce.get(key);
-    if (known && known.tag === tag) return new Response(known.html, page);
-    const whole = headIn(isEnglish(pathname) ? "en" : "ro", homeOf(c), here).transform(page);
-    if (!tag) return whole;
-    const html = await whole.text();
-    if (drawnOnce.size >= 100) drawnOnce.clear();
+    const lang = isEnglish(pathname) ? "en" : "ro", home = homeOf(c), head = headIn(lang, home, here);
+    // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
+    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null;
+    if (!tag) return head.transform(page);
+    const key = `${lang} ${home} ${here}`, known = drawnOnce.get(key);
+    if (known?.tag === tag) return new Response(known.html, page);
+    const whole = head.transform(page), html = await whole.text();
+    if (drawnOnce.size >= 200) drawnOnce.clear(); // each room has an address of its own, and anybody can make one up
     drawnOnce.set(key, { tag, html });
     return new Response(html, whole);
   }
