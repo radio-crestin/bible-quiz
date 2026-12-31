@@ -543,7 +543,7 @@ test("without a timer whoever leads goes on; when they are gone or look away for
     const [dan, eva] = [await comesIn("Dan"), await comesIn("Eva")], presses = (phone: Phone) => says(room, phone, { t: "next", phase: now(phone).phase, index: now(phone).index });
     await presses(host);
     await pass(room, READY_MS + 1000);
-    for (const p of [dan, eva, ...(plays ? [host] : [])]) await says(room, p, { t: "answer", index: 0, choice: [0] });
+    for (const p of [...(plays ? [host] : []), dan, eva]) await says(room, p, { t: "answer", index: 0, choice: [0] });
     await pass(room, 600_000);
     if (plays) expect(now(host)).toMatchObject({ phase: "open", answered: 3, me: { leads: true } }); // as many as answered: told as they do
     for (const p of [dan, eva]) await presses(p);

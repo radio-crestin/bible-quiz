@@ -746,7 +746,6 @@ export class GameRoom extends LiveObject<Env> {
   private tally() {
     const { players, answers } = this.game!;
     const told = new Set(this.big);
-    
     if (this.game!.waits) { // whoever leads says when it is enough, also where they play too
       const other = this.hosts.size && !this.lends ? undefined : this.first;
       for (const ws of this.hosts) told.add(ws);
