@@ -481,9 +481,13 @@ describe("warm-up questions", () => {
   test("whoever leads sends everybody there, also who comes later; once the game starts nobody is given them, and it counts as any other", async () => {
     const id = (await ana.send("POST", "/api/quizzes", { ...quiz(own(), [ask("Una?")]), warmUp: { on: true, questions: [ask("Caldă?")] } })).body.id;
     const { code, token, player } = await given(id, {}, ana), host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });
-    player.say({ t: "warmAll", on: true }); // not theirs to say
     await host.until((s) => s.view?.players === 1);
-    expect(player.view!.warmUp).toBe(false);
+    for (const seat of [player, screen]) { // not theirs to say: once the site has answered what they said after it, nothing has changed
+      seat.say({ t: "warmAll", on: true });
+      seat.say({ t: "clock", c: 5 });
+      await seat.until((s) => s.heard.some((m) => m.includes('"t":"clock","c":5')));
+      expect([player, host, screen].flatMap((s) => s.heard.filter((m) => m.includes('"warmUp":true')))).toEqual([]);
+    }
     host.say({ t: "warmAll", on: true });
     await Promise.all([player, host, screen].map((s) => s.until((s) => s.view?.warmUp === true)));
     expect((await Seat.player(code)).view!.warmUp).toBe(true);
