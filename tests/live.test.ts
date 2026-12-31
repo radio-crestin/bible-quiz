@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
 import { everyReady } from "../scripts/quizzes/load";
 import { GONE } from "../src/worker/shelf";
-import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
+import { OLD_SITE, Person, READY, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -544,6 +544,16 @@ describe.concurrent("a live game", () => {
     await back.phase("reveal", 0);
     expect(back.view!.me!.result!.right).toBe(true);
   }, 30_000);
+
+  test("alone, a game whose page is hidden already when it first connects waits too", async () => {
+    const { code, token } = (await (await Person.signedUp("ioana")).send("POST", "/api/games", { quizId: READY, alone: true })).body;
+    const me = await Seat.open(code, { role: "player", host: token, away: true }); // another app was opened while it loaded
+    await me.until((s) => s.view !== null);
+    expect(me.view!.frozen).toBeGreaterThan(0);
+    me.say({ t: "away", on: false });
+    await me.until((s) => s.view!.frozen === undefined);
+    await me.phase("open", 0);
+  });
 
   test("with friends, nobody else changes the teams while the phone of whoever opened the game is away", async () => {
     const { id } = (await ana.send("POST", "/api/quizzes", quiz)).body;

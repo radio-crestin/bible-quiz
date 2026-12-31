@@ -84,6 +84,15 @@ describe("an online lobby", () => {
   });
 });
 
+test("online, whoever looks away in the lobby keeps their place, also when the phone lets go of the line", () => {
+  const game = make("online"), here = join(game, ["ana", "dan", "eva"]);
+  game.gather(here, 1000);
+  Object.assign(game.players.get("eva")!, { away: 2000, left: 3000 });
+  here.delete("eva");
+  game.gather(here, 16_000);
+  expect([...game.players.keys()]).toEqual(["ana", "dan", "eva"]);
+});
+
 describe("robots", () => {
   const robots = (game: Game) => [...game.players.values()].filter(isRobot);
   const some = (n: number) => Math.floor(Math.random() * n);
