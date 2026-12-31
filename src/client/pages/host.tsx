@@ -235,8 +235,7 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
         {early && (
           <section>
             <h3>{t.pace}</h3>
-            <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-            <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+            <Pace view={view} say={say} />
           </section>
         )}
         {early && <section><h3>{t.inTeams}</h3><TeamChoice view={view} say={say} /></section>}
@@ -279,6 +278,14 @@ export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
   );
 }
 
+/** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */
+export const Pace = ({ view, say }: { view: View; say: Live["say"] }) => (
+  <>
+    <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
+    <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+  </>
+);
+
 /** For whoever opened the game and plays in it: all its controls, from the lobby to the end, with a big screen or without. */
 export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
   const [open, setOpen] = useState(false);
@@ -298,6 +305,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
                 <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
               </div>
             )}
+            {phase === "lobby" && <section><h2>{t.pace}</h2><Pace view={view} say={say} /></section>}
             <RoomCard view={view} say={say} />
             <section class="people">
               <h2>{counted(view.players, "player")}</h2>

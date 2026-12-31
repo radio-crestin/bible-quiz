@@ -181,6 +181,12 @@ describe("before a game", () => {
     await is(true);
     await itself.click();
     await is(false);
+    await button(page, "Host controls").click(); // and behind the gear, where whoever only hosts has it
+    const there = page.locator("dialog[open] .switch", { hasText: "moves on by itself" });
+    await there.waitFor();
+    expect(await there.getAttribute("aria-checked")).toBe("false");
+    await page.keyboard.press("Escape");
+    await there.waitFor({ state: "detached" });
     const dan = await Seat.player(code, { name: "Dan" });
     await button(page, "Start the game").click();
     await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 15_000 });

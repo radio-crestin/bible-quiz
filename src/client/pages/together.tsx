@@ -12,12 +12,12 @@ import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, IsAway, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Switch, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
 import { StartDialog } from "../start";
-import { PickQuiz, RoomCard } from "./host";
+import { Pace, PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
 type Me = NonNullable<View["me"]>;
@@ -154,8 +154,7 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       {me.leads && (
         <div class="card team-card">
           <h2>{t.gameSettings}</h2>
-          <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-          <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+          <Pace view={view} say={say} />
         </div>
       )}
       {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
