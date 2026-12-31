@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Desk } from "../src/files/desk";
 import { Unfit, fitted, make } from "../src/files/make";
 import { Bucket } from "../src/files/store";
-import { KEYS, bucket } from "../scripts/bucket";
+import { KEYS, bucket } from "../scripts/local/bucket";
 import { PIECE, kindOf } from "../src/shared/media";
 
 /** What the program that keeps people's pictures and videos does with real files, made here by ffmpeg. */

@@ -4,12 +4,12 @@ import { pick } from "../../shared/text";
 import { type QuizCard, me, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
+import { StartDialog } from "../start";
 import { useAI } from "../create";
-import { Ways } from "../online";
 import { Share, Stands, WhyNot, justSaved, standing } from "../share";
 import { useStore } from "../store";
 import { go } from "../route";
-import { Ask, Dialog, Icon, Loading, Page } from "../ui";
+import { Ask, Icon, Loading, Page } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, t } from "../words";
 import { Login } from "./account";
@@ -100,7 +100,7 @@ export function Panel() {
           <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
       </Page>
-      {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(null)}><h2>{nameOf(starting)}</h2><Ways quiz={starting} onProblems={() => go(`/panel/${starting.id}?check`)} /></Dialog>}
+      {starting && <StartDialog quiz={starting} onClose={() => setStarting(null)} onProblems={() => go(`/panel/${starting.id}?check`)} />}
       {sharing?.shared && <Share quiz={{ ...sharing, shared: sharing.shared }} onClose={() => setSharing(null)} onChange={() => void load()} onProblems={() => go(`/panel/${sharing.id}?check`)} />}
       {files && <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} />}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}

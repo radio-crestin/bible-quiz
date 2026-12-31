@@ -7,7 +7,7 @@ import { Refused } from "./quizzes";
 export interface Chapter { source: string; verses: [number, string][] }
 type Ask = (url: string, init: RequestInit) => Promise<Response>;
 
-/** One chapter to a line, "43 3", then its verses, each after a tab: scripts/bible.py. Read when somebody first wants it. */
+/** One chapter to a line, "43 3", then its verses, each after a tab: scripts/make/bible.py. Read when somebody first wants it. */
 let english: Promise<Map<string, string[]>> | null = null;
 const readEnglish = async () => new Map((await Bun.file(`${import.meta.dir}/../../content/bible/en.txt`).text()).trimEnd().split("\n").map((line) => { const [at, ...verses] = line.split("\t"); return [at!, verses]; }));
 

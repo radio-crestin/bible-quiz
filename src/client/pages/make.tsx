@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
@@ -6,7 +6,8 @@ import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf
 import { Ideas, WishBox, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { Source } from "../find";
-import { Ways, useAct } from "../online";
+import { useAct } from "../online";
+import { Ways } from "../start";
 import { go } from "../route";
 import { Icon, Loading, Page } from "../ui";
 import { lang, counted, num, t } from "../words";
@@ -32,7 +33,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
-  useEffect(() => left.keep(by, draft), [draft]);
+  useLayoutEffect(() => left.keep(by, draft), [draft]); // at once: whoever leaves right after a tap finds it done, too
 
   // Once the page is as tall as it stays: what is above the questions grows shorter when the wait is over.
   // Only to questions that just came: when none did, what is said about it stands above them.

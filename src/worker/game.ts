@@ -4,7 +4,7 @@ import type { Chosen, Phase, Places, Ranked, Result, Role, SlideView, Some, View
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
 import { robotAnswer, someRobots } from "./robots";
-import { likeRobot, sameName } from "../shared/names";
+import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
@@ -107,6 +107,8 @@ export interface Player {
 }
 
 export interface Answer { choice: number[]; ms: number }
+/** What is the same for everyone who is shown one moment of a game: worked out for the first of them, and used for all. With hundreds of players, each view would else go through all of them again. */
+export interface Once { people?: Player[]; unnamed?: number; top?: Ranked[]; teams?: Team[]; /** And as it is sent, but for `me`. */ sent?: string }
 
 /** One live game: its rules, with no socket, clock or storage of its own. */
 export class Game {
@@ -209,8 +211,15 @@ export class Game {
     return (phase === "ready" && opensAt) || movesAt || null;
   }
 
+  /** The players' names in small letters: made anew for each of them whenever somebody joins, they would take most of the time of a full room's rush. */
+  private readonly small = new WeakMap<Player, string>();
   hasName(name: string): boolean {
-    for (const p of this.players.values()) if (sameName(p.name, name)) return true;
+    const asked = small(name);
+    for (const p of this.players.values()) {
+      let known = this.small.get(p);
+      if (known === undefined) this.small.set(p, (known = small(p.name)));
+      if (known === asked) return true;
+    }
     return false;
   }
 
@@ -503,7 +512,7 @@ export class Game {
     return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: here.has(p.id), score: p.score, team: p.team }));
   }
 
-  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false): View {
+  view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false, once: Once = {}): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
     const view: View = {
@@ -526,9 +535,9 @@ export class Game {
       view.boardNext = s.phase === "reveal" && this.ranks && this.boards;
       if (s.way === "online" || s.phase === "podium") view.quizId = s.quizId; // among friends only once it is over: until then nobody looks it up
       const inLobby = s.phase === "lobby";
-      const shownTo = [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined);
+      const shownTo = (once.people ??= [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined));
       if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
-      if (me) view.unnamed = shownTo.filter((p) => p.hidden).length;
+      if (me) view.unnamed = once.unnamed ??= shownTo.filter((p) => p.hidden).length;
       if (me && inLobby) {
         const named = shownTo.filter((p) => !p.hidden);
         const told = leads ? named : named.slice(0, NAMES);
@@ -543,9 +552,8 @@ export class Game {
     const ranked = role === "player" ? (me && (board || s.phase === "podium") ? 5 : 0) : s.phase === "podium" ? 3 : board ? 5 : 0;
     if (ranked) {
       // Whoever came in after the last question waits for the next game: they are not among this one's winners.
-      const order = this.order().filter((p) => !p.hidden);
-      const played = order.filter((p) => p.result);
-      view.top = (played.length ? played : order).slice(0, ranked).map(rankedOf);
+      once.top ??= ((order) => { const played = order.filter((p) => p.result); return (played.length ? played : order).slice(0, 5).map(rankedOf); })(this.order().filter((p) => !p.hidden));
+      view.top = once.top.slice(0, ranked);
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
@@ -557,7 +565,7 @@ export class Game {
     const named = s.phase === "lobby" || board || s.phase === "podium";
     if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
     if (this.teams && (me || role !== "player")) { // a phone that has only the code yet is told nobody's name
-      const all = this.teams.standings(this.order(), named);
+      const all = (once.teams ??= this.teams.standings(this.order(), named));
       // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
       else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
@@ -569,7 +577,7 @@ export class Game {
   private offer(view: View, all: Team[], me: Player) {
     const { limit } = this.state.teams!.own!;
     const first = (team: Team) => (team.n === me.team || team.n === me.asks ? 0 : team.size < limit ? 1 : 2);
-    view.teams = all.sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
+    view.teams = [...all].sort((a, b) => first(a) - first(b) || a.n - b.n).slice(0, OFFERED)
       .map((team) => (team.n === me.team ? team : { ...team, members: team.members!.slice(0, NAMED) }));
     view.moreTeams = all.length - view.teams.length;
   }

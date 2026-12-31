@@ -67,7 +67,7 @@ test("only the big screen, the window for its music, the page of somebody who pl
   expect(that(/from "\.\.?\/sound"/)).toEqual(["alone.ts", "cues.ts", "film.tsx", "music.ts", "pages/music.tsx", "pages/screen.tsx"]);
   expect(that(/new Audio|AudioContext\(|<audio|\.play\(\)/)).toEqual(["film.tsx", "music.ts", "sound.ts"]);
   expect(that(/from "\.\/music"|from "\.\.\/music"/)).toEqual(["alone.ts", "pages/host.tsx", "pages/music.tsx", "pages/play.tsx", "pages/screen.tsx"]);
-  expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "online.tsx", "pages/home.tsx"]); // each press that leads into a game alone: its first question is then heard
+  expect(that(/\bwakeAlone\b/)).toEqual(["alone.ts", "pages/home.tsx", "start.tsx"]); // each press that leads into a game alone: its first question is then heard
   expect(that(/vibrate/)).toEqual(["feel.ts"]);
   expect(that(/\/feel"/)).toEqual(["pages/play.tsx"]);
 });
@@ -76,10 +76,10 @@ test("each hymn is there, short enough to come at once, with where it comes from
   const listed = [...readFileSync("src/client/music.ts", "utf8").matchAll(/^  "([a-z-]+)": \{ ro: "/gm)].map((m) => m[1]!);
   expect(listed.length).toBeWithin(5, 9);
   expect(readdirSync("src/client/hymns").sort()).toEqual(listed.map((h) => `${h}.mp3`).sort());
-  const record = readFileSync("HYMNS.md", "utf8");
+  const record = readFileSync("docs/hymns.md", "utf8");
   for (const hymn of listed) {
     expect(record).toContain(`| \`${hymn}.mp3\` |`);
     expect(Bun.file(`src/client/hymns/${hymn}.mp3`).size).toBeWithin(200_000, 1_500_000);
   }
-  expect(existsSync("scripts/hymns.py")).toBe(true);
+  expect(existsSync("scripts/make/hymns.py")).toBe(true);
 });

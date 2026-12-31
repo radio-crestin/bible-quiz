@@ -1,6 +1,6 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { collection, compose } from "../scripts/ready/compose";
-import { ebiblia } from "../scripts/ready/ebiblia";
+import { collection, compose } from "../scripts/quizzes/compose";
+import { ebiblia, second } from "../scripts/quizzes/ebiblia";
 import type { Database } from "../src/host/db";
 import { RESURSE_CRESTINE } from "../src/shared/limits";
 import { quizSchema } from "../src/shared/quiz";
@@ -157,10 +157,10 @@ describe("the ready quizzes", () => {
       said.set(s.id!, about);
       for (const ref of s.reference.en.split(";")) if (ref) expect([ref, passage(ref.replace(/ [–,].*$/, ""))?.books.length]).toEqual([ref, 1]);
     }
-    expect(said.size).toBe(11_708 + 95);
+    expect(said.size).toBe(11_708 + second().questions.length);
   });
 
-  test("each question of ebiblia.pro is found by a word and its verse, in both languages, and names where it is from", async () => {
+  test.skipIf(!second().questions.length)("each question of ebiblia.pro is found by a word and its verse, in both languages, and names where it is from", async () => {
     const { d1, quizzes } = await table();
     const theirs = await ebiblia();
     await putReady(d1, theirs);

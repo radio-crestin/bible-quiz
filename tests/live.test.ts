@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { CLOSED, type Chosen, ownWay } from "../src/shared/protocol";
+import { everyReady } from "../scripts/quizzes/load";
 import { GONE } from "../src/worker/shelf";
-import { Person, SITE, Seat, stepsSince } from "./support";
+import { OLD_SITE, Person, SITE, Seat, stepsSince } from "./support";
 
 // Accounts are slow to make on purpose, and slower on a busy machine.
 setDefaultTimeout(20_000);
@@ -521,8 +522,19 @@ describe.concurrent("a live game", () => {
 });
 
 describe.concurrent("quizzes", () => {
+  test("a site that has just started offers the ready ones from both sources, Resurse Creștine and ebiblia.pro", async () => {
+    const [ready, ana] = await Promise.all([everyReady(), Person.signedUp("ana")]);
+    for (const [from, name] of [["rc-", "Resurse Creștine"], ["eb-", "ebiblia.pro"]] as const) {
+      if (from === "eb-" && !process.env.EBIBLIA_QUIZZES) continue; // not in the public code: only a run with that setting has them
+      const theirs = ready.filter((r) => r.id.startsWith(from)).slice(0, 5);
+      expect([name, theirs.length]).toEqual([name, 5]);
+      for (const { id } of theirs) expect([id, (await ana.send("GET", `/api/quizzes/${id}`)).body.quiz?.source?.name]).toEqual([id, name]);
+      expect([name, theirs.every((r) => r.quiz.source?.name === name)]).toEqual([name, true]);
+    }
+  });
+
   test("a link to a quiz that is gone, such as one of the first twelve, leads to a ready quiz that is there", async () => {
-    const names = [...new Bun.Glob("*.json").scanSync("content/removed")].map((f) => f.replace(/^\d+-|\.json$/g, ""));
+    const names = ["easy-start", "beginnings", "patriarchs", "exodus", "judges-ruth", "david-solomon", "prophets", "christmas", "miracles-parables", "easter", "acts-paul", "books"];
     expect(Object.keys(GONE).filter((id) => !id.startsWith("rc-")).sort()).toEqual(names.sort());
     for (const [was, now] of Object.entries(GONE)) {
       const { status, headers } = await fetch(`${SITE}/top/${was}`, { redirect: "manual" });
@@ -571,6 +583,31 @@ describe.concurrent("quizzes", () => {
     expect((await guest.send("GET", `/api/quizzes?ids=${next}`)).body.map((q: { id: string }) => q.id)).toEqual(next);
     expect((await order("sort=played&count=24")).ids.toSorted()).toEqual(one.ids.toSorted());
     expect((await guest.send("GET", "/api/order?sort=newest")).status).toBe(422);
+  });
+
+  test("when very many open the home page at once, each still gets every public quiz once, in one of many orders", async () => {
+    const guest = new Person();
+    const all: { ids: string[]; some: { id: string; mine: boolean }[] }[] = await Promise.all(Array.from({ length: 100 }, async () => (await guest.send("GET", "/api/order?sort=mixed&count=24")).body));
+    const every = all[0]!.ids.toSorted();
+    for (const { ids, some } of all) {
+      expect(ids.toSorted()).toEqual(every);
+      expect(some.map((q) => q.id)).toEqual(ids.slice(0, 24));
+    }
+    expect(new Set(all.map(({ ids }) => ids.join())).size).toBeGreaterThanOrEqual(40);
+    expect((await ana.send("GET", "/api/order?sort=mixed&count=24")).body.ids.toSorted()).toEqual(every); // signed in, too
+  });
+
+  test("a page names its picture at the site's own address, and itself in its own language, also once it is known, and a browser that has it is told so", async () => {
+    const at = [`${SITE}/`, `${OLD_SITE}/login?client_id=a`, `${SITE}/123456`, `${SITE}/en/123456`, `${SITE}/en/`]; // the old address keeps this one page: tests/moved.test.ts
+    for (const url of [...at, ...at]) {
+      const page = await fetch(url, { redirect: "manual" });
+      const text = await page.text(), one = (pattern: RegExp) => pattern.exec(text)?.[1], here = new URL(url).pathname.replace(/^\/en/, "");
+      expect([url, page.status, one(/property="og:image" content="([^"]*)"/), one(/<html lang="(\w+)"/), one(/hreflang="ro" href="([^"]*)"/)])
+        .toEqual([url, 200, `${SITE}/share.png`, url.includes("/en/") ? "en" : "ro", SITE + here]);
+      const tag = page.headers.get("etag")!, again = await fetch(url, { headers: { "if-none-match": tag }, redirect: "manual" }), head = await fetch(url, { method: "HEAD", redirect: "manual" });
+      const known = new URL(url).pathname === "/"; // the others are no files of their own: they always come whole
+      expect([again.status, Boolean(await again.text()), head.status, head.headers.get("etag")]).toEqual([known ? 304 : 200, !known, 200, tag]);
+    }
   });
 
   test("signing up makes nobody the site's owner, who alone fills the public list", async () => {

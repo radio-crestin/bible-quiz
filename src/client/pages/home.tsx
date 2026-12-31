@@ -1,19 +1,18 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { isRandom } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, type QuizCard, call, loadSource, me, quizzes, source, wordsOf } from "../api";
+import { Failed, type QuizCard, call, loadSource, source, wordsOf } from "../api";
 import { Cover, Logo, Picture } from "../art";
-import { Find, Source } from "../find";
+import { Find } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, passes } from "../live";
 import { pictureOf } from "../pictures";
-import { WaitingNow, Ways } from "../online";
+import { WaitingNow } from "../online";
 import { go } from "../route";
+import { StartDialog } from "../start";
 import { Create } from "../create";
-import { tell } from "../steps";
 import { useStore } from "../store";
-import { Ask, Dialog, Icon, TopBar, Words, spaced } from "../ui";
+import { Ask, Icon, TopBar, Words, spaced } from "../ui";
 import { counted, lang, t } from "../words";
 
 export function Home() {
@@ -63,7 +62,7 @@ export function Home() {
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
       </footer>
       <InstallOffer />
-      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -72,7 +71,7 @@ export function Home() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a>;
+  return url && <a class="link code-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" />{t.openSource}</a>;
 }
 
 interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }
@@ -148,39 +147,5 @@ function JoinForm() {
       {!failed && <p id="code-hint" class="fine">{t.joinHint}</p>}
       <p id="code-error" class="error" role="alert">{failed}</p>
     </form>
-  );
-}
-
-export function QuizDialog({ quiz, onClose }: { quiz: QuizCard; onClose: () => void }) {
-  const who = useStore(me);
-  useEffect(() => tell({ step: "quiz opened" }), []);
-  const src = pictureOf(quiz.id);
-  const says = <><h2><Words of={quiz.title} /></h2><span>{counted(quiz.questions, "question")}</span></>;
-  const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
-  const act = async (what: () => Promise<unknown>) => {
-    setBusy(true);
-    setFailed("");
-    await what().catch((e) => (setFailed(wordsOf(e)), setBusy(false)));
-  };
-  const copy = async () => {
-    const { quiz: whole } = await quizzes.get(quiz.id);
-    const { id } = await quizzes.create(whole);
-    go(`/panel/${id}`);
-  };
-  return (
-    <Dialog onClose={onClose} label={t.howToPlay}>
-      <div class="quiz-dialog">
-        {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
-        <div>
-          {(quiz.description.ro || quiz.description.en) && <p><Words of={quiz.description} /></p>}
-          {failed && <p class="error" role="alert">{failed}</p>}
-          <Ways quiz={quiz} />
-          {who && !isRandom(quiz.id) && <button type="button" class="btn quiet" disabled={busy} onClick={() => act(copy)}><Icon name="copy" />{t.copyToPanel}</button>}
-          {quiz.keywords?.length ? <p class="fine">{quiz.keywords.map((k) => pick(k, lang.value)).join(" · ")}</p> : null}
-          {quiz.sources && <p class="fine">{t.source} {quiz.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
-        </div>
-      </div>
-    </Dialog>
   );
 }

@@ -1,20 +1,20 @@
 import { Glob } from "bun";
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { quizProblems } from "../src/shared/check";
-import { type Made, type Ready, asked, collection, compose } from "../scripts/ready/compose";
-import { ebiblia } from "../scripts/ready/ebiblia";
-import { everyReady } from "../scripts/ready/load";
-import { putReady } from "../src/worker/shelf";
+import { type Made, type Ready, asked, collection, compose } from "../scripts/quizzes/compose";
+import { composeEbiblia, ebiblia, pack, second as packed } from "../scripts/quizzes/ebiblia";
+import { everyReady } from "../scripts/quizzes/load";
+import { hasEbiblia, putReady } from "../src/worker/shelf";
 import { table } from "./database";
-import { lookAlikes } from "../scripts/ready/same";
+import { lookAlikes } from "../scripts/quizzes/same";
 
 setDefaultTimeout(30_000); // each test has a PostgreSQL database of its own, and the machine may be busy
 
 const all = await collection();
 const made = compose(all);
 const translated = all.filter((q) => q.en);
-/** The second source: only what the first doesn't have. */
-const second = await collection("ebiblia");
+/** The second source: only what the first doesn't have. None where the setting with them is not there, as in the public code. */
+const second = packed().questions;
 const both = [...all, ...second];
 const lines = async (file: string) => (await Bun.file(`content/${file}`).text()).trim().split("\n").map((l) => l.split("\t"));
 
@@ -60,16 +60,6 @@ describe("the questions of Resurse Creștine", () => {
     expect(new Set(dates).size).toBe(19557);
   });
 
-  test("none of the 11,345 on ebiblia.pro is missing: each is a question here, a copy of one, or left out with the reason", async () => {
-    const [left, copies] = [await lines("ebiblia/left-out.tsv"), await lines("ebiblia/copies.tsv")];
-    expect(left.every(([at, question, why]) => at && question && why)).toBe(true);
-    const ours = new Set(all.map((q) => q.id));
-    expect(copies.filter(([, of]) => !ours.has(of!))).toEqual([]);
-    const read = [...second.flatMap((q) => q.from), ...left.map(([at]) => at!), ...copies.map(([at]) => at!)];
-    expect(read.length).toBe(11345);
-    expect(new Set(read).size).toBe(11345);
-  });
-
   test.each([1, 0])("a copy with other small words, letters or order is found, with %i of its options right", (right) => {
     const q = translated.find((x) => x.right.length === right && x.ro.q.split(" ").length > 6)!;
     const copy: Ready = { ...q, id: "rc-copy", ro: { ...q.ro, q: `Care ${q.ro.q.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()}` } };
@@ -94,7 +84,37 @@ describe("the questions of Resurse Creștine", () => {
   });
 });
 
-describe("the quizzes with the questions of ebiblia.pro", () => {
+describe("the setting with the quizzes of ebiblia.pro", () => {
+  const made = (id: string) => ({ ...all.find((q) => q.en && q.right.length === 1)!, id });
+  const two = { questions: [made("eb-1"), made("eb-2")], plans: [{ id: "eb-made-up", theme: "topics" as const, title: { ro: "Unu", en: "One" }, about: { ro: "a", en: "a" }, description: { ro: "b", en: "b" }, keywords: [{ ro: "c", en: "c" }], questions: ["eb-1", "eb-2"] }] };
+
+  test("holds them whole, and without it there are none; one that is cut off counts as none", () => {
+    expect(packed(pack(two))).toEqual(two);
+    expect(composeEbiblia(packed(pack(two))).map((m) => [m.id, m.quiz.slides.length, m.quiz.source?.name])).toEqual([["eb-made-up", 2, "ebiblia.pro"]]);
+    expect(packed("")).toEqual({ questions: [], plans: [] });
+    const say = spyOn(console, "warn").mockImplementation(() => {});
+    expect(packed(pack(two).slice(0, 80))).toEqual({ questions: [], plans: [] });
+    expect(say.mock.calls).toEqual([[expect.stringContaining("EBIBLIA_QUIZZES can't be read")]]);
+    say.mockRestore();
+  });
+
+  test("when it is forgotten, a new version leaves the quizzes that are online, and their leaderboards", async () => {
+    const { db, d1, quizzes } = await table();
+    const first = compose(all).slice(0, 2), theirs = composeEbiblia(two), online = async () => (await quizzes.list()).map((q) => q.id).sort();
+    await putReady(d1, first);
+    expect(await hasEbiblia(d1)).toBe(false);
+    await putReady(d1, [...first, ...theirs]);
+    await db.query("INSERT INTO result (quiz_id, player, name, score, hits, at) VALUES ('eb-made-up', 'p', 'n', 1, 1, 1)").run();
+    await putReady(d1, first.slice(0, 1));
+    expect(await online()).toEqual(["eb-made-up", first[0]!.id].sort());
+    expect(await hasEbiblia(d1)).toBe(true); // so the page goes on naming them
+    expect((await db.query("SELECT 1 FROM result WHERE quiz_id = 'eb-made-up'").all()).length).toBe(1);
+    await putReady(d1, [first[0]!, { ...theirs[0]!, id: "eb-another" }]); // it is there again, with another quiz
+    expect(await online()).toEqual(["eb-another", first[0]!.id].sort());
+  });
+});
+
+describe.skipIf(!second.length)("the quizzes with the questions of ebiblia.pro", () => {
   test("have each question once in all, are of a good length, name their source with a link, and share no name with another", async () => {
     const [theirs, title] = [await ebiblia(), new Set(made.flatMap((m) => [m.quiz.title.ro, m.quiz.title.en]))];
     expect(theirs.flatMap((m) => m.questions).sort()).toEqual(second.map((q) => q.id).sort());
@@ -285,6 +305,10 @@ describe("the database", () => {
     expect(await n("SELECT count(*) AS n FROM quiz")).toBe(all.length);
     expect(await n("SELECT count(*) AS n FROM question_search")).toBe(new Set(all.flatMap(({ id, quiz }) => quiz.slides.flatMap((s, i) => (s.type === "question" ? [s.id ?? `${id}-${i + 1}`] : [])))).size);
     expect((await quizzes.shelf()).map((q) => q.id)).toEqual(all.map((r) => r.id));
+    // The words of each are in its row, but for the few too long for any row: from anywhere else, a search takes twenty times as long.
+    const outside = "FROM quiz_search WHERE pg_column_toast_chunk_id(words) IS NOT NULL";
+    expect(await n(`SELECT count(*) AS n ${outside} AND pg_column_size(words) < 8000`)).toBe(0);
+    expect(await n(`SELECT count(*) AS n ${outside}`)).toBeLessThan(5);
     expect(await n("SELECT count(*) AS n FROM quiz WHERE questions <> (SELECT count(*) FROM asked(id, data))")).toBe(0);
   }, 120_000);
 });

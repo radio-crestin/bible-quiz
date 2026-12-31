@@ -2,7 +2,7 @@
 
 /* On a phone, on white where the question was: alone under the question, else under the verdict, then in one line. It scrolls before its letters get too small. */
 .turn-top.explained:has(.says) { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
-.explained .says { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; } .explained .says h1 { font-size: 1.6rem; } .explained .says .gained { font-size: 1.8rem; } .explained .standing { flex-basis: 100%; grid-auto-flow: column; justify-content: center; gap: 10px; margin-top: 0; }
+.turn-top:is(.explained, .graphed) .says { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; } .turn-top:is(.explained, .graphed) .says h1 { font-size: 1.6rem; } .turn-top:is(.explained, .graphed) .says .gained { font-size: 1.8rem; } .turn-top:is(.explained, .graphed) .standing { flex-basis: 100%; grid-auto-flow: column; justify-content: center; gap: 10px; margin-top: 0; }
 .why-sheet {
   --thumb: var(--blue6); --thumb-over: var(--blue5); min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; display: grid; align-content: safe center; gap: .45em; padding: 10px 16px 12px; border-radius: 16px; color: var(--ink); font: 500 clamp(1.1rem, 2.7dvh, 1.5rem)/1.34 var(--calm); text-align: left; text-wrap: pretty; animation: arrive .3s;
   /* a shadow at the edge past which there is more */
@@ -12,9 +12,9 @@
 .on-hold { font-weight: 700; }
 .hold-on { flex: none; width: 54px; min-height: 54px; padding: 0; --btn: var(--mist); --btn-t: var(--ink); --edge: #b4c8f0; } .hold-on.wordy { width: auto; padding-inline: .9em; }
 @media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } } @media (max-width: 480px) { .mine-foot:has(.my-place) .hold-on span { display: none; } .mine-foot:has(.my-place) .hold-on.wordy { width: 54px; } } /* beside the name, the place and the points there is no room for words */
-@media (max-height: 600px) { .hold-on { min-height: 48px; } .explained .standing span { display: none; } }
+@media (max-height: 600px) { .hold-on { min-height: 48px; } .turn-top:is(.explained, .graphed) .standing span { display: none; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .turn-top.explained:has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .explained .says { flex-flow: column; align-items: center; align-content: center; } .explained .standing { flex-basis: auto; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }
+  .turn-top:is(.explained, .graphed):has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .turn-top:is(.explained, .graphed) .says { flex-flow: column; align-items: center; align-content: center; } .turn-top:is(.explained, .graphed) .standing { flex-basis: auto; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }
 }
 @media (orientation: landscape) and (max-height: 380px) {
   .play:has(.tiles) .hold-on { min-height: 38px; } .play:has(.tiles) .hold-on.wordy { width: 188px; padding-inline: .4em; font-size: 1rem; }
@@ -25,11 +25,11 @@
 .why-card { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--mist); color: var(--ink); line-height: 1.4; text-align: left; }
 .host-next .countdown { flex: none; white-space: nowrap; }
 
-/* On the big screen, beside the bars, down to the answers, as the clock is over. The bars make room for a long one. */
-.explained { --bars: 29; --bar: 6.4; } .explained:has(.why-wall.size-3, .why-wall.size-4) { --bars: 20; --bar: 4.4; }
+/* On the big screen, beside the graph, down to the answers, as the clock is over. The graph makes room for a long one. */
+.explained { --bars: 34; } .explained:has(.why-wall.size-3, .why-wall.size-4) { --bars: 25; }
 .why-wall { position: absolute; inset: calc(var(--u) * 10.4) calc(var(--u) * (var(--bars) + 2)) calc(var(--u) * -5.4) 0; display: grid; align-content: center; padding: 0 calc(var(--u) * 2.4); border-radius: calc(var(--u) * .8); background: #00000038; font: 700 calc(var(--u) * 3.1)/1.24 var(--calm); text-wrap: pretty; }
 .why-wall.size-1 { font-size: calc(var(--u) * 2.4); } .why-wall.size-2 { font-size: calc(var(--u) * 2.05); } .why-wall.size-3 { font-size: calc(var(--u) * 1.95); } .why-wall.size-4 { font-size: calc(var(--u) * 1.75); line-height: 1.2; }
-.explained .bars { left: auto; width: calc(var(--u) * var(--bars)); gap: calc(var(--u) * .8); } .explained .bar { width: calc(var(--u) * var(--bar)); } .explained:has(.why-wall.size-3, .why-wall.size-4) .bar b { font-size: calc(var(--u) * 2.2); }
+.explained .bars { left: auto; width: calc(var(--u) * var(--bars)); font-size: calc(var(--u) * 2.4); } .explained:has(.why-wall.size-3, .why-wall.size-4) .bars { font-size: calc(var(--u) * 1.9); }
 @media (max-aspect-ratio: 1/1) { /* an upright screen: above the bars, as wide as the question */
   .why-wall { inset-inline: 0; bottom: auto; height: calc(var(--u) * 23); } .explained .bars { inset: calc(var(--u) * 35) 0 calc(var(--u) * -4); width: auto; }
 }

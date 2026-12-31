@@ -11,7 +11,7 @@ import { Source } from "../find";
 import { type FileWindows, fileWindows, newInfo, newQuestion, newVideo } from "../files";
 import { MediaBox } from "../media";
 import { COMING, type Upload, askStandings, notes, replaced as before, standings, uploadOf, whyFailed } from "../uploads";
-import { Ways } from "../online";
+import { StartDialog } from "../start";
 import { Share, Stands, WhyNot, justSaved } from "../share";
 import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
@@ -414,7 +414,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
       {files && (files.bring
         ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (quiz) => { await save(); replaced(await quizzes.save(first.id, version(), quiz)); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
-      {starting && <Dialog label={t.howToPlay} onClose={() => setStarting(false)}><h2>{pick(quiz.title, lang.value) || t.untitled}</h2><Ways quiz={first} onProblems={() => (setStarting(false), setShowProblems(true))} /></Dialog>}
+      {starting && <StartDialog quiz={{ ...first, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
       {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}
       {sharing && <Share quiz={{ id: first.id, title: quiz.title, shared }} onClose={() => setSharing(false)} onChange={(q) => setShared(q.shared!)} onProblems={() => (setSharing(false), setShowProblems(true))} />}
       {showProblems && (

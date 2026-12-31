@@ -23,6 +23,8 @@ export const ONLINE = {
   wayOnlineHint: ["Cu cine e online acum", "With whoever is online now"],
   wayAlone: ["Doar eu", "Just me"],
   wayAloneHint: ["Începi imediat", "Start right away"],
+  wayOn: ["Continuă", "Continue"],
+  aboutQuiz: ["Despre întrebări", "About the questions"],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 
   // Before an online game
