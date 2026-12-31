@@ -205,7 +205,7 @@ describe("what the owner notes about a question", () => {
     await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
     try {
       for (const [who, person] of [["its maker", ana], ["another person", dan], ["the owner, outside the admin", owner]] as const)
-        for (const path of [`/api/quizzes/${id}`, `/api/quizzes?ids=${id}`, "/api/quizzes?mine", "/api/reports", "/api/me/data", "/api/me"]) await ask(who, person, "GET", path);
+        for (const path of [`/api/quizzes/${id}`, `/api/quizzes?ids=${id}`, "/api/quizzes?mine", "/api/reports", "/api/me"]) await ask(who, person, "GET", path);
       for (const path of [`/api/quizzes/${id}/page`, `/quiz/${id}`, `/quiz/${id}.md`, "/admin", `/admin/quizzes/${id}`]) await ask("a visitor", new Person(), "GET", path);
       for (const [tool, input] of [["get_quiz", { id }], ["search_questions", { words: question }]] as const) for (const [who, person] of [["its maker", ana], ["another person", dan]] as const) await ask(who, person, "POST", `/api/tools/${tool}`, input);
       const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
@@ -265,7 +265,7 @@ describe("the addresses", () => {
     expect(wrong).toEqual([]);
     expect(await everythingOf(ana)).toEqual(before);
     expect(told(before)).toContain("wrote"); // the words are looked for where they are
-    expect(told(before)).not.toContain("note");
+    expect(told(before)).not.toContain("note"); // all that is kept about her, too: it may be asked for only a few times
   });
 
   test("no answer that is somebody's own may be kept on the way, or by the browser", async () => {
