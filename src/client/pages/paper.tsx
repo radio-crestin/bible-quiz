@@ -2,7 +2,8 @@ import { useEffect, useState } from "preact/hooks";
 import { PAPERS, wordsOf } from "../../shared/papers";
 import { type Site, siteFacts } from "../api";
 import { toPlace } from "../route";
-import { Page } from "../ui";
+import { titled } from "../../shared/listed";
+import { Page, useTitle } from "../ui";
 import { lang, t } from "../words";
 import { CopyLink } from "../online";
 
@@ -13,6 +14,7 @@ export function PaperPage({ path }: { path: keyof typeof PAPERS }) {
   useEffect(() => toPlace(location.hash), []); // a link to one of its places
   const paper = PAPERS[path];
   const at = lang.value === "ro" ? 0 : 1;
+  useTitle(titled(paper.title[at], lang.value));
   return (
     <Page look="leaflet" title={paper.title[at]} lead={paper.lead[at]}>
       {path === "/assistants" && <McpAddress />}

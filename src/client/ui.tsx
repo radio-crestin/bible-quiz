@@ -13,7 +13,7 @@ import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
-import { counted, everyFew, lang, leaderboardIn, num, t } from "./words";
+import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
@@ -110,6 +110,9 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
     </>
   );
 }
+
+/** The page's own title in the browser, while it is open; null: the site's name. */
+export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTitle.set(title), () => pageTitle.set(null)), [title]);
 
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);
@@ -324,4 +327,20 @@ export function TimeBar({ way, since, until, label, children }: { way: "fills" |
   useGlide(bar, since, until, { back: goes, short: goes ? "1.1em" : "0px", on });
   useGlide(ride, since, until, { back: true, on: goes });
   return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
+}
+
+const FITS_MS = 320;
+
+/** A box as wide as its one line of words, which grows or shrinks smoothly to the new ones when `words` change, and takes what stands beside it along. */
+export function useFits(words: string | number) {
+  const box = useRef<HTMLSpanElement>(null), wide = useRef(0), grows = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const line = box.current?.firstElementChild as HTMLElement | null;
+    if (!line) return;
+    const from = grows.current?.playState === "running" ? box.current!.offsetWidth : wide.current, to = (wide.current = line.offsetWidth);
+    if (!from || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grows.current?.cancel();
+    grows.current = box.current!.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: FITS_MS, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+  }, [words]);
+  return box;
 }
