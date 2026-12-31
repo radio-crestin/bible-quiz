@@ -18,7 +18,6 @@ export const ONLINE = {
   hearHereHint: ["Pornește-l dacă ecranul mare nu are sunet.", "Turn this on if the big screen has no sound."],
   oneRoom: ["Da, împreună", "Yes, together"],
   manyPlaces: ["Nu, separat", "No, apart"],
-  controls: ["Comenzile gazdei", "Host controls"],
   gameSettings: ["Setările jocului", "Game settings"],
   pace: ["Ritmul jocului", "Pace of the game"],
   wallHow: ["Vezi cum", "See how"],

@@ -175,18 +175,18 @@ describe("before a game", () => {
     await page.goto(`${SITE}/${code}`);
     await page.fill("#name", "Ana");
     await goIn(page);
-    const itself = page.getByRole("switch", { name: /^The game moves on by itself/ }), is = (on: boolean) => page.locator(`.switch[aria-checked="${on}"]`, { hasText: "moves on by itself" }).waitFor();
+    const itself = page.locator(".switch", { hasText: "moves on by itself" }), is = (on: boolean) => page.locator(`dialog[open] .switch[aria-checked="${on}"]`, { hasText: "moves on by itself" }).waitFor();
+    await button(page, "Start the game").waitFor();
+    expect(await itself.count()).toBe(0); // only behind the gear, where whoever only hosts has it
+    await button(page, "Game settings").click();
     await is(false);
+    expect(await page.locator(".host-settings :is(h3, .people h2)").allInnerTexts()).toEqual(["Pace of the game", "Is everyone in the same room?", "Sound and music", "1 player"]);
     await itself.click();
     await is(true);
     await itself.click();
     await is(false);
-    await button(page, "Host controls").click(); // and behind the gear, where whoever only hosts has it
-    const there = page.locator("dialog[open] .switch", { hasText: "moves on by itself" });
-    await there.waitFor();
-    expect(await there.getAttribute("aria-checked")).toBe("false");
-    await page.keyboard.press("Escape");
-    await there.waitFor({ state: "detached" });
+    await page.locator(".dialog-close").dispatchEvent("click"); // this browser knows no layers: a press would meet the bar under the window
+    await itself.waitFor({ state: "detached" });
     const dan = await Seat.player(code, { name: "Dan" });
     await button(page, "Start the game").click();
     await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 15_000 });
