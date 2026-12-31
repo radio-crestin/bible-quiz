@@ -1,4 +1,5 @@
 import { Look } from "../film";
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
@@ -19,7 +20,7 @@ import { useStore } from "../store";
 import { music } from "../music";
 import { useSuspense } from "../reveal";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
-import { MusicButton, SoundButton, SoundWaits, muted } from "./music";
+import { MusicButton, OwnSound, SoundWaits, muted } from "./music";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -45,6 +46,7 @@ export function Host({ code }: { code: string }) {
   const [failed, setFailed] = useState("");
   const [picking, setPicking] = useState(false);
   const suspense = useSuspense(view);
+  const [setting, setSetting] = useState(false);
   useAwake();
   useEffect(() => void (view?.phase === "podium" && played()), [view?.phase]);
   useTune(game.say, link === "live");
@@ -80,60 +82,44 @@ export function Host({ code }: { code: string }) {
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
     <div class="host">
-      <TopBar onBack={isOn ? leave : undefined} corner={hears && <SoundButton alone />}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={isOn ? leave : undefined} last={<button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
-      <main class="host-main">
-        <section class="host-now">
-          {view.phase === "lobby" ? <Steps view={view} code={code} onAuto={(on) => game.say({ t: "auto", on })} onEvery={(every) => game.say({ t: "leaderboard", every: every ?? null })} say={game.say} />
-            : view.phase === "podium" ? (
-              <div class="card host-card">
-                <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
-                {suspense ? <p class="host-waits">{t.whoWon}</p> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
-                <div class="row">
-                  <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
-                  <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
-                </div>
+      <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
+        {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
+          : view.phase === "podium" ? (
+            <div class="card host-card">
+              <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
+              {suspense ? <p class="host-waits">{t.whoWon}</p> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+              <div class="row">
+                <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+                <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
               </div>
-            )
-            : <Now view={view} />}
-          {view.next && (
-            <div class="host-next">
-              <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next, isSolo(view))}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
-              </button>
-              {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
-                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : view.phase === "watch" ? t.readOn : t.goOn}</button>
-              )}
             </div>
+          )
+          : <Now view={view} />}
+      </main>
+      {view.next && (
+        <div class="host-next">
+          <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
+            {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next, isSolo(view))}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+          </button>
+          {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
+            <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : view.phase === "watch" ? t.readOn : t.goOn}</button>
           )}
-        </section>
-        <aside class="host-side">
-          {view.phase !== "lobby" && <><ScreenButton view={view} code={code} /><MusicButton /></>}
-          {view.phase === "lobby" && <div class="card play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays={false} disabled={link !== "live"} onChange={() => game.say({ t: "lead", plays: true })} /></div>}
-          <div class={`card room-host ${view.phase === "lobby" ? "early" : ""}`}><h2>{t.roomAsk}</h2><RoomChoice view={view} say={game.say} /></div>
-          <div class="card people">
-            <h2>{counted(view.players, "player")}</h2>
-            {!view.players && <p>{t.noPlayers}</p>}
-            {view.teams ? <TeamPeople view={view} say={game.say} kicks /> : <ul>
-              {view.names!.map((p) => (
-                <li key={p.id} class={p.here ? "" : "away"}>
-                  <span>{p.name}{!p.here && <small> · {p.gone ? t.away : t.paused}</small>}</span>
-                  {view.phase !== "lobby" && <b>{num(p.score)}</b>}
-                  <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => game.say({ t: "kick", id: p.id })}><Icon name="close" /></button>
-                </li>
-              ))}
-            </ul>}
-          </div>
+        </div>
+      )}
+      {setting && (
+        <Settings view={view} code={code} say={game.say} live={link === "live"} hears={hears} onClose={() => setSetting(false)}>
+          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).then(() => setSetting(false), (e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
-          {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).catch((e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
-        </aside>
-      </main>
+        </Settings>
+      )}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
-      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => game.say({ t: "end" })} onClose={() => setEnding(false)} />}
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
       <Reading view={view} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
@@ -178,37 +164,91 @@ function Countdown({ until }: { until: number }) {
   return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
 }
 
-function Steps({ view, code, onAuto, onEvery, say }: { view: View; code: string; onAuto: (on: boolean) => void; onEvery: (every?: number) => void; say: Live["say"] }) {
+/** Before the start: how people come in, who came, and the big screen. All that is set once is in the settings. */
+function Gather({ view, code, say }: { view: View; code: string; say: Live["say"] }) {
   const shared = () => tell({ step: "quiz shared" });
   return (
-    <ol class="steps">
-      <li class={`card ${view.players ? "done" : ""}`}>
-        <h2>{t.peopleJoin}</h2>
-        <p>{t.peopleJoinHint}</p>
-        <div class="join-by">
+    <>
+      <div class="gather">
+        <section class="card join-card">
           <QR text={joinAddress(code)} label={joinAddress(code)} />
           <div>
+            <h2>{t.peopleJoin}</h2>
+            <p>{t.peopleJoinHint}</p>
             <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
             <div class="invites"><CopyLink text={joinAddress(code)} onSend={shared} /><WhatsApp url={joinAddress(code)} onSend={shared} /></div>
           </div>
+        </section>
+        <WallCard view={view} code={code} />
+      </div>
+      <People view={view} say={say} />
+    </>
+  );
+}
+
+/** The big screen in one line. On a computer it opens at once; how to have it on another machine is one press further. */
+function WallCard({ view, code }: { view: View; code: string }) {
+  const [open, setOpen] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const how = () => setOpen(true);
+  return (
+    <section class={`card wall-card ${view.screens ? "on" : ""}`}>
+      <Icon name={view.screens ? "check" : "screen"} />
+      <h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>
+      {inHand ? <button type="button" class="btn small quiet" onClick={how}>{t.wallHow}</button> : (
+        <div class="row">
+          <button type="button" class="link" onClick={how}>{t.wallElsewhere}</button>
+          <button type="button" class="btn small quiet" onClick={async () => setBlocked(!(await openProjector(code)))}>{view.screens ? t.openAnother : t.openScreen}</button>
         </div>
-      </li>
-      <li class={`card ${view.screens ? "done" : ""}`}>
-        <h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>
-        <ScreenButton view={view} code={code} />
-        <MusicButton />
-      </li>
-      <li class="card">
-        <h2>{t.inTeams}</h2>
-        <TeamChoice view={view} say={say} />
-      </li>
-      <li class="card">
-        <h2>{t.startWhenReady}</h2>
-        <p>{counted(view.players, "player")} · {counted(view.questions, "question")}</p>
-        <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={onAuto} />
-        <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={onEvery} />
-      </li>
-    </ol>
+      )}
+      {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
+      {open && <Dialog onClose={() => setOpen(false)} label={t.wallIfYouLike}><div class="wall-window"><h2>{t.wallIfYouLike}</h2><ScreenButton view={view} code={code} /></div></Dialog>}
+    </section>
+  );
+}
+
+/** Everyone in the game, each with a button that removes them. */
+function People({ view, say }: { view: View; say: Live["say"] }) {
+  return (
+    <section class="card people">
+      <h2>{counted(view.players, "player")}</h2>
+      {!view.players && <p>{t.noPlayers}</p>}
+      {view.teams ? <TeamPeople view={view} say={say} kicks /> : <ul>
+        {view.names!.map((p) => (
+          <li key={p.id} class={p.here ? "" : "away"}>
+            <span>{p.name}{!p.here && <small> · {p.gone ? t.away : t.paused}</small>}</span>
+            {view.phase !== "lobby" && <b>{num(p.score)}</b>}
+            <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>
+          </li>
+        ))}
+      </ul>}
+    </section>
+  );
+}
+
+/** Behind the gear: all that is set once or seldom, beside the game, which goes on. What can't be changed any more isn't shown. `children`: what ends the game. */
+function Settings({ view, code, say, live, hears, onClose, children }: { view: View; code: string; say: Live["say"]; live: boolean; hears: boolean; onClose: () => void; children: ComponentChildren }) {
+  const early = view.phase === "lobby";
+  return (
+    <Dialog onClose={onClose} label={t.gameSettings}>
+      <h2 class="settings-name">{t.gameSettings}</h2>
+      <div class="host-settings">
+        {early && <section><h3>{t.playAsk}</h3><PlayOrHost plays={false} disabled={!live} onChange={() => say({ t: "lead", plays: true })} /></section>}
+        {early && (
+          <section>
+            <h3>{t.pace}</h3>
+            <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
+            <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+          </section>
+        )}
+        {early && <section><h3>{t.inTeams}</h3><TeamChoice view={view} say={say} /></section>}
+        <section><h3>{t.roomAsk}</h3><RoomChoice view={view} say={say} /></section>
+        <section><h3>{t.soundPanel}</h3>{hears && <OwnSound />}<MusicButton /></section>
+        {!early && <section class="wall-window"><h3>{view.screens ? t.screenOpen : t.wallIfYouLike}</h3><ScreenButton view={view} code={code} /></section>}
+        {!early && <People view={view} say={say} />}
+        <div class="host-ends">{children}</div>
+      </div>
+    </Dialog>
   );
 }
 
