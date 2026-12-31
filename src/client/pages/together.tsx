@@ -16,7 +16,7 @@ import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Wor
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
-import { QuizDialog } from "./home";
+import { StartDialog } from "../start";
 import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -197,7 +197,7 @@ export function Suggested({ view, me }: { view: View; me: Me }) {
   return (
     <>
       <NextOnes quizId={view.quizId} hint={leads && view.way !== "alone" ? t.pickAnotherHint : undefined} onPick={next} />
-      {open && <QuizDialog quiz={open} onClose={() => setOpen(null)} />}
+      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
 }
