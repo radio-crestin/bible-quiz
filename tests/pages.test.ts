@@ -816,6 +816,107 @@ describe("in a game", () => {
     expect(await page.locator(".team-list", { hasText: "Daniel" }).count()).toBe(1);
   }));
 
+  test("a host's names for the teams are on the phones, and are there again in their next game", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana");
+    /** A new game of the same host, at its page with two teams, with somebody in it. */
+    const game = async () => {
+      const { code, token } = (await ana.send("POST", "/api/games", { quizId: READY })).body;
+      const [dan] = [await Seat.player(code), await Seat.player(code)];
+      await page.goto(SITE);
+      await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId })), [code, token, READY]);
+      await page.goto(`${SITE}/host/${code}`);
+      await button(page, "Game settings").click();
+      await button(page, "2 teams").click();
+      await dan.until((s) => s.view!.teams?.length === 2);
+      return dan;
+    };
+    const first = await game();
+    expect(first.view!.teamNames).toEqual({}); // nothing written: the ready names
+    await button(page, "Team names").click();
+    await page.getByLabel("Team 2", { exact: true }).fill("Blue"); // as the first one is called already
+    await button(page, "Save").click();
+    await page.getByText("Two teams have the same name.").waitFor();
+    await page.getByLabel("Team 2", { exact: true }).fill("🦁🦁"); // no name for a player either: told, not dropped
+    await button(page, "Save").click();
+    await page.getByText("A name needs at least one letter or number.").waitFor();
+    await page.getByLabel("Team 2", { exact: true }).fill("Eagles");
+    await button(page, "Save").click();
+    await first.until((s) => s.view!.teamNames?.[1] === "Eagles");
+    await page.locator(".team-people .team-tag", { hasText: "Eagles" }).waitFor();
+    const next = await game();
+    await next.until((s) => s.view!.teamNames?.[1] === "Eagles");
+    expect(next.view!.teamNames).toEqual({ 1: "Eagles" });
+    // The first one gets the ready name of a team that comes only later: still no two are called the same.
+    await button(page, "Team names").click();
+    await page.getByLabel("Team 1", { exact: true }).fill("white");
+    await button(page, "Save").click();
+    await button(page, "3 teams").click();
+    await page.locator(".team-people .team-tag", { hasText: "White 2" }).waitFor();
+    expect(await page.locator(".team-people .team-tag").allInnerTexts()).toEqual(["white", "Eagles", "White 2"]);
+  }));
+
+  test("who chose what is of the question on the phone, also in the next game in the same room, where the question with that number has fewer answers", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana"), names = ["Noah", "Lot", "Saul", "David"], both = (words: string) => ({ ro: words, en: words });
+    const quiz = async (answers: number) => (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both(`Ark ${answers}`), slides: [{ type: "question", text: both("Who built the ark?"), showText: true, seconds: 60, points: 1000, options: names.slice(0, answers).map((name, i) => ({ text: both(name), correct: !i })) }] })).body.id;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: await quiz(4) })).body, broke: string[] = [];
+    page.on("pageerror", (e) => broke.push(e.message));
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".who-am-i").waitFor();
+    const host = await Seat.open(code, { role: "host", token }), dan = await Seat.player(code, { name: "Dan" });
+    await host.until((s) => s.view?.players === 2);
+    /** One question with this many answers, of which Dan gives this one: what the window says then. */
+    const asks = async (answers: number, dans: number) => {
+      host.next();
+      await host.phase("open", 0);
+      await page.locator("button.tile:enabled").first().click();
+      await Bun.sleep(Math.max(0, host.view!.opensAt - Date.now()) + 100);
+      dan.answer(dans);
+      await host.phase("reveal", 0);
+      await page.locator(".who-key").click();
+      const lists = page.locator(".who-chose section");
+      await lists.nth(dans).getByText("Dan", { exact: true }).waitFor();
+      expect(await lists.locator("h3 .words").allInnerTexts()).toEqual(names.slice(0, answers));
+      expect(await lists.nth(0).locator("li").allInnerTexts()).toEqual(["Ruth"]);
+      expect(await lists.nth(dans).locator("li").allInnerTexts()).toEqual(["Dan"]);
+    };
+    await asks(4, 3);
+    host.next();
+    await host.phase("podium");
+    expect((await ana.send("PUT", `/api/games/${code}/quiz`, { quizId: await quiz(2), token })).status).toBe(204);
+    await host.phase("lobby");
+    await page.locator(".who-am-i").waitFor();
+    await asks(2, 1);
+    expect(broke).toEqual([]);
+  }));
+
+  test("whoever is moved to another team is told on their phone, which one it is, and nobody else; it goes away by itself", () => visit(async (page) => {
+    const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".who-am-i").waitFor();
+    const dan = await Seat.player(code, { name: "Dan" }), host = await Seat.open(code, { role: "host", token });
+    await host.until((s) => s.view?.players === 2);
+    host.say({ t: "teams", teams: 2, names: ["Lions", "Eagles"] });
+    await page.locator(".team-list").waitFor();
+    const player = (name: string) => host.view!.names!.find((p) => p.name === name)!, note = page.locator(".moved-note");
+    const move = async (name: string) => {
+      const team = 1 - player(name).team!;
+      host.say({ t: "move", id: player(name).id, team });
+      await host.until(() => player(name).team === team);
+      return ["Lions", "Eagles"][team]!;
+    };
+    await move("Dan");
+    await dan.until((s) => Boolean(s.view!.me!.moved));
+    expect(await note.count()).toBe(0); // it was not Ruth
+    const team = await move("Ruth");
+    await note.waitFor();
+    expect((await note.innerText()).replace(/\s+/g, " ")).toBe(`The host moved you to ${team}`);
+    await note.waitFor({ state: "detached" });
+  }));
+
   test("the big screen names as many of those away as its line holds, and counts the others", () => visit(async (page) => {
     const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/screen/${code}`);
