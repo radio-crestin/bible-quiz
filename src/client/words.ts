@@ -208,7 +208,6 @@ const WORDS = {
   suggestedMore: ["Încă {n} propuneri", "{n} more suggestions"],
   suggestedOneMore: ["Încă o propunere", "1 more suggestion"],
   suggestedWall: ["Gazda alege. Propune și tu, de pe telefon.", "The host chooses. Suggest one on your phone."],
-  suggestedMine: ["ai ales asta", "your choice"],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
