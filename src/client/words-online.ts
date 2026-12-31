@@ -111,7 +111,7 @@ export const ONLINE = {
   backToResult: ["Înapoi la rezultat", "Back to the result"],
   soloKept: ["Rezultatul e păstrat la", "This result is kept in"],
   soloTop: ["Vreau în clasament", "Put me on the leaderboard"],
-  soloPlace: ["ca „{name}”, cu {points}.", "as “{name}”, with {points}."],
+  soloPlace: ["ca {name}, cu {points}.", "as {name}, with {points}."],
   soloHalf: ["Când joci doar tu, în clasament intră jumătate din puncte: {half} din {all}. Asta pentru că poți opri jocul ca să te gândești.", "When you play alone, half of your points count on the leaderboard: {half} of {all}. That's because you can stop the game to think."],
   playNext: ["Joacă din nou", "Play again"],
   leaveApart: ["Jocul continuă fără tine. Până se termină, poți reveni de pe pagina principală. Îți păstrezi numele și punctele.", "The game continues without you. You can return from the home page before it ends. You keep your name and points."],

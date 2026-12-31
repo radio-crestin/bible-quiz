@@ -115,7 +115,7 @@ describe("the database", () => {
         WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass ORDER BY 1`).all())) {
         const bare = name.replaceAll('"', "");
         const toApp = (await (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = 'clientId'").get(bare))) !== null;
-        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(toApp && { clientId: `app-of-${who}` }) });
+        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(toApp && { clientId: `app-of-${who}` }) });
       }
     }
     const traces = async (who: string) => { const found = []; for (const name of await tables()) if (JSON.stringify(await all(name)).includes(who)) found.push(name); return found; };
