@@ -14,8 +14,8 @@ const listed = (all: Text[]) => all.map((x) => pick(x, lang.value) || t.untitled
 
 const wordsIn = (q: Question, l: Lang) => JSON.stringify([q.text, q.reference, ...(q.explanation ? [q.explanation] : []), ...q.options.map((o) => o.text).filter(filled)].map((x) => x[l].trim()));
 
-/** What players reported in the quizzes this person looks after. When there is nothing: `none`, or nothing at all. */
-export function ReportedQuestions({ none }: { none?: ComponentChildren }) {
+/** What players reported in the quizzes this person looks after. When there is nothing: `none`, or nothing at all. `under`: what else a page has to say about each. */
+export function ReportedQuestions({ none, under }: { none?: ComponentChildren; under?: (one: Report) => ComponentChildren }) {
   const [list, setList] = useState<Report[]>([]);
   const [read, setRead] = useState(false);
   const [fixing, setFixing] = useState<Report | null>(null);
@@ -59,6 +59,7 @@ export function ReportedQuestions({ none }: { none?: ComponentChildren }) {
                   : <span key="" class="fine">{andMore(a.times)}</span>)}</dd>
               </div>
             </dl>
+            {under?.(r)}
             <div class="row end">
               <button type="button" class="btn small quiet" onClick={() => dismiss(r)}>{t.dismiss}</button>
               <button type="button" class="btn small" onClick={() => (setSaid(""), setFixing(r))}><Icon name="pencil" />{t.correct}</button>

@@ -26,6 +26,7 @@ import { pictureFile } from "./pictures";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
+import { OwnerNotes } from "./notes";
 import { newRoom } from "./online";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
@@ -658,6 +659,11 @@ app.post("/api/admin/doubts/undo", async (c) => {
   readAgain(c.get("at"));
   return c.json(null);
 });
+const notes = (c: Context<App>) => new OwnerNotes(c.get("at").DB);
+app.get("/api/admin/notes", async (c) => c.json(await notes(c).all()));
+app.get("/api/admin/notes/list", async (c) => c.json(await notes(c).list(z.object({ from }).parse(c.req.query()))));
+const words = z.string().max(LIMITS.note).transform((said) => said.replaceAll("\0", "").trim());
+app.put("/api/admin/notes", async (c) => c.json(await notes(c).write(z.object({ id: questionId.min(1), quiz: z.string().max(64).optional(), said: words, was: words }).parse(await body(c)))));
 
 app.all("/api/*", missing);
 app.on("GET", ["/top/:id", "/en/top/:id"], (c, next) => {

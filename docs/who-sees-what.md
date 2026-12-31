@@ -11,7 +11,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
 | A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
-| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played | Which quizzes are public, the site's own quizzes, and a wrong question in every quiz that has it |
+| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played; their own notes on questions | Which quizzes are public, the site's own quizzes, a wrong question in every quiz that has it, and their own notes |
 
 An assistant (ChatGPT, Claude) that a person let in works on that person's quizzes. It learns neither their name nor their email.
 
@@ -98,6 +98,9 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
 | `POST /api/admin/doubts/decide` | owner | How many quizzes changed | Corrects that question, keeps it, or takes it out of the ready quizzes |
 | `POST /api/admin/doubts/undo` | owner | | Takes such a decision back |
+| `GET /api/admin/notes` | owner | The notes that this domain's owners wrote for themselves on questions. No other address gives any of them | |
+| `GET /api/admin/notes/list` | owner | The same, each with its question and a quiz that has it | |
+| `PUT /api/admin/notes` | owner | The note as it is now | Writes, changes or takes away the note on one question |
 | `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
 | `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
 | `POST /api/auth/sign-in/social` | anyone | The way to Google | |
