@@ -431,6 +431,34 @@ const made = await ana.send("POST", "/api/made", { title: body.title, questions:
     expect([kept.public, kept.shared.standing, kept.problems, kept.quiz.slides.map((s: any) => [s.id, s.text, s.source.name])]).toEqual([false, "waiting", [], body.questions.map((q: any) => [q.id, q.text, q.source])]);
   });
 
+  test("whoever has no account finds our questions by their words too, never which answer is right nor a tag, and only the first 100", async () => {
+    const guest = new Person(), ana = await Person.signedUp("ana"), look = async (who: Person, more: object = {}) => (await who.send("POST", "/api/questions", { words: "Isus", ...more })).body;
+    const [theirs, hers] = [await look(guest), await look(ana)];
+    expect([theirs.questions.length, theirs.questions.map((q: any) => q.id), theirs.next]).toEqual([10, hers.questions.map((q: any) => q.id), 10]);
+    expect([...new Set(theirs.questions.flatMap((q: any) => Object.keys(q)))].sort()).toEqual(["id", "options", "reference", "text"]);
+    expect([theirs.questions.flatMap((q: any) => q.options), hers.questions.every((q: any) => q.options.some((o: any) => o.correct))]).toEqual([[], true]);
+    const [last, past] = [await look(guest, { from: 90, count: 50 }), await look(guest, { from: 100 })];
+    expect([last.questions.length, last.next, past.questions]).toEqual([10, undefined, []]);
+    expect((await look(ana, { from: 100 })).questions.length).toBe(10);
+    for (const words of ["", "x".repeat(101)]) expect((await guest.send("POST", "/api/questions", { words })).status).toBe(422);
+  });
+
+  test("a question that the person wrote is kept beside ours, in its place; nobody without an account keeps one, and an unfinished one or more than its words is refused", async () => {
+    const ana = await Person.signedUp("ana"), [ours] = (await ana.send("POST", "/api/questions", { words: "Goliat" })).body.questions;
+    const say = (ro: string) => ({ ro, en: "" }), title = { ro: "Al meu", en: "" };
+    const mine = { text: say("Cine a construit corabia?"), options: [{ text: say("Noe"), correct: true }, { text: say("Moise"), correct: false }], reference: say("Geneza 6:14") };
+    const make = (who: Person, ...questions: unknown[]) => who.send("POST", "/api/made", { title, questions });
+    expect((await make(new Person(), mine)).status).toBe(401);
+    for (const bad of [{ ...mine, text: say("") }, { ...mine, options: mine.options.map((o) => ({ ...o, correct: false })) }]) expect((await make(ana, bad)).body.error).toBe("problems");
+    for (const more of [{ id: ours.id }, { source: { name: "Altcineva" } }, { media: { id: "0".repeat(32), kind: "picture" } }]) expect((await make(ana, { ...mine, ...more })).status).toBe(422);
+    expect((await ana.send("GET", "/api/quizzes?mine")).body).toEqual([]);
+    const { body: made } = await make(ana, mine, ours.id), [first, second] = made.quiz.slides;
+    expect([first.text, first.options, first.reference, first.source, second.id, made.public, made.shared.standing]).toEqual([mine.text, mine.options, mine.reference, undefined, ours.id, false, "waiting"]);
+    expect(first.id).toMatch(/^[\w-]{36}$/);
+    // It is lent to nobody: the search doesn't find it.
+    expect((await ana.send("POST", "/api/questions", { words: "construit corabia" })).body.questions.map((q: any) => q.id)).not.toContain(first.id);
+  });
+
   test("when the AI fails, the person is told, and that counts for them too; past the limit they are told as well", async () => {
     const ana = await Person.signedUp("ana");
     for (let i = 0; i < 2; i++) expect((await ana.send("POST", "/api/wish", { wish: "broken" })).body.error).toBe("ai");

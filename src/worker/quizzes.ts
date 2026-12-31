@@ -15,7 +15,7 @@ import { matching } from "./find";
 import { Media } from "./media";
 import { line } from "./line";
 import { type OnShelf, inOrder } from "./plays";
-import { type Asked, distinct, findQuestions, withPublic } from "./questions";
+import { type Asked, type Found, distinct, findQuestions, withPublic, withoutAnswer } from "./questions";
 import { seek } from "./seek";
 
 const PER_PERSON = 200;
@@ -59,6 +59,8 @@ export const backInLine = (changed: SQL, now: number) => ({
 export const lookedAfterBy = (viewer: { id: string | Placeholder; owner: boolean }) => (viewer.owner ? or(eq(quizzes.ownerId, viewer.id), isNull(quizzes.ownerId))! : eq(quizzes.ownerId, viewer.id));
 /** The most quizzes in one answer. */
 const PAGE = 100;
+/** How many of the questions found for the same words whoever has no account can go through. */
+const TO_GUESTS = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why"> & { questions: number; updated_at: number; card: string };
 const CARD = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, share: quizzes.share, share_why: quizzes.shareWhy, questions: quizzes.questions, updated_at: quizzes.updatedAt, card: sql<string>`${quizzes.card}` };
@@ -268,6 +270,14 @@ export class Quizzes {
   async questions(asked: Asked) {
     need(this.viewer);
     return searching(() => findQuestions(this.db, asked));
+  }
+
+  /** The same search for whoever puts a quiz together on the page. Without an account they see what the questions are, never which answer is right, nor a tag, which may be the answer; and only the first of them. */
+  async toPick(words: string, from: number, count: number): Promise<Found> {
+    if (this.viewer) return this.questions({ words, from, count });
+    if (from >= TO_GUESTS) return { total: 0, questions: [], sources: [] };
+    const { next, ...found } = await searching(() => findQuestions(this.db, { words, from, count: Math.min(count, TO_GUESTS - from) }));
+    return { ...found, ...(next !== undefined && next < TO_GUESTS && { next }), questions: found.questions.map(withoutAnswer) };
   }
 
   /** The questions that come closest to a subject, as short as an assistant needs them to choose. No model of ours is asked: it is one itself. */
