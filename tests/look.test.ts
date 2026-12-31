@@ -99,6 +99,17 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
 
+test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
+  const phone = await Bun.file("src/client/phone.tsx").text(), place = /<div class="([\w-]+)"><h1>\{slide\.text \?/.exec(phone)![1]!;
+  expect(phone).toContain("words(asks, asks.parentElement!)");
+  const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => ({ of: of!.trim(), says: says! }));
+  const cards = rules.filter(({ of }) => /^\.turn \.sheet(\.pictured)?(:not\(.*\))?$/.test(of));
+  expect(cards.find(({ of }) => of === ".turn .sheet")!.says).toContain("grid-template: minmax(0, 1fr) / minmax(0, 1fr);");
+  for (const { of, says } of cards) expect({ of, rows: /grid-template(-rows)?: (?!minmax\(0, 1fr\))/.test(says), loose: /(place|align)-content: (?!stretch)/.test(says) }).toEqual({ of, rows: false, loose: false });
+  expect(rules.find(({ of }) => of === `.turn .${place}`)?.says).toMatch(/grid-template-columns: minmax\(0, 1fr\);.* min-height: 0;/); // else it grows with the words after all, or as wide as a long one
+  for (const file of new Bun.Glob("*.css").scanSync("src/client/styles")) if (file !== "game.css") expect(await css(file.slice(0, -4))).not.toMatch(new RegExp(`\\.${place}\\b`)); // a name of its own: the rules of another page once reached in here
+});
+
 test("for less motion there are no transitions at all: with a very short one, letters that are made to fit are measured as they were before", async () => {
   const [, calm] = /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{([^}]*)\}/.exec(await css("base")) ?? [];
   expect(calm).toContain("transition: none !important");
