@@ -102,6 +102,26 @@ describe("the database", () => {
     expect(await db.read.select({ n: count() }).from(t)).toEqual([{ n: 5 }]);
   });
 
+  test("an error says what went wrong, and nothing of what people wrote: neither what is in the row nor a value that could not be read", async () => {
+    const { db } = await freshDatabase(), secret = "ana@example.com";
+    await db.pool.query("CREATE TABLE somebody (email TEXT UNIQUE CHECK (email <> 'x'), age INT NOT NULL)");
+    await db.pool.query("INSERT INTO somebody VALUES ($1, 1)", [secret]);
+    const person = pgTable("somebody", { email: text(), age: integer() });
+    for (const [what, ask] of [
+      ["duplicate key", () => db.write((orm) => orm.insert(person).values({ email: secret, age: 2 }))],
+      ["null value in column \"age\"", () => db.write((orm) => orm.insert(person).values({ email: `b${secret}` }))],
+      ["type integer", () => db.write((orm) => orm.update(person).set({ age: sql`email::int` }))],
+      ["type date", () => db.pool.query("SELECT email::date FROM somebody")],
+      ["type json", () => db.pool.query("SELECT ('{\"' || email)::json FROM somebody")],
+      ["array literal", () => db.pool.query("SELECT email::int[] FROM somebody")],
+      ["tsquery", () => db.pool.query("SELECT (email || ' & |')::tsquery FROM somebody")],
+      ["regular expression", () => db.pool.query("SELECT 'a' ~ ('[' || email) FROM somebody")],
+    ] as [string, () => Promise<unknown>][]) {
+      const error = await ask().then(() => null, (error: Error) => error), all = [error?.message, error?.stack, ...Object.values(error ?? {})].join(" ");
+      expect([error?.message, all.includes("ana@")]).toEqual([expect.stringContaining(what), false]);
+    }
+  });
+
   test("a connection that the database ends is an error for its query, and the next one works", async () => {
     const { db } = await freshDatabase();
     const quiet = spyOn(console, "error").mockImplementation(() => {});

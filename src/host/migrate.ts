@@ -14,7 +14,7 @@ const ONE_AT_A_TIME = 7_015_002;
 const BUSY = ["55P03", "40P01"];
 
 export interface Patience {
-  /** How long a change may stand in line for a table, in ms: whoever comes after it waits too, so the site stands still meanwhile. */
+  /** How long a change may stand in line for a table, in ms: whoever comes after it waits too, and soon the whole site, whose connections they hold. */
   wait?: number;
   /** Then it lets everyone through for three times as long, and stands in line again, until so much time has passed in all. */
   most?: number;
@@ -27,7 +27,7 @@ const enter = (client: PoolClient, part: string | null) => client.query(`SET LOC
 const ranIn = async (client: PoolClient) => new Set((await client.query<{ name: string }>("SELECT name FROM migration")).rows.map((r) => r.name));
 
 /** `domains`: the other parts, each made if it is not there. Gives back what ran now. */
-export async function migrate(db: Database, folder: string, domains: readonly string[] = [], { wait = 1000, most = 300_000 }: Patience = {}): Promise<Ran[]> {
+export async function migrate(db: Database, folder: string, domains: readonly string[] = [], { wait = 300, most = 300_000 }: Patience = {}): Promise<Ran[]> {
   const files = await filesIn(folder), until = Date.now() + most;
   // The main part comes last: it has the most visitors, and what is changed there is closed to them until all is done.
   const work = async (client: PoolClient) => {
@@ -53,12 +53,12 @@ export async function migrate(db: Database, folder: string, domains: readonly st
     }
     return all;
   };
-  for (;;) {
+  for (let told = false; ; told = true) {
     try {
       return await db.transaction(work);
     } catch (error) {
       if (!BUSY.includes((error as { code?: string }).code ?? "") || Date.now() + 4 * wait > until) throw error;
-      console.log(`${(error as Error).message}: nothing was changed, and it is tried again`);
+      if (!told) console.log(`${(error as Error).message}: nothing was changed, and it is tried again until ${new Date(until).toISOString()}`);
       await new Promise((ok) => setTimeout(ok, 3 * wait));
     }
   }

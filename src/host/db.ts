@@ -67,9 +67,13 @@ class Session extends NodePgSession<any, any> {
 /** The one who writes holds this lock until its transaction ends. Other programs on this database may write beside it, and so may each other part of it. */
 const WRITES = 7_015_001;
 
-/** PostgreSQL says in an error's details what was in the row, such as somebody's email, and errors go to the log. */
+/** PostgreSQL says in an error's details what was in the row, such as somebody's email, and in its message the value that it could not read. Errors go to the log. */
 function withoutData(error: unknown) {
-  if (error instanceof Error) for (const field of ["detail", "where", "internalQuery"]) delete (error as unknown as Record<string, unknown>)[field];
+  if (!(error instanceof Error)) return error;
+  for (const field of ["detail", "where", "internalQuery"]) delete (error as unknown as Record<string, unknown>)[field];
+  const said = error.message, unread = String((error as { code?: string }).code).startsWith("22");
+  error.message = unread ? said.replace(/"[^]*"/, '"…"') : said.replace(/: "[^]*/, ': "…"');
+  if (error.message !== said) error.stack = error.stack?.replace(said, () => error.message);
   return error;
 }
 
