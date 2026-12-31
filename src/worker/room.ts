@@ -601,12 +601,13 @@ export class GameRoom extends LiveObject<Env> {
     return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch" || (game.waits && (phase === "reveal" || phase === "board" || phase === "info")));
   }
 
-  /** Who starts a game among friends: whoever opened it or, once they are gone, the first one here. */
+  /** Who leads a game among friends: whoever opened it or, once they are gone, the first one here. */
   private leads(seat: Seat): boolean {
     if (this.game!.alone) return Boolean(seat.id);
     if (this.game!.state.way !== "friends" || !seat.id) return false;
-    if (this.hosts.size && (seat.host || !this.lends)) return seat.host;
-    return seat.id === this.first;
+    if (seat.host) return true;
+    // Where nothing goes on until somebody presses, it waits for them a while also when their line fell, as when they load the page again.
+    return (this.mayLend ? this.lends : !this.hosts.size) && seat.id === this.first;
   }
 
   /** The first player here: where nothing goes on until they press, one who has the game in front of them. */
@@ -631,12 +632,11 @@ export class GameRoom extends LiveObject<Env> {
     return waits && state.phase !== "lobby" && state.phase !== "podium";
   }
 
-  /** Whether whoever opened the game is there: on a page of their own, or playing with the game in front of them. */
+  /** Whether whoever opened the game is there, with the game in front of them. A big screen of theirs says nothing of that: it stays on in the room when they are gone. */
   private watchLead(now: number) {
     if (!this.up || !this.game?.waits) return;
     const { state } = this.game;
-    const looks = ({ role, id }: Seat) => role !== "player" || Boolean(id && !this.game!.players.get(id)?.away);
-    const there = [...this.hosts].some((ws) => looks(this.seats.get(ws)!));
+    const there = [...this.hosts].some((ws) => { const { id } = this.seats.get(ws)!; return Boolean(id && !this.game!.players.get(id)?.away); });
     if (there === !state.unledAt) return;
     state.unledAt = there ? 0 : now;
     this.save();

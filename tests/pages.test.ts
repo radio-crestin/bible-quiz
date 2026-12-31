@@ -195,7 +195,7 @@ describe("before a game", () => {
     await Bun.sleep(750); // sooner, a press is taken for the second one of a double tap
     expect([dan.view!.phase, dan.view!.index]).toEqual(["reveal", 0]);
     await button(page, "Next").click();
-    await dan.until((s) => s.view!.phase !== "reveal");
+    await dan.phase("board");
   }));
 
   test("a double tap on Continue, or Enter held down, only shows the room question: no game begins", () => visit(async (page) => {

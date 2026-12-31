@@ -529,7 +529,7 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
 test("among friends whoever leads takes each step where the game doesn't move on by itself; when they look away or are gone for a while, the first player who is there may too, until they are back", async () => {
   const token = "the-one-who-opened-it", away = 20_000;
   const now = (phone: Phone) => phone.views.at(-1)!;
-  for (const how of ["looks away", "is gone"] as const) {
+  for (const how of ["looks away", "is gone", "is gone, with their big screen still on"] as const) {
     const room = one(rooms, `steps-${how}`);
     await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends");
     const comesIn = async (name: string, host = false) => {
@@ -538,6 +538,7 @@ test("among friends whoever leads takes each step where the game doesn't move on
       return phone;
     };
     const [ana, dan, eva] = [await comesIn("Ana", true), await comesIn("Dan"), await comesIn("Eva")], presses = (phone: Phone) => says(room, phone, { t: "next", phase: now(phone).phase, index: now(phone).index });
+    if (how.endsWith("on")) await says(room, line(room, { role: null, id: null, host: false }), { t: "hello", role: "screen", token });
     expect([ana, dan].map((p) => now(p).auto)).toEqual([true, undefined]); // only whoever leads has the switch
     await says(room, dan, { t: "auto", on: false });
     expect(now(ana).auto).toBe(true);
@@ -555,7 +556,8 @@ test("among friends whoever leads takes each step where the game doesn't move on
     if (how === "looks away") await says(room, ana, { t: "away", on: true });
     else await drops(room, ana);
     await pass(room, away - 1000);
-    if (how === "looks away") expect(now(dan).me!.leads).toBe(false);
+    await presses(dan);
+    expect([how, now(dan).me!.leads, now(dan).phase]).toEqual([how, false, "reveal"]);
     await pass(room, 2000);
     expect([how, now(dan).me!.leads, now(eva).me!.leads]).toEqual([how, true, false]);
     await presses(eva);
