@@ -1287,8 +1287,12 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   expect((await new Person().send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })).status).toBe(401);
 }));
 
-test("a quiz's own page says its name in the browser, keeps its questions closed until asked for, and starts a game; a list leads to it", () => visit(async (page) => {
-  await page.goto(`${SITE}/en/quizzes/people#joseph`);
+test("a quiz's own page says its name in the browser, keeps its questions closed until asked for, and starts a game; the lists lead to it", () => visit(async (page) => {
+  // A subject in the list of all of them opens the list it is in at that subject, not at its top.
+  await page.goto(`${SITE}/en/quizzes`);
+  await page.locator('.subject-links a[href="/en/quizzes/people#joseph"]').click();
+  await page.waitForFunction(() => document.activeElement?.id === "joseph");
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/en/quizzes/people#joseph");
   await page.locator(`.quiz-links a[href="/en/quiz/${READY}"]`).click();
   const asks = page.locator(".quiz-asks details");
   await asks.waitFor();
@@ -1306,4 +1310,14 @@ test("a quiz's own page says its name in the browser, keeps its questions closed
   await choose(page, "Just me");
   await button(page, "Play").click();
   await page.waitForURL(/\/en\/\d{6}$/);
+}));
+
+test("a quiz without a picture has its name on its cover, away from the edges", () => visit(async (page) => {
+  const { body } = await (await Person.signedUp("ana")).send("POST", "/api/quizzes", { format: "bible-quiz/1", title: { ro: "Iona", en: "Jonah" }, slides: [{ type: "question", text: { ro: "Cine?", en: "Who?" }, options: [{ text: { ro: "Iona", en: "Jonah" }, correct: true }, { text: { ro: "Ilie", en: "Elijah" } }] }] });
+  await sql(`UPDATE quiz SET public = 1 WHERE id = '${body.id}'`);
+  await page.goto(`${SITE}/en/quiz/${body.id}`);
+  const cover = page.locator(".quiz-play > .face");
+  expect(await cover.innerText()).toBe("Jonah");
+  const space = await cover.evaluate((face) => { const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(face); return [paddingLeft, paddingRight, paddingBottom].map(parseFloat); });
+  expect(Math.min(...space)).toBeGreaterThanOrEqual(12);
 }));

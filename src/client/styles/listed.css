@@ -2,6 +2,7 @@
 .quiz-page { width: min(940px, 100%); }
 .quiz-play { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; }
 .quiz-play > :is(.picture, .face) { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 16px; object-fit: cover; }
+.quiz-play > .face { padding: 16px 20px; }
 @media (max-width: 759px) { .quiz-play { grid-template-columns: minmax(0, 1fr); gap: 16px; } .quiz-play > :is(.picture, .face) { aspect-ratio: auto; height: clamp(130px, 24dvh, 260px); } }
 .quiz-page > .card { padding: 20px; } .quiz-page > .card > h2 + * { margin-top: 10px; }
 .quiz-asks { display: grid; gap: 12px; } .quiz-asks summary { width: fit-content; padding: 8px 0; font: 800 1.15rem var(--loud); color: var(--blue6); cursor: pointer; }

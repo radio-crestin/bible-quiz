@@ -139,5 +139,5 @@ document.addEventListener("click", (e) => {
     history.replaceState(history.state, "", link.hash); // not a step of its own: the way back leaves the page
     return toPlace(link.hash);
   }
-  go(link.pathname + link.search);
+  go(link.pathname + link.search + link.hash); // the page that opens goes to its place itself, once it is drawn: toPlace
 });
