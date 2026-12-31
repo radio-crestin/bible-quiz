@@ -732,28 +732,34 @@ describe("a quiz of one's own from our questions", () => {
     expect(await rows(page)).toBe(0);
   }));
 
-  test("the box itself shows what is being done, as it begins, and nothing around it says how; what is quick or fails leaves nothing of it behind", () => visit(async (page) => {
+  test("the box itself shows what is being done, as the site tells it, and nothing around it says how; what is quick or fails leaves nothing of it behind", () => visit(async (page) => {
+    // The site's own lines are in tests/wish.test.ts. Here they come one by one, when this test says so: this light browser gets a whole answer at once.
+    await page.addInitScript(() => {
+      const real = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        if (!String(url).endsWith("/wish") || !(globalThis as any).slow) return real(url, init);
+        return { ok: true, status: 200, body: new ReadableStream({ start: (to) => void ((globalThis as any).tell = (what: object) => to.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(what)}\n\n`))) }) };
+      }) as typeof fetch;
+    });
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
-    // What the page shows, each time it changes, and never a step before the server said so.
-    await page.evaluate(() => {
-      const seen: string[] = ((globalThis as any).seen = []);
-      new MutationObserver(() => {
-        const box = document.querySelector(".wish-box")!, now = `${box.querySelector(".turns") ? "turns" : "still"} ${[...box.querySelectorAll(".steps-now li")].map((li) => li.className || "-").join(" ")}`.trim();
-        if (seen.at(-1) !== now) seen.push(now);
-      }).observe(document.body, { subtree: true, childList: true, attributes: true });
-    });
-    const seen = () => page.evaluate(() => (globalThis as any).seen.splice(0) as string[]);
+    await page.evaluate(() => void ((globalThis as any).slow = true));
+    const box = () => page.evaluate(() => [document.querySelectorAll(".wish-box .turns").length, ...[...document.querySelectorAll(".wish-box .steps-now li")].map((li) => li.className)]);
+    const tell = async (what: object) => { await page.evaluate((what) => (globalThis as any).tell(what), what); await Bun.sleep(100); };
     await ask(page, "8 questions about Moses in his old age");
-    await page.locator(".steps-now .now", { hasText: "Choosing and ordering" }).waitFor();
-    expect(await page.locator("#wish").evaluate((box) => (box as HTMLTextAreaElement).readOnly)).toBe(true);
-    await page.locator(".picked li").first().waitFor();
-    const all = await seen();
-    expect(all.filter((s) => s !== "still")).toEqual(["turns - - -", "turns now - -", ...(all.includes("turns done now -") ? ["turns done now -"] : []), "turns done done now"]);
-    expect(await page.locator(".steps-now, .turns").count()).toBe(0);
-    await ask(page, "broken");
+    await page.locator(".turns").waitFor();
+    expect([await box(), await page.locator("#wish").evaluate((box) => (box as HTMLTextAreaElement).readOnly)]).toEqual([[1, "", "", ""], true]); // at once, before the site says a word
+    for (const [step, shown] of [["verses", ["now", "", ""]], ["questions", ["done", "now", ""]], ["choosing", ["done", "done", "now"]]] as const) {
+      await tell({ step });
+      expect(await box()).toEqual([1, ...shown]);
+    }
+    await tell({ error: "ai" });
     await page.getByText("We couldn't choose the questions just now.").waitFor();
-    expect([await page.locator(".steps-now, .turns").count(), await rows(page)]).toEqual([0, 8]);
+    expect(await box()).toEqual([0]);
+    await page.evaluate(() => void ((globalThis as any).slow = false));
+    await ask(page, "8 questions about Moses");
+    await page.locator(".picked li").first().waitFor();
+    expect([await box(), await rows(page)]).toEqual([[0], 8]);
     for (const at of ["/make", "/en/make", "/", "/en/"]) {
       await page.goto(SITE + at);
       await page.locator("#wish").waitFor();
@@ -778,7 +784,7 @@ describe("a quiz of one's own from our questions", () => {
     expect([words.title, /\S/.test(words.description), words.inputSchema.type]).toEqual(["Search the public questions", true, "object"]);
     if (which === "now") expect([search.annotations, away.annotations.consequentialHint]).toEqual([{ readOnlyHint: true, untrustedContentHint: true, consequentialHint: false }, true]);
     else expect([words.annotations, away.naturalLanguageProperties.annotations.effectHint, typeof words.outputSchema, await page.evaluate(() => (globalThis as any).ready.then(() => "all there"))]).toEqual([{ effectHint: "none", outputTrustHint: "untrusted", audienceHint: "user" }, "consequential", "object", "all there"]);
-    const run = (name: string, input: unknown) => page.evaluate(([name, input]) => (globalThis as any).tools[name as string].execute(input, { signal: new AbortController().signal }).catch((e: Error) => ({ refused: e.message })), [name, input] as const) as Promise<any>;
+    const run = (name: string, input: unknown) => page.evaluate(([name, input]) => (globalThis as any).tools[name as string].execute(input, { signal: new AbortController().signal }), [name, input] as const) as Promise<any>;
     const found = await run("search_questions", { closest: { passages: ["Psalms 90:12", "Lamentations 3:22-23"], words: ["numără zilele"] }, language: "ro", count: 10 });
     expect([found.questions.length, found.questions.some((q: any) => q.verse.startsWith("Psalmii 90:12"))]).toEqual([10, true]);
     expect(JSON.stringify(found).length).toBeLessThan(3500);
@@ -786,9 +792,9 @@ describe("a quiz of one's own from our questions", () => {
     expect(made).toMatchObject({ slides: 10, problems: [], public: false });
     await page.getByText("The end of the year").first().waitFor(); // the page shows it at once
     // What is refused is said in words to act on; and without an account there are no right answers for it either.
-    expect((await run("get_quiz", { id: "nothing-here" })).refused).toContain("list_quizzes gives the ids");
+    expect((await run("get_quiz", { id: "nothing-here" })).error).toContain("list_quizzes gives the ids");
     await page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
-    expect((await run("search_questions", { closest: { words: ["Moise"] } })).refused).toContain("not signed in");
+    expect((await run("search_questions", { closest: { words: ["Moise"] } })).error).toContain("not signed in");
   }));
 
   test("once the day's are used up, whoever has no account is asked to sign in, and then their wish goes on by itself; whoever has one is told to write to us", () => visit(async (page) => {

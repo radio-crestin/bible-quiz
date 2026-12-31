@@ -31,7 +31,7 @@ The model never writes a word that anyone sees. An assistant that searches for i
 
 After a change to the prompts, try narrow wishes several times with the real model, such as "Tihic", "măslini", "5 about Ruth, 5 about Esther, 5 about Deborah"; one good run proves nothing.
 
-Measured on 2026-12-31 on a fast PC, 17 wishes three times each: from 8.3 to 2.7 seconds in the middle, the slowest from 16.9 to 4.3, and from 0.15 to 0.09 US cents a search; the old way found nothing in 15 of 48 searches, this one always something.
+Measured on 2026-12-31 on a fast PC, 17 wishes three times each: from 8.3 to 2.7 seconds in the middle, the slowest from 16.9 to 4.3, and from 0.15 to 0.09 US cents a search; the old way found nothing in 15 of 48 searches, this one always something. Of the questions it chose, 71 to 73 in 100 were marked as fitting well by the same model with time to think, and of the old way's, which were fewer, 78; 5 and 1 as not belonging there.
 
  Each step is told to the page as it begins (`src/worker/events.ts`).
 

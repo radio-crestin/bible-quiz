@@ -30,9 +30,9 @@ export async function offerTools() {
   const offered = call<Offered[]>("GET", "/api/tools");
   const all = offered.then((tools) => Promise.all(tools.map(async ({ name, title, description, inputSchema, readOnly = false, destructive = false }) => {
     const execute: Execute = async (input, options) => {
-      // What was refused is said in words that an assistant can act on.
-      const answer = await call("POST", `/api/tools/${name}`, input, options?.signal).catch((error) => { throw error instanceof Failed ? new Error(error.detail ?? error.fault) : error; });
-      if (!readOnly) watchers.forEach((tell) => tell());
+      // What was refused is said in words that an assistant can act on, as an answer: of an error Chrome 161 tells it no more than "Tool execution failed".
+      const answer = await call<object>("POST", `/api/tools/${name}`, input, options?.signal).catch((error) => { if (error instanceof Failed) return { error: error.detail ?? error.words }; throw error; });
+      if (!readOnly && !("error" in answer)) watchers.forEach((tell) => tell());
       return answer;
     };
     // What people wrote in their quizzes may say anything: an assistant should not take it for orders.
