@@ -49,7 +49,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
-      if (phase === "reveal" && (hosts || me?.result)) cues.told(me?.result ?? { right: true, answered: true });
+      if (phase === "reveal" && (hosts || me?.result)) cues.told(me?.result ? { ...me.result, right: me.result.right || Boolean(me.result.close) } : { right: true, answered: true });
       if (phase === "podium" && !suspenseUntil(view)) cues.over(hosts || (me?.score ?? 0) > 0);
     } else if (next) cues.quiet();
     if (phase === "open") cues.think((view.closesAt - clock()) / 1000);

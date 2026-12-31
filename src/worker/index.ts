@@ -376,8 +376,8 @@ app.post("/api/questions", async (c) => {
   return c.json(await (await quizzesFor(c)).toPick(words, from, count), 200, { "cache-control": "no-store" });
 });
 /** What somebody writes of a question while they put a quiz together. All else about it, such as where it is from, is not theirs to say here. */
-const { text, options, reference, explanation } = question.shape;
-const written = z.strictObject({ text, options, reference, explanation });
+const { text, options, typed, reference, explanation } = question.shape;
+const written = z.strictObject({ text, options, typed, reference, explanation });
 /**
  * A quiz put together on the page, kept as the person's own, and waiting for the owner's yes to be for everyone: our questions by their ids, each word for word as it is here,
  * and those the person wrote, whole. Nobody without an account keeps any.

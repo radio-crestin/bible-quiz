@@ -27,4 +27,4 @@ export interface OpenLobby { quizId: string; title: Text; waiting: number; start
 
 /** A quiz's questions, word for word, and what they bring. Results are only compared where all of it is the same. */
 export const rulesOf = (slides: Slide[]) =>
-  JSON.stringify(slides.flatMap((s) => (s.type === "question" ? [[s.points, s.seconds, s.text.ro, s.text.en, s.options.map((o) => [Boolean(o.correct), o.text.ro, o.text.en])]] : [])));
+  JSON.stringify(slides.flatMap((s) => (s.type === "question" ? [[s.points, s.seconds, s.text.ro, s.text.en, s.options.map((o) => [Boolean(o.correct), o.text.ro, o.text.en]), ...(s.typed ? [s.typed] : [])]] : [])));

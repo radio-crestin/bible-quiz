@@ -17,6 +17,7 @@ import { WallVerse } from "../wall-verse";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
+import { RightOne } from "../typed";
 import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
@@ -314,16 +315,16 @@ function Question({ view }: { view: View }) {
           <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
             {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
             {slide.media && !told && <Look of={slide.media} large />}
-            <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
+            <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 && !slide.typed ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
-          {told && <div class="bars"><Graph counts={slide.counts!} correct={slide.correct!} /></div>}
+          {told && <div class="bars"><Graph counts={slide.counts!} typed={slide.typed} correct={slide.correct!} /></div>}
         </div>
         <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
           <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
         </TimeBar>
-        <div ref={tiles} class={`tiles ${told ? "voted" : ""} of-${slide.options?.length ?? 0}`}>
-          {open && slide.options!.map((o, n) => (
+        <div ref={tiles} class={`tiles ${told ? "voted" : ""} ${slide.typed ? "writes" : ""} of-${slide.options?.length ?? 0}`}>
+          {open && slide.typed ? told ? <RightOne typed={slide.typed} right={slide.options!} large /> : <div class={`tile tells ${goes ? "" : "dim"}`}><Icon name="phone" /><span class="tile-text">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</span></div> : open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
             </Tile>

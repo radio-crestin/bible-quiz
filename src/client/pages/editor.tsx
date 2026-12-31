@@ -12,6 +12,7 @@ import { type FileWindows, fileWindows, newInfo, newQuestion, newVideo } from ".
 import { MediaBox } from "../media";
 import { COMING, type Upload, askStandings, notes, replaced as before, standings, uploadOf, whyFailed } from "../uploads";
 import { StartDialog } from "../start";
+import { HowToAnswer, RightAnswers } from "../typed";
 import { Share, Stands, WhyNot, justSaved } from "../share";
 import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
@@ -22,7 +23,7 @@ import { counted, lang, num, pointsStay, t } from "../words";
 import { fill } from "../words-look";
 import { Login } from "./account";
 
-export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, video: t.problemVideo, file: t.problemFile })[p];
+export const problemWords = (p: Problem) => ({ title: t.problemTitle, empty: t.problemEmpty, text: t.problemText, options: t.problemOptions, correct: t.problemCorrect, answer: t.problemAnswer, video: t.problemVideo, file: t.problemFile })[p];
 /** On a phone, upright or on its side, there is room for one thing at a time: the list of slides, or one of them. The same as in panel.css. */
 const phone = media("(max-width: 760px), (max-height: 480px)");
 /** A finger can't drag the slides themselves, as that moves the page: they get a handle. */
@@ -350,7 +351,8 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
               onDragOver={(e) => dragged !== null && e.preventDefault()} onDrop={(e) => (e.preventDefault(), dragged !== null && dragged !== i && move(dragged, i), setDragged(null))}>
               <button type="button" class="strip-item" aria-current={at === i} onClick={() => show(i)}>
                 <b>{i + 1}</b><span>{pick(s.text, lang.value) || ({ info: t.addInfo, question: t.addQuestion, video: t.videoPage }[s.type])}</span>
-                {s.type === "question" && <span class="minis" aria-hidden="true">{TILES.map(({ name }, n) => <i key={n} class={`${name} ${s.options[n]?.correct ? "on" : ""}`} />)}</span>}
+                {s.type === "question" && s.typed && <span class="minis typed">{s.typed === "number" ? t.isNumber : t.isText}</span>}
+                {s.type === "question" && !s.typed && <span class="minis" aria-hidden="true">{TILES.map(({ name }, n) => <i key={n} class={`${name} ${s.options[n]?.correct ? "on" : ""}`} />)}</span>}
                 {s.type !== "info" && (s.media || s.type === "video") && <i><Icon name={s.type === "video" || s.media?.kind === "video" ? "film" : "image"} /></i>}
                 {s.type === "question" && !s.showText && <i title={t.readAloud}><Icon name="ear" /></i>}{(slideProblems(s).length > 0 || isBad(s)) && <Mark />}
               </button>
@@ -631,7 +633,8 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
         <Field of={slide.text} lg={lg} max={LIMITS.question} hint={t.questionHere} label={t.questionHere} lines="one" fresh={fresh} onChange={(text) => put({ text })} />
         {media && <MediaBox slide={slide} put={put as (part: Partial<Slide>) => void} done={media} />}
       </div>
-      <div class="options">
+      <HowToAnswer slide={slide} put={put} />
+      {slide.typed ? <RightAnswers slide={slide} put={put} field={(of, label, onChange) => <Field of={of} lg={lg} max={LIMITS.option} hint="" label={label} lines="one" onChange={onChange} />} /> : <div class="options">
         {TILES.map(({ name }, n) => {
           const o = slide.options[n] ?? { text: { ro: "", en: "" }, correct: false };
           const label = `${t.option} ${n + 1}`;
@@ -643,11 +646,11 @@ export function QuestionForm({ slide, lg, put, fresh = false, wordsOnly = false,
             </div>
           );
         })}
-      </div>
+      </div>}
       </div>
       {children}
       {slide.media?.kind === "video" && !wordsOnly && <p class="fine">{t.videoFirst}</p>}
-      {right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
+      {!slide.typed && right !== 1 && !(children as unknown[])?.length && <p class="fine">{right ? t.manyRight : t.tickHint}</p>}
       <div class="settings">
         {!wordsOnly && <><label>{t.seconds}<select value={slide.seconds ?? ""} onChange={(e) => put({ seconds: Number(e.currentTarget.value) || undefined })}><option value="">{t.byWords}: {secondsFor({ ...slide, seconds: undefined })}{"\u00a0"}s</option>{[...new Set([...TIMES, slide.seconds ?? 5])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{counted(s, "second")}</option>)}</select></label>
           <Points value={slide.points} onChange={(points) => put({ points })} /></>}
