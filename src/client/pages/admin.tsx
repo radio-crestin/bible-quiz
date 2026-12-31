@@ -425,6 +425,7 @@ function Read({ id }: { id: string }) {
         </div>
       )}
       <ol class="slides">{slides.map((s, i) => <Shown key={i} slide={s} n={i + 1} files={quiz.files} waits={quiz.waits} />)}</ol>
+      {quiz.quiz.warmUp?.on && quiz.quiz.warmUp.questions.length > 0 && <><h2>{t.warmUp}</h2><ol class="slides">{quiz.quiz.warmUp.questions.map((q, i) => <Shown key={i} slide={q} n={i + 1} files={{}} waits={false} />)}</ol></>}
       {waits && (
         <div class="decide">
           {problems.length > 0 && <p class="error">{a.unfinished}</p>}

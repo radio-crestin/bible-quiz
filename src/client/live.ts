@@ -4,6 +4,7 @@ import { heldUntil } from "./pace";
 import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
 import { lang } from "./words";
+import type { Question } from "../shared/quiz";
 import { stepOf } from "../shared/steps";
 import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
@@ -39,6 +40,7 @@ export interface Live {
   refused: Refusal | null;
   chosen: Chosen | null; // who chose what, once this player asked
   places: Places | null; // and the leaderboard
+  warmUps: Question[] | null; // and the warm-up questions, in the lobby
   say(message: ToServer): void;
   retry(): void;
 }
@@ -49,6 +51,7 @@ export function useLive(code: string, role: Role): Live {
   const [refused, setRefused] = useState<Refusal | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
+  const [warmUps, setWarmUps] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
   const socket = useRef<WebSocket | null>(null), goodbye = useRef(false);
 
@@ -107,7 +110,8 @@ export function useLive(code: string, role: Role): Live {
           joined = true; // the picture that comes next says which game it is
           keepPass(code, "player", { id: m.id, token: m.token });
           setRefused(null);
-        } else setRefused(m.why);
+        } else if (m.t === "warmUp") setWarmUps(m.questions);
+        else setRefused(m.why);
       };
       ws.onclose = ({ code: why }) => {
         if (socket.current !== ws) return;
@@ -177,7 +181,7 @@ export function useLive(code: string, role: Role): Live {
   }, [shown]);
 
   return {
-    view, link, refused, chosen, places,
+    view, link, refused, chosen, places, warmUps,
     say: (m) => {
       if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (m.t === "gone") goodbye.current = true;

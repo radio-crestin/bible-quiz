@@ -9,15 +9,17 @@ import { Logo } from "../art";
 import { Watch, useSoon } from "../film";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
-import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
+import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
+import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
-import { streak, t, whereIn } from "../words";
+import { WarmUp, useWarmUp } from "../warm-up";
+import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
@@ -28,6 +30,7 @@ export function Play({ code }: { code: string }) {
   const game = useLive(code, "player");
   const { view, link } = game;
   const [missing, setMissing] = useState(false);
+  const warm = useWarmUp(game);
   useAwake();
   useSoon(view);
   useEffect(() => {
@@ -95,15 +98,16 @@ export function Play({ code }: { code: string }) {
       <Walls view={view} />
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
-        {slide ? view.warmUp ? <span class="pill warm-up">{whereIn(view)}</span> : <span class="pill"><span class="short" aria-hidden="true">{view.index + 1}/{view.total}</span><span>{whereIn(view)}</span></span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
+        {me && slide && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
+        <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
-        : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
+        : warm.on ? <WarmUp view={view} warm={warm} />
+        : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
@@ -118,7 +122,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 && !skips ? game : undefined} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} />
     </div>
@@ -132,12 +136,6 @@ const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button ty
 function scores(view: View, me: NonNullable<View["me"]>) {
   if (view.teams?.some((team) => team.members)) return { standing: <></>, after: <TeamList view={view} me={me} /> };
   return { standing: view.teams && <TeamStanding view={view} me={me} />, after: view.top && <Board view={view} me={me} always={view.phase === "board"} /> };
-}
-
-/** In the corner above an answer: how many right ones there are in a row. */
-function InARow({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
-  if (!useTold(view)) return null;
-  return me.result!.streak > 1 ? <span class="pill in-a-row pop" title={streak(me.result!.streak)}>{fill(t.inARow, { n: me.result!.streak })}</span> : null;
 }
 
 /** Before the game: everyone types the name that the others will see. */

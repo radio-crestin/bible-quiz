@@ -15,6 +15,7 @@ import { StartDialog } from "../start";
 import { Share, Stands, WhyNot, justSaved } from "../share";
 import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
+import { WarmList } from "../warm-list";
 import { Ask, Back, Dialog, Icon, LanguageButton, LeaderboardEvery, Loading, Notice, Switch, TopBar } from "../ui";
 import { onToolChange } from "../webmcp";
 import { counted, lang, num, pointsStay, t } from "../words";
@@ -506,9 +507,22 @@ function About({ quiz, lg, change, fresh, children }: { quiz: Quiz; lg: Lang; ch
       <Switch on={quiz.autoAdvance} title={t.auto} hint={t.autoHint} onChange={(autoAdvance) => change({ ...quiz, autoAdvance })} />
       <LeaderboardEvery every={quiz.leaderboardEvery} questions={questions} onChange={(leaderboardEvery) => change({ ...quiz, leaderboardEvery })} />
       <Switch on={quiz.icons ?? false} title={t.icons} hint={t.iconsHint} onChange={(on) => change({ ...quiz, icons: on || undefined })} />
+      <OwnWarmUp quiz={quiz} change={change} />
       <p class="fine">{counted(questions, "question")}</p>
       {children}
     </div>
+  );
+}
+
+/** Whether people may warm up in its lobby, and with which questions: its own, or the site's. */
+function OwnWarmUp({ quiz, change }: { quiz: Quiz; change: (q: Quiz) => void }) {
+  const { on, questions } = quiz.warmUp ?? { on: true, questions: [] };
+  const put = (warmUp: NonNullable<Quiz["warmUp"]>) => change({ ...quiz, warmUp: warmUp.on && !warmUp.questions.length ? undefined : warmUp });
+  return (
+    <section class="own-warm-up">
+      <Switch on={on} title={t.warmUpOfQuiz} hint={on ? t.warmUpOfQuizOn : t.warmUpOfQuizOff} onChange={(on) => put({ on, questions })} />
+      {on && <><h2>{t.warmUpOwn}</h2><p class="fine">{questions.length ? t.warmUpInstead : t.warmUpTheirs}</p><WarmList questions={questions} most={LIMITS.warmUp} keep={async (questions) => (put({ on, questions }), "")} /></>}
+    </section>
   );
 }
 

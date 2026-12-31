@@ -54,6 +54,7 @@ No connection to the site: write the same JSON to a `.json` file. The person bri
 - `id`: the site gives each question its own, the same in every quiz that has it. When you change a quiz, send it back as it was; leave it out of a new question.
 - `leaderboardEvery`: after how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Leave it out unless they ask: it is then shown about every 10 questions, or once in the middle of a shorter quiz.
 - `icons: true`: each option also carries a small icon, for people who can't tell its colour. Leave it out unless they ask for it.
+- `warmUp`: `{ "on": true, "questions": [ … ] }`, questions that people may answer on their phones while they wait in the lobby, for no points; they stop when the game starts. Each is a question as below, written in full, with no `media`, and never one that is also in the quiz; 20 at most. Leave it out unless they ask: some of the site's own then come up. `"on": false`: none.
 - `showText: false`: the screens show only the options, and the host reads the question aloud.
 - `options`: 2 to 4, at least one `correct`. With more than one, a player must pick all of them, so say so in the question.
 - `explanation`: why the right answer is right, in a sentence or two, 400 characters at most. Everyone reads it with the right answer, never before, and the game waits longer, by its number of words. It is optional: write it where the answer surprises or teaches something, or when the person asks for it.

@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { site } from "../db/schema";
 import type { Database } from "../host/db";
 import { playable } from "../shared/check";
-import { type Question, question } from "../shared/quiz";
+import { LIMITS, type Question, type Quiz, question } from "../shared/quiz";
 import type { WarmUp } from "../shared/warm-up";
 import { Refused } from "./quizzes";
 
@@ -27,9 +27,22 @@ export async function setWarmUp(db: Database, { on, questions, version }: WarmUp
   return now;
 }
 
-/** What a game that is opened now begins with. They belong to no quiz: they earn nothing, are seen by everyone, and have no id by which they could be reported. */
-export async function warmUpToPlay(db: Database): Promise<Question[] | undefined> {
-  const { on, questions } = await warmUpOf(db);
-  if (!on || !questions.length) return undefined;
-  return (playable({ slides: questions }) as Question[]).map(({ id: _, ...q }) => ({ ...q, points: 0, showText: true }));
+/**
+ * What people may play while they wait for a game with this quiz: its own questions, or some of the site's, drawn anew for each game. None where the quiz has its warm-up off.
+ * They have no id, so nobody can report them.
+ */
+export async function warmUpToPlay(db: Database, own?: Quiz["warmUp"]): Promise<Question[] | undefined> {
+  if (own?.on === false) return undefined;
+  let questions = own?.questions ?? [];
+  if (!questions.length) {
+    const set = await warmUpOf(db);
+    questions = set.on ? some(set.questions, LIMITS.warmUp) : [];
+  }
+  return questions.length ? (playable({ slides: questions }) as Question[]).map(({ id: _, ...q }) => q) : undefined;
+}
+
+/** So many of them, in an order of chance. */
+function some<T>(all: T[], most: number): T[] {
+  const left = [...all];
+  return Array.from({ length: Math.min(most, all.length) }, () => left.splice(Math.floor(Math.random() * left.length), 1)[0]!);
 }

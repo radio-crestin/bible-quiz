@@ -6,7 +6,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 
 | Who | What the server gives them | What they may change |
 |---|---|---|
-| Visitor | The public quizzes' titles, subjects and how often each is played; for a quiz they describe, the questions found, each with its verse. Never the options or which is right, though now and then the verse gives it away; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
+| Visitor | The public quizzes' titles, subjects and how often each is played; for a quiz they describe, the questions found, each with its verse. On a public quiz's own page, its questions with their options too. Never which is right, though now and then the verse gives it away; the leaderboards of players who agreed to be on them; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
 | Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
@@ -24,6 +24,11 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /*` | anyone | The pages and their files | |
 | `GET /healthz` | anyone | "ok": the site runs | |
 | `GET /readyz` | anyone | "ok" or "not ready": whether the site can answer now | |
+| `GET /robots.txt` | anyone | What programs may read, and where the sitemap is | |
+| `GET /sitemap.xml` | anyone | The addresses of the pages that a search may show: the public quizzes, the lists of them, and the pages that are only text | |
+| `GET /llms.txt` | anyone | What the site is and where those pages are, for an assistant | |
+| `GET /:page` | anyone | Any of those pages as Markdown, by its address with `.md` after it. Of a quiz, what `GET /api/quizzes/:id/page` gives | |
+| `GET /pictures/:name` | anyone | The picture of what a ready quiz is about | |
 | `GET /top/:id` | anyone | The page of a leaderboard; for a quiz that is gone, the way to the one in its place | |
 | `GET /en/top/:id` | anyone | The same in English | |
 | `GET /.well-known/openai-apps-challenge` | anyone | The proof for ChatGPT's directory that the address is ours | |
@@ -41,6 +46,9 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/me/top` | signed in | | Whether they want to be on the leaderboards |
 | `GET /api/me/data` | signed in | All that is kept about them | |
 | `GET /api/quizzes` | anyone | Cards of the public quizzes, without the questions. With `mine`, one's own: signed in only | |
+| `GET /api/quizzes/:id/page` | anyone | What the page of a public quiz says: its title, subject, sources, and its questions with their options. Never which is right, nor the verse or the explanation; of a question of ebiblia.pro, only that there is one | |
+| `GET /api/listed` | anyone | How many public quizzes there are of each theme, and what they are about | |
+| `GET /api/listed/:theme` | anyone | The names of the public quizzes of a theme | |
 | `GET /api/subjects` | anyone | What the public quizzes are about | |
 | `GET /api/order` | anyone | The public quizzes in order | |
 | `POST /api/quizzes` | signed in | The new quiz | Makes a private quiz |
@@ -83,8 +91,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/quizzes/:id` | owner | One of them whole, with its pictures and videos | |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
-| `GET /api/admin/warm-up` | owner | The questions that games on this domain begin with, and whether they do | |
-| `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether games begin with them |
+| `GET /api/admin/warm-up` | owner | This domain's own warm-up questions, and whether they are used | |
+| `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether they are used |
 | `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
 | `POST /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Names somebody, who gets an email with a link |
 | `DELETE /api/admin/owners` | owner | The site's owner alone: who looks after a domain now | Takes somebody off the list, at once |
@@ -144,8 +152,10 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
+| `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
+| `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
 | `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:
@@ -156,6 +166,7 @@ What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every f
 
 ## Left so on purpose
 
+- The warm-up questions reach the players with their right answers: they earn nothing, and are never a question of the game itself.
 - Signing up says when an email has an account already: without that, a person could not tell why they get no further. Signing in and "Forgot your password?" don't say it.
 - Anyone with an account can read a public quiz with its right answers, also while it is played somewhere: public quizzes are there to make others from.
 - The title of a game is told to whoever types its code, so that they know it is the right one.

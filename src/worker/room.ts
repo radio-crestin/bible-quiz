@@ -81,7 +81,7 @@ export class GameRoom extends LiveObject<Env> {
     if (state) {
       const players = kv.get<Player[]>("players") ?? [];
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
-      this.game = new Game({ ...state, way: state.way ?? "hall", slides: (kv.get<Slide[]>("slides") ?? []).map(asNow) }, new Map(players.map((p) => [p.id, p])), new Map(answers));
+      this.game = new Game({ ...state, way: state.way ?? "hall", slides: (kv.get<Slide[]>("slides") ?? []).map(asNow), warmUp: kv.get<Played["warmUp"]>("warmUp") }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
       this.music = kv.get<Tune>("music");
     }
@@ -99,7 +99,7 @@ export class GameRoom extends LiveObject<Env> {
     this.fits(quiz);
     this.game = Game.create(code, quiz, Date.now(), way, apart);
     this.hostHash = hostHash;
-    this.ctx.storage.kv.put("slides", quiz.slides);
+    this.keepQuiz(quiz);
     this.ctx.storage.kv.put("host", hostHash);
     this.ctx.storage.kv.put("at", at);
     this.save();
@@ -112,8 +112,16 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** A quiz may be large, and all the games share one memory. */
-  private fits(quiz: Pick<Played, "slides">) {
-    if (this.ctx.crowded(JSON.stringify(quiz.slides).length)) throw new Crowded();
+  private fits(quiz: Pick<Played, "slides" | "warmUp">) {
+    if (this.ctx.crowded(JSON.stringify([quiz.slides, quiz.warmUp]).length)) throw new Crowded();
+  }
+
+  /** Its largest parts are kept by themselves, as they never change during a game: see `save`. */
+  private keepQuiz({ slides, warmUp }: Played) {
+    const { kv } = this.ctx.storage;
+    kv.put("slides", slides);
+    if (warmUp) kv.put("warmUp", warmUp);
+    else kv.delete("warmUp");
   }
 
   /** Another quiz for the people already here, once this one is over. */
@@ -124,7 +132,7 @@ export class GameRoom extends LiveObject<Env> {
     this.fits(quiz);
     const now = Date.now();
     this.playAgain(now, quiz);
-    this.ctx.storage.kv.put("slides", quiz.slides);
+    this.keepQuiz(quiz);
     this.changed(now);
     return null;
   }
@@ -134,7 +142,7 @@ export class GameRoom extends LiveObject<Env> {
     if (this.game?.state.phase !== "lobby" || this.game.players.size >= MAX_IN.online) return false;
     if (!this.here().size) this.game.state.since = Date.now(); // empty until now: its time starts again
     Object.assign(this.game.state, quiz);
-    this.ctx.storage.kv.put("slides", quiz.slides);
+    this.keepQuiz(quiz);
     this.save();
     return true;
   }
@@ -186,7 +194,7 @@ export class GameRoom extends LiveObject<Env> {
     const player = this.game?.players.get(id);
     if (this.game && player && matches(token, player.secret)) {
       const { state } = this.game;
-      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" && state.index >= 0 ? state.index : state.shown });
+      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown });
     }
     if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown });
     return games;
@@ -356,6 +364,11 @@ export class GameRoom extends LiveObject<Env> {
         const places = seat.id && game.places(seat.id, now);
         return places ? send(ws, places) : undefined;
       }
+      case "warmUp": // with their right answers: each phone tells its own player, and nothing of it counts
+        return seat.id && game.state.phase === "lobby" && game.state.warmUp ? send(ws, { t: "warmUp", questions: game.state.warmUp }) : undefined;
+      case "warmAll":
+        if ((seat.host || this.leads(seat)) && game.state.way !== "online" && typeof m.on === "boolean" && game.setWarmAll(m.on)) this.changed(now);
+        return;
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
@@ -762,7 +775,7 @@ export class GameRoom extends LiveObject<Env> {
 
   private save() {
     const { game } = this, { kv } = this.ctx.storage;
-    kv.putLater("state", () => ({ ...game!.state, slides: undefined })); // they are kept by themselves, as they never change
+    kv.putLater("state", () => ({ ...game!.state, slides: undefined, warmUp: undefined })); // see `keepQuiz`
     if (!game!.answers.size) for (const [key] of [...kv.list({ prefix: "a:" })]) kv.delete(key);
     this.savePlayers();
     this.ctx.waitUntil(this.schedule());

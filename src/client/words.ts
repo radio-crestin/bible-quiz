@@ -1,11 +1,11 @@
 import { isEnglish, languageOf } from "../shared/address";
-import type { View } from "../shared/protocol";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
-import { LOOK, fill } from "./words-look";
+import { LOOK } from "./words-look";
 import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
 import { ONLINE } from "./words-online";
+import { WARM } from "./words-warm-up";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
@@ -14,6 +14,7 @@ const WORDS = {
   appName: ["Concurs Biblic", "Bible Quiz"],
   ...LOOK,
   ...MAKE,
+  ...WARM,
   ...ONLINE,
   ...MEDIA,
   ...TEAMS,
@@ -217,8 +218,6 @@ const WORDS = {
   withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
-  warmUp: ["Încălzire", "Warm-up"],
-  warmUpFree: ["Încălzire, fără puncte", "Warm-up, no points"],
   scores: ["Clasament", "Leaderboard"],
   winners: ["Câștigătorii", "The winners"],
   thanks: ["Vă mulțumim!", "Thank you for playing!"],
@@ -453,14 +452,17 @@ export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), la
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
+/** What the open page calls itself in the browser, if it has more to say than the site's name: useTitle() in ui.tsx. */
+export const pageTitle = store<string | null>(null);
 /** The page itself speaks the language too: its title, and the name that the app is installed with. */
 const dress = () => {
   document.documentElement.lang = lang.value;
-  document.title = t.appName;
+  document.title = pageTitle.value ?? t.appName;
   document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
   document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
+pageTitle.watch(dress);
 dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */
@@ -507,8 +509,6 @@ export const stillThere = (of: Lang, right: string) => (lang.value === "ro" ? `�
 export const noLonger = (answer: string) => (lang.value === "ro" ? `„${answer}” nu mai este răspuns corect.` : `“${answer}” is no longer a right answer.`);
 export const correctToo = (of: Lang) => (lang.value === "ro" ? `Corectează și în ${languageName(of)}` : `Correct the ${languageName(of)} too`);
 export const saveOnly = (of: Lang) => (lang.value === "ro" ? `Salvează doar în ${languageName(of)}` : `Save in ${languageName(of)} only`);
-/** How far a game is: in the quiz, or in the warm-up before it. */
-export const whereIn = ({ index, total, warmUp }: Pick<View, "index" | "total" | "warmUp">) => (!warmUp ? fill(t.placeOf, { n: index + 1, all: total }) : warmUp.n ? `${t.warmUp} ${warmUp.n}/${warmUp.all}` : t.warmUp);
 export const worth = (points: number) => (points ? `${lang.value === "ro" ? "Valorează" : "Worth"} ${counted(points, "point")}` : t.noPoints);
 export const pointsStay = (n: number) => (lang.value === "ro" ? `Rămâne cum era: ${n ? num(n) : t.noPoints.toLowerCase()}.` : `It stays as it was: ${n ? num(n) : t.noPoints.toLowerCase()}.`);
 export const everyFew = (n: number) => `${lang.value === "ro" ? "La fiecare" : "Every"} ${counted(n, "question")}`;

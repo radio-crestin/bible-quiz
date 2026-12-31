@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { slideProblems } from "./check";
 import { filled } from "./text";
 import { KINDS, MEDIA_ID } from "./media";
 import { CATEGORIES, FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
@@ -56,6 +57,9 @@ export const video = z.strictObject({
   media: media.optional().describe("The video. People add it on the site's own page, never here: keep it as it is"),
 });
 
+/** A question for the warm-up, in the lobby: complete, or it would stop there, and with only words. */
+export const warmUpQuestion = question.refine((q): boolean => !slideProblems(q).length, "is not complete").refine((q): boolean => !q.media, "has a picture or a video");
+
 export const quizSchema = z.strictObject({
   format: z.literal(FORMAT).default(FORMAT),
   title: text(LIMITS.title),
@@ -71,6 +75,8 @@ export const quizSchema = z.strictObject({
   leaderboardEvery: z.number().int().min(0).max(LIMITS.slides).optional()
     .describe("After how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Left out: about every 10 questions, and once in the middle of a shorter quiz"),
   icons: z.boolean().optional().describe("true: each option also carries a small icon (a flame, a fish, a star, a leaf), for people who can't tell its colour. Left out: none"),
+  warmUp: z.strictObject({ on: z.boolean().default(true), questions: z.array(warmUpQuestion).max(LIMITS.warmUp).default([]) }).optional()
+    .describe("Questions that people may play on their own phones while they wait in the lobby, for no points; they stop when the game starts. With none written here, some of the site's own are drawn at random. on: false, and this quiz has no warm-up. Leave it out unless they ask; write its questions in full, with no media, and never ones that are in the quiz"),
   slides: z.array(z.discriminatedUnion("type", [question, info, video])).max(LIMITS.slides),
 });
 
