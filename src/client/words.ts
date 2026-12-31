@@ -1,4 +1,4 @@
-import { isEnglish, languageOf } from "../shared/address";
+import { isEnglish, languageOf, pageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
@@ -446,7 +446,25 @@ if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("
 /** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
 export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
 /** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
-export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
+export const chooseLang = (to: Lang) => {
+  if (!onWall()) localStorage.setItem("bq:lang", to); // a projector is nobody's own, and often in the host's browser: a choice there is for that screen, until the host makes another
+  lang.set(to);
+};
+const onWall = () => pageOf(location.pathname).startsWith("/screen/");
+
+/** What the page spoke before it was in somebody's game. */
+let own: Lang | null = null;
+/** A game is in its host's language, on the big screen and for each player who has chosen none: what they chose, before or in the game, stays theirs, also where the link says another. */
+export function speakAs(host: Lang) {
+  const chosen = onWall() ? null : known(localStorage.getItem("bq:lang"));
+  own ??= languageOf(navigator.languages, navigator.userAgent);
+  lang.set(chosen ?? host);
+}
+/** Out of that game, the rest of the site is in the person's own language again. */
+export function speakOwn() {
+  if (own) lang.set(known(localStorage.getItem("bq:lang")) ?? own);
+  own = null;
+}
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 

@@ -5,7 +5,7 @@ import type { View } from "../shared/protocol";
 import { type Text, pick } from "../shared/text";
 import type { Chapter } from "../worker/chapters";
 import { call, wordsOf } from "./api";
-import { useLeft } from "./live";
+import { type Live, useLeft } from "./live";
 import { store, useStore } from "./store";
 import { Dialog, Icon, Loading, Words } from "./ui";
 import { lang, t } from "./words";
@@ -38,24 +38,28 @@ export function Why({ slide, class: look, children }: { slide: NonNullable<View[
 
 /** Chapters that were opened once open again at once. */
 const kept = new Map<string, Promise<Chapter>>();
-const chapterOf = (at: string) => {
+export const chapterOf = (at: string) => {
   const asked = kept.get(at) ?? call<Chapter>("GET", `/api/bible/${at}`);
   kept.set(at, asked);
   asked.catch(() => kept.delete(at));
   return asked;
 };
 
-/** The window with the verse in its chapter, over the game. It steps aside when something new comes: a question, or a slide to read. */
-export function Reading({ view }: { view: View }) {
+/** The window with the verse in its chapter, over the game. It steps aside when something new comes: a question, or a slide to read. `say`: of whoever opened the game, whose verse the big screens show too. */
+export function Reading({ view, say, live = true }: { view: View; say?: Live["say"]; live?: boolean }) {
   const places = useStore(reading);
   const isNew = view.phase === "ready" || view.phase === "open" || view.phase === "info";
   useEffect(() => void (isNew && reading.set(null)), [isNew, view.index]);
   useEffect(() => () => reading.set(null), []);
-  return places && !isNew ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} /></Dialog> : null;
+  return places && !isNew ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} onPlace={say && live ? (place) => say({ t: "read", place }) : undefined} /></Dialog> : null;
 }
 
-function Pages({ places, view }: { places: Place[]; view: View }) {
+function Pages({ places, view, onPlace }: { places: Place[]; view: View; onPlace?: (place: Place | null) => void }) {
   const [place, setPlace] = useState(places[0]!);
+  const tell = useRef(onPlace);
+  tell.current = onPlace;
+  useEffect(() => tell.current?.(place), [place, Boolean(onPlace)]); // again once a lost line is back
+  useEffect(() => () => tell.current?.(null), []);
   const [chapter, setChapter] = useState(place.chapter);
   const [text, setText] = useState<Chapter | null>(null);
   const [failed, setFailed] = useState("");

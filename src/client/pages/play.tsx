@@ -121,7 +121,7 @@ export function Play({ code }: { code: string }) {
         )}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
-      <Reading view={view} />
+      <Reading view={view} say={!alone && passOf(code, "host") ? game.say : undefined} live={link === "live"} />
     </div>
   );
 }
