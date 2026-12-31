@@ -32,6 +32,7 @@ if (!(await only.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got
   await only.query("SELECT pg_advisory_lock($1)", [ONLY_ONE]);
 }
 const ready = await everyReady();
+if (!process.env.EBIBLIA_QUIZZES?.trim()) console.log("No EBIBLIA_QUIZZES: no quizzes of ebiblia.pro come with this version, and those already here stay");
 const sites = sitesIn(settings.SITES, []).map((site) => site.host);
 // Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
 for (const { part, files } of await migrate(db, `${import.meta.dir}/../migrations`, sites)) console.log(`${part ?? "The main site"}: ${files.length ? files.join(", ") : "the database is up to date"}`);

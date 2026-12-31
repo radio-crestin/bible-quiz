@@ -30,7 +30,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /.well-known/mcp-registry-auth` | anyone | The same, for the MCP registry | |
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
 | `POST /.well-known/*` | anyone | Nothing | |
-| `GET /api/site` | anyone | Whether Google sign-in and emails work here, and who answers for people's data | |
+| `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
 | `POST /api/steps` | anyone | Nothing, not even whether it was counted | Counts a step, with nothing about who took it |

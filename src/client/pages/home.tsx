@@ -72,7 +72,7 @@ export function Home() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <a class="link" href={url} target="_blank" rel="noopener noreferrer">{t.openSource}</a>;
+  return url && <a class="link code-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" />{t.openSource}</a>;
 }
 
 interface MyGame { as: "host" | "player"; code: string; plays: boolean; alone: boolean; title: Text }

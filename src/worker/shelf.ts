@@ -44,7 +44,10 @@ const putPart = (db: Database, part: string) => db.write(async (db) => {
     WHERE ${UNTOUCHED} AND (${quizzes.data} <> excluded.data OR ${quizzes.position} <> excluded.position)`);
 });
 
-/** False when the database has just these already. In the list they stand in this order. */
+/**
+ * False when the database has just these already. In the list they stand in this order.
+ * A ready quiz that is no longer made goes away, but for those of ebiblia.pro when none came: the setting that holds them (scripts/quizzes/ebiblia.ts) was forgotten.
+ */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
   let changed = false;
   // It takes a minute, and the version before this one goes on meanwhile: what the owner decides in that minute counts too.
@@ -66,10 +69,14 @@ async function put(db: Database, ready: Ready[], known: Decided, now: number): P
     const part = `[${all.slice(from, from + PART).map(({ quiz, ...r }) => `${JSON.stringify(r).slice(0, -1)},"quiz":${written(quiz)}}`).join(",")}]`;
     await putPart(db, part);
   }
+  const forgotten = !ready.some(({ id }) => id.startsWith("eb-"));
   await db.write(async (db) => {
     // No longer made. Only by the ids that are ours: one that a former owner of the site made has no owner either, and may be as untouched.
-    await db.delete(quizzes).where(and(UNTOUCHED, or(like(quizzes.id, "rc-%"), like(quizzes.id, "eb-%"), inArray(quizzes.id, Object.keys(GONE))), sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`));
+    await db.delete(quizzes).where(and(UNTOUCHED, or(like(quizzes.id, "rc-%"), forgotten ? undefined : like(quizzes.id, "eb-%"), inArray(quizzes.id, Object.keys(GONE))), sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`));
     await db.insert(site).values({ key: "ready", value: mark }).onConflictDoUpdate({ target: site.key, set: { value: mark } });
   });
   return true;
 }
+
+/** Whether any ready quiz here is from ebiblia.pro: then the page names them. By what is online, as a version that came without their setting leaves those. */
+export const hasEbiblia = async (db: Database) => (await db.often("ebiblia", (read) => read.select({ id: quizzes.id }).from(quizzes).where(sql`${quizzes.id} >= 'eb-' AND ${quizzes.id} < 'eb.'`).limit(sql.placeholder("most")), { most: 1 })).length > 0;
