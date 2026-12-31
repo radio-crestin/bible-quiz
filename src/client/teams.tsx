@@ -58,7 +58,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
 export function TeamStanding({ view, me }: { view: View; me: Me }) {
   if (view.teams!.some((team) => team.members)) return <TeamList view={view} me={me} />;
   const own = view.teams!.find((team) => team.n === me.team);
-  return own && !isSolo(view) && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{counted(own.score, "point")} {t.onAverage}</small></p> : null;
+  return own && !isSolo(view) && view.teams!.some((team) => team.score) ? <p class="pill rank">{t.yourTeam}: {place(own.rank)}<small>{t.average} {num(own.score)}</small></p> : null;
 }
 
 /** A team that nobody came to is not shown once the game is on. */
@@ -183,7 +183,7 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
       {alone > 0 && <section aria-label={t.noTeamYet}><h3>{t.noTeamYet}<span>{counted(alone, "player")}</span></h3>{people()}</section>}
       {teams.map((team) => (
         <section key={team.n} aria-label={teamName(view, team.n)}>
-          <h3><TeamTag view={view} n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b>{num(team.score)} <small>{t.onAverage}</small></b>}</h3>
+          <h3><TeamTag view={view} n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b><small>{t.average}</small> {num(team.score)}</b>}</h3>
           {people(team.n)}
         </section>
       ))}

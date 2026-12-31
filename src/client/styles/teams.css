@@ -45,7 +45,7 @@
 
 /* The teams' names, and that their scores are averages */
 .team-names, .team-names ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .team-names ol { gap: 8px; } .team-names li { display: flex; border-radius: 10px; background: var(--c, transparent); } .team-names li[class] { align-items: center; gap: 10px; background: none; } .team-names li[class]::before { content: ""; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px var(--line); } .team-names input { flex: 1; min-width: 0; }
-.team-list .team-average { min-height: 0; padding: 0; background: none; color: inherit; justify-content: center; font-size: .95rem; font-weight: 600; text-align: center; } .team-people h3 small { font-size: .85rem; font-weight: 600; }
+.team-list .team-average { min-height: 0; padding: 0; background: none; color: inherit; justify-content: center; font-size: .95rem; font-weight: 600; text-align: center; } .team-people h3 { flex-wrap: wrap; } .team-people h3 :is(span, b) { white-space: nowrap; } .team-people h3 small { font-size: .85rem; font-weight: 600; }
 .board h1 small { font-size: .5em; font-weight: 700; } .podium.drums h1 { opacity: 0; } .winner .team-tag { font-size: min(var(--u) * 3.2, 100cqi / (var(--letters) * .78)); padding-inline: .5em; } .winner span small { font-size: .55em; font-weight: 700; }
 
 /* The end: a breath, the drums, and every team with who is in it. The best one has the cup, the gold line and the most room. */

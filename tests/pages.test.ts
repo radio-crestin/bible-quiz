@@ -616,6 +616,34 @@ describe("in a game", () => {
     expect(await page.locator(".team-list", { hasText: "Daniel" }).count()).toBe(1);
   }));
 
+  test("a host's names for the teams are on the phones, and are there again in their next game", () => visit(async (page) => {
+    const ana = await Person.signedUp("ana");
+    /** A new game of the same host, at its page with two teams, with somebody in it. */
+    const game = async () => {
+      const { code, token } = (await ana.send("POST", "/api/games", { quizId: READY })).body;
+      const [dan] = [await Seat.player(code), await Seat.player(code)];
+      await page.goto(SITE);
+      await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId })), [code, token, READY]);
+      await page.goto(`${SITE}/host/${code}`);
+      await button(page, "2 teams").click();
+      await dan.until((s) => s.view!.teams?.length === 2);
+      return dan;
+    };
+    const first = await game();
+    expect(first.view!.teamNames).toEqual({}); // nothing written: the ready names
+    await button(page, "Team names").click();
+    await page.getByLabel("Team 2", { exact: true }).fill("Blue"); // as the first one is called already
+    await button(page, "Save").click();
+    await page.getByText("Two teams have the same name.").waitFor();
+    await page.getByLabel("Team 2", { exact: true }).fill("Eagles");
+    await button(page, "Save").click();
+    await first.until((s) => s.view!.teamNames?.[1] === "Eagles");
+    await page.locator(".team-people .team-tag", { hasText: "Eagles" }).waitFor();
+    const next = await game();
+    await next.until((s) => s.view!.teamNames?.[1] === "Eagles");
+    expect(next.view!.teamNames).toEqual({ 1: "Eagles" });
+  }));
+
   test("the big screen names as many of those away as its line holds, and counts the others", () => visit(async (page) => {
     const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/screen/${code}`);

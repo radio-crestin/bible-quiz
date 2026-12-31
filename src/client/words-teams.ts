@@ -12,6 +12,7 @@ export const TEAMS = {
   noTeamsHint: ["Fiecare joacă pentru sine.", "Everyone plays for themselves."],
   teamsHint: ["Împărțim jucătorii la întâmplare. Scorul echipei este media punctelor jucătorilor ei. Poți muta pe oricine din lista de jucători.", "Everyone gets a team at random, and a team's score is the average of its players' points. You can move anyone in the list of players."],
   averages: ["media punctelor", "average points"],
+  average: ["media", "average"],
   onAverage: ["în medie", "on average"],
   averageHint: ["Scorul echipei este media punctelor jucătorilor ei.", "A team's score is the average of its players' points."],
   nameTeams: ["Numele echipelor", "Team names"],
