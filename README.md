@@ -60,6 +60,7 @@ Open http://127.0.0.1:8787. The site has the quizzes of Resurse Creștine, and b
 bun run check                          # the types
 bun run test:full                      # the types and every test, on a site of its own
 bun run test:full tests/live.test.ts   # only some of the tests; plain `bun test` is only for those that need no site
+bun run test:release                   # the most important tests, in a few minutes: what each release passes
 bun run load                           # 1,000 people at once, on a copy of the site in Docker with its limits online: LOAD.md
 ```
 

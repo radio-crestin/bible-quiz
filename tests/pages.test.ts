@@ -1,10 +1,16 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test as each } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Locator, type Page, chromium } from "playwright-core";
 import { Person, READY, SITE, Seat, sql, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
 setDefaultTimeout(30_000);
+/** TEST_PART=2/4: the second of four parts that run side by side, each on a site of its own (scripts/test-release.ts). Every test is in one of them. */
+const [part, parts] = (process.env.TEST_PART ?? "1/1").split("/").map(Number) as [number, number];
+if (!(part >= 1 && part <= parts)) throw new Error(`TEST_PART=${process.env.TEST_PART}: which part, of how many?`);
+let tests = 0;
+const mine = () => tests++ % parts === part - 1;
+const test = (name: string, run: () => Promise<void>, ms?: number) => void (mine() && each(name, run, ms));
 process.env.LIGHTPANDA_DISABLE_TELEMETRY = "true";
 let server: Awaited<ReturnType<typeof CDPServer.launch>>, browser: Browser, quizzes: string[];
 beforeAll(async () => {
@@ -1219,7 +1225,7 @@ describe("a quiz of one's own from our questions", () => {
   }));
 
   // `now`: as Chrome tries it out; `next`: as the draft of 2026-12-23 has it.
-  test.each(["now", "next"] as const)("the browser's own assistant finds questions on a subject and makes a quiz of them in two calls (%s)", (which) => visit(async (page) => {
+  for (const which of ["now", "next"] as const) test(`the browser's own assistant finds questions on a subject and makes a quiz of them in two calls (${which})`, () => visit(async (page) => {
     await signUp(page, "Ana");
     await page.addInitScript((which) => {
       const tools: Record<string, any> = ((globalThis as any).tools = {}), registerTool = async (tool: any) => void (tools[tool.name] = tool);

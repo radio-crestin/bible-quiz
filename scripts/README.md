@@ -6,7 +6,8 @@ The two that you run every day are here, as `bun run dev` and `bun run test:full
 |---|---|
 | `dev.ts` | The whole site on this machine, with a PostgreSQL of its own |
 | `test-full.ts` | The types and every test, on a site that it starts and stops itself |
-| `local/` | What `dev.ts` needs: `mailbox.ts` shows the emails it would send. `pages.ts` builds the pages again as they change. `pretend-ai.ts` stands in for the AI that chooses questions, `pretend-bible.ts` for versete-biblice.ro in tests, `bucket.ts` for the place where pictures and videos are kept |
+| `test-release.ts` | What a release is tested with, as `bun run test:release`: the types and the most important tests, in parts side by side, each on a site of its own |
+| `local/` | What these need: `site.ts` starts the site for the tests. `mailbox.ts` shows the emails it would send. `pages.ts` builds the pages again as they change. `pretend-ai.ts` stands in for the AI that chooses questions, `pretend-bible.ts` for versete-biblice.ro in tests, `bucket.ts` for the place where pictures and videos are kept |
 | `quizzes/` | Makes the ready quizzes from the questions in `content`. The site runs these too, before each new version (`src/prepare.ts`) |
 | `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`), the sounds of the game (`sounds.py`) and the README's pictures (`pictures.ts`), which plays a real game and takes them. After a change to how the game looks, take them again |
 | `load/` | Many people at once: `hall.ts` plays a hall of 500 phones and 20 smaller games |
