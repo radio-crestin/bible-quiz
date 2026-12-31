@@ -1,7 +1,10 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { Link } from "./link";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
-import { limiter, serve } from "./serve";
+import { files, limiter, serve } from "./serve";
 import { SHARES, deal, shareOf } from "./shares";
 import { TestDatabase, freshDatabase, startRedis } from "./testing";
 
@@ -319,7 +322,8 @@ describe("several copies", () => {
   });
 
   test("a copy that comes later gets some of what is quiet, never an object where somebody is connected", async () => {
-    const where = await place(), a = await copy(where), name = at(a), ear = await listen(a, name);
+    const where = await place(), a = await copy(where), first = Array.from({ length: 3000 }, (_, i) => `n${i}`).filter((name) => shareOf(`counter\n${name}`) < 6).slice(0, 12); // in those that would go first
+    const ears = await Promise.all(first.map((name) => listen(a, name)));
     await a.counters.getByName("n5").add(5);
     expect(a.has().live_shares).toBe(SHARES);
     const b = await copy(where);
@@ -327,7 +331,8 @@ describe("several copies", () => {
     expect(b.has().live_shares).toBe(0); // not at once: while a new version comes they would move twice
     a.live.steadyFor = 0;
     await dealt([a, b]);
-    expect([ear.closed, a.live.has("counter", name)]).toEqual([null, true]);
+    expect(ears.map((e) => e.closed)).toEqual(first.map(() => null));
+    expect(first.every((name) => a.live.has("counter", name))).toBe(true);
     expect(await b.counters.getByName("n5").all()).toEqual([5]);
   });
 
@@ -357,6 +362,34 @@ describe("several copies", () => {
     await back.start;
     expect(await back.counters.getByName("x").all()).toEqual([1, 2]);
     await back.stop();
+  });
+
+  test("while a new version comes, a page of either one finds its files at both, as they are and with the same headers; what neither has is not there", async () => {
+    const where = await place(), site = async (name: string) => {
+      const folder = await mkdtemp(join(tmpdir(), "version-")), link = new Link(where.at, where.name);
+      await Bun.write(join(folder, "_headers"), "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n");
+      await Bun.write(join(folder, "index.html"), `<script src="/assets/${name}.js"></script>`);
+      await Bun.write(join(folder, `assets/${name}.js`), `say("${name}, ș")`);
+      await Bun.write(join(folder, `assets/${name}.woff2`), new Uint8Array([0, 255, 13, 10, 128]));
+      await link.start(), stops.push(() => link.close());
+      const own = await files(folder, link);
+      return { link, get: async (at: string) => { const answer = await own.fetch(new URL(at, "http://site.test")); return { status: answer.status, type: answer.headers.get("content-type"), kept: answer.headers.get("cache-control"), body: [...new Uint8Array(await answer.arrayBuffer())] }; } };
+    };
+    const [old, next] = [await site("old"), await site("new")];
+    await until(async () => (await old.get("/assets/new.woff2")).status === 200 && (await next.get("/assets/old.woff2")).status === 200);
+    for (const file of ["old.js", "new.js", "old.woff2", "new.woff2"]) {
+      const [a, b] = [await old.get(`/assets/${file}`), await next.get(`/assets/${file}`)];
+      expect(a).toEqual(b);
+      expect(a).toMatchObject({ status: 200, kept: "public, max-age=31536000, immutable" });
+    }
+    expect((await old.get("/assets/none.js")).status).toBe(404);
+    expect(new TextDecoder().decode(new Uint8Array((await old.get("/")).body))).toContain("old.js"); // each keeps its own pages
+    if (!where.redis) return;
+    where.redis.stop();
+    await until(() => !old.link.up);
+    expect((await old.get("/assets/new.js")).status).toBe(404);
+    where.redis.start();
+    await until(async () => (await old.get("/assets/new.js")).status === 200); // each lends its own again
   });
 
   test("what every copy answers for itself is asked of all, and one that fails is left out", async () => {

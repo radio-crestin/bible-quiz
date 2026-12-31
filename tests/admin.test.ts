@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
 import type { Question } from "../src/shared/quiz";
-import { Alone } from "../src/worker/alone";
+import { Across, Alone } from "../src/worker/alone";
 import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
 import { HISTORY_DAYS, forget } from "../src/worker/people";
@@ -106,6 +106,36 @@ describe("whose the admin area is", () => {
     await Promise.all([others, ...flood]);
     await expect(gate.alone(async () => { throw new Error("no"); })).rejects.toThrow("no");
     expect(await gate.among(async () => "in")).toBe("in"); // one that fails leaves the way open
+  });
+
+  test("the same holds between the copies of the site, on one connection each: a new password at one is alone also with those who sign in at the others, and what a copy held goes with it", async () => {
+    const { d1 } = await table(), across = [new Across(d1), new Across(d1), new Across(d1)], gates = across.map((one) => new Alone(one)), inside = new Set<string>();
+    let together = 0, turns = 0;
+    const work = (who: string) => async () => {
+      inside.add(who);
+      together = Math.max(together, inside.size);
+      if (who.startsWith("alone")) expect(inside.size).toBe(1);
+      await Bun.sleep(3);
+      expect([...inside].some((one) => one.startsWith("alone") && one !== who)).toBe(false);
+      inside.delete(who);
+      turns++;
+    };
+    await Promise.all(Array.from({ length: 150 }, (_, i) => (i % 25 === 7 ? gates[i % 3]!.alone(work(`alone ${i}`)) : gates[i % 3]!.among(work(`${i}`)))));
+    expect(turns).toBe(150);
+    expect(together).toBeGreaterThan(gates.length); // many at a time, at one copy and between them
+    expect((await d1.pool.query("SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 7015006")).rows).toEqual([{ n: 0 }]);
+    // One that ends in the middle keeps nobody out.
+    let begun = () => {};
+    const began = new Promise<void>((ok) => (begun = ok));
+    void gates[0]!.alone(async () => { begun(); await Bun.sleep(300); }).catch(() => {});
+    await began;
+    const waits = gates[1]!.among(async () => Date.now()), from = Date.now();
+    await Bun.sleep(60);
+    await across[0]!.close();
+    expect((await waits) - from).toBeLessThan(290);
+    await expect(gates[2]!.alone(async () => { throw new Error("no"); })).rejects.toThrow("no");
+    expect(await gates[1]!.among(async () => "in")).toBe("in");
+    for (const one of across) await one.close();
   });
 
   test("made-up links for a new password hold up nobody's sign-in, and no assistant's own address is asked while people wait", async () => {

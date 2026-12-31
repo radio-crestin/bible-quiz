@@ -136,6 +136,7 @@ const site = serve({
   hostname: HOST,
   metricsPort: METRICS_PORT ? Number(METRICS_PORT) : undefined,
   behindProxy: BEHIND_PROXY === "1",
+  linger: HOST === "127.0.0.1" ? 0 : undefined, // on this machine alone nobody is sent to another copy
   maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
   // The pages know these words. In all it is at most 240 MB of the pod's 1 GB, beside the games (src/host/live.ts).
   limits: {

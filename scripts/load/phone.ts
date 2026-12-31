@@ -32,6 +32,8 @@ export class Phone {
   pass: { id: string; token: string } | null = null;
   refused: string | null = null;
   over = false;
+  /** A copy of the site is about to end without a word: whoever was there loses the connection, and that is no fault. */
+  static mayLose = false;
   /** When it was dropped on purpose, or by the site's restart: until it sees its place again. */
   private dropped = 0;
   private ws: WebSocket | null = null;
@@ -77,7 +79,7 @@ export class Phone {
       if (code === CLOSED.gone && this.view?.phase === "podium") this.over = true;
       else if (Object.values(CLOSED).includes(code as 4001)) (this.over = true), this.bad(`thrown out: ${code}`);
       else {
-        if (code === 1012) this.dropped ||= now();
+        if (code === 1012 || Phone.mayLose) this.dropped ||= now();
         else if (!this.dropped) this.bad(this.view ? `connection lost: ${code}` : `not let in: ${code}`);
         this.lost(ws);
       }
