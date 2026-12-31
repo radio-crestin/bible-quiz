@@ -599,6 +599,40 @@ describe("in a game", () => {
     expect(await page.locator(".time.goes").count()).toBe(1); // the question went on all the while
   }));
 
+  test("before the start, whoever is away has a sign in their team, until they are back", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".who-is-here").waitFor();
+    const starts = await Seat.player(code, { name: "Eva", host: token }), dan = await Seat.player(code, { name: "Daniel" });
+    starts.say({ t: "teams", teams: 2 });
+    dan.say({ t: "away", on: true });
+    const signs = page.locator(".team-list .is-away");
+    await page.locator(".team-list p span", { hasText: "Daniel" }).locator(".is-away").waitFor();
+    expect(await signs.count()).toBe(1);
+    dan.say({ t: "away", on: false });
+    await signs.waitFor({ state: "detached" });
+    expect(await page.locator(".team-list", { hasText: "Daniel" }).count()).toBe(1);
+  }));
+
+  test("the big screen names as many of those away as its line holds, and counts the others", () => visit(async (page) => {
+    const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
+    await page.goto(`${SITE}/screen/${code}`);
+    await page.locator(".big-start .link").click();
+    const seats = await Promise.all(["Ruth", "Alexandru-Constantin", "Maria-Magdalena", "Dan"].map((name) => Seat.player(code, { name })));
+    const host = await Seat.open(code, { role: "host", token });
+    await host.until((s) => s.view !== null);
+    for (const seat of seats.slice(0, 3)) (seat.say({ t: "away", on: true }), await Bun.sleep(20)); // Maria-Magdalena goes last
+    const away = page.locator(".lobby-people li.away");
+    await away.nth(2).waitFor();
+    expect(await away.locator(".is-away").count()).toBe(3);
+    host.next();
+    const mark = page.locator(".foot .away-now");
+    await mark.waitFor({ timeout: 20_000 });
+    expect((await mark.innerText()).replace(/\s+/g, " ")).toBe("Paused: Maria-Magdalena +2");
+  }));
+
   test("whoever only hosts hears the answer beside a big screen no sooner than it is shown, and can still mute the players at the end", () => visit(async (page) => {
     const ana = await Person.signedUp("ana"), text = (en: string) => ({ ro: en, en });
     const slides = [{ type: "question", text: text("Who built the ark?"), options: [{ text: text("Lot") }, { text: text("Noah"), correct: true }], seconds: 60 }];

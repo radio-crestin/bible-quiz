@@ -17,7 +17,7 @@ import { counted, everyFew, lang, leaderboardIn, num, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
-export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+export const Icon = ({ name, look = "" }: { name: IconName; look?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
@@ -241,14 +241,19 @@ export function LinkLost({ link }: { link: LinkState }) {
 }
 
 /** On the name of whoever is away: they looked at something else, or lost the line. */
-export const IsAway = () => <><Icon name="pause" /><span class="spoken">({t.paused})</span></>;
+export const IsAway = () => <><Icon name="pause" look="is-away" /><span class="spoken">({t.paused})</span></>;
 
+/** The letters of the names that the big screen's lower line holds beside the rest: a name more is counted instead, as a line that is cut hides who else is away. */
+const LETTERS = 28;
 /** Who is away while the game goes on for the others: so many by name, and how many more. It stands where nothing else moves for it. */
 export function AwayNow({ view, most }: { view: View; most: number }) {
   const { names = [], more = 0 } = view.paused ?? {};
-  const others = names.filter((p) => p.id !== view.me?.id), rest = more + Math.max(0, others.length - most);
+  const others = names.filter((p) => p.id !== view.me?.id);
   if (!others.length && !more) return null;
-  return <p class="away-now" role="status"><Icon name="pause" /><span><span class="long">{t.onPause} </span>{others.slice(0, most).map((p) => p.name).join(", ") || counted(more, "player")}</span>{others.length > 0 && rest > 0 && <span class="away-more">+{num(rest)}</span>}</p>;
+  let shown = 0;
+  for (let letters = 0; shown < Math.min(most, others.length) && (letters += others[shown]!.name.length + 2) && (!shown || letters <= LETTERS); ) shown++;
+  const rest = more + others.length - shown;
+  return <p class="away-now" role="status"><Icon name="pause" /><span class="away-who"><span>{t.onPause}&nbsp;</span><span>{others.slice(0, shown).map((p) => p.name).join(", ") || counted(more, "player")}</span></span>{others.length > 0 && rest > 0 && <span class="away-more">+{num(rest)}</span>}</p>;
 }
 
 /** Runs `then` when the game reaches a new moment; not for the one it is in when the page opens. */

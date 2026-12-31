@@ -41,6 +41,7 @@ export const GATHER_MS = 30_000; // how long its lobby then waits for more
 export const ALONE_MS = 50_000; // and with fewer, how long until robots come
 export const INVITED_MS = 120_000; // or, from when somebody was sent the link: they need time to come
 export const CHOOSE_MS = 45_000; // and that much for somebody who is just choosing a name
+const LOOKED_MS = 300_000; // whoever only looked away keeps their place in it, for longer than it lasts with somebody there
 export const SOON_MS = 5000; // the lobby's last moments, once robots came or nobody else fits
 
 /** What a game takes from a quiz. */
@@ -341,7 +342,7 @@ export class Game {
   }
 
   /**
-   * An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten.
+   * An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten, but not whoever looked away before their line fell: a locked phone does that, and the game takes them along.
    * Somebody who has waited long enough alone gets robots to play with: true when they have just come. They stay only as long as a person does.
    * Robots stay out while another person is on the way: whoever dropped for a moment, or sends the link from another app, keeps their place, and somebody may be choosing a name (`choosing`: since when, or 0).
    */
@@ -350,14 +351,15 @@ export class Game {
     if (s.way !== "online" || s.phase !== "lobby") return false;
     const waiting = [...this.players.values()].filter((p) => here.has(p.id));
     const until = ({ id, came, left, invited = -Infinity }: Player) => Math.max(here.has(id) ? came + ALONE_MS : left + AWAY_MS, invited + INVITED_MS); // how long robots stay out for this one
-    for (const p of this.players.values()) if (p.robot === undefined ? !here.has(p.id) && now > until(p) : !waiting.length) this.players.delete(p.id);
+    const kept = (p: Player) => here.has(p.id) || now <= Math.max(until(p), p.away ? p.left + LOOKED_MS : 0);
+    for (const p of this.players.values()) if (p.robot === undefined ? !kept(p) : !waiting.length) this.players.delete(p.id);
     const people = [...this.players.values()].filter((p) => p.robot === undefined);
     const robots = people.length < this.players.size;
     const alone = waiting.length > 0 && waiting.length < ENOUGH && !robots;
     // The others, all together, hold them up for so long at most, however often somebody comes and goes.
     s.robotsAt = alone ? Math.min(Math.max(choosing + CHOOSE_MS, ...people.map(until)), until(waiting[0]!) + INVITED_MS) : 0;
     const come = alone && now >= s.robotsAt;
-    const away = alone && !come ? people.filter((p) => !here.has(p.id)) : [];
+    const away = alone && !come ? people.filter((p) => !here.has(p.id) && now <= until(p)) : [];
     s.expected = away.length > 0 || (alone && !come && choosing > 0);
     s.goneAt = away.length && Math.min(...away.map(until)) + 1;
     if (come) {

@@ -464,7 +464,7 @@ export class GameRoom extends LiveObject<Env> {
     }
     const { way } = this.game!.state;
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
-    if (way === "alone" && !known) return opened ? this.alone(ws, now) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
+    if (way === "alone" && !known) return opened ? this.alone(ws, now, m.away === true) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
     this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, ...(!known && way === "online" && { since: now }) });
     this.show(ws, now);
     if (back) this.tell(now); // whoever was left alone has company again
@@ -473,18 +473,19 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** Whoever opened a game to play it alone has its only place, with no name, and it begins when they come. Also when their browser never heard which place that is. */
-  private alone(ws: LiveSocket, now: number) {
+  private alone(ws: LiveSocket, now: number, away: boolean) {
     const game = this.game!;
     const token = newSecret();
     const [before] = game.players.values();
     const player = before ?? game.join(`${game.state.code}-${crypto.randomUUID()}`, "", secretHash(token), this.here(), now);
     if (typeof player === "string") return;
     for (const [other, s] of this.seats) if (s.id === player.id) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
-    Object.assign(player, { secret: secretHash(token), left: 0, away: undefined });
+    Object.assign(player, { secret: secretHash(token), left: 0, away: away ? now : undefined });
     this.sit(ws, { role: "player", id: player.id, host: true });
     send(ws, { t: "joined", id: player.id, token });
     game.next("lobby", -1, now);
     game.resume(now);
+    if (away) game.pause(now); // another app was opened while the page came
     this.changed(now);
   }
 

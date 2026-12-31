@@ -91,6 +91,30 @@ test("online, whoever looks away in the lobby keeps their place, also when the p
   here.delete("eva");
   game.gather(here, 16_000);
   expect([...game.players.keys()]).toEqual(["ana", "dan", "eva"]);
+  expect([game.state.expected, game.state.goneAt, game.due]).toEqual([false, 0, 1000 + GATHER_MS]); // the others don't wait for it
+  game.tick(game.due!);
+  expect(game.paused(here).more + game.paused(here).names.length).toBe(1);
+});
+
+test("online, whoever waits alone is told that somebody who looked away is on the way for no longer than one who left", () => {
+  const game = make("online"), here = join(game, ["ana", "eva"], 1000);
+  Object.assign(game.players.get("eva")!, { away: 2000, left: 3000 });
+  here.delete("eva");
+  game.gather(here, 4000);
+  expect([game.state.expected, game.state.goneAt]).toEqual([true, 13_001]);
+  game.gather(here, 13_001);
+  expect([game.state.expected, game.state.goneAt, game.players.has("eva")]).toEqual([false, 0, true]);
+  expect(game.gather(here, 1000 + ALONE_MS)).toBe(true); // and robots come as they always do
+});
+
+test("online, whoever looked away and never came back is forgotten in the end, where nobody else came", () => {
+  const game = make("online");
+  join(game, ["ana"]);
+  Object.assign(game.players.get("ana")!, { away: 2000, left: 3000 });
+  game.gather(new Set(), 200_000);
+  expect(game.players.size).toBe(1);
+  game.gather(new Set(), 304_000);
+  expect(game.players.size).toBe(0);
 });
 
 describe("robots", () => {
