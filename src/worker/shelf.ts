@@ -1,8 +1,10 @@
 /** Puts the ready quizzes in the database: those made from the questions of Resurse Creștine and of ebiblia.pro. Each new version of the site does it before it starts. */
-import { type SQL, and, eq, sql } from "drizzle-orm";
+import { type SQL, and, eq, inArray, like, or, sql } from "drizzle-orm";
 import { play, quiz as quizzes, result, site } from "../db/schema";
 import { type Database, list } from "../host/db";
 import type { Quiz } from "../shared/quiz";
+import { isGeneral } from "../shared/random";
+import { type Decided, decided, withDecided } from "./decided";
 import { written } from "./quizzes";
 
 export interface Ready { id: string; quiz: Quiz }
@@ -18,8 +20,8 @@ export const GONE: Record<string, string> = {
 const PART = 20; // more at a time are no faster, and whoever saves something on the site meanwhile waits for a whole part
 /** A part of them as rows, out of one JSON text: a quiz stays letter for letter as it is written there. */
 const rowsOf = (part: string) => sql`(SELECT v ->> 'id' AS id, (v ->> 'position')::int AS position, (v ->> 'at')::bigint AS at, v -> 'quiz' AS quiz FROM json_array_elements(${part}::json) v) AS new`;
-/** One that the site's owner has changed since stays as they left it (updated_at = 0: the first twelve, whose version went up with each change of ours). */
-const UNTOUCHED = sql`(${quizzes.ownerId} IS NULL AND (${quizzes.version} = 1 OR ${quizzes.updatedAt} = 0))`;
+/** One that the site's owner has changed since stays as they left it (updated_at = 0: one whose version went up with a change of ours, or with a decision about one of its questions, which every new version keeps). */
+export const UNTOUCHED = sql`(${quizzes.ownerId} IS NULL AND (${quizzes.version} = 1 OR ${quizzes.updatedAt} = 0))`;
 /** Which questions a quiz asks, and which of their options are right. A corrected letter doesn't make it another quiz, nor does another order: the points don't depend on it. */
 const asked = (quiz: SQL) => sql`(SELECT json_agg(json_build_array(s -> 'id', (SELECT json_agg(coalesce(o ->> 'correct', 'false')) FROM json_array_elements(s -> 'options') o)) ORDER BY s ->> 'id')::text FROM json_array_elements(${quiz} -> 'slides') s)`;
 
@@ -44,7 +46,19 @@ const putPart = (db: Database, part: string) => db.write(async (db) => {
 
 /** False when the database has just these already. In the list they stand in this order. */
 export async function putReady(db: Database, ready: Ready[], now = Date.now()): Promise<boolean> {
-  const all = ready.map(({ id, quiz }, i) => ({ id, quiz, position: 100 + i, at: now }));
+  let changed = false;
+  // It takes a minute, and the version before this one goes on meanwhile: what the owner decides in that minute counts too.
+  for (let known = await decided(db), tries = 0; tries < 5; tries++) {
+    changed = (await put(db, ready, known, now)) || changed;
+    const since = await decided(db);
+    if (JSON.stringify([...since]) === JSON.stringify([...known])) break;
+    known = since;
+  }
+  return changed;
+}
+
+async function put(db: Database, ready: Ready[], known: Decided, now: number): Promise<boolean> {
+  const all = ready.map(({ id, quiz }, i) => ({ id, quiz: withDecided(quiz, known, isGeneral(id)), position: 100 + i, at: now }));
   const mark = new Bun.CryptoHasher("sha256").update(all.map((r) => `${r.id} ${r.position} ${written(r.quiz)}`).join("\n")).digest("hex").slice(0, 16);
   const [has] = await db.read.select({ mark: site.value }).from(site).where(eq(site.key, "ready"));
   if (has?.mark === mark) return false;
@@ -53,7 +67,8 @@ export async function putReady(db: Database, ready: Ready[], now = Date.now()): 
     await putPart(db, part);
   }
   await db.write(async (db) => {
-    await db.delete(quizzes).where(and(UNTOUCHED, sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`)); // no longer made
+    // No longer made. Only by the ids that are ours: one that a former owner of the site made has no owner either, and may be as untouched.
+    await db.delete(quizzes).where(and(UNTOUCHED, or(like(quizzes.id, "rc-%"), like(quizzes.id, "eb-%"), inArray(quizzes.id, Object.keys(GONE))), sql`NOT (${quizzes.id} = ANY(${list(all.map((r) => r.id))}::text[]))`));
     await db.insert(site).values({ key: "ready", value: mark }).onConflictDoUpdate({ target: site.key, set: { value: mark } });
   });
   return true;

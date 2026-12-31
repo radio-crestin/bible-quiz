@@ -1,14 +1,16 @@
 import { and, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
-import { lower, questionSearch, quiz as quizzes, report as reports } from "../db/schema";
+import { doubt, lower, questionSearch, quiz as quizzes, report as reports } from "../db/schema";
 import { type Database, type Orm, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
-import { isRandom } from "../shared/random";
+import { isGeneral, isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
+import { resized, without, worded } from "./decided";
 import { line } from "./line";
 import { Refused, backInLine, lookedAfterBy, need, quizOf, written } from "./quizzes";
+import { UNTOUCHED } from "./shelf";
 
 const DIFFERENT = 100; // answers kept for one question of a quiz; past them, a new one takes the place of another
 const FIRST = 50; // of which the oldest, that never make room: no flood drives out what was written before it
@@ -16,14 +18,32 @@ const QUESTIONS = 300; // that the panel reads at a time, the most reported firs
 const ROWS = 5000; // and the answers to them
 const TRIES = 5;
 /** A correction holds all of a person's quizzes that have the question, up to 50 MB of them: ten at once would fill the memory. */
-const oneByOne = line(1, 20);
+export const oneByOne = line(1, 20);
+
+/** A quiz with a question changed. One of the ready quizzes stays ours (updated_at = 0: shelf.ts), so that the next version goes on correcting the rest of it. */
+const changed = (quiz: Quiz, at: number) => ({
+  data: written(quiz), questions: quiz.slides.filter((s) => s.type === "question").length, updatedAt: sql`CASE WHEN ${UNTOUCHED} THEN 0 ELSE ${at}::bigint END`, version: sql`${quizzes.version} + 1`,
+});
+/** The one that was read, unless somebody saved it since. */
+const still = (row: { id: string; version: number }) => and(eq(quizzes.id, row.id), eq(quizzes.version, row.version));
 
 const NONE: Text = { ro: "", en: "" };
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
 const options = (q: Question) => q.options.filter((o) => filled(o.text)).map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct]));
 const rights = (q: Question) => options({ ...q, options: q.options.filter((o) => o.correct) }).sort().join();
-const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
-const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
+export const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
+export const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
+
+/** What somebody wrote, as the database will have it: without the options they left empty. A decision that is kept has to be just what stands in the quizzes, or the next version would see another question there. */
+export function proper(input: unknown): Question {
+  const parsed = question.safeParse(input);
+  if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
+  if (slideProblems(parsed.data).length) throw new Refused("problems");
+  return JSON.parse(written({ ...parsed.data, options: parsed.data.options.filter((o) => filled(o.text)) })) as Question;
+}
+
+/** Where a question stood before it was changed there. */
+export interface Place { quiz: string; at: number; slide: Question }
 
 /**
  * Keeps what a player wrote about a question as it was asked. It stores no trace of who, where or when.
@@ -126,17 +146,38 @@ export class Reports {
    * Its time, points and place are each quiz's own. A game being played has its own copy and the leaderboards stay, so no score changes.
    */
   async correct(quizId: string, was: Question, input: unknown): Promise<{ quizzes: number }> {
-    const viewer = need(this.viewer);
-    const parsed = question.safeParse(input);
-    if (!parsed.success) throw new Refused("invalid", parsed.error.issues[0]!.message);
-    const now = parsed.data;
-    if (slideProblems(now).length) throw new Refused("problems");
-
-    return oneByOne(() => this.correctAll(viewer, quizId, was, now));
+    need(this.viewer); // signed in, before anything else
+    const now = proper(input);
+    return oneByOne(async () => {
+      const { quizzes, ready, places } = await this.change(quizId, was, now);
+      // Of the site's own quizzes: every new version has to keep it, so it is written down as a decision.
+      if (ready) await this.db.write((db) => db.insert(doubt).values({ question: was.id!, decision: "written", decidedAt: Date.now(), was: JSON.stringify(was), became: JSON.stringify(now), places: JSON.stringify(places) }).onConflictDoUpdate({
+        target: doubt.question, set: {
+          decision: "written", decidedAt: sql`excluded.decided_at`, was: sql`coalesce(${doubt.was}, excluded.was)`, became: sql`excluded.became`,
+          places: sql`CASE WHEN ${doubt.decision} IN ('taken', 'written') THEN ${doubt.places} ELSE excluded.places END`,
+        },
+      }));
+      return { quizzes };
+    });
   }
 
-  private async correctAll(viewer: Viewer, quizId: string, was: Question, now: Question): Promise<{ quizzes: number }> {
-    let corrected = 0;
+  /** All that nobody saved meanwhile, in one go; gives those. */
+  private async save<T extends { next: Quiz; row: { id: string; version: number }; again?: boolean }>(all: T[]): Promise<T[]> {
+    const at = Date.now();
+    return this.db.write(async (db) => {
+      const done: T[] = [];
+      for (const one of all) if ((await db.update(quizzes).set({ ...changed(one.next, at), ...(one.again && backInLine(sql`true`, at)) }).where(still(one.row)).returning({ id: quizzes.id })).length) done.push(one);
+      return done;
+    });
+  }
+
+  /**
+   * Puts `now` in place of a question wherever it stands; null takes it out, and only out of the site's own quizzes.
+   * `ready`: whether one of those has it.
+   */
+  async change(quizId: string, was: Question, now: Question | null): Promise<{ quizzes: number; ready: boolean; places: Place[] }> {
+    const viewer = need(this.viewer), places: Place[] = [];
+    let corrected = 0, ready = false;
     const settled = new Set<string>(); // the quizzes that now have the right question
     let seen = false;
     for (let tries = 0; tries < TRIES; tries++) {
@@ -148,34 +189,27 @@ export class Reports {
         if (!(JSON.parse(shown.data) as Quiz).slides.some((s) => isAsked(was.id!)(s) && sameQuestion(s, was))) throw new Refused("changed");
         seen = true;
       }
-      const writes: { id: string; write: (db: Orm) => Promise<unknown[]> }[] = [];
+      const writes: { row: { id: string; version: number }; place: Place; next: Quiz; again: boolean }[] = [];
       for (const row of results) {
         await new Promise((ok) => setImmediate(ok)); // the games go on between two quizzes
         const quiz = quizOf(row);
-        let changed = false;
-        const slides = quiz.slides.map((s) => {
+        if (!now && (row.owner_id !== null || isGeneral(row.id))) continue; // of a general quiz only the sample: see withDecided
+        let place: Place | null = null;
+        const slides = quiz.slides.map((s, at) => {
           if (!isAsked(was.id!)(s) || !(row.mine ? sameText(s.text, was.text) : sameQuestion(s, was))) return s;
-          if (sameQuestion(s, now)) {
+          if (row.owner_id === null) ready = true;
+          if (now && sameQuestion(s, now)) {
             if (row.mine) settled.add(row.id);
             return s;
           }
-          changed = true;
-          return { ...s, text: now.text, options: now.options.filter((o) => filled(o.text)), reference: now.reference, explanation: now.explanation };
+          place = { quiz: row.id, at, slide: s };
+          return now ? worded(s, now) : s;
         });
-        if (!changed) continue;
-        const data = written({ ...quiz, slides }), at = Date.now();
-        writes.push({
-          id: row.id, write: (db) => db.update(quizzes).set({ data, updatedAt: at, version: sql`${quizzes.version} + 1`, ...(!viewer.owner && backInLine(sql`true`, at)) })
-            .where(and(eq(quizzes.id, row.id), eq(quizzes.version, row.version))).returning({ id: quizzes.id }),
-        });
+        if (place) writes.push({ row, place, next: now ? { ...quiz, slides } : without(quiz, was.id!), again: !viewer.owner });
       }
       if (!writes.length) break;
-      const done = await this.db.write(async (db) => {
-        const done: typeof writes = [];
-        for (const w of writes) if ((await w.write(db)).length) done.push(w);
-        return done;
-      });
-      for (const { id } of done) settled.add(id);
+      const done = await this.save(writes);
+      for (const { row, place } of done) (settled.add(row.id), places.push(place));
       corrected += done.length;
       // Someone saved one of them at this very moment: that one is read and corrected again.
       if (done.length === writes.length) break;
@@ -183,6 +217,24 @@ export class Reports {
     }
     // What was written about the old answer is settled there, and only there: a changed copy keeps its own reports.
     if (settled.size) await this.db.write((db) => db.delete(reports).where(and(eq(reports.question, was.id!), inArray(reports.quizId, [...settled]))));
-    return { quizzes: corrected };
+    return { quizzes: corrected, ready, places };
+  }
+
+  /** Back to how it was, where it was changed and nobody has changed it since. */
+  async putBack(places: Place[], became: Question | null): Promise<void> {
+    for (let tries = 0, left = places; left.length; tries++) {
+      if (tries === TRIES) throw new Refused("changed");
+      const results = await this.db.read.select({ id: quizzes.id, owner_id: quizzes.ownerId, version: quizzes.version, data: quizzes.data }).from(quizzes).where(inArray(quizzes.id, left.map((p) => p.quiz)));
+      const writes: { row: { id: string; version: number }; place: Place; next: Quiz }[] = [];
+      for (const row of results) {
+        const place = left.find((p) => p.quiz === row.id)!, quiz = quizOf(row), id = place.slide.id!, is = quiz.slides.find(isAsked(id));
+        if (became) {
+          if (is && sameQuestion(is, became)) writes.push({ row, place, next: { ...quiz, slides: quiz.slides.map((s) => (s === is ? worded(is, place.slide) : s)) } });
+        } else if (!is) writes.push({ row, place, next: resized(quiz, quiz.slides.toSpliced(place.at, 0, place.slide)) });
+      }
+      if (!writes.length) return;
+      const done = new Set(await this.save(writes));
+      left = writes.filter((w) => !done.has(w)).map((w) => w.place);
+    }
   }
 }

@@ -1,4 +1,3 @@
-import type { Database } from "../src/host/db";
 import { freshDatabase } from "../src/host/testing";
 import { Quizzes } from "../src/worker/quizzes";
 
@@ -38,5 +37,5 @@ export async function table(people = ["ana", "dan", "olga"]) {
     run: async (...values: unknown[]) => void (await d1.prepare(sql).bind(...values).run()),
   });
   const db = { query, run: (sql: string) => d1.pool.query(sql) };
-  return { db, d1: d1 as Database, quizzes: new Quizzes(d1, viewer), by: (id: string) => new Quizzes(d1, { ...viewer, id, owner: false }), right: (when: RegExp, act: () => Promise<unknown>) => void (meanwhile = { when, act }) };
+  return { db, d1, quizzes: new Quizzes(d1, viewer), by: (id: string) => new Quizzes(d1, { ...viewer, id, owner: false }), right: (when: RegExp, act: () => Promise<unknown>) => void (meanwhile = { when, act }) };
 }

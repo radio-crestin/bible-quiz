@@ -2,6 +2,7 @@
  * The whole site in one process: bun src/server.ts. `bun src/prepare.ts` first, for the database.
  * DATABASE_URL and BETTER_AUTH_SECRET must be set; for the rest see src/settings.ts and src/worker/env.d.ts.
  * PORT, METRICS_PORT; HOSTS: the main site's addresses, with commas (it does not start without them, but on this machine alone: HOST=127.0.0.1); other domains: SITES in src/settings.ts; BEHIND_PROXY=1 where only the proxy can reach it;
+ * MEDIA_URL, MEDIA_SECRET: the program that keeps people's pictures and videos (src/files.ts), and the secret that both know. Without them nobody can add any, and the rest works as always. MEDIA_THROUGH=1 where browsers cannot reach the bucket: the files then come through the site;
  * CLOSED=1: only a page that says "back in a few minutes", while the data is moved.
  */
 import { Database } from "./host/db";
@@ -11,14 +12,16 @@ import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
+import { PIECE } from "./shared/media";
 import { closed } from "./worker/closed";
 import app from "./worker/index";
+import { Media } from "./worker/media";
 import { Online } from "./worker/online";
 import { PostHog } from "./worker/posthog";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
 
-const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED } = process.env;
+const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED, MEDIA_URL = "", MEDIA_SECRET = "" } = process.env;
 if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
 
 const { HOST = "0.0.0.0" } = process.env;
@@ -41,6 +44,10 @@ const env: Env = {
   // On the machine of whoever works on the pages, they change while the site runs: scripts/pages.ts.
   ASSETS: await (process.env.PAGES_FRESH ? newest : files)(pages),
   ...roomsOf("", () => env),
+  MEDIA: new Media(db, MEDIA_URL, MEDIA_SECRET),
+  // Files that one person begins to send in an hour, and all of a neighbourhood.
+  UPLOADS: limiter({ limit: 60, period: 3600 }),
+  UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }),
   STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
   TOLD: limiter({ limit: 6000, period: 60 }),
@@ -67,10 +74,11 @@ const env: Env = {
 const { protocol } = new URL(settings.MOVED_TO);
 for (const { host, settings: own } of sitesIn(settings.SITES, [...(hosts ?? []), new URL(settings.MOVED_TO).host, settings.MOVED_FROM])) {
   const home = `${protocol}//${host}`;
+  const DB = new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }); // few, as every domain has its own: PostgreSQL there takes 50 in all
   const its: Env = {
-    ...env, ...own, SITE: host, OTHERS: new Map(),
-    DB: new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }), // few, as every domain has its own: PostgreSQL there takes 50 in all
+    ...env, ...own, SITE: host, OTHERS: new Map(), DB,
     ...roomsOf(`${host}/`, () => its),
+    MEDIA: new Media(DB, MEDIA_URL, MEDIA_SECRET),
     STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
     MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
   };
@@ -100,7 +108,8 @@ const site = serve({
   maxMessage: 16 * 1024, // what a phone says is far shorter: src/worker/room.ts
   // The pages know these words. In all it is at most 240 MB of the pod's 1 GB, beside the games (src/host/live.ts).
   limits: {
-    body: LIMITS.bytes * 2,
+    body: (request) => (request.method === "PUT" && /^\/(-|api)\/media\//.test(new URL(request.url).pathname) ? PIECE : LIMITS.bytes * 2),
+    inTime: 55_000, // a piece of a file, from a slow phone
     refuse: (status) => Response.json(status === 413 ? { error: "invalid", detail: "too large", at: { path: [], code: "too_big" } } : { error: "slow" }, { status, headers: { "retry-after": "60" } }),
   },
   hosts: hosts && [...hosts, ...env.OTHERS.keys()],

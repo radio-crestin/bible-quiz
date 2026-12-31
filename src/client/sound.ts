@@ -13,6 +13,8 @@ const silent = () => own ?? muted;
 const watchers = new Set<() => void>();
 
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
+/** A video is on, with a sound of its own: the music and the tension under a question are silent meanwhile. */
+let film = false;
 /** A phone cuts a page's sound off when another app comes in front, or it is locked. Back again it may say that it runs, with a clock that stands still, or refuse to go on: only a new one, made in a touch, is heard then for certain. */
 let stuck = false, ran = false;
 let vain = 0; // touches that started nothing: here no touch helps
@@ -41,13 +43,13 @@ function wake(): Promise<void> {
     out.gain.value = silent() ? 0 : LOUD;
     out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
     band = audio.createGain();
-    band.gain.value = level;
+    band.gain.value = film ? 0 : level;
     band.connect(out);
     hits = audio.createGain();
     hits.gain.value = hit;
     hits.connect(out);
     tension = audio.createGain();
-    tension.gain.value = level * TENSE;
+    tension.gain.value = film ? 0 : level * TENSE;
     tension.connect(out);
     audio.onstatechange = () => ((ran ||= audio?.state === "running"), tell());
   }
@@ -67,6 +69,9 @@ function setBand() {
   if (!audio) return;
   const now = audio.currentTime;
   band.gain.cancelScheduledValues(now);
+  tension.gain.cancelScheduledValues(now);
+  tension.gain.setTargetAtTime(film ? 0 : level * TENSE, now, 0.05);
+  if (film) return void band.gain.setTargetAtTime(0, now, 0.15);
   if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
   else band.gain.setTargetAtTime(level, now, 0.05);
 }
@@ -88,6 +93,15 @@ export const sound = {
   /** The browser holds it back until a touch. */
   get waits() {
     return !runs() && vain < 2;
+  },
+  /** Nothing is to be heard in this window. */
+  get silent() {
+    return silent();
+  },
+  film(on: boolean) {
+    if (film === on) return;
+    film = on;
+    setBand();
   },
   wake,
   /** Nobody looks at the page any more. It lets go of the sound by itself, before the phone cuts it off. */
@@ -124,7 +138,6 @@ export const sound = {
   },
   set music(loud: number) {
     level = loud;
-    if (audio) tension.gain.setTargetAtTime(loud * TENSE, audio.currentTime, 0.05);
     setBand();
   },
   set effects(loud: number) {

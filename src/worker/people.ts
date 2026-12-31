@@ -1,5 +1,5 @@
 import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
-import { account, game, mail, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish } from "../db/schema";
+import { account, game, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish } from "../db/schema";
 import type { Database } from "../host/db";
 import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
@@ -21,11 +21,12 @@ export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const { read } = db;
-  const [[me], accounts, sessions, assistants, [looksAfter]] = await Promise.all([
+  const [[me], accounts, sessions, assistants, files, [looksAfter]] = await Promise.all([
     read.select({ email: user.email, name: user.name, onTop: user.onTop, createdAt: user.createdAt }).from(user).where(eq(user.id, who.id)),
     read.select({ providerId: account.providerId, accountId: account.accountId, createdAt: account.createdAt }).from(account).where(eq(account.userId, who.id)),
     read.select({ createdAt: session.createdAt, expiresAt: session.expiresAt }).from(session).where(eq(session.userId, who.id)),
     read.select({ name: oauthClient.name, scopes: sql<string>`${oauthConsent.scopes}::text`, createdAt: oauthConsent.createdAt }).from(oauthConsent).innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId)).where(eq(oauthConsent.userId, who.id)),
+    read.select({ id: media.id, kind: media.kind, state: media.state, bytes: media.sent, at: media.madeAt }).from(media).where(eq(media.ownerId, who.id)).orderBy(media.madeAt),
     read.select({ at: owner.addedAt }).from(owner).innerJoin(user, eq(owner.email, sql`lower(${user.email})`)).where(and(eq(user.id, who.id), PROVEN)), // whoever only typed that email learns nothing from this
   ]);
   const { email, name, onTop, createdAt } = me!;
@@ -37,6 +38,7 @@ export async function everythingAbout(db: Database, who: Viewer) {
     ...(looksAfter && { looksAfterThisDomainSince: new Date(looksAfter.at) }),
     signedIn: sessions.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
+    files: files.map(({ at, ...f }) => ({ ...f, since: new Date(at).toISOString() })),
   };
 }
 

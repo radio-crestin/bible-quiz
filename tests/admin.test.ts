@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mailbox } from "../scripts/mailbox";
 import { Admin } from "../src/worker/admin";
+import type { Question } from "../src/shared/quiz";
 import { Alone } from "../src/worker/alone";
+import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
 import { HISTORY_DAYS, forget } from "../src/worker/people";
 import { noteGame } from "../src/worker/plays";
@@ -21,7 +23,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -46,6 +48,7 @@ describe("whose the admin area is", () => {
     const refused = async (person: Person) => {
       for (const way of ["/api/", "/-/"]) for (const path of ADMIN) expect(await person.send("GET", `${way}admin/${path}`)).toEqual(nowhere);
       for (const act of ["approve", "refuse"]) expect(await person.send("POST", `/api/admin/quizzes/${READY}/${act}`, { version: 1 })).toEqual(nowhere);
+      for (const act of ["decide", "undo"]) expect(await person.send("POST", `/api/admin/doubts/${act}`, { id: "rc-2011-05-69", decision: "out" })).toEqual(nowhere);
     };
     expect(nowhere).toMatchObject({ status: 404, body: { error: "missing" } });
     for (const person of [new Person(), ana, thief]) await refused(person);
@@ -126,7 +129,7 @@ describe("whose the admin area is", () => {
   test("with the setting, whoever the old command named is the owner no more; without it, they are", async () => {
     const { d1, db } = await table(["ana", "dan"]);
     await db.run("INSERT INTO site (key, value) VALUES ('owner', 'dan')");
-    const owns = async (id: string, OWNER_EMAIL: string) => (await viewerById({ DB: d1, OWNER_EMAIL } as Env, id))!.owner;
+    const owns = async (id: string, OWNER_EMAIL: string) => (await viewerById({ DB: d1, OWNER_EMAIL } as unknown as Env, id))!.owner;
     expect([await owns("ana", ""), await owns("dan", "")]).toEqual([false, true]);
     expect([await owns("ana", " Ana@Example.com "), await owns("dan", "ana@example.com")]).toEqual([true, false]);
     await db.run(`UPDATE "user" SET "emailVerified" = false`);
@@ -304,6 +307,25 @@ describe("sharing a quiz", () => {
     expect((await owner.send("POST", `/api/admin/quizzes/${good.id}/approve`, { version })).body.error).toBe("problems");
   });
 
+  test("a doubtful question is decided on the site: the next game has it so, everybody's list says so, and it can be taken back", async () => {
+    const list = async () => (await owner.send("GET", "/api/admin/doubts")).body as Doubts;
+    const before = await list(), waits = async () => (await owner.send("GET", "/api/me")).body.doubts as number;
+    const { id, question, proposal, quiz: at, quizzes } = before.open[0]!;
+    expect(await waits()).toBe(before.open.length);
+    expect((await ana.send("GET", "/api/me")).body.doubts).toBeUndefined();
+    const asked = async () => ((await ana.send("GET", `/api/quizzes/${at}`)).body.quiz.slides as Question[]).find((s) => s.id === id);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "taken", was: question })).body.quizzes).toBeGreaterThanOrEqual(quizzes); // an untouched copy in somebody's account is corrected too
+    expect((await asked())!.options).toEqual(proposal.options);
+    expect(await waits()).toBe(before.open.length - 1);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "kept", was: question })).status).toBe(409);
+    expect((await owner.send("POST", "/api/admin/doubts/undo", { id })).status).toBe(200);
+    expect((await owner.send("POST", "/api/admin/doubts/decide", { id, decision: "out", was: question })).body).toEqual({ quizzes });
+    expect(await asked()).toBeUndefined();
+    expect((await owner.send("POST", "/api/admin/doubts/undo", { id })).status).toBe(200);
+    expect((await asked())!.options).toEqual(question.options);
+    expect((await list()).open.map((d) => d.id)).toEqual(before.open.map((d) => d.id));
+  });
+
   test("the owner's own is public at once, and leaves when they say so; a ready one can't be refused", async () => {
     const { id } = (await owner.send("POST", "/api/quizzes", quiz(own()))).body;
     expect((await owner.send("PUT", `/api/quizzes/${id}/share`, true)).body).toMatchObject({ public: true, shared: { standing: "public" } });
@@ -350,7 +372,7 @@ describe("the email about quizzes that wait", () => {
     const box = mailbox(0);
     try {
       const { db, d1 } = await table();
-      const env = { DB: d1, OWNER_EMAIL: "ana@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.org" } as Env;
+      const env = { DB: d1, OWNER_EMAIL: "ana@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.org" } as unknown as Env;
       const mails = async () => (await (await fetch(`${box.url.origin}/mails`)).json()) as { to: string[]; subject: string; text_body: string; html_body: string }[];
       const share = (id: string, title: string, when: number) => db.query("INSERT INTO quiz (id, owner_id, questions, data, created_at, updated_at, share, shared_at) VALUES (?, 'dan', 1, ?, 0, 0, 'waiting', ?)").run(id, JSON.stringify(quiz(title)), when);
       const tick = async (when: number) => (await tellOwner(env, when), (await mails()).length);

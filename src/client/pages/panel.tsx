@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Quiz } from "../../shared/quiz";
 import { pick } from "../../shared/text";
-import { type QuizCard, quizzes, useWho, wordsOf } from "../api";
+import { type QuizCard, me, quizzes, useWho, wordsOf } from "../api";
 import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { useAI } from "../create";
@@ -70,7 +70,7 @@ export function Panel() {
     <>
       <Page title={t.panel} look="panel">
         {failed && <p class="error" role="alert">{failed}</p>}
-        <ReportedQuestions />
+        {!me.value?.owner && <ReportedQuestions />}{/* the owner has them in the admin, with the other questions to look at */}
         {!list ? <Loading /> : !list.length ? (
           <div class="card empty"><h2>{t.noQuizzes}</h2>{ways}</div>
         ) : (

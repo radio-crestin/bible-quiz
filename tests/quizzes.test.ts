@@ -159,8 +159,10 @@ describe("the ready quizzes", () => {
     await putReady(d1, [made("easy-start"), made("rc-one")]);
     await d1.pool.query("UPDATE quiz SET updated_at = 0, version = 3 WHERE id = 'easy-start'"); // as the first twelve are on the site
     const { id } = await quizzes.create(quiz("A mea"));
+    const { id: left } = await quizzes.create(quiz("A celui dinainte"));
+    await d1.prepare("UPDATE quiz SET public = 1, owner_id = NULL WHERE id = ?").bind(left).run(); // approved, then its maker owned the site and someone else after them (src/owner.ts)
     await putReady(d1, [made("rc-one")]);
-    expect((await quizzes.list()).map((q) => q.id)).toEqual(["rc-one"]);
+    expect((await quizzes.list()).map((q) => q.id).sort()).toEqual([left, "rc-one"].sort());
     expect((await quizzes.mine()).map((q) => q.id)).toEqual([id]);
   });
 });

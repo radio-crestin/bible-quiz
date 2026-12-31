@@ -287,7 +287,7 @@ describe("who looks after a domain", () => {
     const { d1, db } = await table(["ana", "dan", "olga"]);
     const box = mailbox(0);
     try {
-      const env = { DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as Env;
+      const env = { DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as unknown as Env;
       const on = (day: number) => Date.UTC(2026, 6, day, 9);
       const told = async () => ((await (await fetch(`${box.url.origin}/mails`)).json()) as { to: string[]; text_body: string }[]);
       const share = (id: string, when: number) => db.query("INSERT INTO quiz (id, owner_id, questions, data, created_at, updated_at, share, shared_at) VALUES (?, 'dan', 1, ?, 0, 0, 'waiting', ?)").run(id, JSON.stringify(quiz(id)), when);

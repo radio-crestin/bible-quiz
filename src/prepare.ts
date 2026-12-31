@@ -2,11 +2,13 @@
  * Before a new version starts: brings the database up to date and puts the ready quizzes in it. bun src/prepare.ts
  * It runs while the version before still answers, and ends with 1 if anything went wrong: the new version may then not start. src/server.ts looks for itself, too.
  */
+import { doubts } from "../scripts/ready/doubts";
 import { everyReady } from "../scripts/ready/load";
 import { Database } from "./host/db";
 import { migrate } from "./host/migrate";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
+import { putDoubts } from "./worker/doubts";
 import { putReady } from "./worker/shelf";
 
 const ONLY_ONE = 7_015_004;
@@ -33,8 +35,10 @@ const ready = await everyReady();
 const sites = sitesIn(settings.SITES, []).map((site) => site.host);
 // Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
 for (const { part, files } of await migrate(db, `${import.meta.dir}/../migrations`, sites)) console.log(`${part ?? "The main site"}: ${files.length ? files.join(", ") : "the database is up to date"}`);
+const questions = await doubts();
 async function fill(name: string, db: Database) {
   console.log(`${name}: ${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);
+  await putDoubts(db, questions);
 }
 await Promise.all([fill("The main site", db), ...sites.map((site) => {
   const its = new Database(process.env.DATABASE_URL!, { schema: site, max: 1 });

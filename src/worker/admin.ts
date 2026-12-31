@@ -2,10 +2,12 @@ import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, like as
 import { account, game, owner, play, quiz as quizzes, session, user, verification } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { quizProblems } from "../shared/check";
+import type { Shown } from "../shared/media";
 import { type Quiz, quizSchema } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { PROVEN } from "./auth";
 import { wordsOf } from "./find";
+import { Media } from "./media";
 import type { Note } from "./plays";
 import { Refused, type Standing, quizOf, standingOf } from "./quizzes";
 
@@ -19,7 +21,7 @@ const DAYS = 84;
 /** Who made a quiz; null: it is one of the site's own. */
 export interface Maker { name: string; email: string }
 export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
-export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null }
+export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
 export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
@@ -61,7 +63,7 @@ const quizFrom = (r: QuizRow): AdminQuiz => ({
  * Every column is named: nothing here reads a password, a session's key or a sign-in code, nor the code of a running game or the names in it.
  */
 export class Admin {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database, private readonly media = new Media(db, "", "")) {}
 
   async totals(now = Date.now()): Promise<Totals> {
     const { read } = this.db;
@@ -121,8 +123,8 @@ export class Admin {
     const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy })
       .from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).leftJoin(play, eq(play.quizId, quizzes.id)).where(eq(quizzes.id, id));
     if (!row) throw new Refused("missing");
-    const quiz = quizSchema.parse(quizOf(row));
-    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why };
+    const quiz = quizSchema.parse(quizOf(row)), { files, waits } = await this.media.toPlay(quiz.slides);
+    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, files, waits };
   }
 
   /** Into the public list. `version` is the one that was read: if its maker changed it since, it has to be read again. */
@@ -130,6 +132,7 @@ export class Admin {
     const quiz = await this.quiz(id);
     if (quiz.version !== version || quiz.standing !== "waiting") throw new Refused("changed");
     if (quiz.problems.length) throw new Refused("problems");
+    if (quiz.waits) throw new Refused("preparing");
     return this.decide(id, version, { public: 1, share: null, shareWhy: null }, eq(quizzes.share, "waiting"));
   }
 

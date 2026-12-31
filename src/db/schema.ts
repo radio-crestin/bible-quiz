@@ -3,7 +3,8 @@
  * tests/tables.test.ts compares the two. No table but `mail`, `wish` and the live ones names its part of the database: each domain has its own (src/sites.ts).
  */
 import { type SQL, sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, customType, index, integer, jsonb, PgSchema, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, customType, doublePrecision, index, integer, jsonb, PgSchema, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { MediaKind, Standing, Wrong } from "../shared/media";
 
 const time = () => timestamp({ withTimezone: true });
 /** Milliseconds, or any whole number that may pass two thousand million. */
@@ -97,7 +98,8 @@ export const quiz = pgTable("quiz", {
   questions: integer().notNull().default(0), data: text().notNull(), createdAt: whole("created_at").notNull(), updatedAt: whole("updated_at").notNull(), n: whole().generatedByDefaultAsIdentity().unique("quiz_n_key"),
   theme: made("(data::json ->> 'theme')"), about: made("((data::json -> 'about')::text)"), card: made("quiz_card(data)"),
   share: text().$type<"no" | "waiting" | "refused">(), sharedAt: whole("shared_at"), shareWhy: text("share_why"),
-}, (t) => [index("quiz_owner").on(t.ownerId), index("quiz_public").on(t.position, t.n.desc()).where(sql`public = 1`), index("quiz_waiting").on(t.sharedAt).where(sql`share = 'waiting'`)]);
+  media: text().array().generatedAlwaysAs(sql.raw("quiz_media(data)")),
+}, (t) => [index("quiz_owner").on(t.ownerId), index("quiz_public").on(t.position, t.n.desc()).where(sql`public = 1`), index("quiz_waiting").on(t.sharedAt).where(sql`share = 'waiting'`), index("quiz_media_ids").using("gin", t.media)]);
 
 export const result = pgTable("result", {
   quizId: text("quiz_id").notNull().references(() => quiz.id, { onDelete: "cascade" }), player: text().notNull(), name: text().notNull(), score: integer().notNull(), hits: integer().notNull(), at: whole().notNull(),
@@ -114,6 +116,17 @@ export const game = pgTable("game", {
   id: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), way: text().notNull(), began: whole().notNull(), ended: whole(), how: text().$type<"finished" | "stopped" | "left">(),
   players: integer().notNull(), seen: integer().notNull(), questions: integer().notNull(), score: integer(),
 }, (t) => [index("game_began").on(t.began.desc()), index("game_quiz").on(t.quizId)]);
+
+/** Questions of the ready quizzes that are wrong or doubtful, and what the site's owner decided about them. What each part holds: migrations/0009_doubts.sql. */
+export const doubt = pgTable("doubt", {
+  question: text().primaryKey(), position: integer().notNull().default(0), doubt: text(), decision: text().$type<"taken" | "written" | "kept" | "out">(), decidedAt: whole("decided_at"), was: text(), became: text(), places: text(),
+});
+
+/** The pictures and videos of people's quizzes. What each part says: migrations/0007_media.sql. */
+export const media = pgTable("media", {
+  id: text().primaryKey(), ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }), state: text().$type<Standing["state"]>().notNull(), why: text().$type<Wrong>(), kind: text().$type<MediaKind>(), sent: whole().notNull(), size: whole().notNull(),
+  width: integer(), height: integer(), seconds: doublePrecision(), sound: integer(), madeAt: whole("made_at").notNull(), unusedSince: whole("unused_since"),
+}, (t) => [index("media_owner").on(t.ownerId)]);
 
 /** How many quizzes were asked for in words in a day, for all domains together: they cost the one who runs them all. migrations/0006_wish.sql. */
 export const wish = shared.table("wish", { day: text().notNull(), who: text().notNull(), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.day, t.who] })]);
