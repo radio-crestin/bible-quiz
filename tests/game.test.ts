@@ -697,6 +697,47 @@ describe("a game that doesn't move on by itself", () => {
   });
 });
 
+describe("what the players would like next", () => {
+  const over = (count: number, way: "hall" | "friends" | "online" | "alone" = "hall") => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask()], auto: false }, 0, way);
+    for (let i = 0; i < count; i++) game.join(`p${i}`, `P${i}`, "hash", new Set(), 0);
+    game.finish(1000);
+    return game;
+  };
+  const quiz = (id: string) => ({ title: t(id), questions: 5 });
+  const told = (game: Game, role: "host" | "screen" | "player" = "host", id?: string) => { const { suggested = [], moreSuggested = 0 } = game.view(role, 2000, new Set(), id); return { ids: suggested.map((q) => q.id), votes: suggested.map((q) => q.votes), names: suggested[0]?.names, more: moreSuggested }; };
+
+  test("each wants one at a time; they stay in the order they came in, and one that nobody wants any more goes", () => {
+    const game = over(5);
+    expect([game.suggest("p0", "a", quiz("a")), game.suggest("p1", "b", quiz("b")), game.suggest("p2", "b"), game.suggest("p2", "b"), game.suggest("p3", "c"), game.suggest("nobody", "a")]).toEqual([true, true, true, false, false, false]);
+    expect(told(game)).toEqual({ ids: ["a", "b"], votes: [1, 2], names: ["P0"], more: 0 });
+    game.suggest("p0", null);
+    expect(told(game).ids).toEqual(["b"]);
+    game.remove("p1"); // out of the game, and so is what they wanted
+    expect(told(game)).toEqual({ ids: ["b"], votes: [1], names: ["P2"], more: 0 });
+    game.again(3000);
+    expect([game.state.suggested, game.players.get("p2")!.wants]).toEqual([undefined, undefined]);
+  });
+
+  test("with many, everyone is told of those that most want, and how many more there are; only a few by name", () => {
+    const game = over(60);
+    for (let i = 0; i < 60; i++) game.suggest(`p${i}`, `q${i < 40 ? i : 39}`, quiz(`q${i}`)); // the last one has 21
+    expect(told(game)).toMatchObject({ more: 0, votes: [...Array(39).fill(1), 21] });
+    for (const [role, most, id] of [["screen", 6, undefined], ["player", 8, "p20"]] as const) {
+      const { ids, votes, more } = told(game, role, id);
+      expect([ids.length, ids.at(-1), votes.at(-1), more]).toEqual([most, "q39", 21, 40 - most]);
+    }
+    expect(game.view("host", 2000, new Set()).suggested!.at(-1)!.names).toEqual(["P39", "P40", "P41"]);
+  });
+
+  test("only once a game that has a host is over", () => {
+    for (const way of ["online", "alone"] as const) expect(over(1, way).suggest("p0", "a", quiz("a")), way).toBe(false);
+    const game = over(1);
+    game.again(2000);
+    expect(game.suggest("p0", "a", quiz("a"))).toBe(false);
+  });
+});
+
 describe("while the host shows a verse on the big screen", () => {
   const revealed = (auto: boolean, screens = 1) => {
     const game = start([ask(), ask(), ask()], ["Ana"], auto);

@@ -69,18 +69,23 @@ export const TOOLS: Tool[] = [
   tool({
     name: "search_questions",
     title: "Search the public questions",
-    description: "Searches the questions of all the public quizzes, each only once, with their right answers, verses and tags. Look here before you write questions of your own. Every filter can be used alone or with the others, and a question has to fit them all; with none, it gives all the questions. They come a page at a time: ask again with from set to next. Put one in a quiz as {\"type\": \"public\", \"id\": ...}.",
+    description: "Searches the questions of all the public quizzes, each only once, with their right answers, verses and tags. Look here before you write questions of your own. For a subject, closest is the quickest: one call gives the questions that come nearest to it, short, with their ids for create_quiz. The other filters are for looking something up: every filter can be used alone or with the others, and a question has to fit them all; with none, it gives all the questions. These come a page at a time: ask again with from set to next. Put one in a quiz as {\"type\": \"public\", \"id\": ...}.",
     input: z.object({
       words: z.string().max(100).optional().describe("Words from the question, in Romanian or English, with or without ă â î ș ț: one or two are best. The options are not searched"),
       tags: z.array(z.string().min(1).max(LIMITS.keyword)).max(5).optional().describe("People, events or topics it is about, by their whole name in Romanian or English, from list_question_tags: David, Vindecările"),
       bible: z.string().max(60).optional().describe("Where its verse is: a book, a chapter, several, or verses: John, Ioan 3, 1 Samuel 16-18, John 3:16-18. The surest way to see whether a question is there already"),
       category: z.enum(CATEGORIES).optional().describe("What it asks for"),
       language: z.enum(["ro", "en"]).optional().describe("Only questions written in this language, searched and given in it alone. Left out: both"),
+      closest: z.strictObject({
+        passages: z.array(z.string().max(60)).max(12).default([]).describe("Where the Bible tells of it, from what you know: Exodus 14:21-31, Psalms 90:12. The surest way for a subject that no question names, as the end of the year"),
+        tags: z.array(z.string().max(LIMITS.keyword)).max(5).default([]).describe("As tags, for a subject that has one"),
+        words: z.array(z.string().max(60)).max(12).default([]).describe("Words, or two or three together, that a question on it or its verse would have, in Romanian or English"),
+      }).optional().describe("Any of these is enough, and what has more of them comes first. Then choose for yourself which fit. Only category, language (else English) and count go with it"),
       from: z.number().int().min(0).max(20_000).default(0).describe("How many to skip: next, from the answer before"),
       count: z.number().int().min(1).max(50).default(20),
     }),
     readOnly: true,
-    run: (quizzes, input) => quizzes.questions(input),
+    run: (quizzes, { closest, ...input }) => (closest ? quizzes.nearest(closest, input) : quizzes.questions(input)),
   }),
   tool({
     name: "list_question_tags",
@@ -99,9 +104,17 @@ export const TOOLS: Tool[] = [
   tool({
     name: "create_quiz",
     title: "Make a quiz",
-    description: "Creates a new private quiz for the signed-in person. The answer has its link. What is unfinished, like a question with no right answer, is saved too, and listed under problems for you to fix.",
-    input: z.object({ quiz }),
-    run: async (quizzes, input, origin) => told(await quizzes.create(await quizzes.whole(input.quiz)), origin),
+    description: "Creates a new private quiz for the signed-in person. The answer has its link. What is unfinished, like a question with no right answer, is saved too, and listed under problems for you to fix. Of public questions alone, title and questions are enough; else give the quiz.",
+    input: z.object({
+      quiz: quiz.optional(),
+      title: quizSchema.shape.title.optional().describe("With questions: the quiz's name in both languages"),
+      questions: z.array(z.string().min(1).max(64)).min(1).max(LIMITS.slides).optional().describe("Ids from search_questions, in the order they are asked"),
+    }),
+    run: async (quizzes, { quiz, title, questions }, origin) => {
+      if (!quiz && !(title && questions)) throw new Refused("invalid", "Give either quiz, or title and questions");
+      const whole = quiz ?? { title: title!, slides: questions!.map((id) => ({ type: "public" as const, id })) };
+      return told(await quizzes.create(await quizzes.whole(whole)), origin);
+    },
   }),
   tool({
     name: "add_slides",
@@ -140,7 +153,7 @@ A quiz is a list of slides. Write every text in Romanian (ro) and in English (en
 Keep questions under 95 characters and options under 28: they are read from far away. Longer ones are accepted, but hard to read. Give 2 to 4 options of the same kind, with the right one in a different place each time.
 Check every answer against its Bible verse and give the verse as the reference. Leave out what depends on one translation or one church's teaching.
 A question may have an explanation: why the right answer is right, in a sentence or two, read by everyone after the answer. Write one where the answer surprises or teaches something, or when the person asks for it.
-Thousands of checked questions are here already: look with search_questions first, and put the fitting ones in by their id. Write your own for what is missing, or when the person asks for them.
+Thousands of checked questions are here already: look with search_questions first (closest finds them for any subject), and put the fitting ones in by their id. Write your own for what is missing, or when the person asks for them.
 Easy questions first. 1000 points is usual; a hard question can have 2000 or 3000.
 After a quiz is saved, fix the problems in the answer, if there are any, and give the person its link: they start the game there.`;
 
