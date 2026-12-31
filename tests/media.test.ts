@@ -128,6 +128,16 @@ describe("whose the files are", () => {
     await db.prepare("DELETE FROM media").bind().run();
   });
 
+  test("a file that failed before anybody saw it being made stays in its maker's quiz, who is told of it", async () => {
+    const id = await media.begin(dan, 10);
+    stands.set(id, { state: "failed", why: "kind", kind: "picture" });
+    await media.piece(dan, id, 0, new ArrayBuffer(10));
+    const { quiz: saved } = await by(dan).create(quiz(question({ id, kind: "picture" })));
+    expect(saved.slides[0]).toMatchObject({ media: { id, kind: "picture" } });
+    expect(await media.toPlay(saved.slides)).toEqual({ files: {}, waits: false, bad: true });
+    await db.prepare("DELETE FROM media").bind().run();
+  });
+
   test("whoever approves a quiz for everyone sees its files, and can't approve it while one is still on its way", async () => {
     const [picture, film] = [await sent(dan), await media.begin(dan, 1000)], admin = new Admin(db, media);
     stands.set(film, { state: "making", kind: "video", done: 0.5, waits: false });

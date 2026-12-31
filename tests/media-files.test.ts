@@ -292,7 +292,7 @@ describe("the desk", () => {
     await until(async () => begun === 2);
     const { one: third } = await desk(undefined, folder);
     await until(async () => (await third.stands(id)).state !== "making");
-    expect(await third.stands(id)).toEqual({ state: "failed", why: "kind" });
+    expect(await third.stands(id)).toEqual({ state: "failed", why: "kind", kind: "picture" });
     await third.drop(id);
     await third.stop();
   });

@@ -9,7 +9,7 @@ import { type Facts, Unfit, canMake, halt, make } from "./make";
 import { type Bucket, FACTS } from "./store";
 
 /** What the site is told of a file. `gone`: it is not here, or was never whole. */
-export type Stand = { state: "coming" | "gone" } | { state: "making"; kind: MediaKind; done: number; waits: boolean } | { state: "ready"; facts: Facts } | { state: "failed"; why: Wrong };
+export type Stand = { state: "coming" | "gone" } | { state: "making"; kind: MediaKind; done: number; waits: boolean } | { state: "ready"; facts: Facts } | { state: "failed"; why: Wrong; kind: MediaKind };
 
 const KEPT_MS = 24 * 3600_000; // one that never came whole
 const FREE = 1024 ** 3; // so much of the disk stays free, for what is made of the files
@@ -81,8 +81,8 @@ export class Desk {
     if (await Bun.file(this.at("in", id)).exists()) return { state: "coming" };
     const facts = await this.store.facts(id);
     if (!facts) return { state: "gone" };
-    const known = JSON.parse(facts) as Facts | { why: Wrong };
-    return "why" in known ? { state: "failed", why: known.why } : { state: "ready", facts: known };
+    const known = JSON.parse(facts) as Facts | { why: Wrong; kind: MediaKind };
+    return "why" in known ? { state: "failed", why: known.why, kind: known.kind } : { state: "ready", facts: known };
   }
 
   async drop(id: string) {
@@ -135,7 +135,7 @@ export class Desk {
       });
       if (!(await Bun.file(file).exists())) return; // taken out meanwhile
       if ("why" in known) await rm(folder, { recursive: true, force: true }), await mkdir(folder, { recursive: true });
-      await Bun.write(join(folder, FACTS), JSON.stringify(known));
+      await Bun.write(join(folder, FACTS), JSON.stringify("why" in known ? { ...known, kind: job.split(".")[2] } : known));
       await this.store.put(id, folder);
       if (!(await Bun.file(file).exists())) return await this.store.drop(id); // taken out while it was on its way there
       await rm(file, { force: true });

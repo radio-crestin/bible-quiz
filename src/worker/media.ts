@@ -99,7 +99,8 @@ export class Media {
     for (const [id, s] of Object.entries(stands)) {
       if (s.state === "making") write.push(this.db.prepare("UPDATE media SET state = 'making', kind = ? WHERE id = ? AND (state = 'coming' OR (state = 'making' AND kind IS NULL))").bind(s.kind, id));
       if (s.state === "ready") set(id, "state = 'ready', kind = ?2, size = ?3, width = ?4, height = ?5, seconds = ?6, sound = ?7", ...((f: Facts) => [f.kind, f.bytes, f.width, f.height, f.seconds ?? null, f.sound === undefined ? null : Number(f.sound)])(s.facts));
-      if (s.state === "failed") set(id, "state = 'failed', why = ?2, size = 0", s.why);
+      // With its kind, as it may fail before anybody saw it being made: a quiz without one leaves it out, and whoever made it would never be told.
+      if (s.state === "failed") set(id, "state = 'failed', why = ?2, kind = ?3, size = 0", s.why, s.kind);
       // Whole once, and gone since, with the disk it waited on. One that is still being sent may have nothing there yet.
       if (s.state === "gone") write.push(this.db.prepare("UPDATE media SET state = 'failed', why = 'lost', size = 0 WHERE id = ? AND state = 'making'").bind(id));
     }
