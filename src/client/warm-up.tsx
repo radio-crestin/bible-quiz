@@ -11,12 +11,12 @@ import { t } from "./words";
  * The warm-up on this phone, while people wait in the lobby: whether it is open, and how far it is. When whoever leads sends everybody there it opens by itself, and closes when they end it;
  * their own page stays where the game is started. Once the game begins there is no lobby, and so no warm-up.
  */
-export function useWarmUp({ view, say, warmUps }: Live) {
+export function useWarmUp({ view, link, say, warmUps }: Live) {
   const [open, setOpen] = useState(false), [at, setAt] = useState(0);
   const there = view?.phase === "lobby" && Boolean(view.me) && view.warmUp !== undefined, sent = there && view.warmUp === true && !view.me!.leads;
   useEffect(() => setOpen(sent), [sent, there]);
   const on = there && open;
-  useEffect(() => void (on && say({ t: "warmUp" })), [on]); // asked for again each time: another quiz may have come meanwhile
+  useEffect(() => void (on && link === "live" && say({ t: "warmUp" })), [on, link, view?.since]); // again after a lost line, and when another quiz was picked
   return { on, questions: on && warmUps?.length ? warmUps : null, at, setAt, open: there ? () => setOpen(true) : undefined, close: () => setOpen(false) };
 }
 

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mailbox } from "../scripts/local/mailbox";
 import { Admin } from "../src/worker/admin";
 import { LIMITS } from "../src/shared/limits";
-import type { } from "../src/shared/protocol";
 import type { Question } from "../src/shared/quiz";
 import type { WarmUp } from "../src/shared/warm-up";
 import { Alone } from "../src/worker/alone";
