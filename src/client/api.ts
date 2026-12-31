@@ -3,10 +3,8 @@ import type { Question, Quiz } from "../shared/quiz";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
-import type { Decision, Doubts } from "../worker/doubts";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
 import { dropGame, keepPass, passOf, passes } from "./live";
-import { ofDomain } from "./domain";
 import { go } from "./route";
 import { tell, tellSaved } from "./steps";
 import { store, useStore } from "./store";
@@ -102,13 +100,6 @@ export const reports = {
   list: () => call<Report[]>("GET", "/api/reports"),
   dismiss: (ids: number[]) => call<null>("POST", "/api/reports/dismiss", ids),
   correct: (quizId: string, was: Question, now: Question) => call<{ quizzes: number }>("POST", "/api/reports/correct", { quizId, was, now }),
-};
-
-/** The questions that are wrong or doubtful, for the site's owner. */
-export const doubts = {
-  list: () => call<Doubts>("GET", ofDomain("/api/admin/doubts")),
-  decide: (id: string, decision: Decision, was: Question, own?: Question) => call<{ quizzes: number }>("POST", ofDomain("/api/admin/doubts/decide"), { id, decision, was, own }),
-  undo: (id: string) => call<null>("POST", ofDomain("/api/admin/doubts/undo"), { id }),
 };
 
 /** Another quiz in the same room: everyone in it stays. */
