@@ -5,6 +5,7 @@ bun run load                                   # 1,000 people: small games, game
 bun run load --only play,halls                 # some of it
 bun run load --only none --more 10000,15000    # more people, to see where it ends, then 200 to see that it is well again
 bun run load --cpus 4                          # the site with more processors than online
+bun run load --copies 3                        # three copies of the site, with a Redis between them; one after another is replaced, and one is killed
 bun run load --image ghcr.io/…:1f43327b        # another version, to compare with
 ```
 

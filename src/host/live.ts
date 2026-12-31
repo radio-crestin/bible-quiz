@@ -1089,7 +1089,7 @@ export class LiveHost {
       socket?.closed(code, reason);
     };
     on.hears = (_, text, ...ids: number[]) => { for (const id of ids) try { this.fronts.get(id)?.ws.send(text); } catch { /* it is closing */ } };
-    on.closes = (_, reason, id: number, code?: number) => this.fronts.get(id)?.ws.close(code, reason);
+    on.closes = (_, reason, id: number, code: number | null) => this.fronts.get(id)?.ws.close(code ?? undefined, reason);
     on.all = (from, text, n: number, name: string) => void (async () => pack(await this.answers.get(name)?.(...(unpack(text) as unknown[]))))()
       .then((said) => link.answer(from, n, SAID, said), (error) => (console.error(`${name}, for another copy:`, error), link.answer(from, n, FAILED, pack({}))));
   }

@@ -28,7 +28,7 @@ For a room with a projector or a TV, open the big screen from the game's page. T
 |---|---|
 | Language | [TypeScript](https://www.typescriptlang.org), for the pages and the server |
 | Pages | [Preact](https://preactjs.com), built with [Vite](https://vite.dev) |
-| Server | [Bun](https://bun.sh) and [Hono](https://hono.dev), in one process; live games go over WebSockets |
+| Server | [Bun](https://bun.sh) and [Hono](https://hono.dev); live games go over WebSockets. One process is enough; [several](docs/deploy.md#several-copies) can share the work, with [Redis](https://redis.io) between them |
 | Database | [PostgreSQL](https://www.postgresql.org) |
 | Sign-in | [Better Auth](https://www.better-auth.com) |
 

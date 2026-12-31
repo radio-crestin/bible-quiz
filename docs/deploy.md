@@ -18,7 +18,7 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 
 `src/prepare.ts` runs while the version before still answers. The tables of all domains change together or not at all, so if it fails, that version goes on with its data as it was. A change that has to wait for a busy table lets the visitors through and tries again. The new version looks for itself, too: until every migration has run it answers nobody.
 
-Run only one at a time for a database: the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between.
+One copy runs at a time for a database, as the games live in its memory. A second one waits until the first has stopped. When it stops, every browser connects to the next one by itself, and the games get back the time in between. With `REDIS_URL` as many copies as you like run beside each other: see [Several copies](#several-copies).
 
 It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all else works without it.
 
@@ -43,6 +43,35 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 **With more than one domain**, whoever `OWNER_EMAIL` names has all of them, from the main one: the pages of **Admin** show the domain they choose there, and under **Domains** they name by email who looks after each. The site writes to them, and the link in that email lets them choose a password and in; or they sign in with Google there. They see and change that domain alone. At another domain, `OWNER_EMAIL` is an owner of that one like the others.
 
 **The public list** is the owner's: whoever makes a quiz is asked whether to share it, and it waits until the owner has read it and approved it. A public quiz that its maker changes leaves the list and waits again. When new ones wait, each owner of that domain gets one email a day at most, after 8 in the morning in Romania, among the site's 100.
+
+## Several copies
+`REDIS_URL=redis://:password@redis:6379` lets several copies of the site run beside each other, as one site. Whoever comes may be led to any of them, each time to another one: the proxy needs no "sticky" sessions.
+
+**How it works.** All games are dealt out in 128 shares, and each copy has some of them. PostgreSQL's locks say which: a copy has a share for as long as its connection holds that lock, and it saves over the same connection, so two copies can never save the same game (`src/host/shares.ts`). A phone at another copy than its game's is passed on through Redis, and nobody notices (`src/host/link.ts`). Redis also counts the limits, once for all copies, and lends the pages' files between two versions while a new one comes.
+
+**What stops, and what then happens**
+| | |
+|---|---|
+| A copy is told to stop | It goes on for 3 seconds, while nobody new is sent to it any more. Then it saves its games, the others have them at once, and its browsers connect again by themselves |
+| A copy is killed | The others have its games within about 2 seconds, as they were at most a quarter of a second before. If its whole server is gone, PostgreSQL needs up to 25 seconds to notice |
+| Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one. Limits count for each copy by itself until Redis is back |
+| PostgreSQL | The games go on in memory, and are saved once it is back |
+
+**Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60`, with a password, 128 MB of memory, version 7 or newer. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, it should start on another one within seconds, not minutes.
+
+**PostgreSQL's connections.** Each copy takes at most 7, and 2 more for each other domain in `SITES`. While a new version comes there is one copy more. So 3 copies with one other domain take at most 4 × 9 = 36. Without `REDIS_URL` the one copy takes at most 16, and 4 for each other domain.
+
+**In Kubernetes:** 3 replicas on different servers, at most one of them away at a time (a PodDisruptionBudget of 2), `/readyz` for readiness, at least 30 seconds to stop. A new version comes one copy after another, the new one first (`maxSurge: 1`, `maxUnavailable: 0`).
+
+**From one copy to several**, in two steps: a copy that has all games alone and copies that share them never run together, and whoever comes second waits.
+1. Still one replica, and the old one stops before the new one starts (`maxSurge: 0`, `maxUnavailable: 1`): set `REDIS_URL`. It must be ready before the next step.
+2. Three replicas, and the new one first, as above.
+
+Back the same way: one replica first, then take `REDIS_URL` out, or go back to a version that doesn't know it.
+
+**Two versions side by side.** For about a minute in each deploy a copy of the new version may ask one of the old version for something, and the other way round. So a room's methods that others call (`src/worker/room.ts`, `online.ts`, `vault.ts`) may get one more argument at the end, but never change what the ones before it mean; a new method fails for the few who need it in that minute.
+
+**Pictures and videos:** `src/files.ts` may run in several copies too, each with a disk of its own and an address of its own. `MEDIA_URL` names them all, with commas. All pieces of a file go to the same one. A finished picture is shown whichever of them is away.
 
 ## More than one domain
 `SITES='{"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org"}, "quiz.example.net": {}}'` makes each of these a site of its own. It has its own accounts, quizzes, games, results and history, in a part of the same database named after it (a PostgreSQL schema), so nothing that is asked at one domain can reach another's. `src/prepare.ts` makes that part and puts the ready quizzes in it; the database's user must be allowed to make schemas. One more domain is one more name there, with no new code. Everything from before stays with the main site.
