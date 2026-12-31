@@ -85,7 +85,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   }, []);
 
   if (signs) return <Login stay after={draft.next === "choose" ? undefined : <p class="fine">{t.signToKeep}</p>} />;
-  const works = wishes.busy;
+  const works = wishes.busy || draft.next === "choose"; // also in the moment before a wish from the first page is sent
   const rows = list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
   // Where the question was: under the eyes, and a second tap there takes out no other.
   if (undo) rows.splice(undo.at, 0, <li key={`out-${undo.item.id}`} class="took-out"><p>{t.tookOut} <button type="button" class="link" ref={focused} onClick={() => putBack(undo)}>{t.putBack}</button></p></li>);
@@ -98,26 +98,29 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
             <div role="status">{!works && said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
             <WishFailed fault={wishes.fault} words={wishes.failed} onSign={() => (put({ next: "choose" }), setSigns(true), scrollTo(0, 0))} />
             {!works && !list.length && !undo && <Ideas onSend={(wish) => void send(wish)} />}
-            <WishGoes />
+            {!works && <WishGoes />}
           </section>
         )}
-        {(list.length > 0 || undo) && (
-          <section class="card" aria-busy={works}>
-            <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
-            {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
-            <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
-            <ol class="picked">
-              {rows}
-            </ol>
-            <div class="make-end">
-              {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
-              <button type="button" class="btn big" disabled={works || saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
-            </div>
-          </section>
-        )}
-        {by
-          ? <ByHand has={new Set(list.map((q) => q.id))} open={!ai} onAdd={add} />
-          : <details class="card by-hand-search"><summary><Icon name="search" />{t.byHand}</summary><p>{t.signToSearch}</p><button type="button" class="btn quiet" onClick={() => (setSigns(true), scrollTo(0, 0))}>{t.signIn}</button></details>}
+        {/* While the questions are looked for, there is only the search. What they had, and what they typed below, is there again once it ends. */}
+        <div class="make" hidden={works}>
+          {(list.length > 0 || undo) && (
+            <section class="card">
+              <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
+              {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
+              <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
+              <ol class="picked">
+                {rows}
+              </ol>
+              <div class="make-end">
+                {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
+                <button type="button" class="btn big" disabled={saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
+              </div>
+            </section>
+          )}
+          {by
+            ? <ByHand has={new Set(list.map((q) => q.id))} open={!ai} onAdd={add} />
+            : <details class="card by-hand-search"><summary><Icon name="search" />{t.byHand}</summary><p>{t.signToSearch}</p><button type="button" class="btn quiet" onClick={() => (setSigns(true), scrollTo(0, 0))}>{t.signIn}</button></details>}
+        </div>
       </div>
     </Page>
   );

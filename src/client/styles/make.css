@@ -1,5 +1,5 @@
 /* A quiz from our questions: what they want, what was chosen, and the search by hand */
-.make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(640px, 100%); margin-inline: auto; }
+.make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(640px, 100%); margin-inline: auto; } .make[hidden] { display: none; }
 .make > .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .make h2 { font-size: 1.3rem; scroll-margin-top: 16px; } .make h2:focus { outline: none; }
 /* Where people say what they want: one line that grows, with its button in it. The same on the first page and on the next. */
 .create { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; width: min(640px, 100%); margin-inline: auto; text-align: center; } .home > .create { margin-block: 2px 14px; } .create > * { max-width: 100%; } .create > .wish-box, .create > .error { width: 100%; }

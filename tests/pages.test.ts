@@ -839,6 +839,9 @@ describe("a quiz of one's own from our questions", () => {
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
     await page.evaluate(() => void ((globalThis as any).slow = true));
+    // Whether what is beside the search shows: the questions chosen before, adding others by hand, the ideas.
+    const beside = () => page.evaluate(() => [".picked", ".by-hand-search", ".ideas"].map((part) => { const it = document.querySelector(part); return Boolean(it && it.getClientRects().length); }));
+    expect(await beside()).toEqual([false, true, true]);
     const box = () => page.evaluate(() => [document.querySelectorAll(".wish-box .turns").length, ...[...document.querySelectorAll(".wish-box .steps-now li")].map((li) => li.className)]);
     const tell = async (what: object) => { await page.evaluate((what) => (globalThis as any).tell(what), what); await Bun.sleep(100); };
     await ask(page, "8 questions about Moses in his old age");
@@ -846,15 +849,23 @@ describe("a quiz of one's own from our questions", () => {
     expect([await box(), await page.locator("#wish").evaluate((box) => (box as HTMLTextAreaElement).readOnly)]).toEqual([[1, "", "", ""], true]); // at once, before the site says a word
     for (const [step, shown] of [["verses", ["now", "", ""]], ["questions", ["done", "now", ""]], ["choosing", ["done", "done", "now"]]] as const) {
       await tell({ step });
-      expect(await box()).toEqual([1, ...shown]);
+      expect([await box(), await beside()]).toEqual([[1, ...shown], [false, false, false]]); // only the search
     }
     await tell({ error: "ai" });
     await page.getByText("We couldn't choose the questions just now.").waitFor();
-    expect(await box()).toEqual([0]);
+    expect([await box(), await beside()]).toEqual([[0], [false, true, true]]);
     await page.evaluate(() => void ((globalThis as any).slow = false));
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
-    expect([await box(), await rows(page)]).toEqual([[0], 8]);
+    expect([await box(), await rows(page), await beside()]).toEqual([[0], 8, [true, true, false]]);
+    // The questions they had step aside, too, and are there again when another search finds nothing.
+    await page.evaluate(() => void ((globalThis as any).slow = true));
+    await ask(page, "8 questions about nothing we have");
+    await page.locator(".turns").waitFor();
+    expect(await beside()).toEqual([false, false, false]);
+    await tell({ done: { title: { ro: "", en: "" }, wanted: 8, questions: [] } });
+    await page.locator(".turns").waitFor({ state: "detached" });
+    expect([await rows(page), await beside()]).toEqual([8, [true, true, false]]);
     for (const at of ["/make", "/en/make", "/", "/en/"]) {
       await page.goto(SITE + at);
       await page.locator("#wish").waitFor();
