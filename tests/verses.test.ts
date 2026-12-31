@@ -91,9 +91,11 @@ describe("questions by the words of their verses", () => {
     expect([await ids({ words: ["sfârșitul veacului"] }), await ids({ words: ["țarină"] }), await ids({ words: ["nimic"] }), await ids({ words: ["xqx", "'", "a | b"] }), await ids({})]).toEqual([["w1", "w2"], ["w2", "w3"], [], [], []]);
   });
 
-  test("a place brings the questions on its verses, and no others; what has more in common comes before, and what was taken out stays away", async () => {
+  test("a place brings the questions on its verses, then those a few verses away, and no others; what has more in common comes before, and what was taken out stays away", async () => {
     const { d1, ids } = await site();
-    expect([await ids({ passages: ["Matthew 13:38"] }), await ids({ passages: ["Matei 13:39-41"] }), await ids({ passages: ["Matthew 14"] }), await ids({ passages: ["Mark"] }), await ids({ passages: ["Hamlet 3"] })]).toEqual([["w2", "w3"], ["w1", "w2"], ["w4"], ["w2", "w6"], []]);
+    expect((await seek(d1, { passages: ["Matthew 13:38"] }, 50)).map((q) => q.id).sort((a, b) => (a === "w1" ? 1 : b === "w1" ? -1 : a < b ? -1 : 1))).toEqual(["w2", "w3", "w1"]);
+    expect((await seek(d1, { passages: ["Matthew 13:38"] }, 50)).at(-1)!.id).toBe("w1");
+    expect([await ids({ passages: ["Matthew 13:20"] }), await ids({ passages: ["Matei 13:45-50"] }), await ids({ passages: ["Matthew 14"] }), await ids({ passages: ["Mark"] }), await ids({ passages: ["Hamlet 3"] })]).toEqual([[], ["w2"], ["w4"], ["w2", "w6"], []]);
     expect((await seek(d1, { passages: ["Matthew 13"], words: ["lumea"] }, 1))[0]!.id).toMatch(/w[23]/);
     expect(await ids({ passages: ["Matthew 13"] }, ["w1", "w3"])).toEqual(["w2"]);
   });

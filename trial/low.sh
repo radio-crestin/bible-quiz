@@ -1,0 +1,1 @@
+bun trial/run.ts $PWD new 2 none,low "$1" | cut -c1-150; bun trial/judge.ts new | cut -c1-190; bun -e 'for (const r of await Bun.file("trial/out-new.json").json()) console.log(r.wish.slice(0,30), r.ms, r.calls.map((c) => `${c.name} ${c.ms} ${c.out}/${c.thought}`).join(", "))'

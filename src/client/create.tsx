@@ -45,7 +45,7 @@ export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: s
           {names.map((name, i) => <li key={name} class={i < at ? "done" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}><i>{i < at && <Icon name="check" />}</i>{name}{i < at && <span class="spoken">({t.stepDone})</span>}</li>)}
         </ol>
       )}
-      <span class="spoken" role="status">{works ? names[at] ?? "" : ""}</span>
+      <div role="status"><span class="spoken">{works ? names[at] ?? "" : ""}</span></div>
     </form>
   );
 }

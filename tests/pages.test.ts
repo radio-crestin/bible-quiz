@@ -732,6 +732,86 @@ describe("a quiz of one's own from our questions", () => {
     expect(await rows(page)).toBe(0);
   }));
 
+  test("the box itself shows what is being done, as it begins, and nothing around it says how; what is quick or fails leaves nothing of it behind", () => visit(async (page) => {
+    await page.goto(`${SITE}/make`);
+    await page.locator("#wish").waitFor();
+    // What the page shows, each time it changes, and never a step before the server said so.
+    await page.evaluate(() => {
+      const seen: string[] = ((globalThis as any).seen = []);
+      new MutationObserver(() => {
+        const box = document.querySelector(".wish-box")!, now = `${box.querySelector(".turns") ? "turns" : "still"} ${[...box.querySelectorAll(".steps-now li")].map((li) => li.className || "-").join(" ")}`.trim();
+        if (seen.at(-1) !== now) seen.push(now);
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    const seen = () => page.evaluate(() => (globalThis as any).seen.splice(0) as string[]);
+    await ask(page, "8 questions about Moses in his old age");
+    await page.locator(".steps-now .now", { hasText: "Choosing and ordering" }).waitFor();
+    expect(await page.locator("#wish").evaluate((box) => (box as HTMLTextAreaElement).readOnly)).toBe(true);
+    await page.locator(".picked li").first().waitFor();
+    const all = await seen();
+    expect(all.filter((s) => s !== "still")).toEqual(["turns - - -", "turns now - -", ...(all.includes("turns done now -") ? ["turns done now -"] : []), "turns done done now"]);
+    expect(await page.locator(".steps-now, .turns").count()).toBe(0);
+    await ask(page, "broken");
+    await page.getByText("We couldn't choose the questions just now.").waitFor();
+    expect([await page.locator(".steps-now, .turns").count(), await rows(page)]).toEqual([0, 8]);
+    for (const at of ["/make", "/en/make", "/", "/en/"]) {
+      await page.goto(SITE + at);
+      await page.locator("#wish").waitFor();
+      expect([at, /\b(AI|IA)\b|inteligen|artificial|Claude|model/i.exec(await page.locator(".create").first().innerText())]).toEqual([at, null]);
+    }
+    await page.locator(".create .fine a").click();
+    await page.getByText("Claude Haiku").first().waitFor(); // the privacy page says who gets what they write
+  }));
+
+  // `now`: as Chrome tries it out; `next`: as the draft of 2026-12-23 has it.
+  test.each(["now", "next"] as const)("the browser's own assistant finds questions on a subject and makes a quiz of them in two calls (%s)", (which) => visit(async (page) => {
+    await signUp(page, "Ana");
+    await page.addInitScript((which) => {
+      const tools: Record<string, any> = ((globalThis as any).tools = {}), registerTool = async (tool: any) => void (tools[tool.name] = tool);
+      if (which === "now") Object.defineProperty(Document.prototype, "modelContext", { value: { registerTool }, configurable: true });
+      else Object.defineProperty(globalThis, "toolManager", { value: { registerTool, waitForToolsUntil: (ready: Promise<unknown>) => ((globalThis as any).ready = ready) }, configurable: true });
+    }, which);
+    await page.goto(`${SITE}/panel`);
+    await page.waitForFunction(() => (globalThis as any).tools?.delete_quiz);
+    const said = await page.evaluate(() => Object.values((globalThis as any).tools).map(({ execute: _, ...tool }: any) => tool)) as any[];
+    const search = said.find((t) => t.name === "search_questions"), words = search.naturalLanguageProperties ?? search, away = said.find((t) => t.name === "delete_quiz");
+    expect([words.title, /\S/.test(words.description), words.inputSchema.type]).toEqual(["Search the public questions", true, "object"]);
+    if (which === "now") expect([search.annotations, away.annotations.consequentialHint]).toEqual([{ readOnlyHint: true, untrustedContentHint: true, consequentialHint: false }, true]);
+    else expect([words.annotations, away.naturalLanguageProperties.annotations.effectHint, typeof words.outputSchema, await page.evaluate(() => (globalThis as any).ready.then(() => "all there"))]).toEqual([{ effectHint: "none", outputTrustHint: "untrusted", audienceHint: "user" }, "consequential", "object", "all there"]);
+    const run = (name: string, input: unknown) => page.evaluate(([name, input]) => (globalThis as any).tools[name as string].execute(input, { signal: new AbortController().signal }).catch((e: Error) => ({ refused: e.message })), [name, input] as const) as Promise<any>;
+    const found = await run("search_questions", { closest: { passages: ["Psalms 90:12", "Lamentations 3:22-23"], words: ["numără zilele"] }, language: "ro", count: 10 });
+    expect([found.questions.length, found.questions.some((q: any) => q.verse.startsWith("Psalmii 90:12"))]).toEqual([10, true]);
+    expect(JSON.stringify(found).length).toBeLessThan(3500);
+    const made = await run("create_quiz", { title: { ro: "Sfârșit de an", en: "The end of the year" }, questions: found.questions.map((q: any) => q.id) });
+    expect(made).toMatchObject({ slides: 10, problems: [], public: false });
+    await page.getByText("The end of the year").first().waitFor(); // the page shows it at once
+    // What is refused is said in words to act on; and without an account there are no right answers for it either.
+    expect((await run("get_quiz", { id: "nothing-here" })).refused).toContain("list_quizzes gives the ids");
+    await page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
+    expect((await run("search_questions", { closest: { words: ["Moise"] } })).refused).toContain("not signed in");
+  }));
+
+  test("once the day's are used up, whoever has no account is asked to sign in, and then their wish goes on by itself; whoever has one is told to write to us", () => visit(async (page) => {
+    await page.goto(`${SITE}/make`);
+    await page.locator("#wish").waitFor();
+    await page.route("**/wish", (route) => route.fulfill({ status: 429, json: { error: "ai-nobody" } }), { times: 1 });
+    await ask(page, "8 questions about Moses");
+    await page.getByText("Sign in and you have 20 a day.").waitFor();
+    await page.locator(".wish-failed").getByRole("button", { name: "Sign in" }).click();
+    await page.locator("input[type=email]").waitFor();
+    await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
+    await page.reload();
+    await page.locator(".picked li").first().waitFor();
+    expect([await rows(page), await page.locator(".wish-failed").count()]).toEqual([8, 0]);
+    await page.route("**/wish", (route) => route.fulfill({ status: 429, json: { error: "ai-often" } }), { times: 1 });
+    await ask(page, "8 questions about David");
+    const letter = page.locator(".wish-failed a");
+    await letter.waitFor();
+    const [email, { contact }] = await page.evaluate(async () => [(await (await fetch("/api/me")).json()).email, await (await fetch("/api/site")).json()]);
+    const to = new URL((await letter.getAttribute("href"))!);
+    expect([to.protocol, to.pathname, to.searchParams.get("body")?.endsWith(email)]).toEqual(["mailto:", contact, true]);
+  }));
+
   test("whoever turns back from signing in has made nothing: signing in later, for the search, only signs them in", () => visit(async (page) => {
     await page.goto(`${SITE}/make`);
     await ask(page, "8 questions about Moses");

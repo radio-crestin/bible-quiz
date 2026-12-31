@@ -1,0 +1,1 @@
+bun trial/run.ts $PWD new 3 "${2:-none,none}" "$1" print > /tmp/bq073-few; grep -v "^- \|^places\|^fits\|^##\|^$" /tmp/bq073-few; bun trial/judge.ts new; [ -n "$3" ] && grep -A17 "^## \($3\)" /tmp/bq073-few | cut -c1-140; rm /tmp/bq073-few

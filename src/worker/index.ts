@@ -106,6 +106,12 @@ app.use("*", async (c, next) => {
   if (c.env.SITE && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("cache-control", "no-transform");
 });
 
+// Chrome gives web MCP to a page that shows a token of its trial. One for another domain does nothing.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.WEBMCP_TRIAL && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("origin-trial", c.env.WEBMCP_TRIAL);
+});
+
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
@@ -507,7 +513,8 @@ app.post("/api/tools/:name", async (c) => {
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
   if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
-  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c));
+  // With words that an assistant can act on.
+  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c)).catch((error) => { throw error instanceof Refused ? new Refused(error.fault, whyNot(error), error.at) : error; });
   madeByAssistant(c, tool.name);
   return c.json(answer);
 });

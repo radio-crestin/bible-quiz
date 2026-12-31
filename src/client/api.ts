@@ -16,7 +16,7 @@ export type { QuizCard, QuizFull, Subject, Viewer };
 
 /** What the server refused, with words for the person. */
 export class Failed extends Error {
-  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }) {
+  constructor(readonly fault: string, readonly at?: { path: (string | number)[]; code: string }, /** In English, for an assistant. */ readonly detail?: string) {
     super(fault);
   }
   get words(): string {
@@ -29,8 +29,8 @@ export class Failed extends Error {
 }
 export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
 
-export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method };
+export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = { method, signal };
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   let response: Response;
   try {
@@ -42,8 +42,8 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 async function answerOf<T>(response: Response): Promise<T> {
   const type = response.headers.get("content-type") ?? "";
-  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"] } | null) : null;
-  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at);
+  const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"]; detail?: string } | null) : null;
+  if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at, answer?.detail);
   return answer as T;
 }
 
