@@ -466,7 +466,7 @@ describe("warm-up questions", () => {
   });
 
   test("a game is counted, and its questions can be reported, only from the quiz's own first question; played again it has none", async () => {
-    const id = (await ana.send("POST", "/api/quizzes", quiz(own(), [ask("Una?", crypto.randomUUID())]))).body.id;
+    const id = (await ana.send("POST", "/api/quizzes", quiz(own(), [ask("Una?", crypto.randomUUID()), ask("Alta?", crypto.randomUUID())]))).body.id;
     await put({ on: true, questions: [ask("De încălzire?", "w")] as Question[] }, await now());
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
     const host = await Seat.open(code, { role: "host", token }), player = await Seat.player(code);
@@ -492,9 +492,11 @@ describe("warm-up questions", () => {
     expect(player.view!.me).toMatchObject({ hits: 1, result: { right: true } });
     expect(player.view!.me!.score).toBeGreaterThan(500);
     expect(await shown()).toHaveLength(1);
+    for (const phase of ["board", "ready", "open"] as const) await step(phase);
+    await answers();
     await step("podium");
     for (let i = 0; i < 50 && !(await sql(`SELECT 1 FROM game WHERE quiz_id = '${id}' AND how = 'finished'`)).length; i++) await Bun.sleep(100);
-    expect(await sql(`SELECT questions, seen, score, players FROM game WHERE quiz_id = '${id}'`)).toEqual([{ questions: 1, seen: 1, score: 1000, players: 1 }]);
+    expect(await sql(`SELECT questions, seen, score, players FROM game WHERE quiz_id = '${id}'`)).toEqual([{ questions: 2, seen: 2, score: 1000, players: 1 }]);
     host.say({ t: "again" });
     await host.phase("lobby");
     await step("ready");
