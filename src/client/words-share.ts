@@ -27,6 +27,7 @@ export const SHARE = {
   takeBack: ["Nu-l mai trimite", "Don't send it any more"],
   makePrivate: ["Scoate-l din lista publică", "Take it out of the public list"],
   publicChange: ["Acest concurs este public. Dacă schimbi ceva, iese din lista publică până îl aprobăm din nou.", "This quiz is public. If you change anything, it leaves the public list until we approve it again."],
+  notYours: ["Acest concurs este al altcuiva. Ce schimbi aici se salvează în concursul acelei persoane.", "This quiz is somebody else's. What you change here is saved in their quiz."],
   tabAdmin: ["Admin", "Admin"],
   waitingForYou: ["Concursuri care așteaptă aprobarea ta", "Quizzes waiting for your approval"],
 } as const satisfies Record<string, readonly [string, string]>;

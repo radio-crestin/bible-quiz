@@ -87,6 +87,8 @@ test.each(ASSISTANTS)("$name signs in $where, through the browser, then makes an
   expect(made.value.url).toBe(`${SITE}/panel/${made.value.id}`); // a link that someone keeps is always the new address
   expect((await ana.send("GET", `/api/quizzes/${made.value.id}`)).body.quiz.title.en).toBe("From Claude");
   expect((await dan.send("GET", `/api/quizzes/${made.value.id}`)).status).toBe(404);
+  const listed = async (person: Person) => (await person.send("GET", "/api/quizzes?mine")).body.some((q: any) => q.id === made.value.id);
+  expect([await listed(ana), await listed(dan)]).toEqual([true, false]); // under My quizzes, its maker's alone
 
   const theirs = (await dan.send("POST", "/api/quizzes", quiz)).body;
   expect(await call(token, "get_quiz", { id: theirs.id })).toEqual({ error: true, value: expect.stringContaining("list_quizzes gives the ids") });

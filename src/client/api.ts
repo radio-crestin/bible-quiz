@@ -1,5 +1,6 @@
 import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
+import type { AdminQuizFull } from "../worker/admin";
 import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
@@ -114,6 +115,14 @@ export const quizzes = {
   some: (ids: string[]) => call<QuizCard[]>("GET", `/api/quizzes?${asked({ ids })}`),
   subjects: () => call<Subject[]>("GET", "/api/subjects"),
   get: (id: string) => call<QuizFull>("GET", `/api/quizzes/${id}`),
+  /** As the editor takes it: the site's owner opens anybody's there, and saves it with `correct`. */
+  toEdit: async (id: string): Promise<QuizFull> => {
+    const own = await quizzes.get(id).catch((e) => { if (!me.value?.owner || !(e instanceof Failed) || e.fault !== "missing") throw e; });
+    if (own && (own.mine || !me.value?.owner)) return own;
+    const { version, standing, why, quiz, problems } = await call<AdminQuizFull>("GET", `/api/admin/quizzes/${id}`);
+    return { id, version, public: standing === "public", mine: false, shared: { standing, asked: true, ...(why && { why }) }, quiz, problems };
+  },
+  correct: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/admin/quizzes/${id}`, { version, quiz }),
   /** Of the questions that are here, by their ids, and of those they wrote. */
   make: (title: Text, questions: (string | Pick<Question, "text" | "options" | "reference" | "explanation">)[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),

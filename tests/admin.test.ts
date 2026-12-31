@@ -404,6 +404,27 @@ describe("sharing a quiz", () => {
     expect((await owner.send("POST", `/api/admin/quizzes/${READY}/refuse`, { version })).status).toBe(409);
   });
 
+  test("the owner changes anybody's quiz from the admin alone, and it stays its maker's and where it stood", async () => {
+    const { id, version } = (await ana.send("POST", "/api/quizzes", quiz(own()))).body, at = `/api/admin/quizzes/${id}`;
+    const change = (by: Person, path: string, version: number, title: string, slides?: unknown[]) => by.send("PUT", path, { version, quiz: quiz(title, slides) });
+    const other = await Person.signedUp("altul");
+    for (const [by, path] of [[ana, at], [other, at], [new Person(), at], [owner, `/api/quizzes/${id}`]] as const) expect((await change(by, path, version, "Luat")).status).toBe(404);
+    const stands = async () => { const { mine, public: listed, shared, quiz } = (await ana.send("GET", `/api/quizzes/${id}`)).body; return [mine, listed, shared.standing, quiz.title.ro]; };
+    const first = await change(owner, at, version, "Corectat");
+    expect([first.status, await stands()]).toEqual([200, [true, false, "private", "Corectat"]]);
+    expect((await change(owner, at, version, "Peste")).status).toBe(409); // not over what was changed meanwhile
+    await ana.send("PUT", `/api/quizzes/${id}/share`, true);
+    const waiting = await change(owner, at, first.body.version, "Tot așteaptă");
+    expect(await stands()).toEqual([true, false, "waiting", "Tot așteaptă"]);
+    const { version: listed } = (await owner.send("POST", `${at}/approve`, { version: waiting.body.version })).body;
+    expect((await change(owner, at, listed, "Neterminat", [{ ...ask("Una?"), options: [{ text: t("Da"), correct: false }, { text: t("Nu"), correct: false }] }])).body.error).toBe("problems");
+    expect((await change(owner, at, listed, "Public")).status).toBe(200);
+    expect(await stands()).toEqual([true, true, "public", "Public"]);
+    expect((await new Person().send("GET", `/api/quizzes/${id}`)).status).toBe(401);
+    for (const path of ["share", "public"]) expect((await owner.send("PUT", `/api/quizzes/${id}/${path}`, false)).status).toBe(404);
+    expect((await owner.send("DELETE", `/api/quizzes/${id}`)).status).toBe(404); // to correct it is all
+  });
+
   /** In a database of its own, with one public quiz of Dan's. */
   async function dans() {
     const tables = await table();

@@ -153,6 +153,7 @@ const TRY: Record<string, () => Ask> = {
   "PUT /api/admin/people/searches": () => ["/api/admin/people/searches", { email: OWNER, searches: 20 }],
   "GET /api/admin/quizzes": () => ["/api/admin/quizzes"],
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
+  "PUT /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`, { version: 99, quiz: quizOf([], "Schimbat de altul") }],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
   "GET /api/admin/warm-up": () => ["/api/admin/warm-up"],
