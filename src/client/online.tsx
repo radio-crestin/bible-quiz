@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { OpenLobby } from "../shared/results";
-import { call, wordsOf } from "./api";
+import { Failed, call, wordsOf } from "./api";
 import { isRobot } from "../shared/protocol";
 import { Window } from "./art";
 import { go } from "./route";
@@ -36,18 +36,20 @@ let lateFor = "";
 /** In the lobby somebody was taken to because the game they opened had begun: why they are here, and not with whoever sent the link. */
 export const Late = ({ code }: { code: string }) => (code === lateFor ? <p class="late">{t.cameLate}</p> : null);
 
-/** Does what a button asks: one thing at a time, and says when it failed. */
+/** Does what a button asks: one thing at a time, and says when it failed. `fault`: which refusal it was, for a page that offers a way on. */
 export function useAct() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
+  const [fault, setFault] = useState("");
   const act = async (what: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
     setFailed("");
-    await what().catch((e) => setFailed(wordsOf(e)));
+    setFault("");
+    await what().catch((e) => (setFailed(wordsOf(e)), setFault(e instanceof Failed ? e.fault : "")));
     setBusy(false);
   };
-  return { act, busy, failed };
+  return { act, busy, failed, fault };
 }
 
 /** Where people wait now, so that the few who are online find each other. `except`: the lobby this is in, which they leave for it. */

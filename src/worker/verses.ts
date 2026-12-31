@@ -14,10 +14,9 @@ import { type Chapter, TRANSLATIONS, readEnglish, someChapters } from "./chapter
 export const placeOf = (book: number, chapter: number, verse = 0) => ((book + 1) * 1000 + chapter) * 1000 + verse;
 
 type Row = [at: number, said: string];
-const put = (db: Database, lang: Lang, rows: Row[]) => db.write((orm) => orm.execute(
-  sql`INSERT INTO ${verse} (lang, at, said) SELECT ${lang}, * FROM unnest(${list(rows.map(([at]) => at))}::int[], ${list(rows.map(([, said]) => said))}::text[])
-    ON CONFLICT (lang, at) DO UPDATE SET said = excluded.said WHERE ${verse}.said <> excluded.said`,
-));
+const put = (db: Database, lang: Lang, rows: Row[]) => db.write((orm) => orm.execute(sql`
+    INSERT INTO ${verse} (lang, at, said) SELECT ${lang}, * FROM unnest(${list(rows.map(([at]) => at))}::int[], ${list(rows.map(([, said]) => said))}::text[])
+    ON CONFLICT (lang, at) DO UPDATE SET said = excluded.said WHERE ${verse}.said <> excluded.said`));
 
 const PART = 4000;
 /** False when it is there already, word for word. `db`: the main part of the database. */
@@ -62,6 +61,7 @@ export async function bringRomanian(db: Database, from: string, { ask, wait = Bu
       else await put(db, "ro", [...some].flatMap(([chapter, verses]) => verses.map(([n, said]): Row => [placeOf(book, chapter, n), said])));
       failed = 0;
     } catch (error) {
+      if (!going()) return;
       if (!failed++) console.error(`The Romanian Bible is not all here yet, and is tried again: ${(error as Error).message}`);
       next = Math.min(3600, 5 * 2 ** failed) * 1000;
     }

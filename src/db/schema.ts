@@ -130,6 +130,8 @@ export const media = pgTable("media", {
 
 /** How many quizzes were asked for in words in a day, for all domains together: they cost the one who runs them all. migrations/0006_wish.sql. */
 export const wish = shared.table("wish", { day: text().notNull(), who: text().notNull(), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.day, t.who] })]);
+/** How many a day somebody may, where an owner of this domain said so: migrations/0011_wish_limit.sql. */
+export const wishLimit = pgTable("wish_limit", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), searches: integer().notNull() });
 
 /** How many emails went out in a day, from all domains together: they share one sender's good name. */
 export const mail = shared.table("mail", { day: text().notNull(), what: text().notNull(), n: integer().notNull(), asked: integer().notNull().default(1) }, (t) => [primaryKey({ columns: [t.day, t.what] })]);

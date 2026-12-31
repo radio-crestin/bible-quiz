@@ -38,6 +38,9 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
   } catch {
     throw new Failed("offline");
   }
+  return answerOf<T>(response);
+}
+async function answerOf<T>(response: Response): Promise<T> {
   const type = response.headers.get("content-type") ?? "";
   const answer = type.includes("json") ? ((await response.json()) as { error?: string; code?: string; at?: Failed["at"] } | null) : null;
   if (!response.ok) throw new Failed(response.status === 429 && !answer?.error ? "slow" : (answer?.error ?? answer?.code ?? "server"), answer?.at);
@@ -50,6 +53,32 @@ export const siteFacts = () => call<Site>("GET", "/api/site");
 /** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
 export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }
 export interface Chosen { title: Text; wanted: number; questions: Picked[]; sources: NonNullable<Quiz["source"]>[] }
+/** What the server does for a wish, told as it begins. */
+export type Step = "verses" | "questions" | "choosing";
+/** Questions for a wish. The answer comes in lines: each step, and then all the questions at once. */
+export async function choose(wish: string, not: string[], onStep: (step: Step) => void): Promise<Chosen> {
+  let response: Response;
+  try {
+    response = await fetch(ownWay("/api/wish"), { method: "POST", body: JSON.stringify({ wish, not }), headers: { "content-type": "application/json", accept: "text/event-stream" } });
+  } catch {
+    throw new Failed("offline");
+  }
+  if (!response.ok) await answerOf(response); // it says why
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  for (let text = ""; ; ) {
+    const { value, done } = await reader.read().catch(() => { throw new Failed("offline"); });
+    text += value ?? "";
+    const lines = text.split("\n\n");
+    text = lines.pop()!;
+    for (const line of lines) {
+      const told = JSON.parse(line.slice("data: ".length)) as { step?: Step; done?: Chosen; error?: string };
+      if (told.error) throw new Failed(told.error);
+      if (told.done) return told.done;
+      if (told.step) onStep(told.step);
+    }
+    if (done) throw new Failed("offline"); // it broke off
+  }
+}
 /** Where the site's code can be read, once everyone can. */
 export const source = store<string | null>(null);
 export const loadSource = () => call<{ url: string | null }>("GET", "/api/source").then(({ url }) => source.set(url), () => {});

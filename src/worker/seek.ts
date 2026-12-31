@@ -42,7 +42,7 @@ export async function seek(db: Database, { tags = [], passages = [], words = [],
   const said = [...new Set(words)].flatMap((w) => (saying(w, "") ? [{ question: saying(w, "ABD"), verse: saying(w, ""), quiz: saying(w, "ABC") }] : []));
   const every = about === "()" && !places.length && !said.length;
   if (every && !kind) return [];
-  const column = (n: number, type: string) => sql`${list(places.map((p) => p[n]!))}::${sql.raw(type)}[]`;
+  const ints = (n: number) => sql`${list(places.map((p) => p[n]!))}::int[]`;
   const hits = sql`(
     WITH asked AS (SELECT * FROM unnest(${list(said.map((s) => s.question))}::text[]::tsquery[], ${list(said.map((s) => s.verse))}::text[]::tsquery[], ${list(said.map((s) => s.quiz))}::text[]::tsquery[]) WITH ORDINALITY AS a (question, verse, quiz, i)),
     by_word AS (
@@ -56,7 +56,7 @@ export async function seek(db: Database, { tags = [], passages = [], words = [],
     UNION ALL
     SELECT s.n, ${WORTH.tag}::float FROM ${questionSearch} s WHERE ${every ? sql`true` : about === "()" ? sql`false` : sql`s.words @@ ${about}::tsquery`}
     UNION ALL
-    SELECT q.n, max(p.worth) FROM unnest(${column(0, "int")}, ${column(1, "int")}, ${column(2, "int")}, ${column(3, "int")}, ${column(4, "float")}) AS p (a, first, b, last, worth)
+    SELECT q.n, max(p.worth) FROM unnest(${ints(0)}, ${ints(1)}, ${ints(2)}, ${ints(3)}, ${list(places.map((p) => p[4]))}::float[]) AS p (a, first, b, last, worth)
       JOIN ${questionVerse} q ON q.chapter BETWEEN p.a AND p.b AND (q.chapter > p.a OR q.last >= p.first) AND (q.chapter < p.b OR q.first <= p.last) GROUP BY q.n
   ) AS hits`;
   const others = sql`hits.n NOT IN (SELECT s.n FROM ${questionSearch} s WHERE s.id = ANY(${list([...not])}::text[]))`;
@@ -67,13 +67,13 @@ export async function seek(db: Database, { tags = [], passages = [], words = [],
   return rows.map((row) => ({ ...withSource(row), score: row.score }));
 }
 
-/** The questions of the public quizzes with just this name, in either language. A quiz that somebody made of our questions may have changed them: here they are as they are with us. */
-export async function named(db: Database, name: string): Promise<string[]> {
+/** What the public quizzes with just this name ask, by the questions' ids, and the name as it is written there. */
+export async function named(db: Database, name: string): Promise<{ title: Text; asks: string[] } | null> {
   const words = phrase(name, "A");
-  if (!words) return [];
+  if (!words) return null;
   const rows = await db.read.select({ title: sql<string>`${quizzes.card}::json ->> 'title'`, asks: quizSearch.asks }).from(quizSearch).innerJoin(quizzes, sql`${quizzes.id} = ${quizSearch.id} AND ${quizzes.public} = 1`).where(sql`${quizSearch.words} @@ ${words}::tsquery`).limit(200);
-  const same = (said: string) => wordsOf(said).join(" ") === wordsOf(name).join(" ");
-  return [...new Set(rows.filter(({ title }) => { const { ro, en } = JSON.parse(title) as Text; return same(ro) || same(en); }).flatMap(({ asks }) => asks))];
+  const flat = (said: string) => wordsOf(said).join(" "), such = rows.map((r) => ({ title: JSON.parse(r.title) as Text, asks: r.asks })).filter(({ title }) => [title.ro, title.en].some((said) => flat(said) === flat(name)));
+  return such.length ? { title: such[0]!.title, asks: [...new Set(such.flatMap(({ asks }) => asks))] } : null;
 }
 /** These questions, as they are in the public quizzes; one that is in none is left out. */
 export async function these(db: Database, ids: string[]): Promise<Known[]> {

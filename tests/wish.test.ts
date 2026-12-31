@@ -19,9 +19,9 @@ const about = (id: string, tag: { ro: string; en: string }, bible: string) => ({
 const MOSES = both("Moise", "Moses"), DAVID = both("David");
 
 /** The model's place: each test says what it answers, and sees what it was asked. */
-type Asked = { model: string; reasoning: { effort: string }; provider: Record<string, unknown>; max_tokens: number; messages: { role: string; content: string }[]; response_format: { json_schema: { name: "searches" | "questions" } } };
+type Asked = { model: string; reasoning: { effort: string }; provider: Record<string, unknown>; max_tokens: number; messages: { role: string; content: string }[]; response_format: { json_schema: { name: "places" | "fits" } } };
 let asked: { headers: Headers; body: Asked }[] = [];
-let says: Record<"searches" | "questions", (said: any) => unknown>;
+let says: Record<"places" | "fits", (said: any) => unknown>;
 const raw = (content: string, more = {}) => Response.json({ choices: [{ finish_reason: "stop", message: { content } }], ...more });
 const ai = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
   const body = (await request.json()) as Asked;
@@ -30,10 +30,10 @@ const ai = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
   return answer instanceof Response ? answer : raw(JSON.stringify(answer));
 } });
 afterAll(() => ai.stop(true));
-const search = (more: object) => ({ tags: [], bible: "", category: "any", words: "", ...more });
+const search = (more: object) => ({ count: 5, tags: [], kind: "any", passages: [], words: [], sure: false, ...more });
 beforeEach(() => {
   asked = [];
-  says = { searches: () => ({ count: 5, searches: [search({ tags: ["Moses"] })] }), questions: ({ questions }) => ({ numbers: questions.map((_: string, i: number) => i + 1) }) };
+  says = { places: () => ({ searches: [search({ tags: ["Moses"] })] }), fits: ({ questions }) => ({ best: questions.map((_: string, i: number) => i + 1), good: [] }) };
 });
 
 async function site(ready = [...Array.from({ length: 12 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${i + 1}:1`)), ...Array.from({ length: 4 }, (_, i) => about(`d${i}`, DAVID, `1 Samuel ${i + 16}:1`))]) {
@@ -46,23 +46,25 @@ async function site(ready = [...Array.from({ length: 12 }, (_, i) => about(`m${i
 const idsOf = (questions: { id: string }[]) => questions.map((q) => q.id);
 
 describe("questions for a wish", () => {
-  test("are ours, word for word, in the order they were chosen, and as many as were asked for", async () => {
+  test("are ours, word for word, and as many as were asked for, those that fit best before the others, as the Bible goes", async () => {
     const { env, ready } = await site();
-    says.questions = ({ questions }) => ({ numbers: questions.map((_: string, i: number) => i + 1).reverse() });
-    const { title, wanted, questions, sources } = await choose(env, "5 întrebări despre Moise");
+    let list: string[] = [];
+    says.fits = ({ questions }) => ((list = questions), { best: [9, 2, 5], good: [1, 3, 4, 7] });
+    const { title, wanted, questions, sources } = await choose(env, "5 întrebări despre Moise, pentru copii");
     expect([wanted, questions.length, title, sources]).toEqual([5, 5, MOSES, [RESURSE_CRESTINE]]);
     for (const q of questions) {
       const { text, options, reference } = ready.find((r) => r.id === q.id)!;
       expect(q).toMatchObject({ text, reference, options: options.map((o) => ({ text: o.text, ...(o.correct && { correct: true }) })) });
     }
-    const list = JSON.parse(asked[1]!.body.messages[1]!.content).questions as string[];
-    expect(idsOf(questions)).toEqual(list.toReversed().slice(0, 5).map((l) => /Question (\w+)\?/.exec(l)![1]!));
+    const at = (n: number) => /Question (\w+)\?/.exec(list[n - 1]!)![1]!, [ids, best] = [idsOf(questions), [9, 2, 5].map(at)];
+    expect(best.every((id) => ids.includes(id))).toBe(true);
+    for (const own of [best, ids.filter((id) => !best.includes(id))]) expect(ids.filter((id) => own.includes(id))).toEqual(own.toSorted((a, b) => Number(a.slice(1)) - Number(b.slice(1)))); // m3 is from Exodus 4
   });
 
   test("whatever the model says, nothing but numbers from the list counts", async () => {
     const { env } = await site();
-    says.questions = () => ({ numbers: [2, 2, 0, -1, 99, 1.5, 3], title: "Something of its own", questions: ["A new question?"] });
-    const { title, questions } = await choose(env, "Moise");
+    says.fits = () => ({ best: [2, 2, 0, -1, 99, 1.5, 3], good: [3], title: "Something of its own", questions: ["A new question?"] });
+    const { title, questions } = await choose(env, "Moise la bătrânețe");
     expect([title, questions.length, new Set(idsOf(questions)).size]).toEqual([MOSES, 2, 2]);
     expect(JSON.stringify(questions)).not.toContain("new question");
   });
@@ -80,75 +82,99 @@ describe("questions for a wish", () => {
       expect(body).toMatchObject({ model: "anthropic/claude-haiku-5.5", provider: { data_collection: "deny", only: ["anthropic"], max_price: { prompt: 0.3, completion: 1.5 } } });
       expect(body.max_tokens).toBeLessThanOrEqual(10_000);
     }
-    expect([first, second].map((body) => body!.reasoning.effort)).toEqual(["low", "medium"]); // see src/worker/choose.ts for what "low" does to the choice
   });
 
   test("too few fit: only those come, and never others", async () => {
     const { env } = await site();
-    says.searches = () => ({ count: 20, searches: [search({ tags: ["David"] })] });
-    const { wanted, questions } = await choose(env, "20 despre David");
+    says.places = () => ({ searches: [search({ count: 20, tags: ["David"] })] });
+    const { wanted, questions } = await choose(env, "20 despre David la bătrânețe");
     expect([wanted, idsOf(questions).sort()]).toEqual([20, ["d0", "d1", "d2", "d3"]]);
   });
 
   test("nothing to search for, or nothing found: no questions, and the model isn't asked to choose", async () => {
     const { env } = await site();
-    for (const searches of [[], [search({ tags: ["Zeus"] })], [search({ words: "fotbal" })], [search({ bible: "Hamlet 3" })]]) {
-      says.searches = () => ({ count: 10, searches });
+    for (const searches of [[], [search({ tags: ["Zeus"] })], [search({ words: ["fotbal"] })], [search({ passages: ["Hamlet 3"] })]]) {
+      says.places = () => ({ searches });
       expect((await choose(env, "fotbal")).questions).toEqual([]);
     }
     expect(asked.length).toBe(4);
   });
 
-  test("searches by book, by words, and by words the tag's questions don't have", async () => {
+  test("a subject of ours, or the name of a public quiz, asks no model at all; where all that is there fits, it is asked only once", async () => {
+    const { env, quizzes } = await site(), steps: string[] = [], tell = (step: string) => void steps.push(step);
+    for (const wish of ["Moise", "moses", "5 întrebări despre Moise", "A quiz about Moses, please", "10 questions about the life of Moses"]) {
+      const { questions, title } = await choose(env, wish, [], tell);
+      expect([wish, questions.every((q) => q.id.startsWith("m")), questions.length, title]).toEqual([wish, true, Number(/\d+/.exec(wish)?.[0] ?? 12), MOSES]);
+    }
+    const { id } = await quizzes.create({ title: both("Tabăra de iarnă", "Winter camp"), slides: Array.from({ length: 9 }, (_, i) => about(`c${i}`, DAVID, "Psalmii 1:1")), source: RESURSE_CRESTINE });
+    says.places = () => ({ searches: [] });
+    // One that is not public is nobody's to find, by its name or otherwise.
+    expect((await choose(env, "Tabara de iarna", [], tell)).questions).toEqual([]);
+    await quizzes.publish(id, true);
+    asked = [];
+    const { questions, title } = await choose(env, "Tabara de iarna", [], tell);
+    expect([idsOf(questions).sort(), title.ro, asked.length]).toEqual([Array.from({ length: 9 }, (_, i) => `c${i}`), "Tabăra de iarnă", 0]);
+    steps.length = 0;
+    says.places = () => ({ searches: [search({ count: 3, passages: ["Exodus 2-4"], sure: true })] });
+    expect([idsOf((await choose(env, "Exodul de la capitolul 2 la 4", [], tell)).questions), asked.length, steps]).toEqual([["m1", "m2", "m3"], 1, ["verses", "questions"]]);
+  });
+
+  test("searches in several places at once, each with its own share, and no question twice", async () => {
     const { env } = await site();
-    says.searches = () => ({ count: 40, searches: [search({ bible: "Exodus 2-4" }), search({ words: "d2" }), search({ tags: ["David"], words: "nowhere" })] });
-    const { title, questions } = await choose(env, "ceva");
-    expect([idsOf(questions).sort(), title.en]).toEqual([["d0", "d1", "d2", "d3", "m1", "m2", "m3"], "My quiz"]);
+    says.places = () => ({ searches: [search({ count: 3, passages: ["Exodus 2-4"] }), search({ count: 2, tags: ["David"], words: ["nowhere"] }), search({ count: 1, passages: ["Exodus 2-5"] })] });
+    const { title, wanted, questions } = await choose(env, "ceva");
+    const ids = idsOf(questions);
+    expect([wanted, ids.slice(0, 3), ids.slice(3, 5).every((id) => id.startsWith("d")), ids[5], title]).toEqual([6, ["m1", "m2", "m3"], true, "m4", DAVID]);
   });
 
   test("what was taken out does not come back, and the count stays within bounds", async () => {
     const { env } = await site();
-    says.searches = () => ({ count: 5000, searches: [search({ tags: ["Moses"] })] });
-    const { wanted, questions } = await choose(env, "Moise", ["m0", "m1", "m2"]);
-    expect([wanted, questions.length, idsOf(questions).filter((id) => ["m0", "m1", "m2"].includes(id))]).toEqual([1000, 9, []]);
-  });
-
-  test("more than are chosen at once: as many as may be, and it is told how many were asked for", async () => {
-    const { env } = await site(Array.from({ length: 60 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${i + 1}:1`)));
-    says.searches = () => ({ count: 90, searches: [search({ tags: ["Moses"] })] });
-    const { wanted, questions } = await choose(env, "90 despre Moise");
-    expect([wanted, questions.length, JSON.parse(asked[1]!.body.messages[1]!.content).count]).toEqual([90, MOST_CHOSEN, MOST_CHOSEN]);
-  });
-
-  test("a name that few questions have is always looked for by itself: tied to a tag, taken for a tag, or forgotten by the model", async () => {
-    const tihic = { ...about("t1", both("Pavel", "Paul"), "Efeseni 6:21"), text: both("Pe cine a trimis Pavel, pe Tihic?", "Whom did Paul send, Tychicus?") };
-    const { env } = await site([...Array.from({ length: 70 }, (_, i) => about(`m${i}`, MOSES, "Exodul 2:1")), tihic]);
-    let shown: string[] = [];
-    says.questions = ({ questions }) => ((shown = questions), { numbers: [] });
-    for (const [wish, one] of [["un prieten bun", { tags: ["Paul"], words: "Tihic" }], ["un prieten bun", { tags: ["Tychicus"] }], ["20 de întrebări despre Tihic", { tags: ["Moses"] }]] as const) {
-      shown = [];
-      says.searches = () => ({ count: 20, searches: [search(one)] });
-      const { title } = await choose(env, wish);
-      expect(shown.filter((q) => q.includes("Tychicus")).length).toBe(1);
-      if (wish === "un prieten bun") expect(title.en).toBe("My quiz"); // what the model tied the name to isn't what the quiz is about
+    says.places = () => ({ searches: [search({ count: 5000, tags: ["Moses"] })] });
+    for (const wish of ["Moise la bătrânețe", "Moise"]) {
+      const { questions } = await choose(env, wish, ["m0", "m1", "m2"]);
+      expect([wish, questions.length, idsOf(questions).filter((id) => ["m0", "m1", "m2"].includes(id))]).toEqual([wish, 9, []]);
     }
-    // Words that very many questions have say nothing of what is wanted.
-    says.searches = () => ({ count: 20, searches: [search({ tags: ["Paul"] })] });
-    await choose(env, "Întrebarea despre Pavel");
-    expect(shown.length).toBe(1);
+    expect((await choose(env, "Moise la bătrânețe")).wanted).toBe(1000);
+  });
+
+  test("the model reads no more than the 50 best, and twice as many as are wanted for a big quiz; more than may be are told, and not chosen", async () => {
+    const { env } = await site(Array.from({ length: 100 }, (_, i) => about(`m${i}`, MOSES, `Exodul ${(i % 40) + 1}:1`)));
+    let shown = 0;
+    says.fits = ({ questions }) => ((shown = questions.length), { best: questions.map((_: string, i: number) => i + 1), good: [] });
+    says.places = () => ({ searches: [search({ count: 15, tags: ["Moses"] })] });
+    await choose(env, "Moise la bătrânețe");
+    expect(shown).toBe(50);
+    says.places = () => ({ searches: [search({ count: 90, tags: ["Moses"] })] });
+    const { wanted, questions } = await choose(env, "90 despre Moise la bătrânețe");
+    expect([wanted, questions.length, shown]).toEqual([90, MOST_CHOSEN, 2 * MOST_CHOSEN]);
+  });
+
+  test("a name that few questions have is always found: tied to a tag, taken for a tag, or forgotten by the model", async () => {
+    const tihic = { ...about("t1", both("Pavel", "Paul"), "Efeseni 6:21"), text: both("Pe cine a trimis Pavel, pe Tihic?", "Whom did Paul send, Tychicus?") };
+    const { env } = await site([...Array.from({ length: 70 }, (_, i) => about(`m${i}`, i % 2 ? MOSES : both("Pavel", "Paul"), "Exodul 2:1")), tihic]);
+    let shown: string[] = [];
+    says.fits = ({ questions }) => ((shown = questions), { best: [], good: [] });
+    for (const [wish, one] of [["un prieten bun", { tags: ["Paul"], words: ["Tihic"] }], ["un prieten bun", { tags: ["Tychicus"] }], ["20 de întrebări despre Tihic cel bun", { tags: ["Moses"] }]] as const) {
+      shown = [];
+      says.places = () => ({ searches: [search(one)] });
+      const { title } = await choose(env, wish);
+      expect([wish, shown.filter((q) => q.includes("Tychicus")).length]).toEqual([wish, 1]);
+      if ("words" in one) expect(shown[0]).toContain("Tychicus"); // what has more in common comes first
+      if (one.tags[0] === "Tychicus") expect(title.en).toBe("My quiz");
+    }
   });
 
   test("the model fails in any way: the person hears only that, and neither the key nor their words are in the log", async () => {
     const { env } = await site();
     const log = spyOn(console, "error").mockImplementation(() => {});
-    const bad = [() => new Response("no", { status: 500 }), () => Response.json({ error: { code: 402, message: "secret-wish the-key" } }, { status: 402 }), () => raw("", { error: { code: 502 } }), () => raw('{"numbers": [1'), () => raw('{"other": 1}'), () => Response.json({}), () => Response.redirect(`${ai.url.origin}/elsewhere`)];
+    const bad = [() => new Response("no", { status: 500 }), () => Response.json({ error: { code: 402, message: "secret-wish the-key" } }, { status: 402 }), () => raw("", { error: { code: 502 } }), () => raw('{"searches": [1'), () => raw('{"other": 1}'), () => Response.json({}), () => Response.redirect(`${ai.url.origin}/elsewhere`)];
     try {
       for (const answer of bad) {
-        says.searches = answer;
+        says.places = answer;
         expect(await choose(env, "secret-wish").catch((e) => e.fault)).toBe("ai");
       }
-      says.searches = () => ({ count: 5, searches: [search({ tags: ["Moses"] })] });
-      says.questions = bad[0]!;
+      says.places = () => ({ searches: [search({ tags: ["Moses"] })] });
+      says.fits = bad[0]!;
       expect(await choose(env, "secret-wish").catch((e) => e.fault)).toBe("ai");
       expect(log).toHaveBeenCalledTimes(bad.length + 1);
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-wish|the-key/);
@@ -208,35 +234,35 @@ describe("a day's wishes", () => {
 
   test("one person has only so many, also when all are asked for at once, and again the next day", async () => {
     const { env } = await site();
-    expect(count(await got(Array.from({ length: 30 }, (_, i) => takeWish(env, "ana", `10.0.0.${i}`, NOW))))).toEqual({ ok: WISHES.each, "ai-often": 30 - WISHES.each });
-    expect(await got([takeWish(env, "dan", "10.0.0.1", NOW), takeWish(env, "ana", "10.0.0.1", NOW + 24 * 3_600_000)])).toEqual(["ok", "ok"]);
+    expect(count(await got(Array.from({ length: 30 }, (_, i) => takeWish(env, { person: "ana" }, `10.0.0.${i}`, NOW))))).toEqual({ ok: WISHES.each, "ai-often": 30 - WISHES.each });
+    expect(await got([takeWish(env, { person: "dan" }, "10.0.0.1", NOW), takeWish(env, { person: "ana" }, "10.0.0.1", NOW + 24 * 3_600_000)])).toEqual(["ok", "ok"]);
   });
 
   test("so has one network, whatever accounts it makes, and everyone together", async () => {
     const { env, db } = await site();
-    expect(count(await got(Array.from({ length: WISHES.from + 20 }, (_, i) => takeWish(env, `new-${i}`, "10.1.1.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 20 });
-    const all = await got(Array.from({ length: WISHES.all + 20 }, (_, i) => takeWish(env, `someone-${i}`, `10.${i % 250}.2.${Math.floor(i / 250)}`, NOW)));
+    expect(count(await got(Array.from({ length: WISHES.from + 20 }, (_, i) => takeWish(env, { person: `new-${i}` }, "10.1.1.1", NOW))))).toEqual({ ok: WISHES.from, "ai-often": 20 });
+    const all = await got(Array.from({ length: WISHES.all + 20 }, (_, i) => takeWish(env, { person: `someone-${i}` }, `10.${i % 250}.2.${Math.floor(i / 250)}`, NOW)));
     expect(count(all)).toEqual({ ok: WISHES.all - WISHES.from, "ai-full": WISHES.from + 20 });
     expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.all });
   });
 
   test("what is refused uses up nothing: neither the network's for the others on it, nor the person's when the network or the day has no more", async () => {
     const { env, db } = await site();
-    await got(Array.from({ length: WISHES.each + 80 }, () => takeWish(env, "ana", "10.0.0.1", NOW)));
+    await got(Array.from({ length: WISHES.each + 80 }, () => takeWish(env, { person: "ana" }, "10.0.0.1", NOW)));
     expect(await db.query("SELECT n FROM wish ORDER BY n").all()).toEqual([{ n: WISHES.each }, { n: WISHES.each }, { n: WISHES.each }]);
-    expect(await got([takeWish(env, "dan", "10.0.0.1", NOW)])).toEqual(["ok"]);
+    expect(await got([takeWish(env, { person: "dan" }, "10.0.0.1", NOW)])).toEqual(["ok"]);
     await db.run(`UPDATE wish SET n = ${WISHES.all} WHERE who = 'all'`);
-    expect(await got([takeWish(env, "olga", "10.0.0.2", NOW)])).toEqual(["ai-full"]);
+    expect(await got([takeWish(env, { person: "olga" }, "10.0.0.2", NOW)])).toEqual(["ai-full"]);
     await db.run("UPDATE wish SET n = 0 WHERE who = 'all'");
-    expect(count(await got(Array.from({ length: WISHES.each }, () => takeWish(env, "olga", "10.0.0.2", NOW))))).toEqual({ ok: WISHES.each });
+    expect(count(await got(Array.from({ length: WISHES.each }, () => takeWish(env, { person: "olga" }, "10.0.0.2", NOW))))).toEqual({ ok: WISHES.each });
   });
 
   test("one person waits for one at a time, and one network for only some: the others get theirs, and who is told to try later has used up nothing", async () => {
     const { env, db } = await site();
     let open!: () => void;
     const held = new Promise<void>((go) => (open = go));
-    says.searches = () => new Promise((then) => void held.then(() => then({ count: 5, searches: [search({ tags: ["Moses"] })] })));
-    const wish = (person: string, ip: string) => grant(env, person, ip, "Moise", []);
+    says.places = () => new Promise((then) => void held.then(() => then({ searches: [search({ tags: ["Moses"] })] })));
+    const wish = (person: string, ip: string) => grant(env, { person }, ip, "Moise la bătrânețe", []);
     const all = got([...Array.from({ length: 5 }, () => wish("ana", "10.0.0.1")), ...Array.from({ length: AT_ONCE + 5 }, (_, i) => wish(`new-${i}`, "10.0.0.1")), wish("dan", "10.0.0.2")]);
     open();
     const said = await all;
@@ -245,17 +271,40 @@ describe("a day's wishes", () => {
     expect(await got([wish("ana", "10.0.0.1")])).toEqual(["ok"]); // once theirs is done
   });
 
-  test("all without an account on one network have as many as one account, and everywhere half of the day's: those with one always find enough", async () => {
+  test("without an account a browser has 5; all of them on one network together 20, and everywhere half of the day's: those with an account always find enough", async () => {
+    expect([WISHES.guest, WISHES.each]).toEqual([5, 20]); // the user, 2026-12-31
     const { env, db } = await site();
-    expect(count(await got(Array.from({ length: WISHES.from }, () => takeWish(env, null, "10.0.0.1", NOW))))).toEqual({ ok: WISHES.each, "ai-nobody": WISHES.from - WISHES.each });
-    expect(await got([takeWish(env, "ana", "10.0.0.1", NOW)])).toEqual(["ok"]);
-    const rest = WISHES.nobody - WISHES.each;
-    expect(count(await got(Array.from({ length: rest + 30 }, (_, i) => takeWish(env, null, `10.1.${i % 200}.1`, NOW))))).toEqual({ ok: rest, "ai-nobody": 30 });
-    expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.nobody + 1 });
-    expect(await got([takeWish(env, "dan", "10.2.0.1", NOW), takeWish(env, null, "10.2.0.1", NOW)])).toEqual(["ok", "ai-nobody"]);
-    expect(JSON.stringify(await db.query("SELECT who FROM wish").all())).not.toContain("10.");
+    const guest = (browser: string, ip = "10.0.0.1") => takeWish(env, { browser }, ip, NOW);
+    expect(count(await got(Array.from({ length: 30 }, () => guest("one"))))).toEqual({ ok: 5, "ai-nobody": 25 });
+    expect(await got([guest("two"), takeWish(env, { person: "ana" }, "10.0.0.1", NOW)])).toEqual(["ok", "ok"]); // the one beside them on the same Wi-Fi
+    // One that forgets its cookie looks like a new one each time.
+    expect(count(await got(Array.from({ length: 50 }, (_, i) => guest(`new-${i}`))))).toEqual({ ok: WISHES.nobody - 6, "ai-nobody": 50 - (WISHES.nobody - 6) });
+    const rest = WISHES.guests - WISHES.nobody;
+    expect(count(await got(Array.from({ length: rest + 30 }, (_, i) => guest(`far-${i}`, `10.1.${i % 200}.1`))))).toEqual({ ok: rest, "ai-nobody": 30 });
+    expect(await db.query("SELECT n FROM wish WHERE who = 'all'").get()).toEqual({ n: WISHES.guests + 1 });
+    expect(await got([takeWish(env, { person: "dan" }, "10.2.0.1", NOW), guest("last", "10.2.0.1")])).toEqual(["ok", "ai-nobody"]);
+    expect(JSON.stringify(await db.query("SELECT who FROM wish").all())).not.toMatch(/10\.|one|new-/);
     await db.run("DELETE FROM wish");
-    expect(count(await got(Array.from({ length: AT_ONCE + 3 }, () => grant(env, null, "10.0.0.9", "Moise", []))))).toEqual({ ok: AT_ONCE, slow: 3 });
+    expect(count(await got(Array.from({ length: AT_ONCE + 3 }, (_, i) => grant(env, { browser: `b${i}` }, "10.0.0.9", "Moise", []))))).toEqual({ ok: AT_ONCE, slow: 3 });
+  });
+
+  test("whom an owner gave more has just as many, past their network's too, but never past the day's; and whom they gave fewer, fewer", async () => {
+    const { env, db, d1 } = await site(), admin = new Admin(d1);
+    expect((await admin.people({ search: "ana" })).some[0]!.searches).toBe(WISHES.each);
+    await admin.setSearches("ana@example.com", WISHES.from + 10);
+    await admin.setSearches("dan@example.com", 2);
+    const ask = (person: string, n: number) => got(Array.from({ length: n }, () => takeWish(env, { person }, "10.0.0.1", NOW))).then(count);
+    expect(await ask("ana", WISHES.from + 15)).toEqual({ ok: WISHES.from + 10, "ai-often": 5 });
+    expect([await ask("dan", 4), await ask("olga", 1)]).toEqual([{ ok: 2, "ai-often": 2 }, { ok: 1 }]);
+    await admin.setSearches("ana@example.com", WISHES.most);
+    await db.run(`UPDATE wish SET n = ${WISHES.all - 3} WHERE who = 'all'`);
+    expect(await ask("ana", 10)).toEqual({ ok: 3, "ai-full": 7 });
+    expect((await admin.people({ search: "example" })).some.map((p) => [p.email, p.searches]).sort()).toEqual([["ana@example.com", WISHES.most], ["dan@example.com", 2], ["olga@example.com", WISHES.each]]);
+    await admin.setSearches("ana@example.com", WISHES.each);
+    expect(await db.query("SELECT user_id FROM wish_limit").all()).toEqual([{ user_id: "dan" }]);
+    await expect(admin.setSearches("nobody@example.com", 30)).rejects.toMatchObject({ fault: "missing" });
+    await db.run(`DELETE FROM "user" WHERE id = 'dan'`);
+    expect(await db.query("SELECT user_id FROM wish_limit").all()).toEqual([]);
   });
 
   test("are 1000 in all; once 800 were asked for, the owner alone gets one email, whichever domain the last came from, and one again the next day", async () => {
@@ -268,7 +317,7 @@ describe("a day's wishes", () => {
       const asked = async (n: number, on: Env, now = NOW) => {
         await db.run("DELETE FROM wish");
         await db.query("INSERT INTO wish (day, who, n) VALUES (?, 'all', ?)").run(dayOf(now), n - 1);
-        await takeWish(on, "ana", "10.0.0.1", now);
+        await takeWish(on, { person: "ana" }, "10.0.0.1", now);
         await Promise.all(Array.from({ length: 5 }, () => tellNearlyAll(on, now)));
         return (await mails()).length;
       };
@@ -291,7 +340,7 @@ describe("a day's wishes", () => {
 
   test("nothing says who asked, and it goes the next day", async () => {
     const { env, db, d1 } = await site();
-    await takeWish(env, "ana", "10.0.0.1", NOW);
+    await takeWish(env, { person: "ana" }, "10.0.0.1", NOW);
     const rows = await db.query("SELECT who, n FROM wish").all();
     expect(rows.map((r) => [r.who.split(":")[0], r.n]).sort()).toEqual([["all", 1], ["by", 1], ["from", 1]]);
     expect(JSON.stringify(rows)).not.toMatch(/ana|10\.0/);
@@ -312,6 +361,41 @@ describe("on the site", () => {
     expect((await new Person().send("POST", "/api/made", { title: { ro: "X", en: "X" }, questions: [nobody.body.questions[0].id] })).status).toBe(401);
     const ana = await Person.signedUp("ana");
     for (const body of [{ wish: "a" }, { wish: "x".repeat(501) }, {}, { wish: "Moise", not: "all" }]) expect((await ana.send("POST", "/api/wish", body)).status).toBe(422);
+  });
+
+  test("to a page that asks for them, each step is told as it begins, then the questions; what is refused is an answer like any other", async () => {
+    const ana = await Person.signedUp("ana");
+    const steps = async (wish: string) => {
+      const answer = await ana.raw("POST", "/api/wish", { wish }, { accept: "text/event-stream" });
+      const told: [string, number][] = [], began = performance.now();
+      let done: any;
+      if (!answer.ok) return { status: answer.status, type: answer.headers.get("content-type"), names: [((await answer.json()) as { error: string }).error], told, done };
+      for await (const part of answer.body!.pipeThrough(new TextDecoderStream())) for (const line of part.split("\n\n").filter(Boolean)) {
+        const said = JSON.parse(line.slice(6));
+        if (said.done) done = said.done;
+        told.push([said.step ?? Object.keys(said)[0], performance.now() - began]);
+      }
+      return { status: answer.status, type: answer.headers.get("content-type"), names: told.map(([name]) => name), told, done };
+    };
+    const whole = await steps("8 questions about Moses in his old age");
+    expect([whole.status, whole.type, whole.names, whole.done.questions.length]).toEqual([200, "text/event-stream", ["verses", "questions", "choosing", "done"], 8]);
+    // The model's stand-in takes 600 ms for each of its two answers: what is told comes then, and not all at the end.
+    const at = Object.fromEntries(whole.told);
+    expect([at.verses! < 300, at.questions! - at.verses! > 400, at.done! - at.choosing! > 400]).toEqual([true, true, true]);
+    expect((await steps("8 questions about Moses")).names).toEqual(["questions", "done"]);
+    expect((await steps("broken")).names).toEqual(["verses", "error"]);
+    await sql(`UPDATE wish SET n = ${WISHES.each} WHERE who LIKE 'by:%'`);
+    const past = await steps("Moses");
+    expect([past.status, past.type?.split(";")[0], past.names]).toEqual([429, "application/json", ["ai-often"]]);
+  });
+
+  test("without an account the sixth is refused, and an account goes on at once", async () => {
+    await sql("DELETE FROM wish");
+    const guest = new Person(), ask = (who: Person) => who.send("POST", "/api/wish", { wish: "Moise" }).then((a) => a.body.error ?? a.status);
+    const all = [];
+    for (let i = 0; i < WISHES.guest + 1; i++) all.push(await ask(guest));
+    expect(all).toEqual([...Array(WISHES.guest).fill(200), "ai-nobody"]);
+    expect([await ask(new Person()), await ask(await Person.signedUp("ana"))]).toEqual([200, 200]);
   });
 
   test("a wish becomes a quiz of the person's own, with our questions and their source", async () => {

@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
 import { drawTitle } from "../../shared/random";
 import { type Text, pick } from "../../shared/text";
-import { type Chosen, type Picked, type QuizFull, call, quizzes, useWho, wordsOf } from "../api";
-import { Ideas, WishBox, WishGoes, useAI } from "../create";
+import { type Chosen, type Picked, type QuizFull, type Step, call, choose, quizzes, useWho, wordsOf } from "../api";
+import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { Source } from "../find";
 import { useAct } from "../online";
@@ -30,6 +30,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const [undo, setUndo] = useState<{ item: Item; at: number } | null>(null);
   const [came, setCame] = useState(0); // how many times questions were chosen
   const [signs, setSigns] = useState(false);
+  const [step, setStep] = useState<Step | "sent">("sent"); // what is being done for the wish
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
@@ -48,8 +49,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const { wish, title, list, said } = draft;
   const send = (wish: string) => wishes.act(async () => {
     setUndo(null);
+    setStep("sent");
     put({ wish, said: {} }); // what was said is about the wish before
-    const { title, wanted, questions } = await call<Chosen>("POST", "/api/wish", { wish: wish.trim(), not: draft.out.slice(-300) });
+    const { title, wanted, questions } = await choose(wish.trim(), draft.out.slice(-300), setStep);
     put((now) => {
       if (!questions.length) return { asked: true, said: { none: true } }; // what they had stays
       const own = now.list.filter((q) => q.own), mine = new Set(own.map((q) => q.id));
@@ -82,7 +84,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
     else if (by && list.length) void create();
   }, []);
 
-  if (signs) return <Login stay after={<p class="fine">{t.signToKeep}</p>} />;
+  if (signs) return <Login stay after={draft.next === "choose" ? undefined : <p class="fine">{t.signToKeep}</p>} />;
   const works = wishes.busy;
   const rows = list.map((q, i) => <li key={q.id}><Asked q={q} /><button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
   // Where the question was: under the eyes, and a second tap there takes out no other.
@@ -92,9 +94,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
       <div class="make">
         {ai && (
           <section class="create">
-            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} />
-            <div role="status">{works ? <p class="wish-works"><i />{t.wishWorks}</p> : said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
-            {wishes.failed && <p class="error" role="alert">{wishes.failed}</p>}
+            <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} works={works ? step : null} />
+            <div role="status">{!works && said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
+            <WishFailed fault={wishes.fault} words={wishes.failed} onSign={() => (put({ next: "choose" }), setSigns(true), scrollTo(0, 0))} />
             {!works && !list.length && !undo && <Ideas onSend={(wish) => void send(wish)} />}
             <WishGoes />
           </section>

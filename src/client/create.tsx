@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { siteFacts } from "./api";
+import { type Site, type Step, me, siteFacts } from "./api";
 import { asked } from "./draft";
 import { go } from "./route";
 import { store, useStore } from "./store";
@@ -9,31 +9,43 @@ import { t } from "./words";
 /** The longest wish, in letters. */
 const LONGEST = 500;
 
-const hasAI = store<boolean | null>(null);
-/** Whether an AI chooses questions here; null until it is known. */
-export function useAI() {
-  const ai = useStore(hasAI);
-  useEffect(() => void (ai === null && siteFacts().then((site) => hasAI.set(site.ai), () => {})), []);
-  return ai;
+const facts = store<Site | null>(null);
+function useSite() {
+  const site = useStore(facts);
+  useEffect(() => void (!site && siteFacts().then(facts.set, () => {})), []);
+  return site;
 }
+/** Whether people can describe a quiz here; null until it is known. */
+export const useAI = () => useSite()?.ai ?? null;
 
-/** Where people say in their own words what quiz they want: one line that grows with what is typed, and the button in it. */
-export function WishBox({ wish, onWish, onSend, busy = false }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean }) {
+const STEPS: Step[] = ["verses", "questions", "choosing"];
+/**
+ * Where people say in their own words what quiz they want: one line that grows with what is typed, and the button in it.
+ * `works`: what the server does for it now, "sent" before it says so. Then the box itself shows that, and what is done already.
+ */
+export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step | "sent" | null }) {
   const box = useRef<HTMLTextAreaElement>(null), ready = wish.trim().length > 2 && !busy;
   useLayoutEffect(() => {
     const { style, scrollHeight } = box.current!;
     style.height = "0";
     style.height = `${box.current!.scrollHeight || scrollHeight}px`;
   }, [wish]);
+  const at = works ? STEPS.indexOf(works as Step) : -1, names = [t.stepVerses, t.stepQuestions, t.stepChoosing];
   return (
-    <form class="wish-box" onSubmit={(e) => (e.preventDefault(), ready && onSend(wish))}>
-      <Icon name="spark" />
+    <form class={`wish-box ${works ? "works" : ""}`} aria-busy={Boolean(works)} onSubmit={(e) => (e.preventDefault(), ready && onSend(wish))}>
+      {works ? <i class="turns" /> : <Icon name="search" />}
       <textarea
-        id="wish" ref={box} rows={1} value={wish} maxLength={LONGEST} placeholder={t.wishHint} aria-label={t.wish} aria-describedby="wish-goes" enterkeyhint="go"
+        id="wish" ref={box} readOnly={Boolean(works)} rows={1} value={wish} maxLength={LONGEST} placeholder={t.wishHint} aria-label={t.wish} aria-describedby="wish-goes" enterkeyhint="go"
         onInput={(e) => onWish(e.currentTarget.value.replace(/\n/g, " "))}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) (e.preventDefault(), ready && onSend(wish)); }}
       />
       <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>
+      {works && (
+        <ol class="steps-now">
+          {names.map((name, i) => <li key={name} class={i < at ? "done" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}><i>{i < at && <Icon name="check" />}</i>{name}{i < at && <span class="spoken">({t.stepDone})</span>}</li>)}
+        </ol>
+      )}
+      <span class="spoken" role="status">{works ? names[at] ?? "" : ""}</span>
     </form>
   );
 }
@@ -45,10 +57,22 @@ export const Ideas = ({ onSend, busy }: { onSend: (wish: string) => void; busy?:
     {[t.wishOne, t.wishTwo, t.wishThree].map((idea) => <button key={idea} type="button" disabled={busy} onClick={() => onSend(idea)}>{idea}</button>)}
   </div>
 );
+/** Why there are no questions, and the way on: signing in, or an email to us for more a day. */
+export function WishFailed({ fault, words, onSign }: { fault: string; words: string; onSign: () => void }) {
+  const site = useSite(), who = useStore(me);
+  if (!words) return null;
+  return (
+    <div class="error wish-failed" role="alert">
+      <p>{words}</p>
+      {fault === "ai-nobody" && <button type="button" class="btn small" onClick={onSign}>{t.signIn}</button>}
+      {fault === "ai-often" && who && site && <p>{t.writeToUs} <a class="link" href={`mailto:${site.contact}?subject=${encodeURIComponent(t.moreSubject)}&body=${encodeURIComponent(`${t.moreBody} ${who.email}`)}`}>{site.contact}</a></p>}
+    </div>
+  );
+}
 /** Who gets what they write. */
 export const WishGoes = () => <p id="wish-goes" class="fine">{t.wishGoes} <a href="/privacy#wish">{t.privacy}</a></p>;
 
-/** On the first page: a quiz of one's own begins with saying what it is about. Without an AI there are random questions, and the search by hand. */
+/** On the first page: a quiz of one's own begins with saying what it is about. Where that can't be, there are random questions, and the search by hand. */
 export function Create() {
   const ai = useAI(), wish = useStore(typed);
   const send = (wish: string) => (asked(wish), typed.set(""), go("/make"));
