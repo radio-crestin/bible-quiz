@@ -30,8 +30,8 @@ export class Failed extends Error {
 }
 export const wordsOf = (error: unknown) => (error instanceof Failed ? error.words : t.errServer);
 
-/** With three copies of the site, all but 1 in 100 come to the right one in so many. */
-const TRIES = 12, AGAIN_MS = 300;
+/** With three copies of the site, all but 1 in 10,000 come to the right one in so many. */
+const TRIES = 24, AGAIN_MS = 300;
 
 export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = { method, signal };

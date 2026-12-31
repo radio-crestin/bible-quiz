@@ -163,7 +163,7 @@ export class Copy {
   async redisFull(policy: "allkeys-lru" | "noeviction") {
     const says = (...args: string[]) => docker("exec", REDIS, "redis-cli", ...args);
     await says("config", "set", "maxmemory-policy", policy);
-    await says("eval", "local x = string.rep('x', 1000) for i = 1, 150000 do if type(redis.pcall('set', KEYS[1] .. i, x)) == 'table' and redis.pcall('exists', KEYS[1] .. i) == 0 then return i end end return 0", "1", `fill:${Date.now()}:`);
+    await docker("exec", REDIS, "redis-benchmark", "-q", "-t", "set", "-n", "150000", "-r", "100000000", "-d", "1000", "-P", "50").catch(() => {}); // it ends at the first write that is refused
     const about = Object.fromEntries((await says("info", "all")).split(/\r?\n/).map((l) => l.split(":") as [string, string]));
     return `${policy}: ${Math.round(Number(about.used_memory) / 1e6)} MB of ${Math.round(Number(about.maxmemory) / 1e6)}, ${about.evicted_keys} keys thrown away, writes refused: ${/count=(\d+)/.exec(about.errorstat_OOM ?? "")?.[1] ?? 0}`;
   }

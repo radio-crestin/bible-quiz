@@ -132,13 +132,16 @@ test("from one copy to three and back, step by step as on the servers, and witho
   sites.push(...(await Promise.all([start(url, "0", shared), start(url, "0", shared)])));
   await goesOn();
 
+  await sites.shift()!.stop(); // a copy goes: the other two have its games
+  await goesOn();
+
   redis.stop();
   await goesOn(); // each phone tries until it is at the right copy
-  const begins = async () => { for (;;) { const said = await new Person(at).send("POST", "/api/games", { quizId: READY }); if (!said.body.again) return said.status; } }; // as call in src/client/api.ts
-  expect(await Promise.all(Array.from({ length: 6 }, begins))).toEqual(Array(6).fill(201));
+  const made = await Promise.all(Array.from({ length: 12 }, (_, i) => new Person(sites[i % 2]!.at).send("POST", "/api/games", { quizId: READY })));
+  expect(made.map((m) => m.status)).toEqual(Array(12).fill(201)); // whichever copy is asked makes it, under a code of its own
   const looks = await Promise.all(sites.map((s) => new Person(s.at).send("GET", `/api/games/${code}`)));
-  expect(looks.map((l) => l.status).sort()).toEqual([200, 503, 503]);
-  expect(looks.filter((l) => l.status === 503).map((l) => l.body)).toEqual([{ error: "server", again: true }, { error: "server", again: true }]);
+  expect(looks.map((l) => l.status).sort()).toEqual([200, 503]);
+  expect(looks.find((l) => l.status === 503)!.body).toEqual({ error: "server", again: true }); // so a page asks again: call in src/client/api.ts
   redis.start();
   await goesOn();
 

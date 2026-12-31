@@ -24,7 +24,7 @@ export const headersOf = ({ origin, from }: Where) => ({ host: new URL(origin).h
 export async function askOn<T>(where: () => Where, ...asked: Parameters<typeof ask> extends [any, ...infer R] ? R : never) {
   for (let tries = 1; ; tries++) {
     const said = await ask<T>(where(), ...asked);
-    if (said.status !== 503 || tries >= 12 || !(said.body as { again?: boolean }).again) return said;
+    if (said.status !== 503 || tries >= 24 || !(said.body as { again?: boolean }).again) return said;
     await Bun.sleep(300);
   }
 }

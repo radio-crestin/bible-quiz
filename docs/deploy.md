@@ -54,11 +54,11 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 |---|---|
 | A copy is told to stop | It goes on for 3 seconds, while nobody new is sent to it any more. Then it saves its games, the others have them at once, and its browsers connect again by themselves |
 | A copy is killed | The others have its games within about 2 seconds, as they were at most a quarter of a second before. If its whole server is gone, PostgreSQL needs up to 25 seconds to notice; a phone that is still led to it gives up after 8 seconds and tries again |
-| Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one. Limits count for each copy by itself until Redis is back |
+| Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one: a third of the tries do, so most are back within seconds and a few need most of a minute. New games begin at the copy that was asked. Limits count for each copy by itself until Redis is back |
 | PostgreSQL | The games go on in memory, and are saved once it is back. Whoever signs in meanwhile is told that it failed, and can again as soon as it answers |
 | A copy's server, while somebody there signs in | PostgreSQL counts them as signing in for up to 25 seconds more. A new password waits for that; everybody else's sign-in waits 5 seconds at most |
 
-**Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60 --tcp-keepalive 10`, with a password, 128 MB of memory, version 7 or newer. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, it should start on another one within seconds, not minutes.
+**Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60 --tcp-keepalive 10`, with a password, 256 MB of memory (what waits for a slow copy comes on top of the 100 MB), version 7 or newer. When it is full it forgets what nobody asked for the longest: counts of limits and lent page files, never anything a game needs. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, let it start on another one after 30 seconds (tolerations), not after the 5 minutes that Kubernetes waits by itself.
 
 **PostgreSQL's connections.** Each copy takes at most 7, and 2 more for each other domain in `SITES`. While a new version comes there is one copy more. So 3 copies with one other domain take at most 4 × 9 = 36. Without `REDIS_URL` the one copy takes at most 16, and 4 for each other domain.
 
@@ -68,11 +68,13 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 1. Still one replica, and the old one stops before the new one starts (`maxSurge: 0`, `maxUnavailable: 1`): set `REDIS_URL`. It must be ready before the next step.
 2. Three replicas, and the new one first, as above.
 
+**When nobody plays:** `live_sockets` and `live_objects` in `/metrics` (at `METRICS_PORT`) are 0 at every copy. Look for some minutes, as a phone that sleeps is away for a while.
+
 Back the same way: one replica first, then take `REDIS_URL` out, or go back to a version that doesn't know it.
 
 **Two versions side by side.** For about a minute in each deploy a copy of the new version may ask one of the old version for something, and the other way round. So a room's methods that others call (`src/worker/room.ts`, `online.ts`, `vault.ts`) may get one more argument at the end, but never change what the ones before it mean; a new method fails for the few who need it in that minute.
 
-**Pictures and videos:** `src/files.ts` may run in several copies too, each with a disk of its own and an address of its own. `MEDIA_URL` names them all, with commas. All pieces of a file go to the same one. A finished picture is shown whichever of them is away.
+**Pictures and videos:** `src/files.ts` may run in several copies too, each with a disk of its own and an address of its own, on servers of their own. `MEDIA_URL` names them all, with commas. All pieces of a file go to the same one. A finished picture is shown whichever of them is away.
 
 ## More than one domain
 `SITES='{"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org"}, "quiz.example.net": {}}'` makes each of these a site of its own. It has its own accounts, quizzes, games, results and history, in a part of the same database named after it (a PostgreSQL schema), so nothing that is asked at one domain can reach another's. `src/prepare.ts` makes that part and puts the ready quizzes in it; the database's user must be allowed to make schemas. One more domain is one more name there, with no new code. Everything from before stays with the main site.
