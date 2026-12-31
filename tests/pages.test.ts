@@ -370,9 +370,9 @@ describe("the address says the language", () => {
     await speakOn(page, "en");
     await at(page, `/en/${code}`);
     host.next();
-    await page.locator("header .pill").waitFor(); // told more since, always with the host's language
+    await page.locator("header.on").waitFor(); // told more since, always with the host's language
     await page.reload();
-    await page.locator("header .pill").waitFor();
+    await page.locator("header.on").waitFor();
     expect(await page.evaluate("document.documentElement.lang")).toBe("en");
     expect(host.view?.players).toBe(1);
     const other = await open("ro"); // the next game, by a link without a language
