@@ -87,6 +87,7 @@ export interface View {
   hereToo?: boolean; // and whether their own page sounds beside a big screen
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
+  warmUp?: boolean; // in the lobby, where there are warm-up questions: whether whoever leads sent everybody to them
   next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
@@ -156,6 +157,8 @@ export type ToServer =
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back
   | { t: "answer"; index: number; choice: number[] }
+  | { t: "warmUp" } // a player in the lobby: asks for the warm-up questions, which their page then asks by itself
+  | { t: "warmAll"; on: boolean } // whoever leads, in the lobby: everybody to the warm-up, or back
   | { t: "whoChose" } // a player, once the question is over
   | { t: "places" } // a player, in the middle of a game
   | { t: "suggest"; quizId: string | null } // a player, at the end of a game that has a host: what they would like next, one at a time; null: nothing any more
@@ -194,6 +197,7 @@ export type ToClient =
   | { t: "joined"; id: string; token: string }
   | Chosen
   | Places
+  | { t: "warmUp"; questions: Question[] }
   | { t: "tally"; players: number; answered: number }
   | ({ t: "paused" } & Paused) // to phones, in the middle of a game
   | { t: "refused"; why: Refusal }

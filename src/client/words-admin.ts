@@ -9,6 +9,15 @@ const ADMIN = {
   people: ["Conturi", "Accounts"],
   games: ["Jocuri", "Games"],
   domains: ["Domenii", "Domains"],
+  warmUp: ["Încălzire", "Warm-up"],
+
+  warmUpTitle: ["Întrebări de încălzire", "Warm-up questions"],
+  warmUpWhat: ["Jucătorii pot răspunde la ele pe telefon cât așteaptă să înceapă jocul, fără puncte. Fiecare joc primește cel mult {n}, alese la întâmplare. Un concurs care are întrebările lui de încălzire le folosește pe acelea.", "Players can answer them on their phones while they wait for the game to start, for no points. Each game gets at most {n} of them, chosen at random. A quiz with warm-up questions of its own uses those instead."],
+  warmUpNone: ["Scrie prima întrebare, apoi le poți porni.", "Write the first question, then you can turn them on."],
+  warmUpOn: ["Folosește aceste întrebări", "Use these questions"],
+  warmUpIsOn: ["Pornit: apar în jocurile deschise de acum înainte.", "On: they come up in games opened from now on."],
+  warmUpIsOff: ["Oprit: doar concursurile cu întrebările lor au încălzire.", "Off: only quizzes with questions of their own have a warm-up."],
+  warmUpMoved: ["Întrebările au fost schimbate în altă fereastră. Acum vezi varianta la zi: fă schimbarea din nou.", "The questions were changed in another window. This is how they are now: make your change again."],
 
   domain: ["Domeniul", "Domain"],
   domainsHint: ["Fiecare domeniu are conturile, concursurile și jocurile lui. Cine se ocupă de un domeniu vede doar ce este pe el.", "Each domain has its own accounts, quizzes and games. Whoever looks after a domain sees only what is on it."],

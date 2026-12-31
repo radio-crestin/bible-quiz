@@ -252,6 +252,7 @@ function Lobby({ view }: { view: View }) {
   return (
     <div class={`scene lobby ${view.teams ? "in-teams" : names.length > MANY ? "many" : names.length ? "" : "nobody"}`}>
       <Join view={view} />
+      {view.warmUp && names.length > 0 && <p class="pill warm-up warm-now">{t.warmAllNow}</p>}
       {view.teams ? <TeamBoxes view={view} />
         : names.length ? <div class="lobby-people"><NameList names={names} /></div>
         : <div class="lobby-empty"><h1><Words of={view.title} /></h1><p>{t.waiting}</p></div>}
