@@ -441,9 +441,9 @@ test("whoever opened a game goes from playing to hosting and back; nobody else c
   expect(now(host)).toMatchObject({ way: "hall", next: "start", screens: 0, players: 1 });
   expect(now(dan).me!.leads).toBe(false);
 
-  // And back. The host's page is told no more than a big screen.
+  // And back. The host's page still leads it, and is told no answer before a big screen is.
   await says(room, host, { t: "lead", plays: true });
-  expect(now(host)).toMatchObject({ way: "friends", role: "screen" });
+  expect(now(host)).toMatchObject({ way: "friends", role: "host", next: "start" });
   const ana = await comesIn("Ana", { host: true });
   expect(now(ana).me!.leads).toBe(true);
 

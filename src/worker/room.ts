@@ -631,7 +631,7 @@ export class GameRoom extends LiveObject<Env> {
       this.game.showsVerse(false, Date.now());
       this.changed(Date.now());
     }
-    if (!this.game || !(seat?.id || seat?.since || seat?.role === "screen")) return;
+    if (!this.game || !(seat?.id || seat?.since || seat?.host || seat?.role === "screen")) return; // a host may have led it from there alone
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
