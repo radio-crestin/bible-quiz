@@ -286,20 +286,21 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
-  names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
+  names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
+  suggested: NAMED, moreSuggested: NAMED,
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
-  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
+  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
-  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
+  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
 
@@ -411,6 +412,7 @@ describe.concurrent("a game", () => {
     await friend.until((s) => s.view!.teamLimit === 2);
     friend.say({ t: "create" });
     await opener.until((s) => s.view!.teams?.length === 1);
+    await friend.until((s) => s.view!.me?.own !== undefined); // each hears of it on a line of their own, and theirs may be the later one
     const { key } = friend.view!.me!.own!;
     const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["phone", other], ["screen", screen], ["screen", wall]];
     await moveNothing(opener, others);

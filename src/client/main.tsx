@@ -9,6 +9,7 @@ import "./styles/teams.css";
 import "./styles/why.css";
 import "./styles/graph.css";
 import "./styles/make.css";
+import "./styles/suggested.css";
 import "./styles/listed.css";
 import "./styles/warm-up.css";
 import { render } from "preact";

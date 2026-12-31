@@ -12,6 +12,7 @@ import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Pl
 import { keepReport } from "./reports";
 import { type Note, countPlay, noteGame } from "./plays";
 import { type Live, rooms } from "./playing";
+import { type QuizCard, Quizzes } from "./quizzes";
 import { draw } from "./random";
 import { Results } from "./results";
 import { matches, newSecret, secretHash } from "./hashes";
@@ -68,6 +69,7 @@ export class GameRoom extends LiveObject<Env> {
   private reported = new Set<string>();
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private drawing = false;
+  private readonly asking = new Map<string, string | null>(); // the quiz each player suggested last, while it is looked up
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
   /** Something happened that not everyone was told of yet. */
@@ -256,6 +258,25 @@ export class GameRoom extends LiveObject<Env> {
     this.changed(at);
   }
 
+  /** What a player would like next, for everyone to see. Only a public quiz: the others are told its title. */
+  private async suggest(ws: LiveSocket, id: string, quizId: string | null) {
+    const { game } = this, since = game!.state.since;
+    if (!game!.suggesting) return;
+    this.asking.set(id, quizId);
+    let quiz: QuizCard | undefined;
+    if (quizId !== null && !Object.hasOwn(game!.state.suggested ?? {}, quizId)) {
+      [quiz] = await new Quizzes(this.env.DB, null).some([quizId]).catch((error) => (console.error(error), []));
+      // Meanwhile they asked for another one, or the next game has begun.
+      if (this.game !== game || game!.state.since !== since || this.asking.get(id) !== quizId) return;
+    }
+    this.asking.delete(id);
+    if (!game!.suggest(id, quizId, quiz && { title: quiz.title, questions: quiz.questions })) return;
+    const now = Date.now();
+    this.save();
+    this.show(ws, now); // who pressed it sees it at once, also among hundreds
+    this.tell(now);
+  }
+
   private keepMarks(change: () => void) {
     change();
     this.ctx.storage.kv.put("fresh", [...this.fresh]);
@@ -377,6 +398,9 @@ export class GameRoom extends LiveObject<Env> {
       case "warmAll":
         if ((seat.host || this.leads(seat)) && game.state.way !== "online" && typeof m.on === "boolean" && game.setWarmAll(m.on)) this.changed(now);
         return;
+      case "suggest":
+        if (seat.id && (m.quizId === null || (typeof m.quizId === "string" && m.quizId.length <= 100))) return void this.suggest(ws, seat.id, m.quizId);
+        return;
       case "next":
         if (this.mayPress(seat, m.phase) && game.next(m.phase, m.index, now)) this.changed(now);
         return;
@@ -409,13 +433,18 @@ export class GameRoom extends LiveObject<Env> {
         game.tick(now);
         return this.allWatched(now) || this.changed(now);
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away
-        if (seat.host && game.setTeams(m.teams)) this.changed(now);
-        return;
+        if (!seat.host || !game.setTeams(m.teams, now)) return;
+        game.setTeamNames(m.names, true);
+        return this.changed(now);
       case "limit":
-        if (seat.host && game.setLimit(m.players)) this.changed(now);
+        if (!seat.host || !game.setLimit(m.players)) return;
+        game.setTeamNames(m.names, true);
+        return this.changed(now);
+      case "teamNames":
+        if (seat.host && game.setTeamNames(m.names)) this.changed(now);
         return;
       case "move":
-        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
+        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team, now, seat.id)) this.changed(now);
         return;
       case "create":
         return this.choose(seat, now, (teams, me) => teams.create(me));
