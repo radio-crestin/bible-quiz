@@ -10,6 +10,7 @@ import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
+import { titled } from "../shared/listed";
 import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
@@ -20,6 +21,8 @@ import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import { newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
+import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
+import { pictureFile } from "./pictures";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
@@ -55,7 +58,7 @@ const ASKS = {
   ON_TOP: z.object({ onTop: z.boolean() }),
   ORDER: z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }),
   CHANGE: z.object({ version: z.number().int(), quiz: z.unknown() }),
-  GAME: z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false), timer: z.boolean().default(true) }),
+  GAME: z.object({ quizId: z.string(), friends: z.union([z.boolean(), z.literal("unless-aloud")]).default(false), alone: z.boolean().default(false), apart: z.boolean().default(false) }),
   OTHER_QUIZ: z.object({ quizId: z.string(), token: z.string() }),
   CORRECTION: z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }),
   QUIZ: z.object({ quizId: z.string() }),
@@ -345,6 +348,21 @@ app.post("/api/made", async (c) => {
   await keepHome(c.env, homeOf(c));
   return c.json(made);
 });
+/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. */
+app.get("/api/quizzes/:id/page", async (c) => {
+  const quiz = await factsOf(c.env.DB, c.req.param("id"));
+  if (!quiz) throw new Refused("missing");
+  const { updatedAt: _, ...facts } = quiz;
+  return c.json(facts);
+});
+/** The names of the public quizzes: how many each theme has and what they are about, or one theme's by what they are about. */
+app.get("/api/listed", async (c) => c.json(await subjectsOf(c.env.DB)));
+app.get("/api/listed/:theme", async (c) => {
+  await mayLook(c);
+  const some = await groups(c.env.DB, c.req.param("theme"));
+  if (!some) throw new Refused("missing");
+  return c.json(some);
+});
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = ASKS.CHANGE.parse(await body(c));
@@ -392,12 +410,12 @@ async function opener(c: Context<App>) {
 }
 app.post("/api/games", async (c) => {
   const viewer = await opener(c);
-  const { quizId, friends, alone, apart, timer } = ASKS.GAME.parse(await body(c));
+  const { quizId, friends, alone, apart } = ASKS.GAME.parse(await body(c));
   const quiz = await toPlay(c, viewer, quizId);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
-  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart, !timer), token, hosts }, 201);
+  return c.json({ code: await newRoom(c.env, quiz, secretHash(token), originOf(c), alone ? "alone" : hosts ? "hall" : "friends", apart), token, hosts }, 201);
 });
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
@@ -621,6 +639,27 @@ app.on("GET", ["/top/:id", "/en/top/:id"], (c, next) => {
   const now = Object.hasOwn(GONE, c.req.param("id")) && GONE[c.req.param("id")];
   return now ? Promise.resolve(c.redirect(addressIn(isEnglish(c.req.path) ? "en" : "ro", `/top/${now}`))) : next();
 });
+/** For a search and for an assistant. Nothing on the way keeps one: it is asked for again each time, and answered with nothing while it is the same. */
+const readable = (c: Context<App>, text: string, type: string, more: Record<string, string> = {}) => {
+  const etag = `"${Bun.hash(text).toString(36)}"`, headers = { "cache-control": "no-cache", etag, ...more };
+  if (c.req.header("if-none-match")?.split(/\s*,\s*/).some((tag) => tag.replace(/^W\//, "") === etag)) return c.body(null, 304, headers);
+  return c.body(text, 200, { "content-type": `${type}; charset=utf-8`, ...headers });
+};
+const placeOf = (c: Context<App>) => ({ env: c.env, home: homeOf(c) });
+app.get("/robots.txt", (c) => readable(c, robotsTxt(homeOf(c)), "text/plain"));
+app.get("/llms.txt", async (c) => (await mayLook(c), readable(c, await llmsTxt(placeOf(c)), "text/plain")));
+app.get("/sitemap.xml", async (c) => (await mayLook(c), readable(c, await sitemap(placeOf(c)), "application/xml")));
+app.get("/pictures/:name", (c) => {
+  const file = pictureFile(c.req.param("name"));
+  return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
+});
+/** A page as Markdown, at its own address with ".md" after it: /quiz/rc-people-david-1.md, /en/privacy.md, and /index.md for the first one. */
+const asMarkdown = async (c: Context<App>, address: string) => {
+  await mayLook(c);
+  const page = pageOf(address), text = await markdownFor(placeOf(c), page === "/index" ? "/" : page, isEnglish(address) ? "en" : "ro");
+  return text && readable(c, text.text, "text/markdown", { link: `<${text.main}>; rel="canonical"`, vary: "accept" });
+};
+app.get("/:page{.+\\.md}", async (c) => (await asMarkdown(c, new URL(c.req.url).pathname.slice(0, -".md".length))) ?? c.notFound());
 const drawnOnce = new Map<string, { tag: string; html: string }>();
 // Any other address is a page, which the same script draws. A file that is not there is not a page: a browser would keep it as that file.
 app.get("*", async (c) => {
@@ -639,27 +678,54 @@ app.get("*", async (c) => {
     c.header("cache-control", "public, max-age=3600"); // a browser would keep it for good, also after a mistake is put right
     return c.redirect(c.env.MOVED_TO + pathname + search, 301);
   }
+  // An address without a language is in Romanian for a search and a chat; whoever opens it reads their own from the start.
+  const lang = isEnglish(pathname) ? "en" : "ro", languages = c.req.header("accept-language"), home = homeOf(c);
+  const listed = /^\/quiz(zes)?(\/|$)/.test(here);
+  // A program that names no language reads the address for what it is; but the pages that are only text have always been in English for one, as the directories of assistants read them.
+  const reads = isEnglish(pathname) || (!languages && !isPaper(here)) ? lang : languageOf([(languages ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
+  if ((listed || here === "/" || isPaper(here)) && c.req.header("accept")?.includes("text/markdown")) {
+    const text = await asMarkdown(c, pathname);
+    if (text) return text;
+  }
+  if (listed) {
+    if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
+    const tag = page.headers.get("etag");
+    const write = async () => {
+      const about = await pageFor(placeOf(c), here, lang, reads);
+      return about && headIn(lang, home, here, about).transform(page).text();
+    };
+    const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
+    const answer = html === null ? headIn(lang, home, here).transform(page) : new Response(html, page);
+    const headers = new Headers(answer.headers);
+    headers.delete("etag"); // the file's own: what is in this one changes with the quiz
+    headers.set("cache-control", "no-cache");
+    headers.set("vary", "accept, accept-language, user-agent");
+    if (html === null) headers.set("x-robots-tag", "noindex");
+    return new Response(answer.body, { status: html === null ? 404 : 200, headers });
+  }
   if (!isPaper(here)) {
-    const lang = isEnglish(pathname) ? "en" : "ro", home = homeOf(c), head = headIn(lang, home, here);
     // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
-    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null;
-    if (!tag) return head.transform(page);
-    const key = `${lang} ${home} ${here}`, known = drawnOnce.get(key);
-    if (known?.tag === tag) return new Response(known.html, page);
-    const whole = head.transform(page), html = await whole.text();
+    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null, first = here === "/";
+    // Games, accounts and the leaderboards with people's names are nobody's to find in a search.
+    const kept = (answer: Response) => (first ? answer.headers.set("vary", "accept, accept-language, user-agent") : answer.headers.set("x-robots-tag", "noindex"), answer);
+    const key = `${lang} ${first ? reads : ""} ${home} ${here}`, known = drawnOnce.get(key);
+    if (tag && known?.tag === tag) return kept(new Response(known.html, page));
+    const whole = headIn(lang, home, here, first ? (await pageFor(placeOf(c), here, lang, reads))! : undefined).transform(page);
+    if (!tag) return kept(new Response(whole.body, whole));
+    const html = await whole.text();
     if (drawnOnce.size >= 200) drawnOnce.clear(); // each room has an address of its own, and anybody can make one up
     drawnOnce.set(key, { tag, html });
-    return new Response(html, whole);
+    return kept(new Response(html, whole));
   }
   // A page that is only text can be read without running the script: see shared/papers.ts.
   const paper = PAPERS[here];
-  const lang = isEnglish(pathname) ? "en" : languageOf([(c.req.header("accept-language") ?? "").split(",")[0]!], c.req.header("user-agent") ?? "");
-  const [title, lead] = [paper.title, paper.lead].map((words) => words[lang === "ro" ? 0 : 1]) as [string, string];
-  const words = paperWords(paper, lang, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
-  const answer = headIn(lang, homeOf(c), here, { title, lead })
-    .on("#app", { element: (e) => void e.setInnerContent(`<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`, { html: true }) })
-    .transform(page);
-  if (!isEnglish(pathname)) answer.headers.append("vary", "accept-language, user-agent");
+  const [title, lead] = [paper.title, paper.lead].map((words) => words[reads === "ro" ? 0 : 1]) as [string, string];
+  const words = paperWords(paper, reads, { site: originOf(c), controller: c.env.CONTROLLER, contact: c.env.CONTACT });
+  const answer = headIn(reads, home, here, {
+    title: titled(title, reads), lead,
+    words: `<main class="leaflet"><h1>${title}</h1><p class="lead">${lead}</p>${here === "/assistants" ? `<div class="card"><p>MCP: <code>${originOf(c)}/mcp</code></p></div>` : ""}${words}</main>`,
+  }, lang).transform(page);
+  if (!isEnglish(pathname)) answer.headers.append("vary", "accept, accept-language, user-agent");
   return answer;
 });
 /** What a page asks for by the site's own way is the same as at /api/, under the same rules. */

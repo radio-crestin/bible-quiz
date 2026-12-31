@@ -9,15 +9,16 @@ import { Logo } from "../art";
 import { Watch, useSoon } from "../film";
 import { feelAnswer, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
-import { GoOn, Mine, Next, Pause, Turn, useTold } from "../phone";
+import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
+import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
-import { streak, t } from "../words";
+import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
@@ -71,7 +72,7 @@ export function Play({ code }: { code: string }) {
   const reads = useStore(reading) !== null;
   const busy = view?.way === "alone" && (view.phase === "reveal" || view.phase === "info") && (reports.open || leaving || reads), holds = useRef(false), wasReading = useRef(false);
   useEffect(() => {
-    if (view?.untimed || (busy ? view.held : !holds.current)) return; // paused already, and not by a window
+    if (busy ? view.held : !holds.current) return; // paused already, and not by a window
     holds.current = busy;
     // The window was no time to read the explanation; and whoever closes a verse finds the answer as they left it, and not the next question.
     game.say({ t: "auto", on: !busy, anew: wasReading.current || Boolean(view?.slide?.explanation) });
@@ -88,16 +89,15 @@ export function Play({ code }: { code: string }) {
   const closed = view.phase === "reveal" || view.phase === "board";
   const asked = me && slide?.type === "question" && view.phase !== "watch" && (!closed || me.result) ? me : null;
   const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
-  const presses = me?.leads && view.untimed && (!alone || view.phase === "watch") && !(view.phase === "watch" && slide?.type === "question"); // no clock: whoever leads takes each step
-  const skips = !presses && me?.leads && view.phase === "watch" && (alone || !view.spread); // its button needs the room of their place
+  const skips = me?.leads && view.phase === "watch" && (alone || !view.spread); // its button needs the room of their place
   const waiting = !inside || view.phase === "lobby";
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
       <Walls view={view} />
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
-        {slide ? <span class="pill"><span class="short" aria-hidden="true">{view.index + 1}/{view.total}</span><span>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span> : !me && <Logo />}
-        <span class="play-corner">{asked && <InARow view={view} me={asked} />}{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
+        {me && slide && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
+        <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
@@ -107,7 +107,7 @@ export function Play({ code }: { code: string }) {
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
-        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && !view.untimed && <Pause view={view} say={game.say} words={!alone} />} next={presses && <Next view={view} say={game.say} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
+        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
           <main class="play-mid">
@@ -119,7 +119,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} others={view.players > 1 && !skips ? game : undefined} action={presses ? <Next view={view} say={game.say} /> : skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!view.untimed && <Pause view={view} say={game.say} words={!alone} />}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} />
     </div>
@@ -133,12 +133,6 @@ const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button ty
 function scores(view: View, me: NonNullable<View["me"]>) {
   if (view.teams?.some((team) => team.members)) return { standing: <></>, after: <TeamList view={view} me={me} /> };
   return { standing: view.teams && <TeamStanding view={view} me={me} />, after: view.top && <Board view={view} me={me} always={view.phase === "board"} /> };
-}
-
-/** In the corner above an answer: how many right ones there are in a row. */
-function InARow({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
-  if (!useTold(view)) return null;
-  return me.result!.streak > 1 ? <span class="pill in-a-row pop" title={streak(me.result!.streak)}>{fill(t.inARow, { n: me.result!.streak })}</span> : null;
 }
 
 /** Before the game: everyone types the name that the others will see. */

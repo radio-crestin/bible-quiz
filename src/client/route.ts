@@ -12,7 +12,7 @@ const here = () => pageOf(location.pathname).replace(/\/+$/, "") || "/";
 /** A page's address in the language the site speaks now. */
 export const address = (page: string) => addressIn(lang.value, page);
 /** The page over this one: where Back goes for who came straight here. */
-const above = (page: string) => (/^\/(panel|admin\/quizzes)\/./.test(page) ? page.slice(0, page.lastIndexOf("/")) : /^\/admin\/./.test(page) ? "/admin" : "/");
+const above = (page: string) => (/^\/(panel|admin\/quizzes)\/./.test(page) ? page.slice(0, page.lastIndexOf("/")) : /^\/admin\/./.test(page) ? "/admin" : /^\/quizzes\/./.test(page) ? "/quizzes" : "/");
 export const path = store(here());
 
 /** The address says the language of the page: after another was chosen, and where a step back leads to a page that was open in the one before. The page stays as it is. */
@@ -70,11 +70,12 @@ lang.watch(() => inTurn(fit));
 
 export function go(page: string, { replace = false } = {}) {
   inTurn(async () => {
-    const { depth, held } = place();
+    const { depth, held } = place(), left = scrollY;
     holds.length = 0;
     await goBack(held);
     const to = address(page);
     const same = to === location.pathname + location.search;
+    if (!replace && !same) history.replaceState({ ...history.state, left }, "");
     history[replace || same ? "replaceState" : "pushState"]({ depth: replace || same ? depth : depth + 1, held: 0 }, "", to);
     path.set(here());
     scrollTo(0, 0);
@@ -121,6 +122,14 @@ if (history.state === null && inApp && here() !== "/" && !here().startsWith("/sc
 }
 inTurn(() => goBack(place().held)); // loaded again with a window open: the window is closed now
 
+/** A long page that is asked for again is empty when the browser goes back to it, so it can't put the person where they were. The page does it itself, once it is drawn. */
+export function toWhereLeft(): boolean {
+  const { left, ...rest } = history.state ?? {};
+  if (!left) return false;
+  history.replaceState(rest, "");
+  scrollTo(0, left);
+  return true;
+}
 /** To a place in the page that is open: "#ip". Whoever goes on with the keyboard goes on from there. */
 export function toPlace(hash: string) {
   const there = hash.length > 1 && document.getElementById(hash.slice(1));
@@ -139,5 +148,5 @@ document.addEventListener("click", (e) => {
     history.replaceState(history.state, "", link.hash); // not a step of its own: the way back leaves the page
     return toPlace(link.hash);
   }
-  go(link.pathname + link.search);
+  go(link.pathname + link.search + link.hash); // the page that opens goes to its place itself, once it is drawn: toPlace
 });

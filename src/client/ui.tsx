@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { encode } from "uqr";
 import { pageOf } from "../shared/address";
 import { NAME_MOST, funnyName } from "../shared/names";
-import type { ToServer, View } from "../shared/protocol";
+import type { View } from "../shared/protocol";
 import { LEAD_MS, leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
@@ -13,7 +13,7 @@ import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
-import { counted, everyFew, lang, leaderboardIn, num, t } from "./words";
+import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
@@ -111,6 +111,9 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
   );
 }
 
+/** The page's own title in the browser, while it is open; null: the site's name. */
+export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTitle.set(title), () => pageTitle.set(null)), [title]);
+
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);
 /** One thing to do or a few to set, in the middle of the stage. */
@@ -193,32 +196,13 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
   );
 }
 
-/** `off`: it can't be changed now, as its hint says. */
-export function Switch({ on, title, hint, icon, off, onChange }: { on: boolean; title: string; hint: string; icon?: IconName; off?: boolean; onChange: (on: boolean) => void }) {
+export function Switch({ on, title, hint, onChange }: { on: boolean; title: string; hint: string; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" class="switch" role="switch" aria-checked={on} aria-disabled={off || undefined} onClick={() => !off && onChange(!on)}>
-      <i /><span><strong>{title}</strong><small>{hint}</small></span>{icon && <Icon name={icon} />}
+    <button type="button" class="switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <i /><span><strong>{title}</strong><small>{hint}</small></span>
     </button>
   );
 }
-
-/** Before the start, for whoever leads: whether the questions have a clock, and who takes the next step. `hosts`: they only host it, and may press also where there is a clock. */
-export function Pace({ view, say, hosts }: { view: View; say: (message: ToServer) => void; hosts?: boolean }) {
-  const now = view.untimed ? "free" : hosts && !view.auto ? "steps" : "auto";
-  const pick = (pace: typeof now) => say({ t: "auto", on: pace === "auto", timer: pace !== "free" });
-  const one = (pace: typeof now, title: string, hint: string) => <label key={pace}><input type="radio" name="pace" checked={now === pace} onChange={() => pick(pace)} /><span><b>{title}</b><small>{hint}</small></span></label>;
-  return (
-    <fieldset class="pace">
-      <legend>{t.paceAsk}</legend>
-      {one("auto", t.paceAuto, t.paceAutoHint)}
-      {hosts && one("steps", t.paceSteps, t.paceStepsHint)}
-      {one("free", t.paceFree, t.paceFreeHint)}
-    </fieldset>
-  );
-}
-
-/** In the place of the clock, where there is none. */
-export const NoRush = () => <p class="no-rush">{t.noRush}</p>;
 
 const EVERY = [1, 2, 3, 5, 10, 15, 20];
 
@@ -303,9 +287,6 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
 export function TimeLeft({ view }: { view: View }) {
-  return view.untimed ? <NoRush /> : <Clock view={view} />;
-}
-function Clock({ view }: { view: View }) {
   const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
   return <TimeBar way="goes" since={view.opensAt} until={view.closesAt}><b>{left}</b></TimeBar>;
 }
@@ -333,10 +314,10 @@ export function useGlide(what: RefObject<HTMLElement | null>, since: number, unt
 }
 
 /** The wait for a question's answers, as a bar in one movement up to the moment they come: that is told only shortly before. */
-export function useWait({ phase, index, since, opensAt, untimed }: View) {
+export function useWait({ phase, index, since, opensAt }: View) {
   const began = useRef<{ index: number; since: number } | null>(null);
   if (phase === "ready") began.current = opensAt > 0 ? { index, since } : null; // read aloud, it waits for the host
-  const way: "fills" | "off" = opensAt > 0 && !untimed ? "fills" : "off";
+  const way: "fills" | "off" = opensAt > 0 ? "fills" : "off";
   return { way, since: began.current?.index === index ? began.current.since : since, until: opensAt + (phase === "ready" ? LEAD_MS : 0) };
 }
 
@@ -346,4 +327,20 @@ export function TimeBar({ way, since, until, label, children }: { way: "fills" |
   useGlide(bar, since, until, { back: goes, short: goes ? "1.1em" : "0px", on });
   useGlide(ride, since, until, { back: true, on: goes });
   return <div class={`time ${way}`} role="timer" aria-label={label}><i><em ref={bar} /></i>{goes && <span ref={ride}>{children}</span>}</div>;
+}
+
+const FITS_MS = 320;
+
+/** A box as wide as its one line of words, which grows or shrinks smoothly to the new ones when `words` change, and takes what stands beside it along. */
+export function useFits(words: string | number) {
+  const box = useRef<HTMLSpanElement>(null), wide = useRef(0), grows = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const line = box.current?.firstElementChild as HTMLElement | null;
+    if (!line) return;
+    const from = grows.current?.playState === "running" ? box.current!.offsetWidth : wide.current, to = (wide.current = line.offsetWidth);
+    if (!from || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    grows.current?.cancel();
+    grows.current = box.current!.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: FITS_MS, easing: "cubic-bezier(.3, 1.3, .5, 1)" });
+  }, [words]);
+  return box;
 }

@@ -146,7 +146,6 @@ const WORDS = {
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
   leaveHostAuto: ["Jocul continuă automat. Poți reveni de pe pagina principală, din același browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
   leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare. Poți reveni de pe pagina principală, din același browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
-  leaveHostFree: ["Jocul te așteaptă puțin. Dacă nu revii, altcineva din joc poate trece mai departe. Poți reveni de pe pagina principală, din același browser.", "The game waits for you a little. If you don't come back, another player can press Next. Come back from the home page, in this browser."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
   yourGames: ["Jocuri neterminate", "Unfinished games"],
@@ -451,14 +450,17 @@ export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), la
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
+/** What the open page calls itself in the browser, if it has more to say than the site's name: useTitle() in ui.tsx. */
+export const pageTitle = store<string | null>(null);
 /** The page itself speaks the language too: its title, and the name that the app is installed with. */
 const dress = () => {
   document.documentElement.lang = lang.value;
-  document.title = t.appName;
+  document.title = pageTitle.value ?? t.appName;
   document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
   document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
+pageTitle.watch(dress);
 dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */

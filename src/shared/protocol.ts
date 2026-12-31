@@ -89,7 +89,6 @@ export interface View {
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
-  untimed?: boolean; // no clock: each question stays open, and all after it on show, until whoever leads goes on. Every right answer has all its points
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   stopped?: boolean; // while a video is on: whoever leads the game stopped it or, alone, went away
@@ -100,7 +99,6 @@ export interface View {
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
-  level?: number; // without a clock, to the host and the big screens: how many more have the same place as the last of them
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
   moreTeams?: number; // how many there are that this phone is not told of, before the start
   teamLimit?: number; // where players make their own teams: the most players in one
@@ -154,7 +152,7 @@ export type ToServer =
   | { t: "hear"; on: boolean } // and whether their own page sounds beside a big screen
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
-  | { t: "auto"; on: boolean; anew?: boolean; timer?: boolean } // `timer`, in the lobby: whether the questions have a clock. `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
+  | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
   | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { uncounted, wordIn } from "../shared/listed";
 import { isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
@@ -11,16 +12,13 @@ import { pictureOf } from "./pictures";
 import { go, useHold } from "./route";
 import { tell } from "./steps";
 import { useStore } from "./store";
-import { Dialog, Icon, type IconName, Switch, Words } from "./ui";
+import { Dialog, Icon, type IconName, Words } from "./ui";
 import { counted, lang, t } from "./words";
 
 /** How somebody plays: kept in this browser, so that the window opens with what they chose last. */
-interface Choice { way: "friends" | "online" | "alone"; apart: boolean; timer: boolean }
+interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
 const CHOICE = "bq:start";
-const kept = (): Choice => ({ way: "friends", apart: false, timer: true, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
-
-/** What a ready quiz says it is about begins with how many questions it has: the window says that already. */
-const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]r[ei]|questions?): (?=\S)/, "");
+const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
@@ -53,7 +51,7 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
   }, [asksRoom]);
 
   const tooSoon = () => performance.now() - since.current < TOO_SOON_MS;
-  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true, timer: choice.timer })) : startGame(quiz.id, { apart: choice.apart, timer: choice.timer }));
+  const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
   // While it starts, nothing is disabled: whoever uses the keys would lose their place if it failed.
   const goOn = () => {
     if (busy || tooSoon()) return;
@@ -79,7 +77,6 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
       {option("phone", t.wayFriends, t.wayFriendsHint, way === "friends", () => choose({ way: "friends" }))}
       {quiz.public && option("globe", t.wayOnline, t.wayOnlineHint, way === "online", () => choose({ way: "online" }), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
       {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }))}
-      <Switch icon="clock" on={way === "online" || choice.timer} off={way === "online"} title={t.timer} hint={way === "online" ? t.timerOnline : choice.timer ? t.timerOn : way === "alone" ? t.timerOffAlone : t.timerOff} onChange={(timer) => tooSoon() || choose({ timer })} />
     </section>
   );
   const foot = (
@@ -96,6 +93,9 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
 
 /** Random questions are others each time: they have no leaderboard, and there is nothing to copy. */
 const listed = (quiz: Pick<QuizCard, "id" | "public">) => quiz.public && !isRandom(quiz.id);
+
+/** Whether the page of a quiz has its questions to read. Those drawn anew each time are not there, nor those of ebiblia.pro: src/worker/listed.ts. */
+const readable = (id: string) => !isRandom(id) && !id.startsWith("eb-");
 
 /** The same choices on a page that is about one quiz already. */
 export function Ways({ quiz }: { quiz: Pick<QuizCard, "id" | "public"> }) {
@@ -117,13 +117,14 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
         {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
         {asks}
         {foot}
-        {(told || listed(quiz) || more) && (
+        {(told || quiz.public || more) && (
           <section class="start-about">
             {told && <p><Words of={about} /></p>}
-            {listed(quiz) && (
+            {quiz.public && (
               <div class="row">
-                <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>
-                {who && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
+                <a class="link" href={`/quiz/${quiz.id}`}>{readable(quiz.id) ? wordIn("seeAsks", lang.value) : t.quizPage}</a>
+                {listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
+                {who && listed(quiz) && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
               </div>
             )}
             {more && (

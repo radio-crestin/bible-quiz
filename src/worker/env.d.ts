@@ -15,6 +15,8 @@ declare global {
     SITE: string;
     /** The other domains, at the main one alone. Only whoever OWNER_EMAIL names gets to them: index.ts. */
     OTHERS: ReadonlyMap<string, Env>;
+    /** The main one, at the other domains alone. For what is public there, and nothing else: listed.ts. */
+    MAIN?: Pick<Env, "DB" | "MOVED_TO">;
     DB: Database;
     ASSETS: { fetch(asked: Request | URL | string): Promise<Response> };
     ROOMS: Namespace<GameRoom>;

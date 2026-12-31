@@ -1,9 +1,10 @@
 /** The words of sharing a quiz with everyone: [Romanian, English]. */
 export const SHARE = {
+  quizPage: ["Pagina concursului", "The quiz's own page"],
   done: ["Gata", "Done"],
   shareQuiz: ["Fă-l public", "Make it public"],
   shareAsk: ["Vrei să fie public?", "Do you want it to be public?"],
-  shareMeans1: ["Oricine îl găsește în lista de pe prima pagină, îl joacă, îi citește întrebările cu tot cu răspunsuri și îl poate copia.", "Anyone finds it in the list on the first page, plays it, reads its questions with the answers, and can copy it."],
+  shareMeans1: ["Oricine îl găsește în lista de pe prima pagină sau printr-o căutare pe internet, îl joacă, îi citește întrebările cu tot cu răspunsuri și îl poate copia.", "Anyone finds it in the list on the first page or by a search on the internet, plays it, reads its questions with the answers, and can copy it."],
   shareMeans2: ["Numele și emailul tău nu apar.", "Your name and email are not shown."],
   shareMeans3: ["Mai întâi îl citim noi. Până îl aprobăm, nu apare în listă.", "We read it first. Until we approve it, it isn't in the list."],
   shareMeansOwner: ["Fiind al tău, apare imediat.", "As it is yours, it is there at once."],
