@@ -118,7 +118,7 @@ export function Host({ code }: { code: string }) {
       )}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
-      <Reading view={view} />
+      <Reading view={view} say={game.say} live={link === "live"} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
   );
