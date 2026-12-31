@@ -7,7 +7,7 @@ export const LIMITS = { site: { cpus: 2, memory: "1536m" }, database: { cpus: 1,
 export const ORIGIN = "https://quiz.test"; // a name that leads nowhere: what asks for it goes to the copy, or fails
 const POSTGRES = "postgres:18-alpine", REDIS_IMAGE = "redis:8-alpine";
 /** As online: nothing on a disk, when it is full what nobody asked for the longest goes, and a copy that listens slowly is given time. */
-const REDIS_SAYS = ["redis-server", "--save", "", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--client-output-buffer-limit", "pubsub 64mb 32mb 60"];
+const REDIS_SAYS = ["redis-server", "--save", "", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru", "--client-output-buffer-limit", "pubsub 64mb 32mb 60", "--tcp-keepalive", "10"];
 const PROFILED = ["--cpu-prof", "--cpu-prof-md", "--cpu-prof-dir=/profile", "src/server.ts"];
 const NAME = `quiz-load-${process.pid}`, FILLED = "quiz-load-filled";
 const [DATABASE, PREPARE, REDIS] = [`${NAME}-database`, `${NAME}-prepare`, `${NAME}-redis`];

@@ -206,7 +206,7 @@ describe("several copies", () => {
     expect(await b.counters.getByName(rings).all()).toEqual([-1]);
   });
 
-  test("one that is killed says no goodbye: the others have its objects a moment later, as they were last saved, and its browsers' places are free", async () => {
+  for (const silent of [false, true]) test(`one that is killed says no goodbye${silent ? ", and with its whole server gone it still seems to listen" : ""}: the others have its objects a moment later, as they were last saved, and its browsers' places are free`, async () => {
     const where = await place(), [b, c] = (await copies(2, where)) as [Copy, Copy];
     const killed = Bun.spawn(["bun", "-e", `
       import { Database } from "${import.meta.dir}/db"; import { Link } from "${import.meta.dir}/link"; import { LiveHost, LiveObject, LiveSocket, WebSocketPair, upgrade, socketOf } from "${import.meta.dir}/live"; import { shareOf } from "${import.meta.dir}/shares";
@@ -226,12 +226,13 @@ describe("several copies", () => {
     expect(b.has().live_sockets_of_other_copies! + c.has().live_sockets_of_other_copies!).toBe(1);
     const ear = await listen(b, name);
     expect(await c.counters.getByName(name).all()).toEqual([7]);
+    if (silent) for (const { live, link } of [b, c]) (live.graceFor = 700), (link.lives = async () => true);
     const from = Date.now();
     killed.kill("SIGKILL");
     await killed.exited;
     expect(await c.counters.getByName(name).add(8)).toBe(2);
     expect(Date.now() - from).toBeLessThan(4000);
-    await until(() => ear.closed);
+    await until(() => ear.closed, 4000);
     expect(ear.closed).toBe(1012);
     await until(() => b.has().live_sockets_of_other_copies! + c.has().live_sockets_of_other_copies! === 0);
     await dealt([b, c]);

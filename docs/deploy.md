@@ -57,7 +57,7 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 | Redis | No game is lost, as nothing is in Redis alone. Each copy goes on with its own games. Whoever is at another copy than their game tries again until they come to the right one. Limits count for each copy by itself until Redis is back |
 | PostgreSQL | The games go on in memory, and are saved once it is back |
 
-**Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60`, with a password, 128 MB of memory, version 7 or newer. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, it should start on another one within seconds, not minutes.
+**Redis** needs no disk: `redis-server --save "" --maxmemory 100mb --maxmemory-policy allkeys-lru --client-output-buffer-limit pubsub 64mb 32mb 60 --tcp-keepalive 10`, with a password, 128 MB of memory, version 7 or newer. Whoever can reach it can speak for the site: open it to the site's copies alone, never to the internet. If its server fails, it should start on another one within seconds, not minutes.
 
 **PostgreSQL's connections.** Each copy takes at most 7, and 2 more for each other domain in `SITES`. While a new version comes there is one copy more. So 3 copies with one other domain take at most 4 × 9 = 36. Without `REDIS_URL` the one copy takes at most 16, and 4 for each other domain.
 

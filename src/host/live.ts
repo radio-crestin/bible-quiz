@@ -476,6 +476,8 @@ export class LiveHost {
   private seen: Look = { holders: [], parts: new Map(), there: new Set() };
   /** Of each share: who had it last and when that was seen, since when nobody has, and whether it was let go on purpose. */
   private readonly lately = Array.from({ length: SHARES }, () => ({ who: "", at: 0, free: 0, given: false }));
+  /** Copies that are not to be seen any more, and since when. */
+  private readonly missing = new Map<string, number>();
   private looking: Promise<void> | null = null;
   private again = false;
   /** Only the tests change these two. */
@@ -973,7 +975,12 @@ export class LiveHost {
     };
     this.seen = seen;
     if (before.parts.size !== seen.parts.size || [...before.parts.keys()].some((copy) => !seen.parts.has(copy))) this.steady = now;
-    for (const copy of before.there) if (!seen.there.has(copy) && copy !== link.me && !(await isThere(copy))) link.gone(copy);
+    for (const copy of before.there) if (!seen.there.has(copy) && copy !== link.me) this.missing.set(copy, now);
+    // One whose whole server is gone may seem to listen for minutes. The browsers that are led on to it would hear nothing and not know why.
+    for (const [copy, since] of this.missing) {
+      if (seen.there.has(copy)) this.missing.delete(copy);
+      else if (now - since > this.graceFor || !(await isThere(copy))) this.missing.delete(copy), link.gone(copy);
+    }
     const free: number[] = [], odd: number[] = [];
     for (let n = 0; n < SHARES; n++) {
       const who = seen.holders[n], was = this.lately[n]!;
@@ -1000,6 +1007,7 @@ export class LiveHost {
       await db.execute(sql`INSERT INTO ${live} (kind, name, key, value) SELECT '', n, ${HELD}, ${link.me} FROM unnest(${names}::text[]) AS n ON CONFLICT (kind, name, key) DO UPDATE SET value = excluded.value`);
       const alarms = await db.select().from(liveAlarm).where(sql`${liveAlarm.kind} <> ''`);
       const now = Date.now(), here = new Set(got);
+      if (this.stopped) return void (await unlock(client, got)); // told to stop meanwhile: what this copy had is given away already, without these
       for (const n of got) {
         const since = left.get(n) ?? this.lately[n]!.at;
         this.mine.set(n, { from: now, gap: since ? Math.max(0, now - since) : this.gap });
@@ -1060,7 +1068,7 @@ export class LiveHost {
       void this.look();
     };
     on.have = (from, _, shares: number[]) => {
-      this.moved(shares.filter((n) => this.mine.has(n))); // this copy had lost its connection to the database, and another one took them
+      if (!this.guard) this.moved(shares.filter((n) => this.mine.has(n))); // this copy lost its connection to the database, and another one took them. As long as it has it, its locks say what is its own
       for (const n of shares) this.seen.holders[n] = from;
       this.tellNews();
     };
