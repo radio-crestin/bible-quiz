@@ -203,6 +203,23 @@ describe("the database", () => {
       expect(await seen("public")).toEqual([1, 2, 3]);
       said.mockRestore();
     });
+
+    test("with the patience it has on the site, whoever reads a table that a migration waits for is held up for less than a second", async () => {
+      const { db, at, put, seen } = await both(), said = spyOn(console, "log").mockImplementation(() => {});
+      await migrate(db, at);
+      await put("0003_c.sql", "ALTER TABLE t ADD COLUMN more INT;");
+      const busy = await db.pool.connect();
+      await busy.query("BEGIN; SELECT * FROM t");
+      let slowest = 0;
+      const running = migrate(db, at);
+      for (const end = Date.now() + 1500; Date.now() < end; await Bun.sleep(5)) { const began = Date.now(); await seen("public"); slowest = Math.max(slowest, Date.now() - began); }
+      await busy.query("COMMIT");
+      busy.release();
+      expect(await running).toEqual([{ part: null, files: ["0003_c.sql"] }]);
+      expect(said).toHaveBeenCalled(); // it did have to wait
+      expect(slowest).toBeLessThan(900);
+      said.mockRestore();
+    });
   });
 });
 
