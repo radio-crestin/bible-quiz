@@ -582,6 +582,39 @@ test("who never set the volume starts at 40 for the music and 55 for the effects
   } finally { for (const [key, was] of [["bq:music", set], ["bq:alone", own]] as const) was === undefined ? kept.delete(key) : kept.set(key, was); }
 });
 
+test("a phone starts quieter than the big screen, in all that it plays itself; the big screen opened from it does not, and a volume that was moved stays", async () => {
+  const keys = ["bq:music", "bq:alone"], before = keys.map((key) => kept.get(key)), real = globalThis.matchMedia;
+  sound.renew();
+  const [, band, hits] = (await sound.wake(), gains.slice(-4)); // out, band, hits, tension
+  const gain = () => [band!.gain.last!, hits!.gain.last!];
+  try {
+    for (const phone of [false, true]) {
+      (globalThis as any).matchMedia = (query: string) => ({ matches: phone && query === "(pointer: coarse)" });
+      const own = phone ? [20, 25] : [40, 55];
+      for (const [i, [saved, music, lone]] of ([
+        [undefined, [40, 55], own],
+        [{ off: true, loud: 50, effects: 70 }, [40, 55], own], [{ off: true, loud: 40, effects: 55, v: 2 }, [40, 55], own], // only the switch was used
+        [{ loud: 40, effects: 60, v: 2 }, [40, 60], [40, 60]], [{ loud: 40, effects: 55, v: 3 }, [40, 55], [40, 55]],
+      ] as const).entries()) {
+        for (const key of keys) saved ? kept.set(key, JSON.stringify(saved)) : kept.delete(key);
+        const opened = (await import(`../src/client/music?device=${phone ? "phone" : "computer"}-${i}`)) as typeof import("../src/client/music");
+        expect([opened.music.value.loud, opened.music.value.effects, opened.lone.value.loud, opened.lone.value.effects]).toEqual([...music, ...lone]);
+        if (i) continue;
+        const tried = gain(), hall = opened.wallMusic(), big = gain();
+        hall.stop();
+        opened.playsAlone(true);
+        const played = gain();
+        opened.playsAlone(false);
+        expect(big.map((n) => n.toFixed(3))).toEqual(["0.253", "0.408"]);
+        for (const heard of [tried, played]) heard.forEach((n, part) => (phone ? expect(n).toBeLessThan(big[part]! / 2) : expect(n).toBeCloseTo(big[part]!)));
+      }
+    }
+  } finally {
+    globalThis.matchMedia = real;
+    keys.forEach((key, i) => (before[i] === undefined ? kept.delete(key) : kept.set(key, before[i]!)));
+  }
+});
+
 test("another device of the host tells the room only what was changed on it, and keeps a song that is not there", async () => {
   const { changed, heard: merged } = await import("../src/client/tune");
   const room = { choice: "own", loud: 40, effects: 55, off: false, stopped: false, by: "one" }, agreed = { choice: "none", loud: 40, effects: 55, off: false, stopped: false };
