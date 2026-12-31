@@ -488,7 +488,7 @@ describe("warm-up questions", () => {
     expect(player.view!.warmUp).toBeUndefined();
     await step("open");
     await answers();
-    expect(player.view!.me).toMatchObject({ hits: 1, score: expect.any(Number), result: { right: true } });
+    expect(player.view!.me).toMatchObject({ hits: 1, result: { right: true } });
     expect(player.view!.me!.score).toBeGreaterThan(500);
     expect(await shown()).toHaveLength(1);
     await step("podium");
