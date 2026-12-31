@@ -81,6 +81,7 @@ export function Host({ code }: { code: string }) {
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
+        {view.phase !== "lobby" && view.screens! > 0 && <div class="music-line"><MusicStop /></div>}
         {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
           : view.phase === "podium" ? (
             <div class="card host-card">
@@ -93,7 +94,6 @@ export function Host({ code }: { code: string }) {
             </div>
           )
           : <Now view={view} />}
-        {view.phase !== "lobby" && view.screens! > 0 && <div class="music-line"><MusicStop /></div>}
       </main>
       {(view.next || pauses) && (
         <div class="host-next">
