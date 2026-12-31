@@ -1,5 +1,6 @@
 import { plugin } from "bun";
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { HOLD_MS } from "../src/client/pace";
 import type { View } from "../src/shared/protocol";
 
@@ -195,7 +196,9 @@ test("the host stops the music at any moment and starts it again: the hymn and t
   expect(playing()).toEqual(["amazing-grace.mp3"]);
 });
 
-const heard = () => sources.map(({ buffer, at, until }) => [buffer.name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
+/** Which moment a sound is for: alone each has a calmer one, `alone-` and the same name (a test of its own below). */
+const cueOf = (source: Source) => source.buffer.name.replace(/^alone-/, "");
+const heard = () => sources.map((source) => [cueOf(source), source.at, source.until] as const).map(([name, at, until]) => [name, +(at - context.currentTime).toFixed(2) + 0, +(until - context.currentTime).toFixed(2)]);
 test("a page opened again has the volumes that were saved, also when the music is the game's own", async () => {
   touch(); await settle();
   const [, band, hits] = gains;
@@ -294,7 +297,7 @@ test("the sound under a question goes on like music and has the music's volume, 
 
 /** A game played alone, as its player's page sees it. */
 const aloneAt = (phase: View["phase"], index: number, more: object = {}) => ({ way: "alone", sounds: true, phase, index, opensAt: 0, closesAt: 0, me: { score: 0, result: null }, ...more }) as unknown as View;
-const names = () => sources.map((s) => s.buffer.name), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map((s) => s.buffer.name);
+const names = () => sources.map(cueOf), going = () => sources.filter((s) => s.until > context.currentTime + 1.5).map(cueOf);
 async function playsAlone(run: (show: (view: View | null, held?: boolean) => Promise<void>) => Promise<void>) {
   const sounds = aloneSound(() => 0);
   try {
@@ -326,6 +329,31 @@ test("whoever plays alone hears the question, its answers, the tension, whether 
   await show(aloneAt("ready", 0)); // once more
   expect(going()).toEqual(["question"]);
 }));
+
+test("alone every sound is the calmer one, from the first question to the end; with others, and on the big screen after it, none is", async () => {
+  touch(); await settle();
+  const files = readdirSync("src/client/sounds");
+  const whole = (way: string) => playsAlone(async (show) => {
+    sources.length = 0;
+    if (way === "alone") { wakeAlone(); await settle(); }
+    await show(aloneAt("lobby", -1, { way }));
+    for (const [index, right] of [true, false].entries()) {
+      await show(aloneAt("ready", index, { way }));
+      await show(aloneAt("open", index, { way, closesAt: 20_000 }));
+      await show(aloneAt("reveal", index, { way, me: { score: 0, result: { right, answered: true } } }));
+    }
+    for (const score of [900, 0]) { await show(aloneAt("board", 1, { way })); await show(aloneAt("podium", score, { way, me: { score } })); }
+  });
+  for (const way of ["alone", "friends", "online", "alone"]) {
+    await whole(way);
+    const all = new Set(sources.map((s) => s.buffer.name)), start = way === "alone" ? "alone-" : "";
+    expect([way, [...all].sort()]).toEqual([way, ["answers", "board", "last", "lobby", "question", "right", "think", "win", "wrong"].map((name) => start + name)]);
+    for (const name of all) expect(files).toContain(`${name}.mp3`);
+  }
+  sources.length = 0;
+  cues.question(); await settle();
+  expect(sources.map((s) => s.buffer.name)).toEqual(["question"]);
+});
 
 test("alone, nothing is heard with the sound off, behind another tab, or once they left; back again, the tension ends with the time as before", () => playsAlone(async (show) => {
   touch(); await settle();

@@ -281,6 +281,7 @@ describe("a file on its way through the site", () => {
     expect(phone.view!.index).toBe(1);
     host.say({ t: "room", apart: false });
     await phone.until((s) => s.view?.phase === "watch" && s.view.index === 2, 3000);
+    await host.phase("watch", 2); // who leads presses once their own page shows it: that page may be at another copy of the site
     host.next();
     await phone.phase("ready", 3);
     for (const s of [host, wall, phone]) s.leave();

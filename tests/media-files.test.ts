@@ -6,7 +6,10 @@ import { Desk } from "../src/files/desk";
 import { Unfit, fitted, make } from "../src/files/make";
 import { Bucket } from "../src/files/store";
 import { KEYS, bucket } from "../scripts/local/bucket";
+import { freePorts } from "../scripts/local/several";
 import { PIECE, kindOf } from "../src/shared/media";
+import { Media } from "../src/worker/media";
+import { table, viewer } from "./database";
 
 /** What the program that keeps people's pictures and videos does with real files, made here by ffmpeg. */
 let at = "", made = 0;
@@ -298,6 +301,44 @@ describe("the desk", () => {
     await third.stop();
   });
 });
+
+test("several of these programs share the files: all of one goes to the same one, a picture is shown while one is away, and what was on its way when more came is not lost", async () => {
+  const place = bucket(join(at, "shared")), { d1 } = await table(), secret = "for this test alone, 32 letters or more";
+  const start = async (n: number) => {
+    const [port] = freePorts(1);
+    const proc = Bun.spawn(["bun", "src/files.ts"], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", MEDIA_SECRET: secret, MEDIA_FOLDER: join(at, `program-${n}`), S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey } });
+    for (const end = Date.now() + 10_000; Date.now() < end && !(await fetch(`http://127.0.0.1:${port}/healthz`).then((r) => r.ok, () => false)); ) await Bun.sleep(30);
+    return { url: `http://127.0.0.1:${port}`, proc };
+  };
+  const all = await Promise.all([1, 2, 3].map(start));
+  try {
+    const bytes = new Uint8Array(await Bun.file(await phonePicture("shared.jpg")).arrayBuffer()), half = Math.floor(bytes.length / 2);
+    const one = new Media(d1, all[0]!.url, secret), three = new Media(d1, all.map((a) => a.url).join(","), secret), again = new Media(d1, all.map((a) => a.url).reverse().join(","), secret);
+    const send = async (id: string, by: Media, from = 0) => { for (let at = from; at < bytes.length; ) ({ at } = await by.piece(viewer, id, at, bytes.slice(at, at === 0 ? half : undefined).buffer)); };
+    const ready = async (ids: string[], by: Media) => { for (const end = Date.now() + 20_000; Date.now() < end; await Bun.sleep(50)) if (Object.values(await by.stand(viewer, ids)).every((s) => s.state === "ready")) return true; return false; };
+    // Begun while there was one of them.
+    const [whole, begun] = [await one.begin(viewer, bytes.length), await one.begin(viewer, bytes.length)];
+    await send(whole, one);
+    await one.piece(viewer, begun, 0, bytes.slice(0, half).buffer);
+    await send(begun, three, half);
+    expect(await ready([whole, begun], three)).toBe(true);
+    // Each file by another of those who ask, whatever order they know the programs in.
+    const ids: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const id = await three.begin(viewer, bytes.length);
+      await three.piece(viewer, id, 0, bytes.slice(0, half).buffer);
+      expect(await again.piece(viewer, id, half, bytes.slice(half).buffer)).toEqual({ at: bytes.length });
+      ids.push(id);
+      expect(await ready([id], again)).toBe(true);
+    }
+    all[1]!.proc.kill("SIGKILL");
+    await all[1]!.proc.exited;
+    for (const id of ids) expect((await fetch((await new Media(d1, all.map((a) => a.url).join(","), secret).link(id, "small.webp"))!)).status).toBe(200);
+  } finally {
+    for (const { proc } of all) proc.kill();
+    await place.stop();
+  }
+}, 40_000);
 
 test("the cage lets a program reach no network, not even through another one, and takes its memory and time away", async () => {
   const python = async (code: string, megabytes = 500, seconds = 20) => {

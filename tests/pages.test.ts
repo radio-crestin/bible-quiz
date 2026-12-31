@@ -823,6 +823,25 @@ describe("in a game", () => {
     expect(await seconds()).toBeWithin(left - 4, left - 1); // it goes again
   }));
 
+  test("a connection that a failed server never answers is given up after some seconds, and the next one brings the game", () => visit(async (page) => {
+    // It takes every connection and says nothing, as a server whose power went looks from outside.
+    const silent = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+    try {
+      const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+      await page.addInitScript((silent) => {
+        const Real = WebSocket, wait = setTimeout, w = window as unknown as { asked: number; WebSocket: unknown; setTimeout: unknown };
+        w.asked = 0;
+        w.WebSocket = new Proxy(Real, { construct: (_, [url]) => new Real(w.asked++ ? url : silent) });
+        w.setTimeout = (run: () => void, ms = 0) => wait(run, ms > 5000 ? ms / 10 : ms); // the test has less time than a person
+      }, `ws://127.0.0.1:${silent.port}`);
+      await page.goto(`${SITE}/${code}`);
+      await button(page, "I'm in!").waitFor();
+      expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(2);
+    } finally {
+      silent.stop(true);
+    }
+  }));
+
   test("alone, the game stands still while a report is written, also when its player looks away meanwhile, and goes on with the time that was left", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, alone: true })).body;
     await page.addInitScript(([key, pass]) => {
