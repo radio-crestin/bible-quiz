@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import type { Slide } from "../src/shared/quiz";
 import { KEPT_DAYS } from "../src/shared/results";
 import { type NewResult, Results } from "../src/worker/results";
+import { Media } from "../src/worker/media";
 import { Vault } from "../src/worker/vault";
 import { table } from "./database";
 
@@ -86,7 +87,7 @@ test("the site's hourly clock deletes them, also when the rest of its clean-up f
   await results.save("one", slides(), [won("old", 900)], now - KEPT_DAYS * DAY + HOUR / 2);
   await results.save("two", slides(), [won("new", 900)], now - KEPT_DAYS * DAY + 2 * HOUR);
   const said = spyOn(console, "error").mockImplementation(() => {});
-  await new Vault({ storage: { setAlarm: async () => {} } } as never, { DB: d1 } as never).alarm();
+  await new Vault({ storage: { setAlarm: async () => {} } } as never, { DB: d1, MEDIA: new Media(d1, "", "") } as never).alarm();
   expect(said).toHaveBeenCalledTimes(1);
   said.mockRestore();
   expect((await db.query("SELECT player FROM result").all())).toEqual([{ player: "new" }]);

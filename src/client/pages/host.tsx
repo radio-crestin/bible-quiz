@@ -1,3 +1,4 @@
+import { Look } from "../film";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
@@ -23,7 +24,7 @@ import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>, solo?: boolean) =>
-  ({ start: t.nextStart, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
+  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
 
 /** The big screens may be on another computer: they are told of the music chosen here. */
 function useTune(say: Live["say"], live: boolean) {
@@ -97,10 +98,10 @@ export function Host({ code }: { code: string }) {
           {view.next && (
             <div class="host-next">
               <button type="button" class={`btn huge ${view.next === "close" ? "quiet" : ""}`} disabled={link !== "live" || (view.next === "start" && !view.players)} onClick={next}>
-                {view.next === "start" && <Icon name="play" />}{nextWords(view.next, isSolo(view))}{view.movesAt ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
+                {view.next === "start" && <Icon name="play" />}{view.phase === "watch" ? t.filmSkip : nextWords(view.next, isSolo(view))}{view.movesAt && view.phase !== "watch" ? <Countdown until={view.movesAt} /> : view.next !== "start" && view.next !== "close" && <Icon name="next" />}
               </button>
               {view.phase !== "lobby" && view.phase !== "open" && ( // an open question goes by its own clock, paused or not
-                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : t.goOn}</button>
+                <button type="button" class="btn quiet hold" disabled={link !== "live"} onClick={() => game.say({ t: "auto", on: !view.auto })}><Icon name={view.auto ? "pause" : "play"} />{view.auto ? t.pause : view.phase === "watch" ? t.readOn : t.goOn}</button>
               )}
             </div>
           )}
@@ -320,6 +321,8 @@ function Now({ view }: { view: View }) {
         {slide.many && !slide.correct?.length && <span class="tag">{t.pickAll}</span>}
       </div>
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
+      {phase === "watch" && <p class="tag">{view.stopped ? t.filmStopped : t.filmPlays}</p>}
+      {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}
       {slide.options && (

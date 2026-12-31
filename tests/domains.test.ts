@@ -7,7 +7,8 @@ import { INVITED } from "../src/shared/protocol";
 import { makeRoomFor, secretOf, sitesIn } from "../src/sites";
 import { tellOwner } from "../src/worker/waiting";
 import { cloudflare } from "./cloudflare";
-import { table } from "./database";
+import { Media } from "../src/worker/media";
+import { table, viewer } from "./database";
 import { Person, READY, SITE, Seat, came, keyIn, mailsTo, sql } from "./support";
 
 setDefaultTimeout(60_000);
@@ -300,6 +301,65 @@ describe("the setting", () => {
     expect(secrets[0]).toBe("s".repeat(32)); // whoever is signed in at the main one stays so
     expect(new Set(secrets).size).toBe(3);
   });
+});
+
+describe("pictures and videos", () => {
+  test("a file belongs to the domain where it was sent: its quiz has it there, and nobody of another domain can use it or take it away", async () => {
+    const [ana, dan] = [await Person.signedUp("ana", at("ana"), EB), await Person.signedUp("dan")];
+    const bytes = new Uint8Array(Bun.spawnSync(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x200:d=0.04", "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1"]).stdout);
+    const { id } = (await ana.send("POST", "/-/media", { size: bytes.length })).body;
+    expect((await dan.send("PUT", `/-/media/${id}?at=0`, bytes)).status).toBe(404);
+    expect((await ana.send("PUT", `/-/media/${id}?at=0`, bytes)).body).toEqual({ at: bytes.length });
+    const where = async () => (await sql(`SELECT (SELECT count(*)::int FROM "${EBIBLIA}".media WHERE id = '${id}') AS there, (SELECT count(*)::int FROM public.media WHERE id = '${id}') AS here`))[0];
+    expect(await where()).toEqual({ there: 1, here: 0 });
+    const stand = async (who: Person) => (await who.send("GET", `/-/media?ids=${id}`)).body[id];
+    for (const end = Date.now() + 20_000; (await stand(ana)).state !== "ready"; await Bun.sleep(100)) if (Date.now() > end) throw new Error("not made ready");
+    expect(await stand(dan)).toBeUndefined();
+
+    const media = { id, kind: "picture" }, whole = quiz("Cu o poză"), withIt = { ...whole, slides: [{ ...whole.slides[0], media }] };
+    const made = (await ana.send("POST", "/api/quizzes", withIt)).body;
+    expect(made.quiz.slides[0].media).toEqual(media);
+    expect((await dan.send("POST", "/api/quizzes", withIt)).body.quiz.slides[0].media).toBeUndefined();
+    await dan.send("DELETE", `/api/media/${id}`);
+    expect(await where()).toEqual({ there: 1, here: 0 });
+    // In a game there, and for whoever looks after them all, who reads it before it is for everyone.
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
+    const [host, phone] = [await Seat.open(code, { role: "host", token }, EB), await Seat.player(code, {}, EB)];
+    await host.until((s) => s.view?.players === 1);
+    host.next();
+    await phone.until((s) => s.view!.slide?.type === "question");
+    expect((phone.view!.slide as any).media).toMatchObject({ kind: "picture", width: 320, height: 200 });
+    for (const seat of [host, phone]) seat.leave();
+    expect(JSON.stringify((await boss.send("GET", `/api/admin/quizzes/${made.id}?site=${EBIBLIA}`)).body)).toContain(`/media/${id}/`);
+  });
+
+  test("the room for all the files is one, whichever domain they were sent at; a person's is their own", async () => {
+    const { db, url } = await freshDatabase("migrations"), HOST = "b.example";
+    await makeRoomFor(db, { host: HOST, settings: {} });
+    const there = new Database(url, { schema: HOST });
+    await migrate(there, "migrations");
+    const who = { ...viewer, id: "ana", owner: false };
+    for (const part of [db, there]) await part.prepare('INSERT INTO "user" (id, name, email, "emailVerified") VALUES (?, ?, ?, false)').bind("ana", "ana", "ana@example.com").run();
+    const [one, two] = [db, there].map((part) => new Media(part, "http://127.0.0.1:9", "known", { person: 3000, all: 4000 }, ['"public".media', `"${HOST}".media`]));
+    await one!.begin(who, 1000); // each may grow to 1,500
+    await two!.begin(who, 1000);
+    await expect(two!.begin(who, 1000)).rejects.toBeDefined();
+    await expect(one!.begin(who, 1000)).rejects.toBeDefined();
+    expect(await Promise.all([db, there].map(async (part) => (await part.prepare("SELECT count(*)::int AS n FROM media").first<{ n: number }>())!.n))).toEqual([1, 1]);
+    await Promise.all([db.close(), there.close()]);
+  });
+});
+
+test("the questions to look at are each domain's own: what is decided at one stays there", async () => {
+  const list = async (site?: string) => (await boss.send("GET", `/api/admin/doubts${site ? `?site=${site}` : ""}`)).body;
+  const [here, there] = [await list(), await list(EBIBLIA)], [one] = there.open;
+  expect(there.open.length).toBeGreaterThan(0);
+  expect((await maria.send("GET", "/api/admin/doubts")).body.open.length).toBe(there.open.length);
+  expect((await maria.send("GET", `/api/admin/doubts?site=${EBIBLIA}`)).status).toBe(404); // as every address with another domain in it
+  expect((await boss.send("POST", `/api/admin/doubts/decide?site=${EBIBLIA}`, { id: one.id, decision: "kept", was: one.question })).status).toBe(200);
+  expect([(await list(EBIBLIA)).open.length, (await list()).open.length]).toEqual([there.open.length - 1, here.open.length]);
+  expect((await boss.send("POST", `/api/admin/doubts/undo?site=${EBIBLIA}`, { id: one.id })).status).toBe(200);
+  expect((await list(EBIBLIA)).open.length).toBe(there.open.length);
 });
 
 describe("through its owner's Cloudflare, as they find it", () => {

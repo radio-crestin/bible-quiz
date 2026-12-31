@@ -2,6 +2,7 @@ import type { Database } from "../host/db";
 import type { Namespace } from "../host/live";
 import type { SETTINGS } from "../settings";
 import type { Online } from "./online";
+import type { Media } from "./media";
 import type { PostHog } from "./posthog";
 import type { GameRoom } from "./room";
 import type { Vault } from "./vault";
@@ -19,6 +20,10 @@ declare global {
     ROOMS: Namespace<GameRoom>;
     VAULT: Namespace<Vault>;
     ONLINE: Namespace<Online>;
+    /** The pictures and videos of the quizzes. */
+    MEDIA: Media;
+    UPLOADS: Limit;
+    UPLOADS_WIDE: Limit;
     STEPS: PostHog;
     TOLD: Limit;
     GAMES: Limit;

@@ -1,7 +1,11 @@
 /** The whole site on this machine, with a PostgreSQL of its own: bun run dev [--once]. Pages and server are built again as they change. */
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { startPostgres } from "../src/host/testing";
+import { KEYS, bucket } from "./bucket";
 import { mailbox } from "./mailbox";
 import { pretendAI } from "./pretend-ai";
 import { watchPages } from "./pages";
@@ -21,8 +25,13 @@ if (box) console.log(`Emails: ${box.url}`);
 // Without an OpenRouter key, nobody chooses the questions of a quiz described in words but a few lines of ours.
 const ai = kept.OPENROUTER_API_KEY ? null : pretendAI();
 
+// People's pictures and videos: the program that keeps them, and a stand-in for the bucket, never the real one. FILES_PORT and BUCKET_PORT, or the two ports after that of the emails.
+const files = Number(process.env.FILES_PORT ?? Number(port) + 2), folder = state === "none" ? await mkdtemp(join(tmpdir(), "media-")) : `${state}/media`;
+const place = bucket(`${folder}/bucket`, Number(process.env.BUCKET_PORT ?? files + 1));
+const media = { MEDIA_SECRET: "a secret for this machine alone, no other", MEDIA_URL: `http://127.0.0.1:${files}` };
+
 const env = {
-  ...process.env, ...kept, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1",
+  ...process.env, ...kept, ...media, DATABASE_URL: postgres.url("postgres"), PORT: port, HOST: "127.0.0.1",
   BEHIND_PROXY: "1", // only this machine reaches it, and the tests say for themselves where they come from
   MOVED_FROM: `localhost:${port}`, MOVED_TO: `http://127.0.0.1:${port}`, // "localhost" plays the address that the site had before it moved
   // Two more domains, each a site of its own: browsers know that all of .localhost is this machine. The second has no sender of its own.
@@ -35,11 +44,15 @@ const run = (more: Record<string, string>, ...cmd: string[]) => Bun.spawn(cmd, {
 const [pages, built, prepared] = await Promise.all([once ? null : watchPages(`.local/pages-${port}`), once ? run({}, "bunx", "vite", "build").exited : 0, run({}, "bun", "src/prepare.ts").exited]);
 let code = built || prepared;
 if (!code) {
+  const keeper = Bun.spawn(["bun", "src/files.ts"], { env: { ...process.env, MEDIA_SECRET: media.MEDIA_SECRET, MEDIA_FOLDER: folder, S3_ENDPOINT: place.url, S3_BUCKET: "quiz", S3_ACCESS_KEY_ID: KEYS.accessKeyId, S3_SECRET_ACCESS_KEY: KEYS.secretAccessKey, PORT: String(files), HOST: "127.0.0.1" }, stdio: ["ignore", "inherit", "inherit"] });
   const site = pages ? run({ PAGES: pages.now, PAGES_FRESH: "1" }, "bun", "--watch", "src/server.ts") : run({}, "bun", "src/server.ts");
-  const stop = () => site.kill();
+  const stop = () => (keeper.kill(), site.kill());
   process.on("SIGINT", stop).on("SIGTERM", stop);
   code = await site.exited;
+  keeper.kill();
 }
+await place.stop();
+if (state === "none") await rm(folder, { recursive: true, force: true });
 await pages?.watcher.close();
 await Promise.all([box?.stop(true), ai?.stop(true)]);
 await postgres.stop();
