@@ -453,14 +453,17 @@ export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), la
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 
+/** What the open page calls itself in the browser, if it has more to say than the site's name: useTitle() in ui.tsx. */
+export const pageTitle = store<string | null>(null);
 /** The page itself speaks the language too: its title, and the name that the app is installed with. */
 const dress = () => {
   document.documentElement.lang = lang.value;
-  document.title = t.appName;
+  document.title = pageTitle.value ?? t.appName;
   document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
   document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
+pageTitle.watch(dress);
 dress();
 
 /** One, a few, and from twenty on with "de" in Romanian; one and more in English. */

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { HOME_TITLE, inList } from "../../shared/listed";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, hosted, loadSource, me, source, wordsOf } from "../api";
@@ -12,11 +13,12 @@ import { go } from "../route";
 import { StartDialog } from "../start";
 import { Create } from "../create";
 import { useStore } from "../store";
-import { Ask, Icon, TopBar, Words, spaced } from "../ui";
+import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
 import { counted, lang, t } from "../words";
 
 export function Home() {
   const [open, setOpen] = useState<QuizCard | null>(null);
+  useTitle(HOME_TITLE[lang.value]);
   return (
     <>
       <TopBar />
@@ -25,7 +27,7 @@ export function Home() {
           <section class="hero">
             <div class="hero-says">
               <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
-              <p>{t.heroLead}</p>
+              <h1>{t.heroLead}</h1>
             </div>
             <JoinForm />
           </section>
@@ -58,7 +60,7 @@ export function Home() {
       </main>
       <footer class="band home-foot">
         <div class="foot-top"><div><Logo /><p>{t.heroLead}</p></div><InstallButton /></div>
-        <p class="foot-links"><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
+        <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
       </footer>
       <InstallOffer />
@@ -143,7 +145,7 @@ function JoinForm() {
   };
   return (
     <form class="card join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
-      <h1><label for="code">{t.gameCode}</label></h1>
+      <h2><label for="code">{t.gameCode}</label></h2>
       <input
         id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
         onInput={(e) => {
