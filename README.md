@@ -99,3 +99,5 @@ A board is by points, which are more the faster a right answer is. Boards are ne
 | `server.json` | How the site is listed in the open MCP registry |
 
 A quiz as JSON is described in [the plugin's guide](plugin/skills/bible-quiz/SKILL.md).
+
+Who is given what by the server, and may change what, is in [docs/who-sees-what.md](docs/who-sees-what.md): a new address, tool or game message goes there too, or the tests fail.

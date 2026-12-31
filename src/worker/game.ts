@@ -528,8 +528,8 @@ export class Game {
     }
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
     const named = s.phase === "lobby" || board || s.phase === "podium";
-    if (this.teams) {
-      view.teamLimit = s.teams!.own?.limit;
+    if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
+    if (this.teams && (me || role !== "player")) { // a phone that has only the code yet is told nobody's name
       const all = this.teams.standings(this.order(), named);
       // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
