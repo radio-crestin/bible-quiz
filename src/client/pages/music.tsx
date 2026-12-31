@@ -55,6 +55,9 @@ function Volumes({ alone = false, onMute }: { alone?: boolean; onMute?: () => vo
   );
 }
 
+/** How loud this page itself is, for whoever hosts a game that no big screen plays: in the settings of the game. */
+export const OwnSound = () => <><Volumes alone />{iPhone && <p class="fine">{t.iPhoneSilent}</p>}</>;
+
 /** How loud everything is, in a panel beside the game: it goes on underneath, so that a change is heard at once. `alone`: on the page of somebody who plays alone, where a press beside the panel only closes it, and answers nothing. */
 export function SoundButton({ alone = false }: { alone?: boolean }) {
   const quiet = useStore(muted), own = useStore(lone), off = alone ? own.off : quiet;
