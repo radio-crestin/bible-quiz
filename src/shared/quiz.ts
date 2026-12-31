@@ -2,6 +2,7 @@ import { z } from "zod";
 import { slideProblems } from "./check";
 import { filled } from "./text";
 import { KINDS, MEDIA_ID } from "./media";
+import { TYPED } from "./typed";
 import { CATEGORIES, FORMAT, LIMITS, POINTS_ONCE, THEMES, USUAL_POINTS } from "./limits";
 
 /** The quiz format: what the panel edits, what is downloaded and imported, and what MCP reads and writes. */
@@ -29,9 +30,10 @@ export const question = z.strictObject({
     .describe("false: the projector and the phones show only the options, and the host reads the question aloud"),
   options: z
     .array(z.strictObject({ text: text(LIMITS.option), correct: z.boolean().default(false) }))
-    .min(2)
+    .min(1)
     .max(LIMITS.options)
-    .describe("2 to 4 options, at least one of them correct"),
+    .describe("2 to 4 options, at least one of them correct. With typed: only the right answers, 1 for a number, 1 to 4 for a text"),
+  typed: z.enum(TYPED).optional().describe("Players write the answer themselves, in place of picking an option. number: options has the right number alone, and the closer an answer is, the more points it earns, however fast it came. text: options has each accepted way to say the answer; capitals, accents and punctuation don't matter, but every letter does, so only for short answers with one spelling. Left out: players pick"),
   seconds: z.number().int().min(5).max(240).optional().describe("Time to answer, in seconds, only where the quiz's maker wants one of their own. Leave it out: the time then follows the number of words of the question and its options"),
   points: z
     .union([z.number().int().min(0).max(LIMITS.points), z.enum(["normal", "double", "none"]).transform((word) => POINTS_ONCE[word])], { error: `must be a whole number from 0 to ${LIMITS.points}` })
@@ -43,7 +45,8 @@ export const question = z.strictObject({
   tags: z.array(text(LIMITS.keyword)).max(LIMITS.tags).optional().describe("The people, events and topics it is about, such as David or Healings"),
   media: media.optional().describe("A picture or a video of this question. People add them on the site's own page, never here: keep it as it is, or leave it out to take it away"),
   source: source.optional().describe("Where this question comes from, when that is not where the whole quiz does. Keep it: its licence asks for it"),
-});
+}).overwrite((q) => (q.typed ? { ...q, options: q.options.map((o) => ({ ...o, correct: filled(o.text) })) } : q))
+  .refine((q): boolean => Boolean(q.typed) || q.options.length > 1, { path: ["options"], error: "must be at least 2, or typed says that players write the answer" });
 
 export const info = z.strictObject({
   type: z.literal("info"),

@@ -1,0 +1,35 @@
+/* Questions whose answer the players write: where they write it, what they wrote beside the right one, and where a quiz's maker writes the right one. */
+.tile.typed-tile { --c: #fff; --t: var(--ink); box-shadow: inset 0 -5px 0 #cad9fa; }
+.typed-tile > small { position: absolute; inset: 7px 10px auto; overflow: hidden; font-size: .82rem; font-weight: 700; line-height: 1.2; text-align: center; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
+.turn .tile.typed-tile > small { color: inherit; } .turn.told .voted .tile.typed-tile::before { display: none; } .card:not(.paper) > .tiles > .typed-tile { --c: var(--mist); }
+.typed-tile .tile-text i { font-size: max(.62em, 14px); font-style: normal; opacity: .8; }
+
+/* On the phone, right under the question: the keys cover the lower half. */
+.turn .tiles.writes { display: flex; flex-direction: column; justify-content: flex-start; }
+.write-it { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; animation: land .34s var(--spring) backwards; }
+.write-it input { min-height: 62px; padding-inline: 14px; border-color: #fff; border-radius: 14px; font-size: 1.45rem; font-weight: 800; text-align: center; box-shadow: inset 0 -5px 0 #cad9fa; } .write-it input::placeholder { font-size: 1.15rem; font-weight: 600; color: var(--soft); opacity: 1; }
+.write-it input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px #ffc21a66; } .write-it input[aria-invalid="true"] { border-color: #ff8a9c; }
+.write-it .btn { min-height: 62px; min-width: 104px; font-size: 1.15rem; }
+.write-why { grid-column: 1 / -1; min-height: 1.35em; font-size: 1.02rem; font-weight: 700; text-align: center; }
+.turn .tile.typed-tile { padding-top: 24px; font-size: clamp(1.5rem, 5dvh, 2.7rem); } .turn .writes > .tile { flex: 0 1 132px; animation: none; }
+.turn .tile.typed-tile.own { --t: #fff; background: #0000004d; color: #fff; } .turn .tile.typed-tile.own.almost { box-shadow: inset 0 0 0 4px var(--gold); animation: none; } .turn .oops.almost { background: var(--gold); color: var(--ink); font: 900 1.25rem/1 var(--loud); }
+.turn .tiles.of-1 { grid-template-columns: 1fr; }
+/* A number that is close: neither right nor wrong */
+.wash.almost { --s0: #855000; --s1: #985e00; --s2: #683e00; clip-path: circle(150vmax at var(--x) var(--y)); transition: clip-path .55s var(--out); background: var(--s0); } html:has(.wash.almost) { --under: #855000; }
+
+/* The columns and the lists: how good the answers were */
+.exact { --c: var(--good); --t: #fff; } .close-by { --c: var(--gold); --t: var(--ink); } .far { --c: #c22f50; --t: #fff; }
+.graph .graph-feet .its-kind { overflow: hidden; color: inherit; font: 800 .82em/1.2 var(--calm); text-overflow: ellipsis; white-space: nowrap; } .graph .graph-feet > span:has(.its-kind) { flex-basis: 30%; color: inherit; }
+.how-many { display: flex; flex-wrap: wrap; gap: 8px; } .how-many li { padding: .3em .8em; border-radius: 99px; background: var(--c); color: var(--t); font-weight: 700; }
+
+/* The big screen */
+.wall .tiles.writes { grid-template-columns: 1fr; } .wall .writes .tile { gap: .5em; font-size: calc(var(--u) * 4.4); } .wall .writes .tile.tells { background: #ffffff1f; color: #fff; box-shadow: none; } .wall .writes .tile.right { font-size: calc(var(--u) * 6); }
+
+/* Where the question is made */
+.answer-how { display: grid; gap: 6px; } .answer-how > b { font-size: .95rem; } .ed-stage .answer-how { color: #fff; } .ed-stage .answer-how .tabs { background: #ffffff24; } .ed-stage .answer-how button { flex: 1 1 0; justify-content: center; padding: 4px 8px; line-height: 1.1; text-align: center; } .ed-stage .answer-how button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+@media (max-width: 480px) { .ed-stage .answer-how button { padding-inline: 4px; font-size: .98rem; } }
+.right-ones .tile { padding-top: 26px; } .right-ones .tile > :is(input, textarea) { flex: 1; min-width: 0; min-height: 0; padding: .3em .4em; border-color: transparent; background: none; color: inherit; font-size: 1.25rem; font-weight: 800; line-height: 1.15; text-align: center; }
+.right-ones .tile > :is(input, textarea):focus { border-color: var(--blue5); background: none; } .right-ones .tile > .its-number { font-size: 1.9rem; } .right-ones .tile > .its-number[aria-invalid="true"] { border-color: var(--danger); }
+.options.right-ones .tick { background: var(--good); box-shadow: none; color: #fff; opacity: 1; } .options.right-ones .tick .icon { opacity: 1; } .options.right-ones .spare .tick { visibility: hidden; }
+.right-ones:has(.its-number) { grid-template-columns: 1fr; } .its-rule { grid-column: 1 / -1; padding: 0 4px 2px; color: #fff; font-weight: 600; line-height: 1.35; } .correct .right-ones .its-rule, .editor .its-rule { font-size: .98rem; }
+.minis.typed { display: block; color: var(--soft); font-size: .85rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

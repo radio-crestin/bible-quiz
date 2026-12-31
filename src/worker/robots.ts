@@ -1,5 +1,7 @@
 import { ROBOT } from "../shared/protocol";
 import type { Slide } from "../shared/quiz";
+import { pick } from "../shared/text";
+import { numberOf, reach } from "../shared/typed";
 import type { Answer, Player } from "./game";
 import { newSecret, secretHash } from "./hashes";
 
@@ -19,9 +21,15 @@ export function someRobots(): (Pick<Player, "id" | "name" | "secret"> & { robot:
 }
 
 /** What a robot answers: after a tenth of the question's time at the earliest, and well before its end. */
-export function robotAnswer(robot: number, { options }: Extract<Slide, { type: "question" }>, seconds: number): Answer {
+export function robotAnswer(robot: number, { options, typed }: Extract<Slide, { type: "question" }>, seconds: number): Answer {
+  const ms = Math.round(seconds * 1000 * between(0.1, 0.7));
+  if (typed) {
+    if (typed === "text") return { choice: [], said: Math.random() < robot ? pick(options[0]!.text, "ro") : "?", ms }; // nobody is shown what it is
+    const right = numberOf({ options }) ?? 0, off = Math.random() < robot ? 0 : Math.max(1, Math.round(reach(right) * between(0.1, 1.2)));
+    return { choice: [], said: String(off <= right && Math.random() < 0.5 ? right - off : right + off), ms };
+  }
   const those = (correct: boolean) => options.flatMap((o, i) => (Boolean(o.correct) === correct ? [i] : []));
   const [right, wrong] = [those(true), those(false)];
   // Where every option is right, a mistake is to pick only one of them.
-  return { choice: Math.random() < robot ? right : [oneOf(wrong.length ? wrong : right)], ms: Math.round(seconds * 1000 * between(0.1, 0.7)) };
+  return { choice: Math.random() < robot ? right : [oneOf(wrong.length ? wrong : right)], ms };
 }

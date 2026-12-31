@@ -10,6 +10,7 @@ import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
+import { KINDS_OF, canSay, goodness, kindOf, pointsClose } from "../shared/typed";
 import { AT_END, NAMED, OFFERED, SHOWN, type Team, type Unmet, teamNamesOf } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
@@ -128,7 +129,8 @@ export interface Player {
   unmet?: Unmet; // and what came of the last one, if not a place
 }
 
-export interface Answer { choice: number[]; ms: number }
+/** `said`: what the player wrote themselves, where the question asks for that; `choice` is then empty. */
+export interface Answer { choice: number[]; said?: string; ms: number }
 /** What is the same for everyone who is shown one moment of a game: worked out for the first of them, and used for all. With hundreds of players, each view would else go through all of them again. */
 export interface Once { people?: Player[]; unnamed?: number; top?: Ranked[]; teams?: Team[]; paused?: Paused; suggested?: Suggestion[]; /** And as it is sent, but for `me`. */ sent?: string }
 
@@ -496,14 +498,22 @@ export class Game {
     return this.due !== null && now >= this.due && this.step(now);
   }
 
-  answer(id: string, index: number, choice: number[], now: number): boolean {
+  /** `given`: the options they chose, or what they wrote. It comes from a phone as it is, so it may be anything. */
+  answer(id: string, index: number, given: unknown, now: number): boolean {
     const { phase, opensAt, closesAt } = this.state;
     const slide = this.slide;
     if (phase !== "open" || this.state.frozen || index !== this.state.index || slide?.type !== "question") return false;
     if (!this.players.has(id) || this.answers.has(id) || now < opensAt - 50 || now > closesAt + GRACE_MS) return false;
-    const unique = [...new Set(choice)].filter((n) => Number.isInteger(n) && n >= 0 && n < slide.options.length);
-    if (!unique.length || unique.length !== choice.length) return false;
-    this.answers.set(id, { choice: unique, ms: Math.max(0, now - opensAt) });
+    const ms = Math.max(0, now - opensAt);
+    if (slide.typed) {
+      if (typeof given !== "string" || !canSay(slide.typed, given)) return false;
+      this.answers.set(id, { choice: [], said: given.trim(), ms });
+      return true;
+    }
+    if (!Array.isArray(given)) return false;
+    const unique: number[] = [...new Set(given)].filter((n) => Number.isInteger(n) && n >= 0 && n < slide.options.length);
+    if (!unique.length || unique.length !== given.length) return false;
+    this.answers.set(id, { choice: unique, ms });
     return true;
   }
 
@@ -587,14 +597,15 @@ export class Game {
     for (const p of this.players.values()) {
       if (p.robot !== undefined) this.answers.set(p.id, robotAnswer(p.robot, slide, seconds));
       const a = this.answers.get(p.id);
-      const hit = Boolean(a && sameChoice(a.choice, right));
-      const points = hit ? pointsFor(slide.points, a!.ms, seconds) : 0;
+      const good = !a ? 0 : slide.typed ? goodness(slide, a.said ?? "") : Number(sameChoice(a.choice, right));
+      const hit = good === 1, close = good > 0 && !hit;
+      const points = slide.typed === "number" ? pointsClose(slide.points, good) : hit ? pointsFor(slide.points, a!.ms, seconds) : 0;
       p.score += points;
-      p.streak = hit ? p.streak + 1 : 0;
+      p.streak = hit ? p.streak + 1 : close ? p.streak : 0; // one that was close is no mistake, and is not right either
       if (hit) p.hits++;
       if (a) p.plays = true;
       if (a || !(p.left || p.away)) p.asked = (p.asked ?? 0) + 1;
-      p.result = { right: hit, answered: Boolean(a), points, streak: p.streak, behind: null };
+      p.result = { right: hit, ...(close && { close }), answered: Boolean(a), points, streak: p.streak, behind: null };
     }
     this.standings();
     this.state.shown = this.state.index;
@@ -678,7 +689,7 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
       if (this.solo(now, me)) view.me.solo = true;
       if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
@@ -744,13 +755,15 @@ export class Game {
     const right = correct(slide);
     const view: SlideView = {
       type: "question", text: slide.showText || host || !this.led ? slide.text : null,
-      points: slide.points, many: right.length > 1,
+      points: slide.points, many: !slide.typed && right.length > 1, typed: slide.typed,
     };
     if (slide.explanation && role === "player") view.explains = true;
-    const letters = Math.max(...(["ro", "en"] as const).map((lang) => slide.options.reduce((sum, o) => sum + o.text[lang].length, 0)));
+    const letters = slide.typed ? 0 : Math.max(...(["ro", "en"] as const).map((lang) => slide.options.reduce((sum, o) => sum + o.text[lang].length, 0)));
     if (letters > WORDY && role === "player") view.wordy = letters;
     if (media && (media.kind === "picture" || phase === "watch")) view.media = media;
-    if (host || (phase !== "ready" && phase !== "watch")) view.options = slide.options.map((o) => o.text);
+    // Where players write the answer the options are the right ones, which nobody is told before it closes.
+    if (slide.typed ? closed : host || (phase !== "ready" && phase !== "watch")) view.options = slide.options.map((o) => o.text);
+    else if (phase === "open") view.options = [];
     if (closed) { // before that not even the host is told: they may play too, or their screen be seen
       view.correct = right;
       view.reference = slide.reference;
@@ -759,8 +772,8 @@ export class Game {
     if (host || closed || (role === "player" && phase === "open")) view.id = slide.id;
     if (host) view.aloud = !slide.showText;
     if (closed && !(role === "player" && this.alone)) {
-      view.counts = slide.options.map(() => 0);
-      for (const a of this.answers.values()) for (const n of a.choice) view.counts[n]!++;
+      view.counts = (slide.typed ? KINDS_OF[slide.typed] : slide.options).map(() => 0);
+      for (const a of this.answers.values()) for (const n of columnsOf(slide, a)) view.counts[n]!++;
     }
     return view;
   }
@@ -799,7 +812,7 @@ export class Game {
       const mine = all.filter((p) => p.id === id), others = all.filter((p) => p.id !== id && !p.hidden), told = others.slice(0, NAMES);
       return { names: [...mine, ...told].map(({ id, name }) => ({ id, name })), more: others.length - told.length, unnamed: all.length - mine.length - others.length };
     };
-    return { t: "chosen", index, options: slide.options.map((_, n) => some(order.filter((p) => this.answers.get(p.id)?.choice.includes(n)))), none: some(order.filter((p) => !p.result!.answered)) };
+    return { t: "chosen", index, options: (slide.typed ? KINDS_OF[slide.typed] : slide.options).map((_, n) => some(order.filter((p) => { const a = this.answers.get(p.id); return a && columnsOf(slide, a).includes(n); }))), none: some(order.filter((p) => !p.result!.answered)) };
   }
 
   private show(index: number, now: number): void {
@@ -955,4 +968,6 @@ export class Game {
 }
 
 const correct = (q: Extract<Slide, { type: "question" }>) => q.options.flatMap((o, i) => (o.correct ? [i] : []));
+/** Where an answer is counted: at each option it chose or, for one they wrote, by how good it is. */
+const columnsOf = (q: Question, a: Answer) => (q.typed ? [kindOf(q.typed, goodness(q, a.said ?? ""))] : a.choice);
 const rankedOf = (p: Player): Ranked => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, gained: p.score - (p.from ?? 0), before: p.before });

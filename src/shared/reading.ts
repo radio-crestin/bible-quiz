@@ -5,6 +5,7 @@ import { type Lang, type Text, pick } from "./text";
 
 const WORD_MS = 400; // 150 words a minute: calm reading, also for children, and from the back of a hall
 const THINK_S = 10; // and to think, once they have read
+const TYPE_S = 10; // and to write an answer of their own on a phone
 /** A question is open for no less and no more than this, in seconds, unless its maker gave it a time of their own. */
 export const [SHORTEST, LONGEST] = [12, 60];
 export const LANGS: readonly Lang[] = ["ro", "en"];
@@ -15,6 +16,6 @@ export const wordsIn = (texts: Text[], lang: Lang): number => texts.reduce((n, t
 /** Time to read these words, in the longer one of `langs`, those on the screens. Nothing is added, and there is no limit: that is for who asks. */
 export const readingMs = (texts: Text[], langs = LANGS): number => WORD_MS * Math.max(...langs.map((lang) => wordsIn(texts, lang)));
 
-/** How long a question is open, in seconds: the time its maker chose or, by itself, what the words of it and of its options take. */
-export const secondsFor = ({ seconds, text, options }: Pick<Question, "seconds" | "text" | "options">, langs = LANGS): number =>
-  seconds ?? Math.min(LONGEST, Math.max(SHORTEST, Math.round(THINK_S + readingMs([text, ...options.map((o) => o.text)], langs) / 1000)));
+/** How long a question is open, in seconds: the time its maker chose or, by itself, what the words of it and of its options take; what they write themselves takes longer than a press. */
+export const secondsFor = ({ seconds, text, options, typed }: Pick<Question, "seconds" | "text" | "options" | "typed">, langs = LANGS): number =>
+  seconds ?? Math.min(LONGEST, Math.max(SHORTEST, Math.round(THINK_S + (typed ? TYPE_S : 0) + readingMs([text, ...(typed ? [] : options.map((o) => o.text))], langs) / 1000)));
