@@ -22,6 +22,7 @@ import { useSuspense } from "../reveal";
 import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, MusicStop, OwnSound, SoundWaits } from "./music";
+import { WarmAll } from "../warm-up";
 import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -180,6 +181,7 @@ function Gather({ view, code, say }: { view: View; code: string; say: Live["say"
           </div>
         </section>
         <WallCard view={view} code={code} />
+        <WarmAll view={view} say={say} />
       </div>
       <People view={view} say={say} />
     </>

@@ -41,7 +41,7 @@ async function proves(email: string, site: string) {
   return person;
 }
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "people", "quizzes", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
 let boss: Person, maria: Person;
 const MARIA = at("maria");
 beforeAll(async () => {
@@ -142,6 +142,31 @@ describe("each domain is a site of its own", () => {
     expect((await new Person(EB).send("GET", "/api/site")).body.contact).toBe("contact@ebiblia.example");
     const foreign = await new Person(EB).send("POST", "/api/quizzes/check", {}, { origin: SITE });
     expect([foreign.status, foreign.body.error]).toEqual([403, "origin"]); // the main one is as foreign here as any other
+  });
+
+  test("a domain has a name of its own in Romanian, wherever the site says it; in English, and at the others, it is as it was", async () => {
+    const ours = "Joc Biblic", [ro, en] = ["ro", "en"], ask = async (site: string, path: string, lang = ro!) => (await fetch(site + path, { headers: { "accept-language": lang, "x-forwarded-for": "198.51.100.61" } })).text();
+    const pages = ["/", "/login", "/privacy", "/terms", "/assistants", "/quizzes", "/quizzes/people", `/quiz/${READY}`, "/offline", "/index.md", "/terms.md", "/assistants.md", "/site.webmanifest", "/llms.txt"];
+    for (const [site, its, not] of [[RC, ours, "Concurs Biblic"], [EB, "Concurs Biblic", ours], [SITE, "Concurs Biblic", ours]] as const) for (const path of pages) {
+      const said = (await ask(site, path)).replace(`"name":"Concurs Biblic","item":"${SITE}/"`, ""); // the ready quizzes' lists stand at the main one for a search: below
+      expect([site, path, said.includes(its), said.includes(not)]).toEqual([site, path, true, false]);
+    }
+    const first = await ask(RC, "/"), one = (pattern: RegExp) => pattern.exec(first)?.[1];
+    expect([one(/<title>([^<]*)</), one(/og:title" content="([^"]*)/), one(/og:site_name" content="([^"]*)/), one(/web-app-title" content="([^"]*)/), one(/og:image" content="([^"]*)/), one(/data-name="([^"]*)/)])
+      .toEqual([...Array(2).fill(`${ours}: concursuri cu întrebări din Biblie`), ours, ours, `${RC}/share-joc.png`, ours]);
+    expect(await ask(RC, `/quiz/${READY}`)).toContain(`"name":"Concurs Biblic","item":"${SITE}/"`);
+    for (const path of ["/share-joc.png", "/share-plain.png"]) expect((await fetch(RC + path)).headers.get("content-type")).toBe("image/png");
+    const english = await ask(RC, "/en/", en), app = JSON.parse(await ask(RC, "/site.webmanifest"));
+    expect([/<title>([^<]*)</.exec(english)?.[1], /web-app-title" content="([^"]*)/.exec(english)?.[1], JSON.parse(await ask(RC, "/site.en.webmanifest")).name]).toEqual(["Bible Quiz: free games with Bible questions", "Bible Quiz", "Bible Quiz"]);
+    expect([app.name, app.short_name, app.start_url, app.icons.length]).toEqual([ours, ours, "/?app=ro", 4]);
+    const email = at("cu-nume");
+    await Person.signedUp("ana", email, RC);
+    await sql("DELETE FROM mail");
+    for (const lang of ["ro", "en"]) expect((await new Person(RC).send("POST", "/api/forgot", { email, lang })).status).toBe(204);
+    const mails = await came(email, 2), of = (link: string) => mails.find((m) => m.text_body.includes(`${RC}${link}`))!;
+    expect(of("/new-password")).toMatchObject({ from_name: ours, subject: `Alege o parolă nouă pentru ${ours}` });
+    expect(of("/en/new-password")).toMatchObject({ from_name: "Bible Quiz", subject: "Choose a new password for Bible Quiz" });
+    expect(JSON.stringify(mails)).not.toContain("Concurs Biblic");
   });
 
   test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, the Bible, and the games being played", async () => {
@@ -288,7 +313,7 @@ describe("who looks after a domain", () => {
     const { d1, db } = await table(["ana", "dan", "olga"]);
     const box = mailbox(0);
     try {
-      const env = { DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as unknown as Env;
+      const env = { APP_NAME: "Joc Biblic", DB: d1, SITE: "quiz.example.net", OWNER_EMAIL: "stapan@example.com", TELNYX_API_KEY: "local", TELNYX_URL: box.url.origin, MAIL_FROM: "concurs@example.com", CONTACT: "", MOVED_TO: "https://quiz.example.net" } as unknown as Env;
       const on = (day: number) => Date.UTC(2026, 6, day, 9);
       const told = async () => ((await (await fetch(`${box.url.origin}/mails`)).json()) as { to: string[]; text_body: string }[]);
       const share = (id: string, when: number) => db.query("INSERT INTO quiz (id, owner_id, questions, data, created_at, updated_at, share, shared_at) VALUES (?, 'dan', 1, ?, 0, 0, 'waiting', ?)").run(id, JSON.stringify(quiz(id)), when);
@@ -325,8 +350,8 @@ test("the AI's quizzes of a day are counted for all domains together, and the us
 describe("the setting", () => {
   test("names each domain as a browser does, never twice, and nothing it doesn't know", () => {
     expect(sitesIn(" ", ["a.example"])).toEqual([]);
-    expect(sitesIn('{"b.example": {}, "c.example:81": {"MAIL_FROM": "x@c.example"}}', ["a.example"])).toEqual([{ host: "b.example", settings: {} }, { host: "c.example:81", settings: { MAIL_FROM: "x@c.example" } }]);
-    for (const wrong of ["b.example", "[]", '{"https://b.example": {}}', '{"B.example": {}}', '{"b.example/": {}}', '{"public": {}}', '{"b.example\\"": {}}', `{"${"b".repeat(60)}.example": {}}`, '{"b.example": {"OWNER_EMAIL": "x@b.example"}}', '{"b.example": {"MAIL_FROM": "nu"}}', '{"a.example": {}}'])
+    expect(sitesIn('{"b.example": {}, "c.example:81": {"MAIL_FROM": "x@c.example", "APP_NAME": "Joc Biblic"}}', ["a.example"])).toEqual([{ host: "b.example", settings: {} }, { host: "c.example:81", settings: { MAIL_FROM: "x@c.example", APP_NAME: "Joc Biblic" } }]);
+    for (const wrong of ["b.example", "[]", '{"https://b.example": {}}', '{"B.example": {}}', '{"b.example/": {}}', '{"public": {}}', '{"b.example\\"": {}}', `{"${"b".repeat(60)}.example": {}}`, '{"b.example": {"OWNER_EMAIL": "x@b.example"}}', '{"b.example": {"MAIL_FROM": "nu"}}', '{"b.example": {"APP_NAME": " "}}', '{"a.example": {}}'])
       expect(() => sitesIn(wrong, ["a.example"])).toThrow();
     const secrets = ["", "b.example", "c.example"].map((SITE) => secretOf({ SITE, BETTER_AUTH_SECRET: "s".repeat(32) }));
     expect(secrets[0]).toBe("s".repeat(32)); // whoever is signed in at the main one stays so
@@ -390,6 +415,18 @@ test("the questions to look at are each domain's own: what is decided at one sta
   expect([(await list(EBIBLIA)).open.length, (await list()).open.length]).toEqual([there.open.length - 1, here.open.length]);
   expect((await boss.send("POST", `/api/admin/doubts/undo?site=${EBIBLIA}`, { id: one.id })).status).toBe(200);
   expect((await list(EBIBLIA)).open.length).toBe(there.open.length);
+});
+
+test("a note on a question is of the domain where it was written, also on a question that every domain has", async () => {
+  const [mine, theirs] = [at("nota-mea"), at("nota-lor")], notes = async (person: Person, site = "") => (await person.send("GET", `/api/admin/notes${site}`)).body[id]?.said;
+  const id = (await sql(`SELECT data::json #>> '{slides,0,id}' AS id FROM quiz WHERE id = '${READY}'`))[0].id, write = (person: Person, said: string, was = "", site = "") => person.send("PUT", `/api/admin/notes${site}`, { id, quiz: READY, said, was });
+  expect((await write(boss, mine)).status).toBe(200);
+  expect(await notes(maria)).toBeUndefined();
+  expect((await write(maria, theirs)).status).toBe(200);
+  expect((await write(maria, "", mine, `?site=${new URL(SITE).host}`)).status).toBe(404);
+  // The site's owner sees theirs when they look at that domain, as all else there.
+  expect([await notes(boss), await notes(maria), await notes(boss, `?site=${EBIBLIA}`), await notes(boss, `?site=${RESURSE}`)]).toEqual([mine, theirs, theirs, undefined]);
+  expect([(await write(boss, "", mine)).status, (await write(maria, "", theirs)).status]).toEqual([200, 200]);
 });
 
 describe("through its owner's Cloudflare, as they find it", () => {

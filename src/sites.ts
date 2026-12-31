@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { SETTINGS } from "./settings";
 
 /** What another domain may say about itself; the rest is as at the main one. */
-const own = z.strictObject({ MAIL_FROM: z.email(), CONTACT: z.email(), CONTROLLER: z.string().min(1) } satisfies Partial<Record<keyof typeof SETTINGS, unknown>>).partial();
+const own = z.strictObject({ APP_NAME: z.string().trim().min(1).max(40), MAIL_FROM: z.email(), CONTACT: z.email(), CONTROLLER: z.string().min(1) } satisfies Partial<Record<keyof typeof SETTINGS, unknown>>).partial();
 /** As a browser says it in Host. PostgreSQL would cut a longer name short, and two domains could then share one part of the database. */
 const host = z.string().max(63).regex(/^(?=[^:]*\.)[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/, "an address without https:// or capitals");
 

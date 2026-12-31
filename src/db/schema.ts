@@ -122,6 +122,9 @@ export const doubt = pgTable("doubt", {
   question: text().primaryKey(), position: integer().notNull().default(0), doubt: text(), decision: text().$type<"taken" | "written" | "kept" | "out">(), decidedAt: whole("decided_at"), was: text(), became: text(), places: text(),
 });
 
+/** What an owner notes for themselves about a question: migrations/0012_question_note.sql. Only src/worker/notes.ts asks for it. */
+export const questionNote = pgTable("question_note", { question: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), said: text().notNull(), at: whole().notNull() });
+
 /** The pictures and videos of people's quizzes. What each part says: migrations/0007_media.sql. */
 export const media = pgTable("media", {
   id: text().primaryKey(), ownerId: text("owner_id").references(() => user.id, { onDelete: "set null" }), state: text().$type<Standing["state"]>().notNull(), why: text().$type<Wrong>(), kind: text().$type<MediaKind>(), sent: whole().notNull(), size: whole().notNull(),

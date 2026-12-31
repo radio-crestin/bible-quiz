@@ -1,4 +1,4 @@
-import type { Slide } from "../shared/quiz";
+import type { Question, Slide } from "../shared/quiz";
 import type { Shown } from "../shared/media";
 import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
@@ -58,6 +58,7 @@ export interface Played {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // see leaderboardsAfter
   files?: Record<string, Shown>; // the pictures and videos of its slides, by their ids: those that can be shown
+  warmUp?: Question[]; // for the phones in the lobby, each at its own pace. The game itself never asks them, and hears no answer
 }
 
 export interface State extends Played {
@@ -82,6 +83,7 @@ export interface State extends Played {
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
+  warmAll?: boolean; // in the lobby: whoever leads sent everybody to the warm-up
   teamNames?: string[]; // what the host wrote for the teams, the first one first; "": its ready name
   reading?: boolean; // a game that moves by itself waits, as its host shows a verse on the big screen
   lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
@@ -620,6 +622,7 @@ export class Game {
     if (this.sounds(role, leads)) view.sounds = true;
     if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), namesWritten: s.phase === "lobby" && s.teams ? s.teamNames : undefined });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
+    if (s.phase === "lobby" && s.warmUp?.length) view.warmUp = Boolean(s.warmAll);
     if (s.phase === "watch") view.stopped = s.held || Boolean(s.frozen);
     if (role !== "host" && this.reads) view.soon = this.file(1);
     if (this.spread && (s.phase === "watch" || view.soon)) view.spread = true;
@@ -832,7 +835,7 @@ export class Game {
     if (!this.led || this.state.reading) this.state.held = false; // a pause there is for what is on now
     this.state.reading = undefined;
     // What a lobby waits for ends with it: a time left behind in the past would wake the room again and again.
-    Object.assign(this.state, { phase, since: now, frozen: 0, robotsAt: 0, goneAt: 0, expected: false });
+    Object.assign(this.state, { phase, since: now, frozen: 0, robotsAt: 0, goneAt: 0, expected: false, warmAll: false });
     this.time(now);
   }
 
@@ -879,6 +882,13 @@ export class Game {
     this.state.held = held;
     if (!held && anew) return this.time(now); // it was no pause to read: a window lay over it
     this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards && !this.alone ? BOARD_AFTER_MS : 0);
+  }
+
+  /** In the lobby: everybody's phone goes to the warm-up, or back from it. */
+  setWarmAll(on: boolean): boolean {
+    if (this.state.phase !== "lobby" || !this.state.warmUp?.length || on === Boolean(this.state.warmAll)) return false;
+    this.state.warmAll = on;
+    return true;
   }
 
   /** After how many questions the leaderboard is shown, chosen in the lobby. Not a number: as often as usual. */

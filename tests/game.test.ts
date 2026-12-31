@@ -644,6 +644,38 @@ describe("pictures and videos", () => {
   });
 });
 
+describe("the warm-up", () => {
+  const warm = (warmUp?: Question[]) => { const game = start(); game.state.warmUp = warmUp; return game; };
+  const told = (game: Game) => (["player", "host", "screen"] as const).map((role) => game.view(role, 0, all, role === "player" ? "Ana" : undefined).warmUp);
+
+  test("everybody can be sent there and called back, only in the lobby and where there are questions; the start ends it, and nothing of the game changes", () => {
+    const game = warm([ask({ text: t("Warm?") })]);
+    expect(told(game)).toEqual([false, false, false]);
+    expect([game.setWarmAll(true), game.setWarmAll(true)]).toEqual([true, false]);
+    expect(told(game)).toEqual([true, true, true]);
+    expect([game.setWarmAll(false), ...told(game)]).toEqual([true, false, false, false]);
+    game.setWarmAll(true);
+    game.next("lobby", -1, 1000);
+    expect(told(game)).toEqual([undefined, undefined, undefined]);
+    expect(game.setWarmAll(true)).toBe(false);
+    expect(game.view("player", 1000, all, "Ana")).toMatchObject({ index: 0, total: 2, questions: 2, slide: { text: t("Who built the ark?") }, me: { score: 0, hits: 0, result: null } });
+    game.finish(2000);
+    game.again(3000);
+    expect(told(game)).toEqual([false, false, false]); // the same people wait again: they can warm up, and nobody is sent there yet
+    for (const none of [undefined, []]) expect([warm(none).setWarmAll(true), ...told(warm(none))]).toEqual([false, undefined, undefined, undefined]);
+  });
+
+  test("a quiz can have its own questions, complete and with only words, or none", () => {
+    const quiz = (warmUp?: unknown) => quizSchema.safeParse({ title: "Q", slides: [], warmUp });
+    expect(quiz().data!.warmUp).toBeUndefined();
+    expect(quiz({ on: false }).data!.warmUp).toEqual({ on: false, questions: [] });
+    expect(quiz({ questions: [ask()] }).data!.warmUp).toMatchObject({ on: true, questions: [{ text: t("Who built the ark?") }] });
+    const many = (n: number) => ({ questions: Array.from({ length: n }, () => ask()) });
+    expect([quiz(many(20)).success, quiz(many(21)).success]).toEqual([true, false]);
+    for (const bad of [ask({ text: t("") }), ask({ options: [{ text: t("a"), correct: false }, { text: t("b"), correct: false }] }), ask({ media: { id: "a".repeat(32), kind: "picture" } }), { type: "info", text: t("Hi") }]) expect(quiz({ questions: [bad] }).success).toBe(false);
+  });
+});
+
 describe("a game that doesn't move on by itself", () => {
   const info: Slide = { type: "info", text: t("Rest"), body: t("") };
   const all = new Set(["ana", "dan"]);
