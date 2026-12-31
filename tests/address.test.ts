@@ -19,7 +19,7 @@ test("who comes without a language gets their own, and a search or a chat the Ro
   const phone = "Mozilla/5.0 (Linux; Android 14; CUBOT KINGKONG) AppleWebKit/537.36";
   const google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
   expect([["ro-RO", "en"], ["en-US", " ro;q=0.8"], ["en-US"], ["rom"], [""], []].map((l) => languageOf(l, phone))).toEqual(["ro", "ro", "en", "en", "en", "en"]);
-  for (const agent of [google, "WhatsApp/2.23", "facebookexternalhit/1.1"]) expect(languageOf(["en-US"], agent)).toBe("ro");
+  for (const agent of [google, "Mozilla/5.0 (compatible; GPTBot/1.2)", "Claude-User (claude-code/2.1)", "WhatsApp/2.23", "facebookexternalhit/1.1"]) expect(languageOf(["en-US"], agent)).toBe("ro");
 });
 
 const read = async (path: string, headers: Record<string, string> = {}) => {
@@ -34,7 +34,7 @@ const read = async (path: string, headers: Record<string, string> = {}) => {
 };
 
 test("each page says what it is in the language of its address, and where the other one is", async () => {
-  for (const page of ["/", "/panel", "/123456", `/top/${READY}`]) {
+  for (const page of ["/panel", "/123456", `/top/${READY}`]) {
     const both = { ro: SITE + page, en: `${SITE}/en${page}`, "x-default": SITE + page };
     const [ro, en] = [await read(page, { "accept-language": "en" }), await read(`/en${page}`, { "accept-language": "ro" })];
     expect([ro.status, ro.others, en.status, en.others]).toEqual([200, both, 200, both]);
@@ -43,6 +43,10 @@ test("each page says what it is in the language of its address, and where the ot
     for (const said of en.about) expect(said).toStartWith("Answer Bible questions");
     for (const said of ro.about) expect(said).toStartWith("Răspunde la întrebări");
   }
+  // The first page is found in a search, so its title says more than the name.
+  const [first, english] = [await read("/", { "accept-language": "en" }), await read("/en/", { "accept-language": "ro" })];
+  expect([first.says, english.says]).toEqual([["ro", ...Array(2).fill("Concurs Biblic: jocuri cu întrebări din Biblie"), "ro_RO", "/site.webmanifest"], ["en", ...Array(2).fill("Bible Quiz: free games with Bible questions"), "en_GB", "/site.en.webmanifest"]]);
+  expect([first.about[0], english.about[0]]).toEqual(["Răspunde la întrebări din Biblie cu prietenii, online sau în fața unui ecran mare.", "Answer Bible questions with friends online or together on a big screen."]);
   expect((await read("/en")).others).toEqual({ ro: `${SITE}/`, en: `${SITE}/en/`, "x-default": `${SITE}/` });
   expect((await read("/en/nothing.png")).status).toBe(404);
 });

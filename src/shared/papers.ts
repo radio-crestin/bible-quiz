@@ -1,4 +1,5 @@
 import { addressIn } from "./address";
+import { safe } from "./listed";
 import type { Lang } from "./text";
 
 /**
@@ -71,7 +72,7 @@ const privacy: Paper = {
           id: "quizzes", title: ["Concursurile pe care le faci", "The quizzes you make"],
           list: [
             ["Le păstrăm ca să le poți juca și modifica.", "So that you can play and change them."],
-            ["Pe cele din lista publică le vede oricine.", "Anyone sees those in the public list."],
+            ["Pe cele din lista publică le vede oricine. Le pot găsi și motoarele de căutare, și asistenții AI.", "Anyone sees those in the public list. Search engines and AI assistants can find them too."],
             ["Pe celelalte le vezi doar tu, cei cu care joci, în timpul jocului, și cine <a href=\"#owner\">se ocupă de site</a>.", "The others are seen only by you, by the people you play with, during a game, and by whoever <a href=\"#owner\">looks after the site</a>."],
             ["Dacă vrei ca un concurs să fie public, îl citim înainte. Păstrăm răspunsul tău, de când așteaptă și, dacă nu îl aprobăm, motivul. În lista publică nu apar numele și emailul tău.", "If you want a quiz to be public, we read it first. We keep your answer, since when it waits and, if we don't approve it, the reason. The public list doesn't show your name or email."],
             ["Pozele și videourile pe care le adaugi. Scoatem din ele ce scrie despre locul, data și autorul lor, iar fișierul trimis de tine îl ștergem după ce îl pregătim pentru joc. Le păstrăm la Hetzner, în Germania.", "The pictures and videos you add. We take out of them what is written about where, when and by whom they were made, and delete the file you sent once it is ready for the game. We keep them at Hetzner, in Germany."],
@@ -257,8 +258,6 @@ const assistants: Paper = {
 export const PAPERS = { "/privacy": privacy, "/terms": terms, "/assistants": assistants };
 export const isPaper = (path: string): path is keyof typeof PAPERS => Object.hasOwn(PAPERS, path);
 
-const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** What a paper says, as HTML, in one language. */
 export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }: Facts): string {
   const say = (pair: Pair) =>
@@ -277,3 +276,12 @@ export function wordsOf(paper: Paper, lang: Lang, { site, controller, contact }:
   const parts = paper.parts.map((p, i) => `<section class="part" id="part-${i + 1}" tabindex="-1"><h2>${say(p.title)}</h2><div class="cards">${cards(p.cards, "h3")}</div></section>`).join("");
   return `<div class="parts"><nav class="contents card" aria-labelledby="contents"><b id="contents">${lang === "ro" ? "Pe această pagină" : "On this page"}</b><ul>${contents}</ul></nav>${parts}</div>`;
 }
+
+/** The same words as Markdown, for an assistant. `at`: the page's own address, which its links are read from. The list of what is on the page stays out. */
+export const paperAsMarkdown = (html: string, at: string) => html
+  .replace(/<nav[^]*?<\/nav>/g, "")
+  .replace(/<ol>([^]*?)<\/ol>/g, (_, items: string) => { let n = 0; return `${items.replace(/<li>/g, () => `\n${++n}. `)}\n\n`; })
+  .replace(/<li>/g, "\n- ").replace(/<h([23])[^>]*>/g, (_, n: string) => `\n\n${"#".repeat(Number(n))} `).replace(/<\/?p[^>]*>|<\/?ul>|<\/h[23]>/g, "\n\n")
+  .replace(/<a [^>]*?href="([^"]*)"[^>]*>([^]*?)<\/a>/g, (_, to: string, words: string) => `[${words}](${new URL(to, at).href})`)
+  .replace(/<\/?b>/g, "**").replace(/<\/?code>/g, "`").replace(/<[^>]+>/g, "")
+  .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n))).replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";

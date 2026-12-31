@@ -1,4 +1,4 @@
-import { subjectOf } from "./subjects";
+import { subjectOf } from "../shared/subjects";
 
 /** Found when the first one is asked for, not as this file loads: only Vite's build knows import.meta.glob, and tests load pages without it. */
 let files: Record<string, string> | undefined;

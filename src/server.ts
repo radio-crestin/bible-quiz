@@ -81,7 +81,7 @@ for (const { host, settings: own } of others) {
   const home = `${protocol}//${host}`;
   const DB = new Database(DATABASE_URL, { schema: host, max: 4, statement_timeout: 15_000 }); // few, as every domain has its own: PostgreSQL there takes 50 in all
   const its: Env = {
-    ...env, ...own, SITE: host, OTHERS: new Map(), DB,
+    ...env, ...own, SITE: host, OTHERS: new Map(), MAIN: { DB: env.DB, MOVED_TO: env.MOVED_TO }, DB,
     ...roomsOf(`${host}/`, () => its),
     MEDIA: mediaOf(DB),
     STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
