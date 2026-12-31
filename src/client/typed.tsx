@@ -12,8 +12,8 @@ import { fill } from "./words-look";
 
 const LAST_MS = 150; // what is written but not sent goes by itself so long before the time is up
 
-/** Where a player writes the answer: right under the question, as a phone's keys cover the lower half. `until`: when the time is up (server time), and what is written then is sent as it is; 0 for no clock. */
-export function Write({ typed, until = 0, live = true, onSend }: { typed: Typed; until?: number; live?: boolean; onSend: (said: string) => void }) {
+/** Where a player writes the answer: right under the question, as a phone's keys cover the lower half. `until`: when the time is up (server time), and what is written then is sent as it is; 0 for no clock. `free`: for no points. */
+export function Write({ typed, until = 0, live = true, free, onSend }: { typed: Typed; until?: number; live?: boolean; free?: boolean; onSend: (said: string) => void }) {
   const [said, setSaid] = useState(""), [tried, setTried] = useState(false), field = useRef<HTMLInputElement>(null), why = useId();
   const good = canSay(typed, said), wrong = typed === "number" && !good && (tried || /[^\d.,\s]/.test(said)) && said.trim() !== "";
   const send = () => (good && live ? onSend(said.trim()) : (setTried(true), field.current?.focus()));
@@ -31,7 +31,7 @@ export function Write({ typed, until = 0, live = true, onSend }: { typed: Typed;
       <input ref={field} type="text" value={said} inputMode={typed === "number" ? "decimal" : "text"} maxLength={typed === "number" ? 20 : LIMITS.option} aria-label={label} placeholder={label} aria-invalid={wrong} aria-describedby={why}
         autoComplete="off" autoCorrect="off" spellcheck={false} enterKeyHint="send" onInput={(e) => setSaid(e.currentTarget.value)} />
       <button type="submit" class="btn go" disabled={!good || !live}>{t.send}</button>
-      <p id={why} class="write-why" role="status">{wrong ? t.onlyNumber : typed === "number" ? t.closerMore : ""}</p>
+      <p id={why} class="write-why" role="status">{wrong ? t.onlyNumber : typed === "number" && !free ? t.closerMore : ""}</p>
     </form>
   );
 }

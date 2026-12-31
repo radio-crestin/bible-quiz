@@ -268,7 +268,7 @@ describe.concurrent("a live game", () => {
 
   test("players type a number or a text: the closer number earns more, and until the question closes no screen hears the right one, nor ever what somebody typed", async () => {
     const t = (s: string) => ({ ro: s, en: s }), typed = (kind: "number" | "text", ...right: string[]) => ({ type: "question", text: t("Cât?"), typed: kind, seconds: 60, options: right.map((r) => ({ text: t(r) })) });
-    const { code, token } = await game(ana, { format: "bible-quiz/1", title: t("Scris"), autoAdvance: false, slides: [typed("number", "73915"), typed("text", "Nabucodonosor")] });
+    const { code, token } = await game(ana, { format: "bible-quiz/1", title: t("Scris"), autoAdvance: false, leaderboardEvery: 0, slides: [typed("number", "73915"), typed("text", "Nabucodonosor")] });
     const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });
     const [p1, p2] = await Promise.all([1, 2].map(() => Seat.player(code))) as [Seat, Seat], all = [host, screen, p1, p2];
     await host.until((s) => s.view?.names?.length === 2);
