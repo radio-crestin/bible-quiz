@@ -7,7 +7,7 @@ const t = (s: string) => ({ ro: s, en: s });
 const ask = (text: string): Slide => ({ type: "question", text: t(text), showText: true, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] });
 
 test("an answer is held while its player writes, never a question, and is over once they are done", () => {
-  const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One"), ask("Two")], auto: false }, 0, "alone");
+  const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One"), ask("Two")], auto: true }, 0, "alone");
   game.join("ana", "", "secret", new Set(["ana"]), 0);
   game.next("lobby", -1, 0);
   game.tick(game.due!);

@@ -9,7 +9,7 @@ import { pictureOf } from "../pictures";
 import { path, toPlace, toWhereLeft } from "../route";
 import { Ways } from "../start";
 import { Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
-import { lang, t } from "../words";
+import { NAME, lang, t } from "../words";
 
 /** What the server put in the page beside its words, so that nothing is asked for twice and nothing jumps: src/worker/head.ts. Only for the page that was opened, and only once. */
 let given = ((written) => (written ? (JSON.parse(written) as { page: string; what: unknown }) : null))(document.getElementById("given")?.textContent);
@@ -30,7 +30,7 @@ const Trouble = ({ why, again }: { why: unknown; again: () => void }) =>
 /** A public quiz, at an address that can be sent and found: what it is, how to play it, and its questions, closed until somebody wants to read them. */
 export function QuizPage({ id }: { id: string }) {
   const { got: quiz, failed, load } = useGiven<QuizFacts>(`/api/quizzes/${id}/page`);
-  useTitle(quiz && titled(quizTitle(quiz, lang.value), lang.value));
+  useTitle(quiz && titled(quizTitle(quiz, lang.value), lang.value, NAME));
   if (failed) return <Trouble why={failed} again={load} />;
   if (!quiz) return <Page title={t.appName}><Loading /></Page>;
   const { title, asks, kept, drawn, sources, others, theme = MADE } = quiz, l = lang.value;
@@ -62,7 +62,7 @@ export function AllQuizzes({ theme }: { theme: string }) {
 }
 function List({ of }: { of: Theme | "all" }) {
   const { got, failed, load } = useGiven<Subjects[] | Group[]>(of === "all" ? "/api/listed" : `/api/listed/${of}`), l = lang.value;
-  useTitle(titled(inList(of, "title", l), l));
+  useTitle(titled(inList(of, "title", l), l, NAME));
   useEffect(() => void (got && (toWhereLeft() || toPlace(location.hash))), [got]); // back from a quiz, or by a link to one of its subjects
   if (failed) return <Trouble why={failed} again={load} />;
   return (

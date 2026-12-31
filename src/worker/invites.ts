@@ -19,7 +19,7 @@ export async function invite(env: Env, email: string, lang: Lang, google: boolea
   if (!hasMail(env) || !(await takeFor(env, email, now))) return false;
   const token = `${INVITED}${newSecret()}`;
   await env.DB.write((db) => db.insert(verification).values({ id: crypto.randomUUID(), identifier: keyOf(token), value: email, expiresAt: new Date(now + DAYS * 86_400_000) }));
-  return send(env, inviteMail(email, lang, env.MOVED_TO, token, google));
+  return send(env, inviteMail(email, lang, env.APP_NAME, env.MOVED_TO, token, google));
 }
 
 /** Only while they are still named, and have not proven the email in another way since: by Google, by a new password, or by another such link. An old email opens nothing then. */

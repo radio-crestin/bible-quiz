@@ -8,7 +8,7 @@ import type { Database } from "../host/db";
 import { addressIn } from "../shared/address";
 import { EBIBLIA, MADE, THEMES } from "../shared/limits";
 import {
-  type Group, HOME_LEAD, HOME_TITLE, LISTS, type QuizFacts, SITE_NAME, type Subjects, type Theme, asksClosed, groupsOf, inList, isTheme, keptIn, linksTo, listAt, questionsIn, quizLead, quizTitle, quizzesIn, safe, sourcesOf,
+  type Group, HOME_LEAD, LISTS, type QuizFacts, type Subjects, type Theme, asksClosed, groupsOf, homeTitle, inList, isTheme, keptIn, linksTo, listAt, nameIn, questionsIn, quizLead, quizTitle, sharePicture, quizzesIn, safe, sourcesOf,
   themesOf, titled, underTitle, wordIn,
 } from "../shared/listed";
 import { PAPERS, isPaper, paperAsMarkdown, wordsOf as paperWords } from "../shared/papers";
@@ -132,11 +132,13 @@ async function homeFor(place: Place, id: string): Promise<string> {
   return main && (await new Quizzes(main.db, null).some([id])).length ? main.home : place.home;
 }
 
+/** What the site at that address is called: this one, or the main one. */
+const calledAt = ({ env, home }: Place, at: string, lang: Lang) => nameIn(lang, (at !== home && env.MAIN ? env.MAIN : env).APP_NAME);
 const crumbs = (home: string, lang: Lang, steps: [name: string, page: string][]) => ({
   "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: steps.map(([name, page], i) => ({ "@type": "ListItem", position: i + 1, name, item: home + addressIn(lang, page) })),
 });
-const band = (title: string, lead: string, lang: Lang) => `<header class="top"><a href="${addressIn(lang, "/")}" class="top-logo"><span class="logo"><img src="/logo.svg" alt="" width="40" height="40" /><span>${SITE_NAME[lang]}</span></span></a></header><main><div class="band"><div class="band-in"><div><h1>${safe(title)}</h1><p>${safe(lead)}</p></div></div></div>`;
+const band = (title: string, lead: string, lang: Lang, ro: string) => `<header class="top"><a href="${addressIn(lang, "/")}" class="top-logo"><span class="logo"><img src="/logo.svg" alt="" width="40" height="40" /><span>${safe(nameIn(lang, ro))}</span></span></a></header><main><div class="band"><div class="band-in"><div><h1>${safe(title)}</h1><p>${safe(lead)}</p></div></div></div>`;
 
 /** A page that anybody finds: what it says of itself, and its words. Null: there is none, or it is nobody else's business. `reads`: the language of whoever opens it, which its words are in until the script runs. */
 export async function pageFor(place: Place, page: string, lang: Lang, reads: Lang): Promise<About | null> {
@@ -146,8 +148,8 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     const { about } = SITE[lang], themes = THEMES.filter((theme) => theme !== MADE).map((theme) => `<li><a href="${addressIn(reads, listAt(theme))}">${inList(theme, "title", reads)}</a></li>`).join("");
     const words = `<main><div class="band home-band"><section class="hero"><div class="hero-says"><h1>${HOME_LEAD[reads === "ro" ? 0 : 1]}</h1><p>${SITE[reads].about}</p></div></section></div><div class="home"><h2><a href="${addressIn(reads, "/quizzes")}">${inList("all", "name", reads)}</a></h2><ul class="subject-links">${themes}</ul><p>${PLAIN_PAGES.map((p) => `<a href="${addressIn(reads, p)}">${PAPERS[p].title[reads === "ro" ? 0 : 1]}</a>`).join(" · ")}</p></div></main>`;
     return {
-      title: HOME_TITLE[lang], lead: about, look: "page", words,
-      facts: [{ "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME[lang], alternateName: SITE_NAME[lang === "ro" ? "en" : "ro"], url: home + addressIn(lang, "/"), inLanguage: LANGS, description: about, publisher: { "@type": "Organization", name: env.CONTROLLER } }],
+      title: homeTitle(lang, env.APP_NAME), lead: about, look: "page", words,
+      facts: [{ "@context": "https://schema.org", "@type": "WebSite", name: nameIn(lang, env.APP_NAME), alternateName: nameIn(other(lang), env.APP_NAME), url: home + addressIn(lang, "/"), inLanguage: LANGS, description: about, publisher: { "@type": "Organization", name: env.CONTROLLER } }],
     };
   }
   const theme = page === "/quizzes" ? "all" : /^\/quizzes\/([a-z]+)$/.exec(page)?.[1];
@@ -157,9 +159,9 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     const list = theme as Theme | "all", [title, lead] = [inList(list, "title", lang), inList(list, "lead", lang)];
     const words = theme === "all" ? themesOf(given as Subjects[], reads) : groupsOf(given as Group[], reads);
     return {
-      title: titled(title, lang), lead, look: "page", home: listHome(place, theme as Theme | "all"), given: { page, what: given },
-      words: `${band(inList(list, "title", reads), inList(list, "lead", reads), reads)}<div class="page-in listed">${words}</div></main>`,
-      facts: [crumbs(listHome(place, theme as Theme | "all"), lang, [[SITE_NAME[lang], "/"], [inList("all", "name", lang), "/quizzes"], ...(list === "all" ? [] : [[inList(list, "name", lang), page] as [string, string]])])],
+      title: titled(title, lang, env.APP_NAME), lead, look: "page", home: listHome(place, theme as Theme | "all"), given: { page, what: given },
+      words: `${band(inList(list, "title", reads), inList(list, "lead", reads), reads, env.APP_NAME)}<div class="page-in listed">${words}</div></main>`,
+      facts: [crumbs(listHome(place, theme as Theme | "all"), lang, [[calledAt(place, listHome(place, theme as Theme | "all"), lang), "/"], [inList("all", "name", lang), "/quizzes"], ...(list === "all" ? [] : [[inList(list, "name", lang), page] as [string, string]])])],
     };
   }
   const id = /^\/quiz\/([\w-]+)$/.exec(page)?.[1];
@@ -167,16 +169,16 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   if (!quiz) return null;
   const { updatedAt, ...given } = quiz, at = await homeFor(place, quiz.id), langs = langsOf(quiz.title), name = pick(quiz.title, lang), lead = quizLead(quiz, lang), its = quiz.theme ?? MADE, drawn = pictureFor(quiz.id), picture = drawn ? { src: at + drawn, alt: name } : undefined;
   return {
-    title: titled(quizTitle(quiz, lang), lang), lead, look: "page", home: at, langs, picture, given: { page, what: given },
-    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
+    title: titled(quizTitle(quiz, lang), lang, env.APP_NAME), lead, look: "page", home: at, langs, picture, given: { page, what: given },
+    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads, env.APP_NAME)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
     facts: [
       {
-        "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? `${at}/share.png`,
+        "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? at + sharePicture(env.APP_NAME),
         isAccessibleForFree: true, ...(updatedAt && { dateModified: new Date(updatedAt).toISOString() }), ...(quiz.about && { about: { "@type": "Thing", name: pick(quiz.about, lang) } }),
         ...(quiz.sources.length && { isBasedOn: quiz.sources.filter((s) => s.url).map((s) => s.url) }), ...(quiz.sources.length === 1 && quiz.sources[0]!.license?.url && { license: quiz.sources[0]!.license.url }),
         publisher: { "@type": "Organization", name: env.CONTROLLER, url: home },
       },
-      crumbs(at, lang, [[SITE_NAME[lang], "/"], [inList("all", "name", lang), "/quizzes"], [inList(its, "name", lang), listAt(its)], [name, page]]),
+      crumbs(at, lang, [[calledAt(place, at, lang), "/"], [inList("all", "name", lang), "/quizzes"], [inList(its, "name", lang), listAt(its)], [name, page]]),
     ],
   };
 }
@@ -206,13 +208,13 @@ export async function markdownFor(place: Place, page: string, lang: Lang): Promi
   if (page === "/") {
     const all = await subjects(env.DB);
     const text = [
-      head(SITE_NAME[lang], SITE[lang].about),
+      head(nameIn(lang, env.APP_NAME), SITE[lang].about),
       `## ${inList("all", "name", lang)}\n\n${all.map(({ theme, quizzes }) => `- ${link(inList(theme, "title", lang), md(home, lang, listAt(theme)))}: ${quizzesIn(quizzes, lang)}`).join("\n")}\n`,
       `## ${ro ? "Alte pagini" : "Other pages"}\n\n${PLAIN_PAGES.map((p) => `- ${link(PAPERS[p].title[ro ? 0 : 1], md(home, lang, p))}`).join("\n")}\n- [llms.txt](${home}/llms.txt)\n`,
     ].join("\n");
     return { text, main: web("/") };
   }
-  if (isPaper(page)) return { text: `${head(PAPERS[page].title[ro ? 0 : 1], PAPERS[page].lead[ro ? 0 : 1])}\n${page === "/assistants" ? `MCP: \`${home}/mcp\`\n\n` : ""}${paperAsMarkdown(paperWords(PAPERS[page], lang, { site: home, controller: env.CONTROLLER, contact: env.CONTACT }), web(page))}`, main: web(page) };
+  if (isPaper(page)) return { text: `${head(PAPERS[page].title[ro ? 0 : 1], PAPERS[page].lead[ro ? 0 : 1])}\n${page === "/assistants" ? `MCP: \`${home}/mcp\`\n\n` : ""}${paperAsMarkdown(paperWords(PAPERS[page], lang, { name: env.APP_NAME, site: home, controller: env.CONTROLLER, contact: env.CONTACT }), web(page))}`, main: web(page) };
   const theme = page === "/quizzes" ? "all" : /^\/quizzes\/([a-z]+)$/.exec(page)?.[1];
   if (theme) {
     const all = await everything(env.DB), some = theme === "all" ? [] : await groups(env.DB, theme), each = await subjects(env.DB);
@@ -247,7 +249,7 @@ export async function markdownFor(place: Place, page: string, lang: Lang): Promi
 export async function llmsTxt({ env, home }: Place): Promise<string> {
   const all = await subjects(env.DB), count = all.reduce((n, s) => n + s.quizzes, 0);
   const both = (page: string, name: string, more = "") => `- [${name}](${md(home, "en", page)})${more && `: ${more}`} ([in Romanian](${md(home, "ro", page)}))`;
-  return `# Bible Quiz (Concurs Biblic)
+  return `# ${nameIn("en", env.APP_NAME)} (${plain(env.APP_NAME)})
 
 > A free live game with Bible questions, in Romanian and English: one screen and everybody's phones, online with other people, or alone in the browser. It has ${count.toLocaleString("en-GB")} public quizzes. Playing needs no account and no app.
 

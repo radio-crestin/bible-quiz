@@ -294,7 +294,9 @@ describe.concurrent("a player's report, on the site", () => {
     expect((await anyone.send("POST", `/api/games/${code}/shown`, friend.joined!)).body).toMatchObject([{ id, text: t("A"), sent: true }]);
     expect((await report(starter, "noe")).status).toBe(204);
     // Among friends too, the last game can be reported once the next one waits.
-    await friend.until((s) => s.view!.phase === "podium", 20_000);
+    await starter.phase("reveal", 0);
+    starter.next(); // this quiz doesn't move on by itself
+    await friend.phase("podium");
     starter.say({ t: "again" });
     await friend.phase("lobby");
     expect((await anyone.send("POST", `/api/games/${code}/shown`, starter.joined!)).body).toMatchObject([{ id }]);

@@ -66,7 +66,7 @@ function create(env: Env, origin: string) {
       // after a #, which a browser sends to nobody. An address the site had before leads to the new one, so the link does too.
       sendResetPassword: async ({ user, token }, request) => {
         const lang = request?.headers.get("accept-language") === "en" ? "en" : "ro";
-        await send(env, resetMail(user.email, lang, `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}${addressIn(lang, "/new-password")}#${token}`));
+        await send(env, resetMail(user.email, lang, env.APP_NAME, `${new URL(origin).host === env.MOVED_FROM ? env.MOVED_TO : origin}${addressIn(lang, "/new-password")}#${token}`));
       },
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
