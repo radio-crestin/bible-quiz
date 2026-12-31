@@ -644,6 +644,59 @@ describe("pictures and videos", () => {
   });
 });
 
+describe("a game that doesn't move on by itself", () => {
+  const info: Slide = { type: "info", text: t("Rest"), body: t("") };
+  const all = new Set(["ana", "dan"]);
+  const play = (way: "friends" | "alone" | "online" | "hall", auto: boolean) => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask(), info, ask()], auto, leaderboardEvery: 1 }, 0, way), names = way === "alone" ? ["ana"] : [...all];
+    for (const id of names) game.join(id, id, "hash", new Set(), 0);
+    let at = 0;
+    const seen: string[] = [], points: number[] = [];
+    game.next("lobby", -1, at);
+    for (let n = 0; n < 40 && game.state.phase !== "podium"; n++) {
+      const { phase, index, opensAt, closesAt } = game.state;
+      if (phase === "open") {
+        expect([way, closesAt > opensAt]).toEqual([way, true]); // every question has its clock
+        names.forEach((id, i) => game.answer(id, index, [0], opensAt + 1000 + 8000 * i));
+      }
+      const by = game.due === null ? "press" : "itself";
+      seen.push(`${phase} ${by}`);
+      if (game.due === null) game.next(phase, index, (at += 3_600_000));
+      else game.tick((at = game.due));
+      if (phase === "open") points.push(...names.map((id) => game.players.get(id)!.result!.points));
+    }
+    return { game, seen: [...new Set(seen)], points };
+  };
+
+  test("the answer, the leaderboard and each slide wait for a press, and nothing else does; online all goes by itself", () => {
+    const waits = (way: Parameters<typeof play>[0], auto: boolean) => play(way, auto).seen.filter((s) => s.endsWith("press"));
+    for (const way of ["friends", "hall"] as const) expect([way, ...waits(way, false)]).toEqual([way, "reveal press", "board press", "info press"]);
+    expect(waits("alone", false)).toEqual(["reveal press", "info press"]);
+    for (const way of ["online", "friends", "alone", "hall"] as const) expect([way, waits(way, way !== "online")]).toEqual([way, []]);
+  });
+
+  test("the points are the same either way: whoever is faster gets more", () => {
+    for (const way of ["friends", "hall", "alone"] as const) {
+      const { points } = play(way, false);
+      expect(points).toEqual(play(way, true).points);
+      if (way !== "alone") expect(points[0]!).toBeGreaterThan(points[1]!);
+    }
+  });
+
+  test("among friends there is nothing to pause then, and the switch is for before the start", () => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask(), ask()], auto: true }, 0, "friends");
+    for (const id of all) game.join(id, id, "hash", new Set(), 0);
+    game.setAuto(false, 0);
+    game.next("lobby", -1, 0);
+    while (game.state.phase !== "reveal") game.tick(game.due!);
+    const at = game.state.since;
+    for (const on of [false, true]) {
+      game.setAuto(on, at);
+      expect([game.state.held, game.due, game.state.auto]).toEqual([false, null, false]);
+    }
+  });
+});
+
 describe("what the players would like next", () => {
   const over = (count: number, way: "hall" | "friends" | "online" | "alone" = "hall") => {
     const game = Game.create("123456", { title: t("Quiz"), slides: [ask()], auto: false }, 0, way);
