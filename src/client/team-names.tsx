@@ -25,11 +25,12 @@ function Names({ view, onSave }: { view: View; onSave: (names: string[]) => void
   const own = view.teamLimit !== undefined; // players make them, nobody knows how many
   const [names, setNames] = useState(() => view.namesWritten ?? keptNames() ?? []);
   const [boxes, setBoxes] = useState(own ? Math.max(4, names.length) : view.teams!.length);
-  const [same, setSame] = useState(false);
+  const [wrong, setWrong] = useState("");
   const all = Array.from({ length: Math.max(boxes, names.length) }, (_, i) => names[i] ?? "");
   const save = () => {
+    if (all.slice(0, boxes).some((name) => name.trim() && !nameOf(name))) return setWrong(t.nameWithoutLetters);
     const called = all.slice(0, boxes).map((name, i) => nameOf(name) ?? (own ? "" : readyName(i))).filter(Boolean);
-    if (called.some((name, i) => called.slice(0, i).some((other) => sameName(name, other)))) return setSame(true);
+    if (called.some((name, i) => called.slice(0, i).some((other) => sameName(name, other)))) return setWrong(t.sameTeamName);
     onSave(all.map((name) => nameOf(name) ?? ""));
   };
   return (
@@ -40,12 +41,12 @@ function Names({ view, onSave }: { view: View; onSave: (names: string[]) => void
         {all.slice(0, boxes).map((name, i) => (
           <li key={i} class={own ? undefined : teamLook(i)}>
             <input value={name} maxLength={NAME_MOST} placeholder={own ? `${t.nameOfTeam} ${i + 1}` : readyName(i)} aria-label={`${t.nameOfTeam} ${i + 1}`} autoComplete="off" enterKeyHint="done"
-              onInput={(e) => (setNames(all.with(i, e.currentTarget.value)), setSame(false))} />
+              onInput={(e) => (setNames(all.with(i, e.currentTarget.value)), setWrong(""))} />
           </li>
         ))}
       </ol>
       {own && boxes < MOST_NAMES && <button type="button" class="link" onClick={() => setBoxes(boxes + 1)}>{t.oneMoreName}</button>}
-      {same && <p class="error" role="alert">{t.sameTeamName}</p>}
+      {wrong && <p class="error" role="alert">{wrong}</p>}
       <button type="submit" class="btn big">{t.saveNames}</button>
     </form>
   );

@@ -20,6 +20,7 @@ export const TEAMS = {
   nameOwnHint: ["Echipele primesc aceste nume în ordinea în care apar. Celelalte primesc nume de locuri din Biblie. Numele rămân și pentru jocul următor.", "Teams get these names in the order they are created. The others are named after places in the Bible. The names stay for your next game."],
   nameOfTeam: ["Echipa", "Team"],
   oneMoreName: ["Încă un nume", "One more name"],
+  nameWithoutLetters: ["Un nume are nevoie de cel puțin o literă sau o cifră.", "A name needs at least one letter or number."],
   sameTeamName: ["Două echipe au același nume.", "Two teams have the same name."],
   saveNames: ["Salvează", "Save"],
   mixTeams: ["Amestecă echipele din nou", "Mix the teams again"],

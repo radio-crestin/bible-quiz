@@ -1,10 +1,11 @@
 import { LIMIT, MAX_TEAMS, MEMBERS, OWN_FROM, type OwnTeam, type Team, averageOf } from "../shared/teams";
+import { sameName, small } from "../shared/names";
 import type { Player } from "./game";
 
 /** The teams of a game, as they are kept. A player's own team is with the player. */
 export interface TeamsState {
   left: Record<number, number>; // by team: the points of players who are not in the game any more
-  leavers?: Record<number, number>; // and how many of them won any: they still count in the average
+  leavers?: Record<number, string[]>; // and the names of those who won any: they still count in the average, and once if they come back
   seen?: Record<number, number>; // by team: its score when the leaderboard was last shown
   free: number[]; // the teams of those who went away, the last one at the end
   dealt?: {
@@ -81,7 +82,13 @@ export class Teams {
 
   /** A team for someone who has none and will not choose one: the smallest that has room. */
   place(p: Player) {
-    const { dealt } = this.state;
+    const { dealt, leavers = {} } = this.state;
+    const theirs = this.all.find((n) => leavers[n]?.some((name) => sameName(name, p.name)) && this.hasRoom(n));
+    if (theirs !== undefined) { // back where they won something
+      const at = this.state.free.lastIndexOf(theirs);
+      if (at >= 0) this.state.free.splice(at, 1);
+      return void (p.team = theirs);
+    }
     const sizes = [...this.sizes].filter(([n]) => this.hasRoom(n));
     const least = Math.min(...sizes.map(([, size]) => size));
     const smallest = sizes.flatMap(([n, size]) => (size === least ? [n] : []));
@@ -112,7 +119,8 @@ export class Teams {
     if (p.team === undefined) return;
     if (p.score) {
       this.state.left[p.team] = (this.state.left[p.team] ?? 0) + p.score;
-      (this.state.leavers ??= {})[p.team] = (this.state.leavers[p.team] ?? 0) + 1;
+      const names = ((this.state.leavers ??= {})[p.team] ??= []);
+      if (!names.some((name) => sameName(name, p.name))) names.push(p.name);
     }
     this.state.free.push(p.team);
     this.tidy();
@@ -231,14 +239,15 @@ export class Teams {
    */
   standings(order: readonly Player[], members: boolean): Team[] {
     const { left, leavers, seen } = this.state;
-    const counted = new Map(this.all.map((n) => [n, leavers?.[n] ?? 0]));
+    const went = new Map(this.all.map((n) => [n, new Set(leavers?.[n]?.map(small))]));
+    const counted = new Map(this.all.map((n) => [n, went.get(n)!.size]));
     const teams = new Map(this.all.map((n) => [n, { n, size: 0, score: left[n] ?? 0, gained: 0, rank: 1, before: 1, members: members ? [] : undefined } as Team]));
     for (const p of order) {
       const team = p.team === undefined ? undefined : teams.get(p.team);
       if (!team) continue;
       team.size++;
       team.score += p.score;
-      if (p.result || p.score) counted.set(team.n, counted.get(team.n)! + 1);
+      if ((p.result || p.score) && !went.get(team.n)!.has(small(p.name))) counted.set(team.n, counted.get(team.n)! + 1);
       if (team.members && team.members.length < MEMBERS) team.members.push({ id: p.id, name: p.name, score: p.score });
     }
     const all = [...teams.values()];

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { type ToServer, type View, isSolo } from "../shared/protocol";
+import { sameName } from "../shared/names";
 import { LIMIT, type MAX_TEAMS, MEMBERS, NAMED, OWN_FROM, type Team } from "../shared/teams";
 import { Invite } from "./online";
 import { Dialog, Icon, IsAway, Medal, QR, joinAddress } from "./ui";
@@ -8,14 +9,29 @@ import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
 
 /** As the host called it. Else teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
-export const teamName = (view: Pick<View, "teamNames">, n: number) => view.teamNames?.[n] ?? readyName(n);
-export function readyName(n: number): string {
-  if (n < OWN_FROM) return t[`team${n}` as "team0"];
-  const [at, round] = [(n - OWN_FROM) % PLACES.length, Math.floor((n - OWN_FROM) / PLACES.length)];
-  return PLACES[at]![lang.value === "ro" ? 0 : 1] + (round ? ` ${round + 1}` : "");
+export function teamName(view: Pick<View, "teamNames">, n: number): string {
+  const written = Object.values(view.teamNames ?? {}), [name, round] = readyFor(n);
+  if (view.teamNames?.[n]) return view.teamNames[n];
+  // The host may have called another team so: that name is passed over, and no two are called the same.
+  for (let i = 1, before = round; ; i++) if (!written.some((other) => sameName(other, numbered(name, i))) && before-- === 0) return numbered(name, i);
+}
+const numbered = (name: string, i: number) => (i > 1 ? `${name} ${i}` : name);
+export const readyName = (n: number) => numbered(readyFor(n)[0], readyFor(n)[1] + 1);
+/** A team's colour or place, and how many had the same place before it. */
+function readyFor(n: number): [name: string, round: number] {
+  if (n < OWN_FROM) return [t[`team${n}` as "team0"], 0];
+  return [PLACES[(n - OWN_FROM) % PLACES.length]![lang.value === "ro" ? 0 : 1], Math.floor((n - OWN_FROM) / PLACES.length)];
 }
 export const teamLook = (n: number) => `team-${n < OWN_FROM ? n : (n - OWN_FROM) % 8}`;
-export const TeamTag = ({ view, n }: { view: Pick<View, "teamNames">; n: number }) => <b class={`team-tag ${teamLook(n)}`} style={{ "--letters": Math.max(6, teamName(view, n).length) }}>{teamName(view, n)}</b>;
+/** How wide a name is, in small letters, for styles that make it fit: on one line, on two, and its longest word. Capitals are wider. */
+export function widths(name: string) {
+  const wide = (text: string) => [...text].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 1.4 : /\p{Lu}/u.test(c) ? 1.2 : 1), 0);
+  const words = name.split(" "), all = wide(name);
+  const half = Math.min(all, ...words.slice(1).map((_, i) => Math.max(wide(words.slice(0, i + 1).join(" ")), wide(words.slice(i + 1).join(" ")))));
+  return { "--letters": all, "--half": half, "--word": Math.max(...words.map(wide)) };
+}
+export const isLong = (name: string) => name.length > 11;
+export const TeamTag = ({ view, n }: { view: Pick<View, "teamNames">; n: number }) => <b class={`team-tag ${teamLook(n)} ${isLong(teamName(view, n)) ? "long-name" : ""}`} style={widths(teamName(view, n))}>{teamName(view, n)}</b>;
 
 type Me = NonNullable<View["me"]>;
 /** The names of a team in one line, `me` before the others, and how many more there are. */
@@ -44,7 +60,7 @@ export function TeamList({ view, me }: { view: View; me?: Me | null }) {
       {inGame(view).map((team) => (
         <li key={team.n} class={`${teamLook(team.n)} ${me?.team === team.n ? "mine" : ""} ${over && placeOf(view, team) === 1 ? "best" : ""}`} aria-current={me?.team === team.n || undefined}>
           {!waiting && <Medal place={placeOf(view, team)} />}
-          <div><strong>{teamName(view, team.n)}{me?.team === team.n && <small>{over && placeOf(view, team) === 1 ? "" : " · "}{t.yourTeam}</small>}</strong><Gathered view={view} team={team} most={over ? MEMBERS : 6} me={me} /></div>
+          <div><strong style={widths(teamName(view, team.n))}>{teamName(view, team.n)}{me?.team === team.n && <small>{over && placeOf(view, team) === 1 ? "" : " · "}{t.yourTeam}</small>}</strong><Gathered view={view} team={team} most={over ? MEMBERS : 6} me={me} /></div>
           <b>{num(waiting ? team.size : team.score)}</b>
         </li>
       ))}

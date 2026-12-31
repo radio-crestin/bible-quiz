@@ -19,7 +19,7 @@ import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, 
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
-import { TeamTag, inGame, namesOf, placeOf, teamLook, teamName } from "../teams";
+import { TeamTag, inGame, isLong, namesOf, placeOf, teamLook, teamName, widths } from "../teams";
 import type { Team } from "../../shared/teams";
 import { isNext } from "../keys";
 import { nextWords } from "./host";
@@ -378,7 +378,7 @@ function TeamRow({ team, name, place, row, moved, names }: { team: Team; name: s
   const score = useCount(moved ? team.score : team.score - team.gained, team.score - team.gained, 800);
   return (
     <li style={{ "--row": row }} class={`team-row ${teamLook(team.n)}`}>
-      <Medal place={place} /><div><strong>{name}</strong><p>{namesOf(team, names)}</p></div>
+      <Medal place={place} /><div><strong style={widths(name)}>{name}</strong><p>{namesOf(team, names)}</p></div>
       {team.gained > 0 && <em>+{num(team.gained)}</em>}<b>{num(score)}</b>
     </li>
   );
@@ -387,17 +387,19 @@ function TeamRow({ team, name, place, row, moved, names }: { team: Team; name: s
 /** Once the winner had their moment: every team, with its score and who is in it, the best one large. The lower edge is left free. */
 function AllTeams({ view }: { view: View }) {
   const teams = inGame(view), best = teams.filter((team) => team.rank === 1), others = teams.filter((team) => team.rank > 1);
+  const across = others.length < 4 ? others.length : others.length === 4 ? 2 : others.length < 10 ? 3 : others.length < 13 ? 4 : 5;
+  const own = (some: Team[], narrow: boolean) => (narrow && some.some((team) => isLong(teamName(view, team.n))) ? "own-line" : ""); // a long name has a line of its own in a narrow box
   const box = (team: Team, first: boolean) => (
     <li key={team.n} class={`${teamLook(team.n)} ${first ? "best" : ""}`}>
-      <h2>{first ? <Icon name="cup" /> : <Medal place={placeOf(view, team)} />}<strong>{teamName(view, team.n)}</strong><b>{num(team.score)}</b></h2>
+      <h2>{first ? <Icon name="cup" /> : <Medal place={placeOf(view, team)} />}<strong style={widths(teamName(view, team.n))}><span>{teamName(view, team.n)}</span></strong><b>{num(team.score)}</b></h2>
       <NameText names={(team.members ?? []).map((m) => m.name)} more={team.size - (team.members ?? []).length} />
     </li>
   );
   return (
     <>
       <h1>{t.teamsNow} <small>{t.averages}</small></h1>
-      <ol style={{ "--across": Math.min(best.length, 3) }}>{best.map((team) => box(team, true))}</ol>
-      {others.length > 0 && <ol class={`others ${others.length > 6 ? "many" : ""}`} style={{ "--across": others.length < 4 ? others.length : others.length === 4 ? 2 : others.length < 10 ? 3 : others.length < 13 ? 4 : 5 }}>{others.map((team) => box(team, false))}</ol>}
+      <ol class={own(best, best.length > 1)} style={{ "--across": Math.min(best.length, 3) }}>{best.map((team) => box(team, true))}</ol>
+      {others.length > 0 && <ol class={`others ${others.length > 6 ? "many" : ""} ${own(others, across > 2)} ${others.length === 3 && own(others, true) ? "one-row" : ""}`} style={{ "--across": across }}>{others.map((team) => box(team, false))}</ol>}
       {view.moreTeams! > 0 && <p class="lobby-more">+{counted(view.moreTeams!, "team")}</p>}
     </>
   );

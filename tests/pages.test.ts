@@ -731,6 +731,9 @@ describe("in a game", () => {
     await page.getByLabel("Team 2", { exact: true }).fill("Blue"); // as the first one is called already
     await button(page, "Save").click();
     await page.getByText("Two teams have the same name.").waitFor();
+    await page.getByLabel("Team 2", { exact: true }).fill("🦁🦁"); // no name for a player either: told, not dropped
+    await button(page, "Save").click();
+    await page.getByText("A name needs at least one letter or number.").waitFor();
     await page.getByLabel("Team 2", { exact: true }).fill("Eagles");
     await button(page, "Save").click();
     await first.until((s) => s.view!.teamNames?.[1] === "Eagles");
@@ -738,6 +741,13 @@ describe("in a game", () => {
     const next = await game();
     await next.until((s) => s.view!.teamNames?.[1] === "Eagles");
     expect(next.view!.teamNames).toEqual({ 1: "Eagles" });
+    // The first one gets the ready name of a team that comes only later: still no two are called the same.
+    await button(page, "Team names").click();
+    await page.getByLabel("Team 1", { exact: true }).fill("white");
+    await button(page, "Save").click();
+    await button(page, "3 teams").click();
+    await page.locator(".team-people .team-tag", { hasText: "White 2" }).waitFor();
+    expect(await page.locator(".team-people .team-tag").allInnerTexts()).toEqual(["white", "Eagles", "White 2"]);
   }));
 
   test("whoever is moved to another team is told on their phone, which one it is, and nobody else; it goes away by itself", () => visit(async (page) => {

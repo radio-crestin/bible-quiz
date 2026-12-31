@@ -1,8 +1,16 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import type { Question } from "../src/shared/quiz";
 import type { Way } from "../src/shared/protocol";
 import { MEMBERS, averageOf } from "../src/shared/teams";
 import { Game } from "../src/worker/game";
+
+/** What the pages call them is asked with only as much of a browser as that needs. */
+const nothing = () => {}, kept = { getItem: () => null, setItem: nothing, removeItem: nothing };
+const played = { location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, cookie: "", querySelector: () => ({}), addEventListener: nothing }, sessionStorage: kept, localStorage: kept, matchMedia: () => ({ matches: false, addEventListener: nothing }), addEventListener: nothing, navigator: { languages: ["en"], language: "en", userAgent: "" } };
+const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+const { isLong, teamName, widths } = await import("../src/client/teams");
+afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const t = (s: string) => ({ ro: s, en: s });
 const ask: Question = { type: "question", text: t("Who built the ark?"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] };
@@ -178,6 +186,24 @@ describe("teams", () => {
     expect([...scores().values()]).toEqual([0, 0]); // a new game owes nothing to who left the last one
   });
 
+  test("whoever goes out and comes back under the same name counts once in the average, in the team they won for", () => {
+    const { game, here } = make(4, 2);
+    for (const [id, team] of [["p0", 0], ["p1", 0], ["p2", 1], ["p3", 1]] as const) game.move(id, team, 0);
+    round(game, ["p0", "p2"]);
+    const score = (n: number) => game.view("screen", 0, here).teams!.find((team) => team.n === n)!.score;
+    const before = [score(0), score(1)];
+    for (let time = 0; time < 2; time++) {
+      game.remove("p0");
+      game.remove("p2"); // the last team that somebody left is the other one
+      game.join("p0", "P0", "hash", here, 0);
+      game.join("p2", "p2", "hash", here, 0);
+      expect(game.players.get("p0")!.team).toBe(0);
+      expect([score(0), score(1)]).toEqual(before);
+    }
+    round(game, []); // nobody wins a thing: two players in each, as before
+    expect([score(0), score(1)]).toEqual(before);
+  });
+
   test("a bigger team has no advantage: the score is the average, and the order follows it", () => {
     const { game, here, join } = make(5, 2);
     for (const [id, team] of [["p0", 0], ["p1", 0], ["p2", 0], ["p3", 0], ["p4", 1]] as const) game.move(id, team, 0);
@@ -191,6 +217,26 @@ describe("teams", () => {
     round(game, []);
     expect(game.view("screen", 0, here).teams!.find((team) => team.n === 1)!.score).toBe(Math.round(points("p4") / 2));
     expect([averageOf(3, 4), averageOf(0, 0), averageOf(2001, 2)]).toEqual([0.8, 0, 1001]); // where questions are worth one point, a part of it counts
+  });
+
+  test("no two teams are called the same, also when the host gives one the ready name of another", () => {
+    const ready = Array.from({ length: 40 }, (_, n) => teamName({}, n < 4 ? n : 10 + n - 4));
+    expect(new Set(ready).size).toBe(40);
+    for (const [n, name] of ready.entries()) {
+      const numbers = n < 4 ? [0, 1, 2, 3] : Array.from({ length: 36 }, (_, i) => 10 + i), other = numbers.find((one) => teamName({}, one) !== name)!;
+      const called = numbers.map((one) => teamName({ teamNames: { [other]: name.toLowerCase() } }, one).toLowerCase());
+      expect(new Set(called).size).toBe(called.length);
+    }
+  });
+
+  test("how wide a long name is: on two lines never wider than on one, nor less than half of it or its longest word", () => {
+    for (const name of ["Verde", "Mărgăritarele Domnul", "TINERII DIN BUCUREȘT", "Leii din tribul Iuda", "W".repeat(20)]) {
+      const { "--letters": one, "--half": two, "--word": word } = widths(name);
+      expect(two).toBeWithin(Math.max(word, (one - 1) / 2), one + 0.001);
+    }
+    expect(widths("Leii din tribul Iuda")["--half"]).toBeLessThan(13); // "Leii din" and "tribul Iuda"
+    expect(widths("MARE")["--letters"]).toBeGreaterThan(widths("mare")["--letters"]);
+    expect([isLong("Vulturii"), isLong("Mărgăritarele Domnul")]).toEqual([false, true]);
   });
 
   test("the host's names are on every screen, stay for the next game, and an empty one leaves the ready name", () => {
