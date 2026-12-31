@@ -1361,6 +1361,34 @@ describe("the warm-up questions", () => {
     expect(await kept()).toEqual([false, []]);
   }));
 
+  test("what another window wrote meanwhile stays, also when the owner saves theirs again", () => asOwner(async (page) => {
+    const put = (questions: object[]) => page.evaluate(async (questions) => {
+      const { version } = await fetch("/api/admin/warm-up").then((r) => r.json());
+      return fetch("/api/admin/warm-up", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: false, questions, version }) }).then((r) => r.status);
+    }, questions);
+    const kept = () => page.evaluate(() => fetch("/api/admin/warm-up").then((r) => r.json()).then((w) => w.questions.map((q: { text: { en: string } }) => q.text.en) as string[]));
+    const save = async () => {
+      const answer = page.waitForResponse((r) => r.url().endsWith("/admin/warm-up") && r.request().method() === "PUT");
+      await page.locator("dialog").getByRole("button", { name: "Save" }).dispatchEvent("click");
+      return (await answer).status();
+    };
+    try {
+      expect(await put([ask("First?")])).toBe(200);
+      await page.goto(`${SITE}/admin/warm-up`);
+      await page.getByRole("button", { name: "Add a question" }).dispatchEvent("click");
+      await page.locator("dialog .paper textarea, dialog .paper input").first().fill("Mine?");
+      for (const [i, words] of ["Yes", "No"].entries()) await page.locator("dialog .tile textarea, dialog .tile input").nth(i).fill(words);
+      await page.locator("dialog .tick").first().dispatchEvent("click");
+      expect(await put([ask("First?"), ask("Theirs?")])).toBe(200);
+      expect(await save()).toBe(409);
+      await page.locator("dialog").getByText("changed in another window").waitFor();
+      expect(await save()).toBe(200);
+      expect(await kept()).toEqual(["First?", "Theirs?", "Mine?"]);
+    } finally {
+      await put([]);
+    }
+  }));
+
   const t = (s: string) => ({ ro: s, en: s }), ask = (s: string) => ({ type: "question", text: t(s), options: [{ text: t("Yes"), correct: true }, { text: t("No") }], reference: t("Genesis 1:1") });
   test("whoever makes a quiz writes some of its own, or turns its warm-up off", () => visit(async (page) => {
     await signUp(page, "Mia");
