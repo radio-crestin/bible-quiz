@@ -141,6 +141,14 @@ const subjectsOf = new WeakMap<OnShelf[], Subject[]>();
 export class Quizzes {
   constructor(readonly db: Database, private readonly viewer: Viewer | null, private readonly media = new Media(db, "", "")) {}
 
+  /** A change by the site's owner to a quiz of anybody's, from the admin alone: neither their own pages nor their assistant reach what is another's. It stays its maker's, and where it stands stays as it is. */
+  async correct(id: string, version: number, input: unknown): Promise<QuizFull> {
+    if (!need(this.viewer).owner) throw new Refused("missing");
+    const row = await this.row(id);
+    if (!row) throw new Refused("missing");
+    return this.write(row, version, input);
+  }
+
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
     const viewer = need(this.viewer);
@@ -331,8 +339,11 @@ export class Quizzes {
 
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
-    const row = await this.writable(id);
-    const before = JSON.parse(row.data) as Quiz;
+    return this.write(await this.writable(id), version, input);
+  }
+
+  private async write(row: Row, version: number, input: unknown): Promise<QuizFull> {
+    const { id } = row, before = JSON.parse(row.data) as Quiz;
     // One put together from our questions stays one, however it is changed: it has a category of its own, and its questions are lent to nobody (migrations/0007_made.sql).
     const quiz: Quiz = { ...(await this.media.allowed(named(parseQuiz(input), before), this.viewer!, before)), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
     const { owner } = this.viewer!;
@@ -390,8 +401,13 @@ export class Quizzes {
     return Boolean(listed);
   }
 
-  private async readable(id: string): Promise<Row> {
+  private async row(id: string): Promise<Row | undefined> {
     const [row] = await this.db.often("quiz", (read) => read.select(COLUMNS).from(quizzes).where(eq(quizzes.id, place("id"))), { id });
+    return row;
+  }
+
+  private async readable(id: string): Promise<Row> {
+    const row = await this.row(id);
     // Another person's private quiz looks exactly like one that does not exist.
     if (!row || (!row.public && !owns(this.viewer, row))) throw new Refused("missing");
     return row;
