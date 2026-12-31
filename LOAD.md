@@ -26,6 +26,41 @@ Measured on 2026-12-31 on a server with the live one's processor (Intel Broadwel
 - After 5,000 and 10,000, 200 new people had the usual times again, with nothing restarted.
 - **What it runs out of is the site's one thread**, which was at 100% while people came in; the database and the other threads were nearly idle. With 4 processors in place of 2 it was no faster (join 11,861, 29,490).
 
+## One copy and three
+Measured on 2026-12-31 on Superfactory VM (`sf-superfactory-548c50`, 32 threads of an Intel Broadwell, as the live servers have), with the live limits for each copy, a Redis with 1 processor and 128 MB, and people led to any copy. One copy, three, one, three, one after the other; each number is the worse of the two rounds. Other projects worked on that computer too: its load was between 3 and 25. Times as above: the usual one, then the slowest 1 in 100.
+
+| People at once | | one copy | three copies |
+| --- | --- | --- | --- |
+| 1,000, small and big games | join | 10, 200 | 31, 246 |
+| | next question or leaderboard | 16, 84 | 24, 97 |
+| | public list | 7, 68 | 9, 116 |
+| 1,000, two games of 500 | join | 18, 172 | 15, 89 |
+| | next question or leaderboard | 33, 257 | 30, 83 |
+| 5,000, in 280 games | join | 79, 2,316 | 44, 775 |
+| | next question or leaderboard | 18, 495 | 25, 136 |
+| | public list | 8, 429 | 8, 159 |
+| 10,000, in 556 games | join | 20,954, 28,406 | 460, 2,231 |
+| | answer | 15, 2,025 | 3, 122 |
+| | next question or leaderboard | 55, 3,783 | 29, 212 |
+| | public list | 28, 587 | 17, 206 |
+| | came to an online game that had just begun | 101 | 16 |
+
+- **For 1,000 people nothing changes:** what a message between two copies costs is a few milliseconds, less than the rounds differ from each other.
+- **For 10,000 the queue at the door is gone.** One copy's one thread was full while they came; three share it.
+- All three share this computer's processor. So the numbers say that the copies work together and what sharing costs, not how fast three servers will be.
+- Redis took a third of a processor at most, and 34 MB. PostgreSQL had up to half as much more to do as with one copy, and was never more than 59% busy with either. All of it, the people too, took 2.5 GB.
+- Each answer, point and place was right in every round.
+
+What 1,000 people see when something stops in the middle of their games, the usual one and then the slowest of all:
+
+| | one copy | three copies |
+| --- | --- | --- |
+| All lose their connection at once | back after 0.7 s, 1.0 s | back after 0.8 s, 1.0 s |
+| A new version goes live | the site is away for 4.1 s; back after 4.7 s, 6.3 s | one copy after another is replaced and the site is never away; back after 0.5 s, 0.8 s |
+| A copy is killed, and people are still led to it for 2 seconds | not measured: all wait until it runs again | the others take its games; back after 0.6 s, 4.6 s |
+
+What was answered in the last quarter of a second before a copy is killed is not saved yet: in one of these rounds 32 of the 1,000 had to answer again, and the question had its time again. This test also found that a phone led to a dead server could wait for two minutes; it now gives up after 8 seconds (`src/client/live.ts`).
+
 ## Before and after, on a faster machine
 Measured on 2026-12-30 on a Ryzen 9 5900X, a good deal faster than the live server, so its times are only for comparing. Before is the version that was online (`1f43327b`), after is the one this file came with, together with the live numbers and leaderboards. One ran after the other, with nothing heavy beside them. For 10,000 people, after is, line by line, the worse of two runs of the finished version: the rush at the door differs from run to run (the slowest 1 in 100 joined within 419 and 904).
 
