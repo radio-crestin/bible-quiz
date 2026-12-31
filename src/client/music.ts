@@ -18,7 +18,7 @@ type Hymn = keyof typeof HYMNS;
 const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?url", import: "default" });
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
-export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean }
+export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean; /** A song of the host's own plays, which is on another device of theirs. */ elsewhere?: boolean }
 const KEY = "bq:music";
 const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
@@ -73,7 +73,7 @@ music.watch(loudness);
 loudness(); // what was kept counts from the first sound on
 globalThis.addEventListener("storage", (e: StorageEvent) => e.key === KEY && music.set(read()));
 export function setMusic(change: Partial<Music>) {
-  music.set({ ...music.value, ...change });
+  music.set({ ...music.value, ...(change.choice && { elsewhere: false }), ...change });
   save(KEY, music.value);
 }
 
@@ -83,7 +83,7 @@ export function setMusic(change: Partial<Music>) {
  */
 export function follow({ choice, loud, effects, off, stopped = false }: Chosen, before?: Chosen) {
   const here = Object.hasOwn(HYMNS, choice) || choice === "game" || (choice === "own" && music.value.own);
-  if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none" });
+  if (choice !== before?.choice) setMusic({ choice: here ? (choice as Music["choice"]) : "none", elsewhere: choice === "own" && !here });
   if (loud !== before?.loud) setMusic({ loud });
   if (effects !== undefined && effects !== before?.effects) setMusic({ effects });
   if (stopped !== (before && before.stopped === true)) setMusic({ stopped });

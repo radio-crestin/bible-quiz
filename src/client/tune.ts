@@ -17,7 +17,7 @@ const muted = { get value() { return sound.muted; }, watch: sound.watch };
 type Said = Required<Omit<Tune, "by">>;
 const PARTS = ["choice", "loud", "effects", "off", "stopped"] as const;
 /** As this browser has it now. */
-export const here = (): Said => ({ choice: music.value.choice, loud: music.value.loud, effects: music.value.effects, off: sound.muted, stopped: music.value.stopped === true });
+export const here = (): Said => ({ choice: music.value.elsewhere ? "own" : music.value.choice, loud: music.value.loud, effects: music.value.effects, off: sound.muted, stopped: music.value.stopped === true });
 /** What to tell the room: only what was changed here since the two agreed, over what the room has. A song of the host's own, on their other computer, is not here and stays all the same. */
 export function changed(now: Said, agreed: Said, room: Tune | undefined): Tune | null {
   if (!room) return now;
