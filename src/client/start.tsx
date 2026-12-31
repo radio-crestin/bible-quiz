@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
+import { uncounted } from "../shared/listed";
 import { isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
@@ -18,9 +19,6 @@ import { counted, lang, t } from "./words";
 interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
 const CHOICE = "bq:start";
 const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
-
-/** What a ready quiz says it is about begins with how many questions it has: the window says that already. */
-const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]r[ei]|questions?): (?=\S)/, "");
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
@@ -116,13 +114,14 @@ export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClo
         {src ? <header class="face drawn"><Picture src={src} /><div>{says}</div></header> : <Cover seed={quiz.id}>{says}</Cover>}
         {asks}
         {foot}
-        {(told || listed(quiz) || more) && (
+        {(told || quiz.public || more) && (
           <section class="start-about">
             {told && <p><Words of={about} /></p>}
-            {listed(quiz) && (
+            {quiz.public && (
               <div class="row">
-                <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>
-                {who && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
+                <a class="link" href={`/quiz/${quiz.id}`}>{t.quizPage}</a>
+                {listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}
+                {who && listed(quiz) && <button type="button" class="link" disabled={busy} onClick={() => act(copy)}>{t.copyToPanel}</button>}
               </div>
             )}
             {more && (

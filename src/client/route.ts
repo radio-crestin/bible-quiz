@@ -12,7 +12,7 @@ const here = () => pageOf(location.pathname).replace(/\/+$/, "") || "/";
 /** A page's address in the language the site speaks now. */
 export const address = (page: string) => addressIn(lang.value, page);
 /** The page over this one: where Back goes for who came straight here. */
-const above = (page: string) => (/^\/(panel|admin\/quizzes)\/./.test(page) ? page.slice(0, page.lastIndexOf("/")) : /^\/admin\/./.test(page) ? "/admin" : "/");
+const above = (page: string) => (/^\/(panel|admin\/quizzes)\/./.test(page) ? page.slice(0, page.lastIndexOf("/")) : /^\/admin\/./.test(page) ? "/admin" : /^\/quizzes\/./.test(page) ? "/quizzes" : "/");
 export const path = store(here());
 
 /** The address says the language of the page: after another was chosen, and where a step back leads to a page that was open in the one before. The page stays as it is. */

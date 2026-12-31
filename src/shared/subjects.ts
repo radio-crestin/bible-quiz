@@ -1,4 +1,4 @@
-import { drawOf } from "../shared/random";
+import { drawOf } from "./random";
 
 /** Subjects with the same picture as another one: the book of Daniel is about Daniel. */
 const SAME: Record<string, string> = {
