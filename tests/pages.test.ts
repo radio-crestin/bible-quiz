@@ -995,6 +995,8 @@ describe("a quiz of one's own from our questions", () => {
     await ask(page, "8 questions about nothing we have");
     await page.locator(".turns").waitFor();
     expect(await beside()).toEqual([false, false, false]);
+    await tell({ step: "questions" }); // a quick search never looks for verses: that step isn't ticked
+    expect(await box()).toEqual([1, "", "now", ""]);
     await tell({ done: { title: { ro: "", en: "" }, wanted: 8, questions: [] } });
     await page.locator(".turns").waitFor({ state: "detached" });
     expect([await rows(page), await beside()]).toEqual([8, [true, true, false]]);

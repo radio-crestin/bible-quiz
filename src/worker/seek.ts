@@ -49,7 +49,8 @@ function spansOf(passages: string[]) {
 }
 
 /** `not`: questions that must not come. `kind` is one of ours, never what somebody typed. */
-export async function seek(db: Database, { tags = [], passages = [], words = [], rare = [], kind }: Subject, count: number, not: Iterable<string> = []): Promise<Sought[]> {
+export async function seek(db: Database, { tags: given = [], passages = [], words = [], rare = [], kind }: Subject, count: number, not: Iterable<string> = []): Promise<Sought[]> {
+  const tags = given.filter((tag) => wordsOf(tag.split(",")[0]!).length); // an assistant's may have no word in it
   const about = any(tags.map((tag) => phrase(`xqx ${tag} xqx`, "D")).filter(Boolean)), places = spansOf(passages);
   const said = [...new Set([...words, ...rare])].flatMap((w) => (saying(w, "") ? [{ question: saying(w, "ABD"), verse: saying(w, ""), quiz: saying(w, "ABC"), most: words.includes(w) ? EVERY : RARE }] : []));
   const itself = tags.map((tag) => all([phrase(`xqx ${tag} xqx`, "D"), phrase(tag.split(",")[0]!, "AB")])).join(" | ");

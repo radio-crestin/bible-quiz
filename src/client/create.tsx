@@ -21,16 +21,17 @@ export const useAI = () => useSite()?.ai ?? null;
 const STEPS: Step[] = ["verses", "questions", "choosing"];
 /**
  * Where people say in their own words what quiz they want: one line that grows with what is typed, and the button in it.
- * `works`: what the server does for it now, "sent" before it says so. Then the box itself shows that, and what is done already.
+ * `works`: while it is looked for, the steps that the server told of so far; the last one is being done now. Then the box itself shows them.
  */
-export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step | "sent" | null }) {
+export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step[] | null }) {
   const box = useRef<HTMLTextAreaElement>(null), ready = wish.trim().length > 2 && !busy;
   useLayoutEffect(() => {
     const { style, scrollHeight } = box.current!;
     style.height = "0";
     style.height = `${box.current!.scrollHeight || scrollHeight}px`;
   }, [wish]);
-  const at = works ? STEPS.indexOf(works as Step) : -1, names = [t.stepVerses, t.stepQuestions, t.stepChoosing];
+  const now = works?.at(-1), names = { verses: t.stepVerses, questions: t.stepQuestions, choosing: t.stepChoosing };
+  const isDone = (step: Step) => step !== now && Boolean(works?.includes(step)); // a quick search passes over some: those are never ticked
   return (
     <form class={`wish-box ${works ? "works" : ""}`} aria-busy={Boolean(works)} onSubmit={(e) => (e.preventDefault(), ready && onSend(wish))}>
       {works ? <i class="turns" /> : <Icon name="search" />}
@@ -42,10 +43,10 @@ export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: s
       <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>
       {works && (
         <ol class="steps-now">
-          {names.map((name, i) => <li key={name} class={i < at ? "done" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}><i>{i < at && <Icon name="check" />}</i>{name}{i < at && <span class="spoken">({t.stepDone})</span>}</li>)}
+          {STEPS.map((step) => <li key={step} class={isDone(step) ? "done" : step === now ? "now" : ""} aria-current={step === now ? "step" : undefined}><i>{isDone(step) && <Icon name="check" />}</i>{names[step]}{isDone(step) && <span class="spoken">({t.stepDone})</span>}</li>)}
         </ol>
       )}
-      <div role="status"><span class="spoken">{works ? names[at] ?? "" : ""}</span></div>
+      <div role="status"><span class="spoken">{now ? names[now] : ""}</span></div>
     </form>
   );
 }
