@@ -5,7 +5,7 @@ import { LIMITS } from "../shared/limits";
 import type { Question } from "../shared/quiz";
 import { filled, pick } from "../shared/text";
 import { type Chosen, type Picked, call, wordsOf } from "./api";
-import { Source } from "./find";
+import { Source, namesSources } from "./find";
 import { QuestionForm, problemWords } from "./pages/editor";
 import { Dialog, Icon } from "./ui";
 import { counted, lang, t } from "./words";
@@ -138,7 +138,7 @@ function Ours({ has, full, hidden, onPick, onClose }: { has: Set<string>; full: 
             {found.next !== undefined && <button type="button" class="btn quiet" disabled={busy} onClick={() => void more()}><Icon name="down" />{t.moreQuestions}</button>}
             {stuck && <p class="error" role="alert">{stuck}</p>}
             {found.cut && <p class="notice-box" role="status">{t.onlyFirst.replace("{n}", String(found.cut))}</p>}
-            <p class="fine">{t.source} {found.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>
+            {namesSources && <p class="fine">{t.source} {found.sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
           </>
         )}
       </div>
