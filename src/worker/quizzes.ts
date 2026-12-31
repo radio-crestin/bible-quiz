@@ -7,14 +7,16 @@ import { EBIBLIA, MADE } from "../shared/limits";
 import { isGeneral } from "../shared/random";
 import { LIMITS, type Question, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
-import type { Text } from "../shared/text";
+import { passage } from "../shared/bible";
+import { type Text, filled } from "../shared/text";
 import type { Order, Sort } from "../shared/protocol";
 import type { Viewer } from "./auth";
 import { matching } from "./find";
 import { Media } from "./media";
 import { line } from "./line";
 import { type OnShelf, inOrder } from "./plays";
-import { type Asked, findQuestions, withPublic } from "./questions";
+import { type Asked, distinct, findQuestions, withPublic } from "./questions";
+import { seek } from "./seek";
 
 const PER_PERSON = 200;
 
@@ -266,6 +268,18 @@ export class Quizzes {
   async questions(asked: Asked) {
     need(this.viewer);
     return searching(() => findQuestions(this.db, asked));
+  }
+
+  /** The questions that come closest to a subject, as short as an assistant needs them to choose. No model of ours is asked: it is one itself. */
+  async nearest({ tags, passages, words }: { tags: string[]; passages: string[]; words: string[] }, { category, language = "en", count = 20 }: Pick<Asked, "category" | "language" | "count">) {
+    need(this.viewer);
+    for (const said of passages) if (!passage(said)) throw new Refused("invalid", `passages: "${said}" is not one place in the Bible. Write it like "John 3:16", "Psalms 90" or "1 Samuel 16-18"`);
+    const say = (t: Text) => t[language] || t.en || t.ro;
+    const found = await searching(() => seek(this.db, { tags, passages, words, kind: category }, count));
+    return {
+      questions: found.map((q) => ({ id: q.id, question: say(q.text), right: q.options.filter((o) => o.correct).map((o) => say(o.text)).join("; "), ...(filled(q.reference) && { verse: say(q.reference) }) })),
+      sources: distinct(found.map((q) => q.source)).map(({ name, url }) => ({ name, url })),
+    };
   }
 
   /** A quiz as an assistant writes it, with public questions by their id: whole, each with its source. */

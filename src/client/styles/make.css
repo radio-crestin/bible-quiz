@@ -1,5 +1,5 @@
 /* A quiz from our questions: what they want, what was chosen, and the search by hand */
-.make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(640px, 100%); margin-inline: auto; }
+.make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(640px, 100%); margin-inline: auto; } .make[hidden] { display: none; }
 .make > .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .make h2 { font-size: 1.3rem; scroll-margin-top: 16px; } .make h2:focus { outline: none; }
 /* Where people say what they want: one line that grows, with its button in it. The same on the first page and on the next. */
 .create { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; width: min(640px, 100%); margin-inline: auto; text-align: center; } .home > .create { margin-block: 2px 14px; } .create > * { max-width: 100%; } .create > .wish-box, .create > .error { width: 100%; }
@@ -9,14 +9,21 @@
 .wish-box .round { background: var(--gold); color: var(--ink); } .wish-box .round:disabled { background: var(--mist); }
 .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } @media (min-width: 600px) { .create > .ideas { width: max-content; max-width: calc(100vw - 2 * var(--side)); } } .ideas > * { display: inline-flex; align-items: center; gap: .45em; min-height: 44px; padding: .3em 1em; border-radius: 99px; background: var(--mist); color: var(--blue6); font-size: .95rem; font-weight: 700; line-height: 1.2; text-align: left; text-decoration: none; transition: background .12s; } .ideas > :hover:not(:disabled) { background: #cfdefd; } .ideas .icon { font-size: 1.15em; }
 @media (max-width: 599px) { .home .ideas { flex-wrap: nowrap; justify-content: flex-start; width: calc(100% + 2 * var(--side)); max-width: none; margin-inline: calc(-1 * var(--side)); padding: 2px var(--side); overflow-x: auto; scrollbar-width: none; } .home .ideas > * { flex: none; } }
-.wish-works { text-align: left; display: flex; align-items: center; gap: .6em; font-weight: 700; } .wish-works i { flex: none; width: 1.3em; height: 1.3em; border: 3px solid var(--line); border-top-color: var(--blue5); border-radius: 50%; animation: turn .9s linear infinite; }
+/* While it works: the sign turns where the glass was, and below the wish stands what is being done. A search that takes no time doesn't open the box for a blink. */
+.turns { flex: none; width: 1.35rem; height: 1.35rem; border: 3px solid var(--line); border-top-color: var(--blue5); border-radius: 50%; animation: turn .8s linear infinite; }
+.wish-box.works { flex-wrap: wrap; } .wish-box.works textarea { flex-basis: 50%; }
+.steps-now { flex-basis: 100%; display: grid; gap: 6px; max-height: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; color: var(--soft); animation: steps-open .2s .12s ease-out forwards; }
+.steps-now li { display: flex; align-items: center; gap: 10px; line-height: 1.3; opacity: .65; transition: opacity .15s; } .steps-now li:is(.now, .done) { opacity: 1; } .steps-now .now { font-weight: 700; color: var(--ink); }
+.steps-now i { flex: none; display: grid; place-items: center; width: 1.35rem; } .steps-now i::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--field); } .steps-now .now i::before { background: var(--blue5); } .steps-now .done i::before { content: none; } .steps-now .done .icon { color: var(--good); }
+@keyframes steps-open { to { max-height: 9em; padding: 2px 0 10px; } }
+.wish-failed { display: grid; justify-items: center; gap: 8px; } .wish-failed .link { overflow-wrap: anywhere; }
 .picked, .to-pick { display: grid; } .picked { counter-reset: nth; } :is(.picked, .to-pick) li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; } :is(.picked, .to-pick) li + li { border-top: 2px solid var(--line); }
 .picked li::before { counter-increment: nth; content: counter(nth); flex: none; min-width: 1.5em; font: 800 1rem/1.35 var(--loud); color: var(--soft); }
 .picked .took-out { align-items: center; min-height: 66px; color: var(--soft); } .took-out p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .took-out .link { padding-inline: 0; } .picked .took-out::before { counter-increment: none; content: ""; }
 .asked { flex: 1; min-width: 0; overflow-wrap: anywhere; } .asked strong { display: block; line-height: 1.3; } .asked small { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: .92rem; color: var(--soft); } .asked b { display: flex; gap: .3em; color: var(--good); } .asked b .icon { flex: none; margin-top: .15em; }
 .make-end { position: sticky; z-index: 1; bottom: 0; display: grid; gap: 8px; margin: 0 -4px -6px; padding: 10px 4px 6px; background: linear-gradient(#fff0, #fff 14px); } @media (max-width: 759px) { :root:has(.menu) .make-end { bottom: calc(64px + env(safe-area-inset-bottom)); } } /* within reach however long the list is */
 .make > .by-hand-search { display: block; padding-block: 12px; } .by-hand-search summary { display: flex; align-items: center; gap: .6em; min-height: 44px; font: 800 1.1rem/1.2 var(--loud); cursor: pointer; list-style: none; } .by-hand-search summary::-webkit-details-marker { display: none; } .by-hand-search summary .icon { color: var(--blue5); } .by-hand-search[open] summary { margin-bottom: 10px; } .by-hand-search .find-box, .by-hand-search > .fine { margin-bottom: 8px; }
-@media (prefers-reduced-motion: reduce) { .wish-works i { animation-duration: 4s; } }
+@media (prefers-reduced-motion: reduce) { .turns { animation-duration: 4s; } .steps-now { animation-duration: .01s; } }
 
 
 /* Once it is made: where it is kept, and who else may play it */

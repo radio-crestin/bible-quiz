@@ -3,12 +3,12 @@ import { nameOf } from "../../shared/names";
 import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import type { OwnResult } from "../../shared/results";
-import { type QuizCard, changeGame, useWho } from "../api";
+import { changeGame, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
-import { PLACES_MS } from "../pace";
+import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
@@ -16,7 +16,7 @@ import { Dialog, Icon, IsAway, LeaderboardEvery, Loading, NameField, PlayOrHost,
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
-import { StartDialog } from "../start";
+import { Suggestions, useMoved } from "../suggested";
 import { PickQuiz, RoomCard } from "./host";
 
 /** What the phones show around the questions. They show everything: a big screen is an extra. */
@@ -189,15 +189,15 @@ export function Board({ view, me, always }: { view: View; me: Me; always?: boole
 
 const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
 /** What to play next, for everyone who is there at the end. */
-export function Suggested({ view, me }: { view: View; me: Me }) {
-  const [open, setOpen] = useState<QuizCard | null>(null);
-  const leads = opened(view, me);
-  // Whoever leads takes everyone along. A guest is asked how to play it, as the game here is not theirs.
-  const next = (quiz: QuizCard) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : leads ? changeGame(view.code, quiz.id) : setOpen(quiz));
+export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">) {
+  const leads = opened(view, me), moved = useMoved(view);
+  if (view.way === "online" || view.way === "alone") return <NextOnes quizId={view.quizId} onPick={(quiz) => (view.way === "online" ? playOnline(quiz.id, { replace: true }) : changeGame(view.code, quiz.id))} />;
+  // Whoever opened the game takes everyone along; the others say what they would like.
   return (
     <>
-      <NextOnes quizId={view.quizId} hint={leads && view.way !== "alone" ? t.pickAnotherHint : undefined} onPick={next} />
-      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
+      <Suggestions view={view} chooses={leads} say={say} />
+      {leads ? <NextOnes quizId={view.quizId} hint={t.pickAnotherHint} onPick={(quiz) => moved() || changeGame(view.code, quiz.id)} />
+        : <NextOnes quizId={view.quizId} title={t.suggestTitle} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />}
     </>
   );
 }
@@ -208,9 +208,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens && !isSolo(view) ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
+  const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
+  if (waiting) return <Suspense view={view} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}
@@ -228,7 +228,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      <Suggested view={view} me={me} />
+      <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}

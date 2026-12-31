@@ -130,6 +130,8 @@ export const media = pgTable("media", {
 
 /** How many quizzes were asked for in words in a day, for all domains together: they cost the one who runs them all. migrations/0006_wish.sql. */
 export const wish = shared.table("wish", { day: text().notNull(), who: text().notNull(), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.day, t.who] })]);
+/** How many a day somebody may, where an owner of this domain said so: migrations/0011_wish_limit.sql. */
+export const wishLimit = pgTable("wish_limit", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), searches: integer().notNull() });
 
 /** How many emails went out in a day, from all domains together: they share one sender's good name. */
 export const mail = shared.table("mail", { day: text().notNull(), what: text().notNull(), n: integer().notNull(), asked: integer().notNull().default(1) }, (t) => [primaryKey({ columns: [t.day, t.what] })]);
@@ -145,3 +147,12 @@ export const quizSearch = pgTable("quiz_search", { id: text().primaryKey(), them
 export const questionSearch = pgTable("question_search", {
   n: whole().generatedAlwaysAsIdentity(), id: text().primaryKey(), quizId: text("quiz_id").notNull(), nth: integer().notNull(), refs: text().notNull(), words: tsvector().notNull(),
 }, (t) => [index("question_search_words").using("gin", t.words), index("question_search_quiz").on(t.quizId), uniqueIndex("question_search_n").on(t.n)]);
+
+// ---------------------------------------------------------------- the Bible, and which of its verses the questions are about: migrations/0010_verses.sql
+
+/** Every verse in each language of the site, once for all domains. src/worker/verses.ts fills it. */
+export const verse = shared.table("verse", { lang: text().$type<"ro" | "en">().notNull(), at: integer().notNull(), said: text().notNull(), words: tsvector().notNull().generatedAlwaysAs(sql`words(said, 'A'::"char")`) }, (t) => [primaryKey({ columns: [t.lang, t.at] }), index("verse_words").using("gin", t.words)]);
+/** The database fills it itself, beside question_search. */
+export const questionVerse = pgTable("question_verse", {
+  n: whole().notNull().references(() => questionSearch.n, { onDelete: "cascade" }), chapter: integer().notNull(), first: integer().notNull(), last: integer().notNull(),
+}, (t) => [index("question_verse_chapter").on(t.chapter), index("question_verse_n").on(t.n)]);
