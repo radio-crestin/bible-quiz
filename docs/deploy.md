@@ -47,7 +47,7 @@ The owner has **Admin** beside the other pages, at `/admin`: who plays right now
 ## Several copies
 `REDIS_URL=redis://:password@redis:6379` lets several copies of the site run beside each other, as one site. Whoever comes may be led to any of them, each time to another one: the proxy needs no "sticky" sessions.
 
-**How it works.** All games are dealt out in 128 shares, and each copy has some of them. PostgreSQL's locks say which: a copy has a share for as long as its connection holds that lock, and it saves over the same connection, so two copies can never save the same game (`src/host/shares.ts`). A phone at another copy than its game's is passed on through Redis, and nobody notices (`src/host/link.ts`). Redis also counts the limits, once for all copies, and lends the pages' files between two versions while a new one comes.
+**How it works.** All games are dealt out in 128 shares, and each copy has some of them. PostgreSQL's locks say which: a copy has a share for as long as its connection holds that lock, and it saves over the same connection, so two copies can never save the same game (`src/host/shares.ts`, `locks.ts`). A phone at another copy than its game's is passed on through Redis, and nobody notices (`src/host/link.ts`). Redis also counts the limits, once for all copies, and lends the pages' files between two versions while a new one comes.
 
 **What stops, and what then happens**
 | | |

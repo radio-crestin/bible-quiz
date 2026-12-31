@@ -11,7 +11,8 @@ import { live, liveAlarm } from "../db/schema";
 import { type Database, list } from "./db";
 import { netOf } from "./held";
 import { Away, type Link, Unheard } from "./link";
-import { type Look, ONLY_ONE, SHARES, comeIn, deal, lock, look, shareOf, takeNoMore, unlock } from "./shares";
+import { type Look, comeIn, lock, look, mayServe, takeNoMore, unlock } from "./locks";
+import { SHARES, deal, shareOf } from "./shares";
 
 export const SAVE_MS = 250;
 const IDLE_MS = 90_000; // an object nobody used for this long leaves the memory, not the database; longer than `away` lasts, or it would be given back twice
@@ -904,7 +905,7 @@ export class LiveHost {
     client.on("error", () => {}); // the query that waits hears of it, or "end" follows
     try {
       await client.query(ALIVE);
-      for (let told = false; !(await client.query<{ got: boolean }>(`SELECT pg_try_advisory_lock${this.link ? "_shared" : ""}($1) AS got`, [ONLY_ONE])).rows[0]!.got; await new Promise((ok) => setTimeout(ok, 500))) {
+      for (let told = false; !(await mayServe(client, Boolean(this.link))); await new Promise((ok) => setTimeout(ok, 500))) {
         if (!told) console.log("Another process has the live objects: waiting until it stops");
         told = true;
       }

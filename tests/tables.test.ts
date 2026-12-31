@@ -62,6 +62,7 @@ const PLAIN: Record<string, { why: string; made?: string[] }> = {
   "src/host/db.ts": { why: "how a write begins and ends", made: ["begin"] },
   "src/host/migrate.ts": { why: "the migrations themselves", made: ["`SET LOCAL search_path TO ${part === null ?", "`SET LOCAL lock_timeout = ${Math.trunc(wait)}", "`CREATE SCHEMA IF NOT EXISTS ${escapeIdentifier(part)}`", "await readFile(join(folder, name)"] },
   "src/host/copy.ts": { why: "moves the old site's data, table by table", made: ["`SELECT ${columns.map(", "`TRUNCATE ${[...all.map(", "`INSERT INTO ${quoted(table.name)} (${names})", "`SELECT setval(pg_get_serial_sequence($1, $2), coalesce((SELECT max(${quoted("] },
+  "src/host/locks.ts": { why: "PostgreSQL's locks between the site's copies, which last as long as the connection they were taken on: Drizzle takes any" },
   "src/host/live.ts": { why: "who has the games, and the kinds of its columns", made: ["ALIVE", 'types[i] ?? "text"'] },
   "src/server.ts": { why: "whether the database answers" }, "src/prepare.ts": { why: "that only one runs" }, "src/db/schema.ts": { why: "columns that the database makes itself", made: ["how"] },
   "src/host/testing.ts": { why: "only for tests", made: ["{ text: sql.replace(", "`CREATE DATABASE", "`DROP DATABASE"] },

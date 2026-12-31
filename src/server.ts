@@ -9,13 +9,14 @@
 import { Database } from "./host/db";
 import { Link } from "./host/link";
 import { LiveHost } from "./host/live";
+import { Across } from "./host/locks";
 import { missing } from "./host/migrate";
 import { type Handler, files, limiter, newest, serve } from "./host/serve";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { PIECE } from "./shared/media";
-import { Across, Alone } from "./worker/alone";
+import { Alone } from "./worker/alone";
 import { closed } from "./worker/closed";
 import app, { shelfChanged } from "./worker/index";
 import { Media } from "./worker/media";
