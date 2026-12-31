@@ -39,7 +39,7 @@ export const ONLINE = {
   noTimer: ["Fără cronometru: orice răspuns corect ia toate punctele, oricât te gândești.", "No timer: every right answer gets all its points, however long you think."],
   noRush: ["Fără grabă: viteza nu contează", "No rush: speed doesn't count"],
   goNext: ["Mai departe", "Next"],
-  waitsForNext: ["Așteptăm să meargă jocul mai departe.", "Waiting for the game to move on."],
+  waitsForNext: ["Acum așteptăm.", "Now we wait."],
   levelMore: ["și încă {n} pe același loc", "and {n} more in the same place"],
   aboutQuiz: ["Despre întrebări", "About the questions"],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],

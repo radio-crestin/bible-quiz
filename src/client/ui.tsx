@@ -196,7 +196,7 @@ export function Ask({ question, yes, no = t.cancel, onYes, onClose, children }: 
 /** `off`: it can't be changed now, as its hint says. */
 export function Switch({ on, title, hint, icon, off, onChange }: { on: boolean; title: string; hint: string; icon?: IconName; off?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" class="switch" role="switch" aria-checked={on} aria-disabled={off} onClick={() => !off && onChange(!on)}>
+    <button type="button" class="switch" role="switch" aria-checked={on} aria-disabled={off || undefined} onClick={() => !off && onChange(!on)}>
       <i /><span><strong>{title}</strong><small>{hint}</small></span>{icon && <Icon name={icon} />}
     </button>
   );

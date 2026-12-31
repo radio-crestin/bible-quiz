@@ -421,6 +421,7 @@ function Podium({ view }: { view: View }) {
       <i class="beam left" /><i class="beam" />
       <h1>{isSolo(view) ? t.wellPlayed : top.length ? t.winners : t.thanks}</h1>
       {isSolo(view) && view.top?.slice(0, 1).map((p) => <p key={p.id} class="by-myself"><strong>{p.name}</strong><span>{counted(p.score, "point")}</span></p>)}
+      {view.level && age >= PLACES_MS[0] && !view.teams ? <p class="level pop">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
       <div class={`stands of-${top.length}`}>
         {[1, 0, 2, 3].map((i) => {
           const p = top[i];
@@ -431,7 +432,6 @@ function Podium({ view }: { view: View }) {
           );
         })}
       </div>
-      {view.level && shown > 0 && !view.teams ? <p class="level pop">{fill(t.levelMore, { n: num(view.level) })}</p> : null}
     </div>
   );
 }

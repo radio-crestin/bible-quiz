@@ -57,9 +57,7 @@ export class GameRoom extends LiveObject<Env> {
   private readonly big = new Set<LiveSocket>();
   /** Whoever opened the game, on their host's page or among the players. */
   private readonly hosts = new Set<LiveSocket>();
-  /** Since when none of them is there, or 0; and which of these times the players were told of, as another one may press now. */
-  private unledAt = 0;
-  private lentAt = 0;
+  private up = false;
   /** The players who are connected, each with one socket: whoever opens the game elsewhere loses the one before. */
   private readonly present = new Set<string>();
   private noted: string | null = null;
@@ -94,6 +92,7 @@ export class GameRoom extends LiveObject<Env> {
     this.fresh = new Map(kv.get<[string, number][]>("fresh"));
     for (const ws of ctx.getWebSockets()) this.place(ws, ws.deserializeAttachment() as Seat);
     this.game?.restarted(this.here(), Date.now(), ctx.away);
+    this.up = true; // everybody has their seat again
     this.watchLead(Date.now());
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -291,8 +290,10 @@ export class GameRoom extends LiveObject<Env> {
     if (!this.game) return this.erase();
     // Online the room closes while people may still look at how it ended, and report a question.
     if (now >= this.expires) return this.game.state.way === "online" ? this.end() : this.erase();
-    if (this.lends && this.lentAt !== this.unledAt) {
-      this.lentAt = this.unledAt;
+    const { state } = this.game;
+    if (this.lends && state.lentAt !== state.unledAt) {
+      state.lentAt = state.unledAt;
+      this.save();
       this.showAll(now);
     }
     const { expected } = this.game.state;
@@ -416,7 +417,7 @@ export class GameRoom extends LiveObject<Env> {
       case "enter": // the team may be full by now, or gone
         return this.choose(seat, now, (teams, me) => typeof m.key === "string" && teams.enter(me, m.key)) || send(ws, { t: "refused", why: "team" });
       case "timer":
-        if ((seat.host || this.leads(seat)) && typeof m.on === "boolean" && game.setTimer(m.on)) this.changed(now);
+        if ((seat.host || this.leads(seat)) && typeof m.on === "boolean" && game.setTimer(m.on)) (this.watchLead(now), this.changed(now));
         return;
       case "leaderboard": {
         const { every } = m;
@@ -461,7 +462,7 @@ export class GameRoom extends LiveObject<Env> {
       if (m.role === "host" && !host) return send(ws, { t: "refused", why: "host" });
       this.sit(ws, { role: m.role, id: null, host });
       this.show(ws, now);
-      if (m.role === "screen" || this.lentAt) this.crowd(now);
+      if (m.role === "screen" || this.game!.state.lentAt) this.crowd(now);
       return;
     }
     if (m.role !== "player") return;
@@ -625,7 +626,8 @@ export class GameRoom extends LiveObject<Env> {
 
   /** Without a timer nothing goes on until somebody presses: once whoever leads has been gone, or has looked at something else, for a while, the first player here may press too, until they are back. */
   private get lends(): boolean {
-    return this.unledAt > 0 && Date.now() >= this.unledAt + LENDS_MS && this.mayLend;
+    const { unledAt = 0 } = this.game!.state;
+    return unledAt > 0 && Date.now() >= unledAt + LENDS_MS && this.mayLend;
   }
   private get mayLend(): boolean {
     const { waits, state } = this.game!;
@@ -634,12 +636,13 @@ export class GameRoom extends LiveObject<Env> {
 
   /** Whether whoever opened the game is there: on their host's page or a big screen of their own, or playing with the game in front of them. */
   private watchLead(now: number) {
-    if (!this.game) return;
+    if (!this.up || !this.game?.waits) return;
+    const { state } = this.game;
     const looks = ({ role, id }: Seat) => role !== "player" || Boolean(id && !this.game!.players.get(id)?.away);
     const there = [...this.hosts].some((ws) => looks(this.seats.get(ws)!));
-    if (there === !this.unledAt) return;
-    this.unledAt = there ? 0 : now;
-    if (!there && this.mayLend) this.ctx.waitUntil(this.schedule());
+    if (there === !state.unledAt) return;
+    state.unledAt = there ? 0 : now;
+    this.save();
   }
 
   /** Online, at the end: the results of those who agreed go on the quiz's leaderboard. The game ends well even if that fails. */
@@ -714,8 +717,8 @@ export class GameRoom extends LiveObject<Env> {
   private crowd(now: number) {
     const game = this.game!;
     const inLobby = game.state.phase === "lobby";
-    const together = inLobby || (!game.led && (game.state.phase === "podium" || game.state.held || game.waits)) || this.lentAt > 0; // another one may lead now, or end the pause
-    if (!this.unledAt) this.lentAt = 0;
+    const together = inLobby || (!game.led && (game.state.phase === "podium" || game.state.held || game.waits)) || Boolean(game.state.lentAt); // another one may lead now, or end the pause
+    if (!game.state.unledAt) game.state.lentAt = 0;
     if (game.state.way === "online" && game.state.phase === "lobby") {
       this.gather(now);
       if (game.tick(now)) return this.changed(now);
@@ -833,7 +836,7 @@ export class GameRoom extends LiveObject<Env> {
   /** An online lobby with somebody in it always wakes in the end, for its start, for robots, or once whoever left it is not expected any more. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
   private schedule() {
     const { due, state } = this.game!;
-    const lends = this.unledAt && this.lentAt !== this.unledAt && this.mayLend ? this.unledAt + LENDS_MS : Infinity;
+    const lends = state.unledAt && state.lentAt !== state.unledAt && this.mayLend ? state.unledAt + LENDS_MS : Infinity;
     return this.ctx.storage.setAlarm(Math.min(lends, due ?? Infinity, state.robotsAt || Infinity, state.goneAt || Infinity, this.expires));
   }
 

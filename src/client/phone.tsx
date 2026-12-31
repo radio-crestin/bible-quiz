@@ -54,7 +54,7 @@ export function GoOn({ view, say, label, byKeys = true }: { view: View; say: Liv
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{label ?? (view.index + 1 < view.total ? t.readOn : t.seeResult)}</span><Icon name="next" /></button>;
+  return <button type="button" class={label ? "btn go step" : "btn go"} aria-label={label} title={label} onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{label ?? (view.index + 1 < view.total ? t.readOn : t.seeResult)}</span><Icon name="next" /></button>;
 }
 
 /** Without a clock, for whoever leads and plays too: the next step, whichever it is. A question whose answers are on their way needs no press, unless it is read aloud. */
@@ -251,7 +251,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, n
   const bar = goes ? { way: "goes" as const, since: view.opensAt, until: view.closesAt } : told ? { way: timed ? "fills" as const : "off" as const, since: view.since, until: view.movesAt! } : open ? { ...wait, way: "off" as const } : wait;
   const note = told ? <Verse slide={slide} />
     : !open ? (slide.points === USUAL_POINTS ? t.getReady : worth(slide.points!))
-    : goes && view.untimed && !goOn ? (press ? <>{mine ? `${t.sent} ` : slide.many ? `${t.pickAll} · ` : ""}{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : mine ? <>{t.sent} {t.waitsForNext}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!))
+    : goes && view.untimed && !goOn ? (press ? <>{mine && `${t.sent} `}{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : mine ? <>{t.sent} {t.waitsForNext}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!))
     : goes && (mine ? <>{t.sent} {!goOn && fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</> : slide.many ? t.pickAll : slide.points !== USUAL_POINTS && worth(slide.points!));
   const why = told && !seen && slide.explanation && (
     <div key="why" class="why-sheet" tabIndex={0} role="region" aria-label={t.explanation}>{goOn && slide.text && <h1><Words of={slide.text} /></h1>}<Why slide={slide} /></div>
@@ -287,7 +287,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, n
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : goes && view.untimed ? <NoRush /> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+        {told && view.held && !goOn ? <p class="on-hold" role="status">{t.isPaused}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : goes && view.untimed ? press && slide.many && !mine ? <p class="no-rush">{t.pickAll}</p> : <NoRush /> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
           <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
         </TimeBar>}
         {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{t.whoChose}</span></button>}

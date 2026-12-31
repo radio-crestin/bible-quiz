@@ -132,7 +132,7 @@ For an assistant, and for the one in the browser. "Signed in" is refused without
 
 The code is the key to a game: whoever has it can come in, and can open its big screen, which shows the names that a hall sees. Who only has the code, and has not typed a name yet, is told no names.
 
-What each may say. "Leader" is the host or, among friends, whoever opened the game (once they are gone, the first one there).
+What each may say. "Leader" is the host or, among friends, whoever opened the game (once they are gone, the first one there). In a game without a timer nothing goes on until somebody presses `next`: once the leader has been gone, or has looked at something else, for 20 seconds, the first player there may say that too, until the leader is back.
 
 | Message | Who |
 |---|---|
@@ -143,7 +143,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
-| `next`, `auto`, `leaderboard`, `again` | leader |
+| `next`, `auto`, `timer`, `leaderboard`, `again` | leader |
 | `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `move`, `end` | host |
 
 What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every field of `View` (`src/shared/protocol.ts`) is there. Three rules hold for all of them:

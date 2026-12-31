@@ -165,6 +165,49 @@ describe("before a game", () => {
     await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
   }));
 
+  test("the timer can be turned off where a game starts, but not online; then nothing counts down, and Next is only for whoever started it", () => visit(async (page) => {
+    const timer = page.getByRole("switch", { name: /^Timer/ }), isOn = async () => [await timer.getAttribute("aria-checked"), await timer.getAttribute("aria-disabled")];
+    const opens = async () => {
+      await page.goto(`${SITE}/`);
+      await page.locator("main button").filter({ hasText: /\d questions/ }).first().click();
+      await asksHow(page, "How do you want to play?");
+    };
+    await opens();
+    await choose(page, "With friends");
+    expect(await isOn()).toEqual(["true", null]);
+    await timer.click();
+    expect(await isOn()).toEqual(["false", null]);
+    await choose(page, "Online");
+    await timer.dispatchEvent("click"); // it says that it can't be pressed, and nothing comes of it
+    expect(await isOn()).toEqual(["true", "true"]);
+    await page.getByText("Online games always have a timer.").waitFor();
+    await opens(); // as they chose it last
+    await choose(page, "With friends");
+    expect(await isOn()).toEqual(["false", null]);
+    await button(page, "Continue").click();
+    await asksHow(page, "Is everyone in the same room?");
+    await button(page, "Play").click();
+    await page.locator("#name").waitFor();
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    await page.locator(".pace").waitFor();
+    expect(await page.locator(".pace label:has(:checked) b").innerText()).toBe("You press, no timer");
+    const dan = await Seat.player((await page.evaluate("location.pathname") as string).slice(-6), { name: "Dan" });
+    expect(dan.view!.untimed).toBe(true);
+    await button(page, "Start the game").click();
+    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+    await page.getByText("No rush: speed doesn't count").or(page.getByText("Pick all the right answers")).first().waitFor();
+    expect(await page.locator(".time").count()).toBe(0);
+    await page.getByText("0 of 2 answered").waitFor();
+    dan.answer(0);
+    await page.getByText("1 of 2 answered").waitFor();
+    dan.next();
+    await Bun.sleep(750); // sooner, a press is taken for the second one of a double tap
+    expect(dan.view!.phase).toBe("open");
+    await button(page, "Next").click();
+    await dan.phase("reveal");
+  }));
+
   test("a double tap on Continue, or Enter held down, only shows the room question: no game begins", () => visit(async (page) => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();

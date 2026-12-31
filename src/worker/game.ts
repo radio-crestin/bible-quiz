@@ -72,6 +72,8 @@ export interface State extends Played {
   expected?: boolean; // and whether somebody is known to be on the way to them
   goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
   untimed?: boolean; // no clock: each question, and each step after it, waits for whoever leads. Never online
+  unledAt?: number; // without a clock: since when whoever opened the game is not there, or 0
+  lentAt?: number; // and for which of these times the players were told that another one may press
   apart?: boolean; // by a link: whoever opened the game said that not everyone is in one room
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's

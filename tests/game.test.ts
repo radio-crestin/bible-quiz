@@ -3,7 +3,8 @@ import { quizProblems, playable } from "../src/shared/check";
 import type { Question, Slide } from "../src/shared/quiz";
 import { quizSchema } from "../src/shared/quiz";
 import { leaderboardsAfter, pointsFor } from "../src/shared/score";
-import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, READY_MS, WATCH_MORE_MS } from "../src/worker/game";
+import type { Way } from "../src/shared/protocol";
+import { Game, GRACE_MS, LEAD_MS, MAX_PLAYERS, type Played, READY_MS, WATCH_MORE_MS } from "../src/worker/game";
 import { NAME_MOST, SAID, THINGS, funnyName, nameOf } from "../src/shared/names";
 
 const t = (s: string) => ({ ro: s, en: s });
@@ -376,6 +377,91 @@ describe("names", () => {
     expect(typeof game.join("3", "Robotel", "h", new Set(), 0)).toBe("object");
     game.remove("3");
     expect(game.players.size).toBe(1);
+  });
+});
+
+describe("a game without a timer", () => {
+  const ways = ["hall", "friends"] as const;
+  const free = (way: Way, slides: Slide[] = [ask(), ask()], over: Partial<Played> = {}) => {
+    const game = Game.create("123456", { title: t("Quiz"), slides, auto: true, ...over }, 0, way, false, true);
+    for (const n of way === "alone" ? ["Ana"] : ["Ana", "Dan", "Eva"]) game.join(n, n, "hash", new Set(), 0);
+    return game;
+  };
+  const DAYS = 3 * 86_400_000;
+
+  test("a question stays open until whoever leads goes on, also once everyone has answered, and so does each step after it", () => {
+    for (const way of ways) {
+      const game = free(way, [ask(), ask(), { type: "info", text: t("Rest"), body: t("") }, ask()], { leaderboardEvery: 1 });
+      const at = opened(game), stays = (phase: string, now: number) => {
+        expect([phase, game.due, game.tick(now + DAYS), game.state.phase as string]).toEqual([phase, null, false, phase]);
+        for (const role of ["host", "screen", "player"] as const) expect(game.view(role, now, all, role === "player" ? "Dan" : undefined)).toMatchObject({ untimed: true, closesAt: 0 });
+        expect(game.view("player", now, all, "Dan").movesAt).toBe(0);
+      };
+      stays("open", at);
+      expect(game.answer("Ana", 0, [0], at + 100)).toBe(true);
+      expect(game.answer("Dan", 0, [0], at + DAYS)).toBe(true); // however long they think
+      expect(game.answer("Eva", 0, [1], at + DAYS)).toBe(true);
+      expect(game.allAnswered(all)).toBe(false);
+      stays("open", at + DAYS);
+      const steps: string[] = [];
+      let now = at + DAYS;
+      while (game.state.phase !== "podium") {
+        if (game.state.phase === "ready") game.tick(now += READY_MS);
+        else {
+          stays(game.state.phase, now);
+          game.next(game.state.phase, game.state.index, now);
+        }
+        steps.push(`${game.state.phase} ${game.state.index}`);
+      }
+      expect(steps).toEqual(["reveal 0", "board 0", "ready 1", "open 1", "reveal 1", "board 1", "info 2", "ready 3", "open 3", "reveal 3", "podium 3"]);
+    }
+  });
+
+  test("every right answer has all the question's points, however late, and many may be level: whoever is not named is counted", () => {
+    const names = ["Ana", "Dan", "Eva", "Ion", "Ruth", "Marta"], game = free("hall", [ask({ points: 3000 })]);
+    for (const n of names.slice(3)) game.join(n, n, "hash", new Set(), 0);
+    const at = opened(game);
+    names.slice(0, 5).forEach((n, i) => game.answer(n, 0, [0], at + i * 500_000));
+    game.answer("Marta", 0, [1], at);
+    game.next("open", 0, at + DAYS);
+    expect([...game.players.values()].map((p) => p.result!.points)).toEqual([3000, 3000, 3000, 3000, 3000, 0]);
+    game.next("reveal", 0, at + DAYS);
+    const { top, level } = game.view("screen", at + DAYS, all);
+    expect([top!.map((p) => p.rank), level]).toEqual([[1, 1, 1], 2]);
+    expect(game.view("player", at + DAYS, all, "Ion").me!.rank).toBe(1);
+  });
+
+  test("alone the own answer ends the question, and the game then waits for its player", () => {
+    const game = free("alone");
+    const at = opened(game);
+    expect(game.due).toBeNull();
+    game.pause(at + 1000);
+    game.resume(at + DAYS);
+    expect([game.state.phase, game.due]).toEqual(["open", null]);
+    game.answer("Ana", 0, [0], at + DAYS + 1000);
+    expect(game.allAnswered(new Set(["Ana"]))).toBe(true);
+    game.close(at + DAYS + 1000);
+    expect([game.view("player", at, all, "Ana").me!.score, game.due]).toEqual([1000, null]);
+    for (const on of [false, true]) game.setAuto(on, at + DAYS + 2000); // a window that lay over the answer moves nothing
+    expect(game.due).toBeNull();
+    expect(game.next("reveal", 0, at + DAYS + 3000)).toBe(true);
+  });
+
+  test("is chosen until the start, kept for the next game, never online, and a pause changes nothing in it", () => {
+    for (const way of ways) {
+      const game = free(way);
+      expect([game.setTimer(true), game.state.untimed, game.setTimer(true), game.setTimer(false)]).toEqual([true, false, false, true]);
+      const at = opened(game);
+      expect(game.setTimer(true)).toBe(false);
+      for (const on of [true, false, true]) game.setAuto(on, at);
+      expect([game.due, game.state.held]).toEqual([null, false]);
+      game.finish(at);
+      game.again(at, { title: t("Another"), auto: true });
+      expect(game.view("host", at, all)).toMatchObject({ phase: "lobby", untimed: true });
+    }
+    const online = free("online");
+    expect([online.state.untimed, online.setTimer(false)]).toEqual([false, false]);
+    expect(start().view("player", 0, all, "Ana").untimed).toBeUndefined();
   });
 });
 

@@ -228,3 +228,7 @@ button.tile:hover:not(:disabled) { background-image: linear-gradient(#ffffff17 0
 /* No clock: these words stand where it would be. */
 .no-rush { font: 700 clamp(1rem, 2.4dvh, 1.3rem)/1.2 var(--loud); text-align: center; text-wrap: balance; } .ask-scene .no-rush { font-size: 1.3em; }
 .level { font-weight: 700; text-align: center; }
+/* The next step, beside the name, the place and the points; beside "Send" there is only room for its arrow. */
+.go.step { flex: none; padding-inline: .7em .55em; font-size: 1.08rem; gap: .3em; } .play .mine-foot:has(.go + .step) .step { width: 54px; padding: 0; } .go + .step span { display: none; }
+@media (max-width: 480px) { .mine-foot:has(.step) { gap: 7px; } .mine-foot:has(.step) .my-place { padding-inline: .5em; } .go:has(+ .step) { flex: none; padding-inline: .7em; } }
+@media (max-width: 359px) { .mine-foot:has(.step) > strong { display: none; } .mine-foot:has(.away-now, .team-tag) .step { width: 54px; padding: 0; } .mine-foot:has(.away-now, .team-tag) .step span { display: none; } }

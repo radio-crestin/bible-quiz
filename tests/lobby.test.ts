@@ -69,6 +69,7 @@ const line = (room: Kept, seat: unknown): Phone => {
     send: (sent: string) => {
       const m = JSON.parse(sent) as ToClient;
       if (m.t === "view") phone.views.push(m);
+      if (m.t === "tally" && phone.views.length) Object.assign(phone.views.at(-1)!, { answered: m.answered });
       if (m.t === "joined") phone.joined = m;
     } };
   room.sockets.push(phone);
@@ -524,6 +525,49 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
   await says(room, dan, { t: "auto", on: true });
   await pass(room, 5000);
   expect(now(dan)).toMatchObject({ index: 1, held: false });
+});
+
+test("without a timer whoever leads goes on; when they are gone or look away for a while, the first player who is there may too, until they are back", async () => {
+  const token = "the-one-who-opened-it", away = 20_000;
+  const now = (phone: Phone) => phone.views.at(-1)!;
+  for (const way of ["friends", "hall"] as const) {
+    const room = one(rooms, `free-${way}`), plays = way === "friends";
+    await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", way, false, true);
+    const comesIn = async (name: string, host = false) => {
+      const phone = line(room, { role: "player", id: null, host });
+      await says(room, phone, { t: "join", name });
+      return phone;
+    };
+    const opens = async () => { const phone = line(room, { role: null, id: null, host: false }); await says(room, phone, { t: "hello", role: "host", token }); return phone; };
+    let host = plays ? await comesIn("Ana", true) : await opens();
+    const [dan, eva] = [await comesIn("Dan"), await comesIn("Eva")], presses = (phone: Phone) => says(room, phone, { t: "next", phase: now(phone).phase, index: now(phone).index });
+    await presses(host);
+    await pass(room, READY_MS + 1000);
+    for (const p of [dan, eva, ...(plays ? [host] : [])]) await says(room, p, { t: "answer", index: 0, choice: [0] });
+    await pass(room, 600_000);
+    if (plays) expect(now(host)).toMatchObject({ phase: "open", answered: 3, me: { leads: true } }); // as many as answered: told as they do
+    for (const p of [dan, eva]) await presses(p);
+    expect([now(dan).phase, now(dan).me!.leads]).toEqual(["open", false]);
+    await says(room, eva, { t: "away", on: true });
+    if (plays) await says(room, host, { t: "away", on: true });
+    else await drops(room, host);
+    await pass(room, away - 1000);
+    await presses(dan);
+    expect([way, now(dan).phase, now(dan).me!.leads]).toEqual([way, "open", false]);
+    await pass(room, 2000);
+    expect([way, now(dan).me!.leads, now(eva).me!.leads]).toEqual([way, true, false]);
+    await presses(eva);
+    expect(now(dan).phase).toBe("open");
+    await presses(dan);
+    expect([way, now(dan).phase, now(dan).me!.result!.points]).toEqual([way, "reveal", 1000]);
+    if (plays) await says(room, host, { t: "away", on: false });
+    else host = await opens();
+    expect([way, now(dan).me!.leads]).toEqual([way, false]);
+    await presses(dan);
+    expect(now(dan).phase).toBe("reveal");
+    await presses(host);
+    expect(now(dan)).toMatchObject({ phase: "board", index: 0 });
+  }
 });
 
 test("whoever opened the game says at any time whether all are in one room, and has its players at hand to the end; nobody else does", async () => {
