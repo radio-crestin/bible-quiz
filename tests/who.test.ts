@@ -37,7 +37,7 @@ const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz
 
 const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
 let ana: Person, dan: Person, owner: Person, visitor: Person;
-let her: { id: string; quiz: string; asked: string; code: string; report: number };
+let her: { id: string; quiz: string; asked: string; code: string; report: number; file: string };
 let guest: Seat;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -55,7 +55,11 @@ beforeAll(async () => {
   await guest.phase("open");
   expect((await new Person().send("POST", `/api/games/${code}/reports`, { ...guest.joined, question: asked, answer: hers.wrote })).status).toBe(204);
   const [{ id: report }] = (await sql(`SELECT id FROM report WHERE quiz_id = '${quiz}'`));
-  her = { id: (await ana.send("GET", "/api/me")).body.id, quiz, asked, code, report: Number(report) };
+  // A picture that no quiz has yet: it could be deleted.
+  const png = new Uint8Array(await Bun.file("public/icon-512.png").arrayBuffer()), { id: file } = (await ana.send("POST", "/api/media", { size: png.length })).body;
+  await ana.send("PUT", `/api/media/${file}?at=0`, png);
+  for (const end = Date.now() + 20_000; (await ana.send("GET", `/api/media?ids=${file}`)).body[file].state !== "ready" && Date.now() < end; ) await Bun.sleep(100);
+  her = { file, id: (await ana.send("GET", "/api/me")).body.id, quiz, asked, code, report: Number(report) };
   // The site's owner: the email is theirs once a link sent there gave the password.
   if (!(await sql(`SELECT 1 FROM "user" WHERE email = '${OWNER}'`)).length) await Person.signedUp("stapan", OWNER);
   const before = (await mailsTo(OWNER)).length;
@@ -105,6 +109,12 @@ const TRY: Record<string, () => Ask> = {
   "PUT /api/quizzes/:id/share": () => [`/api/quizzes/${her.quiz}/share`, true],
   "DELETE /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`],
   "GET /api/quizzes/:id/top": () => [`/api/quizzes/${her.quiz}/top`, undefined, 404],
+  "POST /api/media": () => ["/api/media", { size: 1000 }],
+  "GET /api/media": () => [`/api/media?ids=${her.file}`],
+  "PUT /api/media/:id": () => [`/api/media/${her.file}?at=0`, {}],
+  "DELETE /api/media/:id": () => [`/api/media/${her.file}`],
+  "GET /media/:id/:name": () => [`/media/${her.file}/small.webp`, undefined, 302],
+  "HEAD /media/:id/:name": () => [`/media/${her.file}/small.webp`, undefined, 302],
   "GET /api/reports": () => ["/api/reports"],
   "POST /api/reports/dismiss": () => ["/api/reports/dismiss", [her.report]],
   "POST /api/reports/correct": () => ["/api/reports/correct", { quizId: her.quiz, was: slide(her.asked), now: { ...slide(her.asked), text: t("Schimbata?") } }],
@@ -130,6 +140,9 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/doubts": () => ["/api/admin/doubts"],
+  "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
+  "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts
@@ -261,12 +274,13 @@ const TOLD: Record<keyof View, Kind[]> = {
   names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], solo: ["host", "screen"],
+  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"],
   apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), kick: (_, id) => ({ id }),
