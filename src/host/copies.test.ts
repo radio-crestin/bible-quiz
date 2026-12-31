@@ -177,20 +177,23 @@ describe("several copies", () => {
     const ears = [await listen(a, at(b)), await listen(b, name), await listen(b, at(c))];
     let going = true, slowest = 0, n = 0;
     const asking = Array.from({ length: 6 }, async (_, i) => {
-      while (going) {
+      for (; going; await Bun.sleep(1)) {
         const next = n++, from = Date.now();
         await [b, c][i % 2]!.counters.getByName(`n${next % 40}`).add(next);
         told.push(next);
         slowest = Math.max(slowest, Date.now() - from);
       }
     });
-    await Bun.sleep(300);
-    const slow = b.counters.getByName(name).slow(400, 1e6); // under way when its copy is told to stop
-    await Bun.sleep(50);
-    await a.stop();
-    await slow;
-    await Bun.sleep(300);
-    going = false;
+    try {
+      await Bun.sleep(300);
+      const slow = b.counters.getByName(name).slow(400, 1e6); // under way when its copy is told to stop
+      await Bun.sleep(50);
+      await a.stop();
+      await slow;
+      await Bun.sleep(300);
+    } finally {
+      going = false;
+    }
     await Promise.all(asking);
     await dealt([b, c]);
     const seen = (await Promise.all(Array.from({ length: 40 }, (_, i) => c.counters.getByName(`n${i}`).all()))).flat();

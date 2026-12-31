@@ -955,10 +955,8 @@ export class LiveHost {
         this.again = false;
         await this.onGuard((client) => this.lookOnce(client, this.link!));
       } while (this.again && !this.stopped);
-    })().catch((error) => { if (!this.stopped && this.guard) console.error("Who has which live objects:", error.message); }).finally(() => {
-      this.looking = null;
-      this.tellNews();
-    }));
+      this.tellNews(); // not when it failed: whoever waits would ask again at once, without end
+    })().catch((error) => { if (!this.stopped && this.guard) console.error("Who has which live objects:", error.message); }).finally(() => (this.looking = null)));
   }
 
   private tellNews() {

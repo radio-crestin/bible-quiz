@@ -39,7 +39,7 @@ export class Link {
   back = () => {};
   private ends: { listens: RedisClient; says: RedisClient } | null = null;
   private readonly out = new Map<string, { frames: Frame[]; texts: string[]; letters: number }>();
-  private readonly asked = new Map<number, { of: string; what: string; ok: (said: { how: number; text: string }) => void; no: (why: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly asked = new Map<number, { of: string; what: string; heard?: boolean; gone?: boolean; ok: (said: { how: number; text: string }) => void; no: (why: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private count_ = 0;
   private closed = false;
   private tries = 0;
@@ -110,8 +110,19 @@ export class Link {
 
   /** Nothing more comes of what went on with this copy: it stopped, or either of us may have missed something. */
   gone(who: string | null) {
-    for (const [n, one] of this.asked) if (!who || one.of === who) this.asked.delete(n), clearTimeout(one.timer), one.no(new Away());
+    for (const [n, one] of this.asked) {
+      if (who && one.of !== who) continue;
+      if (who && !one.heard) one.gone = true; // Redis is about to say whether it was heard at all: if not, the next copy may be asked
+      else this.end(n, new Away());
+    }
     this.lost(who);
+  }
+
+  private end(n: number, why: Error) {
+    const one = this.asked.get(n)!;
+    this.asked.delete(n);
+    clearTimeout(one.timer);
+    one.no(why);
   }
 
   // ---------------------------------------------------------------- what the copies say
@@ -155,10 +166,13 @@ export class Link {
   private send(to: string, { frames, texts }: { frames: Frame[]; texts: string[] }) {
     // Its texts come after it as they are: put in as JSON inside JSON, each of their quotes would be written and read once more.
     this.ends?.says.publish(`${this.name}:${to}`, `${JSON.stringify([this.me, frames])}\n${texts.join("")}`).then((ears) => {
-      if (ears || to === EVERYONE) return;
+      if (to === EVERYONE) return;
       for (const [what, , n] of frames) {
         const one = this.asked.get(n as number);
-        if (one?.of === to && one.what === what) this.asked.delete(n as number), clearTimeout(one.timer), one.no(new Unheard());
+        if (one?.of !== to || one.what !== what) continue;
+        one.heard = ears > 0;
+        if (!ears) this.end(n as number, new Unheard());
+        else if (one.gone) this.end(n as number, new Away());
       }
     }, nothing); // that the connection ended is heard from itself
   }
