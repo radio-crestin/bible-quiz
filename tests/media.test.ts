@@ -17,7 +17,7 @@ const quiz = (...slides: object[]) => ({ title: t("Cu poze"), slides });
 
 describe("whose the files are", () => {
   let db: Database, media: Media, keeper: ReturnType<typeof Bun.serve>;
-  const stands = new Map<string, Stand>(), dropped: string[] = [];
+  const stands = new Map<string, Stand>(), dropped: string[] = [], pieces: string[] = [];
   let away = false;
   const dan = { ...viewer, id: "dan", owner: false }, eva = { ...viewer, id: "eva", owner: false };
   const by = (who: typeof dan) => new Quizzes(db, who, media);
@@ -37,6 +37,7 @@ describe("whose the files are", () => {
       if (away || request.headers.get("authorization") !== "Bearer known") return new Response(null, { status: 503 });
       const { pathname, searchParams } = new URL(request.url);
       if (pathname === "/link") return Response.json({ url: `https://bucket/${searchParams.get("id")}/${searchParams.get("name")}?${Math.random()}` });
+      if (pathname === "/piece") return pieces.push(searchParams.get("id")!), Response.json({ at: Number(searchParams.get("at")) + (await request.arrayBuffer()).byteLength });
       const { ids } = (await request.json()) as { ids: string[] };
       if (pathname === "/drop") return dropped.push(...ids), new Response(null, { status: 204 });
       return Response.json(Object.fromEntries(ids.map((id) => [id, stands.get(id) ?? { state: "gone" }])));
@@ -105,6 +106,35 @@ describe("whose the files are", () => {
     await media.sweep(now + DAY); // its sender has no account any more, so nothing waits
     expect(dropped).toContain(film.id);
     for (const q of await by(dan).mine()) await by(dan).remove(q.id);
+    await db.prepare("DELETE FROM media").bind().run();
+  });
+
+  test("once a file is whole, no other piece of it is passed on, whatever is known of how it stands", async () => {
+    const id = await media.begin(dan, 30), piece = (at: number) => media.piece(dan, id, at, new ArrayBuffer(10)), passed = () => pieces.filter((p) => p === id).length;
+    expect([await piece(0), await piece(10)]).toEqual([{ at: 10 }, { at: 20 }]);
+    stands.set(id, { state: "coming" }); // the word on how it stands is behind
+    expect(await piece(20)).toEqual({ at: 30 });
+    expect([await piece(0), await piece(20), passed()]).toEqual([{ at: 30 }, { at: 30 }, 3]); // as for one that came twice
+    stands.set(id, ready(30));
+    await media.stand(dan, [id]);
+    expect([await piece(0), passed()]).toEqual([{ at: 30 }, 3]);
+    // Its kind is still learnt while it is made ready: a quiz can be saved with it by then.
+    const film = await media.begin(dan, 10);
+    stands.set(film, { state: "coming" });
+    await media.piece(dan, film, 0, new ArrayBuffer(10));
+    stands.set(film, { state: "making", kind: "video", done: 0, waits: false });
+    await media.stand(dan, [film]);
+    expect(await db.prepare("SELECT state, kind FROM media WHERE id = ?").bind(film).first()).toEqual({ state: "making", kind: "video" });
+    await db.prepare("DELETE FROM media").bind().run();
+  });
+
+  test("a file that failed before anybody saw it being made stays in its maker's quiz, who is told of it", async () => {
+    const id = await media.begin(dan, 10);
+    stands.set(id, { state: "failed", why: "kind", kind: "picture" });
+    await media.piece(dan, id, 0, new ArrayBuffer(10));
+    const { quiz: saved } = await by(dan).create(quiz(question({ id, kind: "picture" })));
+    expect(saved.slides[0]).toMatchObject({ media: { id, kind: "picture" } });
+    expect(await media.toPlay(saved.slides)).toEqual({ files: {}, waits: false, bad: true });
     await db.prepare("DELETE FROM media").bind().run();
   });
 

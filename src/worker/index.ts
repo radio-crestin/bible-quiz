@@ -38,7 +38,7 @@ import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
-import { GONE } from "./shelf";
+import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { version } from "../../server.json";
 
@@ -176,8 +176,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
+app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));

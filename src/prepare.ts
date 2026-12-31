@@ -14,6 +14,7 @@ if (settings.MAIL_FROM && !process.env.TELNYX_API_KEY?.trim())
   throw new Error("There is no TELNYX_API_KEY, so nobody could get an email for a forgotten password. Nothing was changed. Set the key for TELNYX_URL, or empty MAIL_FROM to go online without emails.");
 const db = new Database(process.env.DATABASE_URL);
 const ready = await everyReady();
+if (!process.env.EBIBLIA_QUIZZES?.trim()) console.log("No EBIBLIA_QUIZZES: no quizzes of ebiblia.pro come with this version, and those already here stay");
 const all = await doubts();
 async function prepare(name: string, db: Database) {
   const ran = await migrate(db, `${import.meta.dir}/../migrations`);

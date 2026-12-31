@@ -45,7 +45,7 @@ export async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", url: st
 }
 
 /** What the server says about the site itself. */
-export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; files: boolean; controller: string; contact: string }
+export interface Site { google: boolean; mail: boolean; /** Whether people can say in words what quiz they want. */ ai: boolean; /** Whether it has the quizzes from ebiblia.pro. */ ebiblia: boolean; files: boolean; controller: string; contact: string }
 export const siteFacts = () => call<Site>("GET", "/api/site");
 /** A question of the public quizzes, whole, and what is chosen of them for a wish: src/worker/choose.ts. */
 export interface Picked { id: string; text: Text; options: { text: Text; correct?: boolean }[]; reference?: Text }
