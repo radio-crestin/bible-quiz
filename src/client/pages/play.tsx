@@ -89,7 +89,9 @@ export function Play({ code }: { code: string }) {
   const closed = view.phase === "reveal" || view.phase === "board";
   const asked = me && slide?.type === "question" && view.phase !== "watch" && (!closed || me.result) ? me : null;
   const ended = me && view.phase === "podium" && (me.result || me.leads || view.way === "online");
-  const skips = me?.leads && view.phase === "watch" && (alone || !view.spread); // its button needs the room of their place
+  const skips = me?.leads && view.phase === "watch" && (alone || !view.spread || (!view.movesAt && !view.stopped)); // its button needs the room of their place
+  // Whoever leads and takes each step has the next one where the pause is in a game that moves by itself. Alone there is nothing to pause then.
+  const steps = !view.held && !view.movesAt, hold = !me?.leads ? undefined : alone ? !(steps && closed) && <Pause view={view} say={game.say} /> : view.next ? <GoOn view={view} say={game.say} label={t.goNext} /> : <Pause view={view} say={game.say} words />;
   const waiting = !inside || view.phase === "lobby";
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
@@ -107,7 +109,7 @@ export function Play({ code }: { code: string }) {
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
-        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={me.leads && <Pause view={view} say={game.say} words={!alone} />} team={me.team !== undefined && <TeamTag n={me.team} />} />
+        : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
           <main class="play-mid">
@@ -119,7 +121,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} />}
           </main>
         )}
-      {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <><Pause view={view} say={game.say} words={!alone} />{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
+      {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!(alone && steps) && hold}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} />
     </div>

@@ -66,6 +66,8 @@ export interface State extends Played {
   shown: number; // the last slide whose right answer everyone saw, -1 for none
   held: boolean; // a game that moves by itself waits, until the host lets it go on, or whoever paused it to read
   heldAt?: number; // since when a host holds it
+  unledAt?: number; // among friends, where whoever leads takes each step: since when they are not there, or 0
+  lentAt?: number; // and for which of these times the players were told that another one may press
   movesAt: number; // when it moves on by itself, or 0
   frozen?: number; // alone: when its player went away and the clock stopped, or 0
   robotsAt: number; // online: when robots come to whoever waits alone, or 0
@@ -133,14 +135,24 @@ export class Game {
   /** The languages on the screens of this game, as the room says; not known, it counts with both. */
   langs?: readonly Lang[];
 
-  /** Whoever opened the game just hosts it, at their own pace if they like. Every other game moves by itself. */
+  /** Whoever opened the game just hosts it. */
   get led(): boolean {
     return this.state.way === "hall";
   }
 
   /** The leaderboard has a moment of its own, for the host to speak or on a big screen. Else the phones show it with the answer. Settled when the answer comes: a screen that opens or closes meanwhile takes it from nobody. */
   private get boards(): boolean {
-    return this.led || this.state.wall === true;
+    return this.led || this.waits || this.state.wall === true;
+  }
+
+  /** Nothing goes on by itself but the questions, each with its own clock: whoever leads takes the other steps, or whoever plays alone. Online there is nobody to do it. */
+  private get steps(): boolean {
+    return !this.state.auto && this.state.way !== "online";
+  }
+
+  /** The same among friends, where whoever leads plays too. */
+  get waits(): boolean {
+    return this.steps && this.state.way === "friends";
   }
 
   /** Before the start: whoever opened the game just hosts it, or plays too. */
@@ -613,7 +625,7 @@ export class Game {
   }
 
   /** What the host's button does now. */
-  private get nextStep(): View["next"] {
+  get nextStep(): View["next"] {
     const { phase } = this.state;
     if (phase === "lobby") return "start";
     if (phase === "ready") return "options";
@@ -750,9 +762,12 @@ export class Game {
 
   /** On: moves on by itself. Off waits for the host; in the middle of a game that is a pause, and the next one moves again. */
   setAuto(on: boolean, now: number, anew = false) {
-    if (!this.led) return this.setHeld(!on, now, anew);
     const { phase, opensAt } = this.state, slide = this.slide;
     const between = phase === "lobby" || phase === "podium";
+    if (!this.led) {
+      if (between && this.hosted) this.state.auto = on;
+      return this.setHeld(!on, now, anew);
+    }
     const { held, heldAt = 0, since } = this.state;
     const wasRead = on && held && heldAt >= since && this.reads; // paused at this very step, and not on the way from an earlier one
     if (on || between) this.state.auto = on;
@@ -772,7 +787,7 @@ export class Game {
   /** With no host, a pause to read what is on now: the answer, the leaderboard or a slide. When it ends the game goes on at once, as they have read it; the phones only show the leaderboard first, where it is time for it. Online nobody stops the others. */
   private setHeld(held: boolean, now: number, anew: boolean) {
     const { phase, way } = this.state;
-    if (way === "online" || held === this.state.held || !this.reads) return;
+    if (way === "online" || this.steps || held === this.state.held || !this.reads) return; // it waits already
     this.state.held = held;
     if (!held && anew) return this.time(now); // it was no pause to read: a window lay over it
     this.state.movesAt = held ? 0 : now + (phase === "reveal" && this.ranks && !this.boards && !this.alone ? BOARD_AFTER_MS : 0);
@@ -784,7 +799,7 @@ export class Game {
   }
 
   private get moves() {
-    return !this.state.held && (this.state.auto || !this.led);
+    return !this.state.held && !this.steps;
   }
 
   private time(now: number) {

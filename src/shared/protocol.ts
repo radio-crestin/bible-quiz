@@ -83,13 +83,13 @@ export interface View {
   hereToo?: boolean; // and whether their own page sounds beside a big screen
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
-  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
+  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
-  auto?: boolean; // to the host: the game moves on by itself
+  auto?: boolean; // to the host, and before the start to whoever leads and plays: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   stopped?: boolean; // while a video is on: whoever leads the game stopped it or, alone, went away
   held?: boolean; // among friends and alone: somebody paused it, to read

@@ -11,7 +11,7 @@ const ask = (text: string, showText = true): Slide => ({
   type: "question", text: t(text), showText, seconds: 20, points: 1000, reference: t("Genesis 6"),
   options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }],
 });
-const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, 0, way);
+const make = (way: "friends" | "online", slides = [ask("One"), ask("Two", false)]) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: true }, 0, way);
 const KEY = "hash-of-";
 /** Joins them; a name in capitals did not agree to be shown. */
 const join = (game: Game, names: string[], now = 0) => {
@@ -472,7 +472,7 @@ describe("a pause to read", () => {
 
 describe("alone", () => {
   const start = (slides: Slide[], now = 1e12) => {
-    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: false }, now, "alone");
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides, auto: true }, now, "alone");
     game.join("me", "", "secret", new Set(), now);
     game.next("lobby", -1, now);
     return game;
@@ -577,7 +577,7 @@ describe("alone", () => {
     game.again(3e12);
     expect([game.state.phase, game.state.index, game.players.get("me")!.score]).toEqual(["ready", 0, 0]);
     game.finish(4e12);
-    game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: false });
+    game.again(5e12, { quizId: "other", title: t("Other"), slides: [info], auto: true });
     expect([game.state.phase, game.state.title.en]).toEqual(["info", "Other"]);
   });
 });
@@ -648,7 +648,7 @@ describe("a big screen is an extra", () => {
     game.again(2000);
     expect(game.setLed(false)).toBe(true);
     expect(make("online").setLed(true)).toBe(false);
-    expect(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(1), auto: false }, 0, "alone").setLed(true)).toBe(false);
+    expect(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: quiz(1), auto: true }, 0, "alone").setLed(true)).toBe(false);
   });
 
   test("among hundreds a phone is told of some names and how many there are; whoever opened the game of all", () => {
@@ -664,7 +664,7 @@ describe("a big screen is an extra", () => {
 test("who hears the game: every player alone, online and in different places; in one room whoever opened it; and they may silence the players, or not", () => {
   const here = new Set(["a", "b"]);
   const start = (way: Way, apart = false) => {
-    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, way, apart);
+    const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, way, apart);
     for (const id of here) game.join(id, id, "h", here, 0);
     return game;
   };
@@ -745,7 +745,7 @@ describe("what the others answered", () => {
   });
 
   test("alone there are no others", () => {
-    const one = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
+    const one = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, "alone");
     const me = join(one, ["ana"]);
     one.next("lobby", -1, 1000);
     until(one, "open", 0);
@@ -785,7 +785,7 @@ describe("the place among the others", () => {
 
   test("whoever has nobody to compare with is told so, and is no first of one: alone, the only one who came, or the only one left", () => {
     const solo = (game: Game, id?: string, now = game.state.since) => { const view = game.view(id ? "player" : "screen", now, new Set(), id); expect(Boolean(id) && view.solo).toBeFalsy(); return id ? view.me!.solo : view.solo; }; // a player's own is in `me`: the rest of a view is the same for every phone
-    const alone = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: false }, 0, "alone");
+    const alone = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One")], auto: true }, 0, "alone");
     join(alone, ["ana"]);
     expect(solo(alone, "ana")).toBe(true);
     for (const way of ["friends", "online"] as const) {

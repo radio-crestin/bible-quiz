@@ -254,7 +254,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
             <h2>{t.controls}</h2>
             {on && (
               <div class="row">
-                {phase !== "open" && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
+                {phase !== "open" && (!view.next || phase === "watch") && <button type="button" class="btn small" onClick={() => say({ t: "auto", on: view.held === true })}><Icon name={view.held ? "play" : "pause"} />{view.held ? t.readOn : t.pause}</button>}
                 <button type="button" class="btn small quiet" onClick={() => setEnding(true)}>{t.end}</button>
               </div>
             )}

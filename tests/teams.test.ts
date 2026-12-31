@@ -7,7 +7,7 @@ import { Game } from "../src/worker/game";
 const t = (s: string) => ({ ro: s, en: s });
 const ask: Question = { type: "question", text: t("Who built the ark?"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] };
 const make = (players: number, teams: number, way: Way = "hall") => {
-  const game = Game.create("123456", { title: t("Quiz"), slides: [ask, ask, ask], auto: false }, 0, way);
+  const game = Game.create("123456", { title: t("Quiz"), slides: [ask, ask, ask], auto: true }, 0, way);
   const here = new Set<string>();
   const join = () => {
     const id = `p${here.size}`;
@@ -219,7 +219,7 @@ describe("teams", () => {
 
 describe("teams that players make", () => {
   const make = (players: number, limit: number, way: Way = "hall") => {
-    const game = Game.create("123456", { title: t("Quiz"), slides: [ask, ask, ask], auto: false }, 0, way);
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask, ask, ask], auto: true }, 0, way);
     let count = 0;
     const join = () => {
       const id = `p${count++}`;
@@ -426,6 +426,6 @@ describe("teams that players make", () => {
     game.again(0);
     expect(["p0", "p1", "p2"].map(at)).toEqual(before);
     for (const team of game.view("host", 0, new Set()).teams!) expect(team.score).toBe(0);
-    expect(Game.create("1", { title: t("Quiz"), slides: [ask], auto: false }, 0, "online").setLimit(4)).toBe(false);
+    expect(Game.create("1", { title: t("Quiz"), slides: [ask], auto: true }, 0, "online").setLimit(4)).toBe(false);
   });
 });
