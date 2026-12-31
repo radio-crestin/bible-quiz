@@ -3,7 +3,7 @@
  * Writes run one after another: each waits for the one before it, so a statement that looks before it writes
  * ("only if there are fewer than 200") sees all that was written before.
  */
-import { Column, Param, Placeholder, SQL, is, sql } from "drizzle-orm";
+import { Column, Param, Placeholder, SQL, is, noopDecoder, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { NodePgSession } from "drizzle-orm/node-postgres/session";
 import { PgDialect, type PreparedQueryConfig } from "drizzle-orm/pg-core";
@@ -19,6 +19,7 @@ export type Orm = NodePgDatabase;
 /** What may only be asked. */
 export type Reader = Pick<Orm, "select" | "selectDistinct" | "selectDistinctOn">;
 interface Known<T> { execute(values?: Record<string, unknown>): Promise<T> }
+type Ask<T> = (orm: Orm) => { prepare(name: string): Known<T> };
 /** One value for the whole list, as `unnest` and `= ANY` take it: written into sql`…` as it is, a list becomes one value for each of its items. */
 export const list = (values: readonly unknown[]) => sql.param(values);
 
@@ -34,9 +35,10 @@ function reader(fields: { path: string[]; field: unknown }[]) {
   if (fields.some((f) => f.path.length > 1)) return undefined; // one with parts, which Drizzle puts together
   const names = fields.map((f) => f.path[0]!);
   const decoders = fields.map(({ field }) => (is(field, Column) ? field : is(field, SQL) ? field : is(field, SQL.Aliased) ? field.sql : (field as { _: { sql: SQL } })._.sql)).map((of) => (is(of, Column) ? of : (of as unknown as { decoder: Decoder }).decoder) as Decoder);
+  const asItCame = decoders.map((d) => d.mapFromDriverValue === Column.prototype.mapFromDriverValue || d === noopDecoder), none = Object.fromEntries(names.map((name) => [name, null]));
   return (rows: unknown[][]) => rows.map((row) => {
-    const made: Record<string, unknown> = {};
-    for (let i = 0; i < names.length; i++) made[names[i]!] = row[i] === null ? null : decoders[i]!.mapFromDriverValue(row[i]);
+    const made: Record<string, unknown> = { ...none };
+    for (let i = 0; i < names.length; i++) if (row[i] !== null) made[names[i]!] = asItCame[i] ? row[i] : decoders[i]!.mapFromDriverValue(row[i]);
     return made;
   });
 }
@@ -123,12 +125,21 @@ export class Database {
    * and each value has a place: `sql.placeholder("id")`. One written in as it is would be the same for whoever asks next, so it is refused; what never changes is written in sql`…`.
    * `on`: inside a write, what that one is given.
    */
-  often<T>(name: string, ask: (orm: Orm) => { prepare(name: string): Known<T> }, values: Record<string, unknown> = {}, on: Orm = this.orm): Promise<T> {
+  often<T>(name: string, ask: Ask<T>, values: Record<string, unknown> = {}, on: Orm = this.orm): Promise<T> {
+    return this.put(name, name, ask, values, on);
+  }
+
+  /** The same for a search. Its name stays here: PostgreSQL would keep one plan for whatever is looked for, and "Ioan" is in a thousand quizzes where "Filipeni" is in ten. */
+  search<T>(name: string, ask: Ask<T>, values: Record<string, unknown>): Promise<T> {
+    return this.put(name, "", ask, values, this.orm);
+  }
+
+  private put<T>(name: string, there: string, ask: Ask<T>, values: Record<string, unknown>, on: Orm): Promise<T> {
     let all = this.known.get(on);
     if (!all) this.known.set(on, (all = new Map()));
     let known = all.get(name) as Known<T> | undefined;
     if (!known) {
-      known = ask(on).prepare(name);
+      known = ask(on).prepare(there);
       const fixed = (known as unknown as { params: unknown[] }).params.filter((p) => !is(p, Placeholder) && !(is(p, Param) && is(p.value, Placeholder)));
       if (fixed.length) throw new TypeError(`${name}: ${fixed.length} of its values have no place of their own`);
       all.set(name, known);

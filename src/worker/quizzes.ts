@@ -223,7 +223,7 @@ export class Quizzes {
    * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
    */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? this.db.often(`found${theme ? " theme" : ""}`, (read) => read.select({ id: quizSearch.id }).from(quizSearch).where(and(says(theme), TOLD)), { words, theme }) : [];
+    const like = async (words: string) => words ? this.db.search(`found${theme ? " theme" : ""}`, (read) => read.select({ id: quizSearch.id }).from(quizSearch).where(and(says(theme), TOLD)), { words, theme }) : [];
     const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed, "AB"))]);
     let some: { id: string }[] = [...named, ...about];
     for (const [loose, where] of [[true, "AB"], [false, "CD"], [true, "CD"]] as const) some = some.length ? some : await like(matching(typed, where, loose));
@@ -233,7 +233,7 @@ export class Quizzes {
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
     // What a word counts for in a question, the description, the keywords and the title; in a long text it counts for less.
     const near = sql<number>`ts_rank('{0.08, 0.25, 0.67, 1}', ${quizSearch.words}, ${place("words")}::tsquery, 1)`.as("near");
-    return this.db.often(`closest${theme ? " theme" : ""}`, (read) => {
+    return this.db.search(`closest${theme ? " theme" : ""}`, (read) => {
       const found = read.select({ id: quizSearch.id, near }).from(quizSearch).where(and(says(theme), TOLD)).orderBy(desc(near)).limit(place("most")).as("found");
       return read.select(CARD).from(found).innerJoin(quizzes, eq(quizzes.id, found.id)).where(LISTED).orderBy(desc(found.near), ...IN_ORDER);
     }, { words, theme, most: PAGE });
@@ -243,7 +243,7 @@ export class Quizzes {
     const asked = asName(typed);
     if (!asked) return [];
     // The beginning of the name is enough here (Psalmul 23 is in Psalmii 23–24); which ones really are it is seen below.
-    const rows = await this.db.often(`named${theme ? " theme" : ""}`, (read) => read.select(CARD).from(quizSearch).innerJoin(quizzes, eq(quizzes.id, quizSearch.id)).where(and(says(theme), LISTED)).orderBy(...IN_ORDER).limit(place("most")),
+    const rows = await this.db.search(`named${theme ? " theme" : ""}`, (read) => read.select(CARD).from(quizSearch).innerJoin(quizzes, eq(quizzes.id, quizSearch.id)).where(and(says(theme), LISTED)).orderBy(...IN_ORDER).limit(place("most")),
       { words: matching(asked.stem, "A"), theme, most: 400 });
     const names = rows.map((r) => { const { title } = JSON.parse(r.card) as { title: Text }; return { r, of: [asName(title.ro), asName(title.en)] }; });
     const { chapter } = asked;

@@ -62,6 +62,20 @@ describe("the database", () => {
     expect(await one(7)).toEqual([]);
   });
 
+  test("a search is planned anew for each word, and what is asked by one key is not", async () => {
+    const { url } = await freshDatabase();
+    const db = new Database(url, { max: 1 }); // what PostgreSQL knows by name belongs to one connection
+    await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT); INSERT INTO t SELECT n, n, 'many' FROM generate_series(1, 50) n; INSERT INTO t VALUES (51, 1, 'one')");
+    const place = sql.placeholder, count = async (name: string) => (await db.search("called", (read) => read.select({ id: t.id }).from(t).where(eq(t.name, place("name"))), { name })).length;
+    for (let i = 0; i < 8; i++) {
+      expect([await count("many"), await count("one"), await count("none")]).toEqual([50, 1, 0]);
+      await db.often("one", (read) => read.select().from(t).where(eq(t.id, place("id"))), { id: i });
+    }
+    expect((await db.pool.query("SELECT name FROM pg_prepared_statements")).rows).toEqual([{ name: "one" }]);
+    expect(() => db.search("wrong", (read) => read.select().from(t).where(eq(t.name, "one")), {})).toThrow("wrong: 1 of its values have no place");
+    await db.close();
+  });
+
   test("a write is whole or not at all, also by a library that has Drizzle and begins one itself", async () => {
     const { db } = await freshDatabase();
     await db.pool.query("CREATE TABLE t (id INT PRIMARY KEY, big BIGINT, name TEXT)");
