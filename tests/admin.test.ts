@@ -471,7 +471,7 @@ describe("warm-up questions", () => {
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id })).body;
     const host = await Seat.open(code, { role: "host", token }), player = await Seat.player(code);
     const step = async (phase: Phase) => (host.next(), await host.phase(phase), await player.phase(phase));
-    const answers = async () => (await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now()) + 50), player.answer(0), await player.phase("reveal"));
+    const answers = async () => (await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now()) + 50), player.answer(0), await player.phase("reveal"), await host.phase("reveal"));
     const shown = async () => (await new Person().send("POST", `/api/games/${code}/shown`, player.joined)).body;
     await step("ready");
     await step("open");
