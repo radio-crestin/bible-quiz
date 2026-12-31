@@ -685,9 +685,7 @@ export class GameRoom extends LiveObject<Env> {
     const seat = this.seats.get(ws);
     if (!seat?.role) return;
     const game = this.game!;
-    // Whoever opened the game and plays in it may lead it from another device too, and sees there what a big screen does: no answers early.
-    const view = game.view(seat.role === "host" && !game.led ? "screen" : seat.role, now, this.here(), seat.id ?? undefined, seat.host, once);
-    if (seat.role === "host" && !game.led) Object.assign(view, game.beside(this.here()));
+    const view = game.view(seat.role, now, this.here(), seat.id ?? undefined, seat.host, once);
     if (view.me) view.me.leads = this.leads(seat);
     if (!this.mayPress(seat, game.state.phase)) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen" || seat.host) view.music = this.music;

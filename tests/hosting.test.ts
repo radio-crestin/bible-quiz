@@ -100,7 +100,7 @@ test("whoever plays too leads the game from another device, and gets no answer t
   const { code, token } = await open(ana, { friends: true });
   const phone = await Seat.player(code, { host: token }), beside = await Seat.open(code, { role: "host", token: (await keyOf(ana, code)).body.token });
   await beside.until((s) => s.view?.names?.length === 1);
-  expect([beside.view!.role, beside.view!.next, beside.view!.apart]).toEqual(["screen", "start", false]);
+  expect([beside.view!.role, beside.view!.next, beside.view!.apart]).toEqual(["host", "start", false]);
   beside.next();
   await beside.phase("ready", 0);
   expect(beside.view!.slide!.options).toBeUndefined();

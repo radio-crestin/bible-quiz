@@ -167,7 +167,7 @@ export class Game {
 
   /** Whether this page makes the game's sound. That of whoever opened the game always does, but for a big screen that sounds in its place, unless they want both. */
   private sounds(role: Role, leads: boolean): boolean {
-    if (role === "screen") return false;
+    if (role === "screen" || this.beside(role)) return false;
     if (!this.hosted || (role === "player" && !this.muted)) return true;
     return (role === "host" || leads) && (!this.screens || this.state.hereToo === true);
   }
@@ -537,6 +537,11 @@ export class Game {
     return [...this.players.values()].map((p) => ({ id: p.id, name: p.name, here: this.looks(p, here), gone: p.gone !== undefined || undefined, score: p.score, team: p.team }));
   }
 
+  /** The controls of whoever opened the game and plays in it, on another device than the one they play on: all that a host has, but no question or option before the players see it. */
+  private beside(role: Role): boolean {
+    return role === "host" && !this.led;
+  }
+
   view(role: Role, now: number, here: ReadonlySet<string>, id?: string, leads = false, once: Once = {}): View {
     const s = this.state;
     const me = id ? this.players.get(id) : undefined;
@@ -544,7 +549,7 @@ export class Game {
       t: "view", role, code: s.code, way: s.way, title: s.title, phase: s.phase, index: s.index, total: s.slides.length, questions: s.slides.filter((x) => x.type === "question").length,
       opensAt: s.opensAt, closesAt: s.closesAt, since: s.since, now,
       players: this.players.size, answered: this.answers.size, screens: this.screens,
-      slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
+      slide: this.slideFor(this.beside(role) ? "screen" : role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds(role, leads)) view.sounds = true;
     if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
@@ -553,6 +558,7 @@ export class Game {
     if (role !== "host" && this.reads) view.soon = this.file(1);
     if (this.spread && (s.phase === "watch" || view.soon)) view.spread = true;
     if (role === "host") Object.assign(view, { auto: Boolean(this.moves), movesAt: s.movesAt ?? 0, ...(s.phase === "podium" && { quizId: s.quizId }) });
+    if (this.beside(role)) view.held = s.held;
     if (s.phase === "lobby" && (role === "host" || (me && s.way === "friends"))) view.leaderboardEvery = s.leaderboardEvery;
     if (role !== "player" || me) {
       const paused = (once.paused ??= this.paused(here));
@@ -601,15 +607,6 @@ export class Game {
       else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
     }
     return view;
-  }
-
-  /** What the controls of whoever opened the game need, on a device beside the one they play on. */
-  beside(here: ReadonlySet<string>): Partial<View> {
-    const s = this.state;
-    return {
-      apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), held: s.held, names: this.everyone(here),
-      ...(s.phase === "lobby" && { leaderboardEvery: s.leaderboardEvery }), ...(s.phase === "podium" && { quizId: s.quizId }),
-    };
   }
 
   /** There may be hundreds of teams, and a phone for each of their players: each is told of its own team, and of some others, those with room first. */
