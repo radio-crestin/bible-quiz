@@ -8,11 +8,11 @@ import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, myResults, onTopNow, setOnTop, useName, useOnTop } from "../mine";
-import { PLACES_MS } from "../pace";
+import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, IsAway, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
@@ -151,7 +151,6 @@ function LinkLobby({ view, me, say, refused, onHost }: Props) {
       )}
       {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {own && opened && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
-      {me.leads && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
       {me.leads && <div class="press"><button type="button" class="btn big" onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><Icon name="play" />{t.nextStart}</button></div>}
     </main>
   );
@@ -208,9 +207,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
-  const waiting = useLeft(view.screens && !isSolo(view) ? view.since + PLACES_MS[0] + 400 : 0, 250) > 0;
+  const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  if (waiting) return <main class="play-mid"><span class="look-up"><Icon name="cup" /></span><h1>{t.whoWon}</h1></main>;
+  if (waiting) return <Suspense view={view} />;
   return (
     <Finish view={view} me={me} won={teamEnd(view, me)} alone={isSolo(view)}>
       {view.way === "alone" && <p class="fine">{t.notKept}</p>}

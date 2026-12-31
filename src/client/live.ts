@@ -24,6 +24,10 @@ export const passes = () => Object.keys(localStorage).flatMap((k) => {
   return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
 });
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
+/** The games taken off this browser's list: one of the account's own would else come back to it, as the server still has it. */
+const LEFT = "bq:left";
+export const leftGames = (): string[] => JSON.parse(localStorage.getItem(LEFT) ?? "[]");
+export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.stringify([...leftGames().filter((c) => c !== code), code].slice(-20)));
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 
@@ -99,6 +103,7 @@ export function useLive(code: string, role: Role): Live {
           if (step) tellStep({ step, way: m.way });
           joined = false;
           if (m.frozen || !isHidden()) frozen = m.frozen ?? 0;
+          if (m.phase !== "reveal" && m.phase !== "board") setChosen(null); // the next game in this room has a question with the same number
           setView((seen = m));
           setLink("live");
         } else if (m.t === "tally") setView((v) => v && { ...v, players: m.players, answered: m.answered });
@@ -187,6 +192,7 @@ export function useLive(code: string, role: Role): Live {
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
     retry: () => {
+      setRefused(null);
       setLink("joining");
       setRound((n) => n + 1);
     },

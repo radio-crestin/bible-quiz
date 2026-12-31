@@ -86,6 +86,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /sitemap.xml": () => ["/sitemap.xml", undefined, 200],
   "GET /llms.txt": () => ["/llms.txt", undefined, 200],
   "GET /:page": () => [`/quiz/${her.quiz}.md`, undefined, 404],
+  "GET /site.webmanifest": () => ["/site.webmanifest", undefined, 200],
   "GET /pictures/:name": () => ["/pictures/people-david.webp", undefined, 200],
   "GET /top/:id": () => ["/top/easy-start", undefined, 302],
   "GET /en/top/:id": () => ["/en/top/easy-start", undefined, 302],
@@ -112,6 +113,7 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/quizzes": () => ["/api/quizzes", quizOf([], "Al altcuiva")],
   "POST /api/quizzes/check": () => ["/api/quizzes/check", quizOf([], "Al altcuiva")],
   "POST /api/wish": () => ["/api/wish", { wish: "5 despre Moise" }, 200],
+  "POST /api/questions": () => ["/api/questions", { words: hers.question }, 200],
   "POST /api/made": () => ["/api/made", { title: t("Al altcuiva"), questions: [her.asked] }],
   "GET /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`],
   "PUT /api/quizzes/:id": () => [`/api/quizzes/${her.quiz}`, { version: 1, quiz: quizOf([], "Luat") }],
@@ -131,6 +133,8 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
+  "GET /api/games": () => ["/api/games"],
+  "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}],
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
@@ -246,7 +250,7 @@ describe("the addresses", () => {
       };
       const title = address === "GET /api/games/:code" ? ["title"] : []; // whoever has the code of her game
       const others: [string, Person][] = [["another person", dan], ["the owner", owner]];
-      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id);
+      const isHers = path.includes(her.quiz) || JSON.stringify(body ?? "").includes(her.quiz) || path.includes(her.id) || address === "POST /api/games/:code/host";
       if (who === "anyone") {
         await ask("a visitor", new Person(), (s) => s === open, title);
         if (!/sign-(out|up)/.test(path)) for (const [name, person] of others) await ask(name, person, (s) => s < 500, title);
@@ -323,12 +327,12 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
-  names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
-  quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
+  names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
+  quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
+  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
-  sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
-  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
+  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
@@ -337,7 +341,7 @@ const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extrac
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
-  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
+  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
 

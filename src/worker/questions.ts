@@ -101,7 +101,10 @@ export function told({ id, text, options, reference, explanation, category, tags
   };
 }
 
-type Given = ReturnType<typeof told>;
+/** What whoever has no account sees of a question. */
+export const withoutAnswer = <T extends { id: string; text: unknown; reference?: unknown }>({ id, text, reference }: T): Pick<T, "id" | "text" | "reference"> & { options: never[] } => ({ id, text, reference, options: [] });
+
+type Given = Pick<ReturnType<typeof told>, "id" | "text" | "options" | "reference"> & Partial<ReturnType<typeof told>>;
 export interface Found { total: number | string; next?: number; questions: Given[]; sources: NonNullable<Quiz["source"]>[]; try?: string }
 
 /** A question that is taken as it is: its id is enough. */

@@ -87,13 +87,13 @@ export interface View {
   hereToo?: boolean; // and whether their own page sounds beside a big screen
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
-  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
+  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
-  auto?: boolean; // to the host: the game moves on by itself
+  auto?: boolean; // to the host, and before the start to whoever leads and plays: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   stopped?: boolean; // while a video is on: whoever leads the game stopped it or, alone, went away
   held?: boolean; // among friends and alone: somebody paused it, to read
@@ -101,14 +101,16 @@ export interface View {
   paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
-  music?: Tune; // to a projector: what the host chose for it
+  music?: Tune; // to a projector, and to every device of the host: what they chose for it
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
   lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   suggested?: Suggestion[]; // at the end of a game that has a host: what the players would like next, the first one first; with many, those that most want
   moreSuggested?: number; // and how many there are besides
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
-  moreTeams?: number; // how many there are that this phone is not told of, before the start
+  moreTeams?: number; // how many there are that this page is not told of, before the start and at the end
+  teamNames?: Record<number, string>; // what the host called some of the teams, by their `n`; the others have their ready names
+  namesWritten?: string[]; // to whoever opened the game, before the start: all the names they wrote, also those that no team has yet
   teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
@@ -119,6 +121,7 @@ export interface View {
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
+    moved?: number; // when the host last put them in another team: told once, on their own phone
     asks?: number; // the team they ask to be let into
     unmet?: Unmet;
     wants?: string; // which of `suggested` is theirs, by its id
@@ -166,8 +169,10 @@ export type ToServer =
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
-  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
-  | { t: "limit"; players: number } // before the start: players make their own teams, with at most so many in one
+  // `names`: those that the host wrote for an earlier game, for one that has none yet
+  | { t: "teams"; teams: number; names?: string[] } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "limit"; players: number; names?: string[] } // before the start: players make their own teams, with at most so many in one
+  | { t: "teamNames"; names: string[] } // before the start: what the teams are called, the first one first; "" for a ready name
   | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
   // A player, about their own team, before the start:
   | { t: "create" }
@@ -179,8 +184,8 @@ export type ToServer =
   | { t: "again" } // from the podium: the same players, a new game
   | { t: "clock"; c: number };
 
-/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), and whether all its sound is off. A page opened before there were two volumes sends one. */
-export interface Tune { choice: string; loud: number; effects?: number; off: boolean }
+/** The big screen's music: a hymn's name or another of the choices of client/music.ts, how loud it and the effects are (0 to 100 each), whether all its sound is off, and whether the music alone is stopped. `by`: the browser it was chosen in, which has it already. A page opened before there were two volumes sends one. */
+export interface Tune { choice: string; loud: number; effects?: number; off: boolean; stopped?: boolean; by?: string }
 
 export type Refusal = "taken" | "full" | "host" | "started" | "team";
 

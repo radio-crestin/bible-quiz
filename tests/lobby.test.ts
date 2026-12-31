@@ -10,7 +10,7 @@ const { secretHash } = await import("../src/worker/hashes");
 
 const t = (s: string) => ({ ro: s, en: s });
 const slides: Slide[] = [{ type: "question", text: t("One"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] }];
-const quiz = { title: t("Quiz"), slides, auto: false };
+const quiz = { title: t("Quiz"), slides, auto: true };
 const START = Date.UTC(2027, 0, 1);
 
 /** A phone's end of its line, with every view it got, and what lets it back in. */
@@ -298,7 +298,7 @@ test("a question opens and closes at its own moments, also when the site stops i
     let seat: unknown = { role: "host", id: null, host: true };
     const host = { deserializeAttachment: () => seat, serializeAttachment: (s: unknown) => void (seat = s), send: (m: string) => void views.push(JSON.parse(m)), close: () => {} };
     room.sockets.push(host);
-    await awake(GameRoom, room).create("123456", quiz, "", "");
+    await awake(GameRoom, room).create("123456", { ...quiz, auto: false }, "", "");
     running.delete(room); // it slept, and wakes with the host's socket
     const meanwhile = async () => {
       if (between === "the site stops") running.delete(room);
@@ -441,9 +441,9 @@ test("whoever opened a game goes from playing to hosting and back; nobody else c
   expect(now(host)).toMatchObject({ way: "hall", next: "start", screens: 0, players: 1 });
   expect(now(dan).me!.leads).toBe(false);
 
-  // And back. The host's page is told no more than a big screen.
+  // And back. The host's page still leads it, and is told no answer before a big screen is.
   await says(room, host, { t: "lead", plays: true });
-  expect(now(host)).toMatchObject({ way: "friends", role: "screen" });
+  expect(now(host)).toMatchObject({ way: "friends", role: "host", next: "start" });
   const ana = await comesIn("Ana", { host: true });
   expect(now(ana).me!.leads).toBe(true);
 
@@ -524,6 +524,60 @@ test("among friends whoever opened the game pauses it to read, nobody else; once
   await says(room, dan, { t: "auto", on: true });
   await pass(room, 5000);
   expect(now(dan)).toMatchObject({ index: 1, held: false });
+});
+
+test("among friends whoever leads takes each step where the game doesn't move on by itself; when they look away or are gone for a while, the first player who is there may too, until they are back", async () => {
+  const token = "the-one-who-opened-it", away = 20_000;
+  const now = (phone: Phone) => phone.views.at(-1)!;
+  for (const how of ["looks away", "is gone", "is gone, with their big screen still on"] as const) {
+    const room = one(rooms, `steps-${how}`);
+    await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "friends");
+    const comesIn = async (name: string, host = false) => {
+      const phone = line(room, { role: "player", id: null, host });
+      await says(room, phone, { t: "join", name });
+      return phone;
+    };
+    const [ana, dan, eva] = [await comesIn("Ana", true), await comesIn("Dan"), await comesIn("Eva")], presses = (phone: Phone) => says(room, phone, { t: "next", phase: now(phone).phase, index: now(phone).index });
+    const laptop = line(room, { role: null, id: null, host: false });
+    await says(room, laptop, { t: "hello", role: "host", token });
+    if (how.endsWith("on")) await says(room, line(room, { role: null, id: null, host: false }), { t: "hello", role: "screen", token });
+    expect([ana, dan].map((p) => now(p).auto)).toEqual([true, undefined]); // only whoever leads has the switch
+    await says(room, dan, { t: "auto", on: false });
+    expect(now(ana).auto).toBe(true);
+    await says(room, ana, { t: "auto", on: false });
+    expect(now(ana).auto).toBe(false);
+    await presses(ana);
+    await pass(room, READY_MS + 1000);
+    expect([now(ana).phase, now(ana).next]).toEqual(["open", null]); // a question ends by its own clock, or once all have answered
+    expect(now(ana).closesAt).toBeGreaterThan(now(ana).opensAt);
+    for (const p of [ana, dan, eva]) await says(room, p, { t: "answer", index: 0, choice: [0] });
+    await pass(room, 600_000);
+    for (const p of [dan, eva]) await presses(p);
+    expect([ana, dan].map((p) => [now(p).phase, now(p).index, now(p).next])).toEqual([["reveal", 0, "board"], ["reveal", 0, null]]);
+    await says(room, eva, { t: "away", on: true });
+    if (how === "looks away") await says(room, ana, { t: "away", on: true });
+    else await drops(room, ana);
+    await pass(room, away + 1000);
+    expect([how, now(dan).me!.leads]).toEqual([how, false]); // they still lead it from another device of theirs
+    await drops(room, laptop);
+    await pass(room, away - 1000);
+    await presses(dan);
+    expect([how, now(dan).me!.leads, now(dan).phase]).toEqual([how, false, "reveal"]);
+    await pass(room, 2000);
+    expect([how, now(dan).me!.leads, now(eva).me!.leads]).toEqual([how, true, false]);
+    await presses(eva);
+    expect(now(dan)).toMatchObject({ phase: "reveal", index: 0 });
+    const back = how === "looks away" ? ana : line(room, { role: null, id: null, host: false });
+    await says(room, back, back === ana ? { t: "away", on: false } : { t: "hello", role: "player", id: ana.joined!.id, token: ana.joined!.token, host: token });
+    expect([how, now(dan).me!.leads]).toEqual([how, false]);
+    await presses(dan);
+    expect(now(dan)).toMatchObject({ phase: "reveal", index: 0 });
+    await presses(back);
+    expect(now(dan)).toMatchObject({ phase: "board", index: 0 });
+    await pass(room, 600_000);
+    await presses(back);
+    expect(now(dan)).toMatchObject({ phase: "ready", index: 1 });
+  }
 });
 
 test("whoever opened the game says at any time whether all are in one room, and has its players at hand to the end; nobody else does", async () => {

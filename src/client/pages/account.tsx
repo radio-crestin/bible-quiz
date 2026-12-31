@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { pageOf } from "../../shared/address";
 import { Failed, call, loadMe, me, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
 import { address, go } from "../route";
@@ -12,7 +13,7 @@ import { MyAccount, OnTop } from "./me";
 import { typed } from "./password";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
-export function Login({ stay = false, after }: { stay?: boolean; /** What stands below it. */ after?: ComponentChildren }) {
+export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { stay?: boolean; /** Why it is asked. */ lead?: ComponentChildren; /** To what they were doing, without signing in. */ onBack?: () => void; /** What stands below it. */ after?: ComponentChildren }) {
   const [{ asked, error }] = useState(() => {
     const query = new URLSearchParams(stay ? "" : location.search);
     const error = query.get("error"); // why Google sent them back
@@ -21,6 +22,8 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
   });
   // From the email about quizzes that wait: whoever is the site's owner goes on to them, and nobody else learns what the link was for.
   const [toWaiting] = useState(() => !stay && new URLSearchParams(location.search).has("waiting"));
+  // From Google, which sent back somebody who was putting a quiz together: it waits for them where they left it.
+  const [toMake] = useState(() => !stay && new URLSearchParams(location.search).has("make"));
   const owns = useStore(me)?.owner;
   useEffect(() => void (toWaiting && owns && go("/admin/quizzes?show=waiting", { replace: true })), [owns]);
   const joins = error === "account_not_linked";
@@ -33,9 +36,9 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
-    const back = address(stay ? location.pathname : toWaiting ? "/login?waiting" : "/panel");
+    const back = address(stay ? location.pathname : toWaiting ? "/login?waiting" : toMake ? "/make" : "/panel");
     const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
-      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}${asked ? `?${asked}` : ""}`, ...(asked && { oauth_query: asked }),
+      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}${asked ? `?${asked}` : toMake || (stay && pageOf(location.pathname) === "/make") ? "?make" : ""}`, ...(asked && { oauth_query: asked }),
     });
     location.assign(url);
     setBusy(false); // the browser's Back brings this page as it was left
@@ -51,7 +54,7 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
       if (joins && google && !isNew) return await toGoogle("link-social");
       await loadMe();
       setBusy(false);
-      if (!stay && !(toWaiting && me.value?.owner)) go("/panel", { replace: true });
+      if (!stay && !(toWaiting && me.value?.owner)) go(toMake ? "/make" : "/panel", { replace: true });
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";
       setFailed(fault === "INVALID_EMAIL_OR_PASSWORD" ? t.badSignIn : fault.startsWith("USER_ALREADY_EXISTS") ? t.emailTaken : wordsOf(e));
@@ -60,7 +63,7 @@ export function Login({ stay = false, after }: { stay?: boolean; /** What stands
   };
   if (!site) return <Centre><Loading /></Centre>;
   return (
-    <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={t.accountWhy} onSend={(form) => void send(form)} after={after}>
+    <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={lead} onBack={onBack} onSend={(form) => void send(form)} after={after ?? (toMake && <a class="btn quiet" href="/make"><Icon name="back" />{t.backToQuiz}</a>)}>
         {google && (
           <>
             <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>

@@ -111,6 +111,8 @@ export function hold(then: () => void | false): () => void {
     });
   };
 }
+/** Does it once the browser has taken all the steps it was asked to: each one brings back how far the page was scrolled there. */
+export const onceSettled = (then: () => void) => inTurn(() => void requestAnimationFrame(() => requestAnimationFrame(then)));
 export const useHold = (on: boolean, then: () => void) => useEffect(() => (on ? hold(then) : undefined), [on]);
 
 if (history.state === null && inApp && here() !== "/" && !here().startsWith("/screen/")) {

@@ -8,9 +8,12 @@ import { ONLINE } from "./words-online";
 import { SHARE } from "./words-share";
 import { TEAMS } from "./words-teams";
 
+/** What the site is called in Romanian: each domain may have its own, which the server writes in the page. */
+export const NAME = document.documentElement.dataset?.name ?? "Concurs Biblic";
+
 /** Every word on the site: [Romanian, English]. */
 const WORDS = {
-  appName: ["Concurs Biblic", "Bible Quiz"],
+  appName: [NAME, "Bible Quiz"],
   ...LOOK,
   ...MAKE,
   ...ONLINE,
@@ -27,6 +30,9 @@ const WORDS = {
   soundIsOff: ["sunet oprit", "sound off"],
   soundWaits: ["Apasă oriunde ca să pornească sunetul", "Press anywhere to turn the sound on"],
   music: ["Muzică", "Music"],
+  stopMusic: ["Oprește muzica", "Stop the music"],
+  startMusic: ["Pornește muzica", "Start the music"],
+  musicStopped: ["oprită", "stopped"],
   musicTitle: ["Muzica pe ecranul mare", "Music on the big screen"],
   musicLead: ["Alege ce se aude cât intră jucătorii. Dacă alegi un imn sau melodia ta, se aude încet și între întrebări. În aceeași sală, jocul nu se aude pe telefoanele celorlalți.", "Choose what plays while people join. A hymn or your own song also plays softly between questions. When you are in the same room, the other phones stay silent."],
   musicLoud: ["Volumul muzicii", "Music volume"],
@@ -144,8 +150,10 @@ const WORDS = {
   elsewhereBody: ["Jocul tău este deschis în altă filă sau fereastră.", "Your game is open in another tab or window."],
   playHere: ["Joacă aici", "Play here"],
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
-  leaveHostAuto: ["Jocul continuă automat. Poți reveni de pe pagina principală, din același browser.", "The game goes on by itself. Come back to it from the home page, in this browser."],
-  leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare. Poți reveni de pe pagina principală, din același browser.", "The game waits for you. Only a question that is already open ends by itself, on its own time. Come back from the home page, in this browser."],
+  leaveHostAuto: ["Jocul continuă automat.", "The game goes on by itself."],
+  leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare.", "The game waits for you. Only a question that is already open ends by itself, on its own time."],
+  leaveBackHere: ["Poți reveni de pe pagina principală, din același browser.", "Come back to it from the home page, in this browser."],
+  leaveBackAnywhere: ["Poți reveni de pe pagina principală, din contul tău, și de pe alt dispozitiv.", "Come back to it from the home page, on any device where you're signed in."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
   yourGames: ["Jocuri neterminate", "Unfinished games"],
@@ -183,7 +191,7 @@ const WORDS = {
   nextSlide: ["Continuă", "Continue"],
   nextPodium: ["Arată podiumul", "Show the podium"],
   auto: ["Jocul merge singur", "The game moves on by itself"],
-  autoHint: ["Jocul continuă automat. Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe.", "From question to answer and on. Off: after each answer, you press to go on."],
+  autoHint: ["Dacă dezactivezi opțiunea, apeși tu după fiecare răspuns ca să mergeți mai departe. Fiecare întrebare își păstrează timpul, iar viteza contează.", "Off: after each answer, you press to go on. Each question keeps its own time, and speed still counts."],
   pause: ["Pauză", "Pause"],
   isPaused: ["Jocul e în pauză", "The game is paused"],
   goOn: ["Continuă automat", "Go on by itself"],
@@ -210,8 +218,8 @@ const WORDS = {
   suggestedWall: ["Gazda alege. Propune și tu, de pe telefon.", "The host chooses. Suggest one on your phone."],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
-  notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
-  notHostHint: ["Folosește browserul din care ai pornit jocul.", "Only the browser that started it can run it."],
+  notHost: ["Doar gazda poate conduce jocul.", "Only the host can run this game."],
+  notHostHint: ["Ești gazda? Intră în contul cu care ai pornit jocul sau folosește browserul din care l-ai pornit.", "Are you the host? Sign in to the account you started it with, or use the browser you started it in."],
 
   // Big screen
   fullScreen: ["Ecran complet", "Full screen"],
@@ -286,7 +294,7 @@ const WORDS = {
   install: ["Instalează aplicația", "Install the app"],
   installShort: ["O deschizi dintr-o atingere, pe tot ecranul", "Opens with one tap, on the whole screen"],
   installTitle: ["Ia jocul cu tine", "Take the game with you"],
-  installWhy: ["Pune Concurs Biblic printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.", "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
+  installWhy: [`Pune ${NAME} printre aplicațiile tale. Data viitoare îl deschizi dintr-o atingere, pe tot ecranul.`, "Put Bible Quiz among your apps. Next time it opens with one tap, on the whole screen."],
   installShare: ["Atinge „Partajați”. Dacă nu vezi butonul, deschide întâi meniul paginii, de lângă adresă.", "Tap “Share”. If you don't see its icon, first open the page menu, next to the address."],
   installAdd: ["Alege „Adăugați la ecranul principal”.", "Choose “Add to Home Screen”."],
   installDone: ["Atinge „Adăugați”. Gata!", "Tap “Add”. That's it!"],
