@@ -176,8 +176,10 @@ const TRY: Record<string, () => Ask> = {
   "PUT /api/admin/notes": () => ["/api/admin/notes", { id: her.asked, said: hers.note, was: "" }], // it says so already
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
-  "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no Google keys here: tests/google.test.ts
+  "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no keys of Google's or Apple's here: tests/google.test.ts, tests/apple.test.ts
   "GET /api/auth/callback/google": () => ["/api/auth/callback/google?code=x&state=x", undefined, 302],
+  "GET /api/auth/callback/apple": () => ["/api/auth/callback/apple?code=x&state=x", undefined, 302],
+  "POST /api/auth/callback/apple": () => ["/api/auth/callback/apple", {}, 303], // Apple's form: tests/apple.test.ts
   "GET /api/auth/error": () => ["/api/auth/error", undefined, 200],
   "POST /api/auth/sign-out": () => ["/api/auth/sign-out", {}, 200],
   "POST /api/auth/reset-password": () => ["/api/auth/reset-password", { token: "nu-exista", newPassword: "alta-parola" }, 400],

@@ -313,7 +313,7 @@ function People() {
             <span>
               <strong>{p.name || a.noName}</strong>
               <small class="email">{p.email}</small>
-              <small>{a.made} {dayOf(p.createdAt)} · {[p.google && "Google", p.password && a.password].filter(Boolean).join(", ")}{p.quizzes > 0 && <> · <a href={ofDomain(`/admin/quizzes?${new URLSearchParams({ search: p.email })}`)}>{counted(p.quizzes, "quiz")}</a></>}</small>
+              <small>{a.made} {dayOf(p.createdAt)} · {[p.google && "Google", p.apple && "Apple", p.password && a.password].filter(Boolean).join(", ")}{p.quizzes > 0 && <> · <a href={ofDomain(`/admin/quizzes?${new URLSearchParams({ search: p.email })}`)}>{counted(p.quizzes, "quiz")}</a></>}</small>
               {p.signedIn > 0 && <small class="here"><i />{a.isHere} {a.onDevices} {counted(p.signedIn, "device")}, {a.since2} {momentOf(p.since!)}</small>}
               <small>{a.searchesOf}: {num(changed[p.email] ?? p.searches)} · <button type="button" class="link" aria-label={`${a.searchesChange}: ${a.searchesOf}, ${p.email}`} onClick={() => setOf({ ...p, searches: changed[p.email] ?? p.searches })}>{a.searchesChange}</button></small>
             </span>

@@ -168,7 +168,7 @@ const clock = (c: Context<App>) => void (!ticking.has(c.env) && c.executionCtx.w
 /**
  * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
  * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
- * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
+ * with the rest, and what comes after finds the new password. What asks Google or Apple stays out of this: it may take long, and there they themselves say who somebody is.
  * Only a reset that can do something is alone. One with a made-up link changes nothing, and anybody can send any number of them.
  */
 /** Whether an email's link still works. Its key is far too long to guess. */
@@ -190,15 +190,20 @@ async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () =
   return { request, works };
 }
 /**
- * All of the sign-in library that is open here: what our pages ask it, Google's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
+ * All of the sign-in library that is open here: what our pages ask it, Google's and Apple's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
  * and some of which hand a page the keys of the person's sessions; and a new version of it may bring more. Each one is in docs/who-sees-what.md, with who may use it.
  */
 const SIGN_IN = new Set([
-  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET callback/apple", "POST callback/apple", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
   "GET .well-known/oauth-authorization-server", "GET jwks", "POST oauth2/register", "GET oauth2/authorize", "POST oauth2/authorize", "GET oauth2/public-client", "POST oauth2/consent",
   "POST oauth2/token", "POST oauth2/revoke", "POST oauth2/introspect",
 ]);
 app.use("/api/auth/*", async (c, next) => (SIGN_IN.has(`${c.req.method} ${new URL(c.req.url).pathname.slice("/api/auth/".length)}`) ? next() : c.json({ error: "missing" }, 404)));
+// Apple sends people back with a form from its own page, and a browser leaves this site's cookies out of that. So it is told to ask again, with them, as when it comes from Google. The name that Apple adds is left out.
+app.post("/api/auth/callback/apple", async (c) => {
+  const said = new URLSearchParams(await c.req.text());
+  return c.redirect(`/api/auth/callback/apple?${new URLSearchParams(["state", "code", "error"].flatMap((name) => { const its = said.get(name); return its === null ? [] : [[name, its]]; }))}`, 303);
+});
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
   const { pathname } = new URL(c.req.url), asked = c.req.raw;
@@ -222,8 +227,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
-app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
+/** What the pages say about the site itself: whether Google and Apple sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
+app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), apple: Boolean(c.env.APPLE), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));

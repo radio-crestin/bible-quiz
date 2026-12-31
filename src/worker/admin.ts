@@ -23,7 +23,7 @@ const DAYS = 84;
 export interface Maker { name: string; email: string }
 export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
 export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
-export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
+export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; apple: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
 export interface Some<T> { some: T[]; total: number }
@@ -158,7 +158,7 @@ export class Admin {
     const where = and(signedIn ? gt(open.n, 0) : undefined, has(like(search), user.name, user.email));
     const [found, [total]] = await Promise.all([
       read.select({
-        name: user.name, email: user.email, createdAt: user.createdAt, google: way(eq(account.providerId, "google")), password: way(isNotNull(account.password)),
+        name: user.name, email: user.email, createdAt: user.createdAt, google: way(eq(account.providerId, "google")), apple: way(eq(account.providerId, "apple")), password: way(isNotNull(account.password)),
         quizzes: made, signedIn: sql<number>`coalesce(${open.n}, 0)`, since: open.since, searches: sql<number>`coalesce(${wishLimit.searches}, ${WISHES.each}::int)`,
       }).from(user).leftJoin(open, eq(open.userId, user.id)).leftJoin(wishLimit, eq(wishLimit.userId, user.id)).where(where).orderBy(...order, user.id).limit(PAGE).offset(from),
       read.select({ n: count() }).from(user).leftJoin(open, eq(open.userId, user.id)).where(where),

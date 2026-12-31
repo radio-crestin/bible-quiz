@@ -10,7 +10,7 @@ const files = (...names: string[]) => names.map((name) => `tests/${name}.test.ts
 const PARTS: Record<string, { files: string[]; site: boolean; env?: Record<string, string> }> = {
   ...Object.fromEntries([1, 2, 3, 4].map((n) => [`pages ${n}/4`, { files: files("pages"), site: true, env: { TEST_PART: `${n}/4` } }])),
   "live games": { files: files("live", "hosting", "who"), site: true },
-  "sign-in and domains": { files: files("domains", "google", "people", "admin"), site: true },
+  "sign-in and domains": { files: files("domains", "google", "apple", "people", "admin"), site: true },
   "describing a quiz, search": { files: files("wish", "mcp", "verses", "listed"), site: true },
   "rules of a game": { files: files("game", "lobby", "teams", "apart", "alone", "next", "pace", "session", "shown", "look", "sound", "words", "docs", "source", "app"), site: false },
   "the database": { files: ["src/host", ...files("prepare", "tables", "run", "quizzes")], site: false },

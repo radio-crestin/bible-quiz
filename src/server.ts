@@ -17,6 +17,7 @@ import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { PIECE } from "./shared/media";
 import { Alone } from "./worker/alone";
+import { appleOf } from "./worker/apple";
 import { LONGEST } from "./worker/choose";
 import { closed } from "./worker/closed";
 import app, { shelfChanged } from "./worker/index";
@@ -92,6 +93,7 @@ const env: Env = {
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  APPLE: appleOf(process.env, settings.APPLE_TEAM),
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
 };

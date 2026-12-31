@@ -53,6 +53,7 @@ export const SETTINGS = {
   /**
    * Once the app is in a store, these let a phone that has it open a game's link in it: docs/app.md. Empty: links open in the browser.
    * The team's ID at Apple, ten letters and digits; and the SHA-256 of the key that Google Play signs with, as Play shows it, with commas if there are more.
+   * The team is also a part of signing in with Apple, on the site and in the app: docs/deploy.md.
    */
   APPLE_TEAM: "",
   ANDROID_KEYS: "",

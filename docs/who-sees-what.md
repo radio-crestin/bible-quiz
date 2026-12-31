@@ -38,7 +38,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /.well-known/assetlinks.json` | anyone | The same for Android; nothing until the app is at Google Play | |
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
 | `POST /.well-known/*` | anyone | Nothing | |
-| `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
+| `GET /api/site` | anyone | Whether Google and Apple sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
 | `POST /api/steps` | anyone | Nothing, not even whether it was counted | Counts a step, with nothing about who took it |
@@ -117,12 +117,14 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/admin/notes` | owner | The note as it is now | Writes, changes or takes away the note on one question |
 | `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
 | `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
-| `POST /api/auth/sign-in/social` | anyone | The way to Google | |
+| `POST /api/auth/sign-in/social` | anyone | The way to Google or Apple | |
 | `GET /api/auth/callback/google` | anyone | The way back from Google | Signs in |
+| `GET /api/auth/callback/apple` | anyone | The way back from Apple | Signs in |
+| `POST /api/auth/callback/apple` | anyone | The same address with what Apple's form says, for the browser to ask again | |
 | `GET /api/auth/error` | anyone | A page that says that signing in failed | |
 | `POST /api/auth/sign-out` | anyone | | Ends this browser's sign-in |
 | `POST /api/auth/reset-password` | anyone | | The password of whoever has the emailed link |
-| `POST /api/auth/link-social` | signed in | The way to Google | Adds Google to their account |
+| `POST /api/auth/link-social` | signed in | The way to Google or Apple | Adds Google or Apple to their account |
 | `POST /api/auth/delete-user` | signed in | | Deletes their account, with its password |
 | `GET /api/auth/oauth2/public-client` | signed in | The name of an assistant that asks to be let in | |
 | `POST /api/auth/oauth2/consent` | signed in | | Lets an assistant in, or not |
