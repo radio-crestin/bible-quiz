@@ -29,7 +29,8 @@ import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
 import { newRoom } from "./online";
-import { WISH, grant, hasAI, tellNearlyAll } from "./choose";
+import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
+import { AS_EVENTS, events } from "./events";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
@@ -47,6 +48,7 @@ import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
+import { chapterIn } from "./verses";
 import { version } from "../../server.json";
 
 type App = { Bindings: Env; Variables: { /** In the admin area: the domain that is looked at, and whether they may look at every one. */ at: Env; all: boolean } };
@@ -108,6 +110,12 @@ app.use("*", async (c, next) => {
 app.use("*", async (c, next) => {
   await next();
   if (c.env.SITE && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("cache-control", "no-transform");
+});
+
+// Chrome gives web MCP to a page that shows a token of its trial. One for another domain does nothing.
+app.use("*", async (c, next) => {
+  await next();
+  if (c.env.WEBMCP_TRIAL && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("origin-trial", c.env.WEBMCP_TRIAL);
 });
 
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
@@ -203,12 +211,13 @@ app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMa
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
 
-/** A chapter of the Bible, to read a verse where it stands: /api/bible/ro/43/3 is John 3. The same for everyone. */
+/** A chapter of the Bible, to read a verse where it stands: /api/bible/ro/43/3 is John 3. The same for everyone. From the database; until all of it is there, in a new site's first minutes, from where that has it. */
 const chapterOf = chapters();
 app.get("/api/bible/:lang{ro|en}/:book{[0-9]{1,2}}/:chapter{[0-9]{1,3}}", async (c) => {
   const book = Number(c.req.param("book")) - 1, chapter = Number(c.req.param("chapter"));
   if (!chapter || chapter > chaptersIn(book)) throw new Refused("missing");
-  return c.json(await chapterOf(c.req.param("lang") as "ro" | "en", book, chapter, c.env.BIBLE_RO, () => inWidePace(c, c.env.CHAPTERS)), 200, { "cache-control": "public, max-age=86400" });
+  const lang = c.req.param("lang") as "ro" | "en";
+  return c.json((await chapterIn(c.env.DB, lang, book, chapter)) ?? (await chapterOf(lang, book, chapter, c.env.BIBLE_RO, () => inWidePace(c, c.env.CHAPTERS))), 200, { "cache-control": "public, max-age=86400" });
 });
 
 const meOf = (c: Context<App>) => viewerOf(c.env, c.req.raw, originOf(c));
@@ -329,17 +338,28 @@ app.on(["GET", "HEAD"], "/media/:id{[0-9a-f]{32}}/:name", async (c) => {
   return url ? c.body(null, 302, { location: url, "cache-control": "private, max-age=1800", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }) : c.notFound();
 });
 
-/** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
+/** Marks a browser without an account, so that its wishes are counted apart from others' on the same network. Gone in a day, as the count is. */
+const GUEST = "wishes";
+/**
+ * Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first.
+ * To a page that asks for events, each step is told as it begins, and then the questions; to anyone else, the questions alone.
+ */
 app.post("/api/wish", async (c) => {
   const who = await meOf(c);
   if (!hasAI(c.env)) throw new Refused("ai");
   const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
   clock(c);
-  const choosing = grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
-  c.executionCtx.waitUntil(choosing.catch(() => null).then(() => tellNearlyAll(c.env, Date.now())).catch(console.error)); // nobody waits for it
-  const chosen = await choosing;
+  const known = who ? "" : getCookie(c, GUEST, "host"), browser = known || newSecret();
+  if (!who && !known) setCookie(c, GUEST, browser, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: 24 * 3600 });
   // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
-  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+  const shown = (chosen: Chosen) => (who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+  const choose = (tell?: (step: Step) => void) => {
+    const choosing = grant(c.env, who ? { person: who.id } : { browser }, c.req.header("cf-connecting-ip") ?? "local", wish, not, tell);
+    c.executionCtx.waitUntil(choosing.catch(() => null).then(() => tellNearlyAll(c.env, Date.now())).catch(console.error)); // nobody waits for it
+    return choosing.then(shown);
+  };
+  if (!c.req.header("accept")?.includes("text/event-stream")) return c.json(await choose());
+  return c.body(await events(choose), 200, AS_EVENTS);
 });
 /** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
 app.post("/api/made", async (c) => {
@@ -514,7 +534,8 @@ app.post("/api/tools/:name", async (c) => {
   if (!tool) return c.json({ error: "missing" }, 404);
   const input = tool.input.safeParse(await body(c));
   if (!input.success) throw new Refused("invalid", z.prettifyError(input.error));
-  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c));
+  // With words that an assistant can act on.
+  const answer = await tool.run(await quizzesFor(c), input.data, homeOf(c)).catch((error) => { throw error instanceof Refused ? new Refused(error.fault, whyNot(error), error.at) : error; });
   madeByAssistant(c, tool.name);
   return c.json(answer);
 });
@@ -607,6 +628,10 @@ app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ 
 app.get("/api/admin/people", async (c) => {
   const { now, ...asked } = z.object({ from, search, sort: z.enum(PEOPLE_SORTS).optional(), now: z.string().optional() }).parse(c.req.query());
   return c.json(await admin(c).people({ ...asked, signedIn: now !== undefined }));
+});
+app.put("/api/admin/people/searches", async (c) => {
+  const { email, searches } = z.object({ email: z.string().max(254), searches: z.number().int().min(1).max(WISHES.most) }).parse(await body(c));
+  return c.json(await admin(c).setSearches(email, searches));
 });
 app.get("/api/admin/quizzes", async (c) => c.json(await admin(c).quizzes(z.object({ from, search, show: z.enum(SHOW).optional(), sort: z.enum(QUIZ_SORTS).optional(), lang: z.enum(["ro", "en"]).optional() }).parse(c.req.query()))));
 app.get("/api/admin/quizzes/:id", async (c) => c.json(await admin(c).quiz(c.req.param("id"))));

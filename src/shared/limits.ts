@@ -10,6 +10,8 @@ export const THEMES = ["general", "books", "people", "events", "topics", MADE] a
 export const TELLING = 5;
 /** The most questions that are chosen for a quiz described in words: src/worker/choose.ts. */
 export const MOST_CHOSEN = 40;
+/** The most quizzes a day that an owner may let somebody describe. */
+export const MOST_SEARCHES = 500;
 /** What kind of thing a question asks for. */
 export const CATEGORIES = ["people", "places", "events", "things", "numbers", "words", "teaching", "prophecy", "worship", "books"] as const;
 /** Where the ready questions come from, and the licence they are under. */

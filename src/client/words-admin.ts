@@ -153,6 +153,10 @@ const ADMIN = {
   questionMoved: ["Întrebarea s-a schimbat sau a fost deja hotărâtă. Lista e acum la zi.", "The question has changed or was already decided. The list is now up to date."],
 
   signedInNow: ["Conectați acum", "Signed in now"],
+  searchesOf: ["Căutări pe zi", "Searches a day"],
+  searchesChange: ["Schimbă", "Change"],
+  searchesHint: ["Câte concursuri poate descrie pe zi. De obicei 20, cel mult {n}. Se aplică imediat.", "How many quizzes they may describe in a day. Usually 20, at most {n}. It counts at once."],
+  save: ["Salvează", "Save"],
   isHere: ["Conectat acum", "Signed in now"],
   onDevices: ["pe", "on"],
   since2: ["ultima intrare", "last signed in"],

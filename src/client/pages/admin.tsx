@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { AdminDay, AdminGame, AdminPerson, AdminQuiz, AdminQuizFull, Some, Totals } from "../../worker/admin";
 import type { playingNow } from "../../worker/playing";
 import { slideProblems } from "../../shared/check";
-import { LIMITS } from "../../shared/limits";
+import { LIMITS, MOST_SEARCHES } from "../../shared/limits";
 import type { Shown as File } from "../../shared/media";
 import type { Slide } from "../../shared/quiz";
 import { type Text, filled, pick } from "../../shared/text";
@@ -295,6 +295,9 @@ function Quizzes() {
 type PersonSort = "newest" | "name" | "quizzes";
 function People() {
   const [{ search, now, sort }, change] = useAsked<{ search: string; now: string; sort: string }>({ search: "", now: "", sort: "newest" });
+  const [of, setOf] = useState<AdminPerson | null>(null); // whose searches are being changed
+  const [changed, setChanged] = useState<Record<string, number>>({});
+  const { act, busy, failed } = useAct();
   const found = useList<AdminPerson>("/api/admin/people", new URLSearchParams({ search, sort, ...(now && { now }) }).toString());
   return (
     <>
@@ -311,10 +314,30 @@ function People() {
               <small class="email">{p.email}</small>
               <small>{a.made} {dayOf(p.createdAt)} · {[p.google && "Google", p.password && a.password].filter(Boolean).join(", ")}{p.quizzes > 0 && <> · <a href={ofDomain(`/admin/quizzes?${new URLSearchParams({ search: p.email })}`)}>{counted(p.quizzes, "quiz")}</a></>}</small>
               {p.signedIn > 0 && <small class="here"><i />{a.isHere} {a.onDevices} {counted(p.signedIn, "device")}, {a.since2} {momentOf(p.since!)}</small>}
+              <small>{a.searchesOf}: {num(changed[p.email] ?? p.searches)} · <button type="button" class="link" aria-label={`${a.searchesChange}: ${a.searchesOf}, ${p.email}`} onClick={() => setOf({ ...p, searches: changed[p.email] ?? p.searches })}>{a.searchesChange}</button></small>
             </span>
           </li>
         )}
       </Listed>
+      {of && (
+        <Dialog label={a.searchesOf} onClose={() => setOf(null)}>
+          <form class="share" onSubmit={(e) => {
+            e.preventDefault();
+            const searches = Number(new FormData(e.currentTarget).get("searches"));
+            void act(async () => {
+              await call("PUT", ofDomain("/api/admin/people/searches"), { email: of.email, searches });
+              setChanged((now) => ({ ...now, [of.email]: searches }));
+              setOf(null);
+            });
+          }}>
+            <h2>{a.searchesOf}</h2>
+            <p>{of.name || a.noName}<br /><small class="email">{of.email}</small></p>
+            <label>{fill(a.searchesHint, { n: num(MOST_SEARCHES) })}<input name="searches" type="number" inputMode="numeric" min={1} max={MOST_SEARCHES} step={1} required defaultValue={String(of.searches)} /></label>
+            {failed && <p class="error" role="alert">{failed}</p>}
+            <button type="submit" class="btn" disabled={busy}>{a.save}</button>
+          </form>
+        </Dialog>
+      )}
     </>
   );
 }

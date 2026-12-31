@@ -144,9 +144,9 @@ describe("each domain is a site of its own", () => {
     expect([foreign.status, foreign.body.error]).toEqual([403, "origin"]); // the main one is as foreign here as any other
   });
 
-  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, and the games being played", async () => {
+  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, the Bible, and the games being played", async () => {
     const shared = Object.values(schema).flatMap((t) => (is(t, PgTable) && getTableConfig(t).schema ? [getTableConfig(t).name] : []));
-    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "wish"]);
+    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "verse", "wish"]);
     const named = new Set<string>();
     for await (const file of new Bun.Glob("**/*.ts").scan({ cwd: "src/worker", absolute: true })) for (const [, what] of (await Bun.file(file).text()).matchAll(/\bpublic\.("?\w+)/g)) named.add(what!);
     expect([...named].sort()).toEqual(["mail", "wish"]);

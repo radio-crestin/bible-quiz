@@ -1,11 +1,12 @@
 import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, like as looksLike, or, sql } from "drizzle-orm";
-import { account, game, owner, play, quiz as quizzes, session, user, verification } from "../db/schema";
+import { account, game, owner, play, quiz as quizzes, session, user, verification, wishLimit } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { quizProblems } from "../shared/check";
 import type { Shown } from "../shared/media";
 import { type Quiz, quizSchema } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { PROVEN } from "./auth";
+import { WISHES } from "./choose";
 import { wordsOf } from "./find";
 import { Media } from "./media";
 import type { Note } from "./plays";
@@ -22,7 +23,7 @@ const DAYS = 84;
 export interface Maker { name: string; email: string }
 export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
 export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
-export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null }
+export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
 export interface Some<T> { some: T[]; total: number }
@@ -158,11 +159,22 @@ export class Admin {
     const [found, [total]] = await Promise.all([
       read.select({
         name: user.name, email: user.email, createdAt: user.createdAt, google: way(eq(account.providerId, "google")), password: way(isNotNull(account.password)),
-        quizzes: made, signedIn: sql<number>`coalesce(${open.n}, 0)`, since: open.since,
-      }).from(user).leftJoin(open, eq(open.userId, user.id)).where(where).orderBy(...order, user.id).limit(PAGE).offset(from),
+        quizzes: made, signedIn: sql<number>`coalesce(${open.n}, 0)`, since: open.since, searches: sql<number>`coalesce(${wishLimit.searches}, ${WISHES.each}::int)`,
+      }).from(user).leftJoin(open, eq(open.userId, user.id)).leftJoin(wishLimit, eq(wishLimit.userId, user.id)).where(where).orderBy(...order, user.id).limit(PAGE).offset(from),
       read.select({ n: count() }).from(user).leftJoin(open, eq(open.userId, user.id)).where(where),
     ]);
     return { some: found.map((r) => ({ ...r, createdAt: r.createdAt.getTime(), since: r.since && r.since.getTime() })), total: total!.n };
+  }
+
+  /** How many quizzes a day this person may describe from now on, also today. */
+  async setSearches(email: string, n: number): Promise<{ searches: number }> {
+    await this.db.write(async (db) => {
+      const [who] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+      if (!who) throw new Refused("missing");
+      if (n === WISHES.each) await db.delete(wishLimit).where(eq(wishLimit.userId, who.id));
+      else await db.insert(wishLimit).values({ userId: who.id, searches: n }).onConflictDoUpdate({ target: wishLimit.userId, set: { searches: n } });
+    });
+    return { searches: n };
   }
 
   /** The history, the newest first. */
