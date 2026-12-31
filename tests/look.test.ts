@@ -45,6 +45,7 @@ test("the name of whoever is away is the last to give way in a phone's lower bar
   expect(game).toMatch(/\.away-who \{[^}]*flex-wrap: wrap; align-content: flex-end; overflow: hidden;/); // the word goes up and out of sight, never the name
   const phone = game.match(/@media \(max-width: 480px\) \{ \.mine-foot:has\(\.away-now\) > strong[^\n]*/)![0];
   for (const rule of [".go { flex: 0 999 230px; min-width: max-content; }", ".my-place .long { display: none; }", ".my-place .brief { display: inline; }"]) expect(phone).toContain(`.mine-foot:has(.away-now) ${rule}`);
+  expect(game).not.toMatch(/\.my-place \{[^}]*display: none/); // the way to the leaderboard stays, at every width
   expect(game).toMatch(/\.icon\.is-away \{ display: inline-block;/);
 });
 
