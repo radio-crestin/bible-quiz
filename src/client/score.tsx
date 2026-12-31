@@ -20,7 +20,7 @@ export function Score({ view, me }: { view: View; me: Me }) {
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const { points, streak: row } = (closed && me.result) || { points: 0, streak: 0 };
   const [stage, setStage] = useState<"row" | "before" | "in">(told ? "in" : "before");
-  const at = useRef(told ? view.index : -1), pill = useRef<HTMLElement>(null), sky = useRef<HTMLSpanElement>(null);
+  const late = useRef(told ? view.index : -1), at = useRef(late.current), pill = useRef<HTMLElement>(null), sky = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (!told) return void setStage("before");
     if (at.current === view.index) return;
@@ -33,11 +33,11 @@ export function Score({ view, me }: { view: View; me: Me }) {
     timers.push(setTimeout(() => setStage("in"), starts + (points && !calm ? FLY_MS : 0)));
     return () => (timers.forEach(clearTimeout), sky.current?.replaceChildren());
   }, [told, view.index]);
-  const before = me.score - points;
+  const before = me.score - (late.current === view.index ? 0 : points);
   const score = useCount(closed && stage !== "in" ? before : me.score, before, COUNT_MS);
-  const landed = stage === "in" && points > 0;
+  const landed = stage === "in" && points > 0 && late.current !== view.index;
   useEffect(() => {
-    if (landed && at.current === view.index && !matchMedia("(prefers-reduced-motion: reduce)").matches) pill.current?.animate([{ scale: "1" }, { scale: "1.28", offset: 0.25 }, { scale: ".96", offset: 0.6 }, { scale: "1" }], { duration: 480, easing: "ease-out" });
+    if (landed && !matchMedia("(prefers-reduced-motion: reduce)").matches) pill.current?.animate([{ scale: "1" }, { scale: "1.28", offset: 0.25 }, { scale: ".96", offset: 0.6 }, { scale: "1" }], { duration: 480, easing: "ease-out" });
   }, [landed]);
   return (
     <span class="my-score">

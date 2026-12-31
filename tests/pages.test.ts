@@ -352,7 +352,7 @@ describe("in a game", () => {
     await page.goto(`${SITE}/${code}`);
     const bug = page.locator("header .report-open"), box = page.locator("#report-answer"), dialog = page.locator("dialog");
     const close = async () => (await dialog.getByRole("button", { name: "Close", exact: true }).click(), await dialog.waitFor({ state: "detached" }));
-    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+    const number = (n: number) => page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
     const answered = async () => {
       await page.locator("button.tile:not([disabled])").first().click({ timeout: 10_000 });
       await page.locator(".go").waitFor({ timeout: 10_000 });
@@ -391,7 +391,7 @@ describe("in a game", () => {
     await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
     await page.goto(`${SITE}/${code}`);
     const keys = page.locator(".verse-key, .opens"), dialog = page.locator("dialog");
-    const number = (n: number) => page.locator("header .pill .short", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 15_000 });
+    const number = (n: number) => page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 15_000 });
     const answer = async () => {
       const tile = page.locator("button.tile:not([disabled])").first();
       await tile.waitFor({ timeout: 10_000 });
@@ -410,7 +410,8 @@ describe("in a game", () => {
     };
     await number(1);
     await answer();
-    expect(await read(".turn-note .verse-key", "John 3")).toEqual(["16", "17"]);
+    expect(await page.locator(".turn > :is(.turn-top, .turn-mid, .turn-why, .tiles, .turn-note)").evaluateAll((parts) => parts.map((part) => part.className.split(" ")[0]))).toEqual(["turn-top", "turn-mid", "turn-why", "tiles"]); // the verse in the middle, right above the answers
+    expect(await read(".turn-why .verse-key", "John 3")).toEqual(["16", "17"]);
     const closed = Date.now();
     await number(2);
     expect(Date.now() - closed).toBeGreaterThan(2000); // the answer has its whole time again, and does not make way at once
@@ -420,8 +421,51 @@ describe("in a game", () => {
     await number(3);
     await answer();
     expect(await read(".why-sheet .opens", "Psalms 23")).toEqual(["1"]);
-    expect(await page.locator("header .pill .short").innerText()).toBe("3/3");
+    expect(await page.locator(".mine-foot .nth > :first-child").innerText()).toBe("3/3");
   }));
+
+  test("the points stand at the top; new ones fly into them once the answer is told, after how many right ones there are in a row, and a wrong answer brings neither", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const ask = { type: "question", text: both("Who built the ark?"), seconds: 60, reference: both("Genesis 6:14"), options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask, ask, ask] })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, alone: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code, JSON.stringify({ token, quizId, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const said = () => page.locator("header .my-score > :first-child").innerText();
+    /** Everything that stood in the score's place from the press until it is quiet again, one after another; "fly" is when points set out for it. */
+    const play = async (n: number, choice: number) => {
+      await page.locator(".mine-foot .nth > :first-child", { hasText: new RegExp(`^${n}/`) }).waitFor({ state: "attached", timeout: 10_000 });
+      await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 10_000 });
+      await page.evaluate(() => {
+        const seen: string[] = ((window as any).seen = []), slot = document.querySelector("header .my-score")!;
+        const look = () => { for (const now of [slot.querySelector(".flying") ? "fly" : "", slot.firstElementChild!.textContent!.replace(/ points?$/, "")]) if (now && now !== seen.at(-1) && !(now === "fly" && seen.includes("fly"))) seen.push(now); };
+        look();
+        new MutationObserver(look).observe(slot, { childList: true, subtree: true, characterData: true });
+      });
+      await page.locator("button.tile").nth(choice).click();
+      await page.locator(".turn.told").waitFor();
+      await page.locator(".hold-on").click(); // it waits, and the points come all the same
+      await Bun.sleep(3700);
+      return page.evaluate(() => (window as any).seen as string[]);
+    };
+    const on = () => page.locator(".go").click(), number = (words: string) => Number(words.replace(/\D/g, ""));
+    const first = await play(1, 0), won = number(await said());
+    expect(won).toBeGreaterThan(500);
+    expect(first.slice(0, 2)).toEqual(["0", "fly"]);
+    expect(number(first.at(-1)!)).toBe(won);
+    await on();
+    const second = await play(2, 0), had = first.at(-1)!, both2 = number(await said());
+    expect(second.slice(0, 4)).toEqual([had, "2 in a row", had, "fly"]);
+    expect(both2).toBeGreaterThan(won + 500);
+    expect(second.slice(4).map(number)).toEqual(second.slice(4).map(number).sort((a, b) => a - b)); // they only grow
+    await page.reload(); // opened again after the answer: the new points are there, and nothing flies a second time
+    await page.locator(".turn.told").waitFor();
+    expect([number(await said()), await page.locator(".in-a-row, .flying").count()]).toEqual([both2, 0]);
+    await Bun.sleep(750); // the button takes no press in its first moment
+    await on();
+    expect(await play(3, 1)).toEqual([second.at(-1)!]);
+  }), 45_000);
 
   test("once the answer is told, a phone shows a graph of what everybody chose, its numbers count up to the right ones, the right answer is marked, and nothing of it shows before", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
