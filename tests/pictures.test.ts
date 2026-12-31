@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { everyReady } from "../scripts/quizzes/load";
-import { subjectOf } from "../src/client/subjects";
+import { subjectOf } from "../src/shared/subjects";
 
 const FOLDER = `${import.meta.dir}/../src/client/pictures`;
 const drawn = (await readdir(FOLDER)).map((f) => f.replace(/\.webp$/, ""));

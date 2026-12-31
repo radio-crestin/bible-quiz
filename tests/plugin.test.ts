@@ -101,7 +101,7 @@ test("the pages that the directories link to say what they should without any sc
   }
   expect(await (await fetch(supportURL.replace(HOME, SITE))).text()).toContain(`<code>${SITE}/mcp</code>`); // the address that its steps speak of
   const home = await (await fetch(websiteURL.replace(HOME, SITE))).text();
-  expect(home).toContain('<div id="app"></div>'); // the game itself is drawn by the browser
+  expect(home).toContain("<h1>Jocuri biblice pentru tine și prietenii tăi</h1>"); // the game itself is drawn by the browser; what it is can be read before
 });
 
 test("the proofs for the directories are plain text, and missing until there is one", async () => {

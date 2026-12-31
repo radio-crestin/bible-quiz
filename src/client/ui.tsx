@@ -13,7 +13,7 @@ import { LanguageButton } from "./language";
 import { type Link as LinkState, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
-import { counted, everyFew, lang, leaderboardIn, num, t } from "./words";
+import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
@@ -73,8 +73,8 @@ const PLACES = [
   { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
-/** `corner`: beside the language. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
-export function TopBar({ children, corner, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; account?: boolean; onBack?: () => void }) {
+/** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: from a game, which people leave on purpose. There are no other places to go from there. */
+export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
   const inGame = at.startsWith("/host/");
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
@@ -93,7 +93,7 @@ export function TopBar({ children, corner, onBack }: { children?: ComponentChild
           {places.slice(-1).map(link)}
         </nav>
       )}
-      {corner}<LanguageButton />
+      {corner}<LanguageButton />{last}
     </header>
   );
 }
@@ -110,6 +110,9 @@ export function Page({ title, lead, more, look = "", children }: { title: Compon
     </>
   );
 }
+
+/** The page's own title in the browser, while it is open; null: the site's name. */
+export const useTitle = (title: string | null) => useLayoutEffect(() => (pageTitle.set(title), () => pageTitle.set(null)), [title]);
 
 /** While one of these pages is open, the whole window is the stage, whatever its address: see main.tsx. */
 export const onStage = store(false);

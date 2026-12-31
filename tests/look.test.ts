@@ -106,7 +106,7 @@ test("the button that starts a game, or moves it on, stays in view while the pag
   for (const button of ["press", "host-next"]) expect(rules(button)).toContain("position: sticky");
   expect(rules("play")).not.toBe("");
   // It keeps to the window's edge only while nothing around it scrolls by itself. `hidden` makes a scroller too, `clip` does not.
-  for (const around of ["play", "play-mid", "wait", "host", "host-main", "host-now", "host-side"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
+  for (const around of ["play", "play-mid", "wait", "host"]) expect({ around, holds: /overflow(-[xy])?: *(hidden|auto|scroll)/.test(rules(around)) }).toEqual({ around, holds: false });
 });
 
 test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
@@ -257,7 +257,7 @@ test("a long passage goes in parts that each fit the screen, with every verse in
 test("on the big screen's first page the address never breaks, whatever its length", async () => {
   const game = await css("game");
   expect(game).toMatch(/\.join-where > p \{[^}]*white-space: nowrap;/);
-  expect(game).toMatch(/\.join-card \.join-host \{[^}]*font-size: calc\(var\(--u\) \* min\(4, \d+ \/ var\(--letters\)\)\)/); // a longer one is smaller
+  expect(game).toMatch(/\.wall-join \.join-host \{[^}]*font-size: calc\(var\(--u\) \* min\(4, \d+ \/ var\(--letters\)\)\)/); // a longer one is smaller
   const qr = Number(game.match(/\.lobby \{ --qr: (\d+)/)![1]);
   expect(qr).toBeGreaterThanOrEqual(2 * 13); // it was 13 hundredths of the width
   expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right

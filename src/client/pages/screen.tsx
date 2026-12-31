@@ -233,7 +233,7 @@ function Join({ view }: { view: View }) {
   const link = joinAddress(view.code);
   const where = <div class="join-where" style={{ "--letters": location.host.length }}><p>{t.goTo}</p><p class="join-host">{location.host}</p><CopyLink text={link} look="btn small quiet" /></div>;
   return (
-    <section class="join-card" aria-label={t.scan}>
+    <section class="wall-join" aria-label={t.scan}>
       {!view.teams && where}
       <div class="join-ways">
         {view.teams ? where : <p class="join-scan"><Icon name="phone" />{t.scan}</p>}

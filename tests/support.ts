@@ -70,7 +70,7 @@ export class Person {
 }
 
 /** One SQL statement for the database of the site under test, on this machine only: `bun run test:full` says where it is. */
-const database = new Database(process.env.TEST_DATABASE_URL ?? "postgres://postgres:local@127.0.0.1:5432/postgres");
+export const database = new Database(process.env.TEST_DATABASE_URL ?? "postgres://postgres:local@127.0.0.1:5432/postgres");
 let answered = Boolean(process.env.TEST_STARTED);
 export async function sql(statement: string): Promise<any[]> {
   try {
