@@ -10,7 +10,9 @@ import { chaptersIn } from "../shared/bible";
 import { quizProblems, playable } from "../shared/check";
 import { OWN_WAY, SORTS } from "../shared/protocol";
 import { PAPERS, isPaper, wordsOf as paperWords } from "../shared/papers";
-import { LIMITS, question } from "../shared/quiz";
+import { MADE } from "../shared/limits";
+import { LIMITS, question, quizSchema } from "../shared/quiz";
+import { isGeneral, isRandom } from "../shared/random";
 import { KEPT_DAYS } from "../shared/results";
 import { Alone } from "./alone";
 import { type Viewer, authFor, hasGoogle, viewerById, viewerOf } from "./auth";
@@ -20,6 +22,7 @@ import { headIn } from "./head";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { newRoom } from "./online";
+import { WISH, grant, hasAI } from "./choose";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
 import { Quizzes, Refused, need, parseQuiz } from "./quizzes";
@@ -29,6 +32,7 @@ import { playingNow } from "./playing";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { type Mine, Results } from "./results";
+import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
@@ -170,8 +174,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in and emails work here, and who answers for people's data. */
-app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
+/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. */
+app.get("/api/site", (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), controller: c.env.CONTROLLER, contact: c.env.CONTACT }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
@@ -276,6 +280,26 @@ app.post("/api/quizzes/check", async (c) => {
   const quiz = parseQuiz(await body(c));
   return c.json({ quiz, problems: quizProblems(quiz) });
 });
+/** Questions of ours for a quiz that somebody describes in their own words. Nothing is saved: the page shows them first. */
+app.post("/api/wish", async (c) => {
+  const who = await meOf(c);
+  if (!hasAI(c.env)) throw new Refused("ai");
+  const { wish, not } = z.object({ wish: z.string().trim().min(3).max(WISH), not: z.array(z.string().max(64)).max(300).default([]) }).parse(await body(c));
+  clock(c);
+  const chosen = await grant(c.env, who?.id ?? null, c.req.header("cf-connecting-ip") ?? "local", wish, not);
+  // Right answers are for whoever has an account, as everywhere: without one, people see what the questions are, and nothing more, as a tag may be the answer.
+  return c.json(who ? chosen : { ...chosen, questions: chosen.questions.map(({ id, text, reference }) => ({ id, text, reference, options: [] })) });
+});
+/** A quiz made of our own questions, by their ids: it is kept as the person's own, each question word for word as it is here, and waits for the owner's yes to be for everyone. */
+app.post("/api/made", async (c) => {
+  const { title, questions } = z.object({ title: quizSchema.shape.title, questions: z.array(z.string().max(64)).min(1).max(LIMITS.slides) }).parse(await body(c));
+  const quizzes = await quizzesFor(c);
+  const quiz = { title, theme: MADE, slides: questions.map((id) => ({ type: "public", id })) };
+  const made = await quizzes.create(await quizzes.whole(quiz), { waits: true });
+  clock(c);
+  await keepHome(c.env, homeOf(c));
+  return c.json(made);
+});
 app.get("/api/quizzes/:id", async (c) => c.json(await (await quizzesFor(c)).get(c.req.param("id"))));
 app.put("/api/quizzes/:id", async (c) => {
   const { version, quiz } = z.object({ version: z.number().int(), quiz: z.unknown() }).parse(await body(c));
@@ -303,9 +327,11 @@ app.delete("/api/quizzes/:id", async (c) => {
 });
 
 const toPlay = async (quizzes: Quizzes, id: string) => {
+  const own = await drawn(quizzes.db, id);
+  if (own) return own;
   const { quiz } = await quizzes.toPlay(id);
   if (quizProblems(quiz).length) throw new Refused("problems");
-  return { quizId: id, title: quiz.title, slides: playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
+  return { quizId: id, title: quiz.title, slides: isGeneral(id) ? await draw(quizzes.db, { count: quiz.slides.length, about: null }) : playable(quiz), auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery };
 };
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
@@ -377,6 +403,7 @@ app.post("/api/online", async (c) => {
 
 app.get("/api/quizzes/:id/top", async (c) => {
   const id = c.req.param("id");
+  if (isRandom(id)) throw new Refused("missing"); // each game has other questions: there is nothing to compare
   const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });

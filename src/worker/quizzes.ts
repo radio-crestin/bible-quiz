@@ -3,6 +3,8 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { play, quiz as quizzes, quizSearch, result, site } from "../db/schema";
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
+import { EBIBLIA, MADE } from "../shared/limits";
+import { isGeneral } from "../shared/random";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
@@ -15,8 +17,8 @@ import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -120,6 +122,8 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 
 /** Those with the `words` that are looked for, in the search's own language (find.ts), and of a theme if one is chosen. */
 const says = (theme?: string) => and(sql`${quizSearch.words} @@ ${place("words")}::tsquery`, theme ? eq(quizSearch.theme, place("theme")) : undefined);
+/** A general quiz is found by what it says of itself, never by the questions it is kept with: a game of it has others. */
+const TOLD = sql`(${quizSearch.theme} IS DISTINCT FROM 'general' OR ts_filter(${quizSearch.words}, '{a,b,c}') @@ ${place("words")}::tsquery)`;
 /** A quiz as it is being written: see `changed`. */
 const NEW = sql<string>`written.data`;
 
@@ -127,7 +131,7 @@ const NEW = sql<string>`written.data`;
 const searching = line(4, 40);
 
 export class Quizzes {
-  constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
+  constructor(readonly db: Database, private readonly viewer: Viewer | null) {}
 
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
@@ -149,7 +153,7 @@ export class Quizzes {
   /** All the public ones, as little of each as puts them in order. */
   async shelf(): Promise<OnShelf[]> {
     const or0 = (n: typeof play.games | typeof play.ended | typeof play.score) => sql<number>`coalesce(${n}, 0)`;
-    return this.db.often("shelf", (read) => read.select({ id: quizzes.id, theme: quizzes.theme, about: quizzes.about, games: or0(play.games), ended: or0(play.ended), score: or0(play.score) })
+    return this.db.often("shelf", (read) => read.select({ id: quizzes.id, theme: quizzes.theme, about: quizzes.about, questions: quizzes.questions, games: or0(play.games), ended: or0(play.ended), score: or0(play.score) })
       .from(quizzes).leftJoin(play, eq(play.quizId, quizzes.id)).where(LISTED).orderBy(...IN_ORDER));
   }
 
@@ -158,8 +162,8 @@ export class Quizzes {
     const all = new Map<string, Subject>();
     for (const { theme, about } of shelf ?? (await this.shelf())) {
       const key = `${theme} ${about}`, subject = all.get(key);
-      if (subject) subject.count++;
-      else all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      if (!subject) all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      else subject.count++;
     }
     return [...all.values()];
   }
@@ -211,7 +215,7 @@ export class Quizzes {
    * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
    */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? this.db.often(`found${theme ? " theme" : ""}`, (read) => read.select({ id: quizSearch.id }).from(quizSearch).where(says(theme)), { words, theme }) : [];
+    const like = async (words: string) => words ? this.db.often(`found${theme ? " theme" : ""}`, (read) => read.select({ id: quizSearch.id }).from(quizSearch).where(and(says(theme), TOLD)), { words, theme }) : [];
     const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed, "AB"))]);
     let some: { id: string }[] = [...named, ...about];
     for (const [loose, where] of [[true, "AB"], [false, "CD"], [true, "CD"]] as const) some = some.length ? some : await like(matching(typed, where, loose));
@@ -222,7 +226,7 @@ export class Quizzes {
     // What a word counts for in a question, the description, the keywords and the title; in a long text it counts for less.
     const near = sql<number>`ts_rank('{0.08, 0.25, 0.67, 1}', ${quizSearch.words}, ${place("words")}::tsquery, 1)`.as("near");
     return this.db.often(`closest${theme ? " theme" : ""}`, (read) => {
-      const found = read.select({ id: quizSearch.id, near }).from(quizSearch).where(says(theme)).orderBy(desc(near)).limit(place("most")).as("found");
+      const found = read.select({ id: quizSearch.id, near }).from(quizSearch).where(and(says(theme), TOLD)).orderBy(desc(near)).limit(place("most")).as("found");
       return read.select(CARD).from(found).innerJoin(quizzes, eq(quizzes.id, found.id)).where(LISTED).orderBy(desc(found.near), ...IN_ORDER);
     }, { words, theme, most: PAGE });
   }
@@ -243,7 +247,7 @@ export class Quizzes {
 
   private card(r: CardRow): QuizCard {
     const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
-    const from = [...new Map([source, ...(sources ?? [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
+    const from = [...new Map([source, ...(sources ?? []), ...(isGeneral(r.id) ? [EBIBLIA] : [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
     return {
       id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at, ...(owns(this.viewer, r) && { shared: sharedOf(r) }),
       ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
@@ -273,7 +277,8 @@ export class Quizzes {
     return full(await this.readable(id), this.viewer);
   }
 
-  async create(input: unknown): Promise<QuizFull> {
+  /** `waits`: it is for everyone once the site's owner has read it and says yes, whoever made it. Else it is theirs alone, until they share it. */
+  async create(input: unknown, { waits = false } = {}): Promise<QuizFull> {
     const viewer = need(this.viewer);
     const quiz = named(parseQuiz(input));
     const now = Date.now();
@@ -282,7 +287,7 @@ export class Quizzes {
     await this.db.write(async (db) => {
       const [has] = await db.select({ n: counted() }).from(quizzes).where(eq(quizzes.ownerId, viewer.id));
       if (has!.n >= PER_PERSON) throw new Refused("full");
-      await db.insert(quizzes).values({ id, ownerId: viewer.id, questions: count(quiz), data: written(quiz), createdAt: now, updatedAt: now });
+      await db.insert(quizzes).values({ id, ownerId: viewer.id, questions: count(quiz), data: written(quiz), createdAt: now, updatedAt: now, ...(waits && { share: "waiting", sharedAt: now }) });
     });
     return this.get(id);
   }
@@ -290,7 +295,9 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
+    const before = JSON.parse(row.data) as Quiz;
+    // One put together from our questions stays one, however it is changed: it has a category of its own, and its questions are lent to nobody (migrations/0007_made.sql).
+    const quiz: Quiz = { ...named(parseQuiz(input), before), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
     const { owner } = this.viewer!;
     if (owner && row.public && quizProblems(quiz).length) throw new Refused("problems");
     const now = Date.now(), another = sql`${quizzes.data}::jsonb <> ${NEW}::jsonb`;

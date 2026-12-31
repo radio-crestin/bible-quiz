@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { is } from "drizzle-orm";
+import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
 import { mailbox } from "../scripts/mailbox";
+import * as schema from "../src/db/schema";
 import { migrate } from "../src/host/migrate";
 import { freshDatabase } from "../src/host/testing";
 import { INVITED } from "../src/shared/protocol";
 import { secretOf, sitesIn } from "../src/sites";
+import { WISHES } from "../src/worker/choose";
 import { tellOwner } from "../src/worker/waiting";
 import { cloudflare } from "./cloudflare";
 import { table } from "./database";
@@ -120,6 +124,16 @@ describe("each domain is a site of its own", () => {
     await sql("DELETE FROM mail");
   });
 
+  test("the day's wishes for a quiz are one limit for all domains too: one owner pays for them", async () => {
+    await sql("DELETE FROM wish");
+    const ask = (site: string) => new Person(site).send("POST", "/api/wish", { wish: "5 despre Moise" });
+    expect((await ask(EB)).status).toBe(200);
+    expect(await sql("SELECT n FROM wish WHERE who = 'all'")).toEqual([{ n: 1 }]);
+    await sql(`UPDATE wish SET n = ${WISHES.all} WHERE who = 'all'`);
+    for (const site of [SITE, EB, RC]) expect(await ask(site)).toMatchObject({ status: 429, body: { error: "ai-full" } });
+    await sql("DELETE FROM wish");
+  });
+
   test("a shared link's picture and other addresses are those of its domain", async () => {
     const page = await (await fetch(`${EB}/en/privacy`)).text();
     expect(page).toContain(`content="${EB}/share.png"`);
@@ -129,7 +143,9 @@ describe("each domain is a site of its own", () => {
     expect([foreign.status, foreign.body.error]).toEqual([403, "origin"]); // the main one is as foreign here as any other
   });
 
-  test("nothing that the site asks its database names another part of it, but for the count of emails", async () => {
+  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, and the games being played", async () => {
+    const shared = Object.values(schema).flatMap((t) => (is(t, PgTable) && getTableConfig(t).schema ? [getTableConfig(t).name] : []));
+    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "wish"]);
     const named = new Set<string>();
     for await (const file of new Bun.Glob("**/*.ts").scan({ cwd: "src/worker", absolute: true })) for (const [, what] of (await Bun.file(file).text()).matchAll(/\bpublic\.("?\w+)/g)) named.add(what!);
     expect([...named]).toEqual(["mail"]);

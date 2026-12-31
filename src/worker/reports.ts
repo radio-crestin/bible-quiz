@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
-import { lower, quiz as quizzes, report as reports } from "../db/schema";
+import { lower, questionSearch, quiz as quizzes, report as reports } from "../db/schema";
 import { type Database, type Orm, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
 import { type Question, type Quiz, question } from "../shared/quiz";
+import { isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
 import type { Viewer } from "./auth";
 import { line } from "./line";
@@ -30,6 +31,8 @@ const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.
  */
 export async function keepReport(db: Database, quizId: string, asked: Question, answer: string, mayAdd = async () => true): Promise<boolean> {
   if (!asked.id) return false;
+  // Of a quiz with other questions in each game: it is written down for a ready quiz that has this one, where it can be corrected.
+  if (isRandom(quizId)) quizId = (await db.read.select({ quizId: questionSearch.quizId }).from(questionSearch).where(eq(questionSearch.id, asked.id)))[0]?.quizId ?? quizId;
   const [row] = await db.read.select({ data: quizzes.data }).from(quizzes).where(eq(quizzes.id, quizId));
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.

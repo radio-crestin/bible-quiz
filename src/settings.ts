@@ -18,6 +18,12 @@ export const SETTINGS = {
   MAIL_FROM: "concurs@versete-biblice.ro",
   TELNYX_URL: "https://api.telnyx.com/v2",
   /**
+   * People can say in their own words what quiz they want, once the site has OPENROUTER_API_KEY: src/worker/choose.ts. The model must take a JSON schema;
+   * with this one, Claude Haiku 5.5, a quiz costs about a fifth of a cent (2026-12-30: $0.10 for a million tokens in, $0.50 out). An empty AI_MODEL switches it off.
+   */
+  OPENROUTER_URL: "https://openrouter.ai/api/v1",
+  AI_MODEL: "anthropic/claude-haiku-5.5",
+  /**
    * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
    * Only what is told at MOVED_TO, or at a domain in SITES, is passed on, so a copy of the site sends nothing. Empty: never.
    */

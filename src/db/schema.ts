@@ -1,6 +1,6 @@
 /**
  * Every table of the site, as Drizzle knows it. What makes them is migrations/: write the change there, in a new file, and say it here too.
- * tests/tables.test.ts compares the two. No table but `mail` and the live ones names its part of the database: each domain has its own (src/sites.ts).
+ * tests/tables.test.ts compares the two. No table but `mail`, `wish` and the live ones names its part of the database: each domain has its own (src/sites.ts).
  */
 import { type SQL, sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, boolean, customType, index, integer, jsonb, PgSchema, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
@@ -114,6 +114,9 @@ export const game = pgTable("game", {
   id: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), way: text().notNull(), began: whole().notNull(), ended: whole(), how: text().$type<"finished" | "stopped" | "left">(),
   players: integer().notNull(), seen: integer().notNull(), questions: integer().notNull(), score: integer(),
 }, (t) => [index("game_began").on(t.began.desc()), index("game_quiz").on(t.quizId)]);
+
+/** How many quizzes were asked for in words in a day, for all domains together: they cost the one who runs them all. migrations/0006_wish.sql. */
+export const wish = shared.table("wish", { day: text().notNull(), who: text().notNull(), n: integer().notNull() }, (t) => [primaryKey({ columns: [t.day, t.who] })]);
 
 /** How many emails went out in a day, from all domains together: they share one sender's good name. */
 export const mail = shared.table("mail", { day: text().notNull(), what: text().notNull(), n: integer().notNull(), asked: integer().notNull().default(1) }, (t) => [primaryKey({ columns: [t.day, t.what] })]);

@@ -1,5 +1,5 @@
 import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
-import { account, game, mail, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification } from "../db/schema";
+import { account, game, mail, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, session, user, verification, wish } from "../db/schema";
 import type { Database } from "../host/db";
 import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
@@ -83,7 +83,7 @@ export async function forget(db: Database, now: number) {
   const past = new Date(now);
   await db.write(async (db) => {
     await db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - HOUR)); // holds addresses
-    await db.delete(mail).where(lt(mail.day, dayOf(now)));
+    for (const counted of [mail, wish]) await db.delete(counted).where(lt(counted.day, dayOf(now)));
     await db.delete(game).where(lt(game.began, now - HISTORY_DAYS * 24 * HOUR));
     for (const table of [session, verification, oauthAccessToken, oauthRefreshToken, oauthClientAssertion]) await db.delete(table).where(lt(table.expiresAt, past));
   });

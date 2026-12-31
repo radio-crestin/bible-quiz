@@ -11,7 +11,7 @@ import { Refused } from "./quizzes";
  * The questions of the public quizzes one by one, each only once: `question_search` (migrations/0007_search.sql) has them,
  * and the database itself takes them out when their last public quiz is gone. They come with their right answers, so only for whoever makes quizzes.
  */
-export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number }
+export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number; /** Any of them, in no order; with words, still the closest first. */ mixed?: boolean }
 type Known = Question & { id: string };
 
 /** Beyond this they are not counted, nor put in order. */
@@ -69,7 +69,7 @@ export async function findQuestions(db: Database, asked: Asked): Promise<Found> 
   const near = wordsOf(asked.words ?? "").length > 0 && total <= MANY;
   const rank = near ? sql<number>`ts_rank('{0.67, 0.33, 1, 1}', ${questionSearch.words}, ${match}::tsquery, 1)`.as("near") : sql<number>`0`.as("near");
   const these = db.read.select({ n: questionSearch.n, id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth, rank }).from(questionSearch)
-    .where(and(says(match), only ? sql`${questionSearch.n} = ANY(${list(only)}::bigint[])` : undefined)).orderBy(...(near ? [desc(rank)] : []), questionSearch.n).limit(count).offset(from).as("found");
+    .where(and(says(match), only ? sql`${questionSearch.n} = ANY(${list(only)}::bigint[])` : undefined)).orderBy(...(near ? [desc(rank), questionSearch.n] : [asked.mixed ? sql`random()` : questionSearch.n])).limit(count).offset(from).as("found");
   const rows = await db.read.select({ id: these.id, ...asKept(these.nth) }).from(these).innerJoin(quizzes, and(eq(quizzes.id, these.quizId), eq(quizzes.public, 1))).orderBy(desc(these.rank), these.n);
   const found = rows.map(withSource);
   return {
