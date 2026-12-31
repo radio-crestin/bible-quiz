@@ -10,6 +10,7 @@ import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { putDoubts } from "./worker/doubts";
 import { putReady } from "./worker/shelf";
+import { putEnglish } from "./worker/verses";
 
 const ONLY_ONE = 7_015_004;
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
@@ -36,6 +37,7 @@ if (!process.env.EBIBLIA_QUIZZES?.trim()) console.log("No EBIBLIA_QUIZZES: no qu
 const sites = sitesIn(settings.SITES, []).map((site) => site.host);
 // Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
 for (const { part, files } of await migrate(db, `${import.meta.dir}/../migrations`, sites)) console.log(`${part ?? "The main site"}: ${files.length ? files.join(", ") : "the database is up to date"}`);
+console.log(`The Bible in English ${(await putEnglish(db)) ? "put in the database" : "is there already"}`);
 const questions = await doubts();
 async function fill(name: string, db: Database) {
   console.log(`${name}: ${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);

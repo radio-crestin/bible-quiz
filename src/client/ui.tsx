@@ -144,7 +144,7 @@ export function Tile({ n, text, state, onPick, pressed, idle, own, children }: {
 /** A place, as a medal: gold, silver, bronze, and plain from the fourth on. Without a place, a dash. */
 export const Medal = ({ place }: { place: number | string }) => <span class={`medal ${place === 1 || place === 2 || place === 3 ? `m${place}` : "plain"}`}>{place || "–"}</span>;
 
-/** A code is for whoever is in the room, so its address says no language: each phone opens the page in its own. */
+/** A code is for whoever is in the room, so its address says no language: each phone opens the page in the game's own, or in the one it was set to. */
 export function QR({ text: link, label }: { text: string; label: string }) {
   const text = location.origin + pageOf(link.slice(location.origin.length));
   const { d, size } = useMemo(() => {
@@ -161,7 +161,7 @@ export function QR({ text: link, label }: { text: string; label: string }) {
   );
 }
 
-/** For a link that one person sends to another: it opens in the language they wrote in. */
+/** For a link that one person sends to another: it opens in the language they wrote in, until the game says its host's. */
 export const joinAddress = (code: string) => location.origin + address(`/${code}`);
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 

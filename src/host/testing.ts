@@ -1,5 +1,5 @@
 /** A real PostgreSQL for tests and for this machine: its programs come from npm, its data is in memory where the system has a folder for that. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,12 +16,27 @@ const freePort = () => new Promise<number>((ok) => {
 
 export interface Server { url: (database: string) => string; stop(): Promise<void> }
 
-/** `folder`: where its data stays; without one, it goes when the server stops. Never clear away another run's: a sandbox can't see whether that one still works. */
-export async function startPostgres({ folder, port }: { folder?: string; port?: number } = {}): Promise<Server> {
-  const memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+/**
+ * `bun test` ends without a word to anyone, and so does whatever is stopped halfway. This small program waits for that, however it comes, from before there is anything to clear away:
+ * it stops the server, or what still makes its folder, and takes the folder away if it was only for this run. It does so also when it is asked to end together with the rest.
+ */
+const watch = (data: string, forThisRun: boolean) => {
+  // Such a folder's name is nobody else's, so what names it is ours. It is not in this program's own words, or it would find itself.
+  const find = forThisRun ? 'pgrep -f -- "$DATA"' : 'head -n 1 "$DATA/postmaster.pid" 2>/dev/null';
+  const after = `trap '' TERM INT HUP; cat > /dev/null
+    n=0; while [ $n -lt 100 ] && p=$(${find}) && [ -n "$p" ] && kill -QUIT $p 2>/dev/null; do n=$((n + 1)); sleep 0.1; done
+    ${forThisRun ? 'rm -rf "$DATA"' : ""}`;
+  const watcher = Bun.spawn(["sh", "-c", after], { env: { PATH: process.env.PATH, DATA: data }, stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
+  watcher.unref();
+  return watcher;
+};
+
+/** `folder`: where its data stays; without one, it goes when the server stops. `memory`: where that one is made. Never clear away another run's: a sandbox can't see whether that one still works. */
+export async function startPostgres({ folder, port, memory = existsSync("/dev/shm") ? "/dev/shm" : tmpdir() }: { folder?: string; port?: number; memory?: string } = {}): Promise<Server> {
   const data = folder ?? mkdtempSync(join(memory, "postgres-"));
   const made = existsSync(join(data, "PG_VERSION"));
   if (folder) mkdirSync(folder, { recursive: true });
+  const watcher = watch(data, !folder);
   const said: unknown[] = [], hear = (line: unknown) => void (said.push(line) > 5 && said.shift());
   const make = (port: number) => new EmbeddedPostgres({
     databaseDir: data, port, user: "postgres", password: "local", persistent: true, authMethod: "password",
@@ -41,16 +56,10 @@ export async function startPostgres({ folder, port }: { folder?: string; port?: 
       server = make((at = await freePort()));
     }
   }
-  const clean = () => folder || rmSync(data, { recursive: true, force: true, maxRetries: 5 });
-  // `bun test` ends without a word to anyone. This small program waits for that, however it comes, and then stops the server.
-  const pid = readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0]!;
-  const after = `cat > /dev/null; kill -QUIT "$1"; ${folder ? "" : 'while kill -0 "$1"; do sleep 0.1; done; rm -rf "$2"'}`;
-  const watcher = Bun.spawn(["sh", "-c", after, "sh", pid, data], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
-  watcher.unref();
   const stop = async () => {
-    watcher.kill();
     await server.stop();
-    clean();
+    if (!folder) rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+    watcher.stdin.end(); // last: whatever ends this process before, somebody still clears away
   };
   return { url: (database) => `postgres://postgres:local@127.0.0.1:${at}/${database}`, stop };
 }

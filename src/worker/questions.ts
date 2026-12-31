@@ -12,7 +12,7 @@ import { Refused } from "./quizzes";
  * and the database itself takes them out when their last public quiz is gone. They come with their right answers, so only for whoever makes quizzes.
  */
 export interface Asked { words?: string; tags?: string[]; bible?: string; category?: Question["category"]; language?: Lang; from?: number; count?: number; /** Any of them, in no order; with words, still the closest first. */ mixed?: boolean }
-type Known = Question & { id: string };
+export type Known = Question & { id: string };
 
 /** Beyond this they are not counted, nor put in order. */
 const MANY = 1000;
@@ -80,20 +80,20 @@ export async function findQuestions(db: Database, asked: Asked): Promise<Found> 
   };
 }
 
-interface Row { id: string; slide: string; source: string | null }
+export interface Row { id: string; slide: string; source: string | null }
 const says = (match: string) => sql`${questionSearch.words} @@ ${match}::tsquery`;
 /** A question out of its quiz, by its place there, and where the quiz is from. */
 const asKept = (nth: SQLWrapper) => ({ slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${nth})::text`, source: sql<string | null>`(${quizzes.data}::json -> 'source')::text` });
 /** With its own source, or else that of the quiz it is in. */
-const withSource = ({ id, slide, source }: Row): Known => {
+export const withSource = ({ id, slide, source }: Row): Known => {
   const q = JSON.parse(slide) as Question;
   const from = q.source ?? (source ? (JSON.parse(source) as Quiz["source"]) : undefined);
   return { ...q, id, ...(from?.name && { source: from }) };
 };
 const same = (a: Quiz["source"], b: Quiz["source"]) => a?.name === b?.name && a?.url === b?.url && a?.license?.url === b?.license?.url;
-const distinct = (some: Quiz["source"][]) => [...new Map(some.flatMap((s) => (s ? [[s.name, s] as const] : []))).values()];
+export const distinct = (some: Quiz["source"][]) => [...new Map(some.flatMap((s) => (s ? [[s.name, s] as const] : []))).values()];
 
-function told({ id, text, options, reference, explanation, category, tags, points, source }: Known, language?: Lang) {
+export function told({ id, text, options, reference, explanation, category, tags, points, source }: Known, language?: Lang) {
   const say = (t: Text) => (language ? t[language] : t);
   return {
     id, text: say(text), options: options.filter((o) => filled(o.text)).map((o) => ({ text: say(o.text), ...(o.correct && { correct: true }) })),
