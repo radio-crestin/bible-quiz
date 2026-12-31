@@ -24,7 +24,7 @@ const uncounted = (about: string) => about.replace(/^\d+ (?:de )?(?:întreb[aă]
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
-/** On a screen that has only just come, a press is still the last one's, as in a double tap: the button is in the same place on both. */
+/** On a screen that has only just come, a press is still the last one's, as in a double tap: it starts nothing, and changes no choice that lies where the button was. */
 const TOO_SOON_MS = 500;
 
 /** The ways to play a quiz and one button that goes on, for the window and for a page alike. `focus`: the keys begin at what is chosen. `onProblems`: its maker still has something to fill in. */
@@ -47,19 +47,22 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
     since.current = performance.now();
     if (first.current) return void (first.current = false);
     form.current!.querySelector<HTMLInputElement>("input:checked")!.focus({ preventScroll: true });
-    form.current!.closest(".dialog-in")?.scrollTo(0, 0);
+    const box = form.current!.closest(".dialog-in");
+    if (box) box.scrollTo(0, 0);
+    else if (form.current!.getBoundingClientRect().top < 0) form.current!.scrollIntoView(); // on a page: what is asked now is above what they had scrolled to
   }, [asksRoom]);
 
+  const tooSoon = () => performance.now() - since.current < TOO_SOON_MS;
   const start = () => (way === "online" ? playOnline(quiz.id) : way === "alone" ? (wakeAlone(), startGame(quiz.id, { alone: true })) : startGame(quiz.id, { apart: choice.apart }));
   // While it starts, nothing is disabled: whoever uses the keys would lose their place if it failed.
   const goOn = () => {
-    if (busy || performance.now() - since.current < TOO_SOON_MS) return;
+    if (busy || tooSoon()) return;
     if (way === "friends" && !asksRoom) return setAsksRoom(true);
     void act(() => start().catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); }));
   };
 
   const option = (icon: IconName, title: string, hint: string, on: boolean, onPick: () => void, more?: ComponentChildren) => (
-    <label key={title} class="way">
+    <label key={title} class="way" onClick={(e) => e.detail > 0 && tooSoon() && e.preventDefault()}>
       <Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span>
       <input type="radio" name="way" checked={on} autofocus={on && focus} onChange={onPick} />
     </label>

@@ -180,6 +180,21 @@ describe("before a game", () => {
     expect([await enter(true), await enter(false)]).toEqual([false, true]);
   }));
 
+  test("the second press of a double tap changes no choice either, on the page with random questions, where one lies under the button", () => visit(async (page) => {
+    await page.goto(`${SITE}/make/random`);
+    await asksHow(page, "How do you want to play?");
+    await choose(page, "With friends");
+    await button(page, "Continue").click();
+    await page.locator(".ways h3").filter({ hasText: "Is everyone in the same room?" }).waitFor();
+    const tap = () => page.evaluate(() => { [...document.querySelectorAll(".way")].at(-1)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })); });
+    const chosen = () => page.locator(".way:has(:checked) b").innerText();
+    await tap();
+    expect(await chosen()).toBe("Yes, we're together");
+    await Bun.sleep(550);
+    await tap(); // now it is meant
+    expect(await chosen()).toBe("No, in different places");
+  }));
+
   test("a start that fails says so and leaves everything as it was, so that the same key tries again", () => visit(async (page) => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();

@@ -48,4 +48,4 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
 @media (max-height: 480px) and (min-width: 540px) and (max-width: 639px) { .ways:not(.two) .way small { display: none; } }
 
 /* On a page that is about one quiz, the same choices lie in a card. */
-.start-here { text-align: left; } .start-here .ways { padding: 0 0 14px; } .start-here .ways-top { min-height: 0; padding-right: 0; } .start-here .start-foot { position: static; padding: 0; border: 0; } .start-here > .link { display: block; width: fit-content; margin: 8px auto 0; }
+.start-here { text-align: left; scroll-margin-top: 20px; } .start-here .ways { padding: 0 0 14px; } .start-here .ways-top { min-height: 0; padding-right: 0; } .start-here .start-foot { position: static; padding: 0; border: 0; } .start-here > .link { display: block; width: fit-content; margin: 8px auto 0; }
