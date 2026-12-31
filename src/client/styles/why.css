@@ -1,20 +1,22 @@
 /* Why the answer is right, and the pause to read it. */
 
-/* On a phone, on white where the question was: alone under the question, else under the verdict, then in one line. It scrolls before its letters get too small. */
-.turn-top.explained:has(.says) { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
-.turn-top:is(.explained, .graphed) .says { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; } .turn-top:is(.explained, .graphed) .says h1 { font-size: 1.6rem; } .turn-top:is(.explained, .graphed) .says .gained { font-size: 1.8rem; } .turn-top:is(.explained, .graphed) .standing { flex-basis: 100%; grid-auto-flow: column; justify-content: center; gap: 10px; margin-top: 0; }
+/* On a phone, on white in the middle, with the verse under it, just above the answers: as high as its words, and what is over it has the rest. It scrolls before its letters get too small. */
+.turn-why { display: grid; grid-template: minmax(0, auto) auto / minmax(0, 1fr); gap: 4px; min-height: 0; } .turn-why .turn-note:has(p:empty) { display: none; }
+.turn-why .turn-note { height: 42px; font-size: 1.2rem; } .turn-why .verse-key { --key: #fff; --key-t: var(--blue7); --key-over: #e3ebff; }
+.turn.reasoned { --answers: 40%; display: grid; grid-template: minmax(clamp(84px, 16dvh, 150px), 1fr) auto minmax(0, max-content) var(--answers) / minmax(0, 1fr); } .turn.reasoned:has(.graphed) { --answers: 32%; grid-template-rows: minmax(auto, 1fr) auto minmax(0, max-content) var(--answers); }
+.reasoned > .turn-top { max-height: none; } .reasoned > .turn-top.graphed { min-height: auto; } @media (max-aspect-ratio: 1/1) { .turn.reasoned .sheet { font-size: clamp(1.2rem, 3.4dvh, 1.8rem); } }
+.turn-top.graphed .says { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 12px; } .turn-top.graphed .says h1 { font-size: 1.6rem; } .turn-top.graphed .says .gained { font-size: 1.8rem; } .turn-top.graphed .standing { flex-basis: 100%; grid-auto-flow: column; justify-content: center; gap: 10px; margin-top: 0; }
 .why-sheet {
   --thumb: var(--blue6); --thumb-over: var(--blue5); min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; display: grid; align-content: safe center; gap: .45em; padding: 10px 16px 12px; border-radius: 16px; color: var(--ink); font: 500 clamp(1.1rem, 2.7dvh, 1.5rem)/1.34 var(--calm); text-align: left; text-wrap: pretty; animation: arrive .3s;
   /* a shadow at the edge past which there is more */
   background: linear-gradient(#fff 30%, #fff0) 0 0 / 100% 36px local, linear-gradient(#fff0, #fff 70%) 0 100% / 100% 36px local, linear-gradient(#12173533, #12173500) 0 0 / 100% 10px scroll, linear-gradient(#12173500, #12173533) 0 100% / 100% 10px scroll, #fff; background-repeat: no-repeat;
 }
-.why-sheet h1 { font: 700 1em/1.25 var(--calm); letter-spacing: 0; text-shadow: none; }
-.on-hold { font-weight: 700; }
+.on-hold { font-weight: 700; line-height: 1.15; } @media (max-width: 359px), (orientation: landscape) and (max-height: 520px) { .on-hold { font-size: .85rem; line-height: 1; } }
 .hold-on { flex: none; width: 54px; min-height: 54px; padding: 0; --btn: var(--mist); --btn-t: var(--ink); --edge: #b4c8f0; } .hold-on.wordy { width: auto; padding-inline: .9em; }
-@media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } } @media (max-width: 480px) { .mine-foot:has(.my-place) .hold-on span { display: none; } .mine-foot:has(.my-place) .hold-on.wordy { width: 54px; } } /* beside the name, the place and the points there is no room for words */
-@media (max-height: 600px) { .hold-on { min-height: 48px; } .turn-top:is(.explained, .graphed) .standing span { display: none; } }
+@media (max-width: 359px) { .hold-on span { display: none; } .hold-on.wordy { width: 64px; } } @media (max-width: 480px) { .mine-foot:has(> strong) .hold-on span { display: none; } .mine-foot:has(> strong) .hold-on.wordy { width: 54px; } } /* beside a name there is no room for words */
+@media (max-height: 600px) { .hold-on { min-height: 48px; } .turn-top.graphed .standing span { display: none; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .turn-top:is(.explained, .graphed):has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .turn-top:is(.explained, .graphed) .says { flex-flow: column; align-items: center; align-content: center; } .turn-top:is(.explained, .graphed) .standing { flex-basis: auto; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }
+  .turn-top.graphed:has(.says) { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); } .turn-top.graphed .says { flex-flow: column; align-items: center; align-content: center; } .turn-top.graphed .standing { flex-basis: auto; } .turn-why .turn-note { height: 26px; font-size: .95rem; } .hold-on { min-height: 40px; } .why-sheet { padding-block: 5px; }
 }
 @media (orientation: landscape) and (max-height: 380px) {
   .play:has(.tiles) .hold-on { min-height: 38px; } .play:has(.tiles) .hold-on.wordy { width: 188px; padding-inline: .4em; font-size: 1rem; }
@@ -37,8 +39,7 @@
 /* A verse that opens in its chapter: a small key on the stage, on white and on the host's page. More of the place around it takes the finger than one sees. */
 .verse-key { position: relative; display: inline-flex; align-items: center; gap: .35em; max-width: 100%; padding: .28em .5em .28em .65em; border-radius: 99px; background: var(--key, var(--mist)); color: var(--key-t, var(--blue7)); font-weight: 700; line-height: 1.15; text-align: left; transition: background .15s; }
 .verse-key::after { content: ""; position: absolute; inset: -9px -6px -6px; } .verse-key .icon { width: 1.1em; height: 1.1em; } .verse-key .icon:last-child { width: .8em; height: .8em; } .verse-key:hover { background: var(--key-over, #cddcfc); }
-.turn-note .verse-key { --key: #ffffff2b; --key-t: #fff; --key-over: #ffffff47; }
-.opens { cursor: pointer; } .why-sheet .verse-key { justify-self: start; margin-top: .1em; font-size: max(16px, .86em); } @media (max-height: 640px) { .why-sheet .verse-key { display: none; } } /* no room: the words take the press, and the key under the answers is always there */
+.opens { cursor: pointer; } .why-sheet .verse-key { display: none; } /* the words take the press, and the key under them is always there */
 .why-card .verse-key { --key: #fff; --key-over: #f0f5fe; justify-self: start; margin-top: 6px; }
 
 /* The window: the chapter rolls under its name, as high as there is room, so that nothing moves when the words come. */
