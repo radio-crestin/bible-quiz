@@ -1,4 +1,5 @@
 import { addressIn } from "./address";
+import { RESURSE_CRESTINE, isEbibliaSite } from "./limits";
 import { safe } from "./listed";
 import type { Lang } from "./text";
 
@@ -206,6 +207,9 @@ const terms: Paper = {
   ],
 };
 
+/** Only on eBiblia's site, whose other pages don't say it: the licence asks that they be named somewhere. */
+const from = RESURSE_CRESTINE, FROM: Card = { title: ["De unde sunt întrebările", "Where the questions come from"], text: [[`Multe dintre întrebările concursurilor noastre sunt de la <a href="${from.url}">${from.name}</a> (<a href="${from.license.url}">${from.license.name}</a>).`, `Many of the questions in our own quizzes are from <a href="${from.url}">${from.name}</a> (<a href="${from.license.url}">${from.license.name}</a>).`]] };
+
 const out = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 const assistants: Paper = {
   title: ["Creează un concurs folosind ChatGPT sau Claude", "Create a quiz with ChatGPT or Claude"],
@@ -271,7 +275,7 @@ export function wordsOf(paper: Paper, lang: Lang, { name, site, controller, cont
   const cards = (some: Card[], h: "h2" | "h3") => some
     .map((c) => `<section class="card"${c.id ? ` id="${c.id}" tabindex="-1"` : ""}><${h}>${say(c.title)}</${h}>${(c.text ?? []).map((p) => `<p>${say(p)}</p>`).join("")}${items(c.steps, "ol")}${items(c.list, "ul")}${c.soft ? `<p class="note-soft">${say(c.soft)}</p>` : ""}</section>`)
     .join("");
-  if ("cards" in paper) return `<div class="cards">${cards(paper.cards, "h2")}</div>`;
+  if ("cards" in paper) return `<div class="cards">${cards(paper === terms && isEbibliaSite(new URL(site).host) ? [...paper.cards, FROM] : paper.cards, "h2")}</div>`;
   const link = ({ id, title }: Card) => `<li><a href="#${id}">${say(title)}</a></li>`;
   const contents = paper.parts.map((p, i) => `<li><a href="#part-${i + 1}">${say(p.title)}</a><ul>${p.cards.map(link).join("")}</ul></li>`).join("");
   const parts = paper.parts.map((p, i) => `<section class="part" id="part-${i + 1}" tabindex="-1"><h2>${say(p.title)}</h2><div class="cards">${cards(p.cards, "h3")}</div></section>`).join("");

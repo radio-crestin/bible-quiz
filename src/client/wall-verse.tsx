@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Place, isMeant, nameOf } from "../shared/bible";
 import { readingMs } from "../shared/reading";
-import { chapterOf } from "./bible";
+import { chaptersOf, lastOf } from "./bible";
 import { largest, partsOf } from "./fit";
 import { Icon } from "./ui";
 import { lang, t } from "./words";
@@ -13,8 +13,7 @@ type Verse = [n: number, words: string];
 
 /** The verses that are meant, in all the chapters they are in; without any, the whole chapter. */
 async function versesOf(place: Place, language: string): Promise<{ verses: Verse[]; source: string }> {
-  const last = Math.min(place.chapter + 3, Math.max(place.chapter, ...place.verses.map(([, to]) => to[0])));
-  const chapters = await Promise.all(Array.from({ length: last - place.chapter + 1 }, (_, i) => chapterOf(`${language}/${place.book + 1}/${place.chapter + i}`)));
+  const chapters = await chaptersOf(language, place.book, place.chapter, lastOf(place));
   return { source: chapters[0]!.source, verses: chapters.flatMap(({ verses }, i) => verses.filter(([n]) => !place.verses.length || isMeant(place, place.chapter + i, n)).map(([n, words]) => [n, words || t.leftOut] as Verse)) };
 }
 

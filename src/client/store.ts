@@ -39,3 +39,6 @@ export function media(query: string) {
   list.addEventListener("change", () => is.set(list.matches));
   return is;
 }
+
+/** A phone or a tablet. */
+export const inHand = () => globalThis.matchMedia?.("(pointer: coarse)").matches === true;

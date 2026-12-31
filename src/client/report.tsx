@@ -22,9 +22,10 @@ const Bug = ({ icon = "bug", name, begun, onClick }: { icon?: IconName; name: st
 
 /**
  * A player says that a question is wrong and what the answer should be: while it is open, under its right answer, and
- * after the game for any of its questions. The window never covers the next question, and what was typed waits for the end of the game.
+ * after the game for any of its questions. The window never covers the next question, and what was typed waits for the end of the game. Alone the game `waits` for it.
  */
 export function useReports(code: string, view: View | null, gone: boolean) {
+  const waits = view?.way === "alone" && (view.phase === "open" || view.phase === "reveal" || view.phase === "board");
   const [drafts, setDrafts] = useState<{ q: Reportable; words: string }[]>([]);
   const [sent, setSent] = useState<string[]>([]);
   const [about, setAbout] = useState<Reportable | null>(null);
@@ -73,8 +74,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   // What was written in the game before this one, and not sent, is still there too.
   const all = !over ? [...(now ? [now] : []), ...drafts.filter((d) => d.words.trim() && !done(d.q) && d.q.id !== now?.id).map((d) => d.q)] : list && [...list, ...drafts.filter((d) => d.words.trim() && !done(d.q) && !list.some((q) => q.id === d.q.id)).map((d) => d.q)];
   return {
-    /** Whether somebody is writing now. */
-    open: (about !== null && !late) || (listing && !over),
+    /** Whether the game waits: somebody who plays alone is writing now. */
+    holds: waits && ((about !== null && !late) || listing),
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
     /** At the top, while a question is on the screen. With another report begun and not sent it has a dot and, once this question is answered, asks which of them. */
@@ -86,7 +87,7 @@ export function useReports(code: string, view: View | null, gone: boolean) {
         {kept && <p class="report-kept" role="status">{t.reportKept}</p>}
         {about && !late ? (
           <Dialog key="form" onClose={close} label={t.report}>
-            <ReportForm code={code} pass={pass.current} about={now?.id === about.id ? now : about} clock={busy && <TimeLeft view={view!} />} sent={done(about)} words={wordsAbout(about)}
+            <ReportForm code={code} pass={pass.current} about={now?.id === about.id ? now : about} clock={waits ? <p class="next-in">{t.isPaused}</p> : busy && <TimeLeft view={view!} />} sent={done(about)} words={wordsAbout(about)}
               onWords={(words) => setDrafts((was) => [...was.filter((d) => d.q.id !== about.id), { q: about, words }])} onSent={() => setSent((was) => [...was, about.id])}
               onBack={listing ? () => setAbout(null) : undefined} onClose={close} />
           </Dialog>

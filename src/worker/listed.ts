@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { quiz as quizzes } from "../db/schema";
 import type { Database } from "../host/db";
 import { addressIn } from "../shared/address";
-import { EBIBLIA, MADE, THEMES } from "../shared/limits";
+import { EBIBLIA, MADE, THEMES, isEbibliaSite } from "../shared/limits";
 import {
   type Group, HOME_LEAD, LISTS, type QuizFacts, type Subjects, type Theme, asksClosed, groupsOf, homeTitle, inList, isTheme, keptIn, linksTo, listAt, nameIn, questionsIn, quizLead, quizTitle, sharePicture, quizzesIn, safe, sourcesOf,
   themesOf, titled, underTitle, wordIn,
@@ -146,7 +146,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   if (page === "/") {
     // The most asked for of all pages, so it asks the database for nothing: the ready quizzes have these themes in any case.
     const { about } = SITE[lang], themes = THEMES.filter((theme) => theme !== MADE).map((theme) => `<li><a href="${addressIn(reads, listAt(theme))}">${inList(theme, "title", reads)}</a></li>`).join("");
-    const words = `<main><div class="band home-band"><section class="hero"><div class="hero-says"><h1>${HOME_LEAD[reads === "ro" ? 0 : 1]}</h1><p>${SITE[reads].about}</p></div></section></div><div class="home"><h2><a href="${addressIn(reads, "/quizzes")}">${inList("all", "name", reads)}</a></h2><ul class="subject-links">${themes}</ul><p>${PLAIN_PAGES.map((p) => `<a href="${addressIn(reads, p)}">${PAPERS[p].title[reads === "ro" ? 0 : 1]}</a>`).join(" · ")}</p></div></main>`;
+    const words = `<main><div class="band home-band"><section class="hero"><div class="hero-says"><h1>${HOME_LEAD[reads === "ro" ? 0 : 1]}</h1><p>${SITE[reads].about}</p></div></section></div><div class="home"><h2><a href="${addressIn(reads, "/quizzes")}">${inList("all", "name", reads)}</a></h2><ul class="subject-links">${themes}</ul>${isEbibliaSite(env.SITE) ? "" : `<p>${PLAIN_PAGES.map((p) => `<a href="${addressIn(reads, p)}">${PAPERS[p].title[reads === "ro" ? 0 : 1]}</a>`).join(" · ")}</p>`}</div></main>`;
     return {
       title: homeTitle(lang, env.APP_NAME), lead: about, look: "page", words,
       facts: [{ "@context": "https://schema.org", "@type": "WebSite", name: nameIn(lang, env.APP_NAME), alternateName: nameIn(other(lang), env.APP_NAME), url: home + addressIn(lang, "/"), inLanguage: LANGS, description: about, publisher: { "@type": "Organization", name: env.CONTROLLER } }],
@@ -170,7 +170,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   const { updatedAt, ...given } = quiz, at = await homeFor(place, quiz.id), langs = langsOf(quiz.title), name = pick(quiz.title, lang), lead = quizLead(quiz, lang), its = quiz.theme ?? MADE, drawn = pictureFor(quiz.id), picture = drawn ? { src: at + drawn, alt: name } : undefined;
   return {
     title: titled(quizTitle(quiz, lang), lang, env.APP_NAME), lead, look: "page", home: at, langs, picture, given: { page, what: given },
-    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads, env.APP_NAME)}<div class="page-in quiz-page">${detailsOf(quiz, reads)}</div></main>`,
+    words: `${band(pick(quiz.title, reads), underTitle(quiz, reads), reads, env.APP_NAME)}<div class="page-in quiz-page">${detailsOf(isEbibliaSite(env.SITE) ? { ...quiz, sources: [] } : quiz, reads)}</div></main>`,
     facts: [
       {
         "@context": "https://schema.org", "@type": "Quiz", name, description: lead, url: at + addressIn(langs.includes(lang) ? lang : langs[0]!, page), inLanguage: langs, image: picture?.src ?? at + sharePicture(env.APP_NAME),

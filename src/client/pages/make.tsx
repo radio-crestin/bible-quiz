@@ -8,7 +8,7 @@ import { type QuizFull, type Step, choose, quizzes, useWho, wordsOf } from "../a
 import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { newQuestion } from "../files";
-import { Source } from "../find";
+import { Source, namesSources } from "../find";
 import { useAct } from "../online";
 import { Ways } from "../start";
 import { go, onceSettled, useHold } from "../route";
@@ -162,7 +162,7 @@ export function Made({ id }: { id: string }) {
   if (id !== "random") return <Kept id={id} />;
   return (
     <Page title={pick(drawTitle(SURPRISE.count, null), lang.value)} lead={`${t.othersEachTime}.`}>
-      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} /><p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p></section></div>
+      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} />{namesSources && <p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p>}</section></div>
     </Page>
   );
 }

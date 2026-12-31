@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { homeTitle, inList } from "../../shared/listed";
+import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, type QuizCard, call, hosted, loadSource, me, source, wordsOf } from "../api";
@@ -58,11 +59,11 @@ export function Home() {
           </Find>
         </div>
       </main>
-      <footer class="band home-foot">
+      {!isEbibliaSite(location.host) && <footer class="band home-foot">
         <div class="foot-top"><div><Logo /><p>{t.heroLead}</p></div><InstallButton /></div>
         <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
-      </footer>
+      </footer>}
       <InstallOffer />
       {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>

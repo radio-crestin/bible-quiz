@@ -16,6 +16,7 @@ import { openProjector } from "../projector";
 import { Find } from "../find";
 import { address, back, go, useHold } from "../route";
 import { tell } from "../steps";
+import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
 import { useSuspense } from "../reveal";
@@ -197,7 +198,7 @@ function WallCard({ view, code }: { view: View; code: string }) {
     <section class={`card wall-card ${view.screens ? "on" : ""}`}>
       <Icon name={view.screens ? "check" : "screen"} />
       <h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>
-      {inHand ? <button type="button" class="btn small quiet" onClick={how}>{t.wallHow}</button> : (
+      {inHand() ? <button type="button" class="btn small quiet" onClick={how}>{t.wallHow}</button> : (
         <div class="row">
           <button type="button" class="link" onClick={how}>{t.wallElsewhere}</button>
           <button type="button" class="btn small quiet" onClick={async () => setBlocked(!(await openProjector(code)))}>{view.screens ? t.openAnother : t.openScreen}</button>
@@ -315,14 +316,12 @@ export function HostButton({ view, say, live }: { view: View; say: Live["say"]; 
   );
 }
 
-const inHand = matchMedia("(pointer: coarse)").matches; // a phone or a tablet: the picture for the hall belongs on another screen
-
-/** The big screen, anywhere by its address or here in a window of its own: the address shows the game and cannot lead it. */
+/** The big screen, on a phone better opened elsewhere (`inHand`): anywhere by its address or here in a window of its own: the address shows the game and cannot lead it. */
 function ScreenButton({ view, code }: { view: View; code: string }) {
   const [blocked, setBlocked] = useState(false);
   const here = (
-    <button type="button" class={`btn ${view.screens || inHand ? "quiet small" : ""}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
-      <Icon name="screen" />{inHand ? t.openHere : view.screens ? t.openAnother : t.openScreen}
+    <button type="button" class={`btn ${view.screens || inHand() ? "quiet small" : ""}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
+      <Icon name="screen" />{inHand() ? t.openHere : view.screens ? t.openAnother : t.openScreen}
     </button>
   );
   return (
@@ -331,9 +330,9 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
       <p class="address"><b>{location.host}{address(`/screen/${code}`)}</b></p>
       <div class="row">
         <CopyLink text={location.origin + address(`/screen/${code}`)} label={t.copyScreen} said={t.copiedScreen} />
-        {inHand && here}
+        {inHand() && here}
       </div>
-      {!inHand && <><p>{t.openScreenHint}</p>{here}</>}
+      {!inHand() && <><p>{t.openScreenHint}</p>{here}</>}
       {blocked && <p class="error" role="alert">{t.popupBlocked}</p>}
     </>
   );

@@ -4,7 +4,7 @@ import { type Group, type QuizFacts, type Subjects, type Theme, asksClosed, grou
 import { subjectOf } from "../../shared/subjects";
 import { Failed, call, wordsOf } from "../api";
 import { Cover, Picture } from "../art";
-import { Source } from "../find";
+import { Source, namesSources } from "../find";
 import { pictureOf } from "../pictures";
 import { path, toPlace, toWhereLeft } from "../route";
 import { Ways } from "../start";
@@ -44,7 +44,7 @@ export function QuizPage({ id }: { id: string }) {
         {drawn && <p>{wordIn("drawn", l)}</p>}
         {asks.length > 0 && <div dangerouslySetInnerHTML={{ __html: asksClosed(quiz, l) }} />}
         {kept > 0 && <p>{keptIn(kept, l)}</p>}
-        {sources.length > 0 && <p class="fine">{wordIn("source", l)} {sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
+        {namesSources && sources.length > 0 && <p class="fine">{wordIn("source", l)} {sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
       </section>
       <section class="card">
         <h2>{wordIn("others", l)}</h2>

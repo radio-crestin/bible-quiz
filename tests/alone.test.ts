@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import type { Slide } from "../src/shared/quiz";
 import { Game } from "../src/worker/game";
 
-/** Whoever plays alone and writes a report under the answer: the open window holds the game, and closing it lets the game go on. */
+/** Whoever plays alone and opens a verse under the answer, or is asked whether to leave: the open window holds the game, and closing it lets the game go on. */
 const t = (s: string) => ({ ro: s, en: s });
 const ask = (text: string): Slide => ({ type: "question", text: t(text), showText: true, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] });
 
-test("an answer is held while its player writes, never a question, and is over once they are done", () => {
+test("an answer is held while its player reads, never a question, and is over once they are done", () => {
   const game = Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: [ask("One"), ask("Two")], auto: true }, 0, "alone");
   game.join("ana", "", "secret", new Set(["ana"]), 0);
   game.next("lobby", -1, 0);
