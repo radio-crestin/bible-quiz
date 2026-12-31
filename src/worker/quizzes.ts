@@ -1,5 +1,7 @@
 import type { Database } from "../host/db";
 import { playable, quizProblems } from "../shared/check";
+import { EBIBLIA, MADE } from "../shared/limits";
+import { isGeneral } from "../shared/random";
 import { LIMITS, type Quiz, quizSchema } from "../shared/quiz";
 import { rulesOf } from "../shared/results";
 import type { Text } from "../shared/text";
@@ -12,8 +14,8 @@ import { type Asked, findQuestions, withPublic } from "./questions";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "problems" | "slow" | "mail-often" | "mail-full" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, slow: 429, "mail-often": 429, "mail-full": 429, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -50,6 +52,8 @@ const PAGE = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
 type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why"> & { questions: number; updated_at: number; card: string };
 const CARD = "quiz.id, owner_id, public, share, share_why, quiz.questions, updated_at, card";
+/** A general quiz is found by what it says of itself, never by the questions it is kept with: a game of it has others. */
+const TOLD = "(theme IS DISTINCT FROM 'general' OR ts_filter(words, '{a,b,c}') @@ ?1::tsquery)";
 /** A quiz as it is kept. Half a letter, or none at all, is no text for the database. */
 export const written = (quiz: Quiz) => JSON.stringify(quiz, (_, value) => (typeof value === "string" ? value.toWellFormed().replaceAll("\0", "") : value));
 
@@ -111,7 +115,7 @@ const full = (row: Row, viewer: Viewer | null): QuizFull => {
 const searching = line(4, 40);
 
 export class Quizzes {
-  constructor(private readonly db: Database, private readonly viewer: Viewer | null) {}
+  constructor(readonly db: Database, private readonly viewer: Viewer | null) {}
 
   /** The person's own. The site's owner also sees the ready ones that are not public: nobody else could find them. */
   async mine(): Promise<QuizCard[]> {
@@ -134,7 +138,7 @@ export class Quizzes {
   /** All the public ones, as little of each as puts them in order. */
   async shelf(): Promise<OnShelf[]> {
     const { results } = await this.db.prepare(
-      `SELECT id, theme, about, coalesce(games, 0) AS games, coalesce(ended, 0) AS ended, coalesce(score, 0) AS score
+      `SELECT id, theme, about, quiz.questions, coalesce(games, 0) AS games, coalesce(ended, 0) AS ended, coalesce(score, 0) AS score
        FROM quiz LEFT JOIN play ON play.quiz_id = quiz.id WHERE public = 1 ORDER BY position, n DESC`,
     ).bind().all<OnShelf>();
     return results;
@@ -145,8 +149,8 @@ export class Quizzes {
     const all = new Map<string, Subject>();
     for (const { theme, about } of shelf ?? (await this.shelf())) {
       const key = `${theme} ${about}`, subject = all.get(key);
-      if (subject) subject.count++;
-      else all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      if (!subject) all.set(key, { theme: theme as Subject["theme"], about: about ? JSON.parse(about) : null, count: 1 });
+      else subject.count++;
     }
     return [...all.values()];
   }
@@ -199,7 +203,7 @@ export class Quizzes {
    * One that only has it in a question comes when no other does: the hardest quiz for "David" is not one about jobs that names him once.
    */
   private async found(typed: string, theme?: string): Promise<Set<string>> {
-    const like = async (words: string) => words ? (await this.db.prepare("SELECT id FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2)").bind(words, theme || null).all<{ id: string }>()).results : [];
+    const like = async (words: string) => words ? (await this.db.prepare(`SELECT id FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) AND ${TOLD}`).bind(words, theme || null).all<{ id: string }>()).results : [];
     const [named, about] = await Promise.all([this.named(typed, theme), like(matching(typed, "AB"))]);
     let some: { id: string }[] = [...named, ...about];
     for (const [loose, where] of [[true, "AB"], [false, "CD"], [true, "CD"]] as const) some = some.length ? some : await like(matching(typed, where, loose));
@@ -209,7 +213,7 @@ export class Quizzes {
   private async closest(words: string, theme?: string): Promise<CardRow[]> {
     const { results } = await this.db.prepare(
       // What a word counts for in a question, the description, the keywords and the title; in a long text it counts for less.
-      `SELECT ${CARD} FROM (SELECT id, ts_rank('{0.08, 0.25, 0.67, 1}', words, ?1::tsquery, 1) AS near FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) ORDER BY near DESC LIMIT ${PAGE}) AS found
+      `SELECT ${CARD} FROM (SELECT id, ts_rank('{0.08, 0.25, 0.67, 1}', words, ?1::tsquery, 1) AS near FROM quiz_search WHERE words @@ ?1::tsquery AND (?2::text IS NULL OR theme = ?2) AND ${TOLD} ORDER BY near DESC LIMIT ${PAGE}) AS found
        JOIN quiz ON quiz.id = found.id WHERE public = 1 ORDER BY near DESC, position, n DESC`,
     ).bind(words, theme || null).all<CardRow>();
     return results;
@@ -232,7 +236,7 @@ export class Quizzes {
 
   private card(r: CardRow): QuizCard {
     const { title, description, source, sources, theme, about, keywords } = JSON.parse(r.card);
-    const from = [...new Map([source, ...(sources ?? [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
+    const from = [...new Map([source, ...(sources ?? []), ...(isGeneral(r.id) ? [EBIBLIA] : [])].filter((s) => s?.name).map((s: NonNullable<Quiz["source"]>) => [s.name + (s.license?.name ?? ""), s])).values()];
     return {
       id: r.id, title, description, questions: r.questions, public: Boolean(r.public), mine: owns(this.viewer, r), updatedAt: r.updated_at, ...(owns(this.viewer, r) && { shared: sharedOf(r) }),
       ...(from.length && { sources: from }), theme: theme ?? undefined, about: about ?? undefined, keywords: keywords ?? undefined,
@@ -262,7 +266,8 @@ export class Quizzes {
     return full(await this.readable(id), this.viewer);
   }
 
-  async create(input: unknown): Promise<QuizFull> {
+  /** `waits`: it is for everyone once the site's owner has read it and says yes, whoever made it. Else it is theirs alone, until they share it. */
+  async create(input: unknown, { waits = false } = {}): Promise<QuizFull> {
     const viewer = need(this.viewer);
     const quiz = named(parseQuiz(input));
     const now = Date.now();
@@ -270,10 +275,10 @@ export class Quizzes {
     // Counted in the same statement, so that many at once cannot pass the limit.
     const { meta } = await this.db
       .prepare(
-        `INSERT INTO quiz (id, owner_id, public, version, questions, data, created_at, updated_at)
-         SELECT ?1, ?2, 0, 1, ?3::int, ?4, ?5::bigint, ?5::bigint WHERE (SELECT count(*) FROM quiz WHERE owner_id = ?2) < ${PER_PERSON}`,
+        `INSERT INTO quiz (id, owner_id, public, version, questions, data, created_at, updated_at, share, shared_at)
+         SELECT ?1, ?2, 0, 1, ?3::int, ?4, ?5::bigint, ?5::bigint, ?6::text, ?7::bigint WHERE (SELECT count(*) FROM quiz WHERE owner_id = ?2) < ${PER_PERSON}`,
       )
-      .bind(id, viewer.id, count(quiz), written(quiz), now)
+      .bind(id, viewer.id, count(quiz), written(quiz), now, waits ? "waiting" : null, waits ? now : null)
       .run();
     if (!meta.changes) throw new Refused("full");
     return this.get(id);
@@ -282,7 +287,9 @@ export class Quizzes {
   /** `version` is the one the change was made on: a quiz changed meanwhile elsewhere is not overwritten. */
   async update(id: string, version: number, input: unknown): Promise<QuizFull> {
     const row = await this.writable(id);
-    const quiz = named(parseQuiz(input), JSON.parse(row.data) as Quiz);
+    const before = JSON.parse(row.data) as Quiz;
+    // One put together from our questions stays one, however it is changed: it has a category of its own, and its questions are lent to nobody (migrations/0007_made.sql).
+    const quiz: Quiz = { ...named(parseQuiz(input), before), ...(before.theme === MADE ? { theme: MADE } as const : {}) };
     const { owner } = this.viewer!;
     if (owner && row.public && quizProblems(quiz).length) throw new Refused("problems");
     const saved = await this.changed(`data = ?3::text, questions = ?4, updated_at = ?5::bigint${owner ? "" : `, ${backInLine("data::jsonb <> (?3::text)::jsonb", "?5::bigint")}`}`, id, version, written(quiz), count(quiz), Date.now());
