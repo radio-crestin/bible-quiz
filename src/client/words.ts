@@ -174,6 +174,8 @@ const WORDS = {
   noPlayers: ["Încă n-a intrat nimeni.", "Nobody has joined yet."],
   remove: ["Scoate din joc", "Remove from the game"],
   away: ["plecat", "away"],
+  paused: ["în pauză", "paused"],
+  onPause: ["În pauză:", "Paused:"],
   nextStart: ["Pornește jocul", "Start the game"],
   nextOptions: ["Arată variantele", "Show the options"],
   nextClose: ["Încheie întrebarea", "End the question"],

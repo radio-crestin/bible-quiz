@@ -140,6 +140,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
@@ -149,7 +150,7 @@ What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every f
 
 - The options come when the question opens. Only the host has them a few seconds before, to read them aloud.
 - The right answer, the verse and the explanation come once the question has closed, to the host too.
-- Online, whoever did not agree to be shown is only counted, for everybody else.
+- Online, whoever did not agree to be shown is only counted, for everybody else, also among those who are away.
 
 ## Left so on purpose
 

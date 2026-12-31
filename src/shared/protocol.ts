@@ -47,6 +47,8 @@ export interface SlideView {
 
 export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
 
+/** Who looks at something else now, or has lost the line, while the game goes on: the last few by name, and how many there are besides. */
+export interface Paused { names: { id: string; name: string }[]; more: number }
 /** Some of the players: whoever asks first, then the best placed. `more` have a name too, `unnamed` did not agree to be shown. */
 export interface Some { names: { id: string; name: string }[]; more: number; unnamed: number }
 /** Who chose what, for a player who asks once the question is over: at each of its options, and whoever gave no answer. */
@@ -82,15 +84,17 @@ export interface View {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does
-  names?: { id: string; name: string; here: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
+  names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
   expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
-  stopped?: boolean; // while a video is on: whoever leads the game stopped it
+  stopped?: boolean; // while a video is on: whoever leads the game stopped it or, alone, went away
   held?: boolean; // among friends and alone: somebody paused it, to read
+  frozen?: number; // alone, while its player is away: when the clock stopped (server time)
+  paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
@@ -130,10 +134,11 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
+  | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more
@@ -174,6 +179,7 @@ export type ToClient =
   | Chosen
   | Places
   | { t: "tally"; players: number; answered: number }
+  | ({ t: "paused" } & Paused) // to phones, in the middle of a game
   | { t: "refused"; why: Refusal }
   | { t: "clock"; c: number; s: number };
 

@@ -12,7 +12,7 @@ import { PLACES_MS } from "../pace";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, LeaderboardEvery, Loading, NameField, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { counted, num, place, t } from "../words";
 import { NextOnes } from "../next";
@@ -168,7 +168,7 @@ function People({ view, me }: { view: View; me: Me }) {
       <p><b>{counted(names.length - robots + unnamed + moreNames, "here")}{robots > 0 && ` + ${counted(robots, "robot")}`}</b></p>
       <ul>
         <li class="me">{me.name}{me.ready && <Tick />}</li>
-        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{p.ready && <Tick />}</li>)}
+        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{!p.here && !isRobot(p) ? <IsAway /> : p.ready && <Tick />}</li>)}
         {moreNames > 0 && <li>+{num(moreNames)}</li>}
         {hidden > 0 && <li>+{counted(hidden, "unnamed")}</li>}
       </ul>

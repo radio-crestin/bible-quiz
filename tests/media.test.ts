@@ -298,7 +298,7 @@ describe("a file on its way through the site", () => {
       one.say({ t: "watched", index: 0 });
       await Bun.sleep(300);
       expect([game, two.view!.phase]).toEqual([game, "watch"]);
-      two.say({ t: "watched", index: 0 });
+      two.say(game === 1 ? { t: "watched", index: 0 } : { t: "away", on: true }); // nor does it wait for a page that nobody looks at
       await Promise.all(both.map((p) => p.phase("ready", 1)));
       if (game === 2) break;
       one.say({ t: "end" });
