@@ -14,7 +14,7 @@ const SHARE = 7_015_004, TAKES_PART = 7_015_005, SIGNING_IN = 7_015_006;
  * A machine that died says no goodbye: PostgreSQL asks after 10 quiet seconds, and ends the connection, and its locks with it, 15 later. As it is set usually, that takes two hours.
  * The last one is for when that machine died before it heard an answer: PostgreSQL does not ask then, but sends the answer again for a quarter of an hour. Each connection that has locks begins with this.
  */
-export const ALIVE = "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3; SET tcp_user_timeout = 25000";
+export const noticeDeath = (client: PoolClient) => client.query("SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3; SET tcp_user_timeout = 25000");
 const NAME = "quiz copy "; // before a copy's name, in the name that its connection has in PostgreSQL
 type Got = { got: boolean };
 
@@ -81,7 +81,7 @@ export class Across {
       const held: Held = { client, last: Promise.resolve(), inside: new Set(), over: false };
       client.on("error", () => {});
       (client as unknown as Client).once("end", () => { held.inside.clear(); this.leave(held); });
-      await client.query(ALIVE).catch((error) => { this.leave(held); throw error; });
+      await noticeDeath(client).catch((error) => { this.leave(held); throw error; });
       return held;
     });
     next.catch(() => void (this.connection === next && (this.connection = null)));

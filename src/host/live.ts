@@ -11,7 +11,7 @@ import { live, liveAlarm } from "../db/schema";
 import { type Database, list } from "./db";
 import { netOf } from "./held";
 import { Away, type Link, Unheard } from "./link";
-import { ALIVE, type Look, comeIn, lock, look, mayServe, takeNoMore, unlock } from "./locks";
+import { type Look, comeIn, lock, look, mayServe, noticeDeath, takeNoMore, unlock } from "./locks";
 import { SHARES, deal, shareOf } from "./shares";
 
 export const SAVE_MS = 250;
@@ -902,7 +902,7 @@ export class LiveHost {
     const client = await this.db.pool.connect();
     client.on("error", () => {}); // the query that waits hears of it, or "end" follows
     try {
-      await client.query(ALIVE);
+      await noticeDeath(client);
       for (let told = false; !(await mayServe(client, Boolean(this.link))); await new Promise((ok) => setTimeout(ok, 500))) {
         if (!told) console.log("Another process has the live objects: waiting until it stops");
         told = true;

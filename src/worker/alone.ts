@@ -12,7 +12,7 @@ export class Alone {
   private closed = false; // the one inside is alone
   private line: { alone: boolean; enter: () => void }[] = [];
 
-  /** So long at least does one try to come in, where another copy keeps them out: longer than PostgreSQL needs to notice that a copy's whole server is gone (ALIVE in src/host/locks.ts). */
+  /** So long at least does one try to come in, where another copy keeps them out: longer than PostgreSQL needs to notice that a copy's whole server is gone (noticeDeath in src/host/locks.ts). */
   patience = 35_000;
   constructor(private readonly across?: Across) {}
 
