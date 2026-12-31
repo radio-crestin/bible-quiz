@@ -1,6 +1,6 @@
 /** Before a new version starts: brings the database up to date and puts the ready quizzes in it. bun src/prepare.ts */
-import { doubts } from "../scripts/ready/doubts";
-import { everyReady } from "../scripts/ready/load";
+import { doubts } from "../scripts/quizzes/doubts";
+import { everyReady } from "../scripts/quizzes/load";
 import { Database } from "./host/db";
 import { migrate } from "./host/migrate";
 import { settings } from "./settings";

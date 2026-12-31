@@ -4,7 +4,7 @@ import { cues } from "./cues";
 import { sound } from "./sound";
 import { store } from "./store";
 
-/** Where each comes from, and that it is free to use: HYMNS.md. */
+/** Where each comes from, and that it is free to use: docs/hymns.md. */
 export const HYMNS = {
   "amazing-grace": { ro: "Mărețul har", en: "Amazing Grace" },
   "holy-holy-holy": { ro: "Sfânt, sfânt, sfânt", en: "Holy, Holy, Holy" },
