@@ -332,7 +332,9 @@ async function moveNothing(watcher: Seat, others: [Kind, Seat][], except: string
   await back(watcher);
   const heard = () => watcher.heard.filter((m) => !m.includes('"t":"clock"')).length, before = heard();
   for (const [kind, seat] of others) {
-    for (const [message, who] of MESSAGE) if (!MAY[who]!.includes(kind) && !except.includes(message)) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
+    // Several of one kind share the messages: a socket that says more than 30 things in five seconds is closed.
+    const same = others.filter(([other]) => other === kind).map(([, s]) => s), theirs = [...MESSAGE].filter(([message, who]) => !MAY[who]!.includes(kind) && !except.includes(message));
+    for (const [message] of theirs.filter((_, i) => i % same.length === same.indexOf(seat))) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
     await back(seat);
   }
   await back(watcher);
@@ -415,9 +417,9 @@ describe.concurrent("a game", () => {
     const { code } = (await new Person().send("POST", "/api/online", { quizId: id })).body;
     const key = (await new Person().send("POST", "/api/results/key", { quizId: id })).body.key;
     const names = [word("vazut"), word("ascuns")], [seen, hidden] = [await Seat.player(code, { name: names[0]!, key }), await Seat.player(code, { name: names[1]! })];
-    const phone = await Seat.open(code, { role: "player" });
+    const phone = await Seat.open(code, { role: "player" }), other = await Seat.open(code, { role: "player" });
     await seen.until((s) => s.view!.players === 2);
-    await moveNothing(seen, [["phone", phone]], ["join"]);
+    await moveNothing(seen, [["phone", phone], ["phone", other]], ["join"]);
     phone.say({ t: "leave" });
     for (const s of [seen, hidden]) s.say({ t: "ready" });
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
