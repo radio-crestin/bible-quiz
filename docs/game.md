@@ -22,7 +22,7 @@ Which steps people take: a page visited, a quiz opened, made, saved and shared, 
 
 Each player and the host count as one: ten who play a game are ten "game joined". "quiz saved" counts once for each time the quiz is opened to be changed.
 
-Only what is told at `MOVED_TO` is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
+Only what is told at `MOVED_TO`, or at a domain in `SITES`, is passed on. `bun run dev` and the tests never send anything there: http://127.0.0.1:8788/steps shows what they would. `POSTHOG_URL` and `POSTHOG_TOKEN` name another project; an empty one turns it off.
 
 ## What online games keep
 Before their first online game, each player is asked whether to be on the leaderboard. The answer is kept with their account, or in the browser without one, and is changed on the account page. Who says no is shown to nobody, and nothing about them is kept. Who says yes has one row for each quiz, their best game: the name they played with, the points, the right answers and the date. It goes after 30 days, or as soon as they remove it. No account, email or address is kept with it: a random secret in a cookie of their browser is all that says it is theirs, and the site keeps only hashes made from it, another one for each quiz.

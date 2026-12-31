@@ -186,3 +186,6 @@ export const CLOSED = { gone: 4004, removed: 4003, elsewhere: 4001 } as const;
  */
 export const OWN_WAY = "/-/";
 export const ownWay = (path: string) => path.replace(/^\/api\//, OWN_WAY);
+
+/** How the key begins in the link of somebody who was named to look after a domain, so that the page knows what to say once it is over. That of a forgotten password has only letters and digits. */
+export const INVITED = "o-";

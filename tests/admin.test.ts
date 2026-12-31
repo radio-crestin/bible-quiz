@@ -194,6 +194,8 @@ describe("what the owner sees", () => {
     host.next();
     await Promise.all([host, one, two].map((s) => s.phase("open", 0)));
     expect(await live()).toEqual({ title: t(word), way: "hall", people: 2, playing: true, waiting: false, since: expect.any(Number) });
+    const other = new URL(SITE).host.replace("127.0.0.1", "ebiblia.localhost"); // a site of its own: scripts/dev.ts
+    expect((await owner.send("GET", `/api/admin/now?site=${other}`)).body).toMatchObject({ playing: { games: 0 }, waiting: { games: 0 }, games: [] }); // it is on nobody else's domain
     const { since } = await live();
     await Bun.sleep(Math.max(0, one.view!.opensAt - Date.now()) + 50);
     one.answer(0);

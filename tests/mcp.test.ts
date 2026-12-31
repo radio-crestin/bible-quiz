@@ -136,3 +136,11 @@ test.each(ASSISTANTS)("after a forgotten password, $name connected $where gets i
   await connect(back, assistant); // which tries its new keys
   expect((await rpc(assistant.site, token, "tools/list", {})).status).toBe(401); // the old one stays shut
 });
+
+test("an assistant works only at the domain where the person let it in: its key is nothing at the others", async () => {
+  const at = (domain: string) => SITE.replace("127.0.0.1", domain), other = at("ebiblia.localhost"); // each is a site of its own: scripts/dev.ts
+  const connected = async (site: string) => connect(await Person.signedUp("mcp-domeniu", undefined, site), { ...ASSISTANTS[0], site });
+  const [here, there] = await Promise.all([connected(SITE), connected(other)]);
+  for (const [token, sites] of [[here, [other, at("resurse.localhost")]], [there, [SITE, OLD_SITE, at("resurse.localhost")]]] as const)
+    for (const site of sites) expect([site, (await rpc(site, token, "tools/list", {})).status]).toEqual([site, 401]);
+});

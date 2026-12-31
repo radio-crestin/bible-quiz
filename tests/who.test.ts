@@ -24,7 +24,7 @@ const listed = (heading: string) => {
 const ADDRESSES = listed("The addresses"), TOOL = listed("The tools"), MESSAGE = listed("In a game");
 
 /** What stands before many addresses, and answers nobody by itself. */
-const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*"];
+const DOORS = ["ALL /*", "ALL /api/*", "ALL /api/auth/*", "GET /api/auth/*", "POST /api/auth/*", "ALL /api/admin/*", "ALL /api/admin/sites", "ALL /api/admin/owners"];
 
 // ---------------------------------------------------------------- the people
 
@@ -35,6 +35,7 @@ const hers = { title: word("titlu"), question: word("intrebare"), option: word("
 const slide = (id: string): Slide => ({ type: "question", id, text: t(hers.question), options: [{ text: t(hers.option), correct: true }, { text: t("Nu"), correct: false }], points: 1000, reference: t(hers.verse), explanation: t(hers.why), showText: true });
 const quizOf = (slides: unknown[], title = hers.title) => ({ format: "bible-quiz/1", title: t(title), description: t(""), autoAdvance: false, slides });
 
+const LOOKS_AFTER = `${word("numit")}@example.com`;
 const OWNER = process.env.OWNER_EMAIL ?? "stapan@example.com";
 let ana: Person, dan: Person, owner: Person, visitor: Person;
 let her: { id: string; quiz: string; asked: string; code: string; report: number; file: string };
@@ -140,6 +141,9 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
+  "GET /api/admin/sites": () => ["/api/admin/sites"],
+  "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
+  "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],

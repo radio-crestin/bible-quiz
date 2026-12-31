@@ -6,13 +6,14 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { netOf } from "../host/held";
+import { settings } from "../settings";
 import { CATEGORIES, MOST_CHOSEN } from "../shared/limits";
 import { LIMITS } from "../shared/quiz";
 import type { Text } from "../shared/text";
 import { BOOKS, passage } from "../shared/bible";
 import { wordsOf } from "./find";
 import { line } from "./line";
-import { dayOf } from "./mail";
+import { allOf, dayOf, hasMail, nearlyMail, oneMore, send } from "./mail";
 import { type Asked, type Found, findQuestions } from "./questions";
 import { Refused } from "./quizzes";
 import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
@@ -21,10 +22,11 @@ import { EVENTS, FEASTS, PEOPLE, TOPICS } from "./tags";
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
 /**
- * How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network.
+ * How many may be asked for in a day, as each costs whoever runs the site a little: by everyone together, by one account, and from one network. All domains together: they count in the main one's table, public.wish.
  * Whoever has no account can't be told from the others on their network: together they have as many as one account, and all of them everywhere half of the day's, so that they leave enough for the rest.
+ * `tell`: once everyone has asked for so many, the site's owner gets an email (the user, 2026-12-31: 1000 a day, and an email at 80%).
  */
-export const WISHES = { all: 500, each: 20, from: 100, nobody: 250 };
+export const WISHES = { all: 1000, each: 20, from: 100, nobody: 500, tell: 800 };
 /** The longest wish, in letters. */
 export const WISH = 500;
 const USUAL = 15;
@@ -48,12 +50,23 @@ export async function takeWish(env: Around, person: string | null, ip: string, n
   const day = dayOf(now), taken: string[] = [];
   const own = person ? [[keyOf(env, "by", person), WISHES.each, "ai-often"]] as const : [[keyOf(env, "nobody", netOf(ip)), WISHES.each, "ai-nobody"], ["nobody", WISHES.nobody, "ai-nobody"]] as const;
   for (const [who, max, fault] of [...own, [keyOf(env, "from", netOf(ip)), WISHES.from, "ai-often"], ["all", WISHES.all, "ai-full"]] as const) {
-    if (await env.DB.prepare("INSERT INTO wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
+    if (await env.DB.prepare("INSERT INTO public.wish (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = wish.n + 1 WHERE wish.n < ? RETURNING n").bind(day, who, max).first()) taken.push(who);
     else {
-      if (taken.length) await env.DB.prepare("UPDATE wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();
+      if (taken.length) await env.DB.prepare("UPDATE public.wish SET n = n - 1 WHERE day = ? AND who = ANY(?::text[])").bind(day, taken).run();
       throw new Refused(fault);
     }
   }
+}
+
+/**
+ * To whoever OWNER_EMAIL names, once a day at most: the day's wishes are nearly used up. All domains share them, so it comes from the main one, whichever the last was asked at.
+ * It counts among the day's emails (mail.ts). If it can't be sent, it is not tried again that day.
+ */
+export async function tellNearlyAll(env: Env, now: number) {
+  const main = { ...env, SITE: "", MAIL_FROM: settings.MAIL_FROM, CONTACT: settings.CONTACT }, to = env.OWNER_EMAIL.trim();
+  if (!to || !hasMail(main)) return;
+  const asked = await env.DB.prepare("SELECT n FROM public.wish WHERE day = ? AND who = 'all' AND n >= ?").bind(dayOf(now), WISHES.tell).first<{ n: number }>();
+  if (asked && (await oneMore(env, now, "wishes", 1)) && (await oneMore(env, now, "all", allOf(main)))) await send(main, nearlyMail(to, asked.n, WISHES.all, settings.MOVED_TO));
 }
 
 const TAGS = [...PEOPLE.values(), ...Object.values(FEASTS), ...EVENTS.values(), ...TOPICS.values()];

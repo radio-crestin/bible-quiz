@@ -1,38 +1,79 @@
 import { createHmac } from "node:crypto";
 import { netOf } from "../host/held";
+import { addressIn } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
 /** The site can send emails once it has the key for TELNYX_URL and an address to send from. */
 export const hasMail = (env: Env) => Boolean(env.TELNYX_API_KEY && env.MAIL_FROM);
 
-/** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. */
-export const A_DAY = { all: 100, to: 3, from: 10 };
+/** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. All domains together: they count in the main one's table, public.mail.
+ * `main`: how many of them only the main one may use, so that another domain never takes them all. */
+export const A_DAY = { all: 100, to: 3, from: 10, main: 20 };
+
+export const allOf = ({ SITE }: Pick<Env, "SITE">) => A_DAY.all - (SITE ? A_DAY.main : 0);
 
 /** The day where most people here live: it ends for them at midnight. */
 const inRomania = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" });
 export const dayOf = (now: number) => inRomania.format(now);
 
+/** One more of the day's `what`, unless there were `most` already: then false. One statement, so that of many who ask at the same moment no more get through than may. */
+export const oneMore = async (env: Pick<Env, "DB">, now: number, what: string, most: number) =>
+  (await env.DB.prepare("INSERT INTO public.mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(dayOf(now), what, most).first()) !== null;
+
 /**
  * Takes one of the day's emails for `email`, and says whether there is an account to send it to.
- * Each count is one statement, so that of many who ask at the same moment no more get through than may.
  * Refused or not, the answer is the same with an account and without: whoever asks must not learn which addresses have one.
  */
-export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET">, email: string, ip: string, now: number): Promise<boolean> {
-  const day = dayOf(now);
+export async function takeOne(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, ip: string, now: number): Promise<boolean> {
   const hash = (of: string) => createHmac("sha256", env.BETTER_AUTH_SECRET).update(of).digest("base64url");
-  const count = (what: string, max: number) =>
-    env.DB.prepare("INSERT INTO mail (day, what, n) VALUES (?, ?, 1) ON CONFLICT (day, what) DO UPDATE SET n = mail.n + 1 WHERE mail.n < ? RETURNING n").bind(day, what, max).first();
   // Counted for any address that is typed, with an account or without.
-  if (!(await count(`from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await count(`to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
+  if (!(await oneMore(env, now, `from:${hash(`from:${netOf(ip)}`)}`, A_DAY.from)) || !(await oneMore(env, now, `to:${hash(`to:${email}`)}`, A_DAY.to))) throw new Refused("mail-often");
   // An address without an account takes none of the day's emails: else made-up ones would use them up.
   const taken = await env.DB.prepare(
-    `INSERT INTO mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
+    `INSERT INTO public.mail (day, what, n) VALUES (?1, 'all', (SELECT count(*) FROM "user" WHERE email = ?2))
      ON CONFLICT (day, what) DO UPDATE SET n = mail.n + excluded.n, asked = mail.asked + 1 WHERE mail.n < ?3
      RETURNING (SELECT count(*) FROM "user" WHERE email = ?2) AS known`,
-  ).bind(day, email, A_DAY.all).first<{ known: number }>();
+  ).bind(dayOf(now), email, allOf(env)).first<{ known: number }>();
   if (!taken) throw new Refused("mail-full");
   return taken.known > 0;
+}
+
+/** One of the day's emails, for somebody that an owner names: it counts for their address and among all, as above. */
+export async function takeFor(env: Pick<Env, "DB" | "BETTER_AUTH_SECRET" | "SITE">, email: string, now: number): Promise<boolean> {
+  return (await oneMore(env, now, `to:${createHmac("sha256", env.BETTER_AUTH_SECRET).update(`to:${email}`).digest("base64url")}`, A_DAY.to)) && (await oneMore(env, now, "all", allOf(env)));
+}
+
+const INVITE = {
+  ro: {
+    subject: "Acces la administrarea concursurilor de pe {host}",
+    why: "Primești acces la administrarea site-ului {host}: vezi conturile, concursurile și jocurile de acolo și hotărăști ce intră în lista publică.",
+    button: "Alege o parolă",
+    google: "Adresa aceasta este un cont Google? Poți intra și direct cu Google, fără parolă:",
+    ends: "Linkul pentru parolă e valabil 7 zile și îl poți folosi o singură dată.",
+    not: "Nu știi despre ce este vorba? Nu trebuie să faci nimic. Nu da linkul nimănui.",
+  },
+  en: {
+    subject: "You can now look after the quizzes on {host}",
+    why: "You were given access to the admin area of {host}: you see its accounts, quizzes and games, and decide what goes in the public list.",
+    button: "Choose a password",
+    google: "Is this address a Google account? You can also sign in with Google, without a password:",
+    ends: "The password link works once, for 7 days.",
+    not: "Don't know what this is about? You don't need to do anything. Don't give the link to anyone.",
+  },
+};
+/** `home`: the domain they are to look after. `google`: whether one can sign in with Google there. */
+export function inviteMail(to: string, lang: Lang, home: string, token: string, google: boolean): Mail {
+  const { host } = new URL(home), words = Object.fromEntries(Object.entries(INVITE[lang]).map(([k, w]) => [k, w.replace("{host}", host)])) as (typeof INVITE)["ro"];
+  const { subject, why, button, ends, not } = words, { name, copy } = RESET[lang];
+  const link = `${home}${addressIn(lang, "/new-password")}#${token}`, signIn = `${home}${addressIn(lang, "/login")}`;
+  const html = letter(lang, subject, name, link, `${p(why)}
+${linkButton(link, button)}
+${google ? bareLink(signIn, words.google).replace("margin-bottom:0;", "margin-bottom:16px;") : ""}
+${p(`<b>${ends}</b>`)}
+${p(not)}
+${bareLink(link, copy)}`);
+  return { to, name, subject, html, text: `${name}, ${host}\n\n${why}\n\n${button}:\n${link}\n\n${google ? `${words.google}\n${signIn}\n\n` : ""}${ends}\n\n${not}\n` };
 }
 
 const RESET = {
@@ -60,11 +101,13 @@ export interface Mail { to: string; name: string; subject: string; text: string;
 
 const safe = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const p = (inside: string, more = "") => `<p style="margin:0 0 16px;${more}">${inside}</p>`;
+/** Which of our domains it is about: the sender may be the same for several. */
+const hostOf = (link: string) => new URL(link).host;
 /** An email in the site's look. Everything in it is HTML already. */
-const letter = (lang: Lang, subject: string, name: string, body: string) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${safe(subject)}</title></head>
+const letter = (lang: Lang, subject: string, name: string, link: string, body: string) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${safe(subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f1f4fc;color:#121735;font:16px/1.5 Arial,Helvetica,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:12px">
-${p(name, "font-size:20px;font-weight:bold;color:#132998")}
+${p(`${name}<br><span style="font-size:14px;font-weight:normal;color:#505d79">${hostOf(link)}</span>`, "font-size:20px;font-weight:bold;color:#132998")}
 ${body}
 </div></body></html>`;
 const linkButton = (link: string, words: string) => p(`<a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2432bd;color:#ffffff;font-weight:bold;text-decoration:none">${words}</a>`, "padding:4px 0");
@@ -73,12 +116,12 @@ const bareLink = (link: string, words: string) => p(`${words}<br><a href="${link
 /** `link` is made by this site alone, of letters, digits and - only: nothing in it needs escaping. */
 export function resetMail(to: string, lang: Lang, link: string): Mail {
   const { name, subject, why, button, copy, ends, not } = RESET[lang];
-  const html = letter(lang, subject, name, `${p(why)}
+  const html = letter(lang, subject, name, link, `${p(why)}
 ${linkButton(link, button)}
 ${p(`<b>${ends}</b>`)}
 ${p(not)}
 ${bareLink(link, copy)}`);
-  return { to, name, subject, html, text: `${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
+  return { to, name, subject, html, text: `${name}, ${hostOf(link)}\n\n${why}\n\n${button}:\n${link}\n\n${ends}\n\n${not}\n` };
 }
 
 const NAMED = 10;
@@ -91,12 +134,24 @@ export function waitingMail(to: string, titles: string[], all: number, link: str
   // Whoever made the quiz wrote its title: one line of plain words, whatever is in it.
   const lines = [...titles.slice(0, NAMED).map((title) => title.replace(/[\p{C}\p{Z}]+/gu, " ").trim() || "Concurs fără titlu"), ...(n > NAMED ? [`și încă ${n - NAMED}`] : [])];
   const total = all > n ? `Cu cele de dinainte, așteaptă ${all} în total.` : "";
-  const html = letter("ro", subject, name, `${p(why)}
+  const html = letter("ro", subject, name, link, `${p(why)}
 <ul style="margin:0 0 16px;padding-left:22px">${lines.map((l) => `<li style="margin:0 0 6px">${safe(l)}</li>`).join("")}</ul>
 ${total && p(total)}
 ${linkButton(link, button)}
 ${bareLink(link, RESET.ro.copy)}`);
-  return { to, name, subject, html, text: `${why}\n${lines.map((l) => `- ${l}`).join("\n")}\n\n${total && `${total}\n\n`}${button}:\n${link}\n` };
+  return { to, name, subject, html, text: `${name}, ${hostOf(link)}\n\n${why}\n${lines.map((l) => `- ${l}`).join("\n")}\n\n${total && `${total}\n\n`}${button}:\n${link}\n` };
+}
+
+/** To the site's owner, in the site's first language: `used` of the `all` quizzes that the AI may choose in a day were asked for, at all domains together. `home`: the main one. */
+export function nearlyMail(to: string, used: number, all: number, home: string): Mail {
+  const { name } = RESET.ro, [some, most] = [used, all].map((n) => n.toLocaleString("ro-RO"));
+  const subject = `Azi s-au cerut deja ${some} din cele ${most} de concursuri cu AI`;
+  const lines = [
+    `Astăzi s-au cerut deja ${some} din cele ${most} de concursuri pe care AI-ul le poate alege într-o zi, pe toate site-urile împreună.`,
+    `Dacă se ajunge la ${most}, până la miezul nopții concursurile se mai pot face doar căutând întrebările. Mâine numărătoarea începe din nou.`,
+    "Nu trebuie să faci nimic. Primești cel mult un astfel de email pe zi.",
+  ];
+  return { to, name, subject, html: letter("ro", subject, name, home, lines.map((l) => p(l)).join("\n")), text: `${name}, ${hostOf(home)}\n\n${lines.join("\n\n")}\n` };
 }
 
 /** Handed in at TELNYX_URL, to Telnyx or a proxy that takes the same calls: https://developers.telnyx.com/docs/messaging/email/send-email. A second try with the same key never sends the email twice. Whoever asked has their answer by then, so what goes wrong is said in the log: thrown, the sign-in library would keep the reason to itself. True once it is handed in. */

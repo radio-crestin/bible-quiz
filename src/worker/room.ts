@@ -601,6 +601,11 @@ export class GameRoom extends LiveObject<Env> {
     this.ctx.waitUntil(noteGame(this.env.DB, note).catch(console.error));
   }
 
+  /** Whether it is on this domain. */
+  at(env: Env) {
+    return this.env === env;
+  }
+
   /** What is going on here right now, for the site's owner: see playing.ts. */
   live(): Live | null {
     if (!this.game) return null;

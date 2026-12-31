@@ -545,7 +545,7 @@ describe("the server", () => {
     const { url } = await freshDatabase();
     const { at, metrics, db } = await run(url);
     const quiet = spyOn(console, "error").mockImplementation(() => {});
-    expect(await (await fetch(`http://${at}/proto`, { headers: { "x-forwarded-proto": "https" } })).text()).toBe("https:");
+    for (const said of ["https", "wss"]) expect(await (await fetch(`http://${at}/proto`, { headers: { "x-forwarded-proto": said } })).text()).toBe("https:");
     expect(await (await fetch(`http://${at}/proto`)).text()).toBe("http:");
     const broken = await fetch(`http://${at}/broken`);
     expect([broken.status, await broken.text()]).toEqual([500, "Something went wrong"]);
