@@ -101,3 +101,65 @@ export async function freshDatabase(folder?: string): Promise<{ db: TestDatabase
   const url = running.url(name);
   return { db: new TestDatabase(url), url };
 }
+
+/**
+ * As much of a Redis as the copies of the site need, for tests and for this machine: real connections, and Bun's own client on the other side. `TEST_REDIS_URL` names a real one to test with instead.
+ * `stop` ends every connection at once and forgets everything, as a Redis without a disk does; `start` brings it back at the same address. `freeze`: it keeps its connections and says nothing.
+ */
+export function startRedis(port = 0) {
+  type Client = { write(data: string | Uint8Array): unknown; end(): unknown; data: { left: Buffer; hears: Set<string> } };
+  const clients = new Set<Client>(), values = new Map<string, { value: string; until: number }>();
+  let frozen = false;
+  const text = (value: string | null) => (value === null ? "_\r\n" : `$${Buffer.byteLength(value)}\r\n${value}\r\n`), number = (n: number) => `:${n}\r\n`;
+  const known = (key: string) => { const it = values.get(key); return it && it.until > Date.now() ? it : undefined; };
+  const does: Record<string, (client: Client, ...given: string[]) => string> = {
+    HELLO: () => `%1\r\n${text("proto")}${number(3)}`,
+    PING: () => "+PONG\r\n",
+    SUBSCRIBE: (client, channel) => (client.data.hears.add(channel!), `>3\r\n${text("subscribe")}${text(channel!)}${number(client.data.hears.size)}`),
+    UNSUBSCRIBE: (client, channel) => (client.data.hears.delete(channel!), `>3\r\n${text("unsubscribe")}${text(channel!)}${number(client.data.hears.size)}`),
+    PUBLISH: (_, channel, said) => {
+      const all = [...clients].filter((c) => c.data.hears.has(channel!));
+      for (const c of all) c.write(`>3\r\n${text("message")}${text(channel!)}${text(said!)}`);
+      return number(all.length);
+    },
+    PUBSUB: (_, __, channel) => `*2\r\n${text(channel!)}${number([...clients].filter((c) => c.data.hears.has(channel!)).length)}`,
+    INCR: (_, key) => { const n = Number(known(key!)?.value ?? 0) + 1; values.set(key!, { value: String(n), until: known(key!)?.until ?? Infinity }); return number(n); },
+    EXPIRE: (_, key, seconds) => { const it = known(key!); if (it) it.until = Date.now() + Number(seconds) * 1000; return number(Number(Boolean(it))); },
+    SET: (_, key, value, __, seconds) => (values.set(key!, { value: value!, until: seconds ? Date.now() + Number(seconds) * 1000 : Infinity }), "+OK\r\n"),
+    GET: (_, key) => text(known(key!)?.value ?? null),
+  };
+  /** The commands that have come whole: each is a list of texts, with the length of each before it. */
+  const read = (client: Client) => {
+    for (;;) {
+      const all = client.data.left, line = (from: number) => { const end = all.indexOf("\r\n", from); return end < 0 ? null : { n: Number(all.toString("latin1", from + 1, end)), after: end + 2 }; };
+      const head = all.length ? line(0) : null, given: string[] = [];
+      let at = head?.after ?? 0;
+      for (let i = 0; head && i < head.n; i++) {
+        const next = line(at);
+        if (!next || all.length < next.after + next.n + 2) return;
+        given.push(all.toString("utf8", next.after, next.after + next.n));
+        at = next.after + next.n + 2;
+      }
+      if (!head) return;
+      client.data.left = all.subarray(at);
+      const [name = "", ...rest] = given, one = does[name.toUpperCase()];
+      client.write(one ? one(client, ...rest) : `-ERR no ${name} here\r\n`);
+    }
+  };
+  const listen = (at: number) => Bun.listen<Client["data"]>({
+    hostname: "127.0.0.1", port: at,
+    socket: {
+      open(client) { client.data = { left: Buffer.alloc(0), hears: new Set() }; clients.add(client as Client); },
+      data(client, data) { client.data.left = Buffer.concat([client.data.left, data]); if (!frozen) read(client as Client); },
+      close(client) { clients.delete(client as Client); },
+    },
+  });
+  let server = listen(port);
+  const at = server.port;
+  return {
+    url: `redis://127.0.0.1:${at}`,
+    stop() { server.stop(true); for (const client of clients) client.end(); clients.clear(); values.clear(); },
+    start() { server = listen(at); },
+    freeze(on: boolean) { frozen = on; if (!on) for (const client of clients) read(client); },
+  };
+}

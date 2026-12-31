@@ -2,6 +2,7 @@
 import { readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { Behind, LIMITS, type Limits, REST, held, netOf } from "./held";
+import type { Link } from "./link";
 import { type LiveHost, type LiveSocket, socketOf } from "./live";
 
 export interface Context { waitUntil(work: Promise<unknown>): void; passThroughOnException(): void }
@@ -24,6 +25,8 @@ export interface Serving<E> {
   /** More numbers for /metrics. */
   numbers?: () => Record<string, number>;
   maxMessage?: number;
+  /** With other copies of the site: how long this one goes on once it is told to stop, until nobody is sent here any more. Whoever was here then finds another copy at once. */
+  linger?: number;
   /** What may wait in memory for slow visitors: see held.ts. */
   limits?: Partial<Limits<E>>;
 }
@@ -37,7 +40,7 @@ export const CHECKS = {
   "/readyz": async (well: () => Promise<boolean>) => ((await well()) ? new Response("ok") : new Response("not ready", { status: 503 })),
 };
 
-export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, limits = {} }: Serving<E>) {
+export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metricsPort, behindProxy = false, hosts, ready, numbers, maxMessage = 1024 * 1024, linger = 3000, limits = {} }: Serving<E>) {
   const kept = held<E>((request, env, ctx) => handler(asSeen(request), env, ctx), limits, {
     ended: (request) => !server.requestIP(request),
     hurry: (request) => server.timeout(request, 1),
@@ -132,6 +135,7 @@ export function serve<E>({ handler, env, live, port, hostname = "0.0.0.0", metri
   async function stop() {
     if (stopping) return;
     stopping = true;
+    if (live?.link) await live.retire(), await Bun.sleep(linger);
     clearInterval(pulse);
     const ended = server.stop();
     const until = Date.now() + STOP_MS;
@@ -203,11 +207,16 @@ function rulesOf(text: string) {
   return rules;
 }
 
-/** At most `limit` times in each `period` seconds for one key. The keys are forgotten when their time is over, and are kept nowhere else. */
-export function limiter({ limit, period }: { limit: number; period: number }) {
+/**
+ * At most `limit` times in each `period` seconds for one key. The keys are forgotten when their time is over, and are kept nowhere else.
+ * `link`: to other copies of the site. All of them count together then, under this `name`; while Redis is away each counts for itself.
+ */
+export function limiter({ limit, period, name = "", link }: { limit: number; period: number; name?: string; link?: Link }) {
   let counts = new Map<string, number>(), until = 0;
   return {
     async limit({ key }: { key: string }): Promise<{ success: boolean }> {
+      const together = link?.up ? await link.count(`${name} ${key}`, period) : null;
+      if (together !== null) return { success: together <= limit };
       const now = Date.now();
       if (now >= until) [counts, until] = [new Map(), now + period * 1000];
       const n = (counts.get(key) ?? 0) + 1;
