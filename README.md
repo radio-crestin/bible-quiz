@@ -86,7 +86,7 @@ Everybody is welcome, in Romanian or in English: report a problem, bring an idea
 ## Where the questions come from
 
 - [Resurse Creștine](https://biblia.resursecrestine.ro/intrebari-concurs-biblic): most of the ready quizzes. Their questions are under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/): name them, sell nothing made from them, and share it under the same licence.
-- [ebiblia.pro](https://ebiblia.pro/#quiz): used on our site with the approval of its makers. They are not in this repository, so a site you start has none of them.
+- [ebiblia.pro](https://ebiblia.pro/#quiz): used on our site with the approval of its makers. Its questions are not in this repository, so a site you start has none of them.
 - The English Bible text is the [Berean Standard Bible](https://berean.bible), in the public domain.
 
 ## Licence
