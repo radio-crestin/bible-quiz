@@ -57,6 +57,9 @@ export interface Chosen { t: "chosen"; index: number; options: Some[]; none: Som
 /** The leaderboard as it is now, for a player who opens it: the best, and how many come after them. */
 export interface Places { t: "places"; top: Ranked[]; more: number }
 
+/** A quiz that players would like next, once a game is over: how many of them, and the first few by name. */
+export interface Suggestion { id: string; title: Text; questions: number; votes: number; names: string[] }
+
 export interface View {
   t: "view";
   role: Role;
@@ -102,8 +105,12 @@ export interface View {
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
   lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
+  suggested?: Suggestion[]; // at the end of a game that has a host: what the players would like next, the first one first; with many, those that most want
+  moreSuggested?: number; // and how many there are besides
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
-  moreTeams?: number; // how many there are that this phone is not told of, before the start
+  moreTeams?: number; // how many there are that this page is not told of, before the start and at the end
+  teamNames?: Record<number, string>; // what the host called some of the teams, by their `n`; the others have their ready names
+  namesWritten?: string[]; // to whoever opened the game, before the start: all the names they wrote, also those that no team has yet
   teamLimit?: number; // where players make their own teams: the most players in one
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; result: Result | null;
@@ -114,8 +121,10 @@ export interface View {
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
+    moved?: number; // when the host last put them in another team: told once, on their own phone
     asks?: number; // the team they ask to be let into
     unmet?: Unmet;
+    wants?: string; // which of `suggested` is theirs, by its id
     own?: OwnTeam; // before the start, in a team that players made
   };
 }
@@ -149,6 +158,7 @@ export type ToServer =
   | { t: "answer"; index: number; choice: number[] }
   | { t: "whoChose" } // a player, once the question is over
   | { t: "places" } // a player, in the middle of a game
+  | { t: "suggest"; quizId: string | null } // a player, at the end of a game that has a host: what they would like next, one at a time; null: nothing any more
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "room"; apart: boolean } // whoever opened the game: whether people are in different places
   | { t: "mute"; on: boolean } // and whether the players' pages are silent
@@ -159,8 +169,10 @@ export type ToServer =
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual
   | { t: "kick"; id: string }
-  | { t: "teams"; teams: number } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
-  | { t: "limit"; players: number } // before the start: players make their own teams, with at most so many in one
+  // `names`: those that the host wrote for an earlier game, for one that has none yet
+  | { t: "teams"; teams: number; names?: string[] } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
+  | { t: "limit"; players: number; names?: string[] } // before the start: players make their own teams, with at most so many in one
+  | { t: "teamNames"; names: string[] } // before the start: what the teams are called, the first one first; "" for a ready name
   | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
   // A player, about their own team, before the start:
   | { t: "create" }

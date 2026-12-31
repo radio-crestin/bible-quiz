@@ -285,20 +285,21 @@ const ALL: Kind[] = ["phone", "player", "opener", "host", "screen"], PHONES: Kin
 const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, next: ALL, teamLimit: ALL,
-  names: NAMED, top: NAMED, teams: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: PLAY, me: PLAY,
+  names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
   quizId: PHONES, robotsAt: PHONES, expected: PHONES, held: PHONES, boardNext: PHONES, movesAt: [...PHONES, "host"],
+  suggested: NAMED, moreSuggested: NAMED,
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["host"], music: ["screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
-  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"],
+  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), watched: (index) => ({ index }),
+  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
-  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
+  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
 
@@ -341,10 +342,13 @@ async function moveNothing(watcher: Seat, others: [Kind, Seat][], except: string
   await back(watcher);
   const heard = () => watcher.heard.filter((m) => !m.includes('"t":"clock"')).length, before = heard();
   for (const [kind, seat] of others) {
-    for (const [message, who] of MESSAGE) if (!MAY[who]!.includes(kind) && !except.includes(message)) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
+    // Several of one kind share the messages: a socket that says more than 30 things in five seconds is closed, and would be told of nothing any more.
+    const same = others.filter(([other]) => other === kind).map(([, s]) => s), theirs = [...MESSAGE].filter(([message, who]) => !MAY[who]!.includes(kind) && !except.includes(message));
+    for (const [message] of theirs.filter((_, i) => i % same.length === same.indexOf(seat))) seat.say({ t: message, ...SAY[message as ToServer["t"]](watcher.view!.index, watcher.view!.names?.[0]?.id ?? "") } as ToServer);
     await back(seat);
   }
   await back(watcher);
+  for (const [kind, seat] of others) expect(seat.closed, `${kind}: said too much at once`).toBeNull();
   expect(heard(), watcher.view!.phase).toBe(before);
 }
 
@@ -368,11 +372,11 @@ describe.concurrent("a game", () => {
     const host = await Seat.open(code, { role: "host", token });
     const names = ["maria", "ion", "luca"].map(word), players = await Promise.all(names.map((name) => Seat.player(code, { name })));
     // One of each for every moment they try something in: a socket that says too much at once is closed.
-    const several = (role: "screen" | "player") => Promise.all([0, 1, 2].map(() => Seat.open(code, { role })));
+    const several = (role: "screen" | "player") => Promise.all(Array.from({ length: 6 }, () => Seat.open(code, { role })));
     const [screens, phones] = [await several("screen"), await several("player")];
     host.say({ t: "teams", teams: 2 });
-    await host.until((s) => s.view!.teams?.length === 2 && s.view!.names?.length === 3 && s.view!.screens === 3);
-    const at = (moment: number): [Kind, Seat][] => [["player", players[moment]!], ["phone", phones[moment]!], ["screen", screens[moment]!]];
+    await host.until((s) => s.view!.teams?.length === 2 && s.view!.names?.length === 3 && s.view!.screens === 6);
+    const at = (moment: number): [Kind, Seat][] => [["player", players[moment]!], ...[moment, moment + 3].flatMap((i): [Kind, Seat][] => [["phone", phones[i]!], ["screen", screens[i]!]])];
     await moveNothing(host, at(0));
     host.next();
     for (let i = 0; i < ASKED; i++) {
@@ -402,18 +406,19 @@ describe.concurrent("a game", () => {
     const { id } = (await maker.send("POST", "/api/quizzes", marked)).body;
     const { code, token } = (await maker.send("POST", "/api/games", { quizId: id, friends: true })).body;
     const names = [word("ana"), word("dan")], opener = await Seat.player(code, { name: names[0]!, host: token }), friend = await Seat.player(code, { name: names[1]! });
-    const screen = await Seat.open(code, { role: "screen" }), phone = await Seat.open(code, { role: "player" });
+    const [screen, wall] = [await Seat.open(code, { role: "screen" }), await Seat.open(code, { role: "screen" })], [phone, other] = [await Seat.open(code, { role: "player" }), await Seat.open(code, { role: "player" })];
     opener.say({ t: "limit", players: 2 }); // they make their own teams
     await friend.until((s) => s.view!.teamLimit === 2);
     friend.say({ t: "create" });
     await opener.until((s) => s.view!.teams?.length === 1);
+    await friend.until((s) => s.view!.me?.own !== undefined); // each hears of it on a line of their own, and theirs may be the later one
     const { key } = friend.view!.me!.own!;
-    const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["screen", screen]];
+    const others: [Kind, Seat][] = [["player", friend], ["phone", phone], ["phone", other], ["screen", screen], ["screen", wall]];
     await moveNothing(opener, others);
     opener.next();
     await opener.phase("open", 0);
     await Promise.all([answers(opener, 0), answers(friend, 1)]);
-    await Promise.all([opener, friend, phone, screen].map((s) => s.phase("reveal", 0)));
+    await Promise.all([opener, friend, phone, other, screen, wall].map((s) => s.phase("reveal", 0)));
     for (const [kind, seat] of [["opener", opener], ...others] as [Kind, Seat][]) expect(heardOnlyTheirs(kind, seat, [...(kind === "phone" ? names : []), ...(kind === "player" ? [] : [key])]), kind).toBeGreaterThan(0);
   });
 
@@ -424,9 +429,9 @@ describe.concurrent("a game", () => {
     const { code } = (await new Person().send("POST", "/api/online", { quizId: id })).body;
     const key = (await new Person().send("POST", "/api/results/key", { quizId: id })).body.key;
     const names = [word("vazut"), word("ascuns")], [seen, hidden] = [await Seat.player(code, { name: names[0]!, key }), await Seat.player(code, { name: names[1]! })];
-    const phone = await Seat.open(code, { role: "player" });
+    const phone = await Seat.open(code, { role: "player" }), other = await Seat.open(code, { role: "player" });
     await seen.until((s) => s.view!.players === 2);
-    await moveNothing(seen, [["phone", phone]], ["join"]);
+    await moveNothing(seen, [["phone", phone], ["phone", other]], ["join"]);
     phone.say({ t: "leave" });
     for (const s of [seen, hidden]) s.say({ t: "ready" });
     await Promise.all([seen, hidden].map((s) => s.phase("open", 0)));
@@ -440,7 +445,7 @@ describe.concurrent("a game", () => {
     await Promise.all([seen, hidden].map((s) => s.until(() => s.heard.some((m) => m.startsWith('{"t":"chosen"')))));
     heardOnlyTheirs("player", seen, [names[1]!, key]);
     heardOnlyTheirs("player", hidden, [key]);
-    heardOnlyTheirs("phone", phone, [...names, key]);
+    for (const s of [phone, other]) heardOnlyTheirs("phone", s, [...names, key]);
     await sql(`DELETE FROM quiz WHERE id = '${id}'`);
   });
 });

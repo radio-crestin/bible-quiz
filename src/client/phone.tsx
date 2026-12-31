@@ -60,8 +60,10 @@ export function Pause({ view, say, words }: { view: View; say: Live["say"]; word
 
 /** Who chose what: a list for each answer, in the order of the answers themselves. It closes by itself when the next question comes. */
 function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me; left: number; onClose: () => void } & Others) {
-  useEffect(() => say({ t: "whoChose" }), [view.phase, view.players]); // somebody was taken out meanwhile
-  const told = chosen?.index === view.index ? chosen : null, slide = view.slide!;
+  const slide = view.slide!;
+  // Of this question, and not of the one with its number in the game before, which a phone that was away meanwhile may still have.
+  const told = chosen?.index === view.index && chosen.options.length === slide.options!.length ? chosen : null;
+  useEffect(() => say({ t: "whoChose" }), [view.phase, view.players, !told]); // somebody was taken out meanwhile
   const people = ({ names, more, unnamed }: Some) => (names.length + more + unnamed ? (
     <ul>
       {names.map((p) => <li key={p.id} class={p.id === me.id ? "me" : ""}>{isRobot(p) && <Icon name="robot" />}{p.name}</li>)}

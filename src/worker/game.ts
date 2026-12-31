@@ -1,6 +1,6 @@
 import type { Slide } from "../shared/quiz";
 import type { Shown } from "../shared/media";
-import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, View, Way } from "../shared/protocol";
+import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
@@ -9,7 +9,7 @@ import { likeRobot, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
-import { NAMED, OFFERED, SHOWN, type Team, type Unmet } from "../shared/teams";
+import { AT_END, NAMED, OFFERED, SHOWN, type Team, type Unmet, teamNamesOf } from "../shared/teams";
 import { Teams, type TeamsState } from "./teams";
 
 export { LEAD_MS };
@@ -35,6 +35,10 @@ const BACK_MS = 5000; // the longest a phone waits before it tries again: src/cl
 export const GRACE_MS = 350; // an answer sent at the last moment may still be on its way
 export const MAX_PLAYERS = 500;
 export const MAX_IN: Record<Way, number> = { hall: MAX_PLAYERS, friends: MAX_PLAYERS, online: 50, alone: 1 };
+const SUGGESTED = 8; // of what the players would like next, as many as a phone is told
+const ON_WALL = 6; // and a big screen
+const TO_CHOOSE = 50; // and whoever chooses
+const WISHERS = 3; // and by name, for each
 export const NAMES = 40; // of the players in a lobby, as many as a phone is told
 const PAUSED = 3; // and of those who are away in the middle of a game
 const ENOUGH = 2; // online: with so many people a game is worth playing
@@ -76,6 +80,7 @@ export interface State extends Played {
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
+  teamNames?: string[]; // what the host wrote for the teams, the first one first; "": its ready name
   reading?: boolean; // a game that moves by itself waits, as its host shows a verse on the big screen
   lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
   teams?: TeamsState; // none: everyone for themselves
@@ -85,6 +90,7 @@ export interface State extends Played {
   started?: number; // when its first slide came
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
+  suggested?: Record<string, { title: Text; questions: number }>; // the quizzes that players would like next, by their ids, the first one first
 }
 
 export interface Player {
@@ -108,15 +114,17 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   key?: string; // online: agreed to be on the leaderboard, as whoever has the key of this hash
   ready: boolean; // online: need not wait for more people
+  wants?: string; // which quiz they would like next, once this game is over
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
   team?: number; // which one, in a game played in teams
+  moved?: number; // when the host last put them in another one
   asks?: number; // the team that they ask to be let into
   unmet?: Unmet; // and what came of the last one, if not a place
 }
 
 export interface Answer { choice: number[]; ms: number }
 /** What is the same for everyone who is shown one moment of a game: worked out for the first of them, and used for all. With hundreds of players, each view would else go through all of them again. */
-export interface Once { people?: Player[]; unnamed?: number; top?: Ranked[]; teams?: Team[]; paused?: Paused; /** And as it is sent, but for `me`. */ sent?: string }
+export interface Once { people?: Player[]; unnamed?: number; top?: Ranked[]; teams?: Team[]; paused?: Paused; suggested?: Suggestion[]; /** And as it is sent, but for `me`. */ sent?: string }
 
 /** One live game: its rules, with no socket, clock or storage of its own. */
 export class Game {
@@ -258,15 +266,17 @@ export class Game {
   }
 
   get teams(): Teams | null {
-    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12)) : null;
+    return this.state.teams ? new Teams(this.state.teams, this.players, () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), this.state.teamNames) : null;
   }
 
   /** Before the start: into how many teams everyone is dealt, 0 for none. They are dealt again, also when there are as many as before. */
-  setTeams(count: number): boolean {
+  setTeams(count: number, now: number): boolean {
     const teams = Teams.dealt(count);
     if (!this.gathering || (count !== 0 && !teams)) return false;
+    const before = this.state.teams?.dealt && new Map([...this.players.values()].map((p) => [p, p.team]));
     this.regroup(teams);
     this.teams?.deal();
+    if (teams && before) for (const [p, team] of before) if (p.team !== team) p.moved = now;
     return true;
   }
 
@@ -279,16 +289,27 @@ export class Game {
     return Boolean(teams);
   }
 
+  /** Before the start: what the teams are called. `kept`: from the host's last game, and only for one where they wrote none. */
+  setTeamNames(typed: unknown, kept = false): boolean {
+    const names = teamNamesOf(typed);
+    if (!this.gathering || !names || (kept && this.state.teamNames)) return false;
+    this.state.teamNames = names;
+    this.teams?.rename();
+    return true;
+  }
+
   private regroup(teams: TeamsState | null) {
     this.state.teams = teams ?? undefined;
-    for (const p of this.players.values()) p.team = p.asks = p.unmet = undefined;
+    for (const p of this.players.values()) p.team = p.asks = p.unmet = p.moved = undefined;
   }
 
   /** Someone into another team, or into a new one (null), with the points they have. With a host, also in the middle of a game; never once it is over. */
-  move(id: string, team: number | null): boolean {
+  move(id: string, team: number | null, now: number, by?: string | null): boolean {
     const { phase } = this.state;
-    const player = this.players.get(id);
-    return Boolean(player && phase !== "podium" && (this.led || phase === "lobby") && this.teams?.move(player, team));
+    const player = this.players.get(id), before = player?.team;
+    if (!player || phase === "podium" || !(this.led || phase === "lobby") || !this.teams?.move(player, team)) return false;
+    if (player.team !== before && id !== by) player.moved = now; // whoever moves themselves knows it
+    return true;
   }
 
   /** What a player does about their own team: before the start alone. */
@@ -487,12 +508,41 @@ export class Game {
   again(now: number, other?: Partial<Played>) {
     if (other) Object.assign(this.state, other);
     this.answers.clear();
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined });
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false, suggested: undefined });
     this.teams?.again();
     this.go("lobby", now);
     if (this.alone) this.step(now); // nobody to wait for
+  }
+
+  /** Whether players may say now what they would like next: the game is over, and somebody chooses for all. */
+  get suggesting(): boolean {
+    return this.state.phase === "podium" && this.hosted;
+  }
+
+  /** What a player would like next, in place of what they wanted before; null for nothing. `quiz`: it, unless somebody else wants it already. */
+  suggest(id: string, quizId: string | null, quiz?: { title: Text; questions: number }): boolean {
+    const player = this.players.get(id), known = this.state.suggested ?? {};
+    if (!this.suggesting || !player || (player.wants ?? null) === quizId) return false;
+    if (quizId !== null && !Object.hasOwn(known, quizId)) {
+      if (!quiz) return false;
+      known[quizId] = quiz;
+    }
+    player.wants = quizId ?? undefined;
+    const wanted = new Set([...this.players.values()].map((p) => p.wants));
+    this.state.suggested = Object.fromEntries(Object.entries(known).filter(([one]) => wanted.has(one)));
+    return true;
+  }
+
+  /** They stay in the order they came in, so that none moves under a finger as others are wanted more. */
+  private suggestions(): Suggestion[] {
+    const all = new Map(Object.entries(this.state.suggested ?? {}).map(([id, quiz]) => [id, { id, ...quiz, votes: 0, names: [] } as Suggestion]));
+    for (const p of this.players.values()) {
+      const one = all.get(p.wants ?? "");
+      if (one && ++one.votes && one.names.length < WISHERS && !p.hidden) one.names.push(p.name);
+    }
+    return [...all.values()].filter((one) => one.votes); // whoever left the game wants nothing any more
   }
 
   remove(id: string): boolean {
@@ -551,7 +601,7 @@ export class Game {
       slide: this.slideFor(role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds(role, leads)) view.sounds = true;
-    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo) });
+    if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), namesWritten: s.phase === "lobby" && s.teams ? s.teamNames : undefined });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
     if (s.phase === "watch") view.stopped = s.held || Boolean(s.frozen);
     if (role !== "host" && this.reads) view.soon = this.file(1);
@@ -589,10 +639,17 @@ export class Game {
       once.top ??= ((order) => { const played = order.filter((p) => p.result); return (played.length ? played : order).slice(0, 5).map(rankedOf); })(this.order().filter((p) => !p.hidden));
       view.top = once.top.slice(0, ranked);
     }
+    if (this.suggesting && (me || role !== "player")) {
+      const every = (once.suggested ??= this.suggestions()), most = role === "host" || leads ? TO_CHOOSE : role === "screen" ? ON_WALL : SUGGESTED;
+      const told = every.length > most ? new Set(every.toSorted((a, b) => b.votes - a.votes).slice(0, most)) : null;
+      if (every.length) view.suggested = told ? every.filter((one) => told.has(one)) : every;
+      if (told) view.moreSuggested = every.length - most;
+    }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, asks: me.asks, unmet: me.unmet };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
       if (this.solo(now, me)) view.me.solo = true;
+      if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
@@ -600,9 +657,14 @@ export class Game {
     if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
     if (this.teams && (me || role !== "player")) { // a phone that has only the code yet is told nobody's name
       const all = (once.teams ??= this.teams.standings(this.order(), named));
+      view.teamNames = this.teams.names;
       // The host's page has them all, to move anyone; a friend who leads, before the start alone. And before the start the big screen too. A leaderboard has the best, and a phone also its own.
       if (s.phase === "lobby" && me && s.teams!.own && !leads) this.offer(view, all, me);
-      else view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < SHOWN || team.n === me?.team);
+      else {
+        const shown = s.phase === "podium" ? AT_END : SHOWN;
+        view.teams = role === "host" || s.phase === "lobby" ? all : all.filter((team, i) => i < shown || team.n === me?.team);
+        if (s.phase === "podium" && view.teams.length < all.length) view.moreTeams = all.length - view.teams.length;
+      }
     }
     return view;
   }
@@ -711,7 +773,10 @@ export class Game {
 
   private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
-    if (this.state.phase === "board") for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
+    if (this.state.phase === "board") {
+      for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
+      this.teams?.remember();
+    }
     const slide = this.state.slides[index];
     this.answers.clear();
     if (!slide) return this.go("podium", now);
