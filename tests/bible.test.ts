@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { collection } from "../scripts/quizzes/compose";
-import { BOOKS, chaptersIn, isMeant, nameOf, placesIn, placesInWhy, placesOf } from "../src/shared/bible";
+import { BOOKS, chaptersIn, isMeant, isPlace, nameOf, placesIn, placesInWhy, placesOf } from "../src/shared/bible";
 import { chapters } from "../src/worker/chapters";
 
 const named = (words: string) => placesOf(words).map((p) => nameOf(p, "en"));
@@ -111,4 +111,10 @@ describe("a chapter to read", () => {
     for (const { refs } of await collection()) for (const place of refs.flatMap((r) => placesOf(r.en))) for (const at of place.verses.flat()) if (!verses.get(`${place.book} ${at[0]}`)!.has(at[1])) missing.add(`${BOOKS[place.book]![1]} ${at.join(":")}`);
     expect([...missing]).toEqual([]);
   });
+});
+
+test("what a page says of a place is taken only when it is one", () => {
+  for (const place of [...placesOf("Ioan 3:16-18,20; Psalmii 117; Matei 5-7"), ...placesOf("Ioan 3:36-4:2")]) expect(isPlace(JSON.parse(JSON.stringify(place)))).toBe(true);
+  const at = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] };
+  for (const wrong of [null, 3, {}, { ...at, book: 66 }, { ...at, book: "42" }, { ...at, chapter: 22 }, { ...at, verses: "x" }, { ...at, verses: [[3, 16]] }, { ...at, verses: [[[3, 16], [3, "<b>"]]] }, { ...at, verses: Array(21).fill([[3, 1], [3, 1]]) }, { ...at, last: 99 }]) expect(isPlace(wrong)).toBe(false);
 });

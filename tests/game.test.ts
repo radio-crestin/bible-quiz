@@ -684,3 +684,52 @@ describe("what the players would like next", () => {
     expect(game.suggest("p0", "a", quiz("a"))).toBe(false);
   });
 });
+
+describe("while the host shows a verse on the big screen", () => {
+  const revealed = (auto: boolean, screens = 1) => {
+    const game = start([ask(), ask(), ask()], ["Ana"], auto);
+    game.screens = screens;
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at);
+    game.close(at + 1000);
+    return { game, now: at + 1000 };
+  };
+  test("a game that moves by itself waits, and goes on a moment after it is closed, however long it was open", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now + 2000);
+    expect([game.due, game.tick(now + 60_000), game.state.phase]).toEqual([null, false, "reveal"]);
+    game.showsVerse(false, now + 60_000);
+    expect(game.tick(now + 60_001)).toBe(false); // a last look at the answer
+    expect(game.due! - (now + 60_000)).toBeWithin(1000, 10_000);
+    game.tick(game.due!);
+    expect(game.state.phase).not.toBe("reveal");
+    expect(game.state.held).toBe(false);
+  });
+  test("going on with it open leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.next("reveal", 0, now + 1000);
+    game.showsVerse(false, now + 1100);
+    expect([game.state.held, game.state.reading, game.due !== null]).toEqual([false, undefined, true]);
+  });
+  test("a new version of the site that starts meanwhile leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.restarted(new Set(), now + 5000, 2000);
+    expect([game.state.held, game.state.reading, game.due! > now + 5000]).toEqual([false, undefined, true]);
+  });
+  test("a game that waits for its host, or that they paused, is not started by closing it; without a big screen nothing waits", () => {
+    const led = revealed(false);
+    led.game.showsVerse(true, led.now);
+    led.game.showsVerse(false, led.now + 1000);
+    expect(led.game.due).toBeNull();
+    const paused = revealed(true);
+    paused.game.setAuto(false, paused.now);
+    paused.game.showsVerse(true, paused.now);
+    paused.game.showsVerse(false, paused.now + 1000);
+    expect([paused.game.state.held, paused.game.due]).toEqual([true, null]);
+    const none = revealed(true, 0), due = none.game.due;
+    none.game.showsVerse(true, none.now);
+    expect(none.game.due).toBe(due);
+  });
+});

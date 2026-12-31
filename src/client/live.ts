@@ -3,7 +3,7 @@ import { icons } from "./art";
 import { heldUntil } from "./pace";
 import { tell as tellStep } from "./steps";
 import { useStore } from "./store";
-import { lang } from "./words";
+import { lang, speakAs, speakOwn } from "./words";
 import { stepOf } from "../shared/steps";
 import { CLOSED, type Chosen, type Places, type Refusal, type Role, type ToClient, type ToServer, type View, ownWay } from "../shared/protocol";
 
@@ -61,6 +61,7 @@ export function useLive(code: string, role: Role): Live {
     let best = Infinity;
     let seen: View | null = null;
     let joined = false;
+    let spoken: string | undefined;
     const as = role === "player" ? "player" : "host";
 
     const open = () => {
@@ -92,6 +93,7 @@ export function useLive(code: string, role: Role): Live {
           if (best === Infinity) offset = m.now - Date.now();
           tries = 0;
           icons.set(m.icons ?? false);
+          if (m.lang && m.lang !== spoken) speakAs((spoken = m.lang)); // told in every view: only a new one changes the page
           const step = stepOf(seen, m, joined);
           if (joined) tellStep({ step: "game joined", way: m.way });
           if (step) tellStep({ step, way: m.way });
@@ -168,6 +170,7 @@ export function useLive(code: string, role: Role): Live {
     };
   }, [code, role, round]);
 
+  useEffect(() => speakOwn, []);
   // A question is open for as long as its words take in the languages on the screens.
   const shown = useStore(lang), told = useRef(shown);
   useEffect(() => {

@@ -57,6 +57,13 @@ export const chaptersIn = (book: number) => CHAPTERS[book] ?? 0;
 type At = [chapter: number, verse: number];
 /** Where to open the Bible: a chapter of a book (its number in BOOKS, from 0), and the verses that are meant, from one to another, maybe in a later chapter. None: the whole chapter, or all of them up to `last`. */
 export interface Place { book: number; chapter: number; last?: number; verses: [At, At][] }
+/** Whether this is a place, whoever says so: there is such a chapter, and few enough verses are named. */
+export function isPlace(said: unknown): said is Place {
+  const { book, chapter, last, verses } = (said ?? {}) as Place, whole = (n: unknown, most: number) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= most;
+  const isAt = (at: unknown) => Array.isArray(at) && at.length === 2 && whole(at[0], chaptersIn(book)) && whole(at[1], 200);
+  return Number.isInteger(book) && whole(chapter, chaptersIn(book)) && (last === undefined || whole(last, chaptersIn(book)))
+    && Array.isArray(verses) && verses.length <= 20 && verses.every((v) => Array.isArray(v) && v.length === 2 && v.every(isAt));
+}
 export const isMeant = ({ verses }: Place, chapter: number, verse: number) => {
   const n = (at: At) => at[0] * 1000 + at[1];
   return verses.some(([from, to]) => n(from) <= n([chapter, verse]) && n([chapter, verse]) <= n(to));
