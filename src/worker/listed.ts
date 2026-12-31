@@ -159,7 +159,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
     return {
       title: titled(title, lang), lead, look: "page", home: listHome(place, theme as Theme | "all"), given: { page, what: given },
       words: `${band(inList(list, "title", reads), inList(list, "lead", reads), reads)}<div class="page-in listed">${words}</div></main>`,
-      facts: [crumbs(mainOf(place)?.home ?? home, lang, [[SITE_NAME[lang], "/"], [inList("all", "name", lang), "/quizzes"], ...(list === "all" ? [] : [[inList(list, "name", lang), page] as [string, string]])])],
+      facts: [crumbs(listHome(place, theme as Theme | "all"), lang, [[SITE_NAME[lang], "/"], [inList("all", "name", lang), "/quizzes"], ...(list === "all" ? [] : [[inList(list, "name", lang), page] as [string, string]])])],
     };
   }
   const id = /^\/quiz\/([\w-]+)$/.exec(page)?.[1];

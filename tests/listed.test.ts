@@ -242,6 +242,8 @@ describe("a search", () => {
     const { status, text } = await get("/quizzes/made", {}, other), main = new URL(one(text, /rel="canonical" href="([^"]*)"/)!), there = await get(main.pathname, {}, main.origin);
     await sql(`UPDATE "resurse.localhost:${new URL(SITE).port}".quiz SET public = 0 WHERE id = '${id}'`);
     expect([status, there.status, there.text.includes(id)]).toEqual([200, 200, true]);
+    const steps = JSON.parse(one(text, /<script type="application\/ld\+json">(\{[^<]*"BreadcrumbList"[^<]*)<\/script>/)!).itemListElement; // what it is, in the facts for a search
+    expect(steps.at(-1).item).toBe(main.href);
   });
 });
 
