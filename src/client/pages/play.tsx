@@ -7,7 +7,7 @@ import { call, takePlace } from "../api";
 import { Reading, reading } from "../bible";
 import { Logo } from "../art";
 import { Watch, useSoon } from "../film";
-import { feelAnswer, feelView } from "../feel";
+import { feelAnswer, feelMoved, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
@@ -94,6 +94,7 @@ export function Play({ code }: { code: string }) {
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
       <Walls view={view} />
+      {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
         {me && slide && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
@@ -124,6 +125,25 @@ export function Play({ code }: { code: string }) {
       <Reading view={view} />
     </div>
   );
+}
+
+const MOVED_MS = 6000;
+/** The host put this player in another team: said over the top edge, where no question or answer is, and gone by itself. Whoever looks elsewhere sees it once they are back. */
+function Moved({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
+  const [told, setTold] = useState(false);
+  useEffect(() => {
+    if (!me.moved) return setTold(false);
+    let end: ReturnType<typeof setTimeout>;
+    const tell = () => {
+      if (document.visibilityState === "hidden" || !feelMoved(view.code, me.moved!)) return;
+      setTold(true);
+      end = setTimeout(() => setTold(false), MOVED_MS);
+    };
+    tell();
+    document.addEventListener("visibilitychange", tell);
+    return () => (clearTimeout(end), document.removeEventListener("visibilitychange", tell));
+  }, [me.moved]);
+  return <div class="moved-place" role="status">{told && me.team !== undefined && <p key={me.moved} class="moved-note">{t.movedYou} <TeamTag view={view} n={me.team} /></p>}</div>;
 }
 
 /** For everyone at once: alone, or in one room, where whoever leads sees that it is enough. In different places each one has a way past it of their own. */

@@ -386,7 +386,7 @@ export class GameRoom extends LiveObject<Env> {
         game.tick(now);
         return this.allWatched(now) || this.changed(now);
       case "teams": // among friends too only whoever opened the game, not who may start it once they are away
-        if (!seat.host || !game.setTeams(m.teams)) return;
+        if (!seat.host || !game.setTeams(m.teams, now)) return;
         game.setTeamNames(m.names, true);
         return this.changed(now);
       case "limit":
@@ -397,7 +397,7 @@ export class GameRoom extends LiveObject<Env> {
         if (seat.host && game.setTeamNames(m.names)) this.changed(now);
         return;
       case "move":
-        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team)) this.changed(now);
+        if (seat.host && typeof m.id === "string" && game.move(m.id, m.team, now, seat.id)) this.changed(now);
         return;
       case "create":
         return this.choose(seat, now, (teams, me) => teams.create(me));

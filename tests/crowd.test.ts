@@ -60,7 +60,7 @@ test("in every way to play and at every step, each screen is told the same as if
     }
     phones.push(...players);
     const room = open.get(name), { game } = room;
-    if (teams) game.setTeams(teams);
+    if (teams) game.setTeams(teams, 0);
     const steps: string[] = [];
     let now = Date.now();
     const same = () => {

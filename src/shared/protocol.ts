@@ -113,6 +113,7 @@ export interface View {
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
+    moved?: number; // when the host last put them in another team: told once, on their own phone
     asks?: number; // the team they ask to be let into
     unmet?: Unmet;
     own?: OwnTeam; // before the start, in a team that players made

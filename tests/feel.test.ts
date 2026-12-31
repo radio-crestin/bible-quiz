@@ -9,7 +9,7 @@ Object.defineProperties(navigator, {
   vibrate: { configurable: true, get: () => (phone.trembles ? (ms: number) => phone.felt.push(ms) : undefined) },
   userActivation: { configurable: true, get: () => ({ hasBeenActive: phone.touched }) },
 });
-const { feelAnswer, feelView } = await import("../src/client/feel");
+const { feelAnswer, feelMoved, feelView } = await import("../src/client/feel");
 
 const CODE = "123456";
 const see = (phase: View["phase"], index: number, type: "question" | "info" = "question", me = true) =>
@@ -45,6 +45,11 @@ test("the next game with the same code is felt from its first question, also whe
   game(1, 1);
   game(1, 1);
   expect(phone.felt.length).toBe(4);
+});
+
+test("being moved to another team is news once each time, however often the phone hears of it", () => {
+  expect([feelMoved(CODE, 5), feelMoved(CODE, 5), feelMoved(CODE, 9), feelMoved(CODE, 9)]).toEqual([true, false, true, false]);
+  expect(phone.felt.length).toBe(2);
 });
 
 test("nothing trembles for who only looks, on a slide without a question, or before a touch; and a phone that cannot raises no error", () => {

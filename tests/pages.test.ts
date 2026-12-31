@@ -739,6 +739,32 @@ describe("in a game", () => {
     expect(next.view!.teamNames).toEqual({ 1: "Eagles" });
   }));
 
+  test("whoever is moved to another team is told on their phone, which one it is, and nobody else; it goes away by itself", () => visit(async (page) => {
+    const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".who-am-i").waitFor();
+    const dan = await Seat.player(code, { name: "Dan" }), host = await Seat.open(code, { role: "host", token });
+    await host.until((s) => s.view?.players === 2);
+    host.say({ t: "teams", teams: 2, names: ["Lions", "Eagles"] });
+    await page.locator(".team-list").waitFor();
+    const player = (name: string) => host.view!.names!.find((p) => p.name === name)!, note = page.locator(".moved-note");
+    const move = async (name: string) => {
+      const team = 1 - player(name).team!;
+      host.say({ t: "move", id: player(name).id, team });
+      await host.until(() => player(name).team === team);
+      return ["Lions", "Eagles"][team]!;
+    };
+    await move("Dan");
+    await dan.until((s) => Boolean(s.view!.me!.moved));
+    expect(await note.count()).toBe(0); // it was not Ruth
+    const team = await move("Ruth");
+    await note.waitFor();
+    expect((await note.innerText()).replace(/\s+/g, " ")).toBe(`The host moved you to ${team}`);
+    await note.waitFor({ state: "detached" });
+  }));
+
   test("the big screen names as many of those away as its line holds, and counts the others", () => visit(async (page) => {
     const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/screen/${code}`);

@@ -1,15 +1,16 @@
 import type { View } from "../shared/protocol";
 
 /**
- * What a player's phone lets them feel: one short tremble when a question appears, and one when they answer it.
+ * What a player's phone lets them feel: one short tremble when a question appears, one when they answer it, and one when the host puts them in another team.
  * Nothing on an iPhone, where a site has no way to do it: there the movement on the screen is all.
  */
-const tremble = (what: "question" | "answer", which: string, ms: number) => {
+const tremble = (what: "question" | "answer" | "moved", which: string, ms: number) => {
   const key = `bq:felt:${what}`;
-  if (localStorage.getItem(key) === which) return; // felt already, before a reload or a lost connection
+  if (localStorage.getItem(key) === which) return false; // felt already, before a reload or a lost connection
   localStorage.setItem(key, which);
   // A page just opened again may not do it until it is touched, and says so in its log.
   if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms);
+  return true;
 };
 
 /** The drums before the winner is told, felt faster and faster, for so long; then one long stroke. */
@@ -26,3 +27,5 @@ export function feelView(code: string, { phase, index, slide, me }: View) {
   if ((phase === "ready" || phase === "open") && slide?.type === "question") tremble("question", `${code} ${index}`, 45);
 }
 export const feelAnswer = (code: string, index: number) => tremble("answer", `${code} ${index}`, 25);
+/** Whether it is news: true only once for each time they were moved. */
+export const feelMoved = (code: string, at: number) => tremble("moved", `${code} ${at}`, 60);

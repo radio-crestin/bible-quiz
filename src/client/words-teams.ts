@@ -25,6 +25,7 @@ export const TEAMS = {
   mixTeams: ["Amestecă echipele din nou", "Mix the teams again"],
   moveTo: ["Mută", "Move"],
   whichTeam: ["În ce echipă?", "To which team?"],
+  movedYou: ["Gazda te-a mutat în echipa", "The host moved you to"],
   yourTeam: ["Echipa ta", "Your team"],
   teamsNow: ["Echipele", "The teams"],
   noneInTeam: ["Nimeni încă", "Nobody yet"],
