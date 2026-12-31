@@ -23,7 +23,7 @@ export function Score({ view, me }: { view: View; me: Me }) {
   const late = useRef(told ? view.index : -1), at = useRef(late.current), pill = useRef<HTMLElement>(null), sky = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (!told) return void setStage("before");
-    if (at.current === view.index) return;
+    if (at.current === view.index) return setStage("in"); // told once already
     at.current = view.index;
     const rows = row > 1, starts = Math.max(rows ? ROW_MS : 0, points ? (view.way === "alone" ? PAID_MS : 250) + GAINED_MS : 0);
     setStage(rows ? "row" : "before");
