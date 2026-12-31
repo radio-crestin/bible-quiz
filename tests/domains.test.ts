@@ -169,9 +169,9 @@ describe("each domain is a site of its own", () => {
     expect(JSON.stringify(mails)).not.toContain("Concurs Biblic");
   });
 
-  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, and the games being played", async () => {
+  test("nothing that the site asks its database names another part of it, but for the counts of emails and wishes, the Bible, and the games being played", async () => {
     const shared = Object.values(schema).flatMap((t) => (is(t, PgTable) && getTableConfig(t).schema ? [getTableConfig(t).name] : []));
-    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "wish"]);
+    expect(shared.sort()).toEqual(["live", "live_alarm", "mail", "verse", "wish"]);
     const named = new Set<string>();
     for await (const file of new Bun.Glob("**/*.ts").scan({ cwd: "src/worker", absolute: true })) for (const [, what] of (await Bun.file(file).text()).matchAll(/\bpublic\.("?\w+)/g)) named.add(what!);
     expect([...named].sort()).toEqual(["mail", "wish"]);

@@ -31,8 +31,10 @@ export const SETTINGS = {
    */
   POSTHOG_URL: "https://eu.i.posthog.com",
   POSTHOG_TOKEN: "phc_xCjrRFVQmLb6HNU5amvdvTMntQNQHDE5K6DQh4isAQWK",
-  /** Where the Romanian text of the Bible is asked for, a chapter at a time: the interface at versete-biblice.ro, with the translation's name. */
+  /** Where the Romanian text of the Bible comes from, once for the database: the interface at versete-biblice.ro, with the translation's name. */
   BIBLE_RO: "https://versete-biblice.ro/api/v1/bible/vdcc",
+  /** Tokens of Chrome's trial of web MCP, with commas: one for each domain where the browser's assistant gets the site's tools without a flag. docs/assistants.md. */
+  WEBMCP_TRIAL: "",
   /**
    * Other domains, each a site of its own with its own people, quizzes, games and owners: src/sites.ts. As JSON, with what is not as at the main one:
    * {"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org", "CONTACT": "contact@example.org", "CONTROLLER": "Example"}, "quiz.example.net": {}}.

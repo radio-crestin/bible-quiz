@@ -1,3 +1,4 @@
+import type { Place } from "./bible";
 import type { Shown } from "./media";
 import type { Question } from "./quiz";
 import type { OwnTeam, Team, Unmet } from "./teams";
@@ -56,6 +57,9 @@ export interface Chosen { t: "chosen"; index: number; options: Some[]; none: Som
 /** The leaderboard as it is now, for a player who opens it: the best, and how many come after them. */
 export interface Places { t: "places"; top: Ranked[]; more: number }
 
+/** A quiz that players would like next, once a game is over: how many of them, and the first few by name. */
+export interface Suggestion { id: string; title: Text; questions: number; votes: number; names: string[] }
+
 export interface View {
   t: "view";
   role: Role;
@@ -98,7 +102,11 @@ export interface View {
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
+  verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
+  lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
+  suggested?: Suggestion[]; // at the end of a game that has a host: what the players would like next, the first one first; with many, those that most want
+  moreSuggested?: number; // and how many there are besides
   teams?: Team[]; // in a game played in teams, the best first: all of them before the start and to the host, or else the first and one's own
   moreTeams?: number; // how many there are that this phone is not told of, before the start
   teamLimit?: number; // where players make their own teams: the most players in one
@@ -113,6 +121,7 @@ export interface View {
     team?: number; // which one of `teams`, by its `n`
     asks?: number; // the team they ask to be let into
     unmet?: Unmet;
+    wants?: string; // which of `suggested` is theirs, by its id
     own?: OwnTeam; // before the start, in a team that players made
   };
 }
@@ -146,11 +155,13 @@ export type ToServer =
   | { t: "answer"; index: number; choice: number[] }
   | { t: "whoChose" } // a player, once the question is over
   | { t: "places" } // a player, in the middle of a game
+  | { t: "suggest"; quizId: string | null } // a player, at the end of a game that has a host: what they would like next, one at a time; null: nothing any more
   | { t: "next"; phase: Phase; index: number } // what the host saw when pressing: a late second press does nothing
   | { t: "room"; apart: boolean } // whoever opened the game: whether people are in different places
   | { t: "mute"; on: boolean } // and whether the players' pages are silent
   | { t: "hear"; on: boolean } // and whether their own page sounds beside a big screen
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
+  | { t: "read"; place: Place | null } // and has these verses open in the Bible, which the big screens then show; null: closed
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual

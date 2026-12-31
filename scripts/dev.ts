@@ -9,6 +9,7 @@ import { KEYS, bucket } from "./local/bucket";
 import { mailbox } from "./local/mailbox";
 import { watchPages } from "./local/pages";
 import { pretendAI } from "./local/pretend-ai";
+import { pretendBible } from "./local/pretend-bible";
 
 const port = process.env.PORT ?? "8787";
 const once = process.argv.includes("--once");
@@ -25,6 +26,9 @@ if (box) console.log(`Emails: ${box.url}`);
 // Without an OpenRouter key, nobody chooses the questions of a quiz described in words but a few lines of ours.
 const ai = kept.OPENROUTER_API_KEY ? null : pretendAI();
 
+// The Romanian Bible: from where the site online has it, once for a site that keeps its data. One that forgets it, as in the tests, has made-up words, and asks nobody.
+const bible = state === "none" ? pretendBible() : null;
+
 // People's pictures and videos: the program that keeps them, and a stand-in for the bucket, never the real one. FILES_PORT and BUCKET_PORT, or the two ports after that of the emails.
 const files = Number(process.env.FILES_PORT ?? Number(port) + 2), folder = state === "none" ? await mkdtemp(join(tmpdir(), "media-")) : `${state}/media`;
 const place = bucket(`${folder}/bucket`, Number(process.env.BUCKET_PORT ?? files + 1));
@@ -38,6 +42,7 @@ const env = {
   SITES: process.env.SITES ?? JSON.stringify({ [`ebiblia.localhost:${port}`]: { MAIL_FROM: "concurs@ebiblia.example", CONTACT: "contact@ebiblia.example" }, [`resurse.localhost:${port}`]: { APP_NAME: "Joc Biblic" } }),
   POSTHOG_URL: box?.url.origin ?? "", // never the real one: the steps people take here are shown there, too
   ...(box && { TELNYX_URL: box.url.origin, TELNYX_API_KEY: "local" }),
+  ...(bible && { BIBLE_RO: bible.url.origin }),
   ...(ai && { OPENROUTER_URL: ai.url.origin, OPENROUTER_API_KEY: "local" }),
 };
 const run = (more: Record<string, string>, ...cmd: string[]) => Bun.spawn(cmd, { env: { ...env, ...more }, stdio: ["ignore", "inherit", "inherit"] });
@@ -54,6 +59,6 @@ if (!code) {
 await place.stop();
 if (state === "none") await rm(folder, { recursive: true, force: true });
 await pages?.watcher.close();
-await Promise.all([box?.stop(true), ai?.stop(true)]);
+await Promise.all([box?.stop(true), ai?.stop(true), bible?.stop(true)]);
 await postgres.stop();
 process.exit(code);

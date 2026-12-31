@@ -1,4 +1,4 @@
-import { isEnglish, languageOf } from "../shared/address";
+import { isEnglish, languageOf, pageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
 import { LOOK } from "./words-look";
@@ -203,6 +203,14 @@ const WORDS = {
   copyLink: ["Copiază linkul", "Copy the link"],
   nextTitle: ["Mai joci unul?", "Play another?"],
   nextNew: ["Pe acestea nu le-ai jucat încă.", "You haven't played these yet."],
+  suggestTitle: ["Ce jucăm acum?", "What do we play next?"],
+  suggestHint: ["Apasă pe un concurs ca să îl propui tuturor. Gazda alege.", "Tap a quiz to suggest it to everyone. The host chooses."],
+  suggested: ["Propunerile jucătorilor", "The players suggest"],
+  suggestedHint: ["Apasă pe cel care îți place și ție. Gazda alege.", "Tap the one you want too. The host chooses."],
+  suggestedChoose: ["Apasă pe unul și toți trec la el.", "Tap one and everyone goes on to it."],
+  suggestedMore: ["Încă {n} propuneri", "{n} more suggestions"],
+  suggestedOneMore: ["Încă o propunere", "1 more suggestion"],
+  suggestedWall: ["Gazda alege. Propune și tu, de pe telefon.", "The host chooses. Suggest one on your phone."],
   pickAnother: ["Alt concurs", "Another quiz"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Acest joc a fost pornit din alt browser.", "This game was started from another browser."],
@@ -449,7 +457,25 @@ if (installed && !known(localStorage.getItem("bq:lang"))) localStorage.setItem("
 /** The page's language, which its address says too: route.ts. Who came by an address without one gets their own. */
 export const lang = store<Lang>(isEnglish(location.pathname) && !installed ? "en" : (known(localStorage.getItem("bq:lang")) ?? languageOf(navigator.languages, navigator.userAgent)));
 /** What somebody chose is theirs from then on. A link in another language changes nothing about that. */
-export const chooseLang = (to: Lang) => (localStorage.setItem("bq:lang", to), lang.set(to));
+export const chooseLang = (to: Lang) => {
+  if (!onWall()) localStorage.setItem("bq:lang", to); // a projector is nobody's own, and often in the host's browser: a choice there is for that screen, until the host makes another
+  lang.set(to);
+};
+const onWall = () => pageOf(location.pathname).startsWith("/screen/");
+
+/** What the page spoke before it was in somebody's game. */
+let own: Lang | null = null;
+/** A game is in its host's language, on the big screen and for each player who has chosen none: what they chose, before or in the game, stays theirs, also where the link says another. */
+export function speakAs(host: Lang) {
+  const chosen = onWall() ? null : known(localStorage.getItem("bq:lang"));
+  own ??= languageOf(navigator.languages, navigator.userAgent);
+  lang.set(chosen ?? host);
+}
+/** Out of that game, the rest of the site is in the person's own language again. */
+export function speakOwn() {
+  if (own) lang.set(known(localStorage.getItem("bq:lang")) ?? own);
+  own = null;
+}
 
 export const t = new Proxy({} as Record<Word, string>, { get: (_, word: Word) => WORDS[word][lang.value === "ro" ? 0 : 1] });
 

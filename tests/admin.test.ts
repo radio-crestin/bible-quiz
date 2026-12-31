@@ -142,7 +142,7 @@ describe("whose the admin area is", () => {
     const said = (await Promise.all(ADMIN.map(async (path) => JSON.stringify((await owner.send("GET", `/api/admin/${path}`)).body)))).join();
     expect(secrets.filter((s) => said.includes(s))).toEqual([]);
     const { body } = await owner.send("GET", "/api/admin/people");
-    expect(Object.keys(body.some[0]).sort()).toEqual(["createdAt", "email", "google", "name", "password", "quizzes", "signedIn", "since"]);
+    expect(Object.keys(body.some[0]).sort()).toEqual(["createdAt", "email", "google", "name", "password", "quizzes", "searches", "signedIn", "since"]);
     for (const p of body.some) expect(typeof p.password).toBe("boolean");
     expect(JSON.stringify((await new Person().send("GET", "/api/site")).body)).not.toContain(OWNER);
   });
@@ -172,13 +172,27 @@ describe("what the owner sees", () => {
     expect((await owner.send("GET", `/api/quizzes/${ids[0]}`)).status).toBe(404);
   });
 
+  test("how many quizzes a day somebody may describe: the owner alone changes it, for one person, within bounds, and it counts at once", async () => {
+    const ana = await Person.signedUp("ana"), { email } = (await ana.send("GET", "/api/me")).body, at = "/api/admin/people/searches";
+    const seen = async () => (await owner.send("GET", `/api/admin/people?search=${encodeURIComponent(email)}`)).body.some[0].searches;
+    expect(await seen()).toBe(20);
+    expect((await ana.send("PUT", at, { email, searches: 100 })).status).toBe(404);
+    for (const searches of [0, -1, 1.5, 501, "30"]) expect((await owner.send("PUT", at, { email, searches })).status).toBe(422);
+    expect((await owner.send("PUT", at, { email: "nobody-at-all@example.com", searches: 30 })).status).toBe(404);
+    expect((await owner.send("PUT", at, { email, searches: 1 })).body).toEqual({ searches: 1 });
+    const ask = async () => { const { status, body } = await ana.send("POST", "/api/wish", { wish: "Moise" }); return body.error ?? status; };
+    expect([await seen(), await ask(), await ask()]).toEqual([1, 200, "ai-often"]);
+    await owner.send("PUT", at, { email, searches: 2 });
+    expect([await ask(), await ask(), (await ana.send("GET", "/api/me/data")).body.searchesADay]).toEqual([200, "ai-often", 2]);
+  });
+
   test("the people, and who is signed in now", async () => {
     const [here, gone] = [own(), own()].map((w) => `${w}@example.com`) as [string, string];
     await Person.signedUp("aici", here);
     const left = await Person.signedUp("plecat", gone);
     await left.send("POST", "/api/auth/sign-out", {});
     const find = async (of: string) => (await owner.send("GET", `/api/admin/people?${of}`)).body;
-    expect((await find(`search=${here}`)).some).toEqual([{ name: "", email: here, createdAt: expect.any(Number), google: false, password: true, quizzes: 0, signedIn: 1, since: expect.any(Number) }]);
+    expect((await find(`search=${here}`)).some).toEqual([{ name: "", email: here, createdAt: expect.any(Number), google: false, password: true, quizzes: 0, signedIn: 1, since: expect.any(Number), searches: 20 }]);
     expect((await find(`search=${gone}`)).some).toMatchObject([{ signedIn: 0, since: null }]);
     expect([(await find(`search=${here}&now=1`)).total, (await find(`search=${gone}&now=1`)).total]).toEqual([1, 0]);
   });

@@ -20,6 +20,7 @@ import { Online } from "./worker/online";
 import { PostHog } from "./worker/posthog";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
+import { bringRomanian } from "./worker/verses";
 
 const { DATABASE_URL, BETTER_AUTH_SECRET, PORT = "8787", METRICS_PORT, HOSTS, BEHIND_PROXY, CLOSED, MEDIA_URL = "", MEDIA_SECRET = "" } = process.env;
 if (!DATABASE_URL || !BETTER_AUTH_SECRET) throw new Error("DATABASE_URL and BETTER_AUTH_SECRET must be set");
@@ -100,6 +101,8 @@ for (let told = false; !shut; await Bun.sleep(1000)) {
   told = true;
 }
 if (!shut) await live.start();
+let stopping = false;
+if (!shut && settings.BIBLE_RO) void bringRomanian(env.DB, settings.BIBLE_RO, { going: () => !stopping });
 
 const site = serve({
   handler: shut ? closed : answer,
@@ -122,4 +125,4 @@ const site = serve({
 console.log(`The site is at http://127.0.0.1:${site.server.port}${shut ? ", closed" : ""}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.on(signal, () => void site.stop().then(() => Promise.all([saving.close(), ...all.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));
+  process.on(signal, () => void (stopping = true, site.stop()).then(() => Promise.all([saving.close(), ...all.flatMap((e) => [e.DB.close(), e.STEPS.flush()])])).then(() => process.exit(0), (error) => (console.error(error), process.exit(1))));

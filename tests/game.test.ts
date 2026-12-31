@@ -643,3 +643,93 @@ describe("pictures and videos", () => {
     for (const wrong of [{ type: "video", media: { id: "../../etc", kind: "video" } }, { type: "video", media: { id: id(1), kind: "page" } }]) expect(() => problems([wrong])).toThrow();
   });
 });
+
+describe("what the players would like next", () => {
+  const over = (count: number, way: "hall" | "friends" | "online" | "alone" = "hall") => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask()], auto: false }, 0, way);
+    for (let i = 0; i < count; i++) game.join(`p${i}`, `P${i}`, "hash", new Set(), 0);
+    game.finish(1000);
+    return game;
+  };
+  const quiz = (id: string) => ({ title: t(id), questions: 5 });
+  const told = (game: Game, role: "host" | "screen" | "player" = "host", id?: string) => { const { suggested = [], moreSuggested = 0 } = game.view(role, 2000, new Set(), id); return { ids: suggested.map((q) => q.id), votes: suggested.map((q) => q.votes), names: suggested[0]?.names, more: moreSuggested }; };
+
+  test("each wants one at a time; they stay in the order they came in, and one that nobody wants any more goes", () => {
+    const game = over(5);
+    expect([game.suggest("p0", "a", quiz("a")), game.suggest("p1", "b", quiz("b")), game.suggest("p2", "b"), game.suggest("p2", "b"), game.suggest("p3", "c"), game.suggest("nobody", "a")]).toEqual([true, true, true, false, false, false]);
+    expect(told(game)).toEqual({ ids: ["a", "b"], votes: [1, 2], names: ["P0"], more: 0 });
+    game.suggest("p0", null);
+    expect(told(game).ids).toEqual(["b"]);
+    game.remove("p1"); // out of the game, and so is what they wanted
+    expect(told(game)).toEqual({ ids: ["b"], votes: [1], names: ["P2"], more: 0 });
+    game.again(3000);
+    expect([game.state.suggested, game.players.get("p2")!.wants]).toEqual([undefined, undefined]);
+  });
+
+  test("with many, everyone is told of those that most want, and how many more there are; only a few by name", () => {
+    const game = over(60);
+    for (let i = 0; i < 60; i++) game.suggest(`p${i}`, `q${i < 40 ? i : 39}`, quiz(`q${i}`)); // the last one has 21
+    expect(told(game)).toMatchObject({ more: 0, votes: [...Array(39).fill(1), 21] });
+    for (const [role, most, id] of [["screen", 6, undefined], ["player", 8, "p20"]] as const) {
+      const { ids, votes, more } = told(game, role, id);
+      expect([ids.length, ids.at(-1), votes.at(-1), more]).toEqual([most, "q39", 21, 40 - most]);
+    }
+    expect(game.view("host", 2000, new Set()).suggested!.at(-1)!.names).toEqual(["P39", "P40", "P41"]);
+  });
+
+  test("only once a game that has a host is over", () => {
+    for (const way of ["online", "alone"] as const) expect(over(1, way).suggest("p0", "a", quiz("a")), way).toBe(false);
+    const game = over(1);
+    game.again(2000);
+    expect(game.suggest("p0", "a", quiz("a"))).toBe(false);
+  });
+});
+
+describe("while the host shows a verse on the big screen", () => {
+  const revealed = (auto: boolean, screens = 1) => {
+    const game = start([ask(), ask(), ask()], ["Ana"], auto);
+    game.screens = screens;
+    const at = opened(game);
+    game.answer("Ana", 0, [0], at);
+    game.close(at + 1000);
+    return { game, now: at + 1000 };
+  };
+  test("a game that moves by itself waits, and goes on a moment after it is closed, however long it was open", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now + 2000);
+    expect([game.due, game.tick(now + 60_000), game.state.phase]).toEqual([null, false, "reveal"]);
+    game.showsVerse(false, now + 60_000);
+    expect(game.tick(now + 60_001)).toBe(false); // a last look at the answer
+    expect(game.due! - (now + 60_000)).toBeWithin(1000, 10_000);
+    game.tick(game.due!);
+    expect(game.state.phase).not.toBe("reveal");
+    expect(game.state.held).toBe(false);
+  });
+  test("going on with it open leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.next("reveal", 0, now + 1000);
+    game.showsVerse(false, now + 1100);
+    expect([game.state.held, game.state.reading, game.due !== null]).toEqual([false, undefined, true]);
+  });
+  test("a new version of the site that starts meanwhile leaves no pause behind", () => {
+    const { game, now } = revealed(true);
+    game.showsVerse(true, now);
+    game.restarted(new Set(), now + 5000, 2000);
+    expect([game.state.held, game.state.reading, game.due! > now + 5000]).toEqual([false, undefined, true]);
+  });
+  test("a game that waits for its host, or that they paused, is not started by closing it; without a big screen nothing waits", () => {
+    const led = revealed(false);
+    led.game.showsVerse(true, led.now);
+    led.game.showsVerse(false, led.now + 1000);
+    expect(led.game.due).toBeNull();
+    const paused = revealed(true);
+    paused.game.setAuto(false, paused.now);
+    paused.game.showsVerse(true, paused.now);
+    paused.game.showsVerse(false, paused.now + 1000);
+    expect([paused.game.state.held, paused.game.due]).toEqual([true, null]);
+    const none = revealed(true, 0), due = none.game.due;
+    none.game.showsVerse(true, none.now);
+    expect(none.game.due).toBe(due);
+  });
+});
