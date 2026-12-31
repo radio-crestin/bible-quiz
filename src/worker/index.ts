@@ -16,12 +16,12 @@ import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
-import { KEPT_DAYS } from "../shared/results";
+import { nameOf } from "../shared/names";
 import { warmUpSchema } from "../shared/warm-up";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import type { Played } from "./game";
-import { newSecret, secretHash } from "./hashes";
+import { accountKey, newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
@@ -34,7 +34,7 @@ import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
 import { isVisitor, mayCount, told } from "./posthog";
-import { fileAbout, rename, setOnTop, stillAllowed } from "./people";
+import { fileAbout, rename, setOnTop, showAs, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
 import { setWarmUp, warmUpOf, warmUpToPlay } from "./warm-up";
 import { DECISIONS, DoubtsDesk } from "./doubts";
@@ -44,7 +44,8 @@ import { playingNow } from "./playing";
 import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
-import { type Mine, Results } from "./results";
+import { Results, type Whose } from "./results";
+import { forgetGames, keepGame, keptGames } from "./solo";
 import { draw, drawn } from "./random";
 import { remembered } from "./remembered";
 import { sourceOf } from "./source";
@@ -62,7 +63,8 @@ const CODE = "/api/games/:code{[0-9]{6}}";
 const ASKS = {
   FORGOT: z.object({ email: z.email().max(254).toLowerCase(), lang: z.enum(["ro", "en"]) }),
   LINK: z.object({ token: z.string().max(100) }),
-  NAME: z.object({ name: z.string() }),
+  NAME: z.object({ name: z.string(), top: z.boolean().default(false) }),
+  PLAYS_AS: z.object({ quizId: z.string(), name: z.string() }),
   ON_TOP: z.object({ onTop: z.boolean() }),
   ORDER: z.object({ sort: z.enum(SORTS), search: z.string().optional(), theme: z.string().optional(), about: z.string().optional(), count: z.coerce.number().optional() }),
   CHANGE: z.object({ version: z.number().int(), quiz: z.unknown() }),
@@ -251,14 +253,15 @@ const whoseThis = (c: Context<App>, who: Viewer) => {
 };
 app.post("/api/me/name", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
-  const { name } = ASKS.NAME.parse(await body(c));
-  return c.json({ name: await rename(c.env.DB, who, name) });
+  const { name, top } = ASKS.NAME.parse(await body(c));
+  return c.json({ name: await rename(c.env.DB, who, name, top) });
 });
-/** Their answer about the online leaderboards, for all their browsers. */
+/** Whether they are on the online leaderboards, for all their browsers. Off, what is there goes at once. */
 app.post("/api/me/top", async (c) => {
   const who = whoseThis(c, need(await meOf(c)));
   const { onTop } = ASKS.ON_TOP.parse(await body(c));
   await setOnTop(c.env.DB, who, onTop);
+  if (!onTop) await new Results(c.env.DB).remove(await ownResults(c, who, undefined));
   return c.body(null, 204);
 });
 app.get("/api/me/data", async (c) => {
@@ -526,31 +529,60 @@ app.get("/api/quizzes/:id/top", async (c) => {
   const { title } = await publicQuiz(c, id);
   return c.json({ title, top: await new Results(c.env.DB).top(id, Date.now()) });
 });
-/**
- * Whose a result is: a random secret in a cookie of the browser that said yes. A page cannot read it, and Safari does not delete it after a week, as it does what a page stores.
- * It lasts a day longer than a result can. Each quiz gets another key made from it, so that nobody can tell that two results are the same person's.
- */
-const OWN = "results";
-const keyFor = (secret: string, quizId: string) => secretHash(`${secret} ${quizId}`);
+/** What an account's own page shows a game's room, for its result to be the account's. The name stood beside the words that it is shown on the leaderboard. */
 app.post("/api/results/key", async (c) => {
-  if (isOldAddress(c)) throw new Refused("missing"); // its cookie would stay there, where no page can show the result or remove it
+  if (isOldAddress(c)) throw new Refused("missing"); // an online game is played at the new one
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const who = need(await meOf(c)), { quizId, name: typed } = ASKS.PLAYS_AS.parse(await body(c)), name = nameOf(typed);
+  if (!name) throw new Refused("invalid", "no name");
+  if (who.onTop === false) throw new Refused("changed"); // taken off meanwhile, as in another window
+  await showAs(c.env.DB, who, name);
   clock(c);
-  const { quizId } = ASKS.QUIZ.parse(await body(c));
-  const secret = getCookie(c, OWN, "host") || newSecret();
-  setCookie(c, OWN, secret, { prefix: "host", httpOnly: true, secure: true, sameSite: "Strict", maxAge: (KEPT_DAYS + 1) * 24 * 3600 });
-  return c.json({ key: keyFor(secret, quizId) });
+  return c.json({ key: accountKey(c.env.BETTER_AUTH_SECRET, who.id, quizId) });
 });
-/** This browser's place among the players of each quiz, or of the one that is asked for. */
-const ownResults = async (c: Context<App>): Promise<Mine[]> => {
-  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  const secret = getCookie(c, OWN, "host");
-  if (!secret) return [];
-  const one = c.req.query("quiz");
-  return (one ? [one] : await new Results(c.env.DB).quizzes()).map((id) => [id, secretHash(keyFor(secret, id))]);
+/** Until 2027-02-01: a cookie said whose a result was, a random secret of a browser that said yes. None is given any more, and those results are gone 30 days after their game. */
+const OWN = "results";
+const oldKey = (secret: string, quizId: string) => secretHash(secretHash(`${secret} ${quizId}`));
+/** The person's own results, on all quizzes or on one. */
+const ownResults = async (c: Context<App>, who: Viewer | null, quizId = c.req.query("quiz")): Promise<Whose> => {
+  const secret = getCookie(c, OWN, "host"), quizzes = !secret ? [] : quizId ? [quizId] : await new Results(c.env.DB).quizzes();
+  return { userId: who?.id, quizId, old: quizzes.map((id) => [id, oldKey(secret!, id)]) };
 };
-app.get("/api/results", async (c) => c.json(await new Results(c.env.DB).mine(await ownResults(c), Date.now()), 200, { "cache-control": "no-store" }));
-app.delete("/api/results", async (c) => (await new Results(c.env.DB).remove(await ownResults(c)), c.body(null, 204)));
+app.get("/api/results", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  return c.json(await new Results(c.env.DB).mine(await ownResults(c, await meOf(c)), Date.now()), 200, { "cache-control": "no-store" });
+});
+/** An account's go only for the page that was drawn for it (`of`), while it is signed in: else somebody would remove another one's, or be told that theirs are gone. Without `of`, those that the old cookie says. */
+app.delete("/api/results", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  await new Results(c.env.DB).remove(await ownResults(c, c.req.query("of") === undefined ? null : whoseThis(c, need(await meOf(c)))));
+  return c.body(null, 204);
+});
+
+// A finished game, played alone or online. The page only says which one it is and shows that it was theirs: what they answered and what it brought is in the game's room.
+app.post(`${CODE}/keep`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const who = need(await meOf(c)), { id, token } = seat.parse(await body(c));
+  const game = await roomOf(c.env, c.req.param("code")).finished(id, token, who.id);
+  if (!game || !(await keepGame(c.env.DB, who.id, game))) throw new Refused("missing");
+  return c.body(null, 204);
+});
+/** `name`: typed now, beside the words that it is shown on the leaderboard. Without it, the last one that was. */
+app.post(`${CODE}/top`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const who = need(await meOf(c)), { id, token, name: typed } = seat.extend({ name: z.string().optional() }).parse(await body(c)), name = typed === undefined ? who.topName : nameOf(typed);
+  if (!name) throw new Refused("invalid", "no name");
+  if (who.onTop === false) throw new Refused("changed");
+  await showAs(c.env.DB, who, name);
+  clock(c);
+  if (!(await roomOf(c.env, c.req.param("code")).rank(id, token, who.id, name))) throw new Refused("missing");
+  return c.body(null, 204);
+});
+/** Where they stand among all, between the one just above and the one just below; on one quiz their own result says it: /api/results?quiz=. */
+app.get("/api/me/rank", async (c) => c.json(await new Results(c.env.DB).around(need(await meOf(c)).id, Date.now()), 200, { "cache-control": "no-store" }));
+/** What an account played alone, for its own person. */
+app.get("/api/me/alone", async (c) => c.json(await keptGames(c.env.DB, need(await meOf(c)).id), 200, { "cache-control": "no-store" }));
+app.delete("/api/me/alone", async (c) => (await forgetGames(c.env.DB, whoseThis(c, need(await meOf(c))).id, c.req.query("game")), c.body(null, 204)));
 
 // Web MCP: the page offers these same tools to the browser's assistant.
 app.get("/api/tools", (c) =>

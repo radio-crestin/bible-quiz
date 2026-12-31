@@ -9,8 +9,7 @@ import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
 import { useStore } from "../store";
 import { t } from "../words";
-import { useOnTop } from "../mine";
-import { MyAccount, OnTop } from "./me";
+import { MyAccount } from "./me";
 import { typed } from "./password";
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
@@ -23,8 +22,10 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
   });
   // From the email about quizzes that wait: whoever is the site's owner goes on to them, and nobody else learns what the link was for.
   const [toWaiting] = useState(() => !stay && new URLSearchParams(location.search).has("waiting"));
-  // From Google, which sent back somebody who was putting a quiz together: it waits for them where they left it.
+  // From Google, which sent back somebody who was putting a quiz together, or had just played alone: it waits for them where they left it.
   const [toMake] = useState(() => !stay && new URLSearchParams(location.search).has("make"));
+  const [toGame] = useState(() => (!stay && /^\d{6}$/.exec(new URLSearchParams(location.search).get("game") ?? "")?.[0]) || null);
+  const left = toMake ? "/make" : toGame && `/${toGame}`;
   const owns = useStore(me)?.owner;
   useEffect(() => void (toWaiting && owns && go("/admin/quizzes?show=waiting", { replace: true })), [owns]);
   const joins = error === "account_not_linked";
@@ -37,9 +38,9 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
 
   /** To Google and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
   const toGoogle = async (path: "sign-in/social" | "link-social") => {
-    const back = address(stay ? location.pathname : toWaiting ? "/login?waiting" : toMake ? "/make" : "/panel");
+    const back = address(stay ? location.pathname : toWaiting ? "/login?waiting" : left ?? "/panel"), page = left ?? (stay ? pageOf(location.pathname) : ""), game = /^\/(\d{6})$/.exec(page)?.[1];
     const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
-      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}${asked ? `?${asked}` : toMake || (stay && pageOf(location.pathname) === "/make") ? "?make" : ""}`, ...(asked && { oauth_query: asked }),
+      provider: "google", callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}${asked ? `?${asked}` : page === "/make" ? "?make" : game ? `?game=${game}` : ""}`, ...(asked && { oauth_query: asked }),
     });
     location.assign(url);
     setBusy(false); // the browser's Back brings this page as it was left
@@ -55,7 +56,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
       if (joins && google && !isNew) return await toGoogle("link-social");
       await loadMe();
       setBusy(false);
-      if (!stay && !(toWaiting && me.value?.owner)) go(toMake ? "/make" : "/panel", { replace: true });
+      if (!stay && !(toWaiting && me.value?.owner)) go(left ?? "/panel", { replace: true });
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";
       setFailed(fault === "INVALID_EMAIL_OR_PASSWORD" ? t.badSignIn : fault.startsWith("USER_ALREADY_EXISTS") ? t.emailTaken : wordsOf(e));
@@ -64,7 +65,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
   };
   if (!site) return <Centre><Loading /></Centre>;
   return (
-    <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={lead} onBack={onBack} onSend={(form) => void send(form)} after={after ?? (toMake && <a class="btn quiet" href="/make"><Icon name="back" />{t.backToQuiz}</a>)}>
+    <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={lead} onBack={onBack} onSend={(form) => void send(form)} after={after ?? (left && <a class="btn quiet" href={left}><Icon name="back" />{toMake ? t.backToQuiz : t.backToResult}</a>)}>
         {google && (
           <>
             <button type="button" class="btn quiet google" disabled={busy} onClick={() => (setBusy(true), setFailed(""), void toGoogle("sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}><GoogleMark />{t.google}</button>
@@ -85,10 +86,10 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
 
 /** What the person's account is, and the way out of it. */
 export function Account() {
-  const who = useWho(), onTop = useOnTop();
+  const who = useWho();
   const { act, failed } = useAct();
   if (who === undefined) return <Centre><Loading /></Centre>;
-  if (!who) return <Login stay after={onTop !== null && <section class="card my-account pop"><OnTop /></section>} />; // whoever plays without an account has answered it, too
+  if (!who) return <Login stay />;
   return (
     <Centre>
       <MyAccount key={who.id} who={who} out={<>{failed && <p class="error" role="alert">{failed}</p>}<button type="button" class="btn quiet" onClick={() => act(() => call("POST", "/api/auth/sign-out", {}).then(() => (signedOut(), go("/"))))}><Icon name="out" />{t.signOut}</button></>} />

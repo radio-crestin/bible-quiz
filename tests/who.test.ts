@@ -104,6 +104,8 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/me/name": () => [`/api/me/name?of=${her.id}`, { name: "Alt nume" }],
   "POST /api/me/top": () => [`/api/me/top?of=${her.id}`, { onTop: true }],
   "GET /api/me/data": () => [`/api/me/data?of=${her.id}`],
+  "GET /api/me/alone": () => ["/api/me/alone"],
+  "DELETE /api/me/alone": () => [`/api/me/alone?of=${her.id}`],
   "GET /api/quizzes": () => [`/api/quizzes?ids=${her.quiz}`, undefined, 200],
   "GET /api/quizzes/:id/page": () => [`/api/quizzes/${her.quiz}/page`, undefined, 404],
   "GET /api/listed": () => ["/api/listed", undefined, 200],
@@ -138,9 +140,12 @@ const TRY: Record<string, () => Ask> = {
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
+  "POST /api/games/:code/keep": () => [`/api/games/${her.code}/keep`, wrongSeat()],
+  "POST /api/games/:code/top": () => [`/api/games/${her.code}/top`, { ...wrongSeat(), name: "Altul" }],
   "GET /api/online": () => ["/api/online", undefined, 200],
   "POST /api/online": () => ["/api/online", { quizId: her.quiz }, 404],
-  "POST /api/results/key": () => ["/api/results/key", { quizId: her.quiz }, 200],
+  "POST /api/results/key": () => ["/api/results/key", { quizId: READY, name: "Altul" }],
+  "GET /api/me/rank": () => ["/api/me/rank"],
   "GET /api/results": () => ["/api/results", undefined, 200],
   "DELETE /api/results": () => ["/api/results", undefined, 204],
   "GET /api/tools": () => ["/api/tools", undefined, 200],
@@ -472,7 +477,7 @@ describe.concurrent("a game", () => {
     const { id } = (await maker.send("POST", "/api/quizzes", marked)).body;
     await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
     const { code } = (await new Person().send("POST", "/api/online", { quizId: id })).body;
-    const key = (await new Person().send("POST", "/api/results/key", { quizId: id })).body.key;
+    const key = (await (await Person.signedUp("seen")).send("POST", "/api/results/key", { quizId: id, name: "Ana" })).body.key as string;
     const names = [word("vazut"), word("ascuns")], [seen, hidden] = [await Seat.player(code, { name: names[0]!, key }), await Seat.player(code, { name: names[1]! })];
     const phone = await Seat.open(code, { role: "player" }), other = await Seat.open(code, { role: "player" });
     await seen.until((s) => s.view!.players === 2);

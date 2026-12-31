@@ -32,7 +32,7 @@ const withoutTokens = async <T extends object>(account: T) => ({ data: { ...acco
 
 /** Whose a session is: whoever is signed in asks it with every request, so it is one question that is known already, and not two that are put together each time. The rest is Better Auth's own way. */
 const quicker = (db: Database, adapter: ReturnType<typeof drizzleAdapter>): typeof adapter => (options) => {
-  const all = adapter(options), { onTop: _, ...its } = getTableColumns(user); // what is ours it does not know, and would show
+  const all = adapter(options), { onTop: _, topName: __, ...its } = getTableColumns(user); // what is ours it does not know, and would show
   const findOne = async (asked: Parameters<typeof all.findOne>[0]) => {
     const { model, where: [by, ...more], join, select } = asked;
     if (model !== "session" || by?.field !== "token" || (by.operator ?? "eq") !== "eq" || more.length || select || Object.keys(join ?? {}).join() !== "user") return all.findOne(asked);
@@ -147,8 +147,10 @@ export interface Viewer {
   id: string;
   /** The nickname, empty until the person chooses one in the panel. */
   name: string;
-  /** Whether they want to be on the online leaderboards; null: not asked yet. */
+  /** Whether they want to be on the online leaderboards; null: they never said, and are. */
   onTop: boolean | null;
+  /** The name that is shown there: see src/db/schema.ts. */
+  topName: string | null;
   email: string;
   /** Signs in with a password, and not only with Google. */
   password: boolean;
@@ -175,7 +177,7 @@ export async function viewerById(env: Env, id: string, came?: string): Promise<V
   const named = env.OWNER_EMAIL.trim(), place = named && sql.placeholder("named");
   const stands = came === undefined ? sql`true` : sql`EXISTS (SELECT 1 FROM ${session} WHERE ${session.id} = ${sql.placeholder("came")})`;
   const [row] = await env.DB.often(`viewer${named && " named"}${came === undefined ? "" : " came"}`, (read) => read.select({
-    id: user.id, name: user.name, onTop: user.onTop, email: user.email,
+    id: user.id, name: user.name, onTop: user.onTop, topName: user.topName, email: user.email,
     password: sql<boolean>`EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${user.id} AND ${account.password} IS NOT NULL)`,
     owner: sql<boolean>`${isOwner(place)} AND ${stands}`, first: sql<boolean>`${first(place)} AND ${stands}`,
   }).from(user).where(eq(user.id, sql.placeholder("id"))), { id, named, came });

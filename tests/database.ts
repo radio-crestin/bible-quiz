@@ -1,7 +1,7 @@
 import { freshDatabase } from "../src/host/testing";
 import { Quizzes } from "../src/worker/quizzes";
 
-export const viewer = { id: "ana", name: "Ana", email: "ana@example.com", onTop: null, password: true, owner: true };
+export const viewer = { id: "ana", name: "Ana", email: "ana@example.com", onTop: null, topName: null, password: true, owner: true };
 export const person = (id: string) => `('${id}', '', '${id}@example.com', true, now(), now())`;
 
 /** A new PostgreSQL database with the site's own tables and a few people, and a moment between statements for someone else to act in. */
