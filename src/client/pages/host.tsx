@@ -108,7 +108,7 @@ export function Host({ code }: { code: string }) {
             {view.teams ? <TeamPeople view={view} say={game.say} kicks /> : <ul>
               {view.names!.map((p) => (
                 <li key={p.id} class={p.here ? "" : "away"}>
-                  <span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                  <span>{p.name}{!p.here && <small> · {t.paused}</small>}</span>
                   {view.phase !== "lobby" && <b>{num(p.score)}</b>}
                   <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => game.say({ t: "kick", id: p.id })}><Icon name="close" /></button>
                 </li>
@@ -252,7 +252,7 @@ export function HostButton({ view, say }: { view: View; say: Live["say"] }) {
               <ul>
                 {view.names!.map((p) => (
                   <li key={p.id} class={p.here ? "" : "away"}>
-                    <span>{p.name}{!p.here && <small> · {t.away}</small>}</span>
+                    <span>{p.name}{!p.here && <small> · {t.paused}</small>}</span>
                     {phase !== "lobby" && <b>{num(p.score)}</b>}
                     {p.id === me!.id ? <small>{t.you}</small> : <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
                   </li>

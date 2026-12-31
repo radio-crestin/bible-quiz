@@ -53,6 +53,7 @@ export class GameRoom extends LiveObject<Env> {
   private fresh = new Map<string, number>(); // the new answers this room gave to each question
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
+  private pausing: ReturnType<typeof setTimeout> | null = null;
   private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
 
   constructor(ctx: LiveState, env: Env) {
@@ -276,6 +277,16 @@ export class GameRoom extends LiveObject<Env> {
         else player.invited = m.sent ? now : undefined;
         return this.crowd(now);
       }
+      case "away": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || typeof m.on !== "boolean" || m.on === Boolean(player.away)) return;
+        player.away = m.on ? now : undefined;
+        if (!game.alone) return this.crowd(now);
+        if (m.on) game.pause(now);
+        else game.resume(now);
+        this.save();
+        return this.show(ws, now);
+      }
       case "answer":
         if (!seat.id || !Array.isArray(m.choice) || !game.answer(seat.id, m.index, m.choice, now)) return;
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
@@ -366,7 +377,8 @@ export class GameRoom extends LiveObject<Env> {
     if (known) for (const [other, s] of this.seats) if (s.id === player.id && other !== ws) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
     if (known) {
       player.left = 0;
-      this.game!.resume(now);
+      player.away = m.away === true ? player.away || now : undefined; // a page behind another one finds the line again, too
+      if (!player.away) this.game!.resume(now);
     }
     const { way } = this.game!.state;
     const opened = (way === "friends" || way === "alone") && matches(m.host, this.hostHash);
@@ -385,7 +397,7 @@ export class GameRoom extends LiveObject<Env> {
     const player = before ?? game.join(`${game.state.code}-${crypto.randomUUID()}`, "", secretHash(token), this.here(), now);
     if (typeof player === "string") return;
     for (const [other, s] of this.seats) if (s.id === player.id) this.drop(other, CLOSED.elsewhere, "opened elsewhere");
-    Object.assign(player, { secret: secretHash(token), left: 0 });
+    Object.assign(player, { secret: secretHash(token), left: 0, away: undefined });
     this.sit(ws, { role: "player", id: player.id, host: true });
     send(ws, { t: "joined", id: player.id, token });
     game.next("lobby", -1, now);
@@ -423,7 +435,7 @@ export class GameRoom extends LiveObject<Env> {
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
       player.left = now;
-      this.game.pause();
+      this.game.pause(now);
       this.save();
     }
     this.crowd(now);
@@ -528,7 +540,7 @@ export class GameRoom extends LiveObject<Env> {
     send(ws, view);
   }
 
-  /** Someone came or left, or a projector did: told to the host and the projector, or to everyone where there are none, and while teams gather. */
+  /** Someone came, left or looked away, or a projector did: told whole to whoever runs the game and to the projector, or to everyone while people gather. To the other phones, in the middle of a game, only who is away. */
   private crowd(now: number) {
     const game = this.game!;
     const inLobby = game.state.phase === "lobby";
@@ -540,9 +552,23 @@ export class GameRoom extends LiveObject<Env> {
       this.announce();
     }
     const here = this.here();
-    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen") this.show(ws, now, here);
+    for (const [ws, seat] of this.seats) if (seat.role === "host" || seat.role === "screen" || (seat.host && !together)) this.show(ws, now, here);
     if (together && inLobby) this.tell(now, (seat) => seat.id !== null);
     else if (together) for (const [ws, seat] of this.seats) if (seat.id) this.show(ws, now, here);
+    else this.tellPaused();
+  }
+
+  /** At once or, among many, in a moment, so that a whole hall that looks away is told of together. */
+  private tellPaused() {
+    const many = this.game!.players.size;
+    const tell = () => {
+      this.pausing = null;
+      if (!this.game) return;
+      const paused = this.game.paused(this.here());
+      for (const [ws, seat] of this.seats) if (seat.id) send(ws, { t: "paused", ...paused });
+    };
+    if (many <= CALM) tell();
+    else this.pausing ??= setTimeout(tell, 2 * many);
   }
 
   private tally() {

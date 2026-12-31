@@ -7,7 +7,7 @@ import { call, takePlace } from "../api";
 import { Reading, reading } from "../bible";
 import { Logo } from "../art";
 import { feelAnswer, feelView } from "../feel";
-import { type Live, passOf, serverNow, useAwake, useHeld, useLive } from "../live";
+import { type Live, passOf, serverNow, useAwake, isStopped, useHeld, useLive } from "../live";
 import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
@@ -35,7 +35,7 @@ export function Play({ code }: { code: string }) {
   }, [code]);
 
   useEffect(() => void (view && feelView(code, view)), [view]);
-  const [sounds] = useState(() => aloneSound(serverNow));
+  const [sounds] = useState(() => aloneSound(serverNow, isStopped));
   useEffect(() => () => sounds.show(null), []);
 
   // Opened from an invitation to a team: straight into it, once there is a player to let in. The address then says no more of it, so that a reload is no second try.

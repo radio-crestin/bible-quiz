@@ -149,7 +149,7 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
     <ul>
       {view.names!.filter((p) => p.team === team).map((p) => (
         <li key={p.id} class={p.here ? "" : "away"}>
-          <span>{p.name}{!p.here && <small>{t.away}</small>}</span>
+          <span>{p.name}{!p.here && <small>{t.paused}</small>}</span>
           {view.phase !== "lobby" && <b>{num(p.score)}</b>}
           {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
           {kicks && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}

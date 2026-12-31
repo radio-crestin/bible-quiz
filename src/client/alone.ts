@@ -10,13 +10,13 @@ export function wakeAlone() {
   if (!lone.value.off) cues.prepare(true);
 }
 
-/** Of one player's page: `sounds` in what the server tells it. `clock`: the server's time. */
-export function aloneSound(clock: () => number) {
+/** Of one player's page: `sounds` in what the server tells it. `clock`: the server's time, and whether it `stands` still until the game goes on. */
+export function aloneSound(clock: () => number, stands = () => false) {
   let view: View | null = null, told = "", on = false;
   let leave: (() => void)[] = [];
   const now = () => {
     // Nothing from a tab behind another one, or from a pocket.
-    const may = Boolean(view) && sound.awake && !lone.value.off && document.visibilityState !== "hidden", anew = may && !on;
+    const may = Boolean(view) && sound.awake && !lone.value.off && document.visibilityState !== "hidden" && !stands(), anew = may && !on;
     if (on && !may) cues.silence();
     on = may;
     if (anew) cues.prepare(true);

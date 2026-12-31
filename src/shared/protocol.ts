@@ -43,6 +43,9 @@ export interface SlideView {
 
 export interface Result { right: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
 
+/** Who looks at something else now, or has lost the line, while the game goes on: the last few by name, and how many there are besides. */
+export interface Paused { names: { id: string; name: string }[]; more: number }
+
 export interface View {
   t: "view";
   role: Role;
@@ -73,6 +76,8 @@ export interface View {
   auto?: boolean; // to the host: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
   held?: boolean; // among friends and alone: somebody paused it, to read
+  stopped?: number; // alone, while its player is away: when the clock stopped (server time)
+  paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector: what the host chose for it
@@ -108,10 +113,11 @@ export interface Reportable {
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
 export type ToServer =
-  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang } // `host`: a player who opened this game, for their friends or to play alone
+  | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "join"; name: string; key?: string } // `key`, online: agrees to be on the leaderboard, as the owner of this key
   | { t: "ready" } // online, in the lobby
+  | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "answer"; index: number; choice: number[] }
@@ -144,6 +150,7 @@ export type ToClient =
   | View
   | { t: "joined"; id: string; token: string }
   | { t: "tally"; players: number; answered: number }
+  | ({ t: "paused" } & Paused) // to phones, in the middle of a game
   | { t: "refused"; why: Refusal }
   | { t: "clock"; c: number; s: number };
 

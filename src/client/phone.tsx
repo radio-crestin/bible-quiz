@@ -10,7 +10,7 @@ import { type Shell, sky } from "./fireworks";
 import { isNext } from "./keys";
 import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
-import { Icon, Medal, Tile, Words, useCount } from "./ui";
+import { AwayNow, Icon, Medal, Tile, Words, useCount } from "./ui";
 import { behind, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -27,7 +27,7 @@ export function Mine({ view, me, children, action }: { view: View; me: Me; child
   const told = useTold(view), closed = view.phase === "reveal" || view.phase === "board";
   const before = me.score - (closed && me.result ? me.result.points : 0);
   const score = useCount(closed && !told ? before : me.score, before, 750, view.way === "alone" ? PAID_MS : 250);
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} /><b>{num(score)}{!me.name && <small> {unit(score, "point")}</small>}</b>{action}</footer>;
 }
 
 /** Alone, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
