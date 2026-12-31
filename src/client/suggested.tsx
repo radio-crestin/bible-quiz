@@ -1,4 +1,4 @@
-import { useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
 import { changeGame } from "./api";
 import { Window } from "./art";
@@ -24,12 +24,19 @@ const who = ({ names, votes }: { names: string[]; votes: number }) => names.join
 export function Suggestions({ view, chooses, say }: { view: View; chooses: boolean; say: Live["say"] }) {
   const { act, busy, failed } = useAct();
   const moved = useMoved(view);
+  const title = useRef<HTMLHeadingElement>(null), any = Boolean(view.suggested), [below, setBelow] = useState(false);
+  useEffect(() => {
+    if (!any) return setBelow(false);
+    const seen = new IntersectionObserver(([one]) => setBelow(!one!.isIntersecting && one!.boundingClientRect.top > 0), { threshold: 1 });
+    seen.observe(title.current!);
+    return () => seen.disconnect();
+  }, [any]);
   if (!view.suggested) return null;
   const mine = view.me?.wants;
   const press = (id: string) => (chooses ? moved() || void act(() => changeGame(view.code, id)) : say({ t: "suggest", quizId: id === mine ? null : id }));
   return (
-    <section class="card next-ones suggested pop" aria-live="polite">
-      <h2>{t.suggested}</h2>
+    <section class="card next-ones suggested" aria-live="polite">
+      <h2 ref={title}>{t.suggested}</h2>
       <p>{chooses ? t.suggestedChoose : t.suggestedHint}</p>
       <ul class="pick-list">
         {view.suggested.map((one) => (
@@ -45,6 +52,8 @@ export function Suggestions({ view, chooses, say }: { view: View; chooses: boole
       </ul>
       {more(view.moreSuggested)}
       {failed && <p class="error" role="alert">{failed}</p>}
+      {/* Further down than what this screen shows, a suggestion would be seen by nobody: this says that there are some. */}
+      {below && <button type="button" class="btn quiet suggested-below" onClick={() => title.current!.scrollIntoView({ block: "center" })}>{t.suggested}<b class="votes">{num(view.suggested.length + (view.moreSuggested ?? 0))}</b><Icon name="down" /></button>}
     </section>
   );
 }
@@ -54,13 +63,12 @@ export function WallSuggestions({ view }: { view: View }) {
   if (!view.suggested) return null;
   return (
     <section class="wall-suggested">
-      <h2>{t.suggested}</h2>
+      <header><h2>{t.suggested}</h2>{view.moreSuggested ? more(view.moreSuggested) : <p>{t.suggestedWall}</p>}</header>
       <ul>
         {view.suggested.map((one) => (
           <li key={one.id} class="pop"><Window seed={one.id} /><span><strong><Words of={one.title} /></strong><small>{who(one)}</small></span><b class="votes">{num(one.votes)}</b></li>
         ))}
       </ul>
-      {view.moreSuggested ? more(view.moreSuggested) : <p>{t.suggestedWall}</p>}
     </section>
   );
 }
