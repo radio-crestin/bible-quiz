@@ -330,7 +330,9 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   me.does.said = () => flat(children).filter(isWord).join("");
   const spoken = heard(tag, props), id = props.id ?? props.class, native = (one: any) => { me.native = one; };
   const lift = (what: ReactNode) => (look.sticks !== undefined && what ? <Stuck look={look}><Where.Provider value={up}>{what}</Where.Provider></Stuck> : look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
-  if (look.hidden) return null;
+  // What is hidden for what is in it (":has(p:empty)") still has that, unseen, and as the same part: without it, it would come back at once, and go again, without end.
+  const unseen = Boolean(look.hidden && node.attrs[":has"]);
+  if (look.hidden && !unseen) return null;
   if (look.fixed && !written && [look.box.top, look.box.right, look.box.bottom, look.box.left].every((edge) => edge === 0) && look.box.backgroundColor) return <Screen look={look} act={acts ? act : undefined} />;
   if (look.shape) return <Shape look={look} />;
   if (look.rays) return <Light look={look} />;
@@ -342,12 +344,12 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={among(look)} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
-  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={lettersOf(look, true)} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
+  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={unseen ? { display: "none" } : lettersOf(look, true)} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
   const ring = ringOf(look.box), framed = ring && <Frame key="frame" box={look.box} ring={ring} />;
   const what = <Where.Provider value={boxed}>{framed}<Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
-  const style: Props = { ...boxOf(look), ...(me.play && playing(me.play, node)), ...(look.sticks !== undefined && { width: "100%", maxWidth: "100%", margin: 0, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, alignSelf: "auto" }) };
+  const style: Props = { ...(unseen ? { display: "none" } : boxOf(look)), ...(me.play && playing(me.play, node)), ...(look.sticks !== undefined && { width: "100%", maxWidth: "100%", margin: 0, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, alignSelf: "auto" }) };
   if (acts) {
     const keys = { ref: native, testID: id, ...spoken, disabled: props.disabled, onPress: act, onPressIn: () => press(true), onPressOut: () => press(false), hitSlop: 4, style };
     return lift(moves ? <MovingKey {...keys}>{what}</MovingKey> : <Pressable {...keys}>{what}</Pressable>);
