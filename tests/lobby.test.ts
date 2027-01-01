@@ -285,11 +285,12 @@ test("a lobby that is gone keeps nobody waiting, and nobody comes into a room th
 test("a rematch keeps the questions that were drawn for it, also where the second one asks before the first one came", async () => {
   const room = await comes("Noah"), code = [...rooms.keys()][0]!;
   await pass(room, 200_000);
-  const next = await env.ONLINE.get().again(code, "http://here"), its = rooms.get(next)!;
+  expect(await env.ONLINE.get().again(code)).toBeNull(); // nobody brought its questions yet
+  const next = await env.ONLINE.get().again(code, { quiz: { ...quiz, quizId: "quiz" }, at: "http://here" }), its = rooms.get(next)!;
   const drawn = [{ ...slides[0]!, text: t("Another one") }];
   running.delete(its);
   its.kv.set("slides", drawn);
-  expect(await env.ONLINE.get().again(code, "http://here")).toBe(next);
+  for (const brought of [undefined, { quiz: { ...quiz, quizId: "quiz" }, at: "http://here" }]) expect(await env.ONLINE.get().again(code, brought)).toBe(next); // also whoever asked at the same moment, and brought others
   expect(its.kv.get("slides")).toEqual(drawn);
 });
 
