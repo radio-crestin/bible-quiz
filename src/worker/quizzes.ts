@@ -20,8 +20,8 @@ import { seek } from "./seek";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "taken" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, taken: 409, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "taken" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full" | "hidden";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, taken: 409, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429, hidden: 403 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -35,25 +35,29 @@ export class Refused extends Error {
 
 /** Where a quiz stands on its way to the public list: only the site's owner lets it in. */
 export type Standing = "private" | "waiting" | "public" | "refused";
-/** What its maker sees of that. `asked`: they have said yes or no to sharing it. `why`: the owner's words, if it was refused. */
-export interface Shared { standing: Standing; asked: boolean; why?: string }
+/** What its maker sees of that. `asked`: they have said yes or no to it. `why`: the owner's words, if it was refused. `link`: they shared its link, so whoever has it can play. `hidden`: the site's owner hides it, so nobody else can, whatever the rest says. */
+export interface Shared { standing: Standing; asked: boolean; why?: string; link?: true; hidden?: true }
+/** What anybody is told of a quiz that is open by its link alone: nothing of its questions. */
+export interface Linked { id: string; title: Text; description: Text; questions: number }
 export interface QuizCard { id: string; title: Text; description: Text; questions: number; public: boolean; mine: boolean; updatedAt: number; shared?: Shared; sources?: NonNullable<Quiz["source"]>[]; theme?: Quiz["theme"]; about?: Quiz["about"]; keywords?: Quiz["keywords"] }
 /** What the public quizzes are about, and how many there are of each. */
 export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz["about"] | null; count: number }
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; shared?: Shared; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
-interface Row { id: string; owner_id: string | null; public: number; version: number; data: string; share: string | null; share_why: string | null }
-const COLUMNS = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, version: quizzes.version, data: quizzes.data, share: quizzes.share, share_why: quizzes.shareWhy };
+interface Row { id: string; owner_id: string | null; public: number; version: number; data: string; share: string | null; share_why: string | null; linked: boolean; hidden: string | null }
+const COLUMNS = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, version: quizzes.version, data: quizzes.data, share: quizzes.share, share_why: quizzes.shareWhy, linked: quizzes.linked, hidden: quizzes.hidden };
 export const standingOf = (row: Pick<Row, "public" | "share">): Standing => (row.public ? "public" : row.share === "waiting" || row.share === "refused" ? row.share : "private");
-const sharedOf = (row: Pick<Row, "public" | "share" | "share_why">): Shared => ({ standing: standingOf(row), asked: Boolean(row.public) || row.share !== null, ...(row.share_why && { why: row.share_why }) });
+const sharedOf = (row: Pick<Row, "public" | "share" | "share_why" | "linked" | "hidden">): Shared => ({ standing: standingOf(row), asked: Boolean(row.public) || row.share !== null, ...(row.share_why && { why: row.share_why }), ...(row.linked && { link: true }), ...(row.hidden && { hidden: true }) });
+/** In the public list, or going back there once the owner shows it again. */
+const FOR_ALL = sql`(${quizzes.public} = 1 OR (${quizzes.hidden} = 'public' AND ${quizzes.share} IS NULL))`;
 /**
  * What becomes of a quiz whose maker changes it: `changed` is a condition on its row. A public one leaves the public list and waits for the owner again,
- * so that nothing they have not read gets there. It goes by the row as it is while it is written, not as it was read before.
+ * so that nothing they have not read gets there; so does one that is hidden and would go back there once it is shown (admin.ts). It goes by the row as it is while it is written, not as it was read before.
  */
 export const backInLine = (changed: SQL, now: number) => ({
-  public: sql`CASE WHEN ${changed} THEN 0 ELSE ${quizzes.public} END`, share: sql`CASE WHEN ${quizzes.public} = 1 AND ${changed} THEN 'waiting' ELSE ${quizzes.share} END`,
-  sharedAt: sql`CASE WHEN ${quizzes.public} = 1 AND ${changed} THEN ${now}::bigint ELSE ${quizzes.sharedAt} END`,
+  public: sql`CASE WHEN ${changed} THEN 0 ELSE ${quizzes.public} END`, share: sql`CASE WHEN ${FOR_ALL} AND ${changed} THEN 'waiting' ELSE ${quizzes.share} END`,
+  sharedAt: sql`CASE WHEN ${FOR_ALL} AND ${changed} THEN ${now}::bigint ELSE ${quizzes.sharedAt} END`,
 });
 /** Those that a person may change: their own, and for the site's owner the ready ones too. */
 export const lookedAfterBy = (viewer: { id: string | Placeholder; owner: boolean }) => (viewer.owner ? or(eq(quizzes.ownerId, viewer.id), isNull(quizzes.ownerId))! : eq(quizzes.ownerId, viewer.id));
@@ -62,8 +66,8 @@ const PAGE = 100;
 /** How many of the questions found for the same words whoever has no account can go through. */
 const TO_GUESTS = 100;
 const within = (n: number, least: number, most: number) => Math.min(Math.max(Math.trunc(n) || least, least), most);
-type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why"> & { questions: number; updated_at: number; card: string };
-const CARD = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, share: quizzes.share, share_why: quizzes.shareWhy, questions: quizzes.questions, updated_at: quizzes.updatedAt, card: sql<string>`${quizzes.card}` };
+type CardRow = Pick<Row, "id" | "owner_id" | "public" | "share" | "share_why" | "linked" | "hidden"> & { questions: number; updated_at: number; card: string };
+const CARD = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, share: quizzes.share, share_why: quizzes.shareWhy, linked: quizzes.linked, hidden: quizzes.hidden, questions: quizzes.questions, updated_at: quizzes.updatedAt, card: sql<string>`${quizzes.card}` };
 const LISTED = sql`${quizzes.public} = 1`; // as its index says it (migrations/0002_quizzes.sql)
 const place = sql.placeholder;
 /** The order of the public list. */
@@ -312,9 +316,17 @@ export class Quizzes {
     return full(await this.readable(id), this.viewer);
   }
 
-  /** For the server itself, to start a game with: a player's phone never gets this. */
-  async toPlay(id: string): Promise<QuizFull> {
-    return full(await this.readable(id), this.viewer);
+  /** For the server itself, to start a game with: a player's phone never gets this. `byLink`: also one that is open to whoever has its link. */
+  async toPlay(id: string, { byLink = false } = {}): Promise<QuizFull> {
+    return full(await this.readable(id, byLink), this.viewer);
+  }
+
+  /** What the page of a quiz says to whoever comes by its link, where it is in no list. Null: nobody shared it, or it is not there, which look the same. */
+  async linked(id: string): Promise<Linked | null> {
+    const row = await this.row(id);
+    if (!row?.linked || row.hidden || row.public) return null;
+    const { title, description, slides } = quizOf(row);
+    return { id, title, description: { ro: description?.ro ?? "", en: description?.en ?? "" }, questions: slides.filter((s) => s.type === "question").length };
   }
 
   /** As it would be saved, with nothing saved. */
@@ -363,7 +375,7 @@ export class Quizzes {
     const row = await this.writable(id);
     if (!this.viewer!.owner) throw new Refused("owner");
     if (on && full(row, this.viewer).problems.length) throw new Refused("problems");
-    return this.changed({ public: on ? 1 : 0, share: on ? null : "no", sharedAt: null, shareWhy: null }, id, row.version, written(quizOf(row))); // from its second version on, a ready quiz is taken at its word
+    return this.changed({ public: on ? 1 : 0, share: on ? null : "no", sharedAt: null, shareWhy: null, ...(on && { hidden: null }) }, id, row.version, written(quizOf(row))); // from its second version on, a ready quiz is taken at its word
   }
 
   /**
@@ -378,6 +390,18 @@ export class Quizzes {
     const [said] = await this.db.write((db) => db.update(quizzes).set({ public: 0, share: on ? "waiting" : "no", sharedAt: on ? Date.now() : null, shareWhy: null })
       .where(and(eq(quizzes.id, id), eq(quizzes.version, row.version))).returning(COLUMNS));
     if (!said) throw new Refused("changed");
+    return full(said, this.viewer);
+  }
+
+  /** Its maker shares its link: from now on whoever has it can play this quiz. Where the quiz stands, in the public list or not, is another matter and stays as it is, and so does its version. */
+  async link(id: string): Promise<QuizFull> {
+    const row = await this.writable(id);
+    if ((row.linked && !row.hidden) || (row.public && row.owner_id === null)) return full(row, this.viewer); // the address of a ready one is everybody's already
+    const { owner } = this.viewer!;
+    if (row.hidden && !owner) throw new Refused("hidden"); // by the site's owner (admin.ts), who alone shows it again
+    if (full(row, this.viewer).problems.length) throw new Refused("problems"); // nobody could play it
+    const [said] = await this.db.write((db) => db.update(quizzes).set({ linked: true, hidden: null }).where(and(eq(quizzes.id, id), owner ? undefined : isNull(quizzes.hidden))).returning(COLUMNS));
+    if (!said) throw new Refused("missing");
     return full(said, this.viewer);
   }
 
@@ -406,10 +430,10 @@ export class Quizzes {
     return row;
   }
 
-  private async readable(id: string): Promise<Row> {
+  private async readable(id: string, byLink = false): Promise<Row> {
     const row = await this.row(id);
     // Another person's private quiz looks exactly like one that does not exist.
-    if (!row || (!row.public && !owns(this.viewer, row))) throw new Refused("missing");
+    if (!row || (!row.public && !(byLink && row.linked && !row.hidden) && !owns(this.viewer, row))) throw new Refused("missing");
     return row;
   }
 

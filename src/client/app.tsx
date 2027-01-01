@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";
 import { me } from "./api";
+import { Sharing } from "./link";
 import { Account, Login } from "./pages/account";
 import { Home } from "./pages/home";
 import { Host } from "./pages/host";
@@ -44,5 +45,5 @@ export function App({ pages = PAGES }: { pages?: Pages }) {
   useEffect(() => void (document.body.className = look), [look]);
   useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
   if (!page) return <Nowhere />;
-  return page[1](here.match(page[0])![1] ?? "");
+  return <>{page[1](here.match(page[0])![1] ?? "")}<Sharing /></>;
 }

@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, like as looksLike, or, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, isNull, like as looksLike, or, sql } from "drizzle-orm";
 import { account, game, owner, play, quiz as quizzes, session, user, verification, wishLimit } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { quizProblems } from "../shared/check";
@@ -21,7 +21,7 @@ const DAYS = 84;
 
 /** Who made a quiz; null: it is one of the site's own. */
 export interface Maker { name: string; email: string }
-export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
+export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; /** The owner hides it: nobody but its maker finds or plays it. */ hidden: boolean; /** Its maker shared its link. */ link: boolean; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
 export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
 export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; apple: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
@@ -50,12 +50,12 @@ const has = (words: string[], ...where: SQLWrapper[]) => (words.length ? sql`pla
 const titleIn = (lang: "ro" | "en") => sql`(${quizzes.card}::json -> 'title' ->> ${lang}::text)`;
 const games = sql<number>`coalesce(${play.games}, 0)`;
 const quizColumns = {
-  id: quizzes.id, title: sql<string>`${quizzes.card}::json ->> 'title'`, questions: quizzes.questions, public: quizzes.public, share: quizzes.share, created_at: quizzes.createdAt, shared_at: quizzes.sharedAt,
+  id: quizzes.id, title: sql<string>`${quizzes.card}::json ->> 'title'`, questions: quizzes.questions, public: quizzes.public, share: quizzes.share, hidden: quizzes.hidden, linked: quizzes.linked, created_at: quizzes.createdAt, shared_at: quizzes.sharedAt,
   name: user.name, email: user.email, games,
 };
-interface QuizRow { id: string; title: string; questions: number; public: number; share: string | null; created_at: number; shared_at: number | null; name: string | null; email: string | null; games: number }
+interface QuizRow { id: string; title: string; questions: number; public: number; share: string | null; hidden: string | null; linked: boolean; created_at: number; shared_at: number | null; name: string | null; email: string | null; games: number }
 const quizFrom = (r: QuizRow): AdminQuiz => ({
-  id: r.id, title: JSON.parse(r.title), questions: r.questions, standing: standingOf(r), maker: r.email === null ? null : { name: r.name ?? "", email: r.email },
+  id: r.id, title: JSON.parse(r.title), questions: r.questions, standing: standingOf(r), hidden: r.hidden !== null, link: r.linked, maker: r.email === null ? null : { name: r.name ?? "", email: r.email },
   createdAt: r.created_at, sharedAt: r.shared_at, games: r.games,
 });
 
@@ -134,12 +134,31 @@ export class Admin {
     if (quiz.version !== version || quiz.standing !== "waiting") throw new Refused("changed");
     if (quiz.problems.length) throw new Refused("problems");
     if (quiz.waits) throw new Refused("preparing");
-    return this.decide(id, version, { public: 1, share: null, shareWhy: null }, eq(quizzes.share, "waiting"));
+    return this.decide(id, version, { public: 1, share: null, shareWhy: null, hidden: null }, eq(quizzes.share, "waiting"));
   }
 
   /** Not into the public list, or out of it again. The site's own quizzes have a switch of their own, where they are edited. */
   async refuse(id: string, version: number, why: string): Promise<AdminQuizFull> {
     return this.decide(id, version, { public: 0, share: "refused", shareWhy: why || null }, and(isNotNull(quizzes.ownerId), or(eq(quizzes.public, 1), eq(quizzes.share, "waiting"))));
+  }
+
+  /** Hides it from everybody but its maker, wherever it stood and whoever has its link: one that is shared by link alone is read by nobody first, so this is how the owner takes it down. */
+  async hide(id: string): Promise<AdminQuizFull> {
+    await this.db.write((db) => db.update(quizzes).set({ hidden: sql`CASE WHEN ${quizzes.public} = 1 THEN 'public' ELSE 'other' END`, public: 0 }).where(and(eq(quizzes.id, id), isNotNull(quizzes.ownerId), isNull(quizzes.hidden))));
+    return this.quiz(id);
+  }
+
+  /** Shows it again, where it stood: also in the public list, unless its maker said something else about it meanwhile. `version` is the one that was read, as its maker may have changed it. */
+  async show(id: string, version: number): Promise<AdminQuizFull> {
+    const quiz = await this.quiz(id);
+    if (!quiz.hidden) return quiz;
+    const [row] = await this.db.read.select({ hidden: quizzes.hidden, share: quizzes.share }).from(quizzes).where(eq(quizzes.id, id));
+    const listed = row?.hidden === "public" && row.share === null;
+    if (listed && quiz.problems.length) throw new Refused("problems");
+    if (listed && quiz.waits) throw new Refused("preparing");
+    const done = await this.db.write((db) => db.update(quizzes).set({ hidden: null, ...(listed && { public: 1 }) }).where(and(eq(quizzes.id, id), eq(quizzes.version, version), listed ? isNull(quizzes.share) : undefined)).returning({ id: quizzes.id }));
+    if (!done.length) throw new Refused("changed");
+    return this.quiz(id);
   }
 
   private async decide(id: string, version: number, set: Partial<typeof quizzes.$inferInsert>, where: SQL | undefined) {
