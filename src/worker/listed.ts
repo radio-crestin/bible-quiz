@@ -17,7 +17,7 @@ import { isGeneral } from "../shared/random";
 import { type Lang, type Text, pick } from "../shared/text";
 import { type About, SITE } from "./head";
 import { pictureFor } from "./pictures";
-import { type QuizCard, Quizzes, Refused } from "./quizzes";
+import { type Linked, type QuizCard, Quizzes, Refused } from "./quizzes";
 
 const LANGS: Lang[] = ["ro", "en"];
 const PLAIN_PAGES = ["/assistants", "/privacy", "/terms"] as const;
@@ -117,6 +117,8 @@ export async function factsOf(db: Database, id: string): Promise<(QuizFacts & { 
     others: rest.slice(from, from + NEXT).map(({ id, title, questions }) => ({ id, title, questions })),
   };
 }
+/** The same of a quiz that is in no list, for whoever has its link. */
+export const byLink = (quiz: Linked): QuizFacts => ({ ...quiz, byLink: true, sources: [], asks: [], kept: 0, drawn: false, others: [] });
 /** The languages that a quiz is named in. A page in the other one would only say the same. */
 const langsOf = (title: Text): Lang[] => { const some = LANGS.filter((l) => title[l]); return some.length ? some : ["ro"]; };
 
@@ -166,7 +168,15 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   }
   const id = /^\/quiz\/([\w-]+)$/.exec(page)?.[1];
   const quiz = id && (await factsOf(env.DB, id));
-  if (!quiz) return null;
+  if (!quiz) {
+    const linked = id ? await new Quizzes(env.DB, null).linked(id) : null;
+    if (!linked) return null;
+    const given = byLink(linked);
+    return {
+      title: titled(quizTitle(given, lang), lang, env.APP_NAME), lead: quizLead(given, lang), look: "page", langs: langsOf(given.title), byLink: true, given: { page, what: given },
+      words: `${band(pick(given.title, reads), underTitle(given, reads), reads, env.APP_NAME)}</main>`,
+    };
+  }
   const { updatedAt, ...given } = quiz, at = await homeFor(place, quiz.id), langs = langsOf(quiz.title), name = pick(quiz.title, lang), lead = quizLead(quiz, lang), its = quiz.theme ?? MADE, drawn = pictureFor(quiz.id), picture = drawn ? { src: at + drawn, alt: name } : undefined;
   return {
     title: titled(quizTitle(quiz, lang), lang, env.APP_NAME), lead, look: "page", home: at, langs, picture, given: { page, what: given },

@@ -23,7 +23,7 @@ import { chapters } from "./chapters";
 import type { Played } from "./game";
 import { accountKey, newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
-import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
+import { byLink, factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
@@ -393,10 +393,14 @@ app.post("/api/made", async (c) => {
   await keepHome(c.env, homeOf(c));
   return c.json(made);
 });
-/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. */
+/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. Of one that is only open by its link, what it is called. */
 app.get("/api/quizzes/:id/page", async (c) => {
-  const quiz = await factsOf(c.env.DB, c.req.param("id"));
-  if (!quiz) throw new Refused("missing");
+  const id = c.req.param("id"), quiz = await factsOf(c.env.DB, id);
+  if (!quiz) {
+    const linked = await new Quizzes(c.env.DB, null).linked(id);
+    if (!linked) throw new Refused("missing");
+    return c.json(byLink(linked));
+  }
   const { updatedAt: _, ...facts } = quiz;
   return c.json(facts);
 });
@@ -429,15 +433,18 @@ app.put("/api/quizzes/:id/share", async (c) => {
   if (quiz.public) await readAgain(c.env); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
+/** Its maker shares its link: whoever has it can play. It says nothing of the public list. */
+app.post("/api/quizzes/:id/link", async (c) => c.json(await (await quizzesFor(c)).link(c.req.param("id"))));
 app.delete("/api/quizzes/:id", async (c) => {
   if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c.env);
   return c.body(null, 204);
 });
 
-const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string): Promise<Played> => {
+/** `byLink`: also one that whoever has its link may play. */
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, byLink = true): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id);
   if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
-  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
+  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id, { byLink });
   if (quizProblems(quiz).length) throw new Refused("problems");
   const some = isGeneral(id) ? await draw(DB, { count: quiz.slides.length, about: null }) : playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
   // Whoever made it can wait a minute, or put another one: they are told before the room sees that it is not there. Anybody else plays without it.
@@ -516,7 +523,7 @@ app.post("/api/reports/correct", async (c) => {
   return c.json(await (await reportsFor(c)).correct(quizId, was, now));
 });
 // Playing with whoever is online: the public quizzes alone, whoever asks.
-const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id);
+const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id, false);
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
@@ -713,6 +720,12 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   await readAgain(c.get("at"));
   return c.json(quiz);
 });
+app.put("/api/admin/quizzes/:id/hidden", async (c) => {
+  const { hidden, version } = z.object({ hidden: z.boolean(), version: z.number().int() }).parse(await body(c)), id = c.req.param("id");
+  const quiz = await (hidden ? admin(c).hide(id) : admin(c).show(id, version));
+  await readAgain(c.get("at"));
+  return c.json(quiz);
+});
 app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
 app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
 const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));
@@ -796,8 +809,10 @@ app.get("*", async (c) => {
   if (listed) {
     if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
     const tag = page.headers.get("etag");
+    let found = true;
     const write = async () => {
       const about = await pageFor(placeOf(c), here, lang, reads);
+      found = about !== null && !about.byLink;
       return about && headIn(lang, c.env.APP_NAME, home, here, about).transform(page).text();
     };
     const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
@@ -806,7 +821,7 @@ app.get("*", async (c) => {
     headers.delete("etag"); // the file's own: what is in this one changes with the quiz
     headers.set("cache-control", "no-cache");
     headers.set("vary", "accept, accept-language, user-agent");
-    if (html === null) headers.set("x-robots-tag", "noindex");
+    if (html === null || !found) headers.set("x-robots-tag", "noindex");
     return new Response(answer.body, { status: html === null ? 404 : 200, headers });
   }
   if (!isPaper(here)) {

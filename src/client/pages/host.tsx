@@ -11,7 +11,8 @@ import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
 import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
-import { CopyLink, WhatsApp } from "../online";
+import { shareGame } from "../link";
+import { CopyLink, Invite, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
 import { address, back, go, useHold } from "../route";
@@ -83,7 +84,7 @@ export function Host({ code }: { code: string }) {
   const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
-      <TopBar onBack={asksToLeave ? leave : undefined} last={<button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
@@ -238,6 +239,7 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
     <Dialog onClose={onClose} label={t.gameSettings}>
       <h2 class="settings-name">{t.gameSettings}</h2>
       <div class="host-settings">
+        {!early && !hosts && <section><h3>{t.invite}</h3><Invite url={joinAddress(code)} /></section>}
         {early && hosts && <section><h3>{t.playAsk}</h3><PlayOrHost plays={view.way === "friends"} disabled={!live} onChange={() => (view.way === "friends" ? say({ t: "lead", plays: false }) : (willPlay(code), say({ t: "lead", plays: true })))} /></section>}
         {early && (
           <section>

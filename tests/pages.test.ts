@@ -1402,8 +1402,8 @@ describe("a quiz of one's own from our questions", () => {
     // It waits for the owner by itself; whoever wants it for themselves says so here.
     expect(kept.shared.standing).toBe("waiting");
     await page.getByText("once we approve it, anyone finds it on the first page").waitFor();
-    await button(page, "No, keep it only mine").click();
-    await page.getByText("It stays only yours.").waitFor();
+    await button(page, "No, I don't want it public").click();
+    await page.getByText("Only those who get the link from you can play it.").waitFor();
     expect(await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()).shared.standing, id)).toBe("private");
     // The way back leads to the first page, not to a list that is a quiz already.
     await page.goBack();
@@ -1734,13 +1734,14 @@ describe("sharing a quiz", () => {
   };
   const card = (page: Page, title: string) => page.locator(".quiz-list li", { hasText: title });
 
-  test("whoever leaves a finished quiz is asked once, a yes waits, a no stays private and can become a yes later", () => visit(async (page) => {
+  test("whoever leaves a finished quiz is offered its link, once; to make it public is another button", () => visit(async (page) => {
     await signUp(page, "Miriam");
     await write(page, "First");
     await button(page, "Done").click();
     await page.locator("dialog .share").waitFor();
-    expect(await page.locator("dialog h2").textContent()).toBe("Do you want it to be public?");
-    await button(page, "No, keep it only mine").click();
+    expect(await page.locator("dialog h2").textContent()).toBe("Your quiz is ready!");
+    expect(await page.locator("dialog").innerText()).not.toMatch(/public|private|only mine/i);
+    await page.locator("dialog[open] .dialog-close").dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
     await page.locator("dialog").waitFor({ state: "detached" });
     expect(await card(page, "First").locator(".state-tag").textContent()).toBe("Only mine");
 
@@ -1753,15 +1754,90 @@ describe("sharing a quiz", () => {
     expect(await page.locator("dialog").count()).toBe(0);
 
     await button(page, "Make it public: First").click();
+    expect(await page.locator("dialog h2").textContent()).toBe("Do you want it to be public?");
+    await button(page, "No, I don't want it public").click();
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await button(page, "Make it public: First").click();
     await button(page, "Yes, make it public").click();
     await button(page, "OK").click();
     await card(page, "First").getByText("Waiting for approval").waitFor();
+  }));
+
+  const linkIn = async (page: Page) => {
+    await page.locator("dialog .the-link").waitFor();
+    const link = await page.locator("dialog .the-link").inputValue();
+    await page.locator("dialog[open]:has(.the-link) .dialog-close").dispatchEvent("click");
+    await page.locator("dialog .the-link").waitFor({ state: "detached" });
+    return link;
+  };
+
+  test("whoever made a quiz shares its link at once, and somebody without an account plays it from there", async () => {
+    let link = "", id = "";
+    await visit(async (page) => {
+      await signUp(page, "Estera");
+      await write(page, "By link");
+      id = /panel\/([\w-]+)/.exec(page.url())![1]!;
+      await button(page, "Done").click();
+      await page.locator("dialog").getByRole("button", { name: "Share", exact: true }).click();
+      link = await linkIn(page);
+      expect(link).toBe(`${SITE}/en/quiz/${id}`);
+      await card(page, "By link").getByText("Open by link").waitFor();
+      // The same link wherever the quiz is.
+      await button(page, "Share: By link").click();
+      expect(await linkIn(page)).toBe(link);
+      await card(page, "By link").getByRole("button", { name: "Start" }).click();
+      await page.locator(".quiz-dialog").getByRole("button", { name: "Share", exact: true }).click();
+      expect(await linkIn(page)).toBe(link);
+      for (const [path, there] of [[`/en/panel/${id}`, ".editor-top"], [`/en/make/${id}`, ".start-here"]] as const) {
+        await page.goto(SITE + path);
+        await page.locator(there).getByRole("button", { name: "Share", exact: true }).click();
+        expect([path, await linkIn(page)]).toEqual([path, link]);
+      }
+    });
+    await visit(async (page) => {
+      await page.goto(link);
+      await asksHow(page, "How do you want to play?");
+      expect(await page.locator("h1").innerText()).toBe("By link");
+      expect(await page.locator("main").innerText()).not.toContain("Who built the ark?");
+      await choose(page, "Just me");
+      await button(page, "Play").click();
+      await page.getByText("Who built the ark?").waitFor();
+      // At the end they can send it on: the same link, and nothing that only its maker may do.
+      await page.locator("button", { hasText: "Noah" }).click({ timeout: 15_000 });
+      await page.locator("button.go").first().click();
+      await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
+      expect(await linkIn(page)).toBe(link);
+    });
+  });
+
+  test("a ready quiz, random questions and a game that goes on have a Share button too", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/`);
+    await page.locator(".covers .cover").first().click();
+    await page.locator(".quiz-dialog").getByRole("button", { name: "Share", exact: true }).click();
+    const link = await linkIn(page);
+    expect(link).toMatch(new RegExp(`^${SITE}/en/quiz/[\\w-]+$`));
+    for (const [at, its] of [[link, link], [`${SITE}/en/make/random`, `${SITE}/en/make/random`]] as const) {
+      await page.goto(at);
+      await page.locator(".start-here").getByRole("button", { name: "Share", exact: true }).click();
+      expect(await linkIn(page)).toBe(its);
+    }
+    const code = await page.evaluate(async (quizId) => {
+      const { code, token } = await (await fetch("/api/games", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId }) })).json();
+      localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token }));
+      return code;
+    }, READY);
+    await page.goto(`${SITE}/en/host/${code}`);
+    await page.locator("header").getByRole("button", { name: "Share", exact: true }).click();
+    expect(await linkIn(page)).toBe(`${SITE}/en/${code}`);
   }));
 
   test("a refused one says why where its maker looks, and once changed it can be sent again", () => visit(async (page) => {
     await signUp(page, "Lea");
     await write(page, "Refused");
     await button(page, "Done").click();
+    await page.locator("dialog[open] .dialog-close").dispatchEvent("click");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await button(page, "Make it public: Refused").click();
     await button(page, "Yes, make it public").click();
     await button(page, "OK").click();
     await card(page, "Refused").getByText("Waiting for approval").waitFor();
@@ -1779,7 +1855,7 @@ describe("sharing a quiz", () => {
     await card(page, "Refused").getByText("Waiting for approval").waitFor();
   }));
 
-  test("closing the window is a no: it isn't asked again", () => visit(async (page) => {
+  test("closing the window is a no: the link isn't offered again", () => visit(async (page) => {
     await signUp(page, "Rut");
     await write(page, "Closed");
     await button(page, "Done").click();
@@ -1837,7 +1913,14 @@ describe("the owner's page of a quiz", () => {
     expect((await (await Person.signedUp("other")).send("GET", `/api/quizzes/${id}`)).status).toBe(404);
     for (const one of [READY, id]) {
       await page.goto(`${SITE}/admin/quizzes/${one}`);
-      await page.locator(".stand-row").getByRole("link", { name: "Open in the editor" }).click();
+      await page.locator(".stand-row").waitFor();
+      const shares = page.locator(".stand-row").getByRole("button", { name: "Share", exact: true });
+      if (one === READY) {
+        await shares.click();
+        expect(await page.locator("dialog .the-link").inputValue()).toBe(`${SITE}/en/quiz/${one}`);
+        await page.locator("dialog[open] .dialog-close").dispatchEvent("click");
+      } else expect(await shares.count()).toBe(0); // only its maker opens it to others
+      await page.locator(".stand-row").getByRole("link", { name: "Edit" }).click();
       await page.waitForURL(`**/panel/${one}`);
       await page.locator(".strip .about").click();
       await page.locator("main.desk input").first().waitFor();
@@ -1853,6 +1936,50 @@ describe("the owner's page of a quiz", () => {
     await page.locator(".make-ways").waitFor();
     expect(await page.locator(".quiz-list").getByText("The ark").count()).toBe(0);
   }));
+});
+
+describe("hiding somebody's quiz", () => {
+  test("the owner comes from its page to the editor and hides it there: the link opens nothing until it is shown again", async () => {
+    const email = `maker-${crypto.randomUUID()}@example.com`, maker = await Person.signedUp("maker", email), quiz = { format: "bible-quiz/1", title: { ro: "De ascuns", en: "To be hidden" }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] };
+    const { id } = (await maker.send("POST", "/api/quizzes", quiz)).body, seen = async () => (await new Person().raw("GET", `/quiz/${id}`)).status;
+    await maker.send("POST", `/api/quizzes/${id}/link`);
+    await maker.send("POST", `/api/me/name?of=${(await maker.send("GET", "/api/me")).body.id}`, { name: "Maker", top: false }); // or they are asked for it first
+    const saved = (page: Page) => page.waitForResponse((r) => r.request().method() === "PUT"), switchOf = (page: Page) => page.getByRole("switch", { name: /Hide this quiz/ });
+    await asOwner(async (page) => {
+      await page.goto(`${SITE}/en/quiz/${id}`);
+      await page.getByRole("link", { name: "Edit" }).click();
+      const hide = switchOf(page);
+      await hide.waitFor();
+      expect([await hide.getAttribute("aria-checked"), await seen()]).toEqual(["false", 200]);
+      await Promise.all([saved(page), hide.click()]);
+      await page.getByText("Hidden by the site").waitFor();
+      expect(await seen()).toBe(404);
+    });
+    // Its maker, who shared it before, is given no link that opens nothing: they read why.
+    await visit(async (page) => {
+      await page.goto(`${SITE}/en/privacy`);
+      await page.evaluate((email) => fetch("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "o-parola-buna" }) }), email);
+      await page.goto(`${SITE}/en/panel`);
+      await page.getByRole("button", { name: /^Share: To be hidden/ }).click();
+      await page.locator("dialog .error").getByText("have hidden this quiz").waitFor();
+      expect(await page.locator("dialog .the-link").count()).toBe(0);
+    });
+    await asOwner(async (page) => {
+      const hide = switchOf(page);
+      await page.goto(`${SITE}/en/panel/${id}`);
+      await hide.waitFor();
+      // What the owner changes after that is saved, and it stays hidden.
+      await Promise.all([saved(page), page.locator("main.desk input").first().fill("Hidden and changed")]);
+      await page.getByText("Saved").first().waitFor();
+      expect([await hide.getAttribute("aria-checked"), await seen()]).toEqual(["true", 404]);
+      await page.goto(`${SITE}/en/admin/quizzes/${id}`);
+      await page.locator(".stand-row").getByText("Hidden").waitFor();
+      await page.locator(".stand-row").getByRole("link", { name: "Edit" }).click();
+      await Promise.all([saved(page), hide.click()]);
+      await page.getByText("Open by link").waitFor();
+      expect(await seen()).toBe(200);
+    });
+  });
 });
 
 describe("the questions with problems", () => {
