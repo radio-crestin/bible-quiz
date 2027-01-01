@@ -189,8 +189,7 @@ test("signed out, with a new password or with the account deleted while Redis is
     }
     // Each finds it out in its own way: who comes with the key, who asks for another quiz with it, and the page that was open all along, once the copies speak again.
     if (how === "sign-out") {
-      const late = await Seat.open(code, { role: "host", token }, near);
-      late.say({ t: "next", phase: "lobby", index: -1 }); // said in the same breath
+      const late = await Seat.open(code, { role: "host", token }, near, { also: { t: "next", phase: "lobby", index: -1 } });
       await refused(late);
       expect((await Seat.player(code, {}, near)).view!.phase).toBe("lobby");
     }
