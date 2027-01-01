@@ -1656,7 +1656,13 @@ describe("a quiz of one's own from our questions", () => {
     await signUp(page, "Olga");
     await page.goto(`${SITE}/make`);
     const told = async (wish: string, then: string) => (await ask(page, wish), page.getByText(then).waitFor());
+    // The quiz is named by itself, and by each new wish again, until they give it a name.
+    const name = () => page.inputValue("section label input");
+    await ask(page, "7 questions about David and Goliath");
+    await page.locator(".picked li").first().waitFor();
+    expect(await name()).toBe("David and Goliath");
     await told("90 questions about Moses", "At most 40 questions are chosen at once, not 90.");
+    expect(await name()).toBe("Moses");
     await page.fill("section label input", "Youth night");
     await told("football results", "the ones from before stay");
     expect([await rows(page), await page.inputValue("section label input")]).toEqual([40, "Youth night"]);

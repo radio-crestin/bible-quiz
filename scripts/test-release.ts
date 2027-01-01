@@ -12,7 +12,7 @@ const PARTS: Record<string, { files: string[]; site: boolean; env?: Record<strin
   "live games": { files: files("live", "hosting", "who"), site: true },
   "sign-in and domains": { files: files("domains", "google", "apple", "people", "admin"), site: true },
   "describing a quiz, search": { files: files("wish", "mcp", "verses", "listed"), site: true },
-  "rules of a game": { files: files("game", "typed", "files", "lobby", "teams", "apart", "alone", "next", "pace", "session", "shown", "look", "sound", "words", "docs", "source", "app"), site: false },
+  "rules of a game": { files: files("game", "typed", "files", "lobby", "teams", "apart", "alone", "next", "pace", "session", "shown", "look", "sound", "words", "docs", "source", "app", "app-look"), site: false },
   "the database": { files: ["src/host", ...files("prepare", "tables", "run", "quizzes")], site: false },
 };
 
