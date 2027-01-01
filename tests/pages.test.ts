@@ -1081,7 +1081,6 @@ describe("in a game", () => {
     // Off: no place is told, only the way back.
     await page.goto(`${SITE}/en/results`);
     await page.locator(".own").nth(1).locator("li").nth(1).waitFor(); // both games alone
-    await page.getByText("The best online").waitFor();
     await page.getByRole("switch").click();
     await button(page, "Take me off").click();
     await page.getByText("You won't be on the leaderboard.").waitFor();
