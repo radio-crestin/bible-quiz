@@ -365,7 +365,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
             {kept.who !== undefined && (alone || (online && me.rating)) && <Choice icon="cup" title={kept.who ? t.placeMine : t.scoreAsk} onClick={() => setAt("place")} />}
             {takes && <Choice icon="again" title={t.playAgain} onClick={does(again)} />}
             {alone && <Choice icon="list" title={t.pickAnother} onClick={does(() => opinion.first(nextGame.open))} />}
-            {online && <Choice icon="list" title={t.otherGame} onClick={() => setAt("others")} />}
+            {online && <Choice icon="list" title={t.otherGame} onClick={does(() => opinion.first(() => setAt("others")))} />}
             {byLink && me.leads && !takes && <Choice icon="list" title={t.suggestNext} onClick={() => setAt("others")} />}
             {online && !isRandom(view.quizId!) && !view.battle && <Choice icon="bars" title={t.topTitle} onClick={does(() => opinion.first(() => go(`/top/${view.quizId}`)))} />}
             {view.quizId && <Choice icon="share" title={t.share} onClick={does(() => shareEnd(view))} />}
