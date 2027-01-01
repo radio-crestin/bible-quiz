@@ -361,15 +361,17 @@ test("the same points are the same place, and whoever is hidden moves nobody's, 
   expect(game.results().map((r) => r.name)).toEqual(["ana", "eva", "ion"]); // the public list keeps this order
 });
 
-test("a hall and friends keep nothing for the leaderboard, whatever is sent", () => {
-  const game = make("friends");
-  join(game, ["ana"]);
-  game.next("lobby", -1, 0);
-  until(game, "open", 0);
-  answers(game, { ana: [true, 100] });
-  until(game, "podium");
-  expect(game.players.get("ana")!.score).toBeGreaterThan(0);
-  expect(game.results()).toEqual([]);
+test("a hall, friends and a battle for a map, which is won by regions, keep nothing for the leaderboard, whatever is sent", () => {
+  for (const [way, country] of [["friends"], ["online", "RO"]] as const) {
+    const game = make(way);
+    if (country) game.state.battle = { country };
+    join(game, ["ana", "eva"]);
+    game.next("lobby", -1, 0);
+    until(game, "open", 0);
+    answers(game, { ana: [true, 100], eva: [false, 100] });
+    until(game, "podium");
+    expect([way, game.players.get("ana")!.score > 0, game.results()]).toEqual([way, true, []]);
+  }
 });
 
 test("faster right answers bring more points, and any right answer more than a wrong one", () => {

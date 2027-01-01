@@ -35,8 +35,8 @@ async function visit(run: (page: Page) => Promise<void>) {
   }
 }
 /** The lobby of an online game, each time of another quiz. Nobody is asked anything on the way. */
-async function online(page: Page) {
-  const { code } = (await new Person().send("POST", "/api/online", { quizId: quizzes.pop() })).body;
+async function online(page: Page, quizId = quizzes.pop()) {
+  const { code } = (await new Person().send("POST", "/api/online", { quizId })).body;
   await page.goto(`${SITE}/${code}`);
   await page.locator(".online-lobby, form").first().waitFor();
   expect(await page.locator("form, dialog").count()).toBe(0);
@@ -110,11 +110,18 @@ describe("before a game", () => {
     await callMe(page, "Quick Quill");
     await online(page);
     expect(await called(page)).toBe("Quick Quill");
-    await page.evaluate(() => localStorage.removeItem("bq:seen-as"));
     await page.goto(`${SITE}/panel`);
     await signUp(page, ana, () => shown.waitFor());
     await online(page);
-    expect([await called(page), await seen.count()]).toEqual([ana, 0]); // that one goes on the leaderboard, and is changed with the account
+    expect([await called(page), await seen.count()]).toEqual([ana, 0]); // that one goes on the leaderboard, and is changed with the account: what was written for strangers before is not for there
+    // Nor what they write in a game that goes on no leaderboard, which is for such games alone.
+    const other = `Sly ${ana}`, onTop = () => page.evaluate(async () => (await (await fetch("/api/me")).json()).topName);
+    await online(page, "random-5");
+    await callMe(page, other);
+    await online(page);
+    expect([await called(page), await onTop()]).toEqual([ana, ana]);
+    await online(page, "random-5");
+    expect(await called(page)).toBe(other);
     await page.goto(`${SITE}/account`);
     await page.getByRole("switch").click(); // asked first, as what is on the leaderboard goes at once
     await button(page, "Take me off").click();
@@ -124,9 +131,12 @@ describe("before a game", () => {
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
     await page.waitForFunction("location.pathname === '/en/'");
+    expect(await page.evaluate(() => Object.entries(localStorage).filter(([, kept]) => /Ana|My Whole Name|Quick Quill/.test(String(kept))))).toEqual([]); // whoever comes next finds no name of theirs here
     await signUp(page, dan, () => shown.waitFor());
+    await online(page, "random-6"); // another lobby: in one that they are in already, this browser still has their place
+    expect(await called(page)).not.toContain(ana);
     await online(page);
-    expect([await called(page), await unseen.count()]).toEqual([dan, 0]); // by the answer of whoever used this computer before, nobody is hidden
+    expect([await called(page), await onTop(), await unseen.count()]).toEqual([dan, dan, 0]); // by the answer of whoever used this computer before, nobody is hidden
   }));
 
   test("one thing is asked on each screen, and a tap on its answer goes on: which game, then who with, and with friends where they are, which the page then goes by", () => visit(async (page) => {
@@ -1939,8 +1949,11 @@ describe("sharing a quiz", () => {
     await goIn(page);
     await page.getByText("You're in").first().waitFor();
     const boss = await Seat.open(random.code, { role: "host", token: random.token });
+    await boss.until((s) => s.view !== null);
     boss.next();
-    await boss.until((s) => s.view!.phase !== "lobby");
+    await boss.phase("open");
+    await page.locator("button.tile").first().click({ timeout: 15_000 });
+    await boss.until((s) => s.view!.phase !== "open");
     boss.say({ t: "end" });
     await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
     expect(await linkIn(page)).toBe(`${SITE}/en/play`);

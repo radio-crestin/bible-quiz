@@ -104,9 +104,11 @@ export function useWho() {
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Where the browser keeps the name last played with: see mine.ts. */
 export const LAST_NAME = "bq:name";
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees the name it played with. */
+/** Where it keeps what strangers see its player as, and what the site gave for that: see mine.ts. */
+export const SEEN_AS = "bq:seen-as", GIVEN = "bq:seen-as:given";
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees or is given the names it played with. */
 export function signedOut() {
-  localStorage.removeItem(LAST_NAME);
+  for (const name of [LAST_NAME, SEEN_AS, GIVEN]) localStorage.removeItem(name);
   forget();
   for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);

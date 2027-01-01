@@ -5,7 +5,7 @@ import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { call, changeGame, quizzes, startGame, useWho } from "../api";
+import { me as account, call, changeGame, quizzes, startGame, useWho } from "../api";
 import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
@@ -51,8 +51,10 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const [asks, setAsks] = useState(false), asked = useRef(false), known = who !== undefined && onTop !== undefined;
   const enter = async () => {
     if (game.refused === "taken") return game.say({ t: "join", name: funnyName(lang.value), shown: onTop });
-    const name = publicName(who!), key = ranked && onTop && (await onTopNow()) ? await keyFor(view.quizId!, name) : undefined;
-    game.say({ t: "join", name, key, shown: onTop });
+    // A leaderboard has the name that the account has there and no other: one written for strangers in a game stood beside other words, and may be somebody else's who used this browser.
+    const shown = ranked && onTop ? await onTopNow() : onTop, top = ranked && shown ? account.value?.topName : undefined;
+    if (ranked && shown && !top) return setAsks(true);
+    game.say({ t: "join", name: top ?? publicName(who!), key: top ? await keyFor(view.quizId!, top) : undefined, shown });
   };
   useEffect(() => {
     if (!live) return void (asked.current = false); // the line fell before they were in

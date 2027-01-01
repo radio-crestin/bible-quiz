@@ -1,6 +1,6 @@
 import type { OwnResult, Rung, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
-import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
+import { Failed, GIVEN, LAST_NAME, type Me, SEEN_AS, type QuizCard, call, me, quizzes } from "./api";
 import { funnyName } from "../shared/names";
 import { store, useStore } from "./store";
 import { lang } from "./words";
@@ -32,11 +32,10 @@ export function useName(first = "") {
   return [typed ?? (first || localStorage.getItem(LAST_NAME) || who?.name || ""), setTyped] as const;
 }
 
-const SEEN_AS = "bq:seen-as";
-/** What strangers see this browser's player as: the name that was written for them, or that an account has on the leaderboards, else one that the site gives. Never one that was typed for friends. */
+/** What strangers see this browser's player as: the name that was written for them, or that an account has on the leaderboards, else one that the site gives. Never one that was typed for friends. Not for a leaderboard: what was written here stood beside other words. */
 export function publicName(who: Me | null): string {
-  const given = localStorage.getItem(`${SEEN_AS}:given`) ?? funnyName(lang.value);
-  localStorage.setItem(`${SEEN_AS}:given`, given);
+  const given = localStorage.getItem(GIVEN) ?? funnyName(lang.value);
+  localStorage.setItem(GIVEN, given);
   return localStorage.getItem(SEEN_AS) ?? who?.topName ?? given;
 }
 export const keepPublicName = (name: string) => localStorage.setItem(SEEN_AS, name);

@@ -488,8 +488,9 @@ export class Game {
     return !this.led && !this.alone && phase !== "lobby" && phase !== "podium" && !here.size && [...this.players.values()].every((p) => now - p.left > KEPT_MS);
   }
 
-  /** For the leaderboard: those who play with an account and have something to show, best first. */
+  /** For the leaderboard: those who play with an account and have something to show, best first. None of a battle: it is won by regions, not points. */
   results(): NewResult[] {
+    if (this.state.battle) return [];
     return this.order().flatMap((p) => (p.account && p.score ? [{ userId: p.account, name: p.name, score: p.score, hits: p.hits, alone: false }] : []));
   }
 
