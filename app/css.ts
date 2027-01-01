@@ -6,10 +6,12 @@
 /** One part of a selector: "button.btn:not(.small)". `up`: what lies between it and the part before it, any depth or a direct child. */
 export interface Part { tag?: string; id?: string; classes?: string[]; attrs?: [name: string, how: "" | "=" | "$=" | "^=" | "*=", value: string][]; is?: Part[][][]; not?: Part[][]; state?: string[]; /** What stands right before it: "li + li". */ after?: Part[]; /** What is to be in it, by the names in Sheet.asks: one of each. */ has?: string[][]; up?: ">" | " " }
 /** `at`: the conditions of the screen. `weight`: which of two rules counts. `last`: the element it is about is the last part. */
-export interface Rule { at?: string; parts: Part[]; pseudo?: "before" | "after"; weight: number; says: [name: string, value: string][] }
+/** What is before what is in an element, after it, or in a field where nothing is written yet. */
+export type Pseudo = "before" | "after" | "placeholder";
+export interface Rule { at?: string; parts: Part[]; pseudo?: Pseudo; weight: number; says: [name: string, value: string][] }
 export interface Sheet { rules: Rule[]; /** What rules ask of what is in an element: ":has(> .btn)". A first part with `up` is right in it. */ asks: Record<string, Part[]>; frames: Record<string, [at: number, says: [string, string][]][]> }
 
-const PSEUDO = /::(before|after)$/;
+const PSEUDO = /::(before|after|placeholder)$/;
 /** No finger does these, or they are of another page. */
 const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.(?:wall|scene|desk)(?![\w-])|\.big-|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover/;
 /** What an element asks of its place among those beside it. */

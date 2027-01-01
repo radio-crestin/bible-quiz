@@ -2,7 +2,7 @@
  * What an element of the website's screens looks like as a part of the phone: the rules of the style sheets (app/css.ts) that are about it, as React Native's own styles.
  * An element knows those around it, so a rule about ".card .tile" counts here as in a browser. What was worked out once is kept: an element that is drawn again is only looked up.
  */
-import { BESIDE, type Part, type Rule, type Sheet } from "./css";
+import { BESIDE, type Part, type Pseudo, type Rule, type Sheet } from "./css";
 
 /** The phone's screen in its own points, and how much of each edge its notch and its bars take. */
 export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number; /** Android makes each size of letters a whole number of its dots, always the larger one: so many dots a point has. */ dots?: number; /** How wide the window is that an element is in, where the style sheets measure by it. */ holder?: number }
@@ -53,6 +53,8 @@ export interface Look {
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
   paint?: Paint;
+  /** The colour of what a field asks for while nothing is written in it. */
+  hint?: string;
 }
 /** A row: a part of the room that is left, so high, or as high as what is in it, and then at most so high. */
 type Row = { flex: number; least: number } | { size: number | string } | { most?: string; gives: boolean };
@@ -235,7 +237,7 @@ class Reading {
     if (images.length) box.experimental_backgroundImage = images.map((layer) => this.gradient(layer.replace(/\)[^)]*$/, ")"))).join(", ");
     const colour = last.find((word) => /^#|^rgb|^hsl|^(white|black|transparent|currentColor)$/i.test(word) || word === "none");
     if (colour === "none" || (!colour && !images.length)) delete box.backgroundColor;
-    else if (colour) box.backgroundColor = /currentcolor/i.test(colour) ? this.env.text.color : colour;
+    else if (colour) box.backgroundColor = colour;
   }
   font(value: string) {
     const { text } = this.look;
@@ -321,7 +323,7 @@ class Reading {
         if (!edge) for (const one of ["Top", "Right", "Bottom", "Left"]) { delete box[`border${one}Width`]; delete box[`border${one}Color`]; } // all four are said anew
         box[`border${edge}Width`] = value === "none" ? 0 : wide ?? 0;
         if (!edge && /dashed|dotted/.test(value)) box.borderStyle = /dashed/.test(value) ? "dashed" : "dotted";
-        if (colour) box[`border${edge}Color`] = /current/i.test(colour) ? env.text.color : colour;
+        if (colour) box[`border${edge}Color`] = colour;
         return;
       }
       case "border-width": this.four("border", value, "Width"); return;
@@ -372,7 +374,7 @@ class Reading {
       case "white-space": if (value === "nowrap") this.look.lines = 1; else delete this.look.lines; return;
       case "-webkit-line-clamp": this.look.lines = Number(value) || undefined; return;
       // A part of a drawing.
-      case "fill": case "stroke": (this.look.paint ??= {})[name] = /^currentcolor$/i.test(value) ? (env.text.color as string) : value; return;
+      case "fill": case "stroke": (this.look.paint ??= {})[name] = value; return;
       case "stroke-width": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).strokeWidth = px; return; }
       case "stroke-linejoin": case "stroke-linecap": (this.look.paint ??= {})[camel(name) as "strokeLinejoin"] = value; return;
       case "--as": this.its.as = value; return;
@@ -399,6 +401,8 @@ class Reading {
   }
 }
 
+/** "currentColor" is the colour of its own letters, which may be said after it. */
+const coloured = <T extends Style | Paint | undefined>(look: T, colour: string): T => { const all = look as Style | undefined; for (const name in all) if (typeof all[name] === "string" && /currentcolor/i.test(all[name])) all[name] = all[name].replace(/currentcolor/gi, colour); return look; };
 /** Movements, as Reanimated's own CSS animations and transitions take them: they run beside JavaScript. The curves stay words until app/elements.tsx needs them. */
 function moving(reading: Reading): Style {
   const { moves, world } = reading, out: Style = {}, ms = (one: string) => sum(one, world.screen, 1)?.px ?? 0, time = /^-?[\d.]+m?s$|^calc\(/;
@@ -412,7 +416,8 @@ function moving(reading: Reading): Style {
       for (const [at, says] of world.frames[name]!) {
         const frame = new Reading(reading.env, world, reading.up);
         for (const [what, value] of says) frame.say(what, value);
-        const { box, text } = frame.look, transform = frame.transform();
+        const { box, text } = frame.look, transform = frame.transform(), colour = text.color ?? reading.look.text.color ?? reading.env.text.color;
+        coloured(box, colour), coloured(frame.look.paint, colour);
         paint.push([at, { ...frame.look.paint, ...(box.opacity !== undefined && { opacity: box.opacity }) }]);
         frames[`${Math.round(at * 1000) / 10}%`] = { ...box, ...(text.color && { color: text.color }), ...(transform ? { transform } : says.some(([what]) => what === "transform") && { transform: [{ translateY: 0 }] }) };
       }
@@ -506,7 +511,7 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
   const classes = named.split(/\s+/).filter(Boolean), node = { tag, id: attrs.id, classes, attrs, up, kids: new Map<string, Node>(), world } as unknown as Node;
   const its = world.find(tag, classes).filter((rule) => meets(node, rule.parts)), own = style ? Object.entries(style).filter(([, value]) => value !== undefined && value !== null).map(([name, value]): [string, string] => [name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), typeof value === "number" && !name.startsWith("--") && !/^(opacity|zIndex|flex|fontWeight|lineHeight|order|scale)/.test(name) ? `${value}px` : String(value)]) : [];
   const from = up?.env ?? { size: REM, vars: {}, text: {}, line: 1.35 };
-  const worn = (says: [string, string][][], pseudo?: "before" | "after", parent = up): { env: Env; look: Look } => {
+  const worn = (says: [string, string][][], pseudo?: Pseudo, parent = up): { env: Env; look: Look } => {
     // Its names first, as every other word may use them; then the size of its letters, as "em" is a part of it.
     const base = pseudo ? node.env : from, vars = { ...base.vars };
     const names = new Map<string, string>();
@@ -521,16 +526,19 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
     reading.look.text.fontSize = size;
     return done(reading, node, base, pseudo);
   };
-  const of = (pseudo?: "before" | "after") => its.filter((rule) => rule.pseudo === pseudo).map((rule) => rule.says);
+  const of = (pseudo?: Pseudo) => its.filter((rule) => rule.pseudo === pseudo).map((rule) => rule.says);
   Object.assign(node, worn([...of(), own]));
   node.box = { node, inWords: false };
   for (const pseudo of ["before", "after"] as const) {
     const says = of(pseudo);
     if (says.some((all) => all.some(([name, value]) => name === "content" && value !== "none"))) { const { look } = worn(says, pseudo, node); if (!look.hidden) node.look[pseudo] = look; }
   }
+  if (/^(input|textarea)$/.test(tag)) { const { text, box } = worn(of("placeholder"), "placeholder", node).look; node.look.hint = faint(text.color, box.opacity ?? 1); }
   up?.kids.set(key, node);
   return node;
 }
+/** A colour that lets so much through: "#fff" and .85 are "#ffffffd9". */
+const faint = (colour: string, much: number) => { const [, hex] = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour) ?? []; return hex && much < 1 ? `#${hex.length === 3 ? hex.replace(/./g, "$&$&") : hex}${Math.round(much * 255).toString(16).padStart(2, "0")}` : colour; };
 
 /** Whether it is moved with what is in a window or in a part of the page, and not with the page. */
 const inWindow = (node: Node): boolean => { for (let one = node.up; one; one = one.up) if (one.tag === "dialog" || one.look.scroll === "y") return true; return false; };
@@ -579,6 +587,9 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     else if (parent.columns) { if (across) box.alignSelf = across; if ((self ?? parent.box.gridAlign) === "stretch" && box.height === undefined) box.flexGrow = 1; }
     if (inRow && box.flexShrink === undefined && box.width === undefined) box.flexShrink = 1; // as in CSS, where words in a line give way
     if (parent.mode === "block" && !box.alignSelf && (/^inline/.test(display) || (BLOCK_ENDS.has(node.tag) && !/^(block|flex|grid)$/.test(display) && box.width === undefined))) box.alignSelf = { center: "center", right: "flex-end" }[base.text.textAlign as string] ?? "flex-start";
+    // Of a row that is only as wide as what is in it, a share of the room is a share of nothing.
+    if (parent.row && box.flexBasis === 0 && parent.box.width === undefined && parent.box.minWidth === undefined && /^(flex-start|center|flex-end)$/.test(parent.box.alignSelf ?? "")) box.flexBasis = "auto";
+    if (look.row && !inRow && box.width === undefined && /^(flex-start|center|flex-end)$/.test(box.alignSelf ?? "")) box.maxWidth ??= "100%"; // as wide as what is in it, but no wider than there is room
     const row = parent.rows?.[Number(node.attrs[":row"] ?? NaN)];
     if (row && box.height === "100%") delete box.height; // all of its row, and not of the grid
     if (row) Object.assign(box, box.height === undefined ? inRowOf(row) : {});
@@ -586,6 +597,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   }
   const transform = reading.transform();
   if (transform) box.transform = transform;
+  coloured(box, text.color ?? base.text.color), coloured(look.paint, text.color ?? base.text.color);
   Object.assign(box, moving(reading));
   // A phone counts the least height as where growing begins, a browser only as its floor: the floor of what has its share of the room is left out, as it is for the smallest screens.
   const least = parent?.row ? "minWidth" : "minHeight";

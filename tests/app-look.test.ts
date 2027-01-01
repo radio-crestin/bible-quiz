@@ -34,6 +34,28 @@ test("the rule that counts is the one that would count in a browser", () => {
   expect(last(made(".a { width: auto !important; } .b .a { width: 100%; }"), ["div", "b"], ["p", "a"]).box.width).toBeUndefined();
 });
 
+test("the colour of its own letters, which may be said after it is used", () => {
+  const world = made(".on { color: #fff; } .tick { box-shadow: inset 0 0 0 3px currentColor; border: 2px solid currentColor; background: currentColor; fill: currentColor; animation: glow 1s; } .tick.dark { color: #112; } @keyframes glow { to { border-color: currentColor; } }");
+  for (const [named, colour] of [["tick", "#fff"], ["tick dark", "#112"]] as const) {
+    const { box, paint } = last(world, ["div", "on"], ["i", named]);
+    expect([box.boxShadow, box.borderTopColor ?? box.borderColor, box.backgroundColor, paint!.fill, (box.ways as Way[])[0]!.frames["100%"]!.borderColor]).toEqual([`inset 0px 0px 0px 3px ${colour}`, colour, colour, colour, colour]);
+  }
+});
+
+test("a field asks for something in the colour that the style sheets give to that", () => {
+  const world = made("::placeholder { color: #626f8b; opacity: 1; } .tile { color: #fff; } .tile textarea::placeholder { color: inherit; opacity: .85; }");
+  expect(last(world, ["form"], ["input"]).hint).toBe("#626f8b");
+  expect(last(world, ["div", "tile"], ["textarea"]).hint).toBe("#ffffffd9");
+  expect(last(world, ["div", "tile"], ["p"]).hint).toBeUndefined();
+});
+
+test("keys that share a row share its width, unless the row is only as wide as they are", () => {
+  const world = made(".tabs { display: flex; } .tabs button { flex: 1 1 0; } .window .tabs { justify-self: start; } .window { display: grid; }");
+  expect(last(world, ["div"], ["div", "tabs"], ["button"]).box.flexBasis).toBe(0);
+  expect(last(world, ["div", "window"], ["div", "tabs"], ["button"]).box).toMatchObject({ flexGrow: 1, flexBasis: "auto" });
+  expect(last(world, ["div", "window"], ["div", "tabs"]).box).toMatchObject({ alignSelf: "flex-start", maxWidth: "100%" });
+});
+
 test("what is in an element, and what stands beside it, can be asked for", () => {
   const world = made(".way:has(:checked) { opacity: .5; } li + li { border-top: 2px solid #abc; } .x > :first-child { flex: 1; } li:nth-child(2) { z-index: 4; }");
   expect(last(world, ["label", "way"]).box.opacity).toBeUndefined();
@@ -185,6 +207,13 @@ test("lines are counted as they will be drawn", () => {
 test("all of the website's own style sheets can be read", async () => {
   const sheet: Sheet = await sheetOf(), world = worldOf(sheet, PHONE);
   expect(sheet.rules.length).toBeGreaterThan(1500);
+  // No word that only a browser knows reaches the phone: one in a colour that moves takes the whole screen down.
+  const left = new Set<string>(), look = (at: string, all: object) => { for (const [name, value] of Object.entries(all)) if (typeof value === "string" ? /currentcolor|inherit|var\(|calc\(|env\(/i.test(value) : value && typeof value === "object" && !(name in { kids: 1 })) typeof value === "string" ? left.add(`${at} ${name}: ${value}`) : look(at, value); };
+  for (const { parts } of sheet.rules) {
+    const node = parts.reduce<Node | null>((up, { tag, classes, attrs, state }) => nodeOf(up, world, tag ?? "div", classes?.join(" "), Object.fromEntries([...(attrs ?? []).map(([name, , value]) => [name, value]), ...(state ?? []).map((one) => [`:${one}`, ""])])), nodeOf(null, world, "body", "stage"))!;
+    look([node.tag, ...node.classes].join("."), [node.look.box, node.look.text, node.look.paint ?? {}]);
+  }
+  expect([...left]).toEqual([]);
   for (const [tag, named] of [["div", "play"], ["button", "tile pink"], ["button", "btn big"], ["div", "card"], ["dialog", ""], ["header", "top"]] as const) {
     const { box, text } = nodeOf(nodeOf(null, world, "body", "stage"), world, tag, named).look;
     for (const [name, value] of Object.entries({ ...box, ...text })) if (typeof value === "number") expect([name, Number.isFinite(value)]).toEqual([name, true]);
