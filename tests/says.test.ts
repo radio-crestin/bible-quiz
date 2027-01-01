@@ -6,8 +6,10 @@ const nothing = () => {};
 const played = { localStorage: { getItem: () => null, setItem: nothing, removeItem: nothing }, location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), navigator: { languages: ["ro"], language: "ro", userAgent: "" } };
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { mapSays } = await import("../src/client/battle");
-afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
+const { mapSays } = await import("../src/client/battle"), { lang } = await import("../src/client/words");
+const spoke = lang.value;
+lang.set("ro"); // another test in the same run may have loaded the words in English
+afterAll(() => { lang.set(spoke); for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;
 /** Dan's side, 1, has just won the region of `from`. */

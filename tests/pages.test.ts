@@ -892,6 +892,7 @@ describe("in a game", () => {
     await page.goto(`${SITE}/${code}`);
     await page.fill("#name", "Rut");
     await goIn(page);
+    await host.until((s) => s.view?.players === 2); // whoever comes after the start only watches
     host.next();
     const place = page.locator("header .my-score .my-place"), ready = page.locator("button.tile:not([disabled])").first();
     await ready.waitFor();
