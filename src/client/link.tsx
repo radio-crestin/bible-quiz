@@ -45,7 +45,7 @@ function LinkWindow({ what: { url, name, hint, open, asks }, onClose }: { what: 
   const more = () => void navigator.share({ title: name, text: t.shareWords, url }).then(gone, () => {});
   return (
     <Dialog label={title} onClose={onClose}>
-      <div class="share"><small>{name}</small><h2>{title}</h2><p>{hint}</p>
+      <div class="share"><small>{name}</small><h2>{title}</h2>{!failed && <p>{hint}</p>}
         {failed && <p class="error" role="alert">{failed}</p>}
         {!on ? (asks || failed) && <button type="button" class="btn big" disabled={busy} onClick={start}>{failed ? t.again : <><Icon name="share" />{t.share}</>}</button> : (
           <>

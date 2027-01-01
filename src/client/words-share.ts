@@ -9,6 +9,7 @@ export const SHARE = {
   shareGameHint: ["Cine deschide linkul intră în acest joc.", "Whoever opens the link joins this game."],
   theLink: ["Linkul", "The link"],
   shareMore: ["Alte aplicații", "Other apps"],
+  linkStopped: ["Cei care au grijă de site au închis linkul acestui concurs. Dacă crezi că este o greșeală, scrie-ne la {email}.", "Those who look after the site closed the link of this quiz. If you think this is a mistake, write to us at {email}."],
   standsLink: ["Se joacă prin link", "Open by link"],
 
   shareQuiz: ["Fă-l public", "Make it public"],

@@ -20,8 +20,8 @@ import { seek } from "./seek";
 
 const PER_PERSON = 200;
 
-export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "taken" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full";
-const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, taken: 409, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429 } as const;
+export type Fault = "signin" | "missing" | "invalid" | "changed" | "owner" | "full" | "taken" | "problems" | "slow" | "mail-often" | "mail-full" | "big" | "kind" | "room" | "busy" | "away" | "preparing" | "ai" | "ai-often" | "ai-nobody" | "ai-full" | "stopped";
+const STATUS = { signin: 401, owner: 403, missing: 404, changed: 409, invalid: 422, problems: 422, full: 429, taken: 409, slow: 429, "mail-often": 429, "mail-full": 429, big: 413, kind: 415, room: 429, busy: 429, away: 503, preparing: 409, ai: 503, "ai-often": 429, "ai-nobody": 429, "ai-full": 429, stopped: 403 } as const;
 
 /** Something the person can understand and act on; the panel has words for each. */
 export class Refused extends Error {
@@ -45,8 +45,8 @@ export interface Subject { theme: NonNullable<Quiz["theme"]> | null; about: Quiz
 export interface Shelf { theme?: string; about?: string; from?: number; count?: number }
 export interface QuizFull { id: string; version: number; public: boolean; mine: boolean; shared?: Shared; quiz: Quiz; problems: ReturnType<typeof quizProblems> }
 
-interface Row { id: string; owner_id: string | null; public: number; version: number; data: string; share: string | null; share_why: string | null; linked: boolean }
-const COLUMNS = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, version: quizzes.version, data: quizzes.data, share: quizzes.share, share_why: quizzes.shareWhy, linked: quizzes.linked };
+interface Row { id: string; owner_id: string | null; public: number; version: number; data: string; share: string | null; share_why: string | null; linked: boolean; link_stopped: boolean }
+const COLUMNS = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, version: quizzes.version, data: quizzes.data, share: quizzes.share, share_why: quizzes.shareWhy, linked: quizzes.linked, link_stopped: quizzes.linkStopped };
 export const standingOf = (row: Pick<Row, "public" | "share">): Standing => (row.public ? "public" : row.share === "waiting" || row.share === "refused" ? row.share : "private");
 const sharedOf = (row: Pick<Row, "public" | "share" | "share_why" | "linked">): Shared => ({ standing: standingOf(row), asked: Boolean(row.public) || row.share !== null, ...(row.share_why && { why: row.share_why }), ...(row.linked && { link: true }) });
 /**
@@ -395,8 +395,10 @@ export class Quizzes {
   async link(id: string): Promise<QuizFull> {
     const row = await this.writable(id);
     if (row.linked || (row.public && row.owner_id === null)) return full(row, this.viewer); // the address of a ready one is everybody's already
+    const { owner } = this.viewer!;
+    if (row.link_stopped && !owner) throw new Refused("stopped"); // by the site's owner (admin.ts), who alone opens it again
     if (full(row, this.viewer).problems.length) throw new Refused("problems"); // nobody could play it
-    const [said] = await this.db.write((db) => db.update(quizzes).set({ linked: true }).where(eq(quizzes.id, id)).returning(COLUMNS));
+    const [said] = await this.db.write((db) => db.update(quizzes).set({ linked: true, linkStopped: false }).where(and(eq(quizzes.id, id), owner ? undefined : eq(quizzes.linkStopped, false))).returning(COLUMNS));
     if (!said) throw new Refused("missing");
     return full(said, this.viewer);
   }

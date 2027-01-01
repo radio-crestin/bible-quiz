@@ -719,6 +719,7 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   await readAgain(c.get("at"));
   return c.json(quiz);
 });
+app.put("/api/admin/quizzes/:id/link", async (c) => c.json(await admin(c).link(c.req.param("id"), z.object({ on: z.boolean() }).parse(await body(c)).on)));
 app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
 app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
 const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));

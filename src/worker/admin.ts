@@ -22,7 +22,7 @@ const DAYS = 84;
 /** Who made a quiz; null: it is one of the site's own. */
 export interface Maker { name: string; email: string }
 export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
-export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
+export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Whether others can play it by its link, though it is not public. "stopped": the owner closed it. */ link: "open" | "stopped" | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
 export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
@@ -121,11 +121,11 @@ export class Admin {
   }
 
   async quiz(id: string): Promise<AdminQuizFull> {
-    const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy })
+    const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy, linked: quizzes.linked, link_stopped: quizzes.linkStopped })
       .from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).leftJoin(play, eq(play.quizId, quizzes.id)).where(eq(quizzes.id, id));
     if (!row) throw new Refused("missing");
     const quiz = quizSchema.parse(quizOf(row)), { files, waits } = await this.media.toPlay(quiz.slides);
-    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, files, waits };
+    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, link: row.public ? null : row.link_stopped ? "stopped" : row.linked ? "open" : null, files, waits };
   }
 
   /** Into the public list. `version` is the one that was read: if its maker changed it since, it has to be read again. */
@@ -134,12 +134,19 @@ export class Admin {
     if (quiz.version !== version || quiz.standing !== "waiting") throw new Refused("changed");
     if (quiz.problems.length) throw new Refused("problems");
     if (quiz.waits) throw new Refused("preparing");
-    return this.decide(id, version, { public: 1, share: null, shareWhy: null }, eq(quizzes.share, "waiting"));
+    return this.decide(id, version, { public: 1, share: null, shareWhy: null, linkStopped: false }, eq(quizzes.share, "waiting"));
   }
 
   /** Not into the public list, or out of it again. The site's own quizzes have a switch of their own, where they are edited. */
   async refuse(id: string, version: number, why: string): Promise<AdminQuizFull> {
     return this.decide(id, version, { public: 0, share: "refused", shareWhy: why || null }, and(isNotNull(quizzes.ownerId), or(eq(quizzes.public, 1), eq(quizzes.share, "waiting"))));
+  }
+
+  /** Closes the link its maker shared, or opens it again: what is not public is read by nobody before it is played, so this is how the owner takes it down. Only what was shared by link, and is not public. */
+  async link(id: string, on: boolean): Promise<AdminQuizFull> {
+    const done = await this.db.write((db) => db.update(quizzes).set({ linked: on, linkStopped: !on }).where(and(eq(quizzes.id, id), hidden, eq(on ? quizzes.linkStopped : quizzes.linked, true))).returning({ id: quizzes.id }));
+    if (!done.length) throw new Refused("changed");
+    return this.quiz(id);
   }
 
   private async decide(id: string, version: number, set: Partial<typeof quizzes.$inferInsert>, where: SQL | undefined) {

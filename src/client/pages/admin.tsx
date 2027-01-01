@@ -412,6 +412,7 @@ function Read({ id }: { id: string }) {
   const [failed, setFailed] = useState("");
   const [said, setSaid] = useState("");
   const [refusing, setRefusing] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [next, setNext] = useState<string | null>(null);
   const { act, busy, failed: refused } = useAct();
   const [site] = useState(shown); // the domain this quiz is on, for as long as it is open
@@ -436,12 +437,24 @@ function Read({ id }: { id: string }) {
     setNext(some[0]?.id ?? null);
     scrollTo(0, 0);
   });
+  const setLink = (on: boolean) => act(async () => {
+    try {
+      setQuiz(await call<AdminQuizFull>("PUT", ofDomain(`${at}/link`, site), { on }));
+      setSaid(on ? a.linkOpenNow : a.linkClosedNow);
+    } catch (e) {
+      if (!(e instanceof Failed && e.fault === "changed")) throw e;
+      await load();
+      setSaid(a.changedNow);
+    }
+    scrollTo(0, 0);
+  });
   if (!quiz) return <Page title={a.quizzes}>{failed ? <p class="error" role="alert">{failed}</p> : <Loading />}</Page>;
-  const { standing, maker, problems, why } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
+  const { standing, maker, problems, why, link } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
   const waits = standing === "waiting";
   return (
     <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[site, maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand-row"><Standing of={standing} /><div class="row">{standing === "public" && <button type="button" class="btn small quiet" onClick={() => shareQuiz({ id, title: quiz.quiz.title }, { site: site ?? undefined })}><Icon name="share" />{t.share}</button>}<a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div></div>
+      <div class="stand-row"><div class="row"><Standing of={standing} />{link && <span class="state-tag private">{link === "open" ? a.linkOpen : a.linkClosed}</span>}</div><div class="row">{standing === "public" && <button type="button" class="btn small quiet" onClick={() => shareQuiz({ id, title: quiz.quiz.title }, { site: site ?? undefined })}><Icon name="share" />{t.share}</button>}<a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}{link && <button type="button" class="btn small quiet" disabled={busy} onClick={() => (link === "open" ? setClosing(true) : void setLink(true))}>{link === "open" ? a.closeLink : a.openLink}</button>}</div></div>
+      {!waits && refused && <p class="error" role="alert">{refused}</p>}
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>
@@ -470,6 +483,15 @@ function Read({ id }: { id: string }) {
             <button type="button" class="btn" disabled={busy || quiz.waits || problems.length > 0} onClick={() => decide("approve", {}, a.approved)}><Icon name="check" />{a.approve}</button>
           </div>
         </div>
+      )}
+      {closing && (
+        <Dialog label={a.closeLinkAsk} onClose={() => setClosing(false)}>
+          <div class="share">
+            <h2>{a.closeLinkAsk}</h2>
+            <p>{a.closeLinkHint}</p>
+            <button type="button" class="btn" onClick={() => (setClosing(false), void setLink(false))}>{a.closeLink}</button>
+          </div>
+        </Dialog>
       )}
       {refusing && (
         <Dialog label={waits ? a.refuseAsk : a.takeOutAsk} onClose={() => setRefusing(false)}>

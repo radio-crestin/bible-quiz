@@ -69,7 +69,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
 | `PUT /api/quizzes/:id/public` | signed in | The quiz | The public list: refused to all but the owner |
 | `PUT /api/quizzes/:id/share` | signed in | The quiz | Asks for one's own quiz to be public, or takes it back |
-| `POST /api/quizzes/:id/link` | signed in | The quiz | Shares the link of one's own quiz: from then on whoever has the link may play it. Whether it is in the public list does not change |
+| `POST /api/quizzes/:id/link` | signed in | The quiz | Shares the link of one's own quiz: from then on whoever has the link may play it. Whether it is in the public list does not change. Not one whose link the site's owner closed |
 | `DELETE /api/quizzes/:id` | signed in | | Deletes one's own quiz |
 | `GET /api/quizzes/:id/top` | anyone | A public quiz's leaderboard: the name each account chose for it, its points and right answers, and whether it was a game alone. Not whose account | |
 | `GET /api/reports` | signed in | What players reported in one's own quizzes, without who wrote it | |
@@ -103,6 +103,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/admin/quizzes/:id` | owner | The quiz as saved | Any quiz, whoever made it: it stays theirs, and public or private as it was |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `PUT /api/admin/quizzes/:id/link` | owner | The quiz | Closes the link its maker shared, so nobody else plays it by it and its maker cannot open it again; or opens it again |
 | `GET /api/admin/warm-up` | owner | This domain's own warm-up questions, and whether they are used | |
 | `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether they are used |
 | `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
