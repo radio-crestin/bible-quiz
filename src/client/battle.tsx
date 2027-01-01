@@ -95,7 +95,7 @@ export function mapSays(view: View, shapes: Shapes | null, me?: Me | null): { ti
   if (pick?.side !== undefined) return { title: fill(t.takes, { who: who(pick.side) }) };
   if (!taken) return { title: t.noneTook, hint: t.noneTookHint };
   const region = secret ? took.map((one) => regionName(shapes, one.region)).join(" + ") : regionName(shapes, taken.region), from = !secret && taken.from !== FREE ? who(taken.from) : null;
-  const said = own(taken.side) ? (alone ? [t.youTook, t.youTookFrom] : [t.weTook, t.weTookFrom]) : [t.tookIt, t.tookFrom];
+  const said = own(taken.side) ? (alone ? [t.youTook, t.youTookFrom] : [t.weTook, t.weTookFrom]) : [t.tookIt, !own(taken.from) ? t.tookFrom : alone ? t.tookYours : t.tookOurs];
   return { title: fill(from ? said[1]! : said[0]!, { who: who(taken.side), region, from: from ?? "" }), hint: secret ? t.takeLastHint : undefined };
 }
 

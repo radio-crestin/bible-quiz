@@ -63,6 +63,8 @@ export const BATTLE = {
   tookIt: ["{who} a cucerit {region}!", "{who} won {region}!"],
   tookFrom: ["{who} a cucerit {region} de la {from}!", "{who} took {region} from {from}!"],
   youTook: ["Ai cucerit {region}!", "You won {region}!"],
+  tookYours: ["{who} a cucerit {region} de la tine!", "{who} took {region} from you!"],
+  tookOurs: ["{who} a cucerit {region} de la voi!", "{who} took {region} from your team!"],
   youTookFrom: ["Ai cucerit {region} de la {from}!", "You took {region} from {from}!"],
   weTook: ["Ați cucerit {region}!", "Your team won {region}!"],
   weTookFrom: ["Ați cucerit {region} de la {from}!", "Your team took {region} from {from}!"],
