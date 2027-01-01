@@ -64,7 +64,7 @@ export const canGoBack = () => at > 0;
 world.location = Object.defineProperties({}, Object.fromEntries(["origin", "host", "hostname", "protocol", "pathname", "search", "hash", "href"].map((name) => [name, { get: () => here()[name as "href"] }])));
 Object.assign(world.location, { assign: (to: string) => leaves.to(to), replace: (to: string) => leaves.to(to), reload: () => {} });
 /** Where a link leads: app/follow.ts. */
-export const leaves = { to: (_: string) => {} };
+export const leaves = { to: (_: string) => {}, keep: (_href: string, _name: string) => {} };
 
 // Whether somebody looks at the app.
 let looks = AppState.currentState !== "background";

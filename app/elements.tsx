@@ -329,7 +329,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
     const event = happened(me);
     props.onClick?.(event);
     if (event.defaultPrevented) return;
-    if (props.href) leaves.to(props.href);
+    if (props.href) typeof props.download === "string" ? leaves.keep(props.href, props.download) : leaves.to(props.href);
     if (sends) form?.send();
     if (tag === "label") label.current.act?.();
   });
