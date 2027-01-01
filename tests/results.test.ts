@@ -3,7 +3,7 @@ import type { Slide } from "../src/shared/quiz";
 import { KEPT_DAYS, countedAlone } from "../src/shared/results";
 import type { Database } from "../src/host/db";
 import { START } from "../src/shared/rating";
-import { best, ladderOf, moveRatings, ratingOf, ratingsOf } from "../src/worker/rating";
+import { claimGuest, forgetGuests, guestRatingsOf, ladderOf, moveGuests, moveRatings, ranking, ratingOf, ratingsOf } from "../src/worker/rating";
 import { type NewResult, Results } from "../src/worker/results";
 import { MOST_KEPT, keepGame, keptGames } from "../src/worker/solo";
 import { Media } from "../src/worker/media";
@@ -132,8 +132,7 @@ test("the place among all goes by the rating that online games move: everybody b
   expect([await place("a"), await place("d"), (await ratingOf(d1, "a"))!.games]).toEqual([[1068, 1], [992, 4], 13]);
   await moves(d1, { d: -5000 });
   expect(await place("d")).toEqual([0, 4]);
-  // The first game of a new account counts for it only once.
-  for (const by of [15, 30]) await moveRatings(d1, `first ${by}`, [{ userId: "e", by }], NOW, true);
+  await moves(d1, { e: 15 });
   expect(await ratingOf(d1, "e")).toEqual({ points: 1015, games: 1, at: NOW });
   // A game counts once, however often its room tells of it: it may have stopped in the middle of its end. Each time it hears the same.
   for (const by of [7, 7, 3]) expect([...(await moves(d1, { b: by, e: -by }, "one game"))].sort()).toEqual([["b", [995, 1002]], ["e", [1015, 1008]]]);
@@ -157,8 +156,41 @@ test("somebody sees the three above and the one below, and who passed them or wa
   // Whoever took themselves off, or has no name there, is nobody's neighbour and in no list; they alone see where they would stand.
   await db.run(`UPDATE "user" SET "onTop" = false WHERE id = 'a'`);
   await db.run(`UPDATE "user" SET "topName" = NULL WHERE id = 'c'`);
-  expect([await around(d1, "d"), await around(d1, "a"), (await best(d1)).map((r) => r.name)]).toEqual([["1 Name of d 1035 me", "2 Name of b 1025"], ["1 Name of a 1050 me", "2 Name of d 1035"], ["Name of d", "Name of b", "Name of e", "Name of ana"]]);
+  expect([await around(d1, "d"), await around(d1, "a"), (await ranking(d1, {})).flatMap((r) => (r.me ? [] : r.name))]).toEqual([["1 Name of d 1035 me", "2 Name of b 1025"], ["1 Name of a 1050 me", "2 Name of d 1035"], ["Name of d", "Name of b", "Name of e", "Name of ana"]]);
   expect(await around(d1, "c")).toEqual(["1 Name of d 1035", "2  1030 me", "3 Name of b 1025"]);
+});
+
+test("the ranking is one list with whoever asks in it, by name only where the others see them; somebody without an account has a place too, which only they see", async () => {
+  const { db, d1 } = await tables(), list = async (who: { userId?: string; guest?: string }) => (await ranking(d1, who)).map((r) => `${r.place} ${r.name || "-"} ${r.points}${r.me ? " me" : ""}`);
+  expect([await list({}), await list({ userId: "a" }), await list({ guest: "g" })]).toEqual([["1 - 1000 me"], ["1 - 1000 me"], ["1 - 1000 me"]]); // nobody has played yet
+  await db.run(`UPDATE "user" SET "topName" = 'Name of ' || id`);
+  await moves(d1, { a: 30, b: 10, c: -10 });
+  expect(await list({ userId: "b" })).toEqual(["1 Name of a 1030", "2 Name of b 1010 me", "3 Name of c 990"]);
+  for (const who of [{}, { userId: "d" }, { guest: "g" }]) expect(await list(who)).toEqual(["1 Name of a 1030", "2 Name of b 1010", "3 - 1000 me", "4 Name of c 990"]);
+  // A guest's games add up, each once, and never fall under nothing.
+  const plays = (by: Record<string, number>, game: string = crypto.randomUUID()) => moveGuests(d1, game, Object.entries(by).map(([guest, by]) => ({ guest, by })), NOW);
+  for (const by of [25, 25, 9]) expect([...(await plays({ g: by, h: -by }, "one game"))].sort()).toEqual([["g", [1000, 1025]], ["h", [1000, 975]]]);
+  await plays({ g: 15, h: -5000 });
+  expect([...(await guestRatingsOf(d1, ["g", "h", "i"]))]).toEqual([["g", 1040], ["h", 0], ["i", START]]);
+  expect([await list({ guest: "g" }), (await list({ userId: "a" })).length, (await list({ guest: "h" })).at(-1)]).toEqual([["1 - 1040 me", "2 Name of a 1030", "3 Name of b 1010", "4 Name of c 990"], 3, "4 - 0 me"]);
+  // Whoever took themselves off alone sees where they are.
+  await db.run(`UPDATE "user" SET "onTop" = false WHERE id = 'a'`);
+  expect([await list({ userId: "a" }), await list({ userId: "b" })]).toEqual([["1 - 1030 me", "2 Name of b 1010", "3 Name of c 990"], ["1 Name of b 1010 me", "2 Name of c 990"]]);
+  await plays({ even: 10 });
+  expect(await list({ guest: "even" })).toEqual(["1 - 1010 me", "1 Name of b 1010", "3 Name of c 990"]); // the same place for the same points
+});
+
+test("what somebody won and lost without an account goes to the first that they make, once, and is forgotten where the account has played already, or after 30 days", async () => {
+  const { db, d1 } = await tables(), left = async () => (await db.query("SELECT guest FROM guest_rating ORDER BY 1").all()).map((r) => r.guest);
+  for (const by of [20, -4]) await moveGuests(d1, crypto.randomUUID(), [{ guest: "g", by }, { guest: "h", by: 40 }], NOW);
+  await claimGuest(d1, "a", "g");
+  expect([await ratingOf(d1, "a"), await left()]).toEqual([{ points: 1016, games: 2, at: NOW }, ["h"]]);
+  for (const guest of ["g", "h", "nobody's"]) await claimGuest(d1, "a", guest);
+  expect([(await ratingOf(d1, "a"))!.points, await left()]).toEqual([1016, []]); // better points from elsewhere don't take the place of its own
+  await moveGuests(d1, "old", [{ guest: "old", by: 1 }], NOW - 30 * DAY - 1);
+  await moveGuests(d1, "new", [{ guest: "new", by: 1 }], NOW - 30 * DAY + HOUR);
+  await forgetGuests(d1, NOW);
+  expect(await left()).toEqual(["new"]);
 });
 
 test("both places are found quickly among very many players", async () => {
@@ -170,9 +202,10 @@ test("both places are found quickly among very many players", async () => {
   await db.run(`UPDATE "user" SET "topName" = id WHERE id LIKE 'u%'`);
   await db.run("ANALYZE result");
   const began = performance.now();
-  const [[here], all] = await Promise.all([results.mine({ ...of("u19999"), quizId: "q3" }, NOW), ladderOf(d1, "u19999", 9)]), took = performance.now() - began;
+  const [[here], all] = await Promise.all([results.mine({ ...of("u19999"), quizId: "q3" }, NOW), ladderOf(d1, "u19999", 9)]), low = (await ranking(d1, { userId: "u19999" })).at(-1)!, took = performance.now() - began;
   console.log(`places among 20,000 people with 180,000 results: ${Math.round(took)} ms`);
   expect([here!.place, all.was, all.rungs.map((r) => [r.place, r.points, r.me, r.passed])]).toEqual([19_999, 19_992, [[19_996, 5, false, undefined], [19_997, 4, false, undefined], [19_998, 3, false, undefined], [19_999, 2, true, undefined], [20_000, 1, false, undefined]].map(([place, points, me]) => [place, points, me, (points as number) > 2 ? true : undefined])]);
+  expect(low).toEqual({ place: 19_999, name: "u19999", points: 2, me: true });
   expect(took).toBeLessThan(2000);
 });
 

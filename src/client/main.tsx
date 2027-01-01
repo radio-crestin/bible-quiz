@@ -30,6 +30,7 @@ import { Panel } from "./pages/panel";
 import { PaperPage } from "./pages/paper";
 import { Play } from "./pages/play";
 import { AllQuizzes, QuizPage } from "./pages/quiz";
+import { Ranking } from "./pages/ranking";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
@@ -49,6 +50,7 @@ const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],
+  [/^\/top$/, () => <Ranking />, "page"],
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "page"],
   [/^\/quiz\/([\w-]+)$/, (id) => <QuizPage key={id} id={id} />, "page"],
   [/^\/quizzes(?:\/([\w-]+))?$/, (theme) => <AllQuizzes theme={theme} />, "page"],

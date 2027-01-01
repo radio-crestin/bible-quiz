@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test as each 
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Locator, type Page, chromium } from "playwright-core";
 import { THINGS } from "../src/shared/names";
+import { secretHash } from "../src/worker/hashes";
 import { Person, READY, SITE, Seat, sql, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
@@ -159,8 +160,8 @@ describe("before a game", () => {
     expect(await page.evaluate("document.activeElement?.matches('.find-box input')")).toBe(true);
     await field.fill("Gideon");
     await page.waitForFunction((all) => !["", "Searching…", all].includes(document.querySelector(".find-order [role=status]")!.textContent!), all);
-    await page.locator(".menu").getByRole("link", { name: "Results" }).click();
-    await at(page, "/en/results");
+    await page.locator(".menu").getByRole("link", { name: "Ranking" }).click();
+    await at(page, "/en/top");
     await page.goBack();
     expect(await field.inputValue()).toBe("Gideon");
     await page.locator(".find-box button").click();
@@ -1128,7 +1129,6 @@ describe("in a game", () => {
     // Off: no place is told, only the way back.
     await page.goto(`${SITE}/en/results`);
     await page.locator(".own").nth(1).locator("li").nth(1).waitFor(); // both games alone
-    await page.getByText("The best online").waitFor();
     await page.getByRole("switch").click();
     await button(page, "Take me off").click();
     await page.getByText("You won't be on the leaderboard.").waitFor();
@@ -1151,7 +1151,7 @@ describe("in a game", () => {
     await page.getByRole("button", { name: "Let's start sooner" }).click();
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 15_000 });
     friend.answer(1); // the question closes once everybody has answered
-    await end(page).getByText("Sign in to keep your points and your place in the ranking.").waitFor({ timeout: 25_000 });
+    await end(page).getByText("Make an account to keep your points and your place in the ranking.").waitFor({ timeout: 25_000 });
     expect([await board(), await page.locator("main.finish h1").innerText(), await end(page).locator(".moved").innerText()]).toEqual([[], "You won!", expect.stringMatching(/Your online score[\s\S]*1,020[\s\S]*\+20/)]);
     // The other one wants to play them again, and they see it beside their own button for that.
     const again = (await new Person().send("POST", "/api/online/again", { code, id: friend.joined!.id, token: friend.joined!.token })).body.code;
@@ -1171,6 +1171,27 @@ describe("in a game", () => {
     await button(page, "I want a rematch").click();
     await at(page, `/en/${again}`);
   })), 60_000);
+
+  test("the ranking is one list with whoever looks at it, also without an account: what they won online is there, and goes with them into the account they make; their own results are a page of their own", () => visit(async (page) => {
+    const mine = page.locator(".ranking li.me"), opens = async () => { await page.goto(`${SITE}/en/top`); await mine.waitFor(); };
+    await page.goto(`${SITE}/en/`);
+    await page.locator(".menu").getByRole("link", { name: "Ranking" }).click();
+    await mine.waitFor();
+    expect([await page.locator("main h1").innerText(), await page.locator("main ol, main ul, main h2").count(), await mine.count(), await mine.locator("strong").innerText(), await mine.locator("b").innerText()]).toEqual(["Ranking", 1, 1, expect.stringMatching(/^You\s*Only you see your place\. Sign in$/), expect.stringMatching(/^1,000\s*points$/)]);
+    const key = crypto.randomUUID().replaceAll("-", "");
+    await sql(`INSERT INTO guest_rating (guest, points, games, at, game, was) VALUES ('${secretHash(key)}', 1234, 3, ${Date.now()}, 'x', 1200)`);
+    await page.evaluate((key) => localStorage.setItem("bq:guest", key), key); // as their online games left it
+    await opens();
+    expect(await mine.locator("b").innerText()).toMatch(/^1,234\s/);
+    await signUp(page, "Silver Fir");
+    await page.waitForFunction(() => localStorage.getItem("bq:guest") === null);
+    await opens();
+    expect([await mine.locator("strong").innerText(), await mine.locator("b").innerText()]).toEqual([expect.stringMatching(/^(Silver Fir\s*You|You\s*Only you see your place\. Change)$/), expect.stringMatching(/^1,234\s/)]);
+    await page.goto(`${SITE}/en/account`);
+    await page.locator('.my-account a[href="/en/results"]').click();
+    await page.locator("h1", { hasText: "My results" }).waitFor();
+    expect(await page.locator(".ranking, .my-rank").count()).toBe(0);
+  }));
 
   test("an account from before, whose name never stood beside those words, sees it so where a game alone starts, and comes on with that game, not with older ones", () => visit((page) => withQuiz(async (quizId, board) => {
     await signUp(page, "Old Oak");

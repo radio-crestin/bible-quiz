@@ -39,7 +39,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /.well-known/*` | anyone | Nothing | |
 | `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/now` | anyone | How many people are in games or about to play, and how many wait for others online: two numbers | |
-| `GET /api/ranking` | anyone | The best at playing online: the names that they have on the leaderboards, and their ratings. Nobody who took themselves off, or has no name there | |
+| `POST /api/ranking` | anyone | The best at playing online: the names that they have on the leaderboards, and their ratings. Nobody who took themselves off, or has no name there. And their own place among them, which nobody else is told: by their account, or without one by the random key of their browser | |
 | `GET /api/where` | anyone | The country that Cloudflare sees the asker in, for the map of a battle: theirs alone, and kept nowhere | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
@@ -51,6 +51,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/me/name` | signed in | | Their nickname, and their name on the leaderboards where the page said so beside it |
 | `POST /api/me/top` | signed in | | Whether they are on the leaderboards. Off, their results leave them at once |
 | `GET /api/me/rank` | signed in | Their own place among all who play online, with the three above and the one below: the place, the rating, the name shown on the leaderboards, and who passed them or was passed in their last game. Not whose account | |
+| `POST /api/me/rank` | signed in | | What the browser with this key won and lost online without an account becomes theirs, if they have played nothing online yet; else it is forgotten |
 | `POST /api/me/rated` | signed in | The key that says to one online game whose rating it moves. The others in it are not told | |
 | `GET /api/me/data` | signed in | All that is kept about them | |
 | `GET /api/me/alone` | signed in | The finished games they played alone, that their own account keeps | |
@@ -95,7 +96,6 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |
 | `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz, for a country's map, or for questions from the parts of the Bible that they chose; or leaves one that others wait in with only the parts that all of them chose |
 | `POST /api/online/again` | anyone | The code of the lobby where the rematch starts | As whoever has its player's key: says to the others of an online game that is over that they want a rematch |
-| `POST /api/games/:code/rating` | signed in | | As whoever has its player's key: the first online game of a new account moves its rating, where its player had none while they played |
 | `POST /api/results/key` | signed in | The key that says to an online game of one quiz which account plays, unless it took itself off the leaderboards | The name it is shown under there, typed beside the words that say so |
 | `GET /api/results` | anyone | The account's own results on the leaderboards, and those that this browser won before they belonged to accounts | |
 | `DELETE /api/results` | anyone | | The same: takes them off. An account's only from a page that was drawn for it, and while it is signed in |

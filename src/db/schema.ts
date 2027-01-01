@@ -139,6 +139,8 @@ export const questionRank = shared.table("question_rank", { question: text().pri
 
 /** How good each account is at playing online: migrations/0016_rating.sql. */
 export const rating = pgTable("rating", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), points: integer().notNull(), games: integer().notNull(), at: whole().notNull(), game: text().notNull(), was: integer().notNull() }, (t) => [index("rating_points").on(t.points.desc())]);
+/** The same of somebody without an account, by the hash of their browser's key: migrations/0018_guest_rating.sql. */
+export const guestRating = pgTable("guest_rating", { guest: text().primaryKey(), points: integer().notNull(), games: integer().notNull(), at: whole().notNull(), game: text().notNull(), was: integer().notNull() }, (t) => [index("guest_rating_at").on(t.at)]);
 
 /** Questions of the ready quizzes that are wrong or doubtful, and what the site's owner decided about them. What each part holds: migrations/0009_doubts.sql. */
 export const doubt = pgTable("doubt", {

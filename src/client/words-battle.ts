@@ -16,10 +16,9 @@ export const BATTLE = {
   // The way into a game
   startGame: ["Începe un joc", "Start a game"],
   whichGame: ["Ce vrei să joci?", "What would you like to play?"],
-  gameMapHint: ["Câștigi regiuni pe hartă", "Win regions of the map"],
+  gameMapHint: ["Răspunzi bine, câștigi regiuni", "Answer best, win regions"],
   gamePoints: ["Concurs cu puncte", "Quiz for points"],
-  gamePointsHint: ["Aduni cât mai multe puncte", "Collect the most points"],
-  howTo: ["Cum se joacă?", "How do you play?"],
+  gamePointsHint: ["Răspunzi repede, aduni puncte", "Answer fast, collect points"],
   whichParts: ["Din ce vrei întrebări?", "What should the questions be from?"],
   whichPartsHint: ["Alege cât de multe vrei. Le poți schimba oricând.", "Pick as many as you like. You can change them any time."],
   partsGoOn: ["Continuă", "Continue"],

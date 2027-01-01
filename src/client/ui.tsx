@@ -67,11 +67,11 @@ export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type
 
 /** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
-  { to: "/", icon: "game", name: "tabPlay", of: /^\/((top|quiz)\/.*|quizzes.*|play)?$/ },
-  { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
+  { to: "/", icon: "game", name: "tabPlay", of: /^\/(quiz\/.*|quizzes.*|play)?$/ },
+  { to: "/top", icon: "cup", name: "tabTop", of: /^\/top(\/|$)/ },
   { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
-  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login)$/ },
+  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login|results)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */

@@ -115,7 +115,7 @@ export function CopyLink({ text, label = t.copyLink, said = t.copied, look = "bt
 }
 
 /** A place on a board: the same on a phone during a game and on the public list. */
-export function Row({ place, id, name, me, note, children }: { place: number; id?: string; name: string; me?: boolean; note?: string; children: ComponentChildren }) {
+export function Row({ place, id, name, me, note, children }: { place: number; id?: string; name: string; me?: boolean; note?: ComponentChildren; children: ComponentChildren }) {
   return (
     <li class={`${place === 1 ? "first" : ""} ${me ? "me" : ""}`} aria-current={me || undefined}>
       <Medal place={place} />{id && isRobot({ id }) && <Icon name="robot" />}

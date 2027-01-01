@@ -154,7 +154,7 @@ export interface Report { question: Question; quizzes: { id: string; title: Text
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "join"; name: string; key?: string; rated?: string; shown?: boolean } // online: `rated`, the game moves the rating of the account that the site gave this key to; `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
+  | { t: "join"; name: string; key?: string; rated?: string; guest?: string; shown?: boolean } // online: `rated`, the game moves the rating of the account that the site gave this key to; `guest`, or the points that go with this key of a browser without an account; `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
   | { t: "ready" } // online, in the lobby: once everyone here says so, it starts
   | { t: "name"; name: string } // the same, by somebody whose result goes on no leaderboard: what the others see them as from now on

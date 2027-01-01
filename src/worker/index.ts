@@ -26,7 +26,7 @@ import { warmUpSchema } from "../shared/warm-up";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import type { Played } from "./game";
-import { accountKey, newSecret, ratingFor, secretHash } from "./hashes";
+import { accountKey, isGuestKey, newSecret, ratingFor, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { byLink, factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
@@ -51,7 +51,7 @@ import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { Results, type Whose } from "./results";
-import { best, ladderOf } from "./rating";
+import { claimGuest, ladderOf, ranking } from "./rating";
 import { easeFor, questionFacts } from "./ranks";
 import { forgetGames, keepGame, keptGames } from "./solo";
 import { drawFor, drawn } from "./random";
@@ -576,6 +576,7 @@ app.post("/api/online/again", async (c) => {
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const { quizId, battle, taste } = ASKS.ONLINE.parse(await body(c)), quiz = await toBattle(c, null, quizId, battle, { taste, byLink: false });
+  clock(c); // what its guests win is forgotten one day
   return c.json({ code: await meeting(c.env).enter(quiz.quizId!, quiz, homeOf(c), battle) });
 });
 
@@ -641,13 +642,6 @@ app.post(`${CODE}/top`, async (c) => {
   if (!(await roomOf(c.env, c.req.param("code")).rank(id, token, who.id, name))) throw new Refused("missing");
   return c.body(null, 204);
 });
-/** The online game that somebody without an account has just played moves the rating of the one they made at its end. */
-app.post(`${CODE}/rating`, async (c) => {
-  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  const who = need(await meOf(c)), { id, token } = seat.parse(await body(c));
-  if (!(await roomOf(c.env, c.req.param("code")).claimRating(id, token, who.id))) throw new Refused("missing");
-  return c.body(null, 204);
-});
 /** Where they stand among all who play online, with those just above and the one just below. `from`: their rating before the last game, to tell who was passed since. On one quiz their own result says it: /api/results?quiz=. */
 app.get("/api/me/rank", async (c) => {
   const { from } = z.object({ from: z.coerce.number().int().min(0).max(100_000).optional() }).parse(c.req.query());
@@ -659,8 +653,21 @@ app.post("/api/me/rated", async (c) => {
   const who = need(await meOf(c)), { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(await body(c));
   return c.json({ key: accountKey(c.env.BETTER_AUTH_SECRET, who.id, ratingFor(code)) }, 200, { "cache-control": "no-store" });
 });
-/** The best of all at playing online, by the names that they have on the leaderboards. */
-app.get("/api/ranking", async (c) => c.json(await best(c.env.DB)));
+const guest = z.string().refine(isGuestKey).transform(secretHash);
+/** The best of all at playing online, by the names that they have on the leaderboards, and whoever asks among them: the account that is signed in, or what goes with the key of a browser without one. */
+app.post("/api/ranking", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const asked = z.object({ guest: guest.optional() }).parse(await body(c));
+  return c.json(await ranking(c.env.DB, { userId: (await meOf(c))?.id, guest: asked.guest }), 200, { "cache-control": "no-store" });
+});
+/** What this browser won and lost online before there was an account. */
+app.post("/api/me/rank", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const who = whoseThis(c, need(await meOf(c))), asked = z.object({ guest }).parse(await body(c));
+  clock(c);
+  await claimGuest(c.env.DB, who.id, asked.guest);
+  return c.body(null, 204);
+});
 /** What an account played alone, for its own person. */
 app.get("/api/me/alone", async (c) => c.json(await keptGames(c.env.DB, need(await meOf(c)).id), 200, { "cache-control": "no-store" }));
 app.delete("/api/me/alone", async (c) => (await forgetGames(c.env.DB, whoseThis(c, need(await meOf(c))).id, c.req.query("game")), c.body(null, 204)));

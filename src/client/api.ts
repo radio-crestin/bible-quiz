@@ -113,9 +113,11 @@ const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, 
 export const LAST_NAME = "bq:name";
 /** Where it keeps what strangers see its player as, and what the site gave for that: see mine.ts. */
 export const SEEN_AS = "bq:seen-as", GIVEN = "bq:seen-as:given";
+/** What the points of this browser's player in the ranking go by, while they have no account: a random key, made with their first online game. */
+export const GUEST = "bq:guest";
 /** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees or is given the names it played with. */
 export function signedOut() {
-  for (const name of [LAST_NAME, SEEN_AS, GIVEN]) localStorage.removeItem(name);
+  for (const name of [LAST_NAME, SEEN_AS, GIVEN, GUEST]) localStorage.removeItem(name);
   forget();
   for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);

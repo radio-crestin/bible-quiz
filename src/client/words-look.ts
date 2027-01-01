@@ -4,7 +4,7 @@ import { HOME_LEAD } from "../shared/listed";
 export const LOOK = {
   menu: ["Meniu", "Menu"],
   tabPlay: ["Joacă", "Play"],
-  tabResults: ["Rezultate", "Results"],
+  tabTop: ["Clasament", "Ranking"],
   tabAccount: ["Cont", "Account"],
   heroLead: HOME_LEAD,
   enterGame: ["Intră în joc", "Join the game"],

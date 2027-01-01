@@ -6,7 +6,7 @@ import type { Ladder, Moved } from "../shared/rating";
 import { countedAlone } from "../shared/results";
 import { Failed, type Me, call, me, quizzes, useWho, wordsOf } from "./api";
 import { passOf } from "./live";
-import { keepName, myRank, myResults, onTopNow, setOnTop, soloGames, useName, useOnTop } from "./mine";
+import { claimGuest, keepName, myRank, myResults, onTopNow, setOnTop, soloGames, useName, useOnTop } from "./mine";
 import { useAct } from "./online";
 import { Rank } from "./rank";
 import { Icon, NameField, NameOnTop, useCount } from "./ui";
@@ -106,8 +106,7 @@ function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean })
   };
   /** A yes from before is only used while it still stands. */
   const start = async () => {
-    // They have made their account only now: this is its first online game.
-    if (rating && !rating.kept) await call("POST", `/api/games/${view.code}/rating`, passOf(view.code, "player")).catch((e) => { if (!isMissing(e)) throw e; });
+    if (rating && !rating.kept) await claimGuest(); // they have made their account only now
     if (!(await onTopNow())) return;
     if (me.value?.topName) await rank();
     else setNames(counts || Boolean(rating));
