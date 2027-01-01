@@ -40,6 +40,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /.well-known/*` | anyone | Nothing | |
 | `GET /api/app/updates` | anyone | The newest version of the app's own screens, if it is newer than the one that asks | |
 | `GET /hymns/:name` | anyone | One of the site's own hymns, for the app | |
+| `GET /tunes/:name` | anyone | One of the tunes that the game plays, for the app | |
 | `GET /api/site` | anyone | Whether Google and Apple sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |

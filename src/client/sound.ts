@@ -4,7 +4,7 @@ let audio: AudioContext | null = null;
 let out: GainNode;
 /** What goes on and on has the volume of the music, what strikes once that of the effects. The band, a tune, steps back for the rest; the tension under a question does not. */
 let band: GainNode, tension: GainNode, hits: GainNode;
-const TENSE = 1.65; // its files are quieter than the tunes
+const TENSE = 1.25; // it has the ear to itself
 let level = 1, hit = 1;
 let softUntil = 0, soft = 0.25, replaced = false; // the band is held back till then, to this part of its volume; or something else of the music plays instead
 let muted = localStorage.getItem("bq:muted") === "1";
@@ -12,6 +12,7 @@ let own: boolean | null = null; // whether somebody who plays alone here wants n
 const silent = () => own ?? muted;
 const watchers = new Set<() => void>();
 
+const GOES = 0.35, COMES = 0.8; // how slowly the band steps back, and is there again: after three times as many seconds nearly all of it is
 const LOUD = 1.5; // before the compressor, which keeps many sounds at once from crackling
 /** A video is on, with a sound of its own: the music and the tension under a question are silent meanwhile. */
 let film = false;
@@ -61,19 +62,20 @@ function renew() {
   old.onstatechange = null;
   void old.close?.().catch(() => {});
   audio = null;
+  softUntil = 0; // the next one counts its seconds from the start
   for (const forget of renewed) forget();
 }
 const tell = () => watchers.forEach((w) => w());
-/** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. */
-function setBand() {
+/** The music's volume from now on: also while it is held back, so that a slider pulled down then stays down. For effects that nobody hears it does not step back. `slowly`: how it comes back, or follows a slider. */
+function setBand(slowly = 0.1) {
   if (!audio) return;
   const now = audio.currentTime;
   band.gain.cancelScheduledValues(now);
   tension.gain.cancelScheduledValues(now);
-  tension.gain.setTargetAtTime(film ? 0 : level * TENSE, now, 0.05);
-  if (film) return void band.gain.setTargetAtTime(0, now, 0.15);
-  if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, 0.08).setTargetAtTime(level, softUntil, 0.5);
-  else band.gain.setTargetAtTime(level, now, 0.05);
+  tension.gain.setTargetAtTime(film ? 0 : level * TENSE, now, slowly);
+  if (film) return void band.gain.setTargetAtTime(0, now, slowly);
+  if (softUntil > now && (hit || replaced)) band.gain.setTargetAtTime(level * soft, now, GOES).setTargetAtTime(level, softUntil, COMES);
+  else band.gain.setTargetAtTime(level, now, slowly);
 }
 function hush(on: boolean, alone = own) {
   [muted, own] = [on, alone];
@@ -101,7 +103,7 @@ export const sound = {
   film(on: boolean) {
     if (film === on) return;
     film = on;
-    setBand();
+    setBand(on ? GOES : COMES);
   },
   wake,
   /** Nobody looks at the page any more. It lets go of the sound by itself, before the phone cuts it off. */
@@ -149,7 +151,7 @@ export const sound = {
   duck(seconds: number, to = 0.25, instead = false) {
     if (audio) softUntil = audio.currentTime + seconds;
     [soft, replaced] = [to, instead];
-    setBand();
+    setBand(COMES);
   },
   /** Where recorded sounds go, once the first touch woke it. */
   get desk() {

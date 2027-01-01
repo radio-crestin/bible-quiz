@@ -9,7 +9,7 @@ The two that you run every day are here, as `bun run dev` and `bun run test:full
 | `test-release.ts` | What a release is tested with, as `bun run test:release`: the types and the most important tests, in parts side by side, each on a site of its own |
 | `local/` | What these need: `site.ts` starts the site for the tests. `mailbox.ts` shows the emails it would send. `pages.ts` builds the pages again as they change. `pretend-ai.ts` stands in for the AI that chooses questions, `pretend-bible.ts` for versete-biblice.ro in tests, `bucket.ts` for the place where pictures and videos are kept. `several.ts` leads people to the copies of the site in turns |
 | `quizzes/` | Makes the ready quizzes from the questions in `content`. The site runs these too, before each new version (`src/prepare.ts`) |
-| `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`), the sounds of the game (`sounds.py`), the app's rays of light (`app-rays.ts`) and the README's pictures (`pictures.ts`), which plays a real game and takes them. After a change to how the game looks, take them again |
+| `make/` | Made files that are in the repository: the English Bible (`bible.py`), the hymns (`hymns.py`), the sounds of the game (`sounds.py`), its music (`tunes.py`), the app's rays of light (`app-rays.ts`) and the README's pictures (`pictures.ts`), which plays a real game and takes them. After a change to how the game looks, take them again |
 | `load/` | Many people at once: `hall.ts` plays a hall of 500 phones and 20 smaller games |
 | `database/` | `auth-schema.ts` prints the tables that sign-in needs, for a new migration |
 | `cloudflare/` | `move.ts` moves the data between Cloudflare, where the site was, and PostgreSQL |

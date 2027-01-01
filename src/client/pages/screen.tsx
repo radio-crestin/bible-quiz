@@ -8,7 +8,7 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useSeconds, useLive } from "../live";
-import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown } from "../pace";
+import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { CopyLink } from "../online";
@@ -83,7 +83,13 @@ export function BigScreen({ code }: { code: string }) {
     band.current = wallMusic();
     return () => (band.current?.stop(), (band.current = null));
   }, [on]);
-  useEffect(() => void band.current?.play(view?.phase === "lobby"), [on, view?.phase]);
+  useEffect(() => {
+    const wait = view ? suspenseUntil(view) - serverNow() : 0, waits = view?.phase === "lobby" || view?.phase === "podium"; // at the end the waiting tune comes once the winner is known
+    band.current?.play(waits && wait <= 0 ? "lobby" : "rest");
+    if (!waits || wait <= 0) return;
+    const timer = setTimeout(() => band.current?.play("lobby"), wait);
+    return () => clearTimeout(timer);
+  }, [on, view?.phase]);
   // What the host chooses at another computer comes with the game. What was chosen in this very browser is here already, and sooner.
   useEffect(() => {
     if (!view?.music) return;

@@ -98,6 +98,7 @@ const TRY: Record<string, () => Ask> = {
   "POST /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", {}, 405],
   "GET /api/app/updates": () => ["/api/app/updates", undefined, 404], // it asks as no phone: tests/updates.test.ts
   "GET /hymns/:name": () => ["/hymns/none.mp3", undefined, 404],
+  "GET /tunes/:name": () => ["/tunes/none.mp3", undefined, 404],
   "GET /api/site": () => ["/api/site", undefined, 200],
   "GET /api/source": () => ["/api/source", undefined, 200],
   "GET /api/bible/:lang/:book/:chapter": () => ["/api/bible/en/43/3", undefined, 200],

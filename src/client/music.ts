@@ -19,16 +19,17 @@ type Hymn = keyof typeof HYMNS;
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
 export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean; /** A song of the host's own plays, which is on another device of theirs. */ elsewhere?: boolean }
-const KEY = "bq:music";
-const USUAL: Music = { choice: "game", loud: 40, effects: 55 };
+const KEY = "bq:music", LONE = "bq:alone";
+const USUAL: Music = { choice: "game", loud: 25, effects: 45 };
 /** What a phone itself plays starts quieter: it is near the ear, and the big screen has a hall to fill. */
-const OWN = inHand() ? { loud: 20, effects: 25 } : { loud: USUAL.loud, effects: USUAL.effects };
+const OWN = inHand() ? { loud: 15, effects: 20 } : { loud: USUAL.loud, effects: USUAL.effects };
 const volume = (n: unknown, usual: number) => (typeof n === "number" && n >= 0 && n <= 100 ? n : usual);
 
 /** Whatever was chosen, both volumes were kept with it. These were the usual ones, by the version they were kept with: they say that nobody had moved them, and the usual ones of today count. */
-const WAS: Record<number, { loud: number; effects: number }> = { 0: { loud: 50, effects: 70 }, 2: { loud: 40, effects: 55 } }, SINCE = 3;
+const WAS: Record<number, { loud: number; effects: number }> = { 0: { loud: 50, effects: 70 }, 2: { loud: 40, effects: 55 }, 3: { loud: 40, effects: 55 } }, SINCE = 4;
+const WAS_NEAR: typeof WAS = { ...WAS, 3: { loud: 20, effects: 25 } }; // what a phone itself plays had its own by then
 function saved<T extends { loud: number; effects: number }>(key: string): Partial<T> {
-  const { v = 0, ...kept } = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T> & { v?: number }, was = WAS[v];
+  const { v = 0, ...kept } = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T> & { v?: number }, was = (key === LONE && inHand() ? WAS_NEAR : WAS)[v];
   return was && kept.loud === was.loud && kept.effects === was.effects ? { ...kept, loud: undefined, effects: undefined } as Partial<T> : kept as Partial<T>;
 }
 const save = (key: string, value: object) => localStorage.setItem(key, JSON.stringify({ ...value, v: SINCE }));
@@ -47,7 +48,6 @@ export const music = store<Music>(read());
 const heard = (n: number) => (n / 100) ** 1.5; // half way sounds like half as loud
 /** How loud the game is for somebody who plays alone, and whether it is off: kept apart, so that a phone silenced in the evening silences no big screen on Sunday. */
 export interface Lone { loud: number; effects: number; off: boolean }
-const LONE = "bq:alone";
 function readLone(): Lone {
   try {
     const { loud, effects, off } = saved<Lone>(LONE);
@@ -157,9 +157,10 @@ function start() {
   const mine = on;
   player!.play().then(() => mine === on && refused.set(false), (e: Error) => mine === on && e.name === "NotAllowedError" && refused.set(true));
 }
-/** Plays this, round and round, instead of what was playing. A song is loaded only now. The game's own is a tune for `waits`, while people join: its questions have their own sounds. */
-function put(choice: Music["choice"] | null, waits: boolean) {
-  cues.lobby(choice === "game" && waits);
+type Moment = "lobby" | "rest";
+/** Plays this, round and round, instead of what was playing. A song is loaded only now. The game's own goes with the `moment`: while people wait, or between two questions. */
+function put(choice: Music["choice"] | null, moment: Moment) {
+  cues.music(choice === "game" ? moment : null);
   const what = choice === null || choice === "game" || choice === "none" ? "" : choice === "own" ? `own ${music.value.own?.at}` : choice;
   if ((on?.what ?? "") === what) return void (refused.value && start());
   if (on) {
@@ -190,20 +191,20 @@ export function listen(choice: Music["choice"] | null) {
   tastes = Boolean(choice);
   loudness();
   if (choice) {
-    void sound.wake().then(() => listening && put(choice, true)); // the first time, it is awake only then
+    void sound.wake().then(() => listening && put(choice, "lobby")); // the first time, it is awake only then
     ready();
   }
   if (Boolean(choice) !== listening) windows?.postMessage((listening = Boolean(choice)));
-  put(choice, true);
+  put(choice, "lobby");
 }
 addEventListener("pagehide", () => listening && listen(null));
 
-/** The big screen's music, from here until `stop`. `waits`: people are joining. */
+/** The big screen's music, from here until `stop`. */
 export function wallMusic() {
-  let waits = false, held: ReturnType<typeof setTimeout> | undefined, open = true;
+  let moment: Moment = "rest", held: ReturnType<typeof setTimeout> | undefined, open = true;
   walls++;
   loudness();
-  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, waits));
+  const now = () => void (open && sound.awake && player && put(held ? null : music.value.choice, moment));
   const hold = ({ data }: MessageEvent<boolean>) => {
     clearTimeout(held);
     held = data ? setTimeout(() => ((held = undefined), now()), 180_000) : undefined; // should that window vanish
@@ -214,7 +215,7 @@ export function wallMusic() {
   document.addEventListener("visibilitychange", seen);
   const leave = [music.watch(now), sound.watch(now), sound.wakeOnTouch(() => (ready(), now())), () => document.removeEventListener("visibilitychange", seen)];
   return {
-    play: (next: boolean) => ((waits = next), now()),
-    stop: () => (open && walls--, (open = false), loudness(), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, false)),
+    play: (next: Moment) => ((moment = next), now()),
+    stop: () => (open && walls--, (open = false), loudness(), clearTimeout(held), leave.forEach((l) => l()), windows?.removeEventListener("message", hold), put(null, "rest")),
   };
 }

@@ -783,9 +783,9 @@ app.get("/pictures/:name", (c) => {
   const file = pictureFile(c.req.param("name"));
   return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
 });
-/** The hymns, in the same way: the app has none in itself, and asks for the one that is chosen. */
-app.get("/hymns/:name", async (c) => {
-  const name = c.req.param("name"), file = /^[a-z-]+\.mp3$/.test(name) ? Bun.file(`${import.meta.dir}/../client/hymns/${name}`) : null;
+/** The hymns and the game's music, in the same way: the app has none in itself, and asks for the one that it plays. */
+for (const kind of ["hymns", "tunes"]) app.get(`/${kind}/:name`, async (c) => {
+  const name = c.req.param("name")!, file = /^[a-z\d-]+\.mp3$/.test(name) ? Bun.file(`${import.meta.dir}/../client/${kind}/${name}`) : null;
   return file && (await file.exists()) ? new Response(file, { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } }) : c.notFound();
 });
 /** A page as Markdown, at its own address with ".md" after it: /quiz/rc-people-david-1.md, /en/privacy.md, and /index.md for the first one. */
