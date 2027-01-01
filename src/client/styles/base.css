@@ -65,14 +65,17 @@ body.page, body.desk, .card, .dialog-in {
 }
 body.page, body.desk { background: var(--page); }
 
-/* The stage: light that comes from below, as from an open book, in rays that turn so slowly that nobody sees them start. */
+/* The stage: light that comes from below, as from an open book, in rays. They are drawn no larger than what they light, and stand still: turning, they kept the graphics chip of an iPad at 81% and up to 900 MB of its memory, until its picture froze in the middle of a game. Only where there is a mouse, on a computer, do they turn, so slowly that nobody sees them start: there they are a disc around where the light comes from, which is far larger than the page. */
 body.stage { background: var(--strip); }
 /* Where small words lie low on it, the light is softer. */
 body.stage:has(.wait), body.stage:has(.host), body.stage:has(.entry), .band:not(.home-band) { --s1: #1f44eb; }
 body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #1020a1) 100%); }
 body.stage::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; left: 50%; top: 104%; width: 260vmax; height: 260vmax; margin: -130vmax; pointer-events: none; background: repeating-conic-gradient(#ffffff17 0 9deg, #0000 9deg 18deg); border-radius: 50%; mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
-.band { position: relative; isolation: isolate; overflow: hidden; } .band::after { position: absolute; width: 1900px; height: 1900px; margin: -950px; }
+body.stage::after, .band::after { --reach: 1vmax; content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: repeating-conic-gradient(at 50% 104%, #ffffff17 0 9deg, #0000 9deg 18deg); mask: radial-gradient(circle at 50% 104%, #000 calc(var(--reach) * 22), #0000 calc(var(--reach) * 114)); }
+.band { position: relative; isolation: isolate; overflow: hidden; } .band::after { --reach: 7.3px; position: absolute; }
+@media (hover: hover) and (pointer: fine) {
+  body.stage::after, .band::after { --d: calc(var(--reach) * 260); inset: 104% auto auto 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2); border-radius: 50%; background: repeating-conic-gradient(#ffffff17 0 9deg, #0000 9deg 18deg); mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
+}
 
 /* Everything that is pressed is a thick key: light on its upper edge, its own shade below, and it goes down under the finger. */
 .btn {

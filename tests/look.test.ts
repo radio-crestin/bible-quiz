@@ -263,3 +263,25 @@ test("on the big screen's first page the address never breaks, whatever its leng
   expect(qr).toBeGreaterThanOrEqual(2 * 13); // it was 13 hundredths of the width
   expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right
 });
+
+test("what a device without a mouse draws behind a page is no larger than the screen and stands still: an iPad's picture froze in a game, with its graphics chip busy turning rays", async () => {
+  const files = [...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => file.slice(0, -4));
+  let rays = 0;
+  for (const file of files) {
+    const all = (await css(file)).replace(/\/\*[\s\S]*?\*\//g, ""), mouse = "@media (hover: hover) and (pointer: fine) {";
+    const [first, ...rest] = all.split(mouse);
+    const touch = first + rest.map((part) => { // what comes after the block for a mouse
+      let open = 1, at = 0;
+      while (open) open += { "{": 1, "}": -1 }[part[at++]!] ?? 0;
+      return part.slice(at);
+    }).join("");
+    for (const [, of, says] of touch.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const wide = [...says!.matchAll(/(?:^|[\s;])(?:width|height|--d):([^;]*)/g)].flatMap(([, size]) => [...size!.matchAll(/([\d.]+)(?:vmax|vw|vh|dvh)|var\(--u\) \* ([\d.]+)/g)].map(([, a, b]) => Number(a ?? b)));
+      expect({ file, of: of!.trim(), tooLarge: wide.filter((size) => size > 120) }).toEqual({ file, of: of!.trim(), tooLarge: [] });
+      if (!says!.includes("conic-gradient")) continue;
+      rays++;
+      expect({ file, of: of!.trim(), moves: /animation/.test(says!) }).toEqual({ file, of: of!.trim(), moves: false });
+    }
+  }
+  expect(rays).toBe(2); // the stage's and the bands', and the walls' of a game
+});
