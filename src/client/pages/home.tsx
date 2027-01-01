@@ -45,13 +45,13 @@ export function Home() {
 
 /** The first time it leads to the choice of a game; after that, one press plays the same as last time, with other questions. */
 function PlayNow() {
-  const { act, busy, failed } = useAct(), [last] = useState(lastPlayed), country = useCountry(), waiting = useLobbies(last?.who === "online")[0]?.quizId;
+  const { act, busy, failed } = useAct(), [last] = useState(lastPlayed), country = useCountry(), lobbies = useLobbies(last?.who === "online");
   const who = useStore(me)?.id;
   useEffect(() => void share(), [who]); // what they got right and wrong on their other devices
   return (
     <div class="play-now">
       {last ? <>
-        <button type="button" class="btn huge" aria-disabled={busy || undefined} onClick={() => busy || act(() => playRandom(last, country, last.about ? undefined : waiting))}><span>{t.playAgain}<small>{saysLast(last)}</small></span></button>
+        <button type="button" class="btn huge" aria-disabled={busy || undefined} onClick={() => busy || act(() => playRandom(last, country, lobbies))}><span>{t.playAgain}<small>{saysLast(last)}</small></span></button>
         <a class="btn quiet" href="/play">{t.chooseHow}</a>
       </> : <><a class="btn huge" href="/play">{t.tabPlay}</a><p>{t.othersEachTime}</p></>}
       {failed && <p class="error" role="alert">{failed}</p>}

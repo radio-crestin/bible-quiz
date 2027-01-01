@@ -523,7 +523,6 @@ const COUNTED = {
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   game: [["joc", "jocuri"], ["game", "games"]],
   region: [["regiune", "regiuni"], ["region", "regions"]],
-  robot: [["robot", "roboți"], ["robot", "robots"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
   emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],

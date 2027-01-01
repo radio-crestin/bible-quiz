@@ -209,7 +209,7 @@ export function useLive(code: string, role: Role): Live {
   return {
     view, link, refused, chosen, places, warmUps,
     say: (m) => {
-      if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
+      if (["join", "name", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (m.t === "gone" || m.t === "end") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },

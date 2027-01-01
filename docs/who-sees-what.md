@@ -86,8 +86,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
 | `POST /api/games/:code/keep` | signed in | Whether their account has it now: a finished game that they played alone, as whoever has its player's key | Keeps it with their account |
 | `POST /api/games/:code/top` | signed in | | Puts a finished game, as whoever has its player's key, on the quiz's leaderboard: once, for one account, under the name that stood beside the words that say so. The points come from the game |
-| `GET /api/online` | anyone | The public quizzes where people wait to play, and how many | |
-| `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz |
+| `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |
+| `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz, or for a country's map |
 | `POST /api/results/key` | signed in | The key that says to an online game of one quiz which account plays, unless it took itself off the leaderboards | The name it is shown under there, typed beside the words that say so |
 | `GET /api/results` | anyone | The account's own results on the leaderboards, and those that this browser won before they belonged to accounts | |
 | `DELETE /api/results` | anyone | | The same: takes them off. An account's only from a page that was drawn for it, and while it is signed in |
@@ -165,7 +165,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `hello`, `lang`, `clock` | anyone |
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
-| `ready`, `invited`, `answer`, `take`, `gone`, `leave` | player |
+| `ready`, `name`, `answer`, `take`, `gone`, `leave` | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |

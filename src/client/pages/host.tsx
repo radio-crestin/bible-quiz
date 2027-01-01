@@ -278,15 +278,20 @@ function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
 
 /** The same for who plays too, with what follows from it: a room may have a TV, now or later; elsewhere each one hears the game. */
 export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
-  const [open, setOpen] = useState(false);
   return (
     <section class="room-card">
       <h2>{t.roomAsk}</h2>
       <RoomChoice view={view} say={say} />
-      {view.apart && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
-        : <div class="wall-window"><ScreenButton view={view} code={view.code} /><MusicButton /></div>}
+      <MusicButton />
     </section>
   );
+}
+
+/** A television, for who is in one room: its address. An online game with friends becomes one in a room as soon as that is opened. */
+export function TvCard({ view }: { view: View }) {
+  const [open, setOpen] = useState(false);
+  if (!open && !view.screens) return <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name="screen" />{t.wallIfYouLike}</button>;
+  return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.apart ? <p>{t.tvMakesRoom}</p> : view.screens && view.muted ? <p>{t.mutedWall}</p> : null}<div class="wall-window"><ScreenButton view={view} code={view.code} /></div></div>;
 }
 
 /** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */

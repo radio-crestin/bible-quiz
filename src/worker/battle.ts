@@ -27,6 +27,9 @@ export interface BattleState {
 /** Into how many teams people are dealt who chose no number themselves: a few people each for themselves, then teams of three or more. */
 export const sidesFor = (people: number) => (people <= MOST_SIDES ? people : people < 6 ? 2 : people < 40 ? 3 : MOST_SIDES);
 
+/** A side that is one person is called as they are; online, where they hide their name, only by its colour. */
+export const shownName = ({ name, hidden }: Player) => (hidden ? "" : name);
+
 /** What happens on the map, once there are sides. It knows no phases: the game says when. */
 export class Battle {
   constructor(readonly state: BattleState, private readonly players: ReadonlyMap<string, Player>) {}
@@ -96,14 +99,14 @@ export class Battle {
     if (!robot) return false;
     remove(robot);
     player.team = robot.team;
-    this.state.heads![robot.team!] = player.name;
+    this.state.heads![robot.team!] = shownName(player);
     return true;
   }
 
   /** Whose side it was has left: it is called as somebody who is still in it. */
-  gone({ team, name }: Player) {
-    const { heads } = this.state, other = [...this.players.values()].find((p) => p.team === team);
-    if (heads && team !== undefined && heads[team] === name && other) heads[team] = other.name;
+  gone(player: Player) {
+    const { heads } = this.state, { team } = player, other = [...this.players.values()].find((p) => p.team === team);
+    if (heads && team !== undefined && heads[team] === shownName(player) && other) heads[team] = shownName(other);
   }
 
   /** How long what the map shows now stays; 0 while a region is chosen, which has a clock of its own. */
@@ -129,9 +132,10 @@ export class Battle {
   view(over: boolean, me?: Player): BattleView {
     const { country, heads, land, pick, took, secret } = this.state;
     if (!land) return { country };
+    const robots = heads ? [...this.players.values()].flatMap(({ robot, team }) => (robot !== undefined && team !== undefined ? [team] : [])) : [];
     const own = pick !== undefined && me?.team === pick.side, knows = over || !secret || own || (me?.team !== undefined && me.team === secret[0]?.side);
     return {
-      country, ...(heads && { alone: true }), land: { owners: this.owners(over, me?.team), castles: land.castles }, ...(secret && !over && { secret: true }),
+      country, ...(heads && { alone: true }), ...(robots.length > 0 && { robots }), land: { owners: this.owners(over, me?.team), castles: land.castles }, ...(secret && !over && { secret: true }),
       took: over ? secret : knows ? took : [],
       ...(pick && !over && { pick: { left: pick.left, since: pick.since, until: pick.until, ...(knows && { side: pick.side }), ...(own && { from: pick.from, mine: pick.votes[me!.id] }) } }),
     };

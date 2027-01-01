@@ -95,8 +95,6 @@ export interface View {
   next: "start" | "skip" | "options" | "close" | "board" | "map" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
-  robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
-  expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host, and before the start to whoever leads and plays: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
@@ -123,7 +121,6 @@ export interface View {
     hits: number; // right answers so far
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
-    invited?: boolean; // there too: sent somebody the link, who has a while to come
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
@@ -157,7 +154,7 @@ export type ToServer =
   | { t: "join"; name: string; key?: string; shown?: boolean } // online: `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "ready" } // online, in the lobby
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
-  | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
+  | { t: "name"; name: string } // the same, by somebody whose result goes on no leaderboard: what the others see them as from now on
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back

@@ -1,3 +1,4 @@
+import type { Country } from "./battle";
 import type { Slide } from "./quiz";
 import type { Text } from "./text";
 
@@ -23,7 +24,7 @@ export interface OwnResult extends Place { quizId: string; title: Text; place: n
 export interface SoloGame { id: string; quizId: string | null; title: Text; score: number; hits: number; questions: number; at: number }
 
 /** A quiz where people wait for others now. */
-export interface OpenLobby { quizId: string; title: Text; waiting: number; startsAt: number }
+export interface OpenLobby { quizId: string; title: Text; waiting: number; startsAt: number; /** It is a game for this country's map. */ battle?: Country }
 
 /** A quiz's questions, word for word, and what they bring. Results are only compared where all of it is the same. */
 export const rulesOf = (slides: Slide[]) =>

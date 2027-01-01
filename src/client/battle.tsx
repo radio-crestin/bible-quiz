@@ -68,8 +68,8 @@ export function LandMap({ shapes, owners, castles, gold = [], mine, fresh = [], 
   );
 }
 
-/** Whoever plays alone has no name of their own. */
-export const sideName = (view: View, n: number, me?: Me | null) => (me && !me.name && me.team === n ? t.you : teamName(view, n));
+/** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". */
+export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : teamName(view, n));
 
 /** How many regions each side has, always in the same places. */
 export function Sides({ view, me }: { view: View; me?: Me | null }) {
@@ -78,7 +78,7 @@ export function Sides({ view, me }: { view: View; me?: Me | null }) {
     <ol class={`sides of-${sides.length}`}>
       {sides.map(({ n, score, size }) => (
         <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${score === most ? "ahead" : ""}`} aria-current={me?.team === n || undefined}>
-          <b key={score}>{num(score)}</b><span><strong>{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
+          <b key={score}>{num(score)}</b><span><strong>{view.battle!.robots?.includes(n) && <Icon name="robot" />}{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
         </li>
       ))}
     </ol>

@@ -189,6 +189,16 @@ describe("a random game", () => {
     seat.leave();
     const [one, two] = await Promise.all([post("/api/online", { quizId: "random-15-events" }), post("/api/online", { quizId: "random-15-events" })]);
     expect([one.status, two.body.code]).toEqual([200, one.body.code]);
+    // For a map there is a lobby apart, with as many questions as it asks for: those of whoever waits there already, also once others come.
+    const map = () => post("/api/online", { quizId: "random-15-events", battle: "RO", taste: { level: 0.2, seen: [], missed: [] } }), waits = (await map()).body.code;
+    const ana = await Seat.player(waits);
+    expect([waits === one.body.code, ana.view!.questions, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 20, "RO", waits]);
+    const late = await Seat.open(waits, { role: "player" });
+    await late.until((s) => s.view !== null);
+    expect([late.view!.battle, late.view!.names]).toEqual([{ country: "RO" }, undefined]); // and nobody's name before they are in it
+    ana.leave();
+    late.leave();
+    expect((await post("/api/online", { quizId: "random-15", battle: "XX" })).status).toBe(422);
     for (const id of ["random-15", "rc-general-quick"]) expect((await new Person().send("GET", `/api/quizzes/${id}/top`)).status).toBe(404);
     for (const quizId of ["random-99", "random-15-people-nobody", "random-15-people-david' OR 1=1"]) expect((await post("/api/games", { quizId })).status).toBe(404);
   });

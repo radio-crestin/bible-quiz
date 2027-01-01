@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test as each } from "bun:test";
 import { CDPServer } from "@lightpanda/browser";
 import { type Browser, type Locator, type Page, chromium } from "playwright-core";
+import { THINGS } from "../src/shared/names";
 import { Person, READY, SITE, Seat, sql, stepsSince } from "./support";
 
 /** The pages as a person uses them, in Lightpanda: a light browser that draws nothing. It has one visitor at a time, so these run in turn. */
@@ -33,11 +34,21 @@ async function visit(run: (page: Page) => Promise<void>) {
     await context.close();
   }
 }
-/** The page before an online game, each time of another quiz: this browser has no place in that lobby yet. */
+/** The lobby of an online game, each time of another quiz. Nobody is asked anything on the way. */
 async function online(page: Page) {
   const { code } = (await new Person().send("POST", "/api/online", { quizId: quizzes.pop() })).body;
   await page.goto(`${SITE}/${code}`);
-  await page.locator("form.entry button[type=submit]").waitFor();
+  await page.locator(".online-lobby, form").first().waitFor();
+  expect(await page.locator("form, dialog").count()).toBe(0);
+}
+/** The name under which the others in the lobby see them. */
+const called = (page: Page) => page.locator(".who-is-here .me").innerText();
+async function callMe(page: Page, name: string) {
+  await button(page, "Change").click();
+  await page.fill("#name", name);
+  await button(page, "Use this name").click();
+  await page.locator("dialog").waitFor({ state: "detached" });
+  expect(await called(page)).toBe(name);
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** On the way into a game: waits for the screen that asks this, and answers it, which goes on by itself. */
@@ -47,12 +58,6 @@ const asksFor = async (page: Page, question: string) => {
   await Bun.sleep(450); // no person has read it sooner, and until then a press is taken for the second one of a double tap
 };
 const goIn = (page: Page) => button(page, "I'm in!").click();
-/** Goes in: straight to the lobby, with no question on the way. */
-async function goInUnasked(page: Page) {
-  await goIn(page);
-  await page.locator(".invites, dialog").first().waitFor();
-  expect([await page.locator("dialog").count(), await page.locator(".invites").count()]).toEqual([0, 1]);
-}
 /** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
 const at = (page: Page, path: string) => page.waitForFunction((path) => location.pathname === path && document.querySelector("#app > *") !== null, path);
 async function speakOn(page: Page, id: "ro" | "en") {
@@ -75,7 +80,8 @@ async function signUp(page: Page, name: string, beside?: () => Promise<void>) {
 
 describe("before a game", () => {
   test("a name is typed or rolled, another at each press, and none is no name", () => visit(async (page) => {
-    await online(page);
+    await page.goto(`${SITE}/${(await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body.code}`);
+    await page.locator("#name").waitFor();
     const enter = button(page, "I'm in!"), box = page.locator("#name");
     expect([await box.inputValue(), await enter.isDisabled()]).toEqual(["", true]);
     await box.fill("   ");
@@ -90,78 +96,138 @@ describe("before a game", () => {
     expect(await page.getByText(/\b(fe)?male\b/i).count()).toBe(0);
   }));
 
-  test("beside the name stands who will see it: an account is on the leaderboard unless it said no, and nobody is by the answer of whoever used this computer before", () => visit(async (page) => {
+  test("online nobody is asked for a name: strangers see one that the site gave, which may be changed there, or that an account has on the leaderboards, and never one that was typed for friends", () => visit(async (page) => {
     const [ana, dan] = ["Ana", "Dan"].map((name) => `${name} ${1000 + Math.floor(Math.random() * 9000)}`) as [string, string]; // another run on this site may be in the same lobby, where a name is taken once
-    const shown = page.getByText("This name will be displayed on the leaderboard."), off = page.getByText("You won't be on the leaderboard.");
+    const shown = page.getByText("This name will be displayed on the leaderboard."), seen = page.getByText("The other players see your name."), unseen = page.getByText("The other players don't see your name.");
+    await page.goto(SITE);
+    await page.evaluate(() => localStorage.setItem("bq:name", "My Whole Name"));
     await online(page);
-    await page.getByText("The other players see your name.").waitFor(); // without an account there is no place on it
-    expect(await shown.count()).toBe(0);
+    await seen.waitFor();
+    const given = await called(page);
+    expect(THINGS.some(([, , thing]) => given.endsWith(` ${thing}`))).toBe(true);
+    await online(page);
+    expect(await called(page)).toBe(given); // the same one in the next game
+    await callMe(page, "Quick Quill");
+    await online(page);
+    expect(await called(page)).toBe("Quick Quill");
+    await page.evaluate(() => localStorage.removeItem("bq:seen-as"));
     await page.goto(`${SITE}/panel`);
     await signUp(page, ana, () => shown.waitFor());
     await online(page);
-    await shown.waitFor();
-    await goInUnasked(page);
-    await online(page);
-    await button(page, "Change").click();
-    await page.getByText("Show your result on the leaderboard?").waitFor();
-    await button(page, "No, don't show it").click();
-    await off.waitFor();
-    await goInUnasked(page);
+    expect([await called(page), await seen.count()]).toEqual([ana, 0]); // that one goes on the leaderboard, and is changed with the account
     await page.goto(`${SITE}/account`);
-    await page.getByRole("switch").waitFor();
-    expect(await page.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    await page.getByRole("switch").click(); // asked first, as what is on the leaderboard goes at once
+    await button(page, "Take me off").click();
+    await page.waitForFunction("document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false'");
+    await online(page);
+    await unseen.waitFor();
+    await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
     await page.waitForFunction("location.pathname === '/en/'");
     await signUp(page, dan, () => shown.waitFor());
     await online(page);
-    await shown.waitFor();
-    await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
-    expect(await page.inputValue("#name")).toBe(dan);
-    // Off, on the account's own page: asked first, as what is on the leaderboard goes at once.
-    await page.goto(`${SITE}/account`);
-    await page.getByRole("switch").click();
-    await button(page, "Take me off").click();
-    await page.waitForFunction("document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false'");
-    await online(page);
-    await off.waitFor();
+    expect([await called(page), await unseen.count()]).toEqual([dan, 0]); // by the answer of whoever used this computer before, nobody is hidden
   }));
 
-  test("one thing is asked on each screen, and a tap on its answer goes on: which game, then who with, and with friends the page says whether they are in one room", () => visit(async (page) => {
-    for (const [who, chosen] of [["With people next to me", "Yes, together"], ["With friends far away", "No, apart"]] as const) {
+  test("one thing is asked on each screen, and a tap on its answer goes on: which game, then who with, and with friends where they are, which the page then goes by", () => visit(async (page) => {
+    for (const [where, chosen] of [["Online", "No, apart"], ["In the same room", "Yes, together"]] as const) {
       await page.goto(`${SITE}/quizzes`);
       await page.locator(".covers .cover").first().click();
       await asksFor(page, "Which game do you want to play?");
       expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Win the map", "Quiz for points"]);
       await answer(page, "Quiz for points");
       await asksFor(page, "Who are you playing with?");
-      expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Just me", "With people next to me", "With friends far away", "With whoever is online now"]);
-      await answer(page, who);
+      expect(await page.locator(".pick b").allInnerTexts()).toEqual(["With other players", "With my friends"]);
+      await answer(page, "With my friends");
+      await asksFor(page, "Where are your friends?");
+      expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Online", "In the same room"]);
+      await answer(page, where);
       await page.locator("#name").waitFor();
       await page.fill("#name", "Ana");
       await goIn(page);
-      expect(await button(page, chosen).getAttribute("aria-pressed")).toBe("true");
+      await page.locator(".invites").waitFor();
+      expect([await page.locator(".more-to-set .team-choice button", { hasText: chosen }).getAttribute("aria-pressed"), await page.locator(".more-to-set").getAttribute("open")]).toEqual(["true", null]); // what else may be set stays folded
     }
   }));
 
-  test("from the first page to the map: Play, the game, who with, and it begins with questions at random; the next time one press does all of it", () => visit(async (page) => {
+  test("from the first page to the map: Play, the game, with other players, and whoever would rather not wait starts at once with rivals; the next time one press leads there", () => visit(async (page) => {
     await page.goto(SITE);
     await page.locator(".play-now a", { hasText: "Play" }).click();
     await asksFor(page, "Which game do you want to play?");
     await answer(page, "Win the map");
     await asksFor(page, "Who are you playing with?");
     await page.locator(".with-what").getByText("Questions from the whole Bible").waitFor();
-    await answer(page, "Just me");
+    await page.locator(".with-what button").click(); // a map that no other test waits on
+    await asksFor(page, "What do you want to change?");
+    await page.locator(".pick").first().click();
+    await asksFor(page, "Which map do you play on?");
+    await page.locator(".countries li button", { hasText: "New Zealand" }).click();
+    await asksFor(page, "Who are you playing with?");
+    await answer(page, "With other players");
+    await page.locator(".online-lobby").waitFor();
+    expect(Number(await page.locator(".starts-in").innerText())).toBeWithin(50, 61);
+    expect([await page.locator(".online-lobby .pill").innerText(), await page.locator(".who-is-here p").innerText()]).toEqual(["Win the map: New Zealand", "1 player"]);
+    expect(await page.locator("#app").innerText()).not.toMatch(/robot/i);
+    const lobby = page.url();
+    await button(page, "Start now without waiting").click();
     await page.locator(".map-scene h1", { hasText: "Win the map" }).waitFor();
-    expect(await page.locator(".sides li").count()).toBe(3);
-    const first = page.url();
+    expect([await page.locator(".sides li").count(), page.url() === lobby]).toEqual([3, false]);
+    expect((await new Person().send("GET", "/api/online")).body.some((l: { battle?: string }) => l.battle === "NZ")).toBe(false); // nobody waits there any more
     await page.goto(SITE);
-    expect(await page.locator(".play-now button").innerText()).toMatch(/^Play again\s*Win the map, just you$/);
+    expect(await page.locator(".play-now button").innerText()).toMatch(/^Play again\s*Win the map, with other players$/);
     await page.locator(".play-now button").click();
-    await page.locator(".map-scene").waitFor();
-    expect(page.url()).not.toBe(first);
+    await page.locator(".online-lobby").waitFor();
     await page.goto(SITE);
     await page.locator(".play-now a", { hasText: "Choose how to play" }).click();
     await asksFor(page, "Which game do you want to play?");
+  }));
+
+  test("two who want the same game meet, whatever questions the first one asked for, and start as soon as both are ready; in a game for points nobody else comes to whoever starts without waiting", () => visit(async (page) => {
+    const waits = (await new Person().send("POST", "/api/online", { quizId: "random-20-books", battle: "NO" })).body.code, other = await Seat.player(waits, { shown: true, name: "Busy Bee" });
+    const way = async (game: string) => { await page.goto(`${SITE}/play`); await asksFor(page, "Which game do you want to play?"); await page.evaluate(() => localStorage.setItem("bq:country", "NO")); await page.reload(); await asksFor(page, "Which game do you want to play?"); await answer(page, game); await asksFor(page, "Who are you playing with?"); };
+    await way("Win the map");
+    await page.locator(".pick", { hasText: "1 person waiting" }).click();
+    await at(page, `/en/${waits}`);
+    await page.locator(".who-is-here li", { hasText: "Busy Bee" }).waitFor();
+    await page.getByRole("button", { name: "I'm ready" }).click();
+    await page.getByText("Ready! Waiting for the others").waitFor();
+    other.say({ t: "ready" });
+    await page.locator(".map-scene").waitFor();
+    expect(await page.locator(".sides li").count()).toBe(2);
+    await way("Quiz for points");
+    await answer(page, "With other players");
+    await page.locator(".online-lobby").waitFor();
+    await page.locator(".press button").last().click();
+    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+    expect(await page.locator(".place, .paused").count()).toBe(0);
+  }));
+
+  test("a game with friends online becomes one in a room as soon as a television shows it, unless whoever opened it says otherwise", () => visit(async (page) => {
+    await page.goto(`${SITE}/play`);
+    await asksFor(page, "Which game do you want to play?");
+    await answer(page, "Win the map");
+    await asksFor(page, "Who are you playing with?");
+    await answer(page, "With my friends");
+    await asksFor(page, "Where are your friends?");
+    await answer(page, "Online");
+    await page.locator("#name").waitFor();
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    await button(page, "Add a TV").click();
+    const code = page.url().slice(-6), together = (is: boolean) => page.locator(`.room-card button[aria-pressed="${is}"]`, { hasText: "Yes, together" }).waitFor({ state: "attached" });
+    await page.locator(".tv-card .address", { hasText: `/screen/${code}` }).waitFor();
+    await together(false);
+    const tv = await Seat.open(code, { role: "screen" });
+    await together(true);
+    await page.locator(".tv-card").getByText("Only the big screen plays the sound.").waitFor();
+    await page.locator(".more-to-set summary").click();
+    await button(page, "No, apart").click();
+    await together(false);
+    tv.leave();
+    const again = await Seat.open(code, { role: "screen" });
+    await again.until((s) => s.view !== null);
+    await Bun.sleep(300);
+    await together(false); // they have said it
   }));
 
   test("behind Change, each on a screen of its own: what the questions are about, and the country; both are there when the game begins", () => visit(async (page) => {
@@ -180,7 +246,9 @@ describe("before a game", () => {
     await page.locator(".countries li button", { hasText: "Romania" }).click();
     await asksFor(page, "Who are you playing with?");
     expect((await page.locator(".with-what p").innerText()).split("\n").map((line) => line.trim()).filter(Boolean)).toEqual(["Romania", "Questions: People"]);
-    await answer(page, "With people next to me");
+    await answer(page, "With my friends");
+    await asksFor(page, "Where are your friends?");
+    await answer(page, "In the same room");
     await page.locator("#name").waitFor();
     expect(await page.locator(".join .tag").innerText()).toBe("People: 20 random questions"); // as many as Romania has regions
     expect(await page.evaluate(() => localStorage.getItem("bq:country"))).toBe("RO");
@@ -280,15 +348,15 @@ describe("before a game", () => {
     await asksFor(page, "Who are you playing with?");
     let sent = () => {}; const asked = new Promise<void>((ok) => (sent = ok));
     let reply = () => {}; const held = new Promise<void>((ok) => (reply = ok));
-    await page.route(/\/games$/, async (route) => (sent(), await held, route.abort()));
-    await answer(page, "Just me");
+    await page.route(/\/online$/, async (route) => { if (route.request().method() === "GET") return route.continue(); sent(); await held; return route.abort(); });
+    await answer(page, "With other players");
     await asked;
     expect(await page.locator(".pick:disabled").count()).toBe(0); // what is disabled loses the keys, and never gets them back
     reply();
     await page.locator(".way-asks .error").waitFor();
-    await page.unroute(/\/games$/);
-    await answer(page, "Just me");
-    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+    await page.unroute(/\/online$/);
+    await answer(page, "With other players");
+    await page.locator(".online-lobby").waitFor();
   }));
 
   test("a quiz of one's own opens the same window, without the ways that are only for the public ones", () => visit(async (page) => {
@@ -307,7 +375,7 @@ describe("before a game", () => {
     };
     const name = (await start("Start the game")).at(-1)!;
     await page.goto(`${SITE}/panel`);
-    expect(await start("Start")).toEqual(["Just me", "With people next to me", "With friends far away", 0, name]);
+    expect(await start("Start")).toEqual(["Just me", "With my friends", 0, name]);
   }));
 });
 
@@ -373,10 +441,10 @@ describe("the address says the language", () => {
   }));
 
   test("an invitation carries the language it is sent in, and the code to scan none", () => visit(async (page) => {
-    await online(page);
-    const code = (await page.evaluate("location.pathname") as string).slice(-6);
-    await page.fill("#name", "Ana");
-    await goInUnasked(page);
+    const { code } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    await page.goto(`${SITE}/${code}`);
+    await page.locator("#name").fill("Ana");
+    await goIn(page);
     const send = page.locator('.invites a[href^="https://wa.me/"]');
     await send.waitFor();
     expect(decodeURIComponent((await send.getAttribute("href"))!)).toEndWith(` ${SITE}/en/${code}`);
@@ -869,10 +937,10 @@ describe("in a game", () => {
   test("an online game too: a guest is offered to sign in at its end, and is then on the leaderboard with all its points", () => visit((page) => withQuiz(async (quizId, board) => {
     const { code } = (await new Person().send("POST", "/api/online", { quizId })).body, friend = await Seat.player(code, { shown: true });
     await page.goto(`${SITE}/en/${code}`);
-    await page.locator("#name").fill("Guest");
-    await goInUnasked(page);
+    await page.locator(".online-lobby").waitFor();
+    await callMe(page, "Guest");
     friend.say({ t: "ready" });
-    await button(page, "I'm ready").click();
+    await page.getByRole("button", { name: "I'm ready" }).click();
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 15_000 });
     friend.answer(1); // the question closes once everybody has answered
     await end(page).getByText("Sign in to save your score and join the leaderboard.").waitFor({ timeout: 25_000 });
@@ -888,7 +956,7 @@ describe("in a game", () => {
     expect(row.score).toBeGreaterThan(500);
   })), 60_000);
 
-  test("an account from before, whose name never stood beside those words, sees it so where a game alone starts, and comes on with that game, not with older ones", () => visit((page) => withQuiz(async (quizId, board) => {
+  test("an account from before, whose name never stood beside those words, sees it so before the lobby, and comes on with the game it then starts alone, not with older ones", () => visit((page) => withQuiz(async (quizId, board) => {
     await signUp(page, "Old Oak");
     const id = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id);
     await sql(`UPDATE "user" SET "topName" = NULL WHERE id = '${id}'`);
@@ -898,8 +966,12 @@ describe("in a game", () => {
     await asksFor(page, "Which game do you want to play?");
     await answer(page, "Quiz for points");
     await asksFor(page, "Who are you playing with?");
-    await page.getByText("You'll be displayed on the leaderboard as Old Oak.").waitFor();
-    await answer(page, "Just me");
+    await answer(page, "With other players");
+    await page.locator("form.entry").getByText("This name will be displayed on the leaderboard.").waitFor();
+    await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
+    expect(await page.inputValue("#name")).toBe("Old Oak");
+    await goIn(page);
+    await page.locator(".press button").click();
     await plays(page);
     await end(page).locator(".my-rank").waitFor();
     const [row, ...more] = await board();
@@ -1730,13 +1802,10 @@ describe("a quiz of one's own from our questions", () => {
     await asksFor(page, "Which game do you want to play?");
     await answer(page, "Quiz for points");
     await asksFor(page, "Who are you playing with?");
-    await answer(page, "With whoever is online now");
-    await page.locator("form.entry button[type=submit]").waitFor();
-    expect(await page.locator(".entry .tag").innerText()).toBe("15 random questions");
-    await page.fill("#name", "Ana");
+    await answer(page, "With other players");
     await page.getByText("The other players see your name.").waitFor();
+    expect(await page.locator(".online-lobby .pill").innerText()).toMatch(/random questions$/);
     expect(await page.getByText(/on the leaderboard/).count()).toBe(0);
-    await goInUnasked(page);
     expect(await page.evaluate(() => localStorage.getItem("bq:top"))).toBeNull(); // no answer to what they were not asked
   }));
 });
@@ -2537,7 +2606,7 @@ test("a quiz's own page says its name in the browser, keeps its questions closed
   await asksFor(page, "Which game do you want to play?");
   await answer(page, "Quiz for points");
   await asksFor(page, "Who are you playing with?");
-  await answer(page, "Just me");
+  await answer(page, "With other players");
   await page.waitForURL(/\/en\/\d{6}$/);
 }));
 

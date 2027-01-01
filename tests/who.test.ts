@@ -338,7 +338,7 @@ const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
-  quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
+  quizId: [...PHONES, "host"], held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
@@ -347,7 +347,7 @@ const TOLD: Record<keyof View, Kind[]> = {
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
+  ready: () => ({}), name: () => ({ name: "Altul" }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),

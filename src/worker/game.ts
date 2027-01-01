@@ -7,9 +7,9 @@ import type { Asked, Counted, Note } from "./plays";
 import { isOurs } from "../shared/memory";
 import type { NewResult } from "./results";
 import type { Finished } from "./solo";
-import { Battle, type BattleState, sidesFor } from "./battle";
+import { Battle, type BattleState, shownName, sidesFor } from "./battle";
 import { robotAnswer, someRobots } from "./robots";
-import { likeRobot, small } from "../shared/names";
+import { likeRobot, sameName, small } from "../shared/names";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
@@ -46,13 +46,9 @@ const TO_CHOOSE = 50; // and whoever chooses
 const WISHERS = 3; // and by name, for each
 export const NAMES = 40; // of the players in a lobby, as many as a phone is told
 const PAUSED = 3; // and of those who are away in the middle of a game
-const ENOUGH = 2; // online: with so many people a game is worth playing
-export const GATHER_MS = 30_000; // how long its lobby then waits for more
-export const ALONE_MS = 50_000; // and with fewer, how long until robots come
-export const INVITED_MS = 120_000; // or, from when somebody was sent the link: they need time to come
-export const CHOOSE_MS = 45_000; // and that much for somebody who is just choosing a name
+export const WAIT_MS = 60_000; // online: from when the first person came to the lobby until its game starts
 const LOOKED_MS = 300_000; // whoever only looked away keeps their place in it, for longer than it lasts with somebody there
-export const SOON_MS = 5000; // the lobby's last moments, once robots came or nobody else fits
+export const SOON_MS = 5000; // the lobby's last moments, when robots come or nobody else fits
 
 /** What a game takes from a quiz. */
 export interface Played {
@@ -82,10 +78,9 @@ export interface State extends Played {
   lentAt?: number; // and for which of these times the players were told that another one may press
   movesAt: number; // when it moves on by itself, or 0
   frozen?: number; // alone: when its player went away and the clock stopped, or 0
-  robotsAt: number; // online: when robots come to whoever waits alone, or 0
-  expected?: boolean; // and whether somebody is known to be on the way to them
-  goneAt?: number; // when the next one who left the lobby is not expected any more, or 0
+  robotsAt: number; // online: when robots come to whoever is still alone then, or 0. No page is told
   apart?: boolean; // by a link: whoever opened the game said that not everyone is in one room
+  roomSaid?: boolean; // and that they said it in the lobby, or a television did
   muted?: boolean; // whether they silenced the players' pages; not said, as the room asks for
   hereToo?: boolean; // they want to hear it on their own page while a big screen sounds: it may be silent itself, or anybody's
   wall?: boolean; // a big screen was open when this answer came
@@ -110,7 +105,6 @@ export interface Player {
   name: string;
   secret: string; // a hash: lets the same phone back in
   came: number;
-  invited?: number; // online: when they last sent the link to somebody from the lobby
   left: number; // when their phone last let go, 0 while it is here
   away?: number; // since when they look at something else, even if their phone still holds on
   gone?: number; // when they said that they leave, until they are back
@@ -208,10 +202,10 @@ export class Game {
     battle.dealt = true;
     this.regroup(null);
     if (sides === people.length) {
-      if (sides === 1) for (const robot of someRobots(2)) people.push(this.seat({ ...robot, came: now, hidden: false, ready: true }));
+      if (sides === 1) for (const robot of someRobots(2, this.langs)) people.push(this.seat({ ...robot, came: now, hidden: false, ready: true }));
       this.regroup(Teams.dealt(people.length));
       people.forEach((p, side) => (p.team = side));
-      battle.heads = people.map((p) => p.name);
+      battle.heads = people.map(shownName);
       for (const p of all) if (p.team === undefined) this.teams!.place(p);
     } else {
       this.regroup(Teams.dealt(sides));
@@ -275,10 +269,18 @@ export class Game {
 
   /** Whoever opened the game may say at any time that everyone is in one room, or that they are not. Who hears it then follows from that again. */
   setApart(apart: boolean): boolean {
-    if (!this.hosted || Boolean(this.state.apart) === apart) return false;
+    if (!this.hosted) return false;
+    this.state.roomSaid = true;
+    if (Boolean(this.state.apart) === apart) return false;
     this.state.apart = apart;
     delete this.state.muted;
     return true;
+  }
+
+  /** A big screen is open before an online game among friends: they are in one room after all, unless whoever opened the game has said where they are. */
+  wallOpens(): boolean {
+    const { phase, way, roomSaid, apart } = this.state;
+    return phase === "lobby" && way === "friends" && apart === true && !roomSaid && this.setApart(false);
   }
 
   /** One person's own game: it goes on by itself, as fast as they like, and waits for them when they go away. */
@@ -338,7 +340,7 @@ export class Game {
     const instead = battle?.heads && phase !== "podium" && player.robot === undefined && this.battle!.letIn(player, (robot) => void (this.players.delete(robot.id), this.answers.delete(robot.id)));
     // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
     if (teams && !instead && !(teams.own && phase === "lobby")) this.teams!.place(player);
-    if (battle?.heads && player.team !== undefined && ![...this.players.values()].some((p) => p.team === player.team)) battle.heads[player.team] = player.name; // nobody was in that side any more
+    if (battle?.heads && player.team !== undefined && ![...this.players.values()].some((p) => p.team === player.team)) battle.heads[player.team] = shownName(player); // nobody was in that side any more
     this.players.set(player.id, player);
     this.rank();
     player.before = player.rank;
@@ -450,35 +452,34 @@ export class Game {
   }
 
   /**
-   * An online lobby starts by itself: a while after a second person came, or once everyone here is ready. Whoever left it is forgotten, but not whoever looked away before their line fell: a locked phone does that, and the game takes them along.
-   * Somebody who has waited long enough alone gets robots to play with: true when they have just come. They stay only as long as a person does.
-   * Robots stay out while another person is on the way: whoever dropped for a moment, or sends the link from another app, keeps their place, and somebody may be choosing a name (`choosing`: since when, or 0).
+   * An online lobby has one clock, from when the first of those who wait came: nobody starts later than it says, whoever else comes or goes, and at once where everyone here is ready.
+   * Whoever left it is forgotten, but not whoever looked away before their line fell: a locked phone does that, and the game takes them along.
+   * Somebody who is still alone shortly before the end gets robots to play with: true when they have just come. They go again as soon as another person is there, or nobody.
    */
-  gather(here: ReadonlySet<string>, now: number, choosing = 0): boolean {
+  gather(here: ReadonlySet<string>, now: number): boolean {
     const s = this.state;
     if (s.way !== "online" || s.phase !== "lobby") return false;
     const waiting = [...this.players.values()].filter((p) => here.has(p.id));
-    const until = ({ id, came, left, invited = -Infinity }: Player) => Math.max(here.has(id) ? came + ALONE_MS : left + AWAY_MS, invited + INVITED_MS); // how long robots stay out for this one
-    const kept = (p: Player) => here.has(p.id) || now <= Math.max(until(p), p.away ? p.left + LOOKED_MS : 0);
-    for (const p of this.players.values()) if (p.robot === undefined ? !kept(p) : !waiting.length) this.players.delete(p.id);
-    const people = [...this.players.values()].filter((p) => p.robot === undefined);
-    const robots = people.length < this.players.size;
-    const alone = waiting.length > 0 && waiting.length < ENOUGH && !robots;
-    // The others, all together, hold them up for so long at most, however often somebody comes and goes.
-    s.robotsAt = alone ? Math.min(Math.max(choosing + CHOOSE_MS, ...people.map(until)), until(waiting[0]!) + INVITED_MS) : 0;
-    const come = alone && now >= s.robotsAt;
-    const away = alone && !come ? people.filter((p) => !here.has(p.id) && now <= until(p)) : [];
-    s.expected = away.length > 0 || (alone && !come && choosing > 0);
-    s.goneAt = away.length && Math.min(...away.map(until)) + 1;
-    if (come) {
-      s.robotsAt = 0;
-      for (const robot of someRobots()) this.seat({ ...robot, came: now, hidden: false, ready: true });
-    }
-    if (waiting.length && waiting.every((p) => p.ready)) s.movesAt = now;
-    else if (come) s.movesAt = now + SOON_MS;
-    else if (waiting.length < ENOUGH && !robots) s.movesAt = 0;
-    else if (!robots) s.movesAt = Math.min(s.movesAt || now + GATHER_MS, this.players.size >= MAX_IN.online ? now + SOON_MS : Infinity);
+    const kept = (p: Player) => here.has(p.id) || now - p.left <= (p.away ? LOOKED_MS : AWAY_MS);
+    for (const p of this.players.values()) if (p.robot === undefined ? !kept(p) : waiting.length !== 1) this.players.delete(p.id);
+    s.robotsAt = 0;
+    if (!waiting.length) return (s.movesAt = 0), false;
+    const start = Math.min(...waiting.map((p) => p.came)) + WAIT_MS, robots = [...this.players.values()].some((p) => p.robot !== undefined), ready = waiting.every((p) => p.ready);
+    const alone = waiting.length === 1 && !robots && !ready, come = alone && now >= start - SOON_MS;
+    if (alone && !come) s.robotsAt = start - SOON_MS;
+    // On a map two of them are enough: each has a side of its own.
+    if (come) for (const robot of someRobots(s.battle ? 2 : undefined, this.langs, (name) => this.hasName(name))) this.seat({ ...robot, came: now, hidden: false, ready: true });
+    s.movesAt = ready ? now : come ? now + SOON_MS : robots ? s.movesAt : this.players.size >= MAX_IN.online ? Math.min(start, s.movesAt || Infinity, now + SOON_MS) : start;
     return come;
+  }
+
+  /** Before an online game: the others see them from now on, under this name, which they wrote beside those words. False: somebody has it. */
+  rename(id: string, name: string): boolean {
+    const player = this.players.get(id)!;
+    if (!sameName(player.name, name) && (likeRobot(name) || this.hasName(name))) return false;
+    Object.assign(player, { name, hidden: false });
+    this.small.delete(player);
+    return true;
   }
 
   /** Everyone went away from a game that moves by itself: nobody is left to play it for. */
@@ -755,7 +756,6 @@ export class Game {
       if (s.way === "online" || s.phase === "podium") view.quizId = s.quizId; // among friends only once it is over: until then nobody looks it up
       const inLobby = s.phase === "lobby";
       const shownTo = (once.people ??= [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined));
-      if (inLobby) Object.assign(view, { robotsAt: s.robotsAt, expected: s.expected });
       if (me) view.unnamed = once.unnamed ??= shownTo.filter((p) => p.hidden).length;
       if (me && inLobby) {
         const named = shownTo.filter((p) => !p.hidden);
@@ -782,12 +782,13 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, invited: now < (me.invited ?? 0) + INVITED_MS, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
       if (this.solo(now, me)) view.me.solo = true;
       if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
     }
     if (this.battle && (me || role !== "player")) view.battle = this.battle.view(s.phase === "podium", me);
+    else if (s.battle && s.way === "online") view.battle = { country: s.battle.country }; // whoever came too late goes on to the next one for the same map
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
     const named = s.phase === "lobby" || board || s.phase === "podium";
     if (this.teams) view.teamLimit = s.teams!.own?.limit; // an invitation to a team needs it before there is a name
@@ -968,7 +969,7 @@ export class Game {
     if (!this.led || this.state.reading) this.state.held = false; // a pause there is for what is on now
     this.state.reading = undefined;
     // What a lobby waits for ends with it: a time left behind in the past would wake the room again and again.
-    Object.assign(this.state, { phase, since: now, frozen: 0, robotsAt: 0, goneAt: 0, expected: false, warmAll: false });
+    Object.assign(this.state, { phase, since: now, frozen: 0, robotsAt: 0, warmAll: false });
     this.time(now);
   }
 

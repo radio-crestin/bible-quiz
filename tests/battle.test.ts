@@ -40,6 +40,7 @@ describe("the sides", () => {
       expect(game.due).toBe(INTRO_MS);
       expect([...game.players.values()].map(isRobot)).toEqual([false, true, true]);
       expect([...game.players.values()].map((p) => p.team)).toEqual([0, 1, 2]);
+      expect(battle(told(game, "me")).robots).toEqual([1, 2]); // the map shows the sign of one beside their names
       until(game, "podium");
       const { land } = battle(told(game, "me")), teams = told(game, "me").teams!;
       expect(teams.map((team) => team.score)).toEqual([0, 1, 2].map((side) => sizeOf(land!.owners, side)).sort((a, b) => b - a));
@@ -54,7 +55,7 @@ describe("the sides", () => {
       people(game, ...names);
       game.next("lobby", -1, 0);
       expect(told(game, "ana").teamNames).toEqual(Object.fromEntries(names.map((name, side) => [side, name])));
-      expect(battle(told(game, "ana")).alone).toBe(true);
+      expect([battle(told(game, "ana")).alone, battle(told(game, "ana")).robots]).toEqual([true, undefined]);
     }
     const game = make();
     people(game, ...Array.from({ length: 8 }, (_, i) => `p${i}`));

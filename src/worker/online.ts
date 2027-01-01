@@ -8,45 +8,45 @@ import { roomOf } from "./stubs";
 
 const KEY = "lobby:";
 interface Lobby extends OpenLobby { code: string }
+const keyOf = (quizId: string, battle?: Country) => `${KEY}${quizId}${battle ? ` ${battle}` : ""}`;
 
-/** Where people who play online meet: one open lobby for each quiz. There is a single one of these for the whole site. */
+/** Where people who play online meet: one open lobby for each quiz, and for each map that it is played for. There is a single one of these for the whole site. */
 export class Online extends LiveObject<Env> {
   private turns = new Map<string, Promise<string>>();
 
-  /** The code of the room to wait in. Asked for at the same moment by many, all get the same one. */
-  async enter(quizId: string, quiz: Played, at: string): Promise<string> {
-    const before = this.turns.get(quizId);
+  /** The code of the room to wait in. Asked for at the same moment by many, all get the same one. `battle`: for this country's map. */
+  async enter(quizId: string, quiz: Played, at: string, battle?: Country): Promise<string> {
+    const key = keyOf(quizId, battle), before = this.turns.get(key);
     const turn = (async () => {
       await before?.catch(() => {});
-      return this.find(quizId, quiz, at);
+      return this.find(quizId, quiz, at, battle);
     })();
-    this.turns.set(quizId, turn);
+    this.turns.set(key, turn);
     try {
       return await turn;
     } finally {
-      if (this.turns.get(quizId) === turn) this.turns.delete(quizId);
+      if (this.turns.get(key) === turn) this.turns.delete(key);
     }
   }
 
-  private async find(quizId: string, quiz: Played, at: string): Promise<string> {
-    const open = this.ctx.storage.kv.get<Lobby>(KEY + quizId);
-    if (open && (await roomOf(this.env, open.code).takes(quiz))) {
-      const lobby = this.ctx.storage.kv.get<Lobby>(KEY + quizId); // it may have said something meanwhile
-      if (lobby?.code === open.code) this.ctx.storage.kv.put<Lobby>(KEY + quizId, { ...lobby, title: quiz.title });
+  private async find(quizId: string, quiz: Played, at: string, battle?: Country): Promise<string> {
+    const { kv } = this.ctx.storage, key = keyOf(quizId, battle), open = kv.get<Lobby>(key);
+    if (open && (await roomOf(this.env, open.code).takes({ ...quiz, quizId }))) {
+      const lobby = kv.get<Lobby>(key); // it may have said something meanwhile
+      if (lobby?.code === open.code) kv.put<Lobby>(key, { ...lobby, title: quiz.title });
       return open.code;
     }
-    const code = await newRoom(this.env, { ...quiz, quizId }, secretHash(newSecret()), at, "online"); // a host nobody can be
-    this.ctx.storage.kv.put<Lobby>(KEY + quizId, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0 });
+    const code = await newRoom(this.env, { ...quiz, quizId }, secretHash(newSecret()), at, "online", false, undefined, undefined, battle); // a host nobody can be
+    kv.put<Lobby>(key, { code, quizId, title: quiz.title, waiting: 0, startsAt: 0, battle });
     return code;
   }
 
   /** A room says how many wait in it, or null once it takes nobody any more. */
-  async tell(quizId: string, code: string, waiting: number | null, startsAt = 0) {
-    const kv = this.ctx.storage.kv;
-    const lobby = kv.get<Lobby>(KEY + quizId);
+  async tell(quizId: string, code: string, waiting: number | null, startsAt = 0, battle?: Country) {
+    const { kv } = this.ctx.storage, key = keyOf(quizId, battle), lobby = kv.get<Lobby>(key);
     if (lobby?.code !== code) return; // a newer one took its place
-    if (waiting === null) kv.delete(KEY + quizId);
-    else kv.put<Lobby>(KEY + quizId, { ...lobby, waiting, startsAt });
+    if (waiting === null) kv.delete(key);
+    else kv.put<Lobby>(key, { ...lobby, waiting, startsAt });
   }
 
   async list(): Promise<OpenLobby[]> {

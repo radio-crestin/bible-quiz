@@ -1,7 +1,9 @@
 import type { OwnResult, Rung, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
 import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
+import { funnyName } from "../shared/names";
 import { store, useStore } from "./store";
+import { lang } from "./words";
 
 /** The account's results on the leaderboards, and those that this browser still has from before they belonged to accounts: src/worker/index.ts. */
 const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURIComponent(quizId)}` : ""}`;
@@ -29,6 +31,15 @@ export function useName(first = "") {
   const [typed, setTyped] = useState<string | null>(null);
   return [typed ?? (first || localStorage.getItem(LAST_NAME) || who?.name || ""), setTyped] as const;
 }
+
+const SEEN_AS = "bq:seen-as";
+/** What strangers see this browser's player as: the name that was written for them, or that an account has on the leaderboards, else one that the site gives. Never one that was typed for friends. */
+export function publicName(who: Me | null): string {
+  const given = localStorage.getItem(`${SEEN_AS}:given`) ?? funnyName(lang.value);
+  localStorage.setItem(`${SEEN_AS}:given`, given);
+  return localStorage.getItem(SEEN_AS) ?? who?.topName ?? given;
+}
+export const keepPublicName = (name: string) => localStorage.setItem(SEEN_AS, name);
 
 const answered = () => ({ yes: true, no: false })[localStorage.getItem(TOP) ?? ""] ?? null;
 const here = store<boolean | null>(answered());

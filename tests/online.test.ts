@@ -53,7 +53,7 @@ describe.skipIf(!local).concurrent("online", () => {
     expect(await waiting(MEET)).toBe(0); // nobody has joined yet
     const [ana, dan] = [await Seat.player(codes[0]!), await Seat.player(codes[0]!)];
     await ana.until((s) => s.view!.movesAt! > 0);
-    expect(ana.view!.movesAt! - Date.now()).toBeWithin(25_000, 31_000);
+    expect(ana.view!.movesAt! - Date.now()).toBeWithin(55_000, 60_500);
     expect(await sees(async () => (await waiting(MEET)) === 2)).toBe(true);
     expect(await enter(MEET)).toBe(codes[0]!);
 
@@ -62,7 +62,7 @@ describe.skipIf(!local).concurrent("online", () => {
     eva.say({ t: "leave" });
     await ana.until((s) => s.view!.unnamed === 2);
     dan.leave();
-    await ana.until((s) => s.view!.movesAt === 0);
+    await ana.until((s) => s.view!.unnamed === 1);
     expect(await sees(async () => (await waiting(MEET)) === 1)).toBe(true);
     ana.say({ t: "ready" }); // alone, and does not want to wait
     await ana.phase("ready", 0);

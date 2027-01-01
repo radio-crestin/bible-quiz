@@ -15,7 +15,7 @@ import { titled } from "../shared/listed";
 import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
-import { COUNTRIES, LEAST_QUESTIONS, asksFor } from "../shared/battle";
+import { COUNTRIES, type Country, LEAST_QUESTIONS, asksFor } from "../shared/battle";
 import { KNOWN, type Taste, isOurs } from "../shared/memory";
 import { NEAR } from "../shared/near";
 import { drawName, drawOf, isGeneral, isRandom } from "../shared/random";
@@ -78,7 +78,7 @@ const ASKS = {
   OTHER_QUIZ: z.object({ quizId: z.string(), token: z.string(), taste: TASTE }),
   MEMORY: z.object({ level: z.number().min(0).max(1), at: z.number().int().min(0), known: z.record(z.string().refine(isOurs), z.tuple([z.number().int().min(0).max(KNOWN), z.number().int().min(0).max(100_000)])) }),
   CORRECTION: z.object({ quizId: z.string(), was: question.required({ id: true }), now: z.unknown() }),
-  QUIZ: z.object({ quizId: z.string() }),
+  ONLINE: z.object({ quizId: z.string(), battle: z.enum(COUNTRIES).optional(), taste: TASTE }),
 };
 
 const originOf = (c: Context<App>) => new URL(c.req.url).origin;
@@ -458,6 +458,12 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, taste?
   const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
   return { quizId: id, title: quiz.title, slides, ease: general?.ease, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
+/** The same for a country's map, where there is one: questions drawn at random are then as many as it asks for, and a quiz with too few is refused. */
+async function toBattle(c: Context<App>, viewer: Viewer | null, id: string, battle?: Country, taste?: Taste): Promise<Played> {
+  const random = battle && drawOf(id), quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : id, taste);
+  if (battle && quiz.slides.filter((s) => s.type === "question").length < LEAST_QUESTIONS) throw new Refused("invalid", "too few questions for a map");
+  return quiz;
+}
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {
   if (!(await inPace(c, c.env.GAMES)) || !(await inWidePace(c, c.env.GAMES_WIDE))) throw new Refused("slow");
@@ -468,9 +474,7 @@ async function opener(c: Context<App>) {
 app.post("/api/games", async (c) => {
   const came = await opener(c), viewer = came?.who ?? null;
   const { quizId, friends, alone, apart, battle, taste } = ASKS.GAME.parse(await body(c));
-  const random = battle && drawOf(quizId); // as many questions as the map asks for
-  const quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : quizId, taste);
-  if (battle && quiz.slides.filter((s) => s.type === "question").length < LEAST_QUESTIONS) throw new Refused("invalid", "too few questions for a map");
+  const quiz = await toBattle(c, viewer, quizId, battle, taste);
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
@@ -534,8 +538,8 @@ const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id);
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
-  const { quizId } = ASKS.QUIZ.parse(await body(c));
-  return c.json({ code: await meeting(c.env).enter(quizId, await publicQuiz(c, quizId), homeOf(c)) });
+  const { quizId, battle, taste } = ASKS.ONLINE.parse(await body(c)), quiz = await toBattle(c, null, quizId, battle, taste);
+  return c.json({ code: await meeting(c.env).enter(quiz.quizId!, quiz, homeOf(c), battle) });
 });
 
 app.get("/api/quizzes/:id/top", async (c) => {

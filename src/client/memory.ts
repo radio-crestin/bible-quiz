@@ -15,6 +15,9 @@ export function tasteFor(alone: boolean, now = Date.now()): Taste {
   return alone ? { level, seen: seenIn(known, day), missed: dueIn(known, day).slice(0, 12) } : { level: NEW.level, seen: Object.keys(known).slice(0, 1000), missed: [] };
 }
 
+/** For whoever opens a lobby online, where often nobody else comes: as hard as they like it, but none that they missed before, as others would then play against somebody who was told the answer. */
+export const tasteOnline = (): Taste => ({ ...tasteFor(true), missed: [] });
+
 /** For each new view of a game: the answer, once it is told, and at the end how hard the next ones should be. */
 export function rememberView({ code, phase, index, slide, me: player }: View, now = Date.now()) {
   if (!player) return;

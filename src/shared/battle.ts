@@ -36,6 +36,7 @@ export const MOST_SIDES = 4;
 export interface BattleView {
   country: Country;
   alone?: true; // each side is one person, or a robot, and has their name
+  robots?: number[]; // the sides that are robots
   land?: Land; // from the start
   /** The side that answered best chooses a region. */
   pick?: {
