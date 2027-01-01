@@ -245,8 +245,8 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <ShareEnd view={view} />
+      {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}

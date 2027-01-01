@@ -45,6 +45,7 @@ main.desk { outline: none; overflow: auto; scrollbar-gutter: stable; padding: 18
 @media (max-width: 760px), (max-height: 480px) {
   .editor { display: flex; flex-direction: column; height: auto; min-height: 100dvh; } .editor.open .strip, .editor:not(.open) main.desk { display: none; } .editor-top { position: sticky; top: 0; flex-wrap: nowrap; gap: 8px; } .editor.open .editor-start { display: none; }
   .editor-says { position: sticky; top: calc(max(8px, env(safe-area-inset-top)) + 58px); z-index: 1; }
+  .editor-top .status { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .editor-top > :not(.status) { flex: none; }
   .editor-top .tabs { flex: none; } .editor-top .tabs button { min-width: 48px; min-height: 40px; padding: 0 10px; justify-content: center; }
   :root:has(.editor:not(.open)) { scroll-padding: 80px 0 170px; } :root:has(.editor.open) { scroll-padding: 80px 0 100px; }
   .strip { flex: 1; overflow: visible; gap: 10px; padding: 12px max(12px, env(safe-area-inset-right)) calc(156px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: none; box-shadow: none; }
@@ -111,3 +112,5 @@ dialog:has(.correct) { width: min(760px, calc(100vw - 24px)); } .correct { displ
 .why-not { padding: 12px 14px; border-radius: 10px; background: #fbe1e7; color: #7c1230; font-weight: 500; overflow-wrap: anywhere; }
 .sharing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .heeds { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #fff0bf; color: #4a2f00; font-weight: 600; } .heeds .icon { flex: none; }
+/* On a narrow phone the tick alone says that all is saved. */
+@media (max-width: 379px) { .editor-top .status.saved { font-size: 0; } .editor-top .status.saved .icon { font-size: 1.3rem; } }
