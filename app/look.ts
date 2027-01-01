@@ -2,10 +2,10 @@
  * What an element of the website's screens looks like as a part of the phone: the rules of the style sheets (app/css.ts) that are about it, as React Native's own styles.
  * An element knows those around it, so a rule about ".card .tile" counts here as in a browser. What was worked out once is kept: an element that is drawn again is only looked up.
  */
-import type { Part, Rule, Sheet } from "./css";
+import { BESIDE, type Part, type Rule, type Sheet } from "./css";
 
 /** The phone's screen in its own points, and how much of each edge its notch and its bars take. */
-export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number }
+export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number; /** Android makes each size of letters a whole number of its dots, always the larger one: so many dots a point has. */ dots?: number }
 type Style = Record<string, any>;
 type Mode = "block" | "flex" | "grid" | "contents";
 export interface Look {
@@ -20,6 +20,16 @@ export interface Look {
   shares?: boolean;
   /** Whether its children share the width: each as much as the others, or what is left over what is in them. */
   spreads?: "even" | "rest";
+  /** Its turn among those beside it, and whether it takes a whole line of a grid. */
+  order?: number; whole?: boolean;
+  /** Its height is known. */
+  firm?: boolean;
+  /** A number stands before each of its children. */
+  numbered?: boolean;
+  /** Its lines are all about as long. */
+  even?: boolean;
+  /** The stage's rays of light are drawn in it. */
+  rays?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
 }
@@ -27,7 +37,7 @@ interface Env { size: number; vars: Record<string, string>; text: Style; line: n
 type Attrs = Record<string, string>;
 
 export interface Node { tag: string; id?: string; classes: string[]; attrs: Attrs; up: Node | null; env: Env; look: Look; kids: Map<string, Node>; world: World; /** Inside a line of words, where a part has no place of its own. */ words?: { node: Node; inWords: true }; box: { node: Node; inWords: false } }
-export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
+export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** Those that may stand elsewhere than they were written. */ placed: Set<string>; /** And those that look otherwise by what stands beside them: by themselves, or by what they are in. */ beside: Set<string>; lined: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
 
 export const REM = 18;
 const FAMILIES: [like: RegExp, family: string | undefined][] = [[/Rubik|--loud/, "Loud"], [/Atkinson|--calm|Numbers/, "Calm"], [/monospace/, "monospace"]];
@@ -124,7 +134,7 @@ const camel = (name: string) => name.replace(/-(\w)/g, (_, c: string) => c.toUpp
 const PLACE: Record<string, string> = { start: "flex-start", end: "flex-end", left: "flex-start", right: "flex-end", normal: "stretch", "flex-start": "flex-start", "flex-end": "flex-end", center: "center", stretch: "stretch", baseline: "baseline", "space-between": "space-between", "space-around": "space-around", "space-evenly": "space-evenly" };
 const place = (value: string) => PLACE[value.replace(/^(un)?safe /, "")];
 /** All that is passed on from an element to what is in it, wherever it is not said again. */
-const HANDED = ["color", "fontFamily", "fontWeight", "fontSize", "lineHeight", "textAlign", "letterSpacing", "fontVariant", "fontStyle", "textShadowColor", "textShadowOffset", "textShadowRadius"];
+const HANDED = ["color", "fontFamily", "fontWeight", "fontSize", "lineHeight", "textAlign", "letterSpacing", "fontVariant", "fontStyle", "textShadowColor", "textShadowOffset", "textShadowRadius", "textWrap"];
 
 /** A value with what its names stand for. Null: one of them stands for nothing here. */
 function told(value: string, vars: Record<string, string>, deep = 0): string | null {
@@ -184,13 +194,15 @@ class Reading {
   background(value: string) {
     const layers = words(value, /,/), images = layers.filter((layer) => /^(linear|radial)-gradient\(/.test(layer)), last = words(layers.at(-1)!), { box } = this.look;
     delete box.experimental_backgroundImage;
-    if (images.length) box.experimental_backgroundImage = images.map((layer) => layer.replace(/\)[^)]*$/, ")").replace(/(-?[\d.]+)(em|rem|vmax|vmin|vw|dvh)\b/g, (one) => `${this.px(one)}px`).replace(/calc\([^()]*\)/g, (one) => { const px = this.px(one); return typeof px === "number" ? `${px}px` : px ?? "0px"; })).join(", ");
+    if (value.startsWith("repeating-conic-gradient(")) return void (this.look.rays = true);
+    if (images.length) box.experimental_backgroundImage = images.map((layer) => layer.replace(/\)[^)]*$/, ")").replace(/(-?[\d.]+)(em|rem|vmax|vmin|vw|dvh)\b/g, (one) => `${this.px(one)}px`).replace(/calc\([^()]*\)/g, (one) => { const px = this.px(one); return typeof px === "number" ? `${px}px` : px ?? "0px"; }).replace(/ 0(?=[ ,)])/g, " 0%")).join(", ");
     const colour = last.find((word) => /^#|^rgb|^hsl|^(white|black|transparent|currentColor)$/i.test(word) || word === "none");
     if (colour === "none" || (!colour && !images.length)) delete box.backgroundColor;
     else if (colour) box.backgroundColor = /currentcolor/i.test(colour) ? this.env.text.color : colour;
   }
   font(value: string) {
-    if (value === "inherit") return; // it has it from around it
+    const { text } = this.look;
+    if (value === "inherit") { for (const name of ["fontFamily", "fontWeight", "fontSize", "fontVariant"]) delete text[name]; this.its.line = undefined; return; } // as it is around it
     const all = words(value), at = all.findIndex((word) => /^[\d.]|^(calc|clamp|min|max)\(/.test(word) && !/^[1-9]00$/.test(word));
     if (at < 0) return;
     const [size, line] = words(all[at]!, /\//), weight = all.slice(0, at).find((word) => /^[1-9]00$/.test(word));
@@ -217,6 +229,10 @@ class Reading {
       case "grid-template-rows": case "grid-auto-rows": this.lines = value; return;
       case "grid-auto-flow": this.flow = value; return;
       case "grid-auto-columns": this.wide = value; return;
+      case "list-style": if (value === "decimal") this.look.numbered = true; return;
+      case "text-wrap": text.textWrap = value; return;
+      case "order": this.look.order = Number(value); return;
+      case "grid-column": this.look.whole = /\/ *-1/.test(value); return;
       case "flex": {
         if (value === "none") return void Object.assign(box, { flexGrow: 0, flexShrink: 0, flexBasis: "auto" });
         const [grow = "1", shrink = "1", basis = "0"] = words(value);
@@ -245,6 +261,7 @@ class Reading {
         delete box.position;
         if (value === "absolute") box.position = "absolute";
         else if (value === "fixed") (box.position = "absolute"), (this.look.fixed = true);
+        else if (value !== "static") box.position = "relative";
         return;
       case "z-index": if (value !== "auto") box.zIndex = Number(value); return;
       case "overflow": case "overflow-x": case "overflow-y": {
@@ -294,7 +311,7 @@ class Reading {
       case "color": text.color = /currentcolor|inherit/i.test(value) ? env.text.color : value; return;
       case "font": this.font(value); return;
       case "font-size": { const px = value === "inherit" ? undefined : this.px(value); const size = typeof px === "number" ? px : typeof px === "string" ? (parseFloat(px) / 100) * (this.up?.env.size ?? REM) : undefined; if (size !== undefined) text.fontSize = size; return; }
-      case "font-weight": text.fontWeight = value === "bold" ? "700" : value === "normal" ? "400" : value === "inherit" ? env.text.fontWeight : value; return;
+      case "font-weight": text.fontWeight = value === "bold" ? "700" : value === "bolder" ? (Number(env.text.fontWeight ?? 400) < 550 ? "700" : "900") : value === "normal" ? "400" : value === "inherit" ? env.text.fontWeight : value; return;
       case "font-family": { const its = FAMILIES.find(([like]) => like.test(raw) || like.test(value)); if (its) text.fontFamily = its[1]; return; }
       case "font-style": text.fontStyle = value; return;
       case "font-variant-numeric": text.fontVariant = value === "tabular-nums" ? ["tabular-nums"] : []; return;
@@ -361,6 +378,7 @@ function moving(reading: Reading): Style {
   return out;
 }
 
+const NONE: Attrs = {};
 const attr = (node: Node, [name, how, value]: [string, string, string]) => { const its = node.attrs[name]; return its !== undefined && (!how || (how === "=" ? its === value : how === "$=" ? its.endsWith(value) : how === "^=" ? its.startsWith(value) : its.includes(value))); };
 type Bare = Pick<Node, "tag" | "id" | "classes" | "attrs" | "up">;
 function fits(node: Bare, part: Part): boolean {
@@ -369,11 +387,14 @@ function fits(node: Bare, part: Part): boolean {
   if (part.classes) for (const name of part.classes) if (!node.classes.includes(name)) return false;
   if (part.attrs) for (const one of part.attrs) if (!attr(node as Node, one)) return false;
   if (part.state) for (const one of part.state) if (one === "root" ? node.up !== null : !(`:${one}` in node.attrs)) return false;
+  if (part.after && !(node.attrs[":after"] && fits(beforeOf(node.attrs[":after"]), part.after[0]!))) return false;
   if (part.has) for (const among of part.has) if (!among.some((name) => node.attrs[":has"]?.includes(`|${name}|`))) return false;
   if (part.is) for (const among of part.is) if (!among.some((parts) => meets(node, parts))) return false;
   if (part.not) for (const parts of part.not) if (meets(node, parts)) return false;
   return true;
 }
+/** What stands right before an element, as elements.tsx wrote it down: "li.mine". */
+const beforeOf = (said: string): Bare => { const [tag, ...classes] = said.split("."); return { tag: tag!, classes, attrs: NONE, up: null, id: undefined }; };
 export function meets(node: Bare, parts: Part[], at = parts.length - 1): boolean {
   if (!fits(node, parts[at]!)) return false;
   if (at === 0) return true;
@@ -384,7 +405,7 @@ export function meets(node: Bare, parts: Part[], at = parts.length - 1): boolean
 
 /** The rules that hold on this screen, by the last thing each asks for: so that few are looked at for one element. */
 export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
-  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
+  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), placed = new Set<string>(), beside = new Set<string>(), lined = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
   const one = (at: string): boolean => at.split(/\s+and\s+/).every((ask) => {
     const [, name, value] = /\(\s*([\w-]+)\s*:\s*([^)]+)\)/.exec(ask) ?? [];
     if (!name) return /^(screen|all)$/.test(ask.trim());
@@ -409,16 +430,21 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   for (const { parts } of rules) (needs(parts), asking(parts));
   for (const parts of Object.values(asks)) (needs(parts), (parts.at(-1)!.state ? parts.at(-1)!.state!.map((name) => `:${name}`) : keys(parts.at(-1)!)).forEach((key) => wanted.add(key)));
   for (const { parts, says } of rules) if (says.some(([name, value]) => /^(animation|transition)$/.test(name) && value !== "none")) for (const key of keys(parts.at(-1)!)) moving.add(key);
+  for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
+  for (const { parts } of rules) parts.forEach((part, i) => {
+    if (!part.after && !part.state?.some((name) => BESIDE.test(name))) return;
+    if (part.up === ">" && i) for (const key of keys(parts[i - 1]!)) lined.add(key);
+    else for (const key of keys(part)) beside.add(key);
+  });
   const find = (tag: string, classes: string[]) => {
     const key = `${tag} ${classes.join(" ")}`;
     let its = known.get(key);
     if (!its) known.set(key, (its = [...new Set(["*", tag, ...classes.map((name) => `.${name}`)].flatMap((one) => by.get(one) ?? []))].sort((a, b) => a.weight - b.weight || order.get(a)! - order.get(b)!)));
     return its;
   };
-  return { screen, find, frames, moving, attrs, asks, askers, wanted, meets };
+  return { screen, find, frames, moving, placed, beside, lined, attrs, asks, askers, wanted, meets };
 }
 
-const NONE: Attrs = {};
 const BLOCK_ENDS = new Set(["button", "a", "span", "b", "strong", "small", "em", "i", "label", "img", "svg", "input", "output", "code", "time"]);
 /** The look of one element in `up`. `style`: what the element itself says, which counts before every rule. */
 export function nodeOf(up: Node | null, world: World, tag: string, named = "", attrs: Attrs = NONE, style?: Record<string, unknown>): Node {
@@ -483,7 +509,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   let around = pseudo ? null : node.up;
   while (around?.look.mode === "contents") around = around.up;
   const parent = around?.look, inRow = parent?.row, self = its["align-self"], across = its["justify-self"];
-  if (parent && !box.position) {
+  if (parent && box.position !== "absolute") {
     if (inRow || parent.mode === "flex") { if (self) box.alignSelf = self; if (parent.spreads) Object.assign(box, { flexGrow: 1, ...(parent.spreads === "even" && { flexBasis: 0, minWidth: 0 }) }); }
     else if (parent.mode === "grid" && !parent.columns) { if (across) box.alignSelf = across; if (parent.shares && box.height === undefined) Object.assign(box, { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: box.minHeight ?? 0 }); }
     else if (parent.columns) { if (across) box.alignSelf = across; if ((self ?? parent.box.gridAlign) === "stretch" && box.height === undefined) box.flexGrow = 1; }
@@ -494,12 +520,23 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   const transform = reading.transform();
   if (transform) box.transform = transform;
   Object.assign(box, moving(reading));
+  // A phone counts the least height as where growing begins, a browser only as its floor: the floor of what has its share of the room is left out, as it is for the smallest screens.
+  const least = parent?.row ? "minWidth" : "minHeight";
+  if (box.flexBasis === 0 && box.flexGrow > 0 && box[least] < node.world.screen.height / 3) box[least] = 0;
+  box.position ??= "static";
+  // Whether its height is known before what is in it. The phone keeps what it once worked out for a part that shares the height, also when what it is in has one only now (":has(.turn)"): said a little otherwise, it works it out anew.
+  const firm = typeof box.height === "number" || Boolean(around?.look.firm && !parent?.row && box.flexBasis === 0 && box.flexGrow > 0);
+  if (firm) look.firm = true;
+  if (!parent?.row && box.flexBasis === 0 && !around?.look.firm) box.flexBasis = 0.01;
   if (its.as) (look as Look & { as?: string }).as = its.as;
   const line = its.line === undefined || its.line === "inherit" ? base.line : /^[\d.]+$/.test(its.line) ? Number(its.line) : (reading.px(its.line) as number | undefined) !== undefined ? `${reading.px(its.line)}` : base.line;
   text.lineHeight = Math.round((typeof line === "number" ? line * text.fontSize : Number(line)) * 10) / 10;
   const handed = { ...base.text };
   for (const name of HANDED) if (text[name] !== undefined) handed[name] = text[name];
-  look.text = { ...handed, ...text };
+  const { textWrap, ...letters } = { ...handed, ...text }, { dots } = node.world.screen;
+  if (textWrap === "balance") look.even = true;
+  if (dots) for (const name of ["fontSize", "lineHeight"]) letters[name] = Math.round(letters[name] * dots) / dots - 0.001;
+  look.text = letters;
   return { env: { ...env, text: handed, line }, look };
 }
 

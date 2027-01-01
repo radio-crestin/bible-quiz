@@ -4,14 +4,16 @@
  */
 
 /** One part of a selector: "button.btn:not(.small)". `up`: what lies between it and the part before it, any depth or a direct child. */
-export interface Part { tag?: string; id?: string; classes?: string[]; attrs?: [name: string, how: "" | "=" | "$=" | "^=" | "*=", value: string][]; is?: Part[][][]; not?: Part[][]; state?: ("active" | "disabled" | "empty" | "root" | "checked")[]; /** What is to be in it, by the names in Sheet.asks: one of each. */ has?: string[][]; up?: ">" | " " }
+export interface Part { tag?: string; id?: string; classes?: string[]; attrs?: [name: string, how: "" | "=" | "$=" | "^=" | "*=", value: string][]; is?: Part[][][]; not?: Part[][]; state?: string[]; /** What stands right before it: "li + li". */ after?: Part[]; /** What is to be in it, by the names in Sheet.asks: one of each. */ has?: string[][]; up?: ">" | " " }
 /** `at`: the conditions of the screen. `weight`: which of two rules counts. `last`: the element it is about is the last part. */
 export interface Rule { at?: string; parts: Part[]; pseudo?: "before" | "after"; weight: number; says: [name: string, value: string][] }
 export interface Sheet { rules: Rule[]; /** What rules ask of what is in an element: ":has(> .btn)". A first part with `up` is right in it. */ asks: Record<string, Part[]>; frames: Record<string, [at: number, says: [string, string][]][]> }
 
 const PSEUDO = /::(before|after)$/;
 /** No finger does these, or they are of another page. */
-const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|\+|~(?!=)|\.wall\b|\.scene\b|\.big-|\.desk\b|:target|:placeholder|:first|:last|:nth|:only|:popover/;
+const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.wall\b|\.scene\b|\.big-|\.desk\b|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover/;
+/** What an element asks of its place among those beside it. */
+export const BESIDE = /^(first-child|last-child|nth-child\(\d+\))$/;
 
 /** Splits at a sign that stands outside brackets and quotes. */
 export function split(text: string, at: RegExp): string[] {
@@ -59,7 +61,7 @@ function partOf(text: string): Part {
     else if ((found = take(/^:(is|where)\(/))) (part.is ??= []).push(split(inner(), /,/).map(partsOf));
     else if ((found = take(/^:not\(/))) (part.not ??= []).push(...split(inner(), /,/).map(partsOf));
     else if ((found = take(/^:has\(/))) (part.has ??= []).push(split(inner(), /,/));
-    else if ((found = take(/^:(active|disabled|empty|root|checked)/))) (part.state ??= []).push(found[1] as "active");
+    else if ((found = take(/^:(active|disabled|empty|root|checked|first-child|last-child|nth-child\(\d+\))/))) (part.state ??= []).push(found[1]!);
     else throw new Error(`A selector that the app can't read: ${text}`);
   }
   return part;
@@ -67,10 +69,13 @@ function partOf(text: string): Part {
 
 export function partsOf(selector: string): Part[] {
   const parts: Part[] = [];
-  let up: Part["up"];
-  for (const word of split(selector.replace(/\s*>\s*/g, " > "), /\s/)) {
+  let up: Part["up"], after: Part | undefined;
+  for (const word of split(selector.replace(/\s*([>+])\s*(?![^(]*\))/g, " $1 "), /\s/)) {
     if (word === ">") { up = ">"; continue; }
-    parts.push({ ...partOf(word), ...((parts.length || up) && { up: up ?? " " }) });
+    if (word === "+") { after = parts.pop(); continue; }
+    if (after) parts.push({ ...partOf(word), after: [{ ...after, up: undefined }], ...(after.up && { up: after.up }) });
+    else parts.push({ ...partOf(word), ...((parts.length || up) && { up: up ?? " " }) });
+    after = undefined;
     up = undefined;
   }
   return parts;
@@ -79,14 +84,20 @@ export function partsOf(selector: string): Part[] {
 /** As a browser counts: a name, then classes and all like them, then tags. */
 function weigh(parts: Part[]): number {
   let sum = 0;
-  for (const { tag, id, classes = [], attrs = [], state = [], is = [], not = [], has = [] } of parts) {
+  for (const { tag, id, classes = [], attrs = [], state = [], is = [], not = [], has = [], after } of parts) {
     sum += (id ? 10_000 : 0) + (classes.length + attrs.length + state.length) * 100 + (tag ? 1 : 0);
-    for (const among of [...is, not, ...has.map((names) => names.map(partsOf))]) if (among.length) sum += Math.max(...among.map(weigh));
+    for (const among of [...is, not, ...(after ? [[after]] : []), ...has.map((names) => names.map(partsOf))]) if (among.length) sum += Math.max(...among.map(weigh));
   }
   return sum;
 }
 
-export function read(css: string, sheet: Sheet = { rules: [], asks: {}, frames: {} }, at?: string): Sheet {
+/** A selector without what is said in it of other pages too: ":is(body.page, body.desk) .card". */
+const ofHere = (selector: string) => selector.replace(/:(is|not|where)\(([^()]*)\)/g, (all, how, list) => { const left = split(list, /,/).filter((one) => !NOT_HERE.test(one)); return left.length ? `:${how}(${left.join(", ")})` : how === "not" ? "" : all; });
+/** What a browser does by itself, before any style sheet says something. */
+const USUAL = "a { text-decoration: underline; } b, strong { font-weight: bolder; } small { font-size: .8333em; }";
+export const usual = (): Sheet => { const sheet = read(USUAL, { rules: [], asks: {}, frames: {} }); for (const rule of sheet.rules) rule.weight = -1; return sheet; };
+
+export function read(css: string, sheet: Sheet, at?: string): Sheet {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
   for (let i = 0; i < text.length; ) {
     const open = text.indexOf("{", i);
@@ -109,7 +120,7 @@ export function read(css: string, sheet: Sheet = { rules: [], asks: {}, frames: 
     } else if (!head.startsWith("@")) {
       const says = saysOf(block);
       if (says.length) for (const selector of split(head, /,/)) {
-        const pseudo = PSEUDO.exec(selector)?.[1] as Rule["pseudo"], bare = selector.replace(PSEUDO, "") || "*";
+        const pseudo = PSEUDO.exec(selector)?.[1] as Rule["pseudo"], bare = ofHere(selector.replace(PSEUDO, "")) || "*";
         if (NOT_HERE.test(bare)) continue;
         const parts = partsOf(bare);
         const ask = (all: Part[]) => { for (const { has = [], is = [], not = [] } of all) { for (const name of has.flat()) sheet.asks[name] ??= partsOf(name); for (const among of [...is, not]) among.forEach(ask); } };

@@ -1,13 +1,15 @@
 /** @jsxImportSource react */
 /** Each element of the website's screens as a part of the phone itself: a box, words, a key to press, a picture. What it looks like is in app/look.ts. */
-import { Children, Fragment, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Image, Keyboard, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { leaves, windows } from "./browser";
+import { htmlOf } from "./html";
 import { Handle, type Made, type Moving } from "./handle";
 import { type Look, type Node, type Play, type Way, type World, meets, nodeOf, playOf } from "./look";
 import { localPicture } from "./pictures";
+import { Rays } from "./rays";
 import { Sky } from "./sky";
 
 type Props = Record<string, any>;
@@ -61,8 +63,8 @@ function playing(moving: Moving, node: Pick<Node, "env" | "world" | "up">): Prop
   return { animationName: frames, animationDuration: ms, animationDelay: wait, animationTimingFunction: curve(ease), animationFillMode: fill, animationIterationCount: 1, animationDirection: "normal", animationPlayState: paused ? "paused" : "running" };
 }
 /** Where a line of words lies is said to the words themselves, when nothing is drawn around them. */
-const DRAWN = ["backgroundColor", "boxShadow", "borderWidth", "borderTopWidth", "borderBottomWidth", "outlineWidth", "ways", "goes", "position", "height", "minHeight", "experimental_backgroundImage", "transform", "opacity", "overflow", "aspectRatio"];
-const isDrawn = ({ box, before, after }: Look) => Boolean(before || after) || DRAWN.some((name) => box[name] !== undefined && box[name] !== 0);
+const DRAWN = ["backgroundColor", "boxShadow", "borderWidth", "borderTopWidth", "borderBottomWidth", "outlineWidth", "ways", "goes", "height", "minHeight", "experimental_backgroundImage", "transform", "opacity", "overflow", "aspectRatio"];
+const isDrawn = ({ box, before, after }: Look) => Boolean(before || after) || box.position !== "static" || DRAWN.some((name) => box[name] !== undefined && box[name] !== 0);
 
 const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", "sup", "br", "output", "cite", "label", "time"]);
 const isWord = (one: ReactNode): one is string | number => typeof one === "string" || typeof one === "number";
@@ -83,15 +85,39 @@ function flat(children: ReactNode): ReactNode[] {
   add(children as ReactNode);
   return all;
 }
-const keyed = (all: ReactNode[]) => all.map((one, i) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one));
+/** The same element, known by where it was written. */
+const keyedAs = (one: ReactNode, i: number) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one);
+const keyed = (all: ReactNode[]) => all.map(keyedAs);
 
 /** Words, and what stands among them, in one line that breaks where it must. */
 const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode }) => {
   const where = useMemo(() => ({ node, inWords: true, in: me }), [node]);
-  return <Text style={node.look.text} numberOfLines={node.look.lines}><Where.Provider value={where}>{children}</Where.Provider></Text>;
+  return <Text style={node.look.text} numberOfLines={node.look.lines} textBreakStrategy={node.look.even ? "balanced" : "simple"}><Where.Provider value={where}>{children}</Where.Provider></Text>;
 };
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
+/** Tells each child what stands beside it, where the style sheets ask: "li + li", ":first-child". */
+function besides(all: ReactNode[], { world, tag, classes, look: { numbered } }: Node) {
+  const { beside, lined } = world, each = lined.has(tag) || classes.some((name) => lined.has(`.${name}`));
+  let before = "", n = 0;
+  const last = all.findLastIndex((one) => isValidElement(one));
+  all.forEach((one, i) => {
+    if (!isValidElement<Props>(one)) return;
+    const its = tagOf(one), named: string[] = its ? (one.props.class ?? one.props.className ?? "").split(" ").filter(Boolean) : [];
+    n++;
+    if (its && (each || numbered || beside.has(its) || named.some((name) => beside.has(`.${name}`)))) all[i] = cloneElement(one, { beside: { ...(n === 1 && { ":first-child": "" }), ...(i === last && { ":last-child": "" }), [`:nth-child(${n})`]: "", ...(before && { ":after": before }) } });
+    before = its ? [its, ...named].join(".") : "";
+  });
+}
+/** Where one of a box's children stands among the others, if the style sheets say so. */
+function placeOf(one: ReactNode, node: Node): { order: number; whole: boolean } | null {
+  const tag = tagOf(one), { world } = node;
+  if (!tag) return null;
+  const props = (one as ReactElement<Props>).props, named: string = props.class ?? props.className ?? "";
+  if (!world.placed.has(tag) && !named.split(" ").some((name) => world.placed.has(`.${name}`))) return null;
+  const { order = 0, whole = false } = nodeOf(node, world, tag, named, attrsOf(tag, props, undefined, "", world), props.style).look;
+  return { order, whole };
+}
 /** What is in a box, each at its place: words that lie bare in it get a line of their own. */
 function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
   const { look } = node, all = flat(children), out: ReactNode[] = [];
@@ -104,20 +130,30 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
     else if (to > i) (out.push(...run.filter((one) => !isWord(one))), (i = to));
     else out.push(all[i++]);
   }
-  const { before, after, columns } = look;
-  let placed: ReactNode[] = out;
+  besides(out, node);
+  const { before, after, columns } = look, lays = look.mode === "flex" || look.mode === "grid";
+  let kids = out.map((one, i) => ({ one: keyedAs(one, i), place: lays ? placeOf(one, node) : null }));
+  if (kids.some(({ place }) => place?.order)) kids = kids.toSorted((a, b) => (a.place?.order ?? 0) - (b.place?.order ?? 0));
+  let placed = kids.map(({ one }) => one);
   if (columns && out.length) {
     placed = [];
-    for (let i = 0; i < out.length; i += columns.length) placed.push(
-      <View key={`r${i}`} style={{ flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.shares && { flex: 1, minHeight: 0 }) }}>
-        {columns.map(({ flex, width }, n) => <View key={n} style={{ ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1 }), alignItems: (look.across ?? "stretch") as "stretch" }}>{out[i + n]}</View>)}
-      </View>,
-    );
+    for (let i = 0; i < kids.length; ) {
+      if (kids[i]!.place?.whole) { placed.push(kids[i++]!.one); continue; }
+      const from = i;
+      while (i < kids.length && i - from < columns.length && !kids[i]!.place?.whole) i++;
+      placed.push(
+        <View key={`r${from}`} style={{ position: "static", flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.shares && { flex: 1, minHeight: 0 }) }}>
+          {columns.map(({ flex, width }, n) => <View key={n} style={{ position: "static", ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1 }), alignItems: (look.across ?? "stretch") as "stretch" }}>{from + n < i ? kids[from + n]!.one : null}</View>)}
+        </View>,
+      );
+    }
   }
-  return <>{me.made.filter((one) => one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}{before && <Extra key="before" look={before} />}{keyed(placed)}{after && <Extra key="after" look={after} />}{me.made.filter((one) => !one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}</>;
+  const nth = node.up?.look.numbered ? Object.keys(node.attrs).find((name) => name.startsWith(":nth")) : undefined;
+  if (nth) placed.unshift(<Text key="nth" style={[look.text, { position: "absolute", right: "100%", marginRight: 6, fontWeight: "800", opacity: 0.7 }]}>{/\d+/.exec(nth)![0]}.</Text>);
+  return <>{me.made.filter((one) => one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}{before && <Extra key="before" look={before} />}{placed}{after && <Extra key="after" look={after} />}{me.made.filter((one) => !one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}</>;
 }
 /** What a style sheet adds before or after what is in an element. */
-const Extra = ({ look }: { look: Look }) => (look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
+const Extra = ({ look }: { look: Look }) => (look.rays ? <View pointerEvents="none" style={{ ...look.box, ways: undefined } as object}><Rays size={Number(look.box.width)} /></View> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
 
 /** What code itself put here, on its way: app/handle.ts. */
 function Thrown({ one, up }: { one: Made; up: Node }) {
@@ -140,7 +176,7 @@ function heard(tag: string, props: Props): Props {
 }
 /** What the rules of the style sheets ask about an element. */
 function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World): Record<string, string> | undefined {
-  let out: Record<string, string> | undefined;
+  let out: Record<string, string> | undefined = props.beside && { ...props.beside };
   for (const name in props) if (world.attrs.has(name) && props[name] !== undefined && props[name] !== false && typeof props[name] !== "object" && typeof props[name] !== "function") (out ??= {})[name] = String(props[name]);
   for (const name of world.attrs) if (name.startsWith("aria-") && props[name] === false) (out ??= {})[name] = "false";
   if (props.disabled) (out ??= {})[":disabled"] = "";
@@ -197,7 +233,8 @@ function apart(style: Props): [outer: Props, inner: Props] {
 const MovingKey = Animated.createAnimatedComponent(Pressable);
 
 /** Any element that has no part of its own below. */
-export function Part({ tag, children, ref, ...props }: Props) {
+export function Part({ tag, children: written, dangerouslySetInnerHTML: html, ref, ...props }: Props) {
+  const children = html ? (htmlOf(html.__html) as ReactNode) : written;
   const [pressed, press] = useState(false), form = useContext(Forms), label = useRef<{ act: (() => void) | null }>({ act: null });
   const { node, up, me } = useNode(tag, { ...props, children }, pressed ? ":active" : undefined), { look } = node, { world } = node;
   useImperativeHandle(ref, () => me, []);
@@ -251,6 +288,9 @@ export function Drawing({ tag: _, children, ...props }: Props) {
   const { node: { look } } = useNode("svg", props), { width = props.width, height = props.height, ...box } = look.box, { viewBox } = props;
   if (look.hidden) return null;
   const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
+  // Inside its own edges, as a browser draws it.
+  const edge = (a: string, b: string) => (Number(look.box[a]) || 0) + (Number(look.box[b]) || 0), [x, y] = [edge("paddingLeft", "paddingRight"), edge("paddingTop", "paddingBottom")];
+  if (x || y) return <View style={{ ...boxOf(look), alignItems: "center", justifyContent: "center" }} aria-hidden={props["aria-hidden"] ? true : undefined}><Svg viewBox={viewBox} width={Number(width ?? 24) - x} height={Number(height ?? 24) - y} color={look.text.color as string} fill={props.fill === "currentColor" ? (look.text.color as string) : props.fill}>{lines(children)}</Svg></View>;
   return <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={props.fill === "currentColor" ? (look.text.color as string) : props.fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>;
 }
 

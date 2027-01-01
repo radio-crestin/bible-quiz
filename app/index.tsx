@@ -2,8 +2,8 @@
 import { media, canGoBack, ground, scrolls } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
-import { type ComponentType, useEffect, useMemo, useReducer, useRef } from "react";
-import { BackHandler, ScrollView, type ScrollViewInstance, StatusBar, View, useWindowDimensions } from "react-native";
+import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { BackHandler, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMe } from "../src/client/api";
 import { App } from "../src/client/app";
@@ -19,10 +19,10 @@ const sheet = require("./.made/sheet.json") as Sheet, Site = App as unknown as C
 /** The website's screens, in place of a page: what is under them, they themselves, and what lies over them. */
 function Screen() {
   const { width, height } = useWindowDimensions(), { top: edge, right, bottom, left } = useSafeAreaInsets(), [, draw] = useReducer((n: number) => n + 1, 0), page = useRef<ScrollViewInstance>(null), moved = useRef(0);
-  const world = useMemo(() => worldOf(sheet, { width, height, top: edge, right, bottom, left }), [width, height, edge, right, bottom, left]);
+  const world = useMemo(() => worldOf(sheet, { width, height, top: edge, right, bottom, left, ...(Platform.OS === "android" && { dots: PixelRatio.get() }) }), [width, height, edge, right, bottom, left]);
   media.meets = world.meets;
   scrolls.to = (y) => page.current?.scrollTo({ y, animated: false });
-  useEffect(() => (ground.addEventListener("look", draw), () => ground.removeEventListener("look", draw)), []);
+  useLayoutEffect(() => (ground.addEventListener("look", draw), () => ground.removeEventListener("look", draw)), []);
   useEffect(() => BackHandler.addEventListener("hardwareBackPress", () => { if (!canGoBack()) return false; history.back(); return true; }).remove, []);
   // What a page has around all of it: rules ask what is in it, as in any other element.
   const top = useMemo(() => new Handle(null, draw), []), has = useRef(["", "", ""]), look = ground.look;
@@ -36,7 +36,7 @@ function Screen() {
     <Worlds.Provider value={world}>
       <Where.Provider value={where}>
         <StatusBar barStyle="light-content" />
-        <Ground look={look} screen={world.screen} />
+        <Ground look={body.look} screen={world.screen} />
         <OverHost>
           <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => { moved.current = nativeEvent.contentOffset.y; Object.assign(globalThis, { scrollY: moved.current }); }} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>

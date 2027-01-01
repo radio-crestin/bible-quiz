@@ -22,6 +22,13 @@ function teller() {
     dispatchEvent: (event: { type: string }) => (all.get(event.type)?.forEach((then) => then(event)), true),
   };
 }
+// A few newer words of the language itself, which the phone's engine may not know yet.
+const word = (on: object, all: Record<string, (this: any, ...given: any[]) => unknown>) => { for (const name in all) if (!(name in on)) Object.defineProperty(on, name, { value: all[name], writable: true, configurable: true }); };
+word(Array.prototype, {
+  toSorted(by) { return [...this].sort(by); }, toReversed() { return [...this].reverse(); }, toSpliced(...given) { const all = [...this]; (all.splice as (...given: unknown[]) => unknown)(...given); return all; }, with(at, one) { const all = [...this]; all[at < 0 ? all.length + at : at] = one; return all; },
+  findLast(is) { for (let i = this.length - 1; i >= 0; i--) if (is(this[i], i, this)) return this[i]; }, findLastIndex(is) { for (let i = this.length - 1; i >= 0; i--) if (is(this[i], i, this)) return i; return -1; },
+});
+word(Set.prototype, { union(other) { return new Set([...this, ...other]); } });
 const world = globalThis as any, page = teller(), window = teller();
 
 // What the app keeps, in one small file: written a moment after it changes, and whole when the app goes to the back.
