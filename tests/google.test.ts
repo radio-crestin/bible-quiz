@@ -193,6 +193,40 @@ test("another app on the phone gets nothing out of a browser that somebody is si
   expect((await browser.send("GET", `/api/app/sign-in/facebook?check=${check}`)).status).toBe(404);
 });
 
+test("nor out of a sign-in that somebody makes on the website after it began: with a password, or with Google", async () => {
+  const who = googler(at("pe-site")), email = at("pe-site-parola"), spy = new Person(site);
+  const withPassword = await Person.signedUp("pe-site", email, site);
+  expect((await withPassword.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+  for (const [browser, theirs, signsIn] of [
+    [withPassword, email, (its: Person) => its.send("POST", "/api/auth/sign-in/email", { email, password: "o-parola-buna" })],
+    [new Person(site), who.email, (its: Person) => throughGoogle(its, who)],
+  ] as const) {
+    const { proof, check } = await begins(spy);
+    await signsIn(browser);
+    const back = new URL((await browser.send("GET", `/api/auth/app/hand?check=${check}`)).location!);
+    expect([...back.searchParams]).toEqual([["error", "late"]]);
+    expect((await take(spy, back.searchParams.get("code"), proof)).status).toBe(400);
+    expect([await me(spy), (await me(browser)).email]).toEqual([null, theirs]); // and they stay signed in
+
+    // Nor while somebody else's own way through Google for that app is on its way back: only the session made there is handed over.
+    const other = new Person(site), away = new URL((await other.send("GET", `/api/app/sign-in/google?check=${check}`)).location!);
+    await other.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state: away.searchParams.get("state")!, code: JSON.stringify(googler(at("altcineva"))) })}`);
+    expect(new URL((await browser.send("GET", `/api/auth/app/hand?check=${check}`)).location!).search).toBe("?error=late");
+    expect((await me(browser)).email).toBe(theirs);
+  }
+});
+
+test("a new password through an emailed link closes a code that was made before it, too", async () => {
+  const who = googler(at("furata")), phone = new Person(site), { proof, check } = await begins(phone);
+  const code = (await inBrowser(new Person(site), check, who)).searchParams.get("code"), link = crypto.randomUUID().slice(0, 24);
+  expect(code).toBeTruthy();
+  // The link of such an email: tests/mail.test.ts reads it from the email itself.
+  await its.pool.query(`INSERT INTO verification (id, identifier, value, "expiresAt") SELECT $1, $1, id, now() + interval '1 hour' FROM "user" WHERE email = $2`, [createHash("sha256").update(`reset-password:${link}`).digest("base64url"), who.email]);
+  expect((await new Person(site).send("POST", "/api/auth/reset-password", { token: link, newPassword: "alta-parola-buna" })).status).toBe(200);
+  expect((await take(phone, code, proof)).status).toBe(400);
+  expect(await me(phone)).toBeNull();
+});
+
 test("a Google account whose email has an account with a password opens nothing in the app either", async () => {
   const email = at("parola");
   await Person.signedUp("parola", email, site);
