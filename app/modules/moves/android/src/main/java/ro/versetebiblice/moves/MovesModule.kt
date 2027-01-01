@@ -52,6 +52,8 @@ class MovesView(context: Context, appContext: AppContext) : ExpoView(context, ap
     began = now() - gone.toLong()
     play()
   }
+  /** What is in it has its place already, as in every view of the app: a LinearLayout, which this is underneath, would give it another. */
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {}
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
     if (w != oldw) play()
