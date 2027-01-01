@@ -1952,7 +1952,7 @@ describe("sharing a quiz", () => {
     await boss.until((s) => s.view !== null);
     boss.next();
     await boss.phase("open");
-    await page.locator("button.tile").first().click({ timeout: 15_000 });
+    boss.next(); // closes it, whatever it asks for: one tap isn't an answer to every question
     await boss.until((s) => s.view!.phase !== "open");
     boss.say({ t: "end" });
     await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
