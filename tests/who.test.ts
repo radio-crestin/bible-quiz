@@ -228,7 +228,7 @@ describe("a quiz whose maker shared its link", () => {
     for (const by of [visitor, dan]) {
       expect((await by.send("GET", `/api/quizzes/${id}`)).status).toBe(by === dan ? 404 : 401); // its right answers
       for (const at of [`/quiz/${id}.md`, `/api/quizzes/${id}/top`]) expect([at, (await by.raw("GET", at)).status]).toEqual([at, 404]);
-      expect((await by.send("POST", "/api/online", { quizId: id })).status).toBe(404); // strangers are not brought to it
+      for (const battle of [undefined, "RO"]) expect([battle, (await by.send("POST", "/api/online", { quizId: id, battle })).status]).toEqual([battle, 404]); // strangers are not brought to it, nor to a map with it
       for (const at of ["/sitemap.xml", "/quizzes/made", "/llms.txt", `/api/quizzes?ids=${id}`, `/api/quizzes?search=${title}`]) expect([at, (await (await by.raw("GET", at)).text()).includes(id)]).toEqual([at, false]);
     }
 
