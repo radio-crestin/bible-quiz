@@ -2,6 +2,7 @@
 import { media, canGoBack, ground, scrolls, windows } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
+import { setOptions } from "expo-splash-screen";
 import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BackHandler, Keyboard, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, experimental_LayoutConformance as AsInCSS, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -65,6 +66,7 @@ function Screen() {
   );
 }
 
+setOptions({ duration: 120, fade: true }); // the sign over the first page goes at once, and not in nearly half a second
 openedBy();
 void loadMe();
 // "strict": a part of the height is then a part of the same height as in a browser.
