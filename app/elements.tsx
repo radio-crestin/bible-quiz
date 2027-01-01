@@ -417,10 +417,12 @@ export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
   const { node: { look } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
   if (look.hidden || !src) return null;
   const known = props.width && props.height ? Number(props.width) / Number(props.height) : ratio;
-  const { grey = 0, dark = 0 } = look.faded ?? {}, fades = look.faded && { position: "absolute", inset: 0 } as const;
-  const picture = <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={fades ? [fades, { width: "100%", height: "100%" }] : [box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
+  const { grey = 0, dark = 0 } = look.faded ?? {}, fades = { position: "absolute", inset: 0 } as const, { shows } = look;
+  // As wide as its place and as high as it then is; its part at so many hundredths lies at as many of its place. One that is too low for its place fills it.
+  const moved = shows !== undefined && known && { position: "absolute", width: "100%", minHeight: "100%", aspectRatio: known, top: `${shows}%`, transform: [{ translateY: `${-shows}%` }] } as const, framed = Boolean(look.faded || moved);
+  const picture = <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={moved || (framed ? [fades, { width: "100%", height: "100%" }] : [box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box])} />;
   // An iPhone has no such filter for a picture of ours: what lies over it takes its colours and its light.
-  return !fades ? picture : <View style={[box, { overflow: "hidden", isolation: "isolate" }]}>{picture}{grey > 0 && <View style={[fades, { backgroundColor: "#808080", mixBlendMode: "saturation", opacity: grey }]} />}{dark > 0 && <View style={[fades, { backgroundColor: "#000", opacity: dark }]} />}</View>;
+  return !framed ? picture : <View style={[box, { overflow: "hidden", isolation: "isolate" }]}>{picture}{grey > 0 && <View style={[fades, { backgroundColor: "#808080", mixBlendMode: "saturation", opacity: grey }]} />}{dark > 0 && <View style={[fades, { backgroundColor: "#000", opacity: dark }]} />}</View>;
 }
 
 const KEYBOARD: Record<string, string> = { email: "email-address", number: "number-pad", tel: "phone-pad", url: "url", search: "web-search" };

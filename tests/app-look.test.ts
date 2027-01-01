@@ -95,6 +95,13 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
   expect(["turn", "up", "over"].map((name) => last(world, ["div", name]).box.position)).toEqual(["static", "relative", "absolute"]);
 });
 
+test("cards held like a fan: each turned, moved and over the next by its own number", () => {
+  const world = made(".fan { --h: clamp(100px, calc(100dvh - 600px - var(--less)), 232px); --less: 0px; } .fan li { z-index: calc(5 - var(--far)); transform: translateX(calc(var(--k) * .05 * var(--h))) rotate(calc(var(--k) * 12deg)) scale(calc(1 - var(--far) * .05)); }");
+  const card = (k: number) => last(world, ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": Math.abs(k) }]).box;
+  expect([card(-2).zIndex, card(0).zIndex]).toEqual([3, 5]);
+  expect(card(-2).transform).toEqual([{ translateX: -20 }, { rotate: "-24deg" }, { scale: 0.9 }]);
+});
+
 test("letters measured by the box they are in, once it is known how wide that is", () => {
   const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
   expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
@@ -121,6 +128,13 @@ test("columns as wide as what is in them stand where they are told to, and else 
 test("a picture that loses its colours and its light says how much of each", () => {
   const world = made(".off { filter: grayscale(1) brightness(.6); } .on { filter: none; }");
   expect([last(world, ["img", "off"]).faded, last(world, ["img", "on"]).faded]).toEqual([{ grey: 1, dark: 0.4 }, undefined]);
+});
+
+test("of a picture higher than its place the same part is seen as on the website", async () => {
+  const world = made(".cat { object-position: 50% 62%; }"), said = (await sheetOf()).rules.flatMap(({ says }) => says.filter(([name]) => name === "object-position").map(([, value]) => value));
+  expect([last(world, ["img", "cat"]).shows, last(world, ["img"]).shows]).toEqual([62, undefined]);
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.filter((value) => !/^50% [\d.]+%$/.test(value))).toEqual([]); // another part of its width would need more: app/elements.tsx
 });
 
 test("a part of a height that nobody knows is as high as what is in it", () => {
@@ -260,7 +274,7 @@ test("all of the website's own style sheets can be read", async () => {
   const sheet: Sheet = await sheetOf(), world = worldOf(sheet, PHONE);
   expect(sheet.rules.length).toBeGreaterThan(1500);
   // No word that only a browser knows reaches the phone: one in a colour that moves takes the whole screen down.
-  const left = new Set<string>(), look = (at: string, all: object) => { for (const [name, value] of Object.entries(all)) if (typeof value === "string" ? /currentcolor|inherit|var\(|calc\(|env\(/i.test(value) : value && typeof value === "object" && !(name in { kids: 1 })) typeof value === "string" ? left.add(`${at} ${name}: ${value}`) : look(at, value); };
+  const left = new Set<string>(), look = (at: string, all: object) => { for (const [name, value] of Object.entries(all)) if (typeof value === "string" ? /currentcolor|inherit|var\(|calc\(|env\(/i.test(value) : typeof value === "number" ? !Number.isFinite(value) : value && typeof value === "object" && !(name in { kids: 1 })) typeof value === "object" ? look(at, value) : left.add(`${at} ${name}: ${value}`); };
   for (const { parts } of sheet.rules) {
     const node = parts.reduce<Node | null>((up, { tag, classes, attrs, state }) => nodeOf(up, world, tag ?? "div", classes?.join(" "), Object.fromEntries([...(attrs ?? []).map(([name, , value]) => [name, value]), ...(state ?? []).map((one) => [`:${one}`, ""])])), nodeOf(null, world, "body", "stage"))!;
     look([node.tag, ...node.classes].join("."), [node.look.box, node.look.text, node.look.paint ?? {}]);

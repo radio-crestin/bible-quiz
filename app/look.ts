@@ -55,6 +55,8 @@ export interface Look {
   /** A button of no other kind: its words stand in its middle. */
   words?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
+  /** Which part of a picture that is higher than its place is seen there: 0 its top, 100 its foot. */
+  shows?: number;
   /** A picture without so much of its colours, and so much darker: from 0 to 1. */
   faded?: { grey: number; dark: number };
   before?: Look; after?: Look; content?: string;
@@ -313,7 +315,7 @@ class Reading {
         else if (value !== "static") box.position = "relative";
         this.its.sticks = value === "sticky" ? "yes" : undefined;
         return;
-      case "z-index": if (value !== "auto") box.zIndex = Number(value); return;
+      case "z-index": { const all = value !== "auto" && sum(value, this.screen, env.size); if (all) box.zIndex = Math.round(all.px); return; }
       case "overflow": case "overflow-x": case "overflow-y": {
         const [x, y = x] = words(value);
         for (const [way, how] of [["x", name === "overflow-y" ? undefined : x], ["y", name === "overflow-x" ? undefined : name === "overflow-y" ? x : y]] as const) {
@@ -352,6 +354,7 @@ class Reading {
       case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.screen, env.size)?.px ?? 1; if (value === "auto") delete box.aspectRatio; else box.aspectRatio = n(wide!) / n(high); return; }
       case "filter": { const part = (name: string) => { const said = new RegExp(`${name}\\(([\\d.]+)\\)`).exec(value)?.[1]; return said === undefined ? undefined : Number(said); }; this.look.faded = value === "none" ? undefined : { grey: part("grayscale") ?? 0, dark: 1 - (part("brightness") ?? 1) }; return; }
       case "object-fit": this.look.fit = value === "cover" ? "cover" : "contain"; return;
+      case "object-position": { const at = /^50% ([\d.]+)%$/.exec(value); this.look.shows = at ? Number(at[1]) : undefined; return; }
       case "translate": case "rotate": case "scale": case "transform": this.turned[name] = value === "none" ? undefined : value; return;
       case "transform-origin": box.transformOrigin = this.within(value); return;
       case "transition": this.moves.transition = value; return;
@@ -397,8 +400,8 @@ class Reading {
     if (translate) { const [x, y] = words(translate); all.push(...both("translateX", x), ...both("translateY", y)); }
     if (rotate) all.push({ rotate: `${n(rotate)}deg` });
     if (scale) { const [x, y = x] = words(scale); all.push(...(x === y ? [{ scale: plain(x) }] : [{ scaleX: plain(x) }, { scaleY: plain(y) }])); }
-    if (transform) for (const [, how, inside] of transform.matchAll(/([a-zA-Z]+)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)) {
-      const [x, y] = words(inside!, /,/);
+    if (transform) for (const one of words(transform.replace(/\)(?=[a-z])/gi, ") "))) {
+      const [, how, inside] = /^([a-zA-Z]+)\((.*)\)$/s.exec(one) ?? [], [x, y] = words(inside ?? "", /,/);
       if (how === "translate") all.push(...both("translateX", x), ...both("translateY", y));
       else if (how!.startsWith("translate")) all.push(...both(how!, x));
       else if (how!.startsWith("rotate")) all.push({ [how!]: `${n(x)}deg` });
