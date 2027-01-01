@@ -288,7 +288,7 @@ ${both("/terms", PAPERS["/terms"].title[1])}
 }
 
 /** Everything may be read but what the tools and other programs ask for. The pages themselves ask at another address, which a search needs to see them as people do. */
-export const robotsTxt = (home: string) => `User-agent: *\nDisallow: /api/\n\nSitemap: ${home}/sitemap.xml\n`;
+export const robotsTxt = (home: string, trial = false) => `User-agent: *\nDisallow: /api/\n${trial ? "" : `\nSitemap: ${home}/sitemap.xml\n`}`;
 
 const xml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Every page that a search may show, in both languages. At another domain without the ready quizzes and the lists of them, whose address is at the main one. */

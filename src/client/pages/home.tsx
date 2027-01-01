@@ -9,6 +9,7 @@ import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
 import { share } from "../memory";
 import { useStore } from "../store";
+import { TrialNote } from "../trial";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
 import { NAME, lang, num, t } from "../words";
 import { fill } from "../words-look";
@@ -23,6 +24,7 @@ export function Home() {
       <TopBar />
       <main>
         <div class="band home-band">
+          <TrialNote />
           <MyGames />
           <section class="hero-says">
             <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
