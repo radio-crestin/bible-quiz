@@ -52,7 +52,7 @@ export function boxOf({ box }: Look): Props {
   let is = dressed.get(box);
   if (!is) {
     const { ways, goes, gridAlign: _, ...style } = box as Props & { ways?: Way[]; goes?: { name: string; ms: number; ease: string }[] };
-    if (Platform.OS === "ios") for (const name of ["outlineWidth", "outlineStyle", "outlineColor", "outlineOffset"]) delete style[name]; // Frame draws it
+    if (ringOf(box)) for (const name of ["outlineWidth", "outlineStyle", "outlineColor", "outlineOffset", ...(box.outlineWidth ? [] : ["boxShadow"])]) delete style[name]; // Frame draws it
     is = {
       ...style,
       ...(ways && { animationName: ways.map((w) => w.frames), animationDuration: ways.map((w) => w.ms), animationDelay: ways.map((w) => w.wait), animationTimingFunction: ways.map((w) => curve(w.ease)), animationIterationCount: ways.map((w) => w.times), animationDirection: ways.map((w) => (w.turns ? "alternate" : "normal")), animationFillMode: ways.map((w) => w.fill) }),
@@ -103,11 +103,17 @@ const keyed = (all: ReactNode[]) => all.map(keyedAs);
 
 /** Where a line of words breaks: as in a browser, after the last word that has room, or so that all its lines are about as long. */
 const breaks = ({ even }: Look) => ({ textBreakStrategy: even ? "balanced" : "simple", lineBreakStrategyIOS: even ? "push-out" : "none" }) as const;
-/** A line around a box. An iPhone would draw it over what is in the box, and so over the sign at a corner of an answer. */
-function Frame({ box }: { box: Props }) {
-  const far = (Number(box.outlineOffset) || 0) + Number(box.outlineWidth), edges: Props = {};
+/** A line around a box, or just inside of it. An iPhone would draw it over what is in the box, and so over the sign at a corner of an answer: there it is a part of its own. */
+function ringOf(box: Props): { wide: number; colour: string; far: number } | null {
+  if (Platform.OS !== "ios") return null;
+  if (box.outlineWidth) return { wide: box.outlineWidth, colour: box.outlineColor, far: (Number(box.outlineOffset) || 0) + Number(box.outlineWidth) };
+  const [, wide, colour] = /^inset 0px 0px 0px ([\d.]+)px (#\w+)$/.exec(box.boxShadow ?? "") ?? [];
+  return wide ? { wide: Number(wide), colour: colour!, far: 0 } : null;
+}
+function Frame({ box, ring: { wide, colour, far } }: { box: Props; ring: NonNullable<ReturnType<typeof ringOf>> }) {
+  const edges: Props = {};
   for (const corner of ["TopLeft", "TopRight", "BottomRight", "BottomLeft"]) { const its = box[`border${corner}Radius`]; edges[`border${corner}Radius`] = typeof its === "number" && its ? its + far : its; }
-  return <View pointerEvents="none" style={{ position: "absolute", top: -far, right: -far, bottom: -far, left: -far, borderWidth: box.outlineWidth, borderColor: box.outlineColor, ...edges }} />;
+  return <View pointerEvents="none" style={{ position: "absolute", top: -far, right: -far, bottom: -far, left: -far, borderWidth: wide, borderColor: colour, ...edges }} />;
 }
 const roomy = [new WeakMap<Look, Props>(), new WeakMap<Look, Props>()] as const;
 /** The letters of a line, and with `box` what is around them. Android cuts letters off at the edge of their lines, the foot of a "g" where lines are as low as the letters: so these have some room more, which nothing around them is moved by. */
@@ -344,7 +350,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
   if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={lettersOf(look, true)} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
-  const framed = Platform.OS === "ios" && look.box.outlineWidth ? <Frame key="frame" box={look.box} /> : null;
+  const ring = ringOf(look.box), framed = ring && <Frame key="frame" box={look.box} ring={ring} />;
   const what = <Where.Provider value={boxed}>{framed}<Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
