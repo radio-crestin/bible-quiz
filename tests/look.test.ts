@@ -264,25 +264,20 @@ test("on the big screen's first page the address never breaks, whatever its leng
   expect(92 - 6 - qr - 6).toBeGreaterThan(2 * 19); // and leaves three digits of the code their place on its right
 });
 
-test("what a device without a mouse draws behind a page is no larger than the screen and stands still: an iPad's picture froze in a game, with its graphics chip busy turning rays", async () => {
-  const files = [...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => file.slice(0, -4));
-  let rays = 0;
+test("what is drawn behind a page is no larger than the screen and stands still, and nothing on any page moves for ever: an iPad's picture froze in a game, with its graphics chip busy turning rays, and a computer drew every page sixty times a second", async () => {
+  const files = [...new Bun.Glob("*.css").scanSync("src/client/styles")].map((file) => file.slice(0, -4)), rays: string[] = [], endless: string[] = [];
   for (const file of files) {
-    const all = (await css(file)).replace(/\/\*[\s\S]*?\*\//g, ""), mouse = "@media (hover: hover) and (pointer: fine) {";
-    const [first, ...rest] = all.split(mouse);
-    const touch = first + rest.map((part) => { // what comes after the block for a mouse
-      let open = 1, at = 0;
-      while (open) open += { "{": 1, "}": -1 }[part[at++]!] ?? 0;
-      return part.slice(at);
-    }).join("");
-    for (const [, of, says] of touch.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const [, of, says] of (await css(file)).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const wide = [...says!.matchAll(/(?:^|[\s;])(?:width|height|--d):([^;]*)/g)].flatMap(([, size]) => [...size!.matchAll(/([\d.]+)(?:vmax|vw|vh|dvh)|var\(--u\) \* ([\d.]+)/g)].map(([, a, b]) => Number(a ?? b)));
       expect({ file, of: of!.trim(), tooLarge: wide.filter((size) => size > 120) }).toEqual({ file, of: of!.trim(), tooLarge: [] });
+      if (says!.includes("infinite")) endless.push(of!.trim());
       if (!says!.includes("conic-gradient")) continue;
-      rays++;
+      rays.push(of!.trim());
       expect({ file, of: of!.trim(), moves: /animation/.test(says!) }).toEqual({ file, of: of!.trim(), moves: false });
     }
   }
-  expect(rays).toBe(2); // the stage's and the bands', and the walls' of a game
+  expect(rays.sort()).toEqual([".walls .rays", "body.stage::after, .band::after"]);
+  expect(endless.sort()).toEqual([".loading", ".turns"]); // they say that something is on its way, and go when it is there
+  expect(await Bun.file("src/client/pages/play.tsx").text()).toContain("<Walls view={view} once />"); // each step of the walls draws the whole page anew: what a player holds has one in a question's last seconds, not five
   expect(await css("game")).toMatch(/\.walls \{[^}]*will-change: transform;/); // one layer all the time: where the walls became one only in a question's last seconds, the iPad lost the bar at the foot of the page
 });

@@ -25,7 +25,7 @@ export function useWarmUp({ view, link, say, warmUps }: Live) {
 
 /** One question after another, each at the player's own pace. Their page tells right from wrong by itself: nobody else hears of it. */
 export function WarmUp({ view, warm: { questions, at, setAt, close } }: { view: View; warm: ReturnType<typeof useWarmUp> }) {
-  const left = Math.ceil(useLeft(view.movesAt ?? 0, 200) / 1000);
+  const left = Math.ceil(useLeft(view.movesAt ?? 0) / 1000);
   const question = questions?.[at % questions.length];
   return (
     <main class="play-mid warming">
