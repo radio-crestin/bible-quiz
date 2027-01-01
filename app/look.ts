@@ -8,6 +8,8 @@ import { BESIDE, type Part, type Rule, type Sheet } from "./css";
 export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number; /** Android makes each size of letters a whole number of its dots, always the larger one: so many dots a point has. */ dots?: number; /** How wide the window is that an element is in, where the style sheets measure by it. */ holder?: number }
 type Style = Record<string, any>;
 type Mode = "block" | "flex" | "grid" | "contents";
+/** Of a part of a drawing. */
+export interface Paint { fill?: string; stroke?: string; strokeWidth?: number; strokeLinejoin?: string; strokeLinecap?: string; opacity?: number }
 export interface Look {
   /** Of the part itself, and of the letters in it. */
   box: Style; text: Style;
@@ -44,10 +46,13 @@ export interface Look {
   holds?: boolean;
   /** A choice that the style sheets draw themselves ("appearance: none"), and not as every browser does. */
   bare?: boolean;
+  /** What is in it says nothing about how large it is ("contain: size"). */
+  sized?: boolean;
   /** One that would go with the words around it, but has lines of its own. */
   apart?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
+  paint?: Paint;
 }
 /** A row: a part of the room that is left, so high, or as high as what is in it, and then at most so high. */
 type Row = { flex: number; least: number } | { size: number | string } | { most?: string; gives: boolean };
@@ -168,7 +173,7 @@ function told(value: string, vars: Record<string, string>, deep = 0): string | n
 
 /** The curve of a movement: app/moves.ts makes of it what the phone's own animations take. */
 export type Ease = string;
-export interface Way { frames: Record<string, Style>; ms: number; wait: number; ease: Ease; times: number | "infinite"; turns: boolean; fill: string }
+export interface Way { frames: Record<string, Style>; /** Of a part of a drawing: what it has at some moments, from 0 to 1. */ paint?: [at: number, has: Paint][]; ms: number; wait: number; ease: Ease; times: number | "infinite"; turns: boolean; fill: string }
 
 class Reading {
   look: Look = { box: {}, text: {}, mode: "block", row: false };
@@ -260,6 +265,7 @@ class Reading {
       case "grid-template": { const [rows, columns] = words(value, /\//); this.lines = rows; if (columns) this.tracks = columns; return; }
       case "grid-template-rows": case "grid-auto-rows": this.lines = value; return;
       case "container-type": this.its.holds = value; return;
+      case "contain": this.look.sized = value === "size"; return;
       case "grid-auto-flow": this.flow = value; return;
       case "grid-auto-columns": this.wide = value; return;
       case "clip-path": { if (value.startsWith("polygon(")) return void (this.look.shape = words(value.slice(8, -1), /,/).map((one) => words(one).map(parseFloat) as [number, number])); const [, edges] = /^inset\((.*)\)$/.exec(value) ?? [], far = edges ? words(edges).map((one) => this.px(one)) : []; if (far.length && far.every((one) => typeof one === "number")) { const [top, right = top, bottom = top, left = right] = far as number[]; return void (this.look.cuts = [top!, right!, bottom!, left!]); } const [, radius, x, y] = /^circle\((\S+) at ([\d.]+)% ([\d.]+)%\)$/.exec(value) ?? []; if (radius) this.look.opens = parseFloat(radius) ? { x: Number(x) / 100, y: Number(y) / 100, ms: 550, ease: "cubic-bezier(.2, .8, .3, 1)", colour: env.vars["--s0"] } : undefined; return; }
@@ -365,6 +371,10 @@ class Reading {
       }
       case "white-space": if (value === "nowrap") this.look.lines = 1; else delete this.look.lines; return;
       case "-webkit-line-clamp": this.look.lines = Number(value) || undefined; return;
+      // A part of a drawing.
+      case "fill": case "stroke": (this.look.paint ??= {})[name] = /^currentcolor$/i.test(value) ? (env.text.color as string) : value; return;
+      case "stroke-width": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).strokeWidth = px; return; }
+      case "stroke-linejoin": case "stroke-linecap": (this.look.paint ??= {})[camel(name) as "strokeLinejoin"] = value; return;
       case "--as": this.its.as = value; return;
     }
   }
@@ -398,19 +408,20 @@ function moving(reading: Reading): Style {
       const all = words(one), name = all.find((word) => word in world.frames);
       if (!name) continue;
       const times = all.filter((word) => time.test(word)).map(ms), ease = all.find((word) => /^(cubic-bezier|steps)\(|^(ease|linear|ease-in|ease-out|ease-in-out)$/.test(word)) ?? "ease", count = all.find((word) => word === "infinite" || /^\d+(\.\d+)?$/.test(word)), fill = all.find((word) => /^(both|forwards|backwards)$/.test(word)) ?? "none";
-      const frames: Record<string, Style> = {};
+      const frames: Record<string, Style> = {}, paint: [number, Paint][] = [];
       for (const [at, says] of world.frames[name]!) {
         const frame = new Reading(reading.env, world, reading.up);
         for (const [what, value] of says) frame.say(what, value);
         const { box, text } = frame.look, transform = frame.transform();
+        paint.push([at, { ...frame.look.paint, ...(box.opacity !== undefined && { opacity: box.opacity }) }]);
         frames[`${Math.round(at * 1000) / 10}%`] = { ...box, ...(text.color && { color: text.color }), ...(transform ? { transform } : says.some(([what]) => what === "transform") && { transform: [{ translateY: 0 }] }) };
       }
-      ways.push({ frames, ms: times[0] ?? 0, wait: moves.animationDelay ? ms(moves.animationDelay) : times[1] ?? 0, ease, times: count === "infinite" ? "infinite" : Number(count ?? 1), turns: all.includes("alternate"), fill });
+      ways.push({ frames, ms: times[0] ?? 0, wait: moves.animationDelay ? ms(moves.animationDelay) : times[1] ?? 0, ease, times: count === "infinite" ? "infinite" : Number(count ?? 1), turns: all.includes("alternate"), fill, ...(reading.look.paint && { paint }) });
     }
     if (ways.length) out.ways = ways;
   }
   if (moves.transition && moves.transition !== "none") {
-    const all = words(moves.transition, /,/).map((one) => words(one)), NAMES: Record<string, string[]> = { transform: ["transform"], opacity: ["opacity"], background: ["backgroundColor"], "background-color": ["backgroundColor"], color: ["color"], "box-shadow": ["boxShadow"], "border-color": ["borderColor"], width: ["width"], height: ["height"], "max-height": ["maxHeight"] };
+    const all = words(moves.transition, /,/).map((one) => words(one)), NAMES: Record<string, string[]> = { transform: ["transform"], opacity: ["opacity"], background: ["backgroundColor"], "background-color": ["backgroundColor"], color: ["color"], "box-shadow": ["boxShadow"], "border-color": ["borderColor"], fill: ["fill"], width: ["width"], height: ["height"], "max-height": ["maxHeight"] };
     const goes = all.flatMap((one) => (NAMES[one[0]!] ?? []).map((name) => ({ name, ms: ms(one.find((word) => time.test(word)) ?? "0s"), ease: one.find((word) => /^(cubic-bezier|steps)\(|^(ease|linear|ease-in|ease-out|ease-in-out)$/.test(word)) ?? "ease" })));
     if (goes.length) out.goes = goes;
   }
@@ -569,6 +580,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     if (inRow && box.flexShrink === undefined && box.width === undefined) box.flexShrink = 1; // as in CSS, where words in a line give way
     if (parent.mode === "block" && !box.alignSelf && (/^inline/.test(display) || (BLOCK_ENDS.has(node.tag) && !/^(block|flex|grid)$/.test(display) && box.width === undefined))) box.alignSelf = { center: "center", right: "flex-end" }[base.text.textAlign as string] ?? "flex-start";
     const row = parent.rows?.[Number(node.attrs[":row"] ?? NaN)];
+    if (row && box.height === "100%") delete box.height; // all of its row, and not of the grid
     if (row) Object.assign(box, box.height === undefined ? inRowOf(row) : {});
     if (its.shrinks && !box.alignSelf && !inRow) box.alignSelf = parent.mode === "block" ? "flex-start" : undefined;
   }

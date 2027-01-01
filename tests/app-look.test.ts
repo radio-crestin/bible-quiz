@@ -3,8 +3,10 @@ import { expect, test } from "bun:test";
 import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
 import { flat } from "../app/flat";
+import { Matrix } from "../app/handle";
 import { linesOf } from "../app/measure";
-import { type Node, type Screen, nodeOf, sum, worldOf } from "../app/look";
+import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
+import { holds, middleOf, ringsOf } from "../app/outline";
 import { sheetOf } from "../app/sheets";
 
 const PHONE: Screen = { width: 400, height: 800, top: 50, right: 0, bottom: 30, left: 0 };
@@ -128,6 +130,38 @@ test("a part that shares a height begins at nothing, whatever its floor, and is 
   const [free, known] = [undefined, { ":has": "|.turn|" }].map((has) => last(world, ["div", "play", has as Record<string, string>], ["div", "turn"]).box);
   expect([free!.minHeight, free!.flexGrow, free!.height]).toEqual([0, 0.35, undefined]);
   expect([known!.height, known!.flexBasis]).toEqual([0, "auto"]);
+});
+
+test("the parts of a drawing have colours and lines of their own, which may move", () => {
+  const world = made(".map { --c: #0af; color: #123; } .region { fill: #46e; stroke: #1af; stroke-width: 5; stroke-linejoin: round; transition: fill .45s; } .map [class*=\"team-\"] { fill: var(--c); } .gold { fill: #fc0; animation: calls 1s infinite alternate; } @keyframes calls { to { fill: #ffd; } } .fresh { fill: none; stroke: currentColor; animation: won .5s backwards; } @keyframes won { from { stroke-width: 60; opacity: 0; } }");
+  expect(last(world, ["svg", "map"], ["path", "region"]).paint).toEqual({ fill: "#46e", stroke: "#1af", strokeWidth: 5, strokeLinejoin: "round" });
+  expect(last(world, ["svg", "map"], ["path", "region team-2", { class: "region team-2" }]).paint!.fill).toBe("#0af");
+  expect(last(world, ["svg", "map"], ["path", "region"]).box.goes).toEqual([{ name: "fill", ms: 450, ease: "ease" }]);
+  const ways = (named: string) => (last(world, ["svg", "map"], ["path", named]).box.ways as Way[])[0]!;
+  expect(ways("region gold").paint).toEqual([[1, { fill: "#ffd" }]]);
+  expect(ways("fresh").paint).toEqual([[0, { strokeWidth: 60, opacity: 0 }]]);
+  expect(last(world, ["svg", "map"], ["path", "fresh"]).paint).toEqual({ fill: "none", stroke: "#123" });
+});
+
+test("a finger finds the region under it, its islands too, and a hole belongs to nobody", () => {
+  const island = "M10 10l40 0 0 40 -40 0zM100 10l20 0 0 20 -20 0z", ring = "M0 0l30 0 0 30 -30 0zM10 10l10 0 0 10 -10 0z";
+  expect(ringsOf(island)).toEqual([[[10, 10], [50, 10], [50, 50], [10, 50]], [[100, 10], [120, 10], [120, 30], [100, 30]]]);
+  expect([[30, 30], [110, 20], [70, 20], [30, 60]].map(([x, y]) => holds(island, x!, y!))).toEqual([true, true, false, false]);
+  expect([holds(ring, 5, 5), holds(ring, 15, 15)]).toEqual([true, false]);
+  expect(middleOf(island)).toEqual([30, 30]);
+  expect(ringsOf("M10 10c5 5 10 10 20 20z")).toEqual([]); // an icon, which nobody presses
+  // From the screen to the map and back.
+  const by = new Matrix(0.4, 20, 300), { x, y } = by.of(500, 250);
+  expect([x, y]).toEqual([220, 400]);
+  expect(by.inverse().of(x, y)).toEqual({ x: expect.closeTo(500), y: expect.closeTo(250) });
+});
+
+test("all of a grid's row is not all of the grid, and a box of a known size hears nothing from what is in it", () => {
+  const world = made(".all { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 600px; } .map { height: 100%; } .picture { contain: size; width: 38%; }");
+  const map = last(world, ["main", "all"], ["svg", "map", { ":row": "1" }]).box;
+  expect([map.height, map.flexGrow]).toEqual([0, 1]); // from nothing, it grows to what its row has
+  expect(last(world, ["main"], ["svg", "map"]).box.height).toBe("100%");
+  expect(last(world, ["span", "picture"]).sized).toBe(true);
 });
 
 test("gradients are said as a phone takes them", () => {

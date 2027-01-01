@@ -8,6 +8,13 @@ import { type Node, type Play, meets } from "./look";
 const known = new Map<string, Part[][]>();
 const asked = (selector: string) => known.get(selector) ?? known.set(selector, split(selector.replace(/\[open\]/g, ""), /,/).map(partsOf)).get(selector)!;
 
+/** From one measure to another: so many times as large, and moved. */
+export class Matrix {
+  constructor(readonly a: number, readonly e: number, readonly f: number) {}
+  inverse() { return new Matrix(1 / this.a, -this.e / this.a, -this.f / this.a); }
+  of(x: number, y: number) { return { x: this.a * x + this.e, y: this.a * y + this.f }; }
+}
+
 export class Handle {
   readonly kids = new Set<Handle>();
   /** The part of the phone itself, once it is there. */
@@ -44,6 +51,8 @@ export class Handle {
   querySelector(selector: string): Handle | null { return this.querySelectorAll(selector)[0] ?? null; }
 
   getBoundingClientRect() { return this.native?.getBoundingClientRect?.() ?? { x: 0, y: 0, width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }; }
+  /** Of a drawing: from its own units to where it is on the screen. */
+  getScreenCTM(): Matrix | null { return this.does.matrix?.() ?? null; }
   get offsetWidth(): number { return this.getBoundingClientRect().width; }
   get offsetHeight(): number { return this.getBoundingClientRect().height; }
   get clientWidth(): number { return this.offsetWidth; }

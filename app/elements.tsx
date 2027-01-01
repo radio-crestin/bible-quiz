@@ -3,9 +3,10 @@
 import { Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Image, Keyboard, type LayoutChangeEvent, Platform, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
-import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
+import Svg, { Path, Polygon } from "react-native-svg";
 import { lang } from "../src/client/words";
 import { leaves, windows } from "./browser";
+import { Drawing } from "./drawing";
 import { flat, isWord } from "./flat";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving, page } from "./handle";
@@ -74,7 +75,7 @@ const isDrawn = ({ box, before, after }: Look) => Boolean(before || after) || bo
 
 const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", "sup", "br", "output", "cite", "label", "time"]);
 /** The tag of an element of ours: app/jsx-runtime.ts gives each its own. */
-const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
+export const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
 const goesWithWords = (one: ReactNode, node: Node) => isWord(one) || (isValidElement<Props>(one) && (tagOf(one) === null || (INLINE.has(tagOf(one)!) && !ownLines(one, node)) || isLink(one)));
 /** A button that is only words, among others: "The other players see your name. Change". */
 const isLink = ({ props }: ReactElement<Props>) => props.tag === "button" && props.class === "link";
@@ -120,7 +121,7 @@ const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactN
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
 /** A child that is no element itself, but something that draws one: what stands beside it is for that one, which says in turn what it is. */
-interface Slot { me: Handle; beside: Props; named?: string; order?: number; asks: boolean; tell(named: string | undefined, order?: number, asks?: boolean): void }
+interface Slot { me: Handle; beside: Props; named?: string; order?: number; asks: boolean; /** The same, in each row of a grid. */ rows?: Slot[]; tell(named: string | undefined, order?: number, asks?: boolean): void }
 const Slots = createContext<Slot | null>(null);
 /** Tells each child what stands beside it, where the style sheets ask: "li + li", ":first-child". */
 function besides(all: ReactNode[], { world, tag, classes, look: { numbered } }: Node, me: Handle) {
@@ -153,12 +154,28 @@ function placeOf(one: ReactNode, node: Node): { order: number; whole: boolean; o
   const over = hidden === true || box.position === "absolute"; // it has no cell of its own
   return { order, whole: whole || over, over };
 }
-/** One of a grid's children in its row: an element is told which it is, and looks it up itself (app/look.ts). */
-const inRow = (one: ReactNode, row: number, rows: NonNullable<Look["rows"]>): ReactNode => !rows[row] ? one : tagOf(one) ? cloneElement(one as ReactElement<Props>, { beside: { ...(one as ReactElement<Props>).props.beside, ":row": String(row) } }) : <View key={(one as ReactElement | null)?.key ?? undefined} style={{ position: "static", ...inRowOf(rows[row]) }}>{one}</View>;
+/** One of a grid's children in its row: an element is told which it is, and looks it up itself (app/look.ts). So does what a component draws. */
+function inRow(one: ReactNode, row: number, rows: NonNullable<Look["rows"]>): ReactNode {
+  if (!rows[row]) return one;
+  const its = { ":row": String(row) };
+  if (tagOf(one)) return cloneElement(one as ReactElement<Props>, { beside: { ...(one as ReactElement<Props>).props.beside, ...its } });
+  if (!isValidElement<Props>(one) || one.type !== Slots.Provider) return <View key={(one as ReactElement | null)?.key ?? undefined} style={{ position: "static", ...inRowOf(rows[row]) }}>{one}</View>;
+  const slot: Slot = one.props.value;
+  return cloneElement(one, { value: ((slot.rows ??= [])[row] ??= { ...slot, beside: { ...slot.beside, ...its } }) });
+}
+const rooms = new WeakMap<Node, Around>();
+const roomIn = (node: Node, me: Handle): Around => { const known = rooms.get(node); if (known?.in === me) return known; const now = { node, inWords: false, in: me }; rooms.set(node, now); return now; };
+/** What is in an element without a box of its own ("display: contents") stands among the children of the one around it, also in their order. */
+const opened = (all: ReactNode[], node: Node, me: Handle): ReactNode[] => all.flatMap((one, i): ReactNode[] => {
+  const tag = tagOf(one), { class: named, children, ref, ...props } = tag ? (one as ReactElement<Props>).props : ({} as Props);
+  if (!tag || !named || ref) return [one];
+  const its = nodeOf(node, node.world, tag, named, attrsOf(tag, props, undefined, "", node.world), props.style);
+  return its.look.mode !== "contents" || its.look.hidden ? [one] : flat(children).map((kid, n) => (isWord(kid) ? kid : <Where.Provider key={`${(one as ReactElement).key ?? i}/${(kid as ReactElement).key ?? n}`} value={roomIn(its, me)}>{kid}</Where.Provider>));
+});
 /** What is in a box, each at its place: words that lie bare in it get a line of their own. */
 function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
-  const { look } = node, all = flat(children), out: ReactNode[] = [];
-  if (look.mode === "flex" || look.mode === "grid") for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{one}</Line>); }
+  const { look } = node, lays = look.mode === "flex" || look.mode === "grid", all = lays ? opened(flat(children), node, me) : flat(children), out: ReactNode[] = [];
+  if (lays) for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{one}</Line>); }
   else for (let i = 0; i < all.length; ) {
     let to = i;
     while (to < all.length && goesWithWords(all[to], node)) to++;
@@ -168,7 +185,7 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
     else out.push(all[i++]);
   }
   besides(out, node, me);
-  const { before, after, columns } = look, lays = look.mode === "flex" || look.mode === "grid";
+  const { before, after, columns } = look;
   let kids = out.map((one, i) => ({ one, i, place: lays ? placeOf(one, node) : null }));
   if (kids.some(({ place }) => place?.order)) kids = kids.toSorted((a, b) => (a.place?.order ?? 0) - (b.place?.order ?? 0));
   if (look.rows) { let row = 0; kids = kids.map((kid) => (kid.place?.over ? kid : { ...kid, one: inRow(kid.one, row++, look.rows!) })); }
@@ -225,7 +242,7 @@ function Thrown({ one, up }: { one: Made; up: Node }) {
 
 const ROLES: Record<string, string> = { button: "button", a: "link", h1: "heading", h2: "heading", h3: "heading", nav: "navigation", ul: "list", ol: "list", li: "listitem", main: "main", header: "banner", footer: "contentinfo", form: "form", dialog: "dialog" };
 /** What is said to whoever hears the screen instead of seeing it. */
-function heard(tag: string, props: Props): Props {
+export function heard(tag: string, props: Props): Props {
   const out: Props = {}, role = props.role ?? ROLES[tag];
   if (role) out.role = role === "timer" || role === "status" ? undefined : role;
   if (role === "status" || props["aria-live"]) out["aria-live"] = props["aria-live"] ?? "polite";
@@ -236,7 +253,7 @@ function heard(tag: string, props: Props): Props {
   return out;
 }
 /** What the rules of the style sheets ask about an element. */
-function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World, wide = 0, empty = false): Record<string, string> | undefined {
+export function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World, wide = 0, empty = false): Record<string, string> | undefined {
   let out: Record<string, string> | undefined = props.beside && { ...props.beside };
   for (const name in props) if (world.attrs.has(name) && props[name] !== undefined && props[name] !== false && typeof props[name] !== "object" && typeof props[name] !== "function") (out ??= {})[name] = String(props[name]);
   for (const name of world.attrs) if (name.startsWith("aria-") && props[name] === false) (out ??= {})[name] = "false";
@@ -261,7 +278,7 @@ export function hasIn(me: Handle, node: Node): string {
 const tellAround = (me: Handle) => { for (let one = me.up; one; one = one.up) one.does.look?.(); };
 
 /** An element's place among the others, and its look there. */
-function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
+export function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
   const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef(""), wide = useRef(0), empty = useRef(false);
   const within = useContext(Slots), slot = within && within.me === up.in && !props.beside ? within : null;
   const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world, wide.current, empty.current);
@@ -293,7 +310,7 @@ function useNode(tag: string, props: Props, state?: string): { node: Node; up: A
 }
 
 /** What a page's code hears of a press: it may say that this was all of it. */
-const happened = (target: unknown) => { const event = { defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, target, currentTarget: target, button: 0 }; return event; };
+export const happened = (target: unknown) => { const event = { defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, target, currentTarget: target, button: 0, detail: 1 }; return event; };
 const Forms = createContext<{ send(): void; fields: Map<string, string>; /** Where something is written, from the top down. */ writers(): Handle[]; all: Set<Handle> } | null>(null);
 /** What a press on a label does: the thing in it that is chosen. */
 const Labels = createContext<{ act: (() => void) | null } | null>(null);
@@ -361,6 +378,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
         onScroll={({ nativeEvent }) => { me.does.scrollTop = () => nativeEvent.contentOffset.y; props.onScroll?.(happened(me)); }} scrollEventThrottle={100} onContentSizeChange={(_, high) => { me.does.scrollHeight = () => high; }}>{what}</ScrollView>,
     );
   }
+  if (look.sized) { const [outer, inner] = apart(style); return lift(<View ref={native} testID={id} {...spoken} style={{ ...outer, ...(outer.position === "static" && { position: "relative" }) }}><View pointerEvents="box-none" style={{ position: "absolute", inset: 0, ...inner }}>{what}</View></View>); }
   const measured = look.holds ? me.does.wide : undefined;
   return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</View>);
 }
@@ -390,21 +408,6 @@ function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: 
   useLayoutEffect(() => { look(); page.longer.add(look); return () => { page.longer.delete(look); }; }, []);
   useOver(low ? <View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View> : null);
   return <View ref={room} pointerEvents={low ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, ...(low && { height: h }) }} onLayout={look}>{low ? null : children}</View>;
-}
-
-const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|role|tag|children|style)/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));
-const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G };
-/** A drawing: an icon, a sign, a QR code. */
-export function Drawing({ tag: _, children, ...props }: Props) {
-  const { node: { look } } = useNode("svg", props), { viewBox } = props, { width: across, height: down, ...box } = look.box;
-  const [, , wide = 1, high = 1] = String(viewBox ?? "0 0 1 1").split(/[\s,]+/).map(Number), ratio = Number(box.aspectRatio) || wide / high;
-  const width = across ?? (typeof down === "number" ? down * ratio : props.width), height = down ?? (typeof across === "number" ? across / ratio : props.height);
-  if (look.hidden) return null;
-  const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
-  // Inside its own edges, as a browser draws it.
-  const edge = (a: string, b: string) => (Number(look.box[a]) || 0) + (Number(look.box[b]) || 0), [x, y] = [edge("paddingLeft", "paddingRight"), edge("paddingTop", "paddingBottom")];
-  if (x || y) return <View style={{ ...boxOf(look), alignItems: "center", justifyContent: "center" }} aria-hidden={props["aria-hidden"] ? true : undefined}><Svg viewBox={viewBox} width={Number(width ?? 24) - x} height={Number(height ?? 24) - y} color={look.text.color as string} fill={props.fill === "currentColor" ? (look.text.color as string) : props.fill}>{lines(children)}</Svg></View>;
-  return <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={props.fill === "currentColor" ? (look.text.color as string) : props.fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>;
 }
 
 export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
