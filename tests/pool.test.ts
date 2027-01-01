@@ -59,7 +59,8 @@ local("an online game moves the ratings of those with an account, once; the firs
   const [ana, dan, guest] = [await Person.signedUp("rang1"), await Person.signedUp("rang2"), new Person()], code = await lobby(ana);
   const seat = async (who: Person, rates: boolean) => Seat.player(code, { ...named(), rated: rates ? (await who.send("POST", "/api/me/rated", { code })).body.key : undefined });
   expect([await lobby(dan), (await guest.send("POST", "/api/me/rated", { code })).status]).toEqual([code, 401]);
-  const [a, d, g] = [await seat(ana, true), await seat(dan, true), await seat(guest, false)], all = [a, d, g];
+  const key = crypto.randomUUID().replaceAll("-", ""), own = async (who: Person, guest?: string) => (await who.send("POST", "/api/ranking", { guest })).body.find((r: { me: boolean }) => r.me);
+  const [a, d, g] = [await seat(ana, true), await seat(dan, true), await Seat.player(code, { ...named(), guest: key })], all = [a, d, g];
   const twice = await seat(ana, true); // another window of theirs is somebody like any other
   for (const s of [...all, twice]) s.say({ t: "ready" });
   await Promise.all([...all, twice].map((s) => s.phase("open")));
@@ -73,13 +74,15 @@ local("an online game moves the ratings of those with an account, once; the firs
   expect([won.place, second.place, lost.place]).toEqual([1, 2, 3]); // also among people whose names nobody sees
   const points = async (who: Person) => (await who.send("GET", "/api/me/rank?from=1000")).body.rungs.find((r: { me: boolean }) => r.me)?.points;
   expect([await points(ana), await points(dan)]).toEqual([won.to, lost.to]);
-  // The guest makes an account now: once, and for nobody else's game.
-  const made = await Person.signedUp("rang3"), claim = (who: Person, s: Seat) => who.send("POST", `/api/games/${code}/rating`, s.joined!).then((r) => r.status);
-  expect([await claim(guest, g), await claim(made, { joined: { ...g.joined!, token: a.joined!.token } } as Seat), await claim(made, g), await claim(made, g), await claim(made, a)]).toEqual([401, 404, 204, 404, 404]);
-  expect(await points(made)).toBe(second.to);
-  // Nor do its points go to another account than its rating.
+  // The guest has a place too, which only they see, and which is their account's once they make one. No other key gives it.
+  const none = "0".repeat(32);
+  expect([await own(guest, key), (await own(guest)).points, (await own(guest, none)).points, (await guest.send("POST", "/api/ranking", { guest: "me" })).status]).toEqual([{ place: expect.any(Number), name: "", points: second.to, me: true }, 1000, 1000, 422]);
+  const made = await Person.signedUp("rang3"), claim = (who: Person, guest: string) => who.send("POST", "/api/me/rank", { guest }).then((r) => r.status);
+  expect([await claim(guest, key), await claim(made, none), await claim(made, key), await claim(made, key), await claim(ana, key)]).toEqual([401, 204, 204, 204, 204]);
+  expect([await points(made), (await own(made)).points, (await own(guest, key)).points, await points(ana)]).toEqual([second.to, second.to, 1000, won.to]);
+  // What the game brought on its quiz's leaderboard goes to one account only.
   const other = await Person.signedUp("rang4"), top = (who: Person, name: string) => who.send("POST", `/api/games/${code}/top`, { ...g.joined!, name }).then((r) => r.status);
-  expect([await top(other, `Other ${crypto.randomUUID().slice(0, 8)}`), await top(made, `Made ${crypto.randomUUID().slice(0, 8)}`)]).toEqual([404, 204]);
+  expect([await top(made, `Made ${crypto.randomUUID().slice(0, 8)}`), await top(other, `Other ${crypto.randomUUID().slice(0, 8)}`)]).toEqual([204, 404]);
 
   // The rematch: who asks is seen by the others, who come to the same lobby; for a moment nobody else does.
   const again = (who: Person, s: Seat) => who.send("POST", "/api/online/again", { code, ...s.joined! }), next = (await again(dan, d)).body.code;
@@ -97,6 +100,6 @@ local("how many are here and how many wait is told as two numbers, and the best 
   let now: { here: number; waiting: number } = { here: 0, waiting: 0 };
   for (const end = Date.now() + 15_000; now.waiting < 1 && Date.now() < end; await Bun.sleep(500)) now = (await who.send("GET", "/api/now")).body;
   expect([Object.keys(now).sort(), now.here >= now.waiting, now.waiting >= 1]).toEqual([["here", "waiting"], true, true]);
-  for (const r of (await who.send("GET", "/api/ranking")).body) expect(Object.keys(r).sort()).toEqual(["me", "name", "place", "points"]);
+  for (const r of (await who.send("POST", "/api/ranking", {})).body) expect(Object.keys(r).sort()).toEqual(["me", "name", "place", "points"]);
   seat.leave();
 });

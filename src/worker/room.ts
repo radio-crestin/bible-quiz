@@ -20,8 +20,8 @@ import { type QuizCard, Quizzes } from "./quizzes";
 import { drawFor } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
-import { accountOf, matches, newSecret, ratingFor, secretHash } from "./hashes";
-import { moveRatings, ratingsOf } from "./rating";
+import { accountOf, isGuestKey, matches, newSecret, ratingFor, secretHash } from "./hashes";
+import { guestRatingsOf, moveGuests, moveRatings, ratingsOf } from "./rating";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
@@ -435,7 +435,8 @@ export class GameRoom extends LiveObject<Env> {
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
         const account = game.state.quizId === undefined ? undefined : accountOf(this.env.BETTER_AUTH_SECRET, m.key, game.state.quizId);
         const rated = account ?? accountOf(this.env.BETTER_AUTH_SECRET, m.rated, ratingFor(game.state.code)); // one person has one account here
-        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true, rated);
+        const guest = rated === undefined && isGuestKey(m.guest) ? secretHash(m.guest) : undefined;
+        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true, rated, guest);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();
@@ -840,25 +841,17 @@ export class GameRoom extends LiveObject<Env> {
     const game = this.game!, sides = game.ranked();
     if (!sides) return;
     try {
-      const had = await ratingsOf(this.env.DB, sides.flatMap(({ who }) => who.flatMap((p) => p.rated ?? []))), of = (p: Player) => (p.rated ? had.get(p.rated)! : p.robot !== undefined ? robotRating(p.robot) : START);
+      const people = sides.flatMap(({ who }) => who), [had, guests] = await Promise.all([ratingsOf(this.env.DB, people.flatMap((p) => p.rated ?? [])), guestRatingsOf(this.env.DB, people.flatMap((p) => p.guest ?? []))]);
+      const of = (p: Player) => (p.rated ? had.get(p.rated)! : p.guest ? guests.get(p.guest)! : p.robot !== undefined ? robotRating(p.robot) : START);
       const by = changes(sides.map(({ place, who }) => ({ place, rating: who.reduce((sum, p) => sum + of(p), 0) / who.length })));
       const moved = sides.flatMap(({ place, who }, i) => who.filter((p) => p.robot === undefined).map((p) => ({ p, place, by: by[i]! })));
       const has = await moveRatings(this.env.DB, game.name, moved.flatMap(({ p, by }) => (p.rated ? [{ userId: p.rated, by }] : [])), now);
-      // Said only once it is so. Without an account it is what they would have, were this their first game.
-      game.state.rated = Object.fromEntries(moved.flatMap(({ p, place, by }) => { const its = p.rated ? has.get(p.rated) : [START, START + by] as const; return its ? [[p.id, [...its, place]]] : []; }));
+      const have = await moveGuests(this.env.DB, game.name, moved.flatMap(({ p, by }) => (p.guest ? [{ guest: p.guest, by }] : [])), now);
+      // Said only once it is so. Whoever comes with no key, as from a second window, sees what it would be as their first game.
+      game.state.rated = Object.fromEntries(moved.flatMap(({ p, place, by }) => { const its = p.rated ? has.get(p.rated) : p.guest ? have.get(p.guest) : [START, START + by] as const; return its ? [[p.id, [...its, place]]] : []; }));
     } catch (error) {
       console.error(error);
     }
-  }
-
-  /** What an online game brought somebody without an account, for the one that they make at its end: only as its first game, or whoever is signed out could keep what they win and forget what they lose. */
-  async claimRating(id: string, token: string, userId: string): Promise<boolean> {
-    const player = this.game?.players.get(id), moved = this.game?.state.rated?.[id];
-    if (!player || !moved || player.rated || !matches(token, player.secret) || !this.claims(player, userId)) return false;
-    await moveRatings(this.env.DB, this.game!.name, [{ userId, by: moved[1] - moved[0] }], Date.now(), true);
-    player.rated = userId;
-    this.savePlayers();
-    return true;
   }
 
   /** Online, at the end: this player wants a rematch, and the others see it. */

@@ -1,7 +1,7 @@
-import type { Ladder } from "../shared/rating";
+import type { Ladder, Rung } from "../shared/rating";
 import type { OwnResult, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
-import { Failed, GIVEN, LAST_NAME, type Me, SEEN_AS, type QuizCard, call, me, quizzes } from "./api";
+import { Failed, GIVEN, GUEST, LAST_NAME, type Me, SEEN_AS, type QuizCard, call, me, quizzes } from "./api";
 import { funnyName } from "../shared/names";
 import { store, useStore } from "./store";
 import { lang } from "./words";
@@ -16,6 +16,23 @@ export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId
 export const myRank = (from?: number) => call<Ladder>("GET", `/api/me/rank${from === undefined ? "" : `?from=${from}`}`);
 /** For an online game to move the account's rating at its end. */
 export const ratedFor = async (code: string) => (await call<{ key: string }>("POST", "/api/me/rated", { code })).key;
+/** For an online game to move the points of whoever has no account: the same key at each, so that they add up. */
+export function guestKey(): string {
+  const key = localStorage.getItem(GUEST) ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(GUEST, key);
+  return key;
+}
+let claiming: Promise<void> | null = null;
+/** Once there is an account, what was won and lost in this browser without one is its own. */
+export const claimGuest = () => (claiming ??= (async () => {
+  const guest = localStorage.getItem(GUEST);
+  if (!guest || !me.value) return;
+  await call("POST", "/api/me/rank", { guest });
+  localStorage.removeItem(GUEST);
+})().finally(() => (claiming = null)));
+me.watch(() => void (me.value && claimGuest().catch(() => {}))); // else the next page does it
+/** The best of all, and this person among them. */
+export const ranking = async () => (await claimGuest().catch(() => {}), call<Rung[]>("POST", "/api/ranking", { guest: (!me.value && localStorage.getItem(GUEST)) || undefined }));
 /** What a page drawn for this account asks: another one may have signed in since, and then nothing is done. */
 const asIts = (e: unknown) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; };
 /** `by`: the account that the page was drawn for, if any. */

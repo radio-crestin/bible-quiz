@@ -1,19 +1,17 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Rung } from "../../shared/rating";
 import type { OwnResult, Place, SoloGame } from "../../shared/results";
 import type { Text } from "../../shared/text";
-import { Failed, call, useWho, wordsOf } from "../api";
+import { call, useWho, wordsOf } from "../api";
 import { Window } from "../art";
-import { myRank, myResults, removeResults, removeSolo, soloGames, useOnTop } from "../mine";
+import { myResults, removeResults, removeSolo, soloGames, useOnTop } from "../mine";
 import { Row, playOnline, useAct } from "../online";
-import { Rank } from "../rank";
 import { Ask, Icon, Loading, Notice, Page, Words } from "../ui";
-import { counted, day, num, place, t, unit } from "../words";
+import { counted, day, num, place, t } from "../words";
 import { fill } from "../words-look";
 import { OnTop } from "./me";
 
 /** Loads what a page shows, and again when asked, or when somebody else is signed in (`by`): nobody is left with a list that is not theirs. */
-function useLoad<T>(from: () => Promise<T>, by?: string) {
+export function useLoad<T>(from: () => Promise<T>, by?: string) {
   const [got, setGot] = useState<T | null>(null);
   const [failed, setFailed] = useState("");
   const load = async () => (setFailed(""), await from().then(setGot, (e) => setFailed(wordsOf(e))));
@@ -49,15 +47,13 @@ export function Top({ quizId }: { quizId: string }) {
 /** Everything the leaderboards keep about this browser's player, what their account played alone, and the way to remove each. */
 export function MyResults() {
   const onTop = useOnTop(), who = useWho();
-  const { got: found, failed, load } = useLoad(() => Promise.all([myResults(), myRank().catch((e) => { if (!(e instanceof Failed) || e.fault !== "signin") throw e; return null; }), call<Rung[]>("GET", "/api/ranking")]), who?.id), [got, ladder, best = []] = found ?? [];
+  const { got, failed, load } = useLoad(() => myResults(), who?.id);
   const [removing, setRemoving] = useState<OwnResult | "all" | null>(null);
   const { act, busy, failed: notDone } = useAct();
   return (
     <>
       <Page title={t.myResults}>
         {who && <section class="card"><OnTop onChange={load} /></section>}
-        {ladder && ladder.rungs.length > 0 && <div class="card"><Rank ladder={ladder} /></div>}
-        {found && <section class="card best"><h2>{t.topOfAll}</h2>{best.length ? <ol class="rows">{best.slice(0, 10).map((r, i) => <Row key={i} place={r.place} name={r.name}>{num(r.points)}<small>{unit(r.points, "point")}</small></Row>)}</ol> : <p>{t.noRanking}</p>}</section>}
         <header class="own-head"><h2>{t.onBoards}</h2></header>
         {(failed || notDone) && <p class="error" role="alert">{failed || notDone} {failed && <button type="button" class="link" onClick={load}>{t.again}</button>}</p>}
         {!got ? !failed && <Loading /> : !got.length ? <div class="card nothing"><p>{who && onTop === false ? t.topOff : who ? t.noResults : t.noResultsGuest}</p><a class="btn" href="/">{t.pickOne}</a></div> : (

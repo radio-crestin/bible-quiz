@@ -126,6 +126,7 @@ export interface Player {
   hidden: boolean; // online: did not agree to be shown to anybody
   account?: string; // online: whose result it is on the leaderboard
   rated?: string; // online: the account whose rating the game moves
+  guest?: string; // or, without one, the hash of the browser's key that its points are kept by
   claimed?: string; // the one account that this finished game counts for
   ready?: true; // online: would rather not wait for more people
   wants?: string; // which quiz they would like next, once this game is over
@@ -326,7 +327,7 @@ export class Game {
   }
 
   /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
-  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined, rated = account): Player | "taken" | "full" | "started" {
+  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined, rated = account, guest?: string): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
     if (likeRobot(name) || this.hasName(name)) return "taken";
@@ -336,10 +337,10 @@ export class Game {
       this.players.delete(left.id);
       this.teams?.gone(left);
     }
-    return this.seat({ id, name, secret, came: now, hidden: online && !shown, account: online ? account : undefined, rated: online && ![...this.players.values()].some((p) => p.rated === rated) ? rated : undefined });
+    return this.seat({ id, name, secret, came: now, hidden: online && !shown, account: online ? account : undefined, rated: online && ![...this.players.values()].some((p) => p.rated === rated) ? rated : undefined, guest: online && !rated && ![...this.players.values()].some((p) => p.guest === guest) ? guest : undefined });
   }
 
-  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "account" | "rated" | "robot">): Player {
+  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "account" | "rated" | "guest" | "robot">): Player {
     const rank = this.players.size + 1;
     const player: Player = { ...who, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0 };
     const { battle, teams, phase } = this.state;

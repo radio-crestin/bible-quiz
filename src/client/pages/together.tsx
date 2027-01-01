@@ -11,7 +11,7 @@ import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keepName, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
+import { guestKey, keepName, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
 import { MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
@@ -52,12 +52,12 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live", who = useWho(), onTop = useOnTop(), ranked = Boolean(who) && !view.battle && !isRandom(view.quizId ?? "");
   const [asks, setAsks] = useState(false), asked = useRef(false), known = who !== undefined && onTop !== undefined;
   const enter = async () => {
-    if (game.refused === "taken") return game.say({ t: "join", name: funnyName(lang.value), rated: who ? await ratedFor(view.code) : undefined, shown: onTop });
+    if (game.refused === "taken") return game.say({ t: "join", name: funnyName(lang.value), ...(who ? { rated: await ratedFor(view.code) } : { guest: guestKey() }), shown: onTop });
     // A leaderboard has the name that the account has there and no other: one written for strangers in a game stood beside other words, and may be somebody else's who used this browser.
     const shown = ranked && onTop ? await onTopNow() : onTop, top = ranked && shown ? account.value?.topName : undefined;
     if (ranked && shown && !top) return setAsks(true);
     const [key, rated] = await Promise.all([top ? keyFor(view.quizId!, top) : undefined, who ? ratedFor(view.code) : undefined]);
-    game.say({ t: "join", name: top ?? publicName(who!), key, rated, shown });
+    game.say({ t: "join", name: top ?? publicName(who!), key, rated, guest: who ? undefined : guestKey(), shown });
   };
   useEffect(() => {
     if (!live) return void (asked.current = false); // the line fell before they were in
