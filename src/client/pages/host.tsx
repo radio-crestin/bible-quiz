@@ -20,6 +20,8 @@ import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
+import { LEAST_QUESTIONS } from "../../shared/battle";
+import { BattleChoice, LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
 import { useSuspense } from "../reveal";
 import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -31,7 +33,7 @@ import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
 export const nextWords = (next: NonNullable<View["next"]>, solo?: boolean) =>
-  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
+  ({ start: t.nextStart, skip: t.filmSkip, options: t.nextOptions, close: t.nextClose, board: t.nextBoard, map: t.nextMap, slide: t.nextSlide, podium: solo ? t.showResult : t.nextPodium })[next];
 
 /** The controls of whoever just hosts the game: lets people in and moves it on. */
 export function Host({ code }: { code: string }) {
@@ -80,7 +82,7 @@ export function Host({ code }: { code: string }) {
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   // An open question goes by its own clock, paused or not. Where they play too, only what there is to read is paused, and only in a game that moves by itself.
-  const reads = view.phase === "reveal" || view.phase === "board" || view.slide?.type === "info";
+  const reads = view.phase === "reveal" || view.phase === "board" || (view.phase === "map" && !view.battle!.pick) || view.slide?.type === "info";
   const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
@@ -90,10 +92,11 @@ export function Host({ code }: { code: string }) {
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
         {view.phase !== "lobby" && view.screens! > 0 && <div class="music-line"><MusicStop /></div>}
         {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
+          : view.phase === "map" ? <HostMap view={view} />
           : view.phase === "podium" ? <>
             <div class="card host-card">
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
-              {suspense ? <p class="host-waits">{t.whoWon}</p> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+              {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
               <div class="row">
                 <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                 <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -165,7 +168,7 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
 
 /** The seconds left until the game takes this step by itself. */
 function Countdown({ until }: { until: number }) {
-  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
+  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until) / 1000)}</b>;
 }
 
 /** Before the start: how people come in, who came, and the big screen. All that is set once is in the settings. */
@@ -247,6 +250,7 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
             <Pace view={view} say={say} />
           </section>
         )}
+        {early && !(view.me && passOf(code, "host") === null) && <section><h3>{t.mapOf}</h3><BattleChoice battle={view.battle} enough={view.questions >= LEAST_QUESTIONS} say={say} /></section>}
         {early && hosts && <section><h3>{t.inTeams}</h3><TeamChoice view={view} say={say} /></section>}
         <section><h3>{t.roomAsk}</h3><RoomChoice view={view} say={say} /></section>
         <section><h3>{t.soundPanel}</h3>{hears && <OwnSound />}<MusicButton /></section>
@@ -276,22 +280,27 @@ function RoomChoice({ view, say }: { view: View; say: Live["say"] }) {
 
 /** The same for who plays too, with what follows from it: a room may have a TV, now or later; elsewhere each one hears the game. */
 export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
-  const [open, setOpen] = useState(false);
   return (
     <section class="room-card">
       <h2>{t.roomAsk}</h2>
       <RoomChoice view={view} say={say} />
-      {view.apart && !open && !view.screens ? <button type="button" class="link" onClick={() => setOpen(true)}>{t.wallIfYouLike}</button>
-        : <div class="wall-window"><ScreenButton view={view} code={view.code} /><MusicButton /></div>}
+      <MusicButton />
     </section>
   );
+}
+
+/** A television, for who is in one room: its address. An online game with friends becomes one in a room as soon as that is opened. */
+export function TvCard({ view }: { view: View }) {
+  const [open, setOpen] = useState(false);
+  if (!open && !view.screens) return <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name="screen" />{t.wallIfYouLike}</button>;
+  return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.screens ? view.muted && <p>{t.mutedWall}</p> : <div class="wall-window"><ScreenButton view={view} code={view.code} hint={view.apart ? t.tvMakesRoom : undefined} /></div>}</div>;
 }
 
 /** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */
 const Pace = ({ view, say }: { view: View; say: Live["say"] }) => (
   <>
     <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-    <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
+    {!view.battle && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
   </>
 );
 
@@ -320,7 +329,7 @@ export function HostButton({ view, say, live }: { view: View; say: Live["say"]; 
 }
 
 /** The big screen, on a phone better opened elsewhere (`inHand`): anywhere by its address or here in a window of its own: the address shows the game and cannot lead it. */
-function ScreenButton({ view, code }: { view: View; code: string }) {
+function ScreenButton({ view, code, hint = t.wallHint }: { view: View; code: string; hint?: string }) {
   const [blocked, setBlocked] = useState(false);
   const here = (
     <button type="button" class={`btn ${view.screens || inHand() ? "quiet small" : ""}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
@@ -329,7 +338,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   );
   return (
     <>
-      <p>{t.wallHint}</p>
+      <p>{hint}</p>
       <p class="address"><b>{location.host}{address(`/screen/${code}`)}</b></p>
       <div class="row">
         <CopyLink text={location.origin + address(`/screen/${code}`)} label={t.copyScreen} said={t.copiedScreen} />
@@ -341,11 +350,17 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   );
 }
 
+/** The map of a battle, as the players see it. */
+function HostMap({ view }: { view: View }) {
+  const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
+  return <div class="card host-card host-map"><h1>{title}</h1>{hint && <p>{hint}</p>}<LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} /><Sides view={view} /></div>;
+}
+
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */
 export function Now({ view }: { view: View }) {
   const { phase } = view;
   const slide = useHeld(view) && view.slide ? { ...view.slide, ...(view.slide.typed && { options: undefined }), correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
-  const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
+  const left = useLeft(phase === "open" ? view.closesAt : 0);
   if (!slide) return null;
   const aloud = slide.aloud && phase === "ready";
   return (

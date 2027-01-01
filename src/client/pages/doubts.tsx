@@ -14,6 +14,7 @@ import { fill } from "../words-look";
 import { Choices, dayOf, useAsked } from "./admin";
 import { LanguageTabs } from "./editor";
 import { OwnNote, WithNotes, loadNotes, notes } from "./notes";
+import { HowAnswered } from "./ranks";
 import { Correct, ReportedQuestions } from "./reports";
 
 /** The questions that are wrong or doubtful, for whoever looks after the domain that is shown. */
@@ -57,11 +58,12 @@ export function Questions() {
   return (
     <div class="to-settle">
       <Choices
-        of={[["doubtful", a.doubtful, list.open.length], ...(here ? [["reported", a.reported, reported] as const] : []), ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`], ["noted", `${a.withNotes}${noted ? ` (${num(noted)})` : ""}`]]}
+        of={[["doubtful", a.doubtful, list.open.length], ...(here ? [["reported", a.reported, reported] as const] : []), ["settled", `${a.settled}${list.settled.length ? ` (${num(list.settled.length)})` : ""}`], ["noted", `${a.withNotes}${noted ? ` (${num(noted)})` : ""}`], ["answers", a.howAnswered]]}
         value={at} onChange={(now) => change({ show: now })}
       />
       {at === "reported" ? <ReportedQuestions none={<p class="card quiet-note">{a.noneReported}</p>} under={(r) => r.question.id && <OwnNote id={r.question.id} quiz={r.quizzes[0]!.id} />} />
         : at === "noted" ? <WithNotes />
+        : at === "answers" ? <HowAnswered />
         : at === "settled" ? <Decided all={list.settled} onUndone={load} />
         : <OneByOne list={list} setList={setList} load={load} />}
       <Reading view={STILL} />

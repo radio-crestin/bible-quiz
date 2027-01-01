@@ -127,9 +127,9 @@ export class Seat {
   }
 
   /** Joins with a name, one that nobody else in these tests has unless it is given. `key`: online, for an account's result on the leaderboard; `shown`: only for the others in the game to see the name. */
-  static async player(code: string, { name = `Ana ${++people}`, key, shown, host, ...asked }: { name?: string; key?: string; shown?: boolean; host?: string } & Asked = {}, site = SITE): Promise<Seat> {
+  static async player(code: string, { name = `Ana ${++people}`, key, rated, guest, shown, host, ...asked }: { name?: string; key?: string; rated?: string; guest?: string; shown?: boolean; host?: string } & Asked = {}, site = SITE): Promise<Seat> {
     const seat = await Seat.open(code, { role: "player", host }, site, asked);
-    seat.say({ t: "join", name, key, shown });
+    seat.say({ t: "join", name, key, rated, guest, shown });
     await seat.until((s) => s.joined !== null && s.view?.me !== undefined);
     return seat;
   }

@@ -30,7 +30,7 @@ export const PAID_MS = 1300; // alone, the right answer is looked at first, then
 
 /** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. */
 export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
-  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{children}<AwayNow view={view} most={1} /><span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>{action}</footer>;
+  return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{!view.battle?.alone && children}<AwayNow view={view} most={1} />{view.index >= 0 && <span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>}{action}</footer>;
 }
 
 /** Alone, or for whoever leads and takes each step, the way on: low, where the thumb is. It fills up until the game goes on by itself, and takes one press only: a second one, in a hurry, finds nothing there. Nor does it take the second press of what stood in its place just before: sending an answer, or going on from another slide. */
@@ -50,7 +50,7 @@ export function GoOn({ view, say, label }: { view: View; say: Live["say"]; label
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{label ?? (view.index + 1 < view.total ? t.readOn : t.seeResult)}</span><Icon name="next" /></button>;
+  return <button type="button" class="btn go" onClick={on}>{movesAt > 0 && <em ref={bar} />}<span>{label ?? (view.battle && view.phase === "reveal" ? t.nextMap : view.index + 1 < view.total ? t.readOn : t.seeResult)}</span><Icon name="next" /></button>;
 }
 
 /** Stops the game to read, and lets it go on. For whoever plays alone or opened the game for their friends. `words`: there is room for them, as no other button stands beside it. */
@@ -59,6 +59,7 @@ export function Pause({ view, say, words }: { view: View; say: Live["say"]; word
   return <button type="button" class={`btn hold-on ${words ? "wordy" : ""}`} aria-label={held ? t.readOn : t.pause} title={held ? t.readOn : t.pause} onClick={() => say({ t: "auto", on: held })}><Icon name={held ? "play" : "pause"} />{words && <span>{held ? t.readOn : t.pause}</span>}</button>;
 }
 
+const NAMES_UP_TO = 40;
 /** Who chose what: a list for each answer, in the order of the answers themselves. It closes by itself when the next question comes. */
 function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me; left: number; onClose: () => void } & Others) {
   const slide = view.slide!;
@@ -78,7 +79,7 @@ function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me
     <Dialog onClose={onClose} label={title}>
       <div class="who-chose">
         <h2>{title}</h2>
-        {left > 0 && <p class="fine">{view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} {Math.ceil(left / 1000)}</p>}
+        {left > 0 && <p class="fine">{view.battle ? t.mapIn : view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} {Math.ceil(left / 1000)}</p>}
         {!told ? <Loading /> : told.options.map((some, n) => {
           if (kinds) return <section key={n} class={`${LOOKS[kinds[n]!.look]} ${n ? "" : "right"}`}><h3>{kinds[n]!.name}{many(some)}</h3>{people(some)}</section>;
           const right = slide.correct?.includes(n);
@@ -196,12 +197,12 @@ function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[] | string) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
-  useLeft(view.opensAt, 250);
+  useLeft(view.opensAt);
   const open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
-  const next = useLeft(told && timed ? view.movesAt! : 0, 200);
+  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0) / 1000));
+  const next = useLeft(told && timed ? view.movesAt! : 0), toBoard = useLeft(told && timed ? view.movesAt! - BOARD_AFTER_MS : 0);
 
   const [chosen, setChosen] = useState<number[]>([]);
   const [said, setSaid] = useState<number[] | string | null>(null);
@@ -224,7 +225,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const before = useRef(told);
   const [from, setFrom] = useState<[number, number]>([50, 70]); // where the colour of the verdict spreads from
   const [seen, setSeen] = useState(false); // the answer: then what comes `after`
-  const itsTime = phase === "board" || (timed && next <= BOARD_AFTER_MS); // with the big screen's leaderboard at once
+  const itsTime = phase === "board" || (timed && toBoard <= 0); // with the big screen's leaderboard at once
   useEffect(() => {
     if (!told || !after) setSeen(false);
     else if (itsTime) setSeen(true); // and it stays, also while somebody holds the game
@@ -238,6 +239,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const [asks, setAsks] = useState(false), since = useRef(0); // who chose what
   useEffect(() => void (since.current = told ? Date.now() : 0), [told]);
   const votes = others && told && slide.counts, graphed = seen ? undefined : votes;
+  // Who chose what stands under the columns by itself, but where so many play that each of them asking at once would be a storm: there a tap on the graph asks.
+  const under = votes && others!.chosen?.index === view.index && others!.chosen.options.length === votes.length ? others!.chosen.options : undefined, names = Boolean(votes) && view.players <= NAMES_UP_TO;
+  useEffect(() => void (names && !under && others!.say({ t: "whoChose" })), [names, view.phase, view.players, !under]);
   const look = () => Date.now() - since.current > HURRY_MS && setAsks(true); // not by the press that was still meant for an answer
   const pays = told && result!.points > 0;
   const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
@@ -278,16 +282,15 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
             {pays && <p class="gained pop">+{num(gained)}</p>}
             {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
-          {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} /></div>}
+          {graphed && <button type="button" class="graph-sheet" aria-label={slide.typed ? t.whoKnew : t.whoChose} onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} people={under} me={me.id} /></button>}
         </>) : (
           <div key="sheet" class={`sheet ${media && !why ? "pictured" : ""}`}>{media && !why && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
       </div>
       <div class="turn-mid" role={goOn ? "status" : undefined}>
-        {told && view.held !== undefined && !timed && !goOn ? <p class="on-hold" role="status">{view.held ? t.isPaused : view.next ? t.youGoOn : t.hostGoesOn}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
+        {told && view.held !== undefined && !timed && !goOn ? <p class="on-hold" role="status">{view.held ? t.isPaused : view.next ? t.youGoOn : t.hostGoesOn}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.battle ? t.mapIn : view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
           <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
         </TimeBar>}
-        {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{slide.typed ? t.whoKnew : t.whoChose}</span></button>}
       </div>
       {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (
@@ -319,7 +322,7 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 ];
 
 /** The end, on a phone: the place as a medal, the points, and fireworks for whoever won. `won`: what their team is told instead. `alone`: there was nobody to compare with. */
-export function Finish({ view, me, won, alone, children }: { view: View; me: Me; won?: string | null; alone?: boolean; children?: ComponentChildren }) {
+export function Finish({ view, me, won, says, alone, picture, children }: { view: View; me: Me; won?: string | null; /** in place of the usual words, where they did not win */ says?: string; alone?: boolean; picture?: ComponentChildren; children?: ComponentChildren }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const first = Boolean(won) || (!view.teams && !alone && me.rank === 1 && me.score > 0);
   useEffect(() => {
@@ -334,7 +337,8 @@ export function Finish({ view, me, won, alone, children }: { view: View; me: Me;
     <main class="finish">
       <canvas ref={canvas} class="sky" />
       {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
-      <h1 class="pop">{won ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+      <h1 class="pop">{won ?? says ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+      {picture}
       <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>
       {children}
     </main>

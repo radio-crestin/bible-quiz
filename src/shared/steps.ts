@@ -4,7 +4,7 @@ import type { Phase, Role, Way } from "./protocol";
  * What is counted of how the site is used, and all of it: src/worker/posthog.ts passes it on to PostHog. The lists are closed, so a name,
  * a game's code or anything typed has no way in. The privacy page says the same: change the two together.
  */
-export const PAGES = ["/", "/game", "/host", "/screen", "/top", "/quiz", "/quizzes", "/results", "/login", "/forgot", "/new-password", "/account", "/privacy", "/terms", "/assistants", "/consent", "/panel", "/panel/quiz", "/make", "/other"] as const;
+export const PAGES = ["/", "/play", "/game", "/host", "/screen", "/top", "/quiz", "/quizzes", "/results", "/login", "/forgot", "/new-password", "/account", "/privacy", "/terms", "/assistants", "/consent", "/panel", "/panel/quiz", "/make", "/other"] as const;
 export const QUIZ_STEPS = ["quiz opened", "quiz made", "quiz saved", "quiz shared"] as const;
 export const GAME_STEPS = ["game joined", "game started", "game finished"] as const;
 export const WAYS = ["hall", "friends", "online", "alone"] as const satisfies Way[];

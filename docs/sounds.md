@@ -8,12 +8,12 @@ Every sound of a game, but for the hymns ([hymns.md](hymns.md)): the music while
 
 | File | When |
 |---|---|
-| `join` | Someone comes in |
+| `join` | Someone comes in; in a battle for the map, a region is won |
 | `question`, `answers` | A question appears, then its answers |
 | `last` | The last five seconds, over whichever tune is on, up to the stroke at zero |
 | `hold`, `right` | The breath before the answer, and the answer |
 | `wrong` | Alone: the answer, when theirs was not right |
-| `board`, `climb` | The table, and the places changing |
+| `board`, `climb` | The table, or the map of a battle, and the places changing |
 | `roll`, `third`, `second`, `roll-long`, `win` | The podium |
 | `boom1` to `boom4` | One firework each |
 

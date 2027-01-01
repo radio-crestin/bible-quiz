@@ -100,7 +100,7 @@ export function TeamChoice({ view, say }: { view: View; say: (m: ToServer) => vo
     <>
       <div class="team-choice" role="group" aria-label={t.inTeams}>
         {choices.map(([n, name]) => <button key={n} type="button" aria-pressed={n === now} onClick={() => n !== now && say({ t: "teams", teams: n, names: keptNames() })}>{name}</button>)}
-        <button type="button" class="wide" aria-pressed={own} onClick={() => own || say({ t: "limit", players: LIMIT.usual, names: keptNames() })}>{t.ownTeams}</button>
+        {!view.battle && <button type="button" class="wide" aria-pressed={own} onClick={() => own || say({ t: "limit", players: LIMIT.usual, names: keptNames() })}>{t.ownTeams}</button>}
       </div>
       {own && (
         <label class="team-limit">{t.mostInTeam}
@@ -109,7 +109,7 @@ export function TeamChoice({ view, say }: { view: View; say: (m: ToServer) => vo
           </select>
         </label>
       )}
-      <p>{own ? t.ownTeamsHint : now ? t.teamsHint : t.noTeamsHint}</p>
+      <p>{own ? t.ownTeamsHint : view.battle ? (now ? t.battleTeams : t.battleNoTeams) : now ? t.teamsHint : t.noTeamsHint}</p>
       {view.teams && (
         <div class="row">
           {!own && now! > 0 && view.players > 1 && <button type="button" class="btn small quiet" onClick={() => say({ t: "teams", teams: now! })}>{t.mixTeams}</button>}

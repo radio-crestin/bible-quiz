@@ -4,21 +4,24 @@ import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, We
 import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { type Place, isPlace } from "../shared/bible";
 import { nameOf } from "../shared/names";
+import { type Country, isCountry } from "../shared/battle";
 import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
+import { START, changes, robotRating } from "../shared/rating";
 import { countedAlone } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
-import { type Note, countPlay, noteGame } from "./plays";
+import { type Note, countAnswers, countPlay, noteGame } from "./plays";
 import { type Live, rooms } from "./playing";
 import { type QuizCard, Quizzes } from "./quizzes";
-import { draw } from "./random";
+import { drawFor } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
-import { accountOf, matches, newSecret, secretHash } from "./hashes";
+import { accountOf, isGuestKey, matches, newSecret, ratingFor, secretHash } from "./hashes";
+import { guestRatingsOf, moveGuests, moveRatings, ratingsOf } from "./rating";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
@@ -42,7 +45,7 @@ const BURST = 30; // messages a socket may send in BURST_MS
 const BURST_MS = 5000;
 
 /** Who is behind a socket. Kept with the socket, so that it survives the room going to sleep. */
-interface Seat { role: Role | null; id: string | null; host: boolean; from?: string; lang?: Lang; since?: number; watched?: number } // `from`: the sign-in that a host's key was given to. `since`: online, when they came to choose one. `watched`: when the last video that is over there began
+interface Seat { role: Role | null; id: string | null; host: boolean; from?: string; lang?: Lang; watched?: number } // `from`: the sign-in that a host's key was given to. `watched`: when the last video that is over there began
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
 interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
@@ -113,14 +116,15 @@ export class GameRoom extends LiveObject<Env> {
     this.game?.restarted(this.here(), Date.now(), ctx.away);
     this.up = true; // everybody has their seat again
     this.watchLead(Date.now());
+    if (this.game?.state.way === "online" && this.game.state.phase === "podium" && !this.game.state.rated) this.changed(Date.now()); // the site stopped in the middle of its end
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = ""): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
-    this.game = Game.create(code, quiz, Date.now(), way, apart);
+    this.game = Game.create(code, quiz, Date.now(), way, apart, country, hurry);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
     this.by = by;
@@ -215,13 +219,16 @@ export class GameRoom extends LiveObject<Env> {
     return null;
   }
 
-  /** Online: whether someone new may still come and wait here. A quiz that was changed since the lobby opened is played as it is now. */
-  async takes(quiz: Played): Promise<boolean> {
-    if (this.game?.state.phase !== "lobby" || this.game.players.size >= MAX_IN.online) return false;
+  /** Online: whether someone new may still come and wait here. A quiz that was changed since the lobby opened is played as it is now; questions drawn at random are those of whoever waits already, unless their names differ: then what everybody here chose is less, and others take their place. Without `quiz` it stays as it is. */
+  async takes(quiz?: Played): Promise<boolean> {
+    if (this.game?.state.way !== "online" || this.game.state.phase !== "lobby" || this.game.players.size >= MAX_IN.online) return false;
     if (!this.here().size) this.game.state.since = Date.now(); // empty until now: its time starts again
+    else if (quiz && isRandom(quiz.quizId ?? "") && quiz.quizId === this.game.state.quizId) return true;
+    if (!quiz) return this.save(), true;
     Object.assign(this.game.state, quiz);
     this.keepQuiz(quiz);
     this.save();
+    if (this.here().size) this.showAll(Date.now()); // whoever waits sees what it is about now
     return true;
   }
 
@@ -303,12 +310,12 @@ export class GameRoom extends LiveObject<Env> {
     if (this.drawing) return; // pressed twice
     this.drawing = true;
     const { kv } = this.ctx.storage;
-    let slides: Slide[] | undefined, files: Played["files"], warmUp: Played["warmUp"];
+    let slides: Slide[] | undefined, ease: Played["ease"], files: Played["files"], warmUp: Played["warmUp"];
     const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
     const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
     const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
     try {
-      slides = await draw(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, had);
+      ({ slides, ease } = await drawFor(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, { seen: had }));
       this.fits({ slides });
       ({ files } = await this.env.MEDIA.toPlay(slides));
     } catch (error) {
@@ -326,7 +333,7 @@ export class GameRoom extends LiveObject<Env> {
       this.keepQuiz({ slides, warmUp });
     }
     const at = Date.now();
-    this.playAgain(at, slides && { slides, files, warmUp });
+    this.playAgain(at, slides && { slides, ease, files, warmUp });
     this.changed(at);
   }
 
@@ -402,11 +409,9 @@ export class GameRoom extends LiveObject<Env> {
       this.save();
       this.showAll(now);
     }
-    const { expected } = this.game.state;
-    const news = this.gather(now) || expected !== this.game.state.expected;
+    const news = this.gather(now);
     if (this.game.deserted(this.here(), now)) this.game.finish(now, true);
     else if (!this.game.tick(now) && !news) return this.announce(), this.schedule();
-    if (this.game.state.phase === "podium") await this.keep(now);
     this.changed(now);
   }
 
@@ -429,20 +434,26 @@ export class GameRoom extends LiveObject<Env> {
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
         const account = game.state.quizId === undefined ? undefined : accountOf(this.env.BETTER_AUTH_SECRET, m.key, game.state.quizId);
-        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true);
+        const rated = account ?? accountOf(this.env.BETTER_AUTH_SECRET, m.rated, ratingFor(game.state.code)); // one person has one account here
+        const guest = rated === undefined && isGuestKey(m.guest) ? secretHash(m.guest) : undefined;
+        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true, rated, guest);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
-        this.sit(ws, { ...seat, id: player.id, since: undefined });
+        this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();
         send(ws, { t: "joined", id: player.id, token });
         this.show(ws, now);
         return this.crowd(now);
       }
       case "ready":
-      case "invited": {
+      case "name": {
         const player = game.players.get(seat.id ?? "");
         if (!player || game.state.way !== "online" || game.state.phase !== "lobby") return;
         if (m.t === "ready") player.ready = true;
-        else player.invited = m.sent ? now : undefined;
+        else {
+          const name = nameOf(m.name);
+          if (!name || player.account) return; // on a leaderboard stands the name that they saw beside those words
+          if (!game.rename(player.id, name)) return send(ws, { t: "refused", why: "taken" });
+        }
         return this.crowd(now);
       }
       case "away": {
@@ -524,6 +535,14 @@ export class GameRoom extends LiveObject<Env> {
         if (!seat.host || !game.setLimit(m.players)) return;
         game.setTeamNames(m.names, true);
         return this.changed(now);
+      case "battle":
+        if (seat.host && (m.country === null || isCountry(m.country)) && game.setBattle(m.country)) this.changed(now);
+        return;
+      case "take":
+        if (!seat.id || !game.take(seat.id, m.region, now)) return;
+        this.save();
+        this.show(ws, now);
+        return void this.closeIfDone(now);
       case "teamNames":
         if (seat.host && game.setTeamNames(m.names)) this.changed(now);
         return;
@@ -558,7 +577,11 @@ export class GameRoom extends LiveObject<Env> {
         return this.news(now);
       }
       case "leave":
-        return seat.id && this.remove(seat.id, now);
+        if (!seat.id) return;
+        if (game.state.way !== "online" || game.state.phase === "lobby" || game.state.phase === "podium") return this.remove(seat.id, now);
+        Object.assign(game.players.get(seat.id)!, { gone: now, left: now }); // whoever is losing online stays in the game's result
+        for (const [other, s] of this.seats) if (s.id === seat.id) this.drop(other, CLOSED.removed, "left");
+        return void (this.closeIfDone(now) || this.news(now));
       case "end":
         if (!seat.host) return;
         if (game.state.phase === "podium" || game.state.phase === "lobby") return this.end();
@@ -617,6 +640,7 @@ export class GameRoom extends LiveObject<Env> {
       if (m.role === "host" && !key) return send(ws, { t: "refused", why: "host" });
       this.sit(ws, { role: m.role, id: null, host: Boolean(key), from: key?.from });
       if (m.role === "host") this.greet(ws, now);
+      if (m.role === "screen" && this.game!.wallOpens()) return this.changed(now);
       this.show(ws, now);
       if (m.role === "screen" || this.game!.state.lentAt) this.crowd(now);
       return;
@@ -636,7 +660,7 @@ export class GameRoom extends LiveObject<Env> {
     const { way } = this.game!.state;
     const key = way === "friends" || way === "alone" ? this.keyOf(m.host) : undefined, opened = Boolean(key);
     if (way === "alone" && !known) return opened ? this.alone(ws, now, m.away === true) : this.drop(ws, CLOSED.gone, "somebody plays alone here");
-    this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, from: key?.from, ...(!known && way === "online" && { since: now }) });
+    this.sit(ws, { role: "player", id: known ? player.id : null, host: opened, from: key?.from });
     if (opened) this.greet(ws, now);
     this.show(ws, now);
     if (back) this.tell(now); // whoever was left alone has company again
@@ -677,8 +701,8 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private closeIfDone(now: number): boolean {
-    if (!this.game?.allAnswered(this.here())) return false;
-    this.game.close(now);
+    if (this.game?.allAnswered(this.here())) this.game.close(now);
+    else if (!this.game?.allTook(this.here(), now)) return false;
     this.changed(now);
     return true;
   }
@@ -700,7 +724,7 @@ export class GameRoom extends LiveObject<Env> {
       this.game.showsVerse(false, Date.now());
       this.changed(Date.now());
     }
-    if (!this.game || !(seat?.id || seat?.since || seat?.host || seat?.role === "screen")) return; // a host may have led it from there alone
+    if (!this.game || !(seat?.id || seat?.host || seat?.role === "screen")) return; // a host may have led it from there alone
     const now = Date.now();
     const player = this.game.players.get(seat.id ?? "");
     if (player) {
@@ -762,7 +786,7 @@ export class GameRoom extends LiveObject<Env> {
   private mayPress(seat: Seat, phase: Phase): boolean {
     const game = this.game!;
     if (game.led) return seat.host;
-    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch" || (game.waits && (phase === "reveal" || phase === "board" || phase === "info")));
+    return (seat.host || this.leads(seat)) && (game.alone ? phase === "reveal" || phase === "map" || phase === "info" || phase === "watch" : phase === "lobby" || phase === "watch" || (game.waits && ["reveal", "board", "map", "info"].includes(phase)));
   }
 
   /** Who leads a game among friends: whoever opened it or, once they are gone, the first one here. */
@@ -812,15 +836,49 @@ export class GameRoom extends LiveObject<Env> {
     if (quizId && !isRandom(quizId)) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
   }
 
+  /** Online, at the end: who won moves up, and who lost moves down. The game ends well even if that fails. */
+  private async rate(now: number) {
+    const game = this.game!, sides = game.ranked();
+    if (!sides) return;
+    try {
+      const people = sides.flatMap(({ who }) => who), [had, guests] = await Promise.all([ratingsOf(this.env.DB, people.flatMap((p) => p.rated ?? [])), guestRatingsOf(this.env.DB, people.flatMap((p) => p.guest ?? []))]);
+      const of = (p: Player) => (p.rated ? had.get(p.rated)! : p.guest ? guests.get(p.guest)! : p.robot !== undefined ? robotRating(p.robot) : START);
+      const by = changes(sides.map(({ place, who }) => ({ place, rating: who.reduce((sum, p) => sum + of(p), 0) / who.length })));
+      const moved = sides.flatMap(({ place, who }, i) => who.filter((p) => p.robot === undefined).map((p) => ({ p, place, by: by[i]! })));
+      const has = await moveRatings(this.env.DB, game.name, moved.flatMap(({ p, by }) => (p.rated ? [{ userId: p.rated, by }] : [])), now);
+      const have = await moveGuests(this.env.DB, game.name, moved.flatMap(({ p, by }) => (p.guest ? [{ guest: p.guest, by }] : [])), now);
+      // Said only once it is so. Whoever comes with no key, as from a second window, sees what it would be as their first game.
+      game.state.rated = Object.fromEntries(moved.flatMap(({ p, place, by }) => { const its = p.rated ? has.get(p.rated) : p.guest ? have.get(p.guest) : [START, START + by] as const; return its ? [[p.id, [...its, place]]] : []; }));
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  /** Online, at the end: this player wants a rematch, and the others see it. What it is made of, with the questions that they had just now; null for anybody else. */
+  async wantsAgain(id: string, token: string): Promise<{ quizId: string; seen: string[]; battle?: Country } | null> {
+    const { state, players } = this.game ?? {}, player = players?.get(id);
+    if (!state || state.way !== "online" || state.phase !== "podium" || !player || !matches(token, player.secret)) return null;
+    if (!state.again?.includes(id)) {
+      (state.again ??= []).push(id);
+      this.save();
+      this.showAll(Date.now());
+    }
+    return { quizId: state.quizId!, seen: state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : [])), battle: state.battle?.country };
+  }
+
   /** A finished game of this player, for this account. It counts for one account alone: whoever asks first, or who played it. */
   private ended(id: string, token: string, userId: string): Finished | null {
     const player = this.game?.players.get(id), game = player && matches(token, player.secret) && this.game!.finished(id);
-    if (!game || (player.claimed ?? player.account ?? userId) !== userId) return null;
+    return game && this.claims(player, userId) ? game : null;
+  }
+  /** Whether this player's game is this account's, from now on if it was nobody's: its points and its rating go to one account. */
+  private claims(player: Player, userId: string): boolean {
+    if ((player.claimed ?? player.account ?? player.rated ?? userId) !== userId) return false;
     if (!player.claimed) {
       player.claimed = userId;
       this.savePlayers();
     }
-    return game;
+    return true;
   }
 
   /** A finished game played alone, to keep with its player's account. Null: there is none here, or it is not theirs. */
@@ -831,7 +889,7 @@ export class GameRoom extends LiveObject<Env> {
   /** Puts a finished game on the quiz's leaderboard: one played alone, for a part of its points, or online, of somebody who signed in at its end. False: there is no such game, or no leaderboard for it. */
   async rank(id: string, token: string, userId: string, name: string): Promise<boolean> {
     const game = this.ended(id, token, userId), alone = this.game?.alone === true, slides = this.game?.state.slides;
-    if (!game?.quizId || isRandom(game.quizId) || !slides) return false;
+    if (!game?.quizId || isRandom(game.quizId) || !slides || this.game!.battle) return false; // a battle is won by regions, not points
     const score = alone ? countedAlone(game.score) : game.score;
     if (score) await new Results(this.env.DB).save(game.quizId, slides, [{ userId, name, score, hits: game.hits, alone }], game.at);
     return true;
@@ -843,6 +901,15 @@ export class GameRoom extends LiveObject<Env> {
     const news = this.game!.counts(now);
     if (quizId && news) this.ctx.waitUntil(countPlay(this.env.DB, quizId, news).catch(console.error));
     this.note(this.game!.noted(now));
+    if (this.game!.state.phase === "podium") this.countAnswers();
+  }
+
+  /** Once, when a game is over: how many people got each of the site's questions right, from which later games know how hard it is. */
+  private countAnswers() {
+    const { state } = this.game!, { tally } = state;
+    if (!tally) return;
+    state.tally = undefined;
+    this.ctx.waitUntil(countAnswers(this.env.DB, tally).catch(console.error));
   }
 
   /** In the history that the site's owner sees: as the game begins, and as it ends. */
@@ -866,18 +933,27 @@ export class GameRoom extends LiveObject<Env> {
 
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */
   private announce(open = this.game!.state.phase === "lobby") {
-    const { way, quizId, code, movesAt } = this.game!.state;
+    const { way, code, movesAt } = this.game!.state;
     if (way !== "online") return;
-    const news: [string, string, number | null, number] = [quizId!, code, open ? this.here().size : null, movesAt];
+    const news: [string, number | null, number] = [code, open ? this.here().size : null, movesAt];
     if (JSON.stringify(news) === this.told) return;
     this.told = JSON.stringify(news);
     this.ctx.waitUntil(meeting(this.env).tell(...news).catch(console.error));
   }
 
-  /** A new phase: kept, timed, and shown to everyone at once. */
+  /** Which online game's end was seen to, however it came: by the clock, or by the last one who saw a video to its end. */
+  private settled?: string;
+  /** A new phase: kept, timed, and shown to everyone at once. An online game's end is shown with what it did to everybody's rating. */
   private changed(now: number) {
+    const game = this.game!;
+    if (game.state.way === "online" && game.state.phase === "podium" && this.settled !== game.name) {
+      this.settled = game.name;
+      return this.ctx.waitUntil(Promise.all([this.keep(now), this.rate(now)]).then(() => void (this.game === game && this.changed(Date.now()))));
+    }
     this.count(now);
     this.watchLead(now);
+    if (this.game!.turned) this.keepQuiz(this.game!.state);
+    this.game!.turned = false;
     this.save();
     this.announce();
     this.showAll(now);
@@ -941,7 +1017,7 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private gather(now: number): boolean {
-    return this.game!.gather(this.here(), now, Math.max(0, ...[...this.seats.values()].map((s) => s.since ?? 0)));
+    return this.game!.gather(this.here(), now);
   }
 
   private here(): ReadonlySet<string> {
@@ -1018,11 +1094,11 @@ export class GameRoom extends LiveObject<Env> {
     return since + (phase !== "podium" ? (way === "alone" ? WAITS_MS : IDLE_MS) : way === "online" ? ONLINE_OVER_MS : OVER_MS);
   }
 
-  /** An online lobby with somebody in it always wakes in the end, for its start, for robots, or once whoever left it is not expected any more. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
+  /** An online lobby with somebody in it always wakes in the end, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
   private schedule() {
     const { due, state } = this.game!;
     const lends = state.unledAt && state.lentAt !== state.unledAt && this.mayLend ? state.unledAt + LENDS_MS : Infinity;
-    return this.ctx.storage.setAlarm(Math.min(lends, due ?? Infinity, state.robotsAt || Infinity, state.goneAt || Infinity, this.expires));
+    return this.ctx.storage.setAlarm(Math.min(lends, due ?? Infinity, state.robotsAt || Infinity, this.expires));
   }
 
   /** The host closed the game. Its names and scores go at once; for an hour more, its players may report a question. */
@@ -1045,6 +1121,7 @@ export class GameRoom extends LiveObject<Env> {
     if (this.game) {
       this.announce(false);
       this.note(this.game.noted(this.game.state.since, true)); // when it last moved
+      this.countAnswers();
     }
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
     for (const ws of [...this.seats.keys()]) this.place(ws, null);

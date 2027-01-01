@@ -1,9 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import type { Country } from "../shared/battle";
+import { isRandom } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { Failed, call, wordsOf } from "./api";
 import { isRobot } from "../shared/protocol";
 import { Window } from "./art";
+import { countryName } from "./country";
+import { tasteOnline } from "./memory";
 import { go } from "./route";
 import { tell } from "./steps";
 import { Icon, Medal, Words } from "./ui";
@@ -25,9 +29,9 @@ export function useLobbies(on = true): OpenLobby[] {
   return open;
 }
 
-/** To the lobby of this quiz where people wait now, or a new one. */
-export async function playOnline(quizId: string, { replace = false, late = false } = {}) {
-  const { code } = await call<{ code: string }>("POST", "/api/online", { quizId });
+/** To the lobby of this quiz where people wait now, or a new one. `battle`: for this country's map. */
+export async function playOnline(quizId: string, { replace = false, late = false, battle }: { replace?: boolean; late?: boolean; battle?: Country } = {}) {
+  const { code } = await call<{ code: string }>("POST", "/api/online", { quizId, battle, taste: isRandom(quizId) ? tasteOnline() : undefined });
   if (late) lateFor = code;
   go(`/${code}`, { replace });
 }
@@ -53,8 +57,8 @@ export function useAct() {
 }
 
 /** Where people wait now, so that the few who are online find each other. `except`: the lobby this is in, which they leave for it. */
-export function WaitingNow({ title, except }: { title: string; except?: string }) {
-  const open = useLobbies().filter((l) => l.quizId !== except).slice(0, 3);
+export function WaitingNow({ title, except }: { title: string; except?: Pick<OpenLobby, "quizId" | "battle"> }) {
+  const open = useLobbies().filter((l) => l.quizId !== except?.quizId || l.battle !== except.battle).slice(0, 3);
   const { act, busy, failed } = useAct();
   if (!open.length) return null;
   return (
@@ -62,10 +66,10 @@ export function WaitingNow({ title, except }: { title: string; except?: string }
       <h2><i class="live-dot" />{title}</h2>
       <ul>
         {open.map((l) => (
-          <li key={l.quizId}>
+          <li key={`${l.quizId} ${l.battle}`}>
             <Window seed={l.quizId} wide />
-            <span><strong><Words of={l.title} /></strong><small>{counted(l.waiting, "waiting")}</small></span>
-            <button type="button" class="btn small" disabled={busy} onClick={() => act(() => playOnline(l.quizId, { replace: Boolean(except) }))}>{t.goThere}</button>
+            <span><strong>{l.battle ? `${t.battle}: ${countryName(l.battle)}` : <Words of={l.title} />}</strong><small>{counted(l.waiting, "waiting")}</small></span>
+            <button type="button" class="btn small" disabled={busy} onClick={() => act(() => playOnline(l.quizId, { replace: Boolean(except), battle: l.battle }))}>{t.goThere}</button>
           </li>
         ))}
       </ul>
@@ -111,7 +115,7 @@ export function CopyLink({ text, label = t.copyLink, said = t.copied, look = "bt
 }
 
 /** A place on a board: the same on a phone during a game and on the public list. */
-export function Row({ place, id, name, me, note, children }: { place: number; id?: string; name: string; me?: boolean; note?: string; children: ComponentChildren }) {
+export function Row({ place, id, name, me, note, children }: { place: number; id?: string; name: string; me?: boolean; note?: ComponentChildren; children: ComponentChildren }) {
   return (
     <li class={`${place === 1 ? "first" : ""} ${me ? "me" : ""}`} aria-current={me || undefined}>
       <Medal place={place} />{id && isRobot({ id }) && <Icon name="robot" />}

@@ -53,7 +53,7 @@ describe.skipIf(!local).concurrent("online", () => {
     expect(await waiting(MEET)).toBe(0); // nobody has joined yet
     const [ana, dan] = [await Seat.player(codes[0]!), await Seat.player(codes[0]!)];
     await ana.until((s) => s.view!.movesAt! > 0);
-    expect(ana.view!.movesAt! - Date.now()).toBeWithin(25_000, 31_000);
+    expect(ana.view!.movesAt! - Date.now()).toBeWithin(55_000, 60_500);
     expect(await sees(async () => (await waiting(MEET)) === 2)).toBe(true);
     expect(await enter(MEET)).toBe(codes[0]!);
 
@@ -62,7 +62,7 @@ describe.skipIf(!local).concurrent("online", () => {
     eva.say({ t: "leave" });
     await ana.until((s) => s.view!.unnamed === 2);
     dan.leave();
-    await ana.until((s) => s.view!.movesAt === 0);
+    await ana.until((s) => s.view!.unnamed === 1);
     expect(await sees(async () => (await waiting(MEET)) === 1)).toBe(true);
     ana.say({ t: "ready" }); // alone, and does not want to wait
     await ana.phase("ready", 0);
@@ -178,7 +178,7 @@ describe.skipIf(!local).concurrent("online", () => {
     // Off: gone from the board at once, and no game puts them back.
     expect((await late.send("POST", "/api/me/top", { onTop: false })).status).toBe(204);
     expect((await board()).map(([name]: [string]) => name)).toEqual(["Eva"]);
-    expect((await late.send("GET", "/api/me/rank")).body).toEqual([]);
+    expect((await late.send("GET", "/api/me/rank")).body).toEqual({ rungs: [], of: 0 });
     expect([await put(late, seat), (await late.send("POST", "/api/results/key", { quizId: LATE, name: "Târziu" })).status]).toEqual([409, 409]);
     // Another name for the account, beside those words, is its name there too.
     expect((await hers.send("POST", "/api/me/name", { name: "Eva Nouă", top: true })).status).toBe(200);
@@ -283,6 +283,21 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     expect(await sql(`SELECT id FROM solo_game WHERE user_id = '${id}'`)).toEqual([]);
   });
 
+  test("is kept after a battle for a map too, but that is on no leaderboard, as it is won by regions and not by points", async () => {
+    const ana = await account("harta"), { id } = (await ana.send("POST", "/api/quizzes", { ...quiz, slides: Array.from({ length: 10 }, () => quiz.slides[0]) })).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, alone: true, battle: "RO" })).body, seat = await Seat.open(code, { role: "player", host: token });
+    // Alone a question ends once it is answered, and the map waits only for who chooses; all else goes on at a press. A socket may say 30 things in 5 seconds.
+    for (const end = Date.now() + 55_000; seat.view?.phase !== "podium" && Date.now() < end; await Bun.sleep(170)) {
+      const from = seat.view?.battle?.pick?.from;
+      if (from) seat.say({ t: "take", region: from[0]! });
+      else if (seat.view?.phase === "open") seat.answer(0);
+      else if (seat.view) seat.next();
+    }
+    expect((await ana.send("POST", `/api/games/${code}/keep`, seat.joined!)).status).toBe(204);
+    expect((await ana.send("POST", `/api/games/${code}/top`, { ...seat.joined!, name: "Ana" })).status).toBe(404);
+    seat.leave();
+  }, 60_000);
+
   test("counts for half on the leaderboard, by the points of the game itself, for one account, under a name that it chose for that", async () => {
     const ana = await account("solo4"), game = await alone(ana, SOLO);
     const put = (body: object) => ana.send("POST", `/api/games/${game.code}/top`, { ...game.pass, ...body });
@@ -298,7 +313,7 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     await put({});
     expect((await (await account("solo5")).send("POST", `/api/games/${game.code}/top`, { ...game.pass, name: "Copie" })).status).toBe(404); // the same game for somebody else, or under other names
     expect(await board()).toEqual([half]);
-    expect((await ana.send("GET", "/api/me/rank")).body).toContainEqual({ place: expect.any(Number), name: "Ana", points: half.score, me: true });
+    expect((await ana.send("GET", "/api/me/rank")).body).toEqual({ rungs: [], of: 0 }); // and no game alone moves the place among all who play online
     expect((await ana.send("GET", `/api/results?quiz=${SOLO}`)).body).toMatchObject([{ ...half, place: 1 }]); // found again, and removed, like any other
     expect((await ana.send("DELETE", `/api/results?of=${(await ana.send("GET", "/api/me")).body.id}&quiz=${SOLO}`)).status).toBe(204);
     expect(await board()).toEqual([]);

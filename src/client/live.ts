@@ -209,7 +209,7 @@ export function useLive(code: string, role: Role): Live {
   return {
     view, link, refused, chosen, places, warmUps,
     say: (m) => {
-      if (["join", "create", "ask", "enter"].includes(m.t)) setRefused(null);
+      if (["join", "name", "create", "ask", "enter"].includes(m.t)) setRefused(null);
       if (m.t === "gone" || m.t === "end") goodbye.current = true;
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(m));
     },
@@ -227,21 +227,21 @@ export function useLive(code: string, role: Role): Live {
 }
 
 /** Where there is a big screen, the right answer waits a breath after the last answer, there and on every phone alike. */
-export const useHeld = (view: Pick<View, "phase" | "since" | "screens">) => useLeft(heldUntil(view), 50) > 0;
+export const useHeld = (view: Pick<View, "phase" | "since" | "screens">) => useLeft(heldUntil(view)) > 0;
 
-/** Draws again as time passes, until the server's clock reaches `until`; gives the time left in ms. */
-export function useLeft(until: number, every = 100): number {
+/** The time left in ms until the server's clock reaches `until`. Draws again only as another whole second of it is over, and at that moment itself: nothing on a page shows less than a second, and a phone rests in between. */
+export function useLeft(until: number): number {
   const [, draw] = useState(0);
   const left = Math.max(0, until - serverNow());
   useEffect(() => {
-    if (until <= serverNow()) return;
-    const timer = setInterval(() => {
-      draw((n) => n + 1);
-      if (until <= serverNow()) clearInterval(timer);
-    }, every);
-    const end = setTimeout(() => draw((n) => n + 1), until - serverNow() + 1); // that moment itself is not missed, however seldom it draws
-    return () => (clearInterval(timer), clearTimeout(end));
-  }, [until, every]);
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      const left = until - serverNow();
+      if (left > 0) timer = setTimeout(() => (isFrozen() || draw((n) => n + 1), wait()), isFrozen() ? 250 : (left % 1000) + 1);
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [until]);
   return left;
 }
 

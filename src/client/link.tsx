@@ -19,7 +19,7 @@ export const shareGame = (code: string, name: string) => sent.set({ url: joinAdd
 
 type Quiz = Pick<QuizCard, "id" | "title"> & Partial<Pick<QuizCard, "mine" | "shared">>;
 /** A quiz's own page. Random questions are no quiz with a page: their link leads to where such a game starts. */
-export const quizLink = (id: string, site?: string) => (site ? `${location.protocol}//${site}` : location.origin) + address(isRandom(id) && !isGeneral(id) ? "/make/random" : `/quiz/${id}`);
+export const quizLink = (id: string, site?: string) => (site ? `${location.protocol}//${site}` : location.origin) + address(isRandom(id) && !isGeneral(id) ? "/play" : `/quiz/${id}`);
 /** Shares the link of a quiz. Its maker opens it to whoever has the link by this; anybody else has the address of a page that is open already. `onProblems`: there is still something to finish in it. */
 export function shareQuiz(quiz: Quiz, { site, asks, onShared, onProblems, onClose }: { site?: string; asks?: boolean; onShared?: (now: QuizFull) => void; onProblems?: () => void; onClose?: () => void } = {}) {
   const open = quiz.mine && (!quiz.shared?.link || quiz.shared.hidden) ? () => quizzes.link(quiz.id).then((now) => onShared?.(now), (e) => {

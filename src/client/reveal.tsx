@@ -3,17 +3,31 @@ import { useEffect, useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
 import { drum } from "./feel";
 import { serverNow, useLeft } from "./live";
-import { DRUMS_MS, PLACES_MS, suspenseUntil } from "./pace";
+import { MapEnd } from "./battle";
+import { DRUMS_MS, MAP_END_MS, PLACES_MS, suspenseUntil } from "./pace";
 import { TeamTag, inGame } from "./teams";
 import { Icon, Medal } from "./ui";
 import { num, t } from "./words";
 
 const [FIRST, SECOND, THIRD] = PLACES_MS;
 /** The end is on, and the winner not told yet: for as long everywhere, so that no page tells it before another. */
-export const useSuspense = (view: View | null) => useLeft(view ? suspenseUntil(view) : 0, 100) > 0;
+export const useSuspense = (view: View | null) => useLeft(view ? suspenseUntil(view) : 0) > 0;
 
 /** On a phone, until the winner is told: the third and the second place, then the drums. Beside a big screen, which shows them, only the drums, which the hand feels. */
-export function Suspense({ view }: { view: View }) {
+export function Suspense(props: { view: View }) {
+  return props.view.battle?.land ? <MapSuspense {...props} /> : <Places {...props} />;
+}
+
+/** In a battle, the map as it was before the last question, and the drums. */
+function MapSuspense({ view }: { view: View }) {
+  useEffect(() => {
+    const wait = view.since + MAP_END_MS - DRUMS_MS - serverNow(), timer = wait > -DRUMS_MS / 2 ? setTimeout(() => drum(DRUMS_MS), Math.max(0, wait)) : undefined;
+    return () => clearTimeout(timer);
+  }, []);
+  return <main class="map-scene suspense"><div class="map-says"><h1>{t.whoWonMap}</h1></div><MapEnd view={view} me={view.me} told={false} /></main>;
+}
+
+function Places({ view }: { view: View }) {
   const [age, setAge] = useState(() => serverNow() - view.since);
   useEffect(() => {
     const at = (ms: number, what: () => void) => (ms > age ? [setTimeout(() => (setAge(ms), what()), ms - age)] : []);

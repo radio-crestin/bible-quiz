@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { game, play, quiz } from "../db/schema";
+import { game, play, questionPlay, quiz } from "../db/schema";
 import type { Database } from "../host/db";
 import { TELLING } from "../shared/limits";
 import type { Order, Sort, Way } from "../shared/protocol";
@@ -37,6 +37,14 @@ const sums = together<Sum>((db, all) => db.write((orm) => db.often("count plays"
   .onConflictDoUpdate({ target: play.quizId, set: { games: sql`${play.games} + excluded.games`, ended: sql`${play.ended} + excluded.ended`, score: sql`${play.score} + excluded.score` } }),
 asRows(all), orm)), (a, b) => ({ games: a.games + b.games, ended: a.ended + b.ended, score: a.score + b.score }));
 export const countPlay = (db: Database, quizId: string, { games, score }: Counted) => sums(db, quizId, { games, ended: Number(score !== null), score: score ?? 0 });
+
+/** How many people a question was asked, and how many of them got it right. */
+export interface Asked { asked: number; hits: number }
+const asks = together<Asked>((db, all) => db.write((orm) => db.often("count answers", (orm) => orm.insert(questionPlay)
+  .select(orm.select({ question: its<string>("key"), asked: its<number>("asked"), hits: its<number>("hits") }).from(sql`json_to_recordset(${place("all")}::json) AS new (key TEXT, asked INT, hits INT)`))
+  .onConflictDoUpdate({ target: questionPlay.question, set: { asked: sql`${questionPlay.asked} + excluded.asked`, hits: sql`${questionPlay.hits} + excluded.hits` } }),
+asRows(all), orm)), (a, b) => ({ asked: a.asked + b.asked, hits: a.hits + b.hits }));
+export const countAnswers = (db: Database, of: Record<string, Asked>) => Promise.all(Object.entries(of).map(([question, one]) => asks(db, question, one)));
 
 /** One game in the history that the site's owner sees. Of its players, only how many answered something. */
 export interface Note {

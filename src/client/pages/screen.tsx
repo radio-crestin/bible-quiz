@@ -8,7 +8,8 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
+import { LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
+import { DRUMS_MS, MAP_END_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { CopyLink } from "../online";
@@ -68,8 +69,10 @@ export function BigScreen({ code }: { code: string }) {
     if ((now.phase === "ready" && before.phase !== "watch") || now.phase === "info" || (now.phase === "lobby" && before.phase === "podium")) cues.question();
     if (now.phase === "open") cues.answers(Math.max(0, now.opensAt - serverNow()) / 1000);
     if (now.phase === "reveal") cues.answer();
-    if (now.phase === "board") cues.board();
+    if (now.phase === "board" || now.phase === "map") cues.board();
   });
+  const taken = view?.phase === "map" ? view.battle!.took?.length ?? 0 : 0;
+  useEffect(() => void (taken && cues.taken()), [taken]);
   useEffect(() => {
     if (!heard) return;
     cues.prepare();
@@ -114,7 +117,8 @@ export function BigScreen({ code }: { code: string }) {
       <LinkLost link={link} />
       <div class="big-in" key={`${view.phase === "ready" || view.phase === "open" || view.phase === "reveal" ? "ask" : view.phase}-${view.index}`}>
         {view.phase === "lobby" ? <Lobby view={view} />
-          : view.phase === "podium" ? <Podium view={view} />
+          : view.phase === "map" ? <WallMap view={view} />
+          : view.phase === "podium" ? view.battle?.land ? <MapPodium view={view} /> : <Podium view={view} />
           : view.phase === "board" ? view.teams ? <TeamBoard view={view} /> : <Board view={view} />
           : view.phase === "watch" ? <WallFilm view={view} say={game.say} />
           : view.phase === "info" ? <Info view={view} />
@@ -248,7 +252,7 @@ function Join({ view }: { view: View }) {
       <div class="join-ways">
         {view.teams ? where : <p class="join-scan"><Icon name="phone" />{t.scan}</p>}
         <QR text={link} label={`${t.scan}: ${link}`} />
-        <div class="join-with"><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
+        <div class="join-with"><p>{t.pressCode}</p><p class="join-code">{spaced(view.code)}</p></div>
       </div>
     </section>
   );
@@ -297,12 +301,12 @@ function WallFilm({ view, say }: { view: View; say: Live["say"] }) {
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
-  useLeft(view.opensAt, 250);
+  useLeft(view.opensAt);
   const wait = useWait(view);
   const open = isShown(view, serverNow());
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
+  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0) / 1000));
   const goes = open && phase === "open", hurry = goes && seconds <= 5;
   const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);
@@ -430,6 +434,41 @@ function AllTeams({ view }: { view: View }) {
       {others.length > 0 && <ol class={`others ${others.length > 6 ? "many" : ""} ${own(others, across > 2)} ${others.length === 3 && own(others, true) ? "one-row" : ""}`} style={{ "--across": across }}>{others.map((team) => box(team, false))}</ol>}
       {view.moreTeams! > 0 && <p class="lobby-more">+{counted(view.moreTeams!, "team")}</p>}
     </>
+  );
+}
+
+/** The map of a battle and how many regions each side has: before the first question, and after each. */
+function WallMap({ view }: { view: View }) {
+  const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
+  return (
+    <div class="scene wall-map">
+      <div class="scene-in">
+        <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{title}</h1><p>{hint}</p></header>
+        <LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} />
+        <Sides view={view} />
+      </div>
+      {view.index < 0 ? <footer class="foot"><Logo /><span><Words of={view.title} /></span></footer> : <Foot view={view} />}
+    </div>
+  );
+}
+
+/** Its end: the map as it was, the drums, and then what the last question brought, and who won. */
+function MapPodium({ view }: { view: View }) {
+  const [told, setTold] = useState(() => serverNow() >= view.since + MAP_END_MS), canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const night = sky(canvas.current!), timers: ReturnType<typeof setTimeout>[] = [], age = serverNow() - view.since;
+    const at = (ms: number, what: () => void) => void (ms > age && timers.push(setTimeout(what, ms - age)));
+    at(MAP_END_MS - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
+    at(MAP_END_MS, () => (setTold(true), cues.win(), matchMedia("(prefers-reduced-motion: reduce)").matches && night.still(SHOW.slice(2, 7).map(([, x, y, look]) => [x, y, look]))));
+    SHOW.forEach(([ms, x, y, look], i) => at(MAP_END_MS + ms, () => night.shell(x, y, { ...look, onBoom: () => cues.boom(i) })));
+    return () => (timers.forEach(clearTimeout), night.stop());
+  }, []);
+  return (
+    <div class={`scene wall-map ended ${told ? "" : "drums"}`}>
+      <canvas ref={canvas} class="sky" />
+      <div class="scene-in"><header><h1 key={`${told}`} class="pop">{told ? mapWon(view).title : t.whoWonMap}</h1></header><MapEnd view={view} told={told} /></div>
+      {told && <WallSuggestions view={view} />}
+    </div>
   );
 }
 
