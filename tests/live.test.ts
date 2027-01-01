@@ -443,8 +443,9 @@ describe.concurrent("a live game", () => {
     const other = { ...quiz, title: t("Altul", "Another"), slides: [quiz.slides[1], { ...quiz.slides[0], text: t("Cine a fost Rut?", "Who was Ruth?") }] };
     const { id } = (await ana.send("POST", "/api/quizzes", other)).body;
     const change = async (person: Person, quizId: string, key = token) => (await person.send("PUT", `/api/games/${code}/quiz`, { quizId, token: key })).status;
+    await together("lobby", -1, host, screen, phone); // with several copies of the site, a player's page may come before the host's
     host.next();
-    await phone.phase("open", 0);
+    await together("open", 0, host, screen, phone);
     const icons = () => [host, screen, phone].map((s) => Boolean(s.view!.icons));
     expect(icons()).toEqual([true, true, true]); // as this quiz asks
     expect(await change(ana, id)).toBe(409); // not in the middle of a game
