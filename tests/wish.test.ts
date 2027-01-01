@@ -79,6 +79,26 @@ describe("questions for a wish", () => {
     expect(JSON.stringify(questions)).not.toContain("new question");
   });
 
+  test("the quiz is named by what was asked for, in both languages, also where it is no subject of ours", async () => {
+    const { env } = await site(), named = async (name: unknown, wish = "mutarea în casă nouă") => {
+      says.places = () => ({ searches: [search({ passages: ["Exodus 2-9"], words: ["casa"] })], name });
+      const { title, questions } = await choose(env, wish);
+      expect([name, questions.length > 0]).toEqual([name, true]); // whatever the name is, the questions come
+      return title;
+    };
+    const house = both("Mutarea în casă nouă", "Moving into a new house"), none = both("Concursul meu", "My quiz");
+    expect(await named(house)).toEqual(house);
+    expect(await named({ ro: ' „Mutarea\n în casă\u202e nouă”. ', en: '"Moving into a new house"' })).toEqual(house);
+    // It says more than our subject does: "for children".
+    expect(await named(both("Moise, pentru copii", "Moses, for children"), "Moise, pentru copii")).toEqual(both("Moise, pentru copii", "Moses, for children"));
+    for (const [said, is] of [["Crăciunul pentru copii", "Nașterea Domnului Isus pentru copii"], ["Ajunul Cra\u0306ciunului", "Ajunul Nașterii Domnului Isus"]] as const) expect(await named(both(said, "Christmas"))).toEqual(both(is, "Christmas"));
+    // What can't be a name leaves it to our own words.
+    for (const bad of [undefined, null, "Casa", { ro: "Casa" }, both("", "House"), both("Casa", "…"), both("a".repeat(81), "House"), both("Casa", "See www.example.com"), both("<b>Casa</b>", "House")]) expect([bad, await named(bad)]).toEqual([bad, none]);
+    expect(await named(null, "Moise, pentru copii")).toEqual(none);
+    says.places = () => ({ searches: [search({ tags: ["Moses"] })], name: both("") });
+    expect((await choose(env, "Moise la bătrânețe")).title).toEqual(MOSES);
+  });
+
   test("of two that ask the same of one verse only one comes, and one that asks something else of it stays", async () => {
     const ask = (id: string, ro: string, right: string) => ({ ...about(id, MOSES, "Iosua 24:15"), text: both(ro), options: [{ text: both(right), correct: true }, { text: both("Nimeni") }] });
     const { env } = await site([ask("a", "Cine a zis: „Eu și casa mea vom sluji Domnului”?", "Iosua"), ask("b", "Când a spus Iosua: „Eu și casa mea vom sluji Domnului”?", "La Sihem"), ask("c", "Pe cine slujeau părinții lor dincolo de Râu?", "Pe idoli")]);
