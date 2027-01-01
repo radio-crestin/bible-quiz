@@ -320,7 +320,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
   const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(me.score, me.rating) : null;
   return (
-    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
       {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
