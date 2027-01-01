@@ -284,4 +284,5 @@ test("what a device without a mouse draws behind a page is no larger than the sc
     }
   }
   expect(rays).toBe(2); // the stage's and the bands', and the walls' of a game
+  expect(await css("game")).toMatch(/\.walls \{[^}]*will-change: transform;/); // one layer all the time: where the walls became one only in a question's last seconds, the iPad lost the bar at the foot of the page
 });
