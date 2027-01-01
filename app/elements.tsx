@@ -176,7 +176,7 @@ function useNode(tag: string, props: Props, state?: string): { node: Node; up: A
   }, []);
   useLayoutEffect(() => {
     me.does.look();
-    if (was?.tag !== node.tag || was.classes !== node.classes) if (keysOf(node).some((key) => world.wanted.has(key)) || was?.classes.some((name) => world.wanted.has(`.${name}`))) tellAround(me);
+    if (was !== node && [was, node].some((one) => one && (keysOf(one).some((key) => world.wanted.has(key)) || Object.keys(one.attrs).some((name) => world.wanted.has(name))))) tellAround(me);
   }, [node]);
   return { node, up, me };
 }

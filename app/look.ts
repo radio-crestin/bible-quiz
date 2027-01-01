@@ -18,6 +18,8 @@ export interface Look {
   across?: string;
   /** Whether its children share the height. */
   shares?: boolean;
+  /** Whether its children share the width: each as much as the others, or what is left over what is in them. */
+  spreads?: "even" | "rest";
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
 }
@@ -143,7 +145,7 @@ export interface Way { frames: Record<string, Style>; ms: number; wait: number; 
 class Reading {
   look: Look = { box: {}, text: {}, mode: "block", row: false };
   display = "";
-  direction?: string; wrap?: string; flow?: string; tracks?: string; lines?: string;
+  direction?: string; wrap?: string; flow?: string; wide?: string; tracks?: string; lines?: string;
   its: Record<string, string | undefined> = {};
   moves: Record<string, any> = {};
   turned: { translate?: string; rotate?: string; scale?: string; transform?: string } = {};
@@ -214,6 +216,7 @@ class Reading {
       case "grid-template": { const [rows, columns] = words(value, /\//); this.lines = rows; if (columns) this.tracks = columns; return; }
       case "grid-template-rows": case "grid-auto-rows": this.lines = value; return;
       case "grid-auto-flow": this.flow = value; return;
+      case "grid-auto-columns": this.wide = value; return;
       case "flex": {
         if (value === "none") return void Object.assign(box, { flexGrow: 0, flexShrink: 0, flexBasis: "auto" });
         const [grow = "1", shrink = "1", basis = "0"] = words(value);
@@ -404,7 +407,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   const askers = new Map<string, Set<string>>(), wanted = new Set<string>();
   const asking = (parts: Part[], outer?: Part) => { for (const part of parts) { for (const key of part.has ? keys(part.classes || part.tag || !outer ? part : outer) : []) for (const name of part.has!.flat()) (askers.get(key) ?? askers.set(key, new Set()).get(key)!).add(name); for (const among of [...(part.is ?? []), part.not ?? []]) among.forEach((all) => asking(all, part)); } };
   for (const { parts } of rules) (needs(parts), asking(parts));
-  for (const parts of Object.values(asks)) (needs(parts), keys(parts.at(-1)!).forEach((key) => wanted.add(key)));
+  for (const parts of Object.values(asks)) (needs(parts), (parts.at(-1)!.state ? parts.at(-1)!.state!.map((name) => `:${name}`) : keys(parts.at(-1)!)).forEach((key) => wanted.add(key)));
   for (const { parts, says } of rules) if (says.some(([name, value]) => /^(animation|transition)$/.test(name) && value !== "none")) for (const key of keys(parts.at(-1)!)) moving.add(key);
   const find = (tag: string, classes: string[]) => {
     const key = `${tag} ${classes.join(" ")}`;
@@ -464,6 +467,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     if (reading.lines && words(reading.lines).every((one) => /^(minmax\(0, ?)?1fr\)?$/.test(one))) look.shares = true;
     if (/^column/.test(reading.flow ?? "") && tracks.length < 2) {
       look.row = true;
+      if (/fr\)?$/.test(reading.wide ?? "")) look.spreads = "even";
+      else if ((its["justify-content"] ?? "stretch") === "stretch") look.spreads = "rest";
       Object.assign(box, { flexDirection: "row", alignItems: its["align-items"] ?? "stretch", ...(its["justify-content"] && { justifyContent: its["justify-content"] }) });
     } else {
       if (tracks.length > 1) look.columns = tracks;
@@ -475,9 +480,11 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     }
   }
   // How it lies in what it is in.
-  const parent = pseudo ? null : node.up?.look, inRow = parent?.row, self = its["align-self"], across = its["justify-self"];
+  let around = pseudo ? null : node.up;
+  while (around?.look.mode === "contents") around = around.up;
+  const parent = around?.look, inRow = parent?.row, self = its["align-self"], across = its["justify-self"];
   if (parent && !box.position) {
-    if (inRow || parent.mode === "flex") { if (self) box.alignSelf = self; }
+    if (inRow || parent.mode === "flex") { if (self) box.alignSelf = self; if (parent.spreads) Object.assign(box, { flexGrow: 1, ...(parent.spreads === "even" && { flexBasis: 0, minWidth: 0 }) }); }
     else if (parent.mode === "grid" && !parent.columns) { if (across) box.alignSelf = across; if (parent.shares && box.height === undefined) Object.assign(box, { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: box.minHeight ?? 0 }); }
     else if (parent.columns) { if (across) box.alignSelf = across; if ((self ?? parent.box.gridAlign) === "stretch" && box.height === undefined) box.flexGrow = 1; }
     if (inRow && box.flexShrink === undefined && box.width === undefined) box.flexShrink = 1; // as in CSS, where words in a line give way
