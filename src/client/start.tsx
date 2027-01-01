@@ -142,7 +142,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
         {named && !map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
       </> : at === "asks" ? <>
         {answer("dice", t.asksMixed, t.asksMixedHint, () => void start("friends"), undefined, true)}
-        {answer("pencil", t.asksTheme, t.asksThemeHint, () => (keepWho("friends"), means(map), go("/make")))}
+        {answer("pencil", t.asksTheme, t.asksThemeHint, () => (keepWho("friends"), means(map), go("/make?describe")))}
         {answer("list", t.asksList, t.asksListHint, () => (keepWho("friends"), means(map), go("/quizzes")))}
       </> : at === "change" ? <>
         {answer("map", countryName(country), t.changeMap, () => on("country"))}

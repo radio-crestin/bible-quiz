@@ -109,6 +109,17 @@ describe("before a game", () => {
     expect(await page.locator("dialog").count()).toBe(0);
   }));
 
+  test("each card on the first page is a quiz that is there, and a tap on it asks how to play that one", () => visit(async (page) => {
+    await page.goto(SITE);
+    await page.locator(".fan a").first().waitFor();
+    const ids = await page.locator(".fan a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).pathname.replace("/en/quiz/", "")));
+    const there = (await new Person().send("GET", `/api/quizzes?ids=${ids.join(",")}`)).body as { id: string }[];
+    expect([ids.length, there.map((quiz) => quiz.id).sort()]).toEqual([7, [...ids].sort()]);
+    await page.locator(".fan a", { hasText: "Miracles of Jesus" }).dispatchEvent("click"); // this browser doesn't know where things lie: the button under the cards would cover them
+    await at(page, "/en/quiz/rc-topics-miracles-of-jesus-1");
+    await asksFor(page, "What would you like to play?");
+  }));
+
   test("the way in by a code is in the bar of every page outside a game, and leads from there too", () => visit(async (page) => {
     const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/en/results`);
@@ -1675,6 +1686,40 @@ describe("a quiz of one's own from our questions", () => {
     await page.goto(`${SITE}/make?describe`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
+  }));
+
+  test("from the first page, a window asks what the game should be about, and has the way to build it by hand; what was typed there is not lost when it is closed", () => visit(async (page) => {
+    const opens = async () => { await button(page, "Create your own game").click(); await page.locator("dialog[open] .ideas button:not([disabled])").first().waitFor(); };
+    await page.goto(SITE);
+    await opens();
+    await page.locator("dialog").getByRole("link", { name: "Build it yourself, question by question" }).dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
+    await at(page, "/en/make");
+    expect(await page.locator("dialog, #wish").count()).toBe(0); // by hand: its name, then its questions
+    await page.goto(SITE);
+    await opens();
+    expect(await page.locator("dialog .btn").isDisabled()).toBe(true); // nothing is said yet
+    await page.fill("#wish", "8 questions about Moses");
+    await page.locator("dialog .dialog-close").dispatchEvent("click");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await at(page, "/en/");
+    await opens();
+    expect(await page.inputValue("#wish")).toBe("8 questions about Moses");
+    await page.locator("dialog .btn", { hasText: "Choose the questions" }).dispatchEvent("click");
+    await at(page, "/en/make");
+    await page.locator(".picked li").first().waitFor();
+    expect([await rows(page), await page.locator("dialog").count()]).toEqual([8, 0]);
+  }));
+
+  test("where nothing can be described, the first page leads straight to building a game by hand", () => visit(async (page) => {
+    await page.addInitScript(() => {
+      const real = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init?: RequestInit) => (String(url).endsWith("/site") ? Response.json({ ...(await (await real(url, init)).json()), ai: false }) : real(url, init))) as typeof fetch;
+    });
+    await page.goto(SITE);
+    await page.getByRole("link", { name: "Create your own game" }).click();
+    await at(page, "/en/make");
+    await page.locator(".quiz-name input").waitFor();
+    expect(await page.locator("dialog, #wish").count()).toBe(0);
   }));
 
   test("the box itself shows what is being done, as the site tells it, and nothing around it says how; what is quick or fails leaves nothing of it behind", () => visit(async (page) => {
