@@ -11,4 +11,10 @@
 !content
 !migrations
 !scripts/quizzes
+!app
+app/ios
+app/android
+app/node_modules
+app/.made
+app/.expo
 **/*.test.ts

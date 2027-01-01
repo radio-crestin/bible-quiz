@@ -34,7 +34,7 @@ import { newRoom } from "./online";
 import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
-import { APP, APP_LINKS, FROM_APP } from "../shared/app";
+import { APP, APP_LINKS } from "../shared/app";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, showAs, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
@@ -841,7 +841,7 @@ app.get("*", async (c) => {
   if (!isPaper(here)) {
     // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
     const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null;
-    const first = here === "/" && !FROM_APP.test(c.req.header("user-agent") ?? ""); // the first page's words are there for a search: the app would show them for a moment, before the page itself
+    const first = here === "/";
     // Games, accounts and the leaderboards with people's names are nobody's to find in a search.
     const kept = (answer: Response) => (first ? answer.headers.set("vary", "accept, accept-language, user-agent") : answer.headers.set("x-robots-tag", "noindex"), answer);
     const key = `${lang} ${first ? reads : ""} ${home} ${here}`, known = drawnOnce.get(key);

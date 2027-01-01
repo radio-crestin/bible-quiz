@@ -1,8 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { nativeNow } from "../app/native";
+import kept from "../app/native.json";
 import { ready } from "../app/update";
+import { files } from "../src/host/serve";
 import { updateFor } from "../src/worker/updates";
 
 /** A release of the site reaches the app without the stores: app/update.ts writes down what there is, src/worker/updates.ts gives it out. No site runs here. */
@@ -45,4 +49,18 @@ test("an app that lacks what the new version needs of the phone goes on with its
   expect((await asks()).status).toBe(204);
   expect((await asks({ "expo-runtime-version": "2" })).status).toBe(200);
   expect((await asks({ "expo-platform": "toaster" })).status).toBe(404);
+});
+
+test("the code goes packed, and is what the phone is told it is", async () => {
+  await ready(await exported("packed"), pages, "1");
+  const { launchAsset } = await (await asks()).json(), packed = await (await built(new URL(launchAsset.url).pathname)).arrayBuffer();
+  expect(createHash("sha256").update(Bun.gunzipSync(packed)).digest("base64url")).toBe(launchAsset.hash);
+  await Bun.write(join(pages, "_headers"), Bun.file("public/_headers"));
+  const { headers } = await (await files(pages)).fetch(launchAsset.url);
+  expect(["content-type", "content-encoding"].map((name) => headers.get(name))).toEqual(["application/javascript", "gzip"]);
+});
+
+test("what is in the phone itself is what this version of the app says", async () => {
+  // Fails? The app's packages, its own modules or app.json have changed: what the site now sends may need them. See app/native.ts.
+  expect(await nativeNow()).toEqual(kept);
 });

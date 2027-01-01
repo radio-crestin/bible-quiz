@@ -363,14 +363,14 @@ function Lifted({ children }: { children: ReactNode }) {
 
 /** Something that stays in reach at the lower edge, however long the page is: where its own place is further down, it lies over the page, and an empty place keeps its room. */
 function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: ReactNode }) {
-  const [{ x, w, h, low }, set] = useState({ x: 0, w: 0, h: 0, low: false }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginLeft, marginRight, zIndex = 1 } = box, { screen } = useContext(Worlds);
+  const [{ x, w, h, low }, set] = useState({ x: 0, w: 0, h: 0, low: false }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, zIndex = 1 } = box, { screen } = useContext(Worlds);
   const look = () => {
     const its = room.current?.getBoundingClientRect(), high = its?.height || h;
     if (its?.width) set((was) => { const now = { x: its.x, w: its.width, h: high, low: its.y + page.down() + high > screen.height - sticks + 1 }; return Math.abs(now.x - was.x) + Math.abs(now.w - was.w) + Math.abs(now.h - was.h) < 1 && now.low === was.low ? was : now; });
   };
   useLayoutEffect(() => { look(); page.longer.add(look); return () => { page.longer.delete(look); }; }, []);
   useOver(low ? <View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View> : null);
-  return <View ref={room} pointerEvents={low ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginLeft, marginRight, ...(low && { height: h }) }} onLayout={look}>{low ? null : children}</View>;
+  return <View ref={room} pointerEvents={low ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, ...(low && { height: h }) }} onLayout={look}>{low ? null : children}</View>;
 }
 
 const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|role|tag|children|style)/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));

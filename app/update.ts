@@ -16,7 +16,7 @@ export async function ready(from: string, to: string, runtimeVersion: string, no
   const part = async (path: string, ext: string, contentType: string): Promise<Part> => {
     const bytes = Buffer.from(await Bun.file(join(from, path)).arrayBuffer()), hash = createHash("sha256").update(bytes).digest("base64url");
     const url = `/assets/app-${hash}.${ext}`;
-    await Bun.write(join(to, url), bytes);
+    await Bun.write(join(to, url), ext === "hbc" ? Bun.gzipSync(bytes, { level: 9 }) : bytes); // code is a third of it packed: public/_headers says so to whoever asks
     return { hash, key: createHash("md5").update(bytes).digest("hex"), contentType, url, ...(ext !== "hbc" && { fileExtension: `.${ext}` }) };
   };
   for (const [platform, { bundle, assets }] of Object.entries(fileMetadata)) {
@@ -24,7 +24,7 @@ export async function ready(from: string, to: string, runtimeVersion: string, no
     const made = createHash("sha256").update([runtimeVersion, launchAsset.hash, ...others.map((one) => one.hash).sort()].join()).digest("hex");
     const id = made.replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, "$1-$2-4$3-8$4-$5"); // the same files are the same version
     await Bun.write(join(to, "app", `${platform}.json`), JSON.stringify({ id, createdAt: now.toISOString(), runtimeVersion, launchAsset, assets: others, metadata: {}, extra: {} }));
-    console.log(`${platform}: ${id}, ${(Bun.file(join(from, bundle)).size / 1e6).toFixed(1)} MB`);
+    console.log(`${platform}: ${id}, ${(Bun.file(join(to, launchAsset.url)).size / 1e6).toFixed(1)} MB`);
   }
 }
 

@@ -46,7 +46,7 @@ describe("a forgotten password", () => {
     expect(await signIn(email, NEW)).toBe(200);
   });
 
-  test("whoever has only ever come by Google chooses a password by it, as in the app, and is in the same account", async () => {
+  test("whoever has only ever come by Google chooses a password by it, and is in the same account", async () => {
     const email = at("google");
     const { body: { id } } = await (await Person.signedUp("google", email)).send("GET", "/api/me");
     await sql(`UPDATE account SET "providerId" = 'google', password = NULL WHERE "userId" = '${id}'`);

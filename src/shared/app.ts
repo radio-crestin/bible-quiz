@@ -4,5 +4,5 @@ export const APP = "ro.versetebiblice.concurs";
 export const APP_SCHEME = "concurs";
 /** The app says so after the browser's own name: app/. */
 export const FROM_APP = /\bBibleQuizApp\//;
-/** The links to the site that open in the app where it is installed: games, by their six digits, and quizzes. All else stays in the browser, as signing in does. A "?" is any one character. app/android has the same list. */
+/** The links to the site that open in the app where it is installed: games, by their six digits, and quizzes. All else stays in the browser, as signing in does. A "?" is any one character. app/app.json has the same list. */
 export const APP_LINKS = ["/??????", "/en/??????", "/quiz/*", "/en/quiz/*"];
