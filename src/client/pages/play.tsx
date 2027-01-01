@@ -18,7 +18,7 @@ import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, PlayOrHost, Words, sizeOf } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
 import { WarmUp, useWarmUp } from "../warm-up";
 import { t } from "../words";
@@ -180,10 +180,10 @@ function NameForm({ title, game, invited, onHost }: { title: Text; game: Live; i
       <form class="card join pop" onSubmit={(e) => (e.preventDefault(), join())}>
         <p class="tag"><Words of={title} /></p>
         {invited && <p class="invited">{t.invited}</p>}
-        {onHost && <div class="play-or-host"><h2>{t.playAsk}</h2><PlayOrHost plays disabled={!live} onChange={onHost} /></div>}
         <h1><label for="name">{t.yourName}</label></h1>
         <NameField name={typed} onName={setTyped} wrong={game.refused === "taken" && name === tried ? t.nameTaken : game.refused === "full" ? t.refusedFull : ""} />
         <button type="submit" class="btn big" disabled={!live || !name}>{t.letsGo}</button>
+        {onHost && <button type="button" class="link" disabled={!live} onClick={onHost}>{t.justHost}</button>}
         <a class="link fine" href="/privacy" target="_blank">{t.privacy}</a>
       </form>
     </main>
