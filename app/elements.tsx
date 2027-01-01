@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 /** Each element of the website's screens as a part of the phone itself: a box, words, a key to press, a picture. What it looks like is in app/look.ts. */
 import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Image, Keyboard, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
+import { Image, Keyboard, type LayoutChangeEvent, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
 import { leaves, windows } from "./browser";
@@ -223,13 +223,14 @@ function heard(tag: string, props: Props): Props {
   return out;
 }
 /** What the rules of the style sheets ask about an element. */
-function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World): Record<string, string> | undefined {
+function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World, wide = 0): Record<string, string> | undefined {
   let out: Record<string, string> | undefined = props.beside && { ...props.beside };
   for (const name in props) if (world.attrs.has(name) && props[name] !== undefined && props[name] !== false && typeof props[name] !== "object" && typeof props[name] !== "function") (out ??= {})[name] = String(props[name]);
   for (const name of world.attrs) if (name.startsWith("aria-") && props[name] === false) (out ??= {})[name] = "false";
   if (props.disabled) (out ??= {})[":disabled"] = "";
   if (state) (out ??= {})[state] = "";
   if (has) (out ??= {})[":has"] = has;
+  if (wide) (out ??= {})[":wide"] = String(wide);
   if (tag === "p" && !flat(props.children).length) (out ??= {})[":empty"] = "";
   return out;
 }
@@ -248,12 +249,13 @@ const tellAround = (me: Handle) => { for (let one = me.up; one; one = one.up) on
 
 /** An element's place among the others, and its look there. */
 function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
-  const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef("");
+  const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef(""), wide = useRef(0);
   const within = useContext(Slots), slot = within && within.me === up.in && !props.beside ? within : null;
-  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world);
+  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world, wide.current);
   const node = nodeOf(up.node, world, tag, props.class ?? props.className ?? "", attrs, Object.keys(me.own).length ? { ...props.style, ...me.own } : props.style);
   const was = me.node;
   me.node = node;
+  me.does.wide = ({ nativeEvent: { layout: { width } } }: LayoutChangeEvent) => { const now = Math.round(width); if (now && now !== wide.current) (wide.current = now), draw(); };
   me.does.look = () => { if (!me.kids.size && has.current && keysOf(me.node!).some((key) => world.lifted.has(key))) return; const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
   useLayoutEffect(() => {
     up.in?.kids.add(me);
@@ -334,7 +336,8 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
         onScroll={({ nativeEvent }) => { me.does.scrollTop = () => nativeEvent.contentOffset.y; props.onScroll?.(happened(me)); }} scrollEventThrottle={100} onContentSizeChange={(_, high) => { me.does.scrollHeight = () => high; }}>{what}</ScrollView>,
     );
   }
-  return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} style={style}>{what}</View>);
+  const measured = look.holds ? me.does.wide : undefined;
+  return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</View>);
 }
 /** Something that darkens all of the page behind what is written after it: it reaches far over every edge, and darkens what was lifted over the page, too. */
 const FAR = -3000;

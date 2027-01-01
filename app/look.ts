@@ -40,6 +40,8 @@ export interface Look {
   shape?: [x: number, y: number][];
   /** It opens as a circle from a point of it, in parts of its width and height; and what colour most of it has. */
   opens?: { x: number; y: number; ms: number; ease: string; colour?: string };
+  /** Its inside is measured by it, and how wide it is will only be known once it is there: its ":wide". */
+  holds?: boolean;
   /** One that would go with the words around it, but has lines of its own. */
   apart?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
@@ -60,7 +62,7 @@ const FAMILIES: [like: RegExp, family: string | undefined][] = [[/Rubik|--loud/,
 interface Sum { px: number; part: number }
 const units = (screen: Screen, size: number): Record<string, number> => ({
   px: 1, "": 1, em: size, rem: REM, vw: screen.width / 100, vh: screen.height / 100, dvh: screen.height / 100, svh: screen.height / 100, lvh: screen.height / 100, vmin: Math.min(screen.width, screen.height) / 100, vmax: Math.max(screen.width, screen.height) / 100,
-  cqw: (screen.holder ?? screen.width) / 100, cqh: screen.height / 100, ch: size * 0.6, ms: 1, s: 1000, deg: 1, turn: 360, rad: 180 / Math.PI, fr: 1,
+  cqw: (screen.holder ?? screen.width) / 100, cqi: (screen.holder ?? screen.width) / 100, cqh: screen.height / 100, ch: size * 0.6, ms: 1, s: 1000, deg: 1, turn: 360, rad: 180 / Math.PI, fr: 1,
 });
 /** Works out "calc(100vw - 2 * max(16px, env(safe-area-inset-left)))". Nothing, if there is a word in it that is no number. */
 export function sum(text: string, screen: Screen, size: number): Sum | null {
@@ -584,7 +586,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   if (textWrap === "balance") look.even = true;
   if (dots) for (const name of ["fontSize", "lineHeight"]) letters[name] = Math.round(letters[name] * dots) / dots - 0.001;
   look.text = letters;
-  const holder = !its.holds ? env.holder : typeof box.width === "number" ? Math.min(box.width, Number(box.maxWidth) || Infinity) : node.world.screen.width;
+  const holder = !its.holds ? env.holder : typeof box.width === "number" ? Math.min(box.width, Number(box.maxWidth) || Infinity) : (Number(node.attrs[":wide"]) || node.world.screen.width) - (node.attrs[":wide"] ? (Number(box.paddingLeft) || 0) + (Number(box.paddingRight) || 0) : 0);
+  if (its.holds && typeof box.width !== "number") look.holds = true;
   return { env: { ...env, holder, text: handed, line }, look };
 }
 

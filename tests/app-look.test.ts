@@ -64,6 +64,11 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
   expect(["turn", "up", "over"].map((name) => last(world, ["div", name]).box.position)).toEqual(["static", "relative", "absolute"]);
 });
 
+test("letters measured by the box they are in, once it is known how wide that is", () => {
+  const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
+  expect([{}, { ":wide": "220" }].map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
+});
+
 test("words that have lines of their own", () => {
   const world = made(".loud small { display: block; } .way small { font-weight: 600; }");
   expect(["loud", "way"].map((name) => last(world, ["label", name], ["span"], ["small"]).apart)).toEqual([true, undefined]);
