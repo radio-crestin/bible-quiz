@@ -1,7 +1,20 @@
-/** The words of sharing a quiz with everyone: [Romanian, English]. */
+/** The words of sharing a quiz or a game by its link, and of putting a quiz in the public list: [Romanian, English]. */
 export const SHARE = {
   quizPage: ["Pagina concursului", "The quiz's own page"],
   done: ["Gata", "Done"],
+  share: ["Distribuie", "Share"],
+  shareLink: ["Trimite linkul", "Send the link"],
+  shareReady: ["Concursul tău este gata!", "Your quiz is ready!"],
+  shareHint: ["Cine deschide linkul poate juca acest concurs, fără să aibă cont.", "Whoever opens the link can play this quiz, with no account."],
+  shareGameHint: ["Cine deschide linkul intră în acest joc.", "Whoever opens the link joins this game."],
+  theLink: ["Linkul", "The link"],
+  shareMore: ["Alte aplicații", "Other apps"],
+  errHidden: ["Cei care au grijă de site au ascuns acest concurs, așa că îl poți juca numai tu. Dacă crezi că este o greșeală, scrie-ne la {email}.", "Those who look after the site have hidden this quiz, so only you can play it. If you think this is a mistake, write to us at {email}."],
+  standsHidden: ["Ascuns de site", "Hidden by the site"],
+  hideQuiz: ["Ascunde concursul", "Hide this quiz"],
+  hideHint: ["Nimeni altcineva nu îl mai găsește și nu îl mai poate juca, nici cu linkul. Autorului îi rămâne.", "Nobody else can find it or play it, not even with its link. Its maker keeps it."],
+  standsLink: ["Se joacă prin link", "Open by link"],
+
   shareQuiz: ["Fă-l public", "Make it public"],
   shareAsk: ["Vrei să fie public?", "Do you want it to be public?"],
   shareMeans1: ["Oricine îl găsește în lista de pe prima pagină sau printr-o căutare pe internet, îl joacă, îi citește întrebările cu tot cu răspunsuri și îl poate copia.", "Anyone finds it in the list on the first page or by a search on the internet, plays it, reads its questions with the answers, and can copy it."],
@@ -9,8 +22,7 @@ export const SHARE = {
   shareMeans3: ["Mai întâi îl citim noi. Până îl aprobăm, nu apare în listă.", "We read it first. Until we approve it, it isn't in the list."],
   shareMeansOwner: ["Fiind al tău, apare imediat.", "As it is yours, it is there at once."],
   shareYes: ["Da, fă-l public", "Yes, make it public"],
-  shareNo: ["Nu, rămâne doar al meu", "No, keep it only mine"],
-  shareLater: ["Îl poți face public și mai târziu, de aici.", "You can also make it public later, from here."],
+  shareNo: ["Nu, nu vreau să fie public", "No, I don't want it public"],
   shareSent: ["L-am primit", "We have it"],
   shareSentHint: ["Îl citim și, dacă e în regulă, apare în lista publică. Vezi aici, la concursurile tale, în ce stadiu este.", "We will read it and, if all is well, it goes in the public list. See here, among your quizzes, where it stands."],
   shareIsOn: ["Este în lista publică", "It is in the public list"],

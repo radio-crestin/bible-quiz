@@ -4,13 +4,14 @@ import { uncounted, wordIn } from "../shared/listed";
 import { isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
-import { Failed, type QuizCard, call, me, quizzes, startGame } from "./api";
+import { Failed, type QuizCard, type QuizFull, call, me, quizzes, startGame } from "./api";
 import { Cover, Picture } from "./art";
 import { Source, namesSources } from "./find";
 import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { go, useHold } from "./route";
+import { shareQuiz } from "./link";
 import { tell } from "./steps";
 import { useStore } from "./store";
 import { Dialog, Icon, type IconName, Words } from "./ui";
@@ -22,7 +23,7 @@ interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
 const CHOICE = "bq:start";
 const kept = (): Choice => ({ way: "alone", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
-type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
+type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources" | "mine" | "shared">>;
 
 /** On a screen that has only just come, a press is still the last one's, as in a double tap: it starts nothing, and changes no choice that lies where the button was. */
 const TOO_SOON_MS = 500;
@@ -103,18 +104,18 @@ const listed = (quiz: Pick<QuizCard, "id" | "public">) => quiz.public && !isRand
 const readable = (id: string) => !isRandom(id) && !id.startsWith("eb-");
 
 /** The same choices on a page that is about one quiz already. */
-export function Ways({ quiz }: { quiz: Pick<QuizCard, "id" | "public"> }) {
+export function Ways({ quiz, onShared }: { quiz: Pick<QuizCard, "id" | "public" | "title"> & Partial<Pick<QuizCard, "mine" | "shared">>; onShared?: (now: QuizFull) => void }) {
   const { sends, asks, foot } = useWays(quiz);
-  return <form {...sends} class="start-here">{asks}{foot}{listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}</form>;
+  return <form {...sends} class="start-here">{asks}{foot}<button type="button" class="btn quiet" onClick={() => shareQuiz(quiz, { onShared })}><Icon name="share" />{t.share}</button>{listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}</form>;
 }
 
 /** A quiz that was picked, ready-made or one's own: what it is, and how to play it. */
-export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClose: () => void; onProblems?: () => void }) {
+export function StartDialog({ quiz, onClose, onProblems, onShared }: { quiz: Chosen; onClose: () => void; onProblems?: () => void; onShared?: (now: QuizFull) => void }) {
   const who = useStore(me), { act, busy, sends, asks, foot, asksRoom, leaveRoom } = useWays(quiz, { focus: true, onProblems });
   useEffect(() => void (quiz.public && tell({ step: "quiz opened" })), []);
   const copy = async () => go(`/panel/${(await quizzes.create((await quizzes.get(quiz.id)).quiz)).id}`);
   const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
-  const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><span>{counted(quiz.questions, "question")}</span></>;
+  const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><div class="face-foot"><span>{counted(quiz.questions, "question")}</span><button type="button" class="btn small quiet" onClick={() => shareQuiz(quiz, { onShared, onProblems })}><Icon name="share" />{t.share}</button></div></>;
   const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || (namesSources && quiz.sources));
   return (
     <Dialog onClose={onClose} onBack={asksRoom ? leaveRoom : undefined} label={asksRoom ? t.roomAsk : t.howToPlay}>

@@ -20,6 +20,8 @@ export interface About {
   /** The languages it is in, when not in both. */
   langs?: Lang[];
   picture?: { src: string; alt: string };
+  /** Only for whoever has its link: it says to a chat what it is, and to a search nothing. */
+  byLink?: true;
   /** What it is, in the words of schema.org. */
   facts?: object[];
   /** What the script would ask for first, so that it draws the page at once: src/client/listed.ts. */
@@ -41,7 +43,7 @@ export function headIn(lang: Lang, ro: string, home: string, page: string, about
   const at = (l: Lang) => quoted((about?.home ?? home) + addressIn(l, page)), main = at(langs.includes(address) ? address : langs[0]!);
   // The two addresses are one page in two languages; who reads another language gets the one that asks their browser.
   const both = [...langs.map((l) => [l, at(l)]), ["x-default", at(langs[0]!)]].map(([l, to]) => `<link rel="alternate" hreflang="${l}" href="${to}" />`).join("");
-  const found = about && `<link rel="canonical" href="${main}" /><meta property="og:url" content="${main}" /><meta property="og:site_name" content="${quoted(name)}" />`
+  const found = about && !about.byLink && `<link rel="canonical" href="${main}" /><meta property="og:url" content="${main}" /><meta property="og:site_name" content="${quoted(name)}" />`
     + `<link rel="alternate" type="text/markdown" href="${quoted(`${home}${addressIn(address, page === "/" ? "/index" : page)}`)}.md" /><link rel="describedby" type="text/markdown" href="/llms.txt" />`
     + (about.facts ?? []).map((what) => `<script type="application/ld+json">${asJson(what)}</script>`).join("") + (picture ? `<meta property="og:image:alt" content="${quoted(picture.alt)}" />` : "");
   const rewriter = new HTMLRewriter()

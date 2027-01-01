@@ -30,6 +30,7 @@ import { AllQuizzes, QuizPage } from "./pages/quiz";
 import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
+import { Sharing } from "./link";
 import { path } from "./route";
 import { tell } from "./steps";
 import { useStore } from "./store";
@@ -69,7 +70,7 @@ function App() {
   useEffect(() => void (document.body.className = look), [look]);
   useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
   if (!page) return <Nowhere />;
-  return page[1](here.match(page[0])![1] ?? "");
+  return <>{page[1](here.match(page[0])![1] ?? "")}<Sharing /></>;
 }
 
 render(<App />, document.getElementById("app")!);
