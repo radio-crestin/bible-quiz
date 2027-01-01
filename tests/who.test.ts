@@ -161,7 +161,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`],
   "PUT /api/admin/quizzes/:id": () => [`/api/admin/quizzes/${her.quiz}`, { version: 99, quiz: quizOf([], "Schimbat de altul") }],
   "POST /api/admin/quizzes/:id/approve": () => [`/api/admin/quizzes/${her.quiz}/approve`, { version: 1 }],
-  "PUT /api/admin/quizzes/:id/link": () => [`/api/admin/quizzes/${her.quiz}/link`, { on: false }],
+  "PUT /api/admin/quizzes/:id/hidden": () => [`/api/admin/quizzes/${her.quiz}/hidden`, { hidden: true, version: 1 }],
   "POST /api/admin/quizzes/:id/refuse": () => [`/api/admin/quizzes/${her.quiz}/refuse`, { version: 1, why: "Nu" }],
   "GET /api/admin/warm-up": () => ["/api/admin/warm-up"],
   "PUT /api/admin/warm-up": () => ["/api/admin/warm-up", { on: false, questions: [], version: 1_000_000 }], // not the one that is there: nothing changes
@@ -244,28 +244,41 @@ describe("a quiz whose maker shared its link", () => {
     await closed();
   });
 
-  test("the site's owner takes it down by closing its link; only they open it again", async () => {
-    const { id } = (await ana.send("POST", "/api/quizzes", quizOf([slide(crypto.randomUUID())], word("inchis")))).body;
+  test("the site's owner hides it from everybody but its maker, and shows it again where it stood", async () => {
+    const title = word("ascuns"), { id, version } = (await ana.send("POST", "/api/quizzes", quizOf([slide(crypto.randomUUID())], title))).body;
     const opens = async () => [(await visitor.send("POST", "/api/games", { quizId: id })).status, (await dan.send("POST", "/api/games", { quizId: id })).status, (await visitor.raw("GET", `/quiz/${id}`)).status, (await visitor.raw("GET", `/api/quizzes/${id}/page`)).status];
-    const share = () => ana.send("POST", `/api/quizzes/${id}/link`), set = (on: boolean, by = owner) => by.send("PUT", `/api/admin/quizzes/${id}/link`, { on });
-    for (const on of [true, false]) expect((await set(on)).status).toBe(409); // its maker shared nothing: the owner opens nobody's quiz
-    expect((await share()).status).toBe(200);
-    expect((await owner.send("GET", `/api/admin/quizzes/${id}`)).body.link).toBe("open");
-    for (const by of [visitor, ana, dan]) expect((await set(false, by)).status).not.toBe(200);
-    expect(await opens()).toEqual([201, 201, 200, 200]);
+    const OPEN = [201, 201, 200, 200], SHUT = [404, 404, 404, 404], listed = async () => (await (await visitor.raw("GET", `/api/quizzes?search=${title}`)).text()).includes(id);
+    const share = () => ana.send("POST", `/api/quizzes/${id}/link`), set = (hidden: boolean, by = owner, of = version) => by.send("PUT", `/api/admin/quizzes/${id}/hidden`, { hidden, version: of });
+    await share();
+    for (const by of [visitor, ana, dan]) expect((await set(true, by)).status).not.toBe(200);
+    expect(await opens()).toEqual(OPEN);
 
-    expect(await set(false)).toMatchObject({ status: 200, body: { link: "stopped", standing: "private" } });
-    expect(await opens()).toEqual([404, 404, 404, 404]);
-    // It stays closed whatever its maker does: shares it again, changes it, sends it for the public list and takes it back.
-    const { version, quiz } = (await ana.send("GET", `/api/quizzes/${id}`)).body;
-    expect((await ana.send("PUT", `/api/quizzes/${id}`, { version, quiz })).status).toBe(200);
+    for (const again of [1, 2]) expect([again, await set(true)]).toMatchObject([again, { status: 200, body: { hidden: true } }]);
+    expect(await opens()).toEqual(SHUT);
+    // Its maker can't undo it: by sharing it again, changing it, or sending it for the public list and taking it back. It is still theirs to play.
+    const { quiz } = (await ana.send("GET", `/api/quizzes/${id}`)).body, saved = await ana.send("PUT", `/api/quizzes/${id}`, { version, quiz });
+    expect(saved.body.shared).toMatchObject({ hidden: true });
     for (const on of [true, false]) expect((await ana.send("PUT", `/api/quizzes/${id}/share`, on)).status).toBe(200);
-    expect(await share()).toMatchObject({ status: 403, body: { error: "stopped" } });
-    expect(await opens()).toEqual([404, 404, 404, 404]);
-    expect((await ana.send("POST", "/api/games", { quizId: id })).status).toBe(201); // it is still hers
+    expect(await share()).toMatchObject({ status: 403, body: { error: "hidden" } });
+    expect(await opens()).toEqual(SHUT);
+    expect((await ana.send("POST", "/api/games", { quizId: id })).status).toBe(201);
+    expect((await set(false)).status).toBe(409); // the owner has not seen it as it is now
+    expect((await set(false, owner, saved.body.version)).body.hidden).toBe(false);
+    expect([await opens(), await listed()]).toEqual([OPEN, false]);
 
-    expect((await set(true)).body.link).toBe("open");
-    expect(await opens()).toEqual([201, 201, 200, 200]);
+    // A public one goes out of the list, and back into it.
+    await ana.send("PUT", `/api/quizzes/${id}/share`, true);
+    expect((await owner.send("POST", `/api/admin/quizzes/${id}/approve`, { version: saved.body.version })).status).toBe(200);
+    expect(await listed()).toBe(true);
+    await set(true);
+    expect([await opens(), await listed()]).toEqual([SHUT, false]);
+    expect((await set(false, owner, saved.body.version)).body).toMatchObject({ hidden: false, standing: "public" });
+    expect([await opens(), await listed()]).toEqual([OPEN, true]);
+    // Hidden, its maker no longer wants it public: then it doesn't go back there.
+    await set(true);
+    await ana.send("PUT", `/api/quizzes/${id}/share`, false);
+    expect((await set(false, owner, saved.body.version)).body).toMatchObject({ hidden: false, standing: "private" });
+    expect(await listed()).toBe(false);
   });
 
   test("an unfinished one has no link to share: nobody could play it", async () => {

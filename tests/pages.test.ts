@@ -1903,7 +1903,7 @@ describe("the owner's page of a quiz", () => {
         expect(await page.locator("dialog .the-link").inputValue()).toBe(`${SITE}/en/quiz/${one}`);
         await page.locator("dialog .dialog-close").dispatchEvent("click");
       } else expect(await shares.count()).toBe(0); // only its maker opens it to others
-      await page.locator(".stand-row").getByRole("link", { name: "Open in the editor" }).click();
+      await page.locator(".stand-row").getByRole("link", { name: "Edit" }).click();
       await page.waitForURL(`**/panel/${one}`);
       await page.locator(".strip .about").click();
       await page.locator("main.desk input").first().waitFor();
@@ -1918,6 +1918,33 @@ describe("the owner's page of a quiz", () => {
     await page.locator(".menu").getByRole("link", { name: "My quizzes" }).click();
     await page.locator(".make-ways").waitFor();
     expect(await page.locator(".quiz-list").getByText("The ark").count()).toBe(0);
+  }));
+});
+
+describe("hiding somebody's quiz", () => {
+  test("the owner comes from its page to the editor and hides it there: the link opens nothing until it is shown again", () => asOwner(async (page) => {
+    const maker = await Person.signedUp("maker"), quiz = { format: "bible-quiz/1", title: { ro: "De ascuns", en: "To be hidden" }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] };
+    const { id } = (await maker.send("POST", "/api/quizzes", quiz)).body, seen = async () => (await new Person().raw("GET", `/quiz/${id}`)).status;
+    await maker.send("POST", `/api/quizzes/${id}/link`);
+    await page.goto(`${SITE}/en/quiz/${id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.locator(".strip .about").click();
+    const hide = page.getByRole("switch", { name: /Hide this quiz/ }), saved = () => page.waitForResponse((r) => r.request().method() === "PUT");
+    expect([await hide.getAttribute("aria-checked"), await seen()]).toEqual(["false", 200]);
+    await Promise.all([saved(), hide.click()]);
+    await page.getByText("Hidden by the site").waitFor();
+    expect(await seen()).toBe(404);
+    // What the owner changes after that is saved, and it stays hidden.
+    await Promise.all([saved(), page.locator("main.desk input").first().fill("Hidden and changed")]);
+    await page.getByText("Saved").first().waitFor();
+    expect([await hide.getAttribute("aria-checked"), await seen()]).toEqual(["true", 404]);
+    await page.goto(`${SITE}/en/admin/quizzes/${id}`);
+    await page.locator(".stand-row").getByText("Hidden").waitFor();
+    await page.locator(".stand-row").getByRole("link", { name: "Edit" }).click();
+    await page.locator(".strip .about").click();
+    await Promise.all([saved(), hide.click()]);
+    await page.getByText("Open by link").waitFor();
+    expect(await seen()).toBe(200);
   }));
 });
 

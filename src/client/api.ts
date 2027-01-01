@@ -23,7 +23,7 @@ export class Failed extends Error {
   get words(): string {
     const said: Record<string, string> = {
       signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, taken: t.nameTaken, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
-      big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing, stopped: fill(t.linkStopped, { email: WRITE_TO }),
+      big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing, hidden: fill(t.errHidden, { email: WRITE_TO }),
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
   }
@@ -119,10 +119,12 @@ export const quizzes = {
   toEdit: async (id: string): Promise<QuizFull> => {
     const own = await quizzes.get(id).catch((e) => { if (!me.value?.owner || !(e instanceof Failed) || e.fault !== "missing") throw e; });
     if (own && (own.mine || !me.value?.owner)) return own;
-    const { version, standing, why, quiz, problems } = await call<AdminQuizFull>("GET", `/api/admin/quizzes/${id}`);
-    return { id, version, public: standing === "public", mine: false, shared: { standing, asked: true, ...(why && { why }) }, quiz, problems };
+    const { version, standing, why, hidden, link, quiz, problems } = await call<AdminQuizFull>("GET", `/api/admin/quizzes/${id}`);
+    return { id, version, public: standing === "public", mine: false, shared: { standing, asked: true, ...(why && { why }), ...(link && { link }), ...(hidden && { hidden }) }, quiz, problems };
   },
   correct: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/admin/quizzes/${id}`, { version, quiz }),
+  /** The site's owner hides somebody's quiz from everybody else, or shows it again. */
+  hide: (id: string, hidden: boolean, version: number) => call<AdminQuizFull>("PUT", `/api/admin/quizzes/${id}/hidden`, { hidden, version }),
   /** Of the questions that are here, by their ids, and of those they wrote. */
   make: (title: Text, questions: (string | Pick<Question, "text" | "options" | "reference" | "explanation">)[]) => call<QuizFull>("POST", "/api/made", { title, questions }).then((made) => (tell({ step: "quiz made" }), made)),
   create: (quiz: unknown) => call<QuizFull>("POST", "/api/quizzes", quiz).then((made) => (tell({ step: "quiz made" }), made)),

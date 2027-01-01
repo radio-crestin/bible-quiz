@@ -38,7 +38,7 @@ export function Panel() {
       justSaved.set(null);
       if (quiz?.shared?.standing === "refused") setPublishing(quiz);
       // Closed without a word is a "not now": it is not offered again by itself, but the button stays.
-      else if (quiz?.shared?.standing === "private" && !quiz.shared.asked && !quiz.shared.link) share(quiz, { asks: true, onClose: () => void quizzes.share(quiz.id, false).then(load, () => {}) });
+      else if (quiz?.shared?.standing === "private" && !quiz.shared.asked && !quiz.shared.link && !quiz.shared.hidden) share(quiz, { asks: true, onClose: () => void quizzes.share(quiz.id, false).then(load, () => {}) });
     });
   }, [saved, who?.id, who?.name]);
   useEffect(() => {

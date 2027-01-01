@@ -83,7 +83,7 @@ function useSaved(first: QuizFull, visit: Visit) {
     now.busy = write(first, now.version, sent).then(
       ({ version, shared }) => {
         Object.assign(now, { version, kept: sent });
-        setShared(shared!);
+        if (first.mine) setShared(shared!); // a change to somebody else's says nothing of where it stands
         setState(now.quiz === sent ? "saved" : "dirty");
       },
       (e) => {
@@ -391,7 +391,16 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
           <>
           {small && wasEmpty && <p class="card file-first"><span>{t.importFirst}</span><button type="button" class="btn small quiet" onClick={bringFile}><Icon name="upload" />{t.import}</button></p>}
           <About key={lg} quiz={quiz} lg={lg} change={change} fresh={fresh}>
-            {!first.mine ? <div class="sharing"><Stands shared={shared} /></div> : who.owner ? (
+            {!first.mine ? (
+              <>
+                <div class="sharing"><Stands shared={shared} /></div>
+                <Switch on={Boolean(shared.hidden)} title={t.hideQuiz} hint={t.hideHint} onChange={(on) => act(async () => {
+                  await save();
+                  const { standing, hidden } = await quizzes.hide(first.id, on, version());
+                  setShared({ ...shared, standing, hidden: hidden || undefined });
+                })} />
+              </>
+            ) : who.owner ? (
               <Switch on={isPublic} title={t.onPublic} hint={t.onPublicHint} onChange={(on) => act(async () => {
                 if (on && problems.length) return setShowProblems(true);
                 await publish(on);
@@ -425,7 +434,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
 
       {gone && !full && <p class="toast" role="status">{t.slideRemoved}<button type="button" class="link" onClick={() => (setSlides(quiz.slides.toSpliced(gone.at, 0, gone.slide), gone.at), setGone(null))}>{t.undo}</button></p>}
       {files && (files.bring
-        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await write(first, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
+        ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await write({ ...first, shared }, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
       {starting && <StartDialog onShared={(q) => setShared(q.shared!)} quiz={{ ...first, shared, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
       {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}
