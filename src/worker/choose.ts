@@ -27,12 +27,13 @@ import { placeOf } from "./verses";
 export const hasAI = (env: Env) => Boolean(env.OPENROUTER_API_KEY?.trim() && env.AI_MODEL);
 
 /**
- * How many may be asked for in a day (the user, 2026-12-31), as each costs whoever runs the site a little: by everyone together, by one account, and from one network. All domains together: they count in the main one's table, public.wish.
+ * How many may be asked for in a day (AI_A_DAY; 1,000 is the user's, 2026-12-31), as each costs whoever runs the site a little: by everyone together, by one account, and from one network. All domains together: they count in the main one's table, public.wish.
  * Whoever has no account has as many as `guest` in one browser. A browser that forgets its cookies looks like a new one, so all of them on one network together have no more than `nobody`: a hall on one Wi-Fi may use these up,
  * and then has to sign in. And everywhere together half of the day's, so that they leave enough for the rest.
  * An owner may give an account more or fewer, up to `most`; more than `each` also goes past its network's. `tell`: once everyone has asked for so many, the site's owner gets an email.
  */
-export const WISHES = { all: 1000, each: 20, most: MOST_SEARCHES, from: 100, guest: 5, nobody: 20, guests: 500, tell: 800 };
+const ALL = z.coerce.number().int().positive().parse(settings.AI_A_DAY);
+export const WISHES = { all: ALL, each: 20, most: MOST_SEARCHES, from: 100, guest: 5, nobody: 20, guests: Math.ceil(ALL / 2), tell: Math.ceil(ALL * 0.8) };
 /** The longest wish, in letters. */
 export const WISH = 500;
 const USUAL = 15;

@@ -7,8 +7,8 @@ import { nameIn } from "../shared/listed";
 import type { Lang } from "../shared/text";
 import { Refused } from "./quizzes";
 
-/** The site can send emails once it has the key for TELNYX_URL and an address to send from. */
-export const hasMail = (env: Env) => Boolean(env.TELNYX_API_KEY && env.MAIL_FROM);
+/** The site can send emails once it has the key for TELNYX_URL and an address to send from. A test site never does. */
+export const hasMail = (env: Env) => Boolean(env.TELNYX_API_KEY && env.MAIL_FROM && !env.TRIAL_OF);
 
 /** How many emails may be asked for in a day: by everyone together, for one email address, and from one internet address. All domains together: they count in the main one's table, public.mail.
  * `main`: how many of them only the main one may use, so that another domain never takes them all. */
