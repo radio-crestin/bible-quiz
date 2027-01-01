@@ -31,7 +31,12 @@ function Screen() {
   const [html, body, app] = useMemo(() => { const [a, b, c] = has.current.map((one) => (one ? { ":has": one } : undefined)), html = nodeOf(null, world, "html", "", a), body = nodeOf(html, world, "body", look, b); return [html, body, nodeOf(body, world, "div", "", { id: "app", ...c })]; }, [world, look, ...has.current]);
   top.node = app;
   drawn.top = top;
-  top.does.look = () => { const now = [html, body, app].map((node) => hasIn(top, node)); if (now.join() !== has.current.join()) (has.current = now), draw(); };
+  const soon = useRef(0);
+  top.does.look = () => {
+    const now = [html, body, app].map((node) => hasIn(top, node));
+    if (now.join() !== has.current.join()) (has.current = now), draw();
+    soon.current ||= requestAnimationFrame(() => ((soon.current = 0), drawn.news())); // another page, as high as the last one, may have no blue band
+  };
   top.does.show = (one: Handle, block: string) => {
     const its = one.getBoundingClientRect(), over = { start: its.top - edge - 16, center: its.top + its.height / 2 - height / 2, end: its.bottom - height + bottom + 90 }[block] ?? (its.top < edge ? its.top - edge - 16 : Math.max(0, its.bottom - height + bottom + 90));
     page.current?.scrollTo({ y: Math.max(0, moved.current + over), animated: true });
