@@ -15,11 +15,12 @@ import { StartDialog } from "../start";
 import { Create } from "../create";
 import { useStore } from "../store";
 import { TrialNote } from "../trial";
-import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
+import { Ask, Dialog, Icon, TopBar, Words, spaced, useTitle } from "../ui";
 import { NAME, counted, lang, t } from "../words";
 
 export function Home() {
   const [open, setOpen] = useState<QuizCard | null>(null);
+  const [joining, setJoining] = useState(false);
   useTitle(homeTitle(lang.value, NAME));
   return (
     <>
@@ -28,11 +29,8 @@ export function Home() {
         <div class="band home-band">
           <TrialNote />
           <section class="hero">
-            <div class="hero-says">
-              <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
-              <h1>{t.heroLead}</h1>
-            </div>
-            <JoinForm />
+            <h1>{t.heroLead}</h1>
+            <button type="button" class="btn have-code" aria-haspopup="dialog" onClick={() => setJoining(true)}><Icon name="ticket" />{t.haveCode}</button>
           </section>
           <MyGames />
         </div>
@@ -67,6 +65,7 @@ export function Home() {
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
       </footer>}
       <InstallOffer />
+      {joining && <Dialog label={t.gameCode} onClose={() => setJoining(false)}><JoinForm /></Dialog>}
       {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -149,10 +148,10 @@ function JoinForm() {
     }
   };
   return (
-    <form class="card join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
+    <form class="join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
       <h2><label for="code">{t.gameCode}</label></h2>
       <input
-        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
+        id="code" class="code-input" autofocus value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
         onInput={(e) => {
           const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, 6);
           e.currentTarget.value = digits;

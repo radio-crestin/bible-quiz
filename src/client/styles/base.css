@@ -169,7 +169,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 /* A scrollbar in a window lies in its margin: what is inside stays as wide as without one (100cqw is the window). */
 :where(.dialog-in > :not(.dialog-close)) { margin-right: calc(100% - 100cqw + 44px); }
 .dialog-close { position: absolute; top: 12px; left: calc(100cqw - 56px); z-index: 1; } @media (pointer: fine) { .dialog-close { left: calc(100cqw - 60px); } }
-.dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
+.dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join { width: auto; } .dialog-in > .join > :is(h1, h2) { padding-inline: clamp(36px, 13vw, 48px); } .dialog-in > .join > h2 { padding-bottom: 8px; }
 .ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin-block: -10px 22px; }
 .lost.waits { display: flex; align-items: center; gap: .4em; padding-inline: 14px; font-size: clamp(.8rem, 4vw, 1rem); cursor: pointer; } /* a touch on the words themselves is the first one that people try: it must press nothing under them */ .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
@@ -189,9 +189,9 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 
 /* Home */
 .home-band { padding-bottom: 26px; } @media (max-width: 899px) { .home-band { padding-bottom: 14px; } }
-.hero { display: grid; gap: 22px; justify-items: center; padding: 4px 0 6px; } .hero .join { padding: 16px; } .join .fine { text-wrap: balance; } .hero .join h2 { font-size: 1.15rem; letter-spacing: 0; }
-/* The verse: beside the code on a computer, below it on a phone, where who comes with a code finds its place first. */
-.hero-says { order: 1; max-width: 34em; text-align: center; } .hero-says figure { margin: 0; } .hero-says blockquote { margin: 0; font-size: 1.05rem; line-height: 1.4; text-wrap: balance; } .hero-says figcaption { margin-top: 4px; font: 800 1rem var(--loud); color: var(--gold); } .hero-says h1 { font: inherit; margin-top: 10px; color: var(--pale); text-wrap: balance; }
+/* What the site is, and the way in for whoever has a code: one below the other on a phone, side by side from a tablet on. */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 6px 0 10px; text-align: center; } .hero h1 { font-size: 1.6rem; line-height: 1.15; text-wrap: balance; text-shadow: 0 .07em 0 #06135e; } .have-code { font-size: 1.15rem; } .have-code .icon { font-size: 1.35em; rotate: -12deg; }
+.join :is(.fine, .error) { text-wrap: balance; }
 .home { padding: 22px var(--side) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .my-games { width: 100%; margin-bottom: 14px; padding: 10px 10px 4px 16px; } .my-games h2 { font-size: .85rem; letter-spacing: 0; color: var(--soft); } .my-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .my-games li + li { border-top: 2px solid var(--line); }
 .my-games a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none; } .my-games a > :first-child { flex: 1; min-width: 0; } .my-games strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 800; line-height: 1.15; } .my-games small { display: block; color: var(--soft); font-size: .85rem; line-height: 1.25; white-space: nowrap; } .my-games .btn { flex: none; min-height: 40px; padding-inline: .7em; font-size: .92rem; }
@@ -261,11 +261,10 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
 @media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } }
-@media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
+@media (max-width: 350px) { .logo { font-size: 1.15rem; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
+@media (min-width: 700px) { .hero { flex-direction: row; justify-content: space-between; gap: 32px; padding: 20px 0 14px; text-align: left; } .hero h1 { font-size: clamp(1.7rem, 3vw, 2.25rem); } .have-code { flex: none; min-height: 60px; font-size: 1.25rem; } }
 @media (min-width: 900px) {
-  .hero { grid-template-columns: 1fr 380px; gap: 40px; align-items: center; justify-items: stretch; padding: 26px 0 24px; } .hero .join { padding: 20px; }
-  .hero-says { order: 0; max-width: 40rem; text-align: left; } .hero-says blockquote { font: 800 clamp(1.7rem, 2.75vw, 2.25rem)/1.22 var(--loud); text-shadow: 0 .06em 0 #06135e; } .hero-says figcaption { margin-top: 14px; font-size: 1.3rem; } .hero-says h1 { margin-top: 14px; font-size: 1.2rem; }
   .home { padding-top: 30px; } .home .find { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } .home .find > * { grid-column: 1 / -1; } .home .find > .find-box { grid-area: 1 / 2; } .home .find > .themes { grid-area: 1 / 1; }
 }
 @media (prefers-reduced-motion: reduce) {

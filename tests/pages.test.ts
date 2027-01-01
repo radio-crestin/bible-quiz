@@ -74,6 +74,23 @@ async function signUp(page: Page, name: string, beside?: () => Promise<void>) {
 }
 
 describe("before a game", () => {
+  test("a game's code is asked for in a window behind a button: a wrong one is told there, a right one leads in, and closing it leaves the first page", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await button(page, "I have a game code").waitFor();
+    expect(await page.locator("#code").count()).toBe(0);
+    await button(page, "I have a game code").click();
+    await page.locator("dialog[open] #code").fill("000000");
+    await page.locator("#code-error", { hasText: "There is no game with this code" }).waitFor();
+    await page.locator("dialog .dialog-close").dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await at(page, "/en/");
+    const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    await button(page, "I have a game code").click();
+    await page.locator("#code").fill(code);
+    await at(page, `/en/${code}`);
+    expect(await page.locator("dialog").count()).toBe(0);
+  }));
+
   test("a name is typed or rolled, another at each press, and none is no name", () => visit(async (page) => {
     await online(page);
     const enter = button(page, "I'm in!"), box = page.locator("#name");
@@ -438,12 +455,14 @@ describe("the address says the language", () => {
       const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, asked: number[] = [];
       await page.route(new RegExp(`/games/${code}$`), (route) => (asked.push(Date.now()), asked.length < 4 ? route.fulfill({ status: 503, json: { error: "server", again: true } }) : route.continue()));
       await page.goto(`${SITE}/en/`);
+      await page.locator(".have-code").click();
       await page.locator("#code").fill(code);
       await page.waitForURL(`**/${code}`);
       expect(asked.length).toBeGreaterThanOrEqual(4);
       await page.unroute(new RegExp(`/games/${code}$`));
       await page.route(/\/games\/100001$/, (route) => route.fulfill({ status: 503, json: { error: "server" } }));
       await page.goto(`${SITE}/en/`);
+      await page.locator(".have-code").click();
       await page.locator("#code").fill("100001");
       await page.locator("#code-error:not(:empty)").waitFor();
     }));
@@ -451,6 +470,7 @@ describe("the address says the language", () => {
   test("out of a game whose host speaks another language, the site is in the person's own again", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "ro" });
     await page.goto(`${SITE}/`);
+    await page.locator(".have-code").click();
     await page.locator("#code").fill(code);
     await at(page, `/${code}`);
     await page.locator("header .back").click();

@@ -4,7 +4,7 @@ export const MAKE = {
   make: ["Alege din întrebările noastre", "Pick from our questions"],
   makeDescribed: ["Descrie ce concurs vrei", "Describe your quiz"],
   makeLeadByHand: ["Caută printre miile de întrebări și alege-le pe cele care îți plac.", "Search through thousands of questions and pick the ones you like."],
-  create: ["Creează-ți propriul concurs", "Create your own quiz"],
+  create: ["Începe un joc", "Start a game"],
   wish: ["Ce concurs vrei?", "What quiz do you want?"],
   ideas: ["Idei", "Ideas"],
   surprise: ["Surprinde-mă", "Surprise me"],
