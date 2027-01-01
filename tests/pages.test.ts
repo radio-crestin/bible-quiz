@@ -57,6 +57,19 @@ const asksFor = async (page: Page, question: string) => {
   await page.locator(".asks-now").filter({ hasText: question }).waitFor();
   await Bun.sleep(450); // no person has read it sooner, and until then a press is taken for the second one of a double tap
 };
+/** The way in behind the first page's button, up to who they play with. The parts of the Bible are asked for only the first time. */
+const toWho = async (page: Page, game: string, parts?: string[]) => {
+  await page.goto(`${SITE}/play`);
+  await asksFor(page, "What would you like to play?");
+  await answer(page, game);
+  if (parts) {
+    await asksFor(page, "What should the questions be from?");
+    expect(await page.locator('.cat[aria-pressed="true"]').count()).toBe(6);
+    for (const name of ["The Beginnings", "Heroes and Kings", "Psalms and Wisdom", "The Prophets", "The Life of Jesus", "The Apostles and the Church"].filter((name) => !parts.includes(name))) await page.locator(".cat", { hasText: name }).click();
+    await page.locator(".cats-on").click();
+  }
+  await asksFor(page, "Who are you playing with?");
+};
 const goIn = (page: Page) => button(page, "I'm in!").click();
 /** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
 const at = (page: Page, path: string) => page.waitForFunction((path) => location.pathname === path && document.querySelector("#app > *") !== null, path);
@@ -147,20 +160,6 @@ describe("before a game", () => {
     await gear(shown);
     expect([await called(page), await onTop()]).toEqual([dan, dan]); // by the answer of whoever used this computer before, nobody is hidden
   }));
-
-  /** The way in behind the first page's button, up to who they play with. The parts of the Bible are asked for only the first time. */
-  const toWho = async (page: Page, game: string, parts?: string[]) => {
-    await page.goto(`${SITE}/play`);
-    await asksFor(page, "What would you like to play?");
-    await answer(page, game);
-    if (parts) {
-      await asksFor(page, "What should the questions be from?");
-      expect(await page.locator('.cat[aria-pressed="true"]').count()).toBe(6);
-      for (const name of ["The Beginnings", "Heroes and Kings", "Psalms and Wisdom", "The Prophets", "The Life of Jesus", "The Apostles and the Church"].filter((name) => !parts.includes(name))) await page.locator(".cat", { hasText: name }).click();
-      await page.locator(".cats-on").click();
-    }
-    await asksFor(page, "Who are you playing with?");
-  };
 
   test("a quiz that was picked asks which game and who with, and nothing else; what somebody chose last stands out the next time", () => visit(async (page) => {
     for (const usual of ["Just me", "With my friends"]) {
@@ -375,6 +374,8 @@ describe("before a game", () => {
   }));
 
   test("the second press of a double tap answers nothing on the screen that has just come: no game begins", () => visit(async (page) => {
+    await page.goto(SITE);
+    await page.evaluate(() => localStorage.setItem("bq:parts", "j")); // chosen before, so they are not asked for
     await page.goto(`${SITE}/play`);
     await asksFor(page, "What would you like to play?");
     const tap = () => page.evaluate(() => { document.querySelector(".pick")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })); });
@@ -402,10 +403,7 @@ describe("before a game", () => {
   }));
 
   test("a start that fails says so and leaves everything as it was, so that the same press tries again", () => visit(async (page) => {
-    await page.goto(`${SITE}/play`);
-    await asksFor(page, "What would you like to play?");
-    await answer(page, "Quiz for points");
-    await asksFor(page, "Who are you playing with?");
+    await toWho(page, "Quiz for points", ["The Prophets"]);
     let sent = () => {}; const asked = new Promise<void>((ok) => (sent = ok));
     let reply = () => {}; const held = new Promise<void>((ok) => (reply = ok));
     await page.route(/\/online$/, async (route) => { if (route.request().method() === "GET") return route.continue(); sent(); await held; return route.abort(); });
@@ -1897,12 +1895,10 @@ describe("a quiz of one's own from our questions", () => {
     expect(await page.inputValue("#wish")).toBe("Paul's journeys");
     await page.goto(`${SITE}/make/random`); // where they were asked for before
     await at(page, "/en/play");
-    await asksFor(page, "What would you like to play?");
-    await answer(page, "Quiz for points");
-    await asksFor(page, "Who are you playing with?");
+    await toWho(page, "Quiz for points", ["The Apostles and the Church"]);
     await answer(page, "With players online");
-    await page.getByText("The other players see your name.").waitFor();
-    expect(await page.locator(".online-lobby .pill").innerText()).toMatch(/random questions$/);
+    await page.locator(".online-lobby").waitFor();
+    expect((await page.locator(".to-play").innerText()).split("\n").map((line) => line.trim()).filter(Boolean)).toEqual(["Quiz for points", "The Apostles and the Church"]);
     expect(await page.getByText(/on the leaderboard/).count()).toBe(0);
     expect(await page.evaluate(() => localStorage.getItem("bq:top"))).toBeNull(); // no answer to what they were not asked
   }));

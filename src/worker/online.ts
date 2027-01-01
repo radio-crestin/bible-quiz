@@ -22,7 +22,7 @@ interface Lobby extends OpenLobby { code: string; opened: number; again?: { of: 
 const partsOf = (its: Draw | null) => (its && !its.about ? (its.parts ?? EVERY) : null);
 
 /**
- * Where people who play online meet: one pool for the whole site. Whoever wants the same quiz waits together, each map apart; and whoever takes questions at random,
+ * Where people who play online meet: one place for the whole site. Whoever wants the same quiz waits together, each map apart; and whoever takes questions at random,
  * with those who chose the same parts of the Bible or, where nobody did, the most of them: the questions then come from what everybody there chose.
  */
 export class Online extends LiveObject<Env> {

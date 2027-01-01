@@ -124,5 +124,5 @@ function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean })
     </form>
   );
   if (!ladder) return failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => act(start)}>{t.again}</button></p> : null;
-  return <div class="places">{here > 0 && <a class="btn quiet own-place" href={`/top/${view.quizId}`}><Icon name="cup" />{fill(t.placeHere, { place: place(here) })}</a>}{ladder.rungs.length > 0 && <Rank ladder={ladder} />}</div>;
+  return <div class="end-places">{here > 0 && <a class="btn quiet own-place" href={`/top/${view.quizId}`}><Icon name="cup" />{fill(t.placeHere, { place: place(here) })}</a>}{ladder.rungs.length > 0 && <Rank ladder={ladder} />}</div>;
 }
