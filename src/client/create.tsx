@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Site, type Step, me, siteFacts } from "./api";
 import { asked } from "./draft";
 import { go } from "./route";
 import { store, useStore } from "./store";
-import { Icon } from "./ui";
+import { Dialog, Icon } from "./ui";
 import { t } from "./words";
+import { whole } from "./words-look";
 
 /** The longest wish, in letters. */
 const LONGEST = 500;
@@ -22,8 +23,9 @@ const STEPS: Step[] = ["verses", "questions", "choosing"];
 /**
  * Where people say in their own words what quiz they want: one line that grows with what is typed, and the button in it.
  * `works`: while it is looked for, the steps that the server told of so far; the last one is being done now. Then the box itself shows them.
+ * `tall`: room for a few lines, and a button that says what it does.
  */
-export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step[] | null }) {
+export function WishBox({ wish, onWish, onSend, busy = false, works, tall }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step[] | null; tall?: boolean }) {
   const box = useRef<HTMLTextAreaElement>(null), ready = wish.trim().length > 2 && !busy;
   const grow = () => {
     const { style, scrollHeight } = box.current!;
@@ -41,14 +43,14 @@ export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: s
   const now = works?.at(-1), names = { verses: t.stepVerses, questions: t.stepQuestions, choosing: t.stepChoosing };
   const isDone = (step: Step) => step !== now && Boolean(works?.includes(step)); // a quick search passes over some: those are never ticked
   return (
-    <form class={`wish-box ${works ? "works" : ""}`} aria-busy={Boolean(works)} onSubmit={(e) => (e.preventDefault(), ready && onSend(wish))}>
-      {works ? <i class="turns" /> : <Icon name="search" />}
+    <form class={`wish-box ${works ? "works" : ""} ${tall ? "tall" : ""}`} aria-busy={Boolean(works)} onSubmit={(e) => (e.preventDefault(), ready && onSend(wish))}>
+      {works ? <i class="turns" /> : !tall && <Icon name="search" />}
       <textarea
         id="wish" ref={box} readOnly={Boolean(works)} rows={1} value={wish} maxLength={LONGEST} placeholder={t.wishHint} aria-label={t.wish} aria-describedby="wish-goes" enterkeyhint="go"
         onInput={(e) => onWish(e.currentTarget.value.replace(/\n/g, " "))}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) (e.preventDefault(), ready && onSend(wish)); }}
       />
-      <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>
+      {tall ? <button type="submit" class="btn" disabled={!ready}>{t.createGameSend}</button> : <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>}
       {works && (
         <ol class="steps-now">
           {STEPS.map((step) => <li key={step} class={isDone(step) ? "done" : step === now ? "now" : ""} aria-current={step === now ? "step" : undefined}><i>{isDone(step) && <Icon name="check" />}</i>{names[step]}{isDone(step) && <span class="spoken">({t.stepDone})</span>}</li>)}
@@ -65,8 +67,7 @@ const MakeOwn = () => <a class="make-own" href="/make" aria-label={t.create} tit
 /** What else people could want: each a tap, and the quiz is on its way. */
 export const Ideas = ({ onSend, busy, own }: { onSend: (wish: string) => void; busy?: boolean; /** Ends with the way to a quiz of their own. */ own?: boolean }) => (
   <div class="ideas" role="group" aria-label={t.ideas}>
-    <a href="/make/random"><Icon name="dice" />{t.surprise}</a>
-    {[t.wishOne, t.wishTwo, t.wishThree].map((idea) => <button key={idea} type="button" disabled={busy} onClick={() => onSend(idea)}>{idea}</button>)}
+    {[t.wishOne, t.wishThree, t.wishTwo].map((idea) => <button key={idea} type="button" disabled={busy} onClick={() => onSend(idea)}>{idea}</button>)}
     {own && <MakeOwn />}
   </div>
 );
@@ -85,18 +86,45 @@ export function WishFailed({ fault, words, onSign }: { fault: string; words: str
 /** Who gets what they write. */
 export const WishGoes = () => <p id="wish-goes" class="fine">{t.wishGoes} <a href="/privacy#wish">{t.privacy}</a></p>;
 
-/** On the first page: a quiz of one's own begins with saying what it is about. Where that can't be, there are random questions, and the search by hand. */
+/** Above the list of quizzes: a quiz of one's own begins with saying what it is about. Where that can't be, there is the search by hand. */
 export function Create() {
   const ai = useAI(), wish = useStore(typed);
-  const send = (wish: string) => (asked(wish), typed.set(""), go("/make"));
   return (
     <section class="create" aria-labelledby="create">
-      <h1 id="create">{t.heroLead}</h1>
+      <h2 id="create">{t.create}</h2>
       {ai === false
-        ? <div class="ideas"><a href="/make/random"><Icon name="dice" />{t.surprise}</a><MakeOwn /></div>
+        ? <div class="ideas"><MakeOwn /></div>
         : <><WishBox wish={wish} onWish={typed.set} onSend={send} busy={ai === null} /><Ideas own onSend={send} busy={ai === null} /></>}
     </section>
   );
 }
-/** What is typed on the first page and not sent yet: it is still there for whoever looks at a quiz in between. */
+/** What is typed there and not sent yet: it is still there for whoever looks at a quiz in between. */
 const typed = store("");
+const send = (wish: string) => (asked(wish), typed.set(""), go("/make"));
+
+/** On the first page: a game of one's own, a tap away. Its window asks what it should be about, and has the way to build it by hand; where nothing can be described, that way is all there is. */
+export function OwnGame() {
+  const ai = useAI(), [open, setOpen] = useState(false);
+  const says = <><Icon name="plus" />{whole(t.createGame)}</>;
+  if (ai === false) return <a class="own-game" href="/make">{says}</a>;
+  return (
+    <>
+      <button type="button" class="own-game" aria-haspopup="dialog" onClick={() => setOpen(true)}>{says}</button>
+      {open && <Dialog label={t.createGame} onClose={() => setOpen(false)}><OwnWindow /></Dialog>}
+    </>
+  );
+}
+/** A part of its own: as it opens, it asks again what the site can do, if nobody has answered yet. */
+function OwnWindow() {
+  const ai = useAI(), wish = useStore(typed);
+  return (
+    <section class="own-window">
+      <h2>{whole(t.createGame)}</h2>
+      <p>{t.createGameHint}</p>
+      <WishBox tall wish={wish} onWish={typed.set} onSend={send} busy={ai === null} />
+      <WishGoes />
+      <Ideas onSend={send} busy={ai === null} />
+      <a class="own-by-hand" href="/make"><Icon name="pencil" />{t.byHand}</a>
+    </section>
+  );
+}

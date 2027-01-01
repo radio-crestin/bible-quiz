@@ -19,20 +19,21 @@ test("words are counted as people read them", () => {
 
 test("a short, a middle and a very long question get the time their words give, in Romanian and in English", () => {
   expect([["ro"], ["en"], ["ro", "en"]].map((langs) => [short, middle, longest].map((q) => secondsFor(q, langs as ("ro" | "en")[])))).toEqual([
-    [13, 21, 60], // 8 words, 28 and 180
-    [13, 23, 60], // 8 words, 33 and 168
-    [13, 23, 60],
+    [18, 27, 75], // 8 words, 28 and 180
+    [18, 29, 75], // 8 words, 33 and 168
+    [18, 29, 75],
   ]);
-  expect(secondsFor(ask(t("Cine?"), t("Eu"), t("Tu")))).toBe(12); // nothing is shorter than this
+  expect(secondsFor(ask(t("Cine?"), t("Eu"), t("Tu")))).toBe(16);
+  expect(secondsFor(ask(t("Cine?"), t("Eu"), t("Tu")), undefined, 1)).toBe(15); // nothing is shorter than this, however easy
 });
 
 test("more words are never less time, the longer language counts where both are shown, and it stays between the shortest and the longest", () => {
   let before = 0;
   for (let n = 1; n < 200; n++) {
     const q = ask(t(words(n), words(Math.ceil(n / 2))), t("da"), t("nu")), seconds = secondsFor(q);
-    expect(seconds).toBeWithin(Math.max(12, before), 61);
+    expect(seconds).toBeWithin(Math.max(15, before), 76);
     expect(seconds).toBe(Math.max(secondsFor(q, ["ro"]), secondsFor(q, ["en"])));
-    expect(seconds * 1000).toBeGreaterThanOrEqual(Math.min(60_000, 9500 + readingMs([q.text]))); // to read, and then to think
+    expect(seconds * 1000).toBeGreaterThanOrEqual(Math.min(75_000, 13_500 + readingMs([q.text]))); // to read, and then to think
     before = seconds;
   }
 });

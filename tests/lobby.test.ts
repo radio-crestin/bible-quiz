@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
+import { ROBOT, type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
 const { GameRoom } = await import("../src/worker/room");
 const { ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
-const { secretHash } = await import("../src/worker/hashes");
+const { accountKey, ratingFor, secretHash } = await import("../src/worker/hashes");
 
 const t = (s: string) => ({ ro: s, en: s });
 const slides: Slide[] = [{ type: "question", text: t("One"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] }];
 const quiz = { title: t("Quiz"), slides, auto: true };
+const long = { ...quiz, slides: Array<Slide>(12).fill(slides[0]!) };
 const START = Date.UTC(2027, 0, 1);
+const hasRobots = (views: View[]) => JSON.stringify(views).includes(`"id":"${ROBOT}`);
 
 /** A phone's end of its line, with every view it got, and what lets it back in. */
 interface Phone { views: View[]; joined: { id: string; token: string } | null; [socket: string]: unknown }
@@ -38,6 +40,7 @@ let rooms: Map<string, Kept>, meeting: Kept, running: Map<Kept, any>;
 const awake = (Kind: any, kept: Kept) => running.get(kept) ?? (running.set(kept, new Kind(kept.ctx, env)), running.get(kept));
 const one = (kinds: Map<string, Kept>, name: string) => kinds.get(name) ?? (kinds.set(name, new Kept()), kinds.get(name)!);
 const env = {
+  BETTER_AUTH_SECRET: "a secret of these tests",
   ROOMS: { idFromName: (code: string) => code, get: (code: string) => awake(GameRoom, one(rooms, code)) },
   ONLINE: { idFromName: () => "all", get: () => awake(Online, meeting) },
 };
@@ -74,11 +77,11 @@ const line = (room: Kept, seat: unknown): Phone => {
   room.sockets.push(phone);
   return phone;
 };
-/** Somebody comes and waits in the quiz's lobby. */
-const comes = async (name: string) => {
-  const code = await env.ONLINE.get().enter("quiz", quiz);
+/** Somebody comes and waits in the quiz's lobby, or in that for a country's map. */
+const comes = async (name: string, { battle, shown }: { battle?: "RO" | "PT"; shown?: boolean } = {}) => {
+  const code = await env.ONLINE.get().enter("quiz", battle ? long : quiz, "http://here", battle);
   const room = rooms.get(code)!;
-  await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name });
+  await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown });
   return room;
 };
 /** Their phone lets go of the page: they may be in another app, or gone. */
@@ -114,18 +117,18 @@ test("a lobby is shown while people wait in it, and no longer once the site stop
   }
 });
 
-test("somebody alone gets robots after 50 seconds, and plays with them to the podium", async () => {
+test("somebody alone gets robots five seconds before their minute is over, and plays with them to the podium", async () => {
   const room = await comes("Noah"), [noah] = room.sockets as [Phone];
   const now = () => noah.views.at(-1)!;
   const robots = () => (now().names ?? []).filter(isRobot);
-  expect([now().phase, now().robotsAt]).toEqual(["lobby", START + 50_000]);
-  await pass(room, 49_999);
+  expect([now().phase, now().movesAt]).toEqual(["lobby", START + 60_000]);
+  await pass(room, 54_999);
   expect([now().phase, robots().length]).toEqual(["lobby", 0]);
+  expect(JSON.stringify(noah.views)).not.toMatch(/robot/i); // nobody is told that some are on their way
   await pass(room, 1);
-  expect([now().phase, now().movesAt]).toEqual(["lobby", START + 55_000]);
+  expect([now().phase, now().movesAt]).toEqual(["lobby", START + 60_000]);
   const came = robots();
   expect(came.length).toBeWithin(2, 5);
-  for (const robot of came) expect(robot.name).toMatch(/^Robot \d+$/); // nobody takes one for a person
   expect(await waiting()).toEqual([1]); // nor does the list of lobbies count them
 
   // Nobody can come in as one of them.
@@ -160,135 +163,184 @@ test("whoever does not wait for them plays alone: no robot comes later, and the 
     await says(room, noah, { t: "ready" });
     await pass(room, 200_000);
     expect(noah.views.at(-1)!.phase).toBe("podium");
-    expect(JSON.stringify(noah.views)).not.toContain("Robot ");
+    expect(hasRobots(noah.views)).toBe(false);
     await pass(room, 71 * 60_000);
     expect(room.kv.size).toBe(0);
     clean();
   }
 });
 
-test("two people get no robots, however late the second one came; one left alone after that long gets them at once", async () => {
-  for (const late of [1000, 49_000]) {
+test("two people start together when the first one's minute is over, without robots, however late the second one came", async () => {
+  for (const late of [1000, 49_000, 57_000, 59_999]) {
     const room = await comes("Ruth");
     await pass(room, late);
     expect(await comes("Boaz")).toBe(room);
-    await pass(room, 30_000);
     const [ruth, boaz] = room.sockets as [Phone, Phone];
-    expect(ruth.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
-    expect(JSON.stringify([ruth.views, boaz.views])).not.toContain("Robot ");
-  }
-  const room = await comes("Ruth");
-  await pass(room, 40_000);
-  await comes("Boaz");
-  await pass(room, 20_000);
-  const [ruth, boaz] = room.sockets as [Phone, Phone];
-  await says(room, boaz, { t: "leave" });
-  expect(ruth.views.at(-1)!.names!.filter(isRobot).length).toBeGreaterThan(1);
-  expect(ruth.views.at(-1)!.movesAt).toBe(Date.now() + 5000);
-});
-
-test("whoever sends the link to a friend gets two minutes for them to come, and keeps their place while in the other app", async () => {
-  const room = await comes("Noah"), [noah] = room.sockets as [Phone];
-  await pass(room, 45_000);
-  await says(room, noah, { t: "invited", sent: true });
-  expect(noah.views.at(-1)).toMatchObject({ robotsAt: Date.now() + 120_000, me: { invited: true } });
-  await says(room, noah, { t: "invited", sent: false }); // closed the phone's window without sending
-  expect(noah.views.at(-1)).toMatchObject({ robotsAt: START + 50_000, me: { invited: false } });
-  await says(room, noah, { t: "invited", sent: true });
-  await pass(room, 60_000); // no robots meanwhile
-  expect(noah.views.at(-1)).toMatchObject({ phase: "lobby", movesAt: 0 });
-
-  await wakes(room).webSocketClose(noah); // the phone lets go of this page
-  await Promise.all(room.told);
-  room.sockets = [];
-  await pass(room, 30_000);
-  expect(await comes("Ruth")).toBe(room); // by the link, or as anyone else who comes now
-  const back = line(room, { role: null, id: null, host: false });
-  await says(room, back, { t: "hello", role: "player", id: noah.joined!.id, token: noah.joined!.token });
-  expect(back.views.at(-1)).toMatchObject({ phase: "lobby", unnamed: 2, me: { name: "Noah" } });
-  await pass(room, 30_000);
-  expect(back.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
-});
-
-test("a friend who never comes is not waited for longer than that", async () => {
-  const room = await comes("Noah"), [noah] = room.sockets as [Phone];
-  await says(room, noah, { t: "invited", sent: true });
-  await pass(room, 119_999);
-  expect(noah.views.at(-1)!.names!.some(isRobot)).toBe(false);
-  await pass(room, 1);
-  expect(noah.views.at(-1)!.names!.some(isRobot)).toBe(true);
-});
-
-test("robots stay out while the other person drops for a moment, and come once that one is gone", async () => {
-  for (const back of [true, false]) {
-    const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
-    await pass(room, 35_000);
-    await comes("Boaz");
-    const boaz = room.sockets[1]!;
-    await pass(room, 20_000); // Ruth has been waiting for longer than 50 seconds
-    await drops(room, boaz);
-    expect(ruth.views.at(-1)).toMatchObject({ expected: true, movesAt: 0, robotsAt: Date.now() + 10_000 });
-    await pass(room, 9999);
-    expect(JSON.stringify(ruth.views)).not.toContain("Robot ");
-    if (back) await returns(room, boaz);
+    expect([hasRobots(ruth.views), hasRobots(ruth.views.slice(-1)), hasRobots(boaz.views.slice(-1))]).toEqual([late > 55_000, false, false]); // those that had come go again
+    await pass(room, 59_999 - late);
+    expect(ruth.views.at(-1)).toMatchObject({ phase: "lobby", movesAt: START + 60_000 });
     await pass(room, 1);
-    expect(ruth.views.at(-1)!.names!.some(isRobot)).toBe(!back);
-    if (back) expect(ruth.views.at(-1)).toMatchObject({ expected: false, robotsAt: 0, movesAt: Date.now() + 29_999 });
+    expect(ruth.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
     clean();
   }
 });
 
-test("somebody who is gone for good is on the way no longer than their place is kept", async () => {
-  const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
-  await pass(room, 5000);
-  await comes("Boaz");
-  await pass(room, 1000);
-  await drops(room, room.sockets[1]!);
-  const now = () => ruth.views.at(-1)!;
-  expect([now().expected, now().robotsAt]).toEqual([true, START + 50_000]);
-  await pass(room, 10_000);
-  expect(now().expected).toBe(true);
-  await pass(room, 1);
-  expect([now().expected, now().robotsAt]).toEqual([false, START + 50_000]);
-  await pass(room, 34_000);
-  expect(now().names!.some(isRobot)).toBe(true);
+test("whoever is left alone in the last seconds gets robots at once; who came later, and is left, has a minute of their own", async () => {
+  for (const leaves of [1, 0]) {
+    const room = await comes("Ruth");
+    await pass(room, 40_000);
+    await comes("Boaz");
+    await pass(room, 17_000);
+    const phones = [...room.sockets] as [Phone, Phone];
+    await says(room, phones[leaves]!, { t: "leave" });
+    const now = phones[1 - leaves]!.views.at(-1)!;
+    expect([now.names!.filter(isRobot).length > 1, now.movesAt]).toEqual(leaves ? [true, Date.now() + 5000] : [false, START + 100_000]);
+    clean();
+  }
 });
 
-test("robots stay out while somebody chooses a name, unless they never do", async () => {
-  for (const does of ["join", "leave", "nothing"] as const) {
-    const room = await comes("Ruth"), [ruth] = room.sockets as [Phone];
-    await pass(room, 34_000);
-    const boaz = line(room, { role: null, id: null, host: false });
-    await says(room, boaz, { t: "hello", role: "player" });
-    expect(ruth.views.at(-1)).toMatchObject({ expected: true, robotsAt: START + 79_000 });
-    await pass(room, 22_000);
-    expect(JSON.stringify(ruth.views)).not.toContain("Robot ");
-    if (does === "join") {
-      await says(room, boaz, { t: "join", name: "Boaz" });
-      await pass(room, 30_000);
-      expect(boaz.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
+/** What the game did to everybody's rating, by their names. */
+const rated = (room: Kept) => {
+  const { rated = {} } = room.kv.get("state") as { rated?: Record<string, [number, number]> }, players = room.kv.get("players") as { id: string; name: string }[];
+  return Object.fromEntries(Object.entries(rated).map(([id, [from, to]]) => [players.find((p) => p.id === id)!.name, to - from]));
+};
+test("whoever is losing loses also when they leave: the others play on, and with robots alone it is over", async () => {
+  const code = await env.ONLINE.get().enter("quiz", { ...quiz, slides: Array<Slide>(2).fill(slides[0]!) }, "http://here"), room = rooms.get(code)!;
+  for (const name of ["Ruth", "Boaz"]) await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown: true });
+  const [ruth, boaz] = room.sockets as [Phone, Phone];
+  await pass(room, 65_000);
+  await says(room, ruth, { t: "answer", index: 0, choice: [0] });
+  await says(room, boaz, { t: "answer", index: 0, choice: [1] });
+  await says(room, boaz, { t: "leave" }); // not by the page's own way, which says "gone"
+  await pass(room, 120_000);
+  expect(ruth.views.at(-1)).toMatchObject({ phase: "podium", me: { rating: { from: 1000 } } });
+  expect([rated(room).Ruth! > 0, rated(room).Boaz! < 0]).toEqual([true, true]);
+  clean();
+  const alone = await comes("Noah", { battle: "RO" }), [noah] = alone.sockets as [Phone];
+  await pass(alone, 65_000);
+  while (noah.views.at(-1)!.phase !== "open") await pass(alone, 1000);
+  await says(alone, noah, { t: "answer", index: 0, choice: [1] });
+  await drops(alone, noah);
+  await pass(alone, 10 * 60_000);
+  expect([(alone.kv.get("state") as { phase: string }).phase, rated(alone).Noah! < 0]).toEqual(["podium", true]);
+});
+
+test("whoever plays for an account's place on the leaderboard plays for that account's rating, whatever other one they show", async () => {
+  const room = await comes("Noah"), code = [...rooms.keys()][0]!, key = (who: string, what: string) => accountKey(env.BETTER_AUTH_SECRET, who, what);
+  for (const [name, points, rating] of [["Ruth", "ana", "dan"], ["Boaz", undefined, "eva"], ["Eva", "ion", undefined]] as const)
+    await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, key: points && key(points, "quiz"), rated: rating && key(rating, ratingFor(code)) });
+  expect((room.kv.get("players") as { account?: string; rated?: string }[]).map((p) => [p.account, p.rated])).toEqual([[undefined, undefined], ["ana", "ana"], [undefined, "eva"], ["ion", "ion"]]);
+});
+
+test("a rating moves however the game comes to its end: also by the last one who saw a video through, and where the site stopped in the middle of it", async () => {
+  const id = "1".repeat(32), film: Slide = { type: "video", text: t(""), media: { id, kind: "video" } }, files = { [id]: { kind: "video" as const, large: "/l", small: "/s", poster: "/p", width: 1280, height: 720, seconds: 30, sound: true } };
+  for (const stops of [false, true]) {
+    const code = await env.ONLINE.get().enter("quiz", { ...quiz, slides: [slides[0]!, film], files }, "http://here"), room = rooms.get(code)!;
+    for (const name of ["Ruth", "Boaz"]) await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown: true });
+    const phones = room.sockets as [Phone, Phone];
+    await pass(room, 65_000);
+    for (const [i, phone] of phones.entries()) await says(room, phone, { t: "answer", index: 0, choice: [i] });
+    for (let n = 0; n < 60 && phones[0].views.at(-1)!.phase !== "watch"; n++) await pass(room, 500);
+    expect(phones[0].views.at(-1)!.phase).toBe("watch");
+    for (const phone of phones) await says(room, phone, { t: "watched", index: 1 });
+    if (stops) {
+      room.kv.set("state", { ...(room.kv.get("state") as object), rated: undefined }); // as it was kept a moment before
+      wakes(room);
+      for (let n = 0; n < 3; n++) await Promise.all(room.told);
     }
-    if (does === "leave") await drops(room, boaz);
-    if (does === "nothing") await pass(room, 23_000);
-    expect(JSON.stringify(ruth.views).includes("Robot ")).toBe(does !== "join");
+    expect([(room.kv.get("state") as { phase: string }).phase, rated(room).Ruth! > 0, rated(room).Boaz! < 0]).toEqual(["podium", true, true]);
     clean();
   }
 });
 
-test("a friend who opens the link while the one who sent it is still in the other app waits for them, not for robots", async () => {
-  const room = await comes("Noah"), [noah] = room.sockets as [Phone];
-  await pass(room, 10_000);
-  await says(room, noah, { t: "invited", sent: true });
-  await drops(room, noah);
-  await pass(room, 17_000);
-  await comes("Ruth");
-  const [ruth] = room.sockets as [Phone];
-  expect(ruth.views.at(-1)).toMatchObject({ expected: true, robotsAt: START + 130_000 });
-  await pass(room, 68_000);
-  const back = await returns(room, noah);
-  expect(back.views.at(-1)).toMatchObject({ phase: "lobby", expected: false, unnamed: 2, movesAt: Date.now() + 30_000 });
-  await pass(room, 30_000);
-  expect(ruth.views.at(-1)).toMatchObject({ phase: "ready", players: 2 });
+test("a lobby that is gone keeps nobody waiting, and nobody comes into a room that has become something else", async () => {
+  // As the versions before kept them, by the quiz: nobody clears those away any more.
+  meeting.kv.set("lobby:quiz", { code: "123456", quizId: "quiz", title: quiz.title, waiting: 2, startsAt: START + 9000 });
+  expect(await waiting()).toEqual([]);
+  expect([...meeting.kv.keys()]).toEqual([]);
+  // Its last word was lost, and so it seems to wait for ever.
+  const room = await comes("Noah"), [key, lobby] = [...meeting.kv][0]! as [string, { code: string }];
+  await pass(room, 70_000);
+  expect(meeting.kv.size).toBe(0);
+  meeting.kv.set(key, { ...lobby, waiting: 1, startsAt: START + 60_000 });
+  expect([await waiting(), await comes("Ruth") === room]).toEqual([[1], false]); // that room takes nobody, and is no lobby from then on
+  expect(meeting.kv.has(key)).toBe(false);
+  meeting.kv.set(key, { ...lobby, waiting: 1, startsAt: START + 60_000 });
+  setSystemTime(START + 120_000);
+  expect(await waiting()).toEqual([1]); // Ruth's
+  // The same number is a game among friends now.
+  const friends = new Kept();
+  rooms.set("111111", friends);
+  await awake(GameRoom, friends).create("111111", quiz, "", "http://here", "friends");
+  expect([await awake(GameRoom, friends).takes({ ...quiz, title: t("Another") }), await awake(GameRoom, friends).takes()]).toEqual([false, false]);
+  expect((friends.kv.get("state") as { title: unknown }).title).toEqual(quiz.title);
+  // One that doesn't answer is passed over, and may be there again.
+  clean();
+  const first = await comes("Noah"), real = GameRoom.prototype.takes;
+  GameRoom.prototype.takes = async () => { throw new Error("on purpose"); };
+  const second = await comes("Ruth").finally(() => void (GameRoom.prototype.takes = real));
+  expect([second === first, await waiting()]).toEqual([false, [1, 1]]);
+});
+
+test("a rematch keeps the questions that were drawn for it, also where the second one asks before the first one came", async () => {
+  const room = await comes("Noah"), code = [...rooms.keys()][0]!;
+  await pass(room, 200_000);
+  expect(await env.ONLINE.get().again(code)).toBeNull(); // nobody brought its questions yet
+  const next = await env.ONLINE.get().again(code, { quiz: { ...quiz, quizId: "quiz" }, at: "http://here" }), its = rooms.get(next)!;
+  const drawn = [{ ...slides[0]!, text: t("Another one") }];
+  running.delete(its);
+  its.kv.set("slides", drawn);
+  for (const brought of [undefined, { quiz: { ...quiz, quizId: "quiz" }, at: "http://here" }]) expect(await env.ONLINE.get().again(code, brought)).toBe(next); // also whoever asked at the same moment, and brought others
+  expect(its.kv.get("slides")).toEqual(drawn);
+});
+
+test("a phone that lets go of the page for a moment keeps its place, and so does one that was locked", async () => {
+  for (const [locked, gone] of [[false, 9000], [true, 40_000]] as const) {
+    const room = await comes("Noah"), [noah] = room.sockets as [Phone];
+    await pass(room, 10_000);
+    if (locked) await says(room, noah, { t: "away", on: true });
+    await drops(room, noah);
+    await comes("Ruth");
+    const [ruth] = room.sockets as [Phone];
+    await pass(room, gone);
+    const back = await returns(room, noah);
+    expect(back.views.at(-1)).toMatchObject({ phase: "lobby", unnamed: 2, me: { name: "Noah" }, movesAt: START + 60_000 }); // his minute goes on
+    await pass(room, 50_000 - gone);
+    expect([ruth, back].map((p) => [p.views.at(-1)!.phase, p.views.at(-1)!.players, hasRobots(p.views)])).toEqual([["ready", 2, false], ["ready", 2, false]]);
+    clean();
+  }
+});
+
+test("each map has a lobby of its own, and two robots come to whoever is alone there", async () => {
+  const [ro, pt, points] = [await comes("Noah", { battle: "RO" }), await comes("Ruth", { battle: "PT" }), await comes("Boaz")];
+  expect(new Set([ro, pt, points]).size).toBe(3);
+  expect((await site.list()).map((l: { battle?: string; quizId: string }) => [l.quizId, l.battle]).sort()).toEqual([["quiz", "PT"], ["quiz", "RO"], ["quiz", undefined]].sort());
+  expect(await comes("Eva", { battle: "PT" })).toBe(pt);
+  const [noah] = ro.sockets as [Phone];
+  await pass(ro, 60_000);
+  const { battle, teams, phase } = noah.views.at(-1)!;
+  expect([phase, battle!.country, teams!.length]).toEqual(["map", "RO", 3]);
+  expect((await site.list()).length).toBe(2);
+});
+
+test("on a map too, nobody is told the name of whoever did not agree to be seen", async () => {
+  const room = await comes("Hidden Hanna", { battle: "RO" });
+  await comes("Ruth", { battle: "RO", shown: true });
+  await comes("Boaz", { battle: "RO", shown: true });
+  await pass(room, 200_000);
+  const [hanna, ruth] = room.sockets as [Phone, Phone];
+  expect(ruth.views.some((v) => v.phase === "map" && v.teams!.length === 3 && Object.values(v.teamNames!).includes("Boaz"))).toBe(true);
+  expect(JSON.stringify(ruth.views)).not.toContain("Hanna");
+  expect(hanna.views.at(-1)!.me!.name).toBe("Hidden Hanna");
+  // And where there are so many that they play in teams.
+  clean();
+  const many = await comes("Hidden Hanna", { battle: "RO" });
+  for (const name of ["Ruth", "Boaz", "Noah", "Eva", "Dan"]) await comes(name, { battle: "RO", shown: true });
+  await pass(many, 1000_000);
+  const views = (many.sockets[1] as Phone).views;
+  expect(views.at(-1)).toMatchObject({ phase: "podium" });
+  expect(JSON.stringify(views)).toContain("Boaz");
+  expect(JSON.stringify(views)).not.toContain("Hanna");
 });
 
 test("a question opens and closes at its own moments, also when the site stops in the middle of it or someone comes back", async () => {

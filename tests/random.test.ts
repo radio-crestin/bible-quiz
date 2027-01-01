@@ -3,8 +3,8 @@ import { everyReady } from "../scripts/quizzes/load";
 import type { Question } from "../src/shared/quiz";
 import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";
-import { inOrder } from "../src/worker/plays";
-import { draw, drawn } from "../src/worker/random";
+import { countAnswers, inOrder } from "../src/worker/plays";
+import { draw, drawFor, drawn } from "../src/worker/random";
 import { keepReport } from "../src/worker/reports";
 import { type Ready, putReady } from "../src/worker/shelf";
 import { table } from "./database";
@@ -71,6 +71,28 @@ describe("the questions drawn", () => {
     const total = new Set(all.filter((r) => subjectIn(r.id) === about).flatMap((r) => ids(r.quiz.slides as Question[]))).size;
     expect(second.filter((id) => first.includes(id)).length).toBe(Math.max(0, 20 - total));
     expect(new Set(ids(await draw(t.d1, { count: 10, about }, [...first, ...second]))).size).toBe(10);
+  });
+
+  test("for somebody who missed some: a few of those come again, and nothing else that they had lately", async () => {
+    const before = ids(await draw(t.d1, { count: 50, about: null })), missed = before.slice(0, 5), seen = before.slice(5);
+    for (const game of await many(20, async () => ids((await drawFor(t.d1, WHOLE, { seen, missed })).slides))) {
+      const again = game.filter((id) => missed.includes(id));
+      expect([game.length, new Set(game).size, game.filter((id) => seen.includes(id)).length]).toEqual([15, 15, 0]);
+      expect([again.length >= 2, again.length <= 3, missed.includes(game[0]!)]).toEqual([true, true, false]);
+    }
+  });
+
+  test("how hard each one is goes by how many people got it right, and somebody at a higher level gets harder ones", async () => {
+    const about = "people-titus", { slides, ease } = await drawFor(t.d1, { count: 10, about }), [hard, easy] = ids(slides) as [string, string];
+    await countAnswers(t.d1, { [hard]: { asked: 300, hits: 15 }, [easy]: { asked: 300, hits: 290 } });
+    await countAnswers(t.d1, { [hard]: { asked: 100, hits: 5 } });
+    expect(Object.keys(ease).sort()).toEqual(ids(slides).sort());
+    const now = (await drawFor(t.d1, { count: 50, about })).ease;
+    expect([now[hard]! < 0.08, now[easy]! > 0.92]).toEqual([true, true]);
+    const mean = async (level: number) => { const games = await many(15, () => drawFor(t.d1, { count: 10, about: null }, { level })); return games.flatMap((g) => Object.values(g.ease)).reduce((a, b) => a + b) / 150; };
+    await countAnswers(t.d1, Object.fromEntries(ids(all.flatMap((r) => r.quiz.slides as Question[])).filter((id, i, some) => some.indexOf(id) === i).map((id, i) => [id, { asked: 1000, hits: 100 + 800 * ((i * 7919) % 1000) / 1000 | 0 }])));
+    const [low, high] = [await mean(0.1), await mean(0.9)];
+    expect(low).toBeGreaterThan(high + 0.1);
   });
 
   test("the quiz is named for what it is about, in both languages", async () => {
@@ -167,6 +189,16 @@ describe("a random game", () => {
     seat.leave();
     const [one, two] = await Promise.all([post("/api/online", { quizId: "random-15-events" }), post("/api/online", { quizId: "random-15-events" })]);
     expect([one.status, two.body.code]).toEqual([200, one.body.code]);
+    // For a map there is a lobby apart, with as many questions as it asks for: those of whoever waits there already, also once others come.
+    const map = () => post("/api/online", { quizId: "random-15-events", battle: "RO", taste: { level: 0.2, seen: [], missed: [] } }), waits = (await map()).body.code;
+    const ana = await Seat.player(waits);
+    expect([waits === one.body.code, ana.view!.questions, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 20, "RO", waits]);
+    const late = await Seat.open(waits, { role: "player" });
+    await late.until((s) => s.view !== null);
+    expect([late.view!.battle, late.view!.names]).toEqual([{ country: "RO" }, undefined]); // and nobody's name before they are in it
+    ana.leave();
+    late.leave();
+    expect((await post("/api/online", { quizId: "random-15", battle: "XX" })).status).toBe(422);
     for (const id of ["random-15", "rc-general-quick"]) expect((await new Person().send("GET", `/api/quizzes/${id}/top`)).status).toBe(404);
     for (const quizId of ["random-99", "random-15-people-nobody", "random-15-people-david' OR 1=1"]) expect((await post("/api/games", { quizId })).status).toBe(404);
   });

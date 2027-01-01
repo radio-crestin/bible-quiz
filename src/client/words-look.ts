@@ -4,12 +4,9 @@ import { HOME_LEAD } from "../shared/listed";
 export const LOOK = {
   menu: ["Meniu", "Menu"],
   tabPlay: ["Joacă", "Play"],
-  tabResults: ["Rezultate", "Results"],
+  tabTop: ["Clasament", "Ranking"],
   tabAccount: ["Cont", "Account"],
   heroLead: HOME_LEAD,
-  haveCode: ["Am un cod de joc", "I have a game code"],
-  haveCodeShort: ["Am un cod", "I have a code"],
-  gameCode: ["Codul jocului", "Game code"],
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un joc existent", "Pick an existing game"],
   musicLoudHint: ["Și sunetul din timpul întrebărilor", "Also the sound during questions"],

@@ -59,6 +59,22 @@ describe.concurrent("an account", () => {
     expect((await new Person().send("POST", "/api/me/top", { onTop: true })).status).toBe(401);
   });
 
+  test("remembers what its person got right and wrong, puts together what each of their devices knows, and tells only them", async () => {
+    const email = at("raspunsuri"), person = await Person.signedUp("raspunsuri", email), elsewhere = new Person(), other = await Person.signedUp("altul");
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    const phone = { level: 0.6, at: 200, known: { "rc-1": [3, 20_000], "rc-2": [0, 20_003] } }, computer = { level: 0.3, at: 100, known: { "rc-1": [0, 20_002], "eb-3": [1, 19_999] } };
+    const all = { level: 0.6, at: 200, known: { "rc-1": [0, 20_002], "rc-2": [0, 20_003], "eb-3": [1, 19_999] } }, nothing = { level: 0.35, at: 0, known: {} };
+    expect((await person.send("POST", "/api/me/memory", phone)).body).toEqual(phone);
+    expect((await elsewhere.send("POST", "/api/me/memory", computer)).body).toEqual(all);
+    expect((await person.send("POST", "/api/me/memory", nothing)).body).toEqual(all);
+    expect((await other.send("POST", "/api/me/memory", nothing)).body).toEqual(nothing);
+    expect((await person.send("GET", "/api/me/data")).body.answers).toEqual({ level: 0.6, questions: expect.arrayContaining([{ question: "rc-1", known: false, lastAnswer: "2024-10-06" }]) });
+    const { id } = (await person.send("GET", "/api/me")).body;
+    expect((await other.send("POST", `/api/me/memory?of=${id}`, nothing)).status).toBe(409);
+    expect((await new Person().send("POST", "/api/me/memory", nothing)).status).toBe(401);
+    for (const odd of [{ level: 2 }, { at: -1 }, { known: { "<b>": [0, 1] } }, { known: { "rc-1": [9, 1] } }, { known: { "rc-1": "x" } }]) expect((await person.send("POST", "/api/me/memory", { ...nothing, ...odd })).status).toBe(422);
+  });
+
   test("is signed out where its person asks for it, for good, and stays signed in elsewhere", async () => {
     const email = at("iese");
     const person = await Person.signedUp("iese", email);
@@ -100,7 +116,7 @@ describe("the database", () => {
   const add = async (name: string, values: Record<string, unknown>) => {
     const row: Record<string, unknown> = { ...values };
     const columns = await (await db.query("SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND is_nullable = 'NO' AND column_default IS NULL AND is_identity = 'NO' AND is_generated = 'NEVER'").all(name));
-    for (const c of columns) if (!(c.name in row)) row[c.name] = /int/.test(c.type) ? 0 : c.type === "boolean" ? false : c.type === "jsonb" ? "[]" : c.type.startsWith("timestamp") ? new Date(0) : `${name}-${crypto.randomUUID()}`;
+    for (const c of columns) if (!(c.name in row)) row[c.name] = /int|double/.test(c.type) ? 0 : c.type === "boolean" ? false : c.type === "jsonb" ? "[]" : c.type.startsWith("timestamp") ? new Date(0) : `${name}-${crypto.randomUUID()}`;
     const names = Object.keys(row);
     await (await db.query(`INSERT INTO "${name}" (${names.map((n) => `"${n}"`).join()}) VALUES (${names.map(() => "?").join()})`).run(...Object.values(row)));
   };
@@ -115,7 +131,7 @@ describe("the database", () => {
         WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass ORDER BY 1`).all())) {
         const bare = name.replaceAll('"', "");
         const toApp = (await (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = 'clientId'").get(bare))) !== null;
-        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(bare === "result" && { quiz_id: (await db.query("SELECT id FROM quiz WHERE owner_id = ?").get(who))!.id }), ...(toApp && { clientId: `app-of-${who}` }) });
+        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(bare === "memory" && { known: "{}" }), ...(bare === "result" && { quiz_id: (await db.query("SELECT id FROM quiz WHERE owner_id = ?").get(who))!.id }), ...(toApp && { clientId: `app-of-${who}` }) });
       }
     }
     const traces = async (who: string) => { const found = []; for (const name of await tables()) if (JSON.stringify(await all(name)).includes(who)) found.push(name); return found; };

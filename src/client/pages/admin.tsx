@@ -219,7 +219,7 @@ export function useList<T>(what: string, asked: string) {
   return { list, busy, failed, again: () => setTries((n) => n + 1), more: () => list && get(list.some.length, list.some) };
 }
 
-export function Listed<T>({ of: { list, busy, failed, again, more }, what, none, children }: { of: ReturnType<typeof useList<T>>; what?: "quiz" | "person" | "game"; none: string; children: (one: T) => ComponentChildren }) {
+export function Listed<T>({ of: { list, busy, failed, again, more }, what, none, children }: { of: ReturnType<typeof useList<T>>; what?: "quiz" | "person" | "game" | "question"; none: string; children: (one: T) => ComponentChildren }) {
   const trouble = failed && <p class="error" role="alert">{failed} <button type="button" class="link" onClick={again}>{t.again}</button></p>;
   if (!list) return trouble || <Loading />;
   return (
@@ -232,7 +232,7 @@ export function Listed<T>({ of: { list, busy, failed, again, more }, what, none,
   );
 }
 
-function Search({ value, hint, onChange }: { value: string; hint: string; onChange: (now: string) => void }) {
+export function Search({ value, hint, onChange }: { value: string; hint: string; onChange: (now: string) => void }) {
   return (
     <label class="find-box">
       <Icon name="search" />
@@ -244,7 +244,7 @@ function Search({ value, hint, onChange }: { value: string; hint: string; onChan
 export function Choices<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string, number?])[]; value: T; onChange: (now: T) => void }) {
   return <div class="themes" role="group">{of.map(([key, name, n]) => <button key={key} type="button" class="theme" aria-pressed={value === key} onClick={() => onChange(key)}>{name}{Boolean(n) && <> <b class="count">{n}</b></>}</button>)}</div>;
 }
-function Order<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string])[]; value: T; onChange: (now: T) => void }) {
+export function Order<T extends string>({ of, value, onChange }: { of: readonly (readonly [T, string])[]; value: T; onChange: (now: T) => void }) {
   return <select class="order" aria-label={a.order} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>{of.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>;
 }
 /** What a list is asked for stays in its address: a link to it, a page loaded again and the way back all show the same. */

@@ -1,7 +1,10 @@
-import type { OwnResult, Rung, SoloGame } from "../shared/results";
+import type { Ladder, Rung } from "../shared/rating";
+import type { OwnResult, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
-import { Failed, LAST_NAME, type Me, type QuizCard, call, me, quizzes } from "./api";
+import { Failed, GIVEN, GUEST, LAST_NAME, type Me, SEEN_AS, type QuizCard, call, me, quizzes } from "./api";
+import { funnyName } from "../shared/names";
 import { store, useStore } from "./store";
+import { lang } from "./words";
 
 /** The account's results on the leaderboards, and those that this browser still has from before they belonged to accounts: src/worker/index.ts. */
 const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURIComponent(quizId)}` : ""}`;
@@ -9,8 +12,27 @@ const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURICompon
 /** For the account's result of an online game, under a name that stood beside the words that it is shown on the leaderboard. */
 export const keyFor = async (quizId: string, name: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId, name })).key;
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
-/** Where the account stands among all. */
-export const myRank = () => call<Rung[]>("GET", "/api/me/rank");
+/** Where the account stands among all who play online. `from`: its rating before the last game, to tell who was passed since. */
+export const myRank = (from?: number) => call<Ladder>("GET", `/api/me/rank${from === undefined ? "" : `?from=${from}`}`);
+/** For an online game to move the account's rating at its end. */
+export const ratedFor = async (code: string) => (await call<{ key: string }>("POST", "/api/me/rated", { code })).key;
+/** For an online game to move the points of whoever has no account: the same key at each, so that they add up. */
+export function guestKey(): string {
+  const key = localStorage.getItem(GUEST) ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(GUEST, key);
+  return key;
+}
+let claiming: Promise<void> | null = null;
+/** Once there is an account, what was won and lost in this browser without one is its own. */
+export const claimGuest = () => (claiming ??= (async () => {
+  const guest = localStorage.getItem(GUEST);
+  if (!guest || !me.value) return;
+  await call("POST", `/api/me/rank?of=${me.value.id}`, { guest });
+  if (localStorage.getItem(GUEST) === guest) localStorage.removeItem(GUEST);
+})().finally(() => (claiming = null)));
+me.watch(() => void (me.value && claimGuest().catch(() => {}))); // else the next page does it
+/** The best of all, and this person among them. */
+export const ranking = async () => (await claimGuest().catch(() => {}), call<Rung[]>("POST", "/api/ranking", { guest: (!me.value && localStorage.getItem(GUEST)) || undefined }));
 /** What a page drawn for this account asks: another one may have signed in since, and then nothing is done. */
 const asIts = (e: unknown) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; };
 /** `by`: the account that the page was drawn for, if any. */
@@ -29,6 +51,14 @@ export function useName(first = "") {
   const [typed, setTyped] = useState<string | null>(null);
   return [typed ?? (first || localStorage.getItem(LAST_NAME) || who?.name || ""), setTyped] as const;
 }
+
+/** What strangers see this browser's player as: the name that was written for them, or that an account has on the leaderboards, else one that the site gives. Never one that was typed for friends. Not for a leaderboard: what was written here stood beside other words. */
+export function publicName(who: Me | null): string {
+  const given = localStorage.getItem(GIVEN) ?? funnyName(lang.value);
+  localStorage.setItem(GIVEN, given);
+  return localStorage.getItem(SEEN_AS) ?? who?.topName ?? given;
+}
+export const keepPublicName = (name: string) => localStorage.setItem(SEEN_AS, name);
 
 const answered = () => ({ yes: true, no: false })[localStorage.getItem(TOP) ?? ""] ?? null;
 const here = store<boolean | null>(answered());

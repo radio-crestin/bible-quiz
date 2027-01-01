@@ -3,23 +3,39 @@ import { homeTitle, inList } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, type QuizCard, call, hosted, loadSource, me, source } from "../api";
-import { Cover, Logo, Picture } from "../art";
-import { Find } from "../find";
+import { Failed, call, hosted, loadSource, me, source } from "../api";
+import { Logo, Picture } from "../art";
+import { OwnGame } from "../create";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
+import { share } from "../memory";
 import { pictureOf } from "../pictures";
-import { WaitingNow } from "../online";
-import { StartDialog } from "../start";
-import { Create } from "../create";
 import { useStore } from "../store";
 import { TrialNote } from "../trial";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
-import { NAME, counted, lang, t } from "../words";
+import { NAME, lang, num, t } from "../words";
+import { fill } from "../words-look";
 
+/** The quizzes that the first page holds out like a hand of cards, from left to right: each has a picture that is known at once. A phone has room for the five in the middle. */
+const CARDS: [subject: string, name: Text][] = [
+  ["events-exodus", { ro: "Ieșirea din Egipt", en: "The exodus" }], ["people-esther", { ro: "Estera", en: "Esther" }], ["books-jonah", { ro: "Iona", en: "Jonah" }],
+  ["topics-miracles-of-jesus", { ro: "Minunile Domnului Isus", en: "Miracles of Jesus" }],
+  ["people-goliath", { ro: "David și Goliat", en: "David and Goliath" }], ["people-solomon", { ro: "Solomon", en: "Solomon" }], ["people-daniel", { ro: "Daniel", en: "Daniel" }],
+];
+const Cards = () => (
+  <ul class="fan" aria-label={t.pickOne}>
+    {CARDS.map(([subject, name], i) => {
+      const id = `rc-${subject}-1`, off = i - (CARDS.length - 1) / 2; // how far from the middle
+      return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
+    })}
+  </ul>
+);
+
+/** One thing to do: start a game. Under it, a game of one's own; a friend's code is typed behind a button in the bar at the top, and the list of quizzes is a page further. */
 export function Home() {
-  const [open, setOpen] = useState<QuizCard | null>(null);
   useTitle(homeTitle(lang.value, NAME));
+  const who = useStore(me)?.id;
+  useEffect(() => void share(), [who]); // what they got right and wrong on their other devices
   return (
     <>
       <TopBar />
@@ -27,40 +43,36 @@ export function Home() {
         <div class="band home-band">
           <TrialNote />
           <MyGames />
-        </div>
-        <div class="home">
-          <WaitingNow title={t.waitingNow} />
-          <Create />
-          <Find keep>
-            {(some, told) => (
-              <ul class="covers" aria-label={t.pickOne}>
-                {some.map((q, i) => ({ q, i, src: pictureOf(q.id) })).map(({ q, i, src }) => (
-                  <li key={q.id} style={{ "--n": i % 24 }}>
-                    <button type="button" class="cover" onClick={() => setOpen(q)}>
-                      {src ? <Picture src={src} /> : <Cover seed={q.id}><Words of={q.title} /></Cover>}
-                      <span class="cover-text">
-                        {src && <strong><Words of={q.title} /></strong>}
-                        {counted(q.questions, "question")}
-                        {told(q.id) && <b>{told(q.id)}</b>}
-                        {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Find>
+          <section class="hero-says">
+            <h1>{t.heroLead}</h1>
+          </section>
+          <Cards />
+          <div class="play-now"><a class="btn huge" href="/play">{t.startGame}</a></div>
+          <OwnGame />
+          <Crowd />
         </div>
       </main>
       {!isEbibliaSite(location.host) && <footer class="band home-foot">
-        <div class="foot-top"><div><Logo /><p>{t.heroLead}</p></div><InstallButton /></div>
+        <div class="foot-top"><div><Logo /></div><InstallButton /></div>
         <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
       </footer>}
       <InstallOffer />
-      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+const CROWD_MS = 15_000;
+/** How many people are in games now, and how many wait for somebody to play with. Nothing is said where there is nobody. */
+function Crowd() {
+  const [{ here, waiting }, setNow] = useState({ here: 0, waiting: 0 });
+  useEffect(() => {
+    const look = () => void (document.visibilityState === "visible" && call<{ here: number; waiting: number }>("GET", "/api/now").then(setNow, () => {}));
+    look();
+    const timer = setInterval(look, CROWD_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return <p class="crowd" role="status">{here > 0 && <span><i class="live-dot" />{fill(t.hereNow, { n: num(here) })}</span>}{waiting > 0 && <span>{fill(t.waitNow, { n: num(waiting) })}</span>}</p>;
 }
 
 /** That the code is open, once it is: the server says nothing while the repository is private. */
