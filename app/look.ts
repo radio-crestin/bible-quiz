@@ -553,7 +553,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
       if (tracks.length > 1) delete look.rows;
       // One under the other: across is what CSS calls "justify", down is "align".
       Object.assign(box, { flexDirection: "column", ...(tracks.length < 2 && its["justify-items"] && { alignItems: its["justify-items"] }), ...(its["align-content"] && { justifyContent: its["align-content"] }), ...(tracks.length < 2 && its["align-items"] === "center" && !its["align-content"] && { justifyContent: "center" }) });
-      if (tracks.length < 2 && its["justify-content"] && its["justify-content"] !== "stretch" && !its["justify-items"]) box.alignItems = its["justify-content"];
+      if (tracks.length < 2 && !tracks[0]?.flex /* a column that takes all the room leaves nothing to share out */ && its["justify-content"] && its["justify-content"] !== "stretch" && !its["justify-items"]) box.alignItems = its["justify-content"];
       if (tracks.length > 1) box.gridAlign = its["align-items"] ?? "stretch";
     }
   }

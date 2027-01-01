@@ -81,6 +81,11 @@ test("what a grid's child says of \"flex\" counts for nothing", () => {
   expect(["line", "write", "one"].map((name) => last(world, ["form", name], ["button", "go"]).box.flexBasis)).toEqual([230, undefined, undefined]);
 });
 
+test("where a grid's only column takes all the room, its children are as wide as it, and else as wide as they need", () => {
+  const world = made(".turn { display: flex; justify-content: center; } .told { display: grid; grid-template: 1fr auto / minmax(0, 1fr); } .wait { display: grid; justify-content: center; }");
+  expect(["turn told", "wait"].map((name) => last(world, ["main", name]).box.alignItems)).toEqual([undefined, "center"]);
+});
+
 test("a border for all sides takes back what was said of one", () => {
   const world = made(".foot { border-top: 2px solid #ccc; } .here .foot { border: 0; }");
   expect([last(world, ["div", "foot"]).box.borderTopWidth, last(world, ["div", "here"], ["div", "foot"]).box.borderTopWidth]).toEqual([2, undefined]);
