@@ -128,8 +128,8 @@ describe("robots", () => {
   const some = (n: number) => Math.floor(Math.random() * n);
 
   test("come only to one person who is still alone in the last seconds, and go as soon as that is not so, whoever comes and leaves", () => {
-    const seen = { came: 0, went: 0, left: 0 };
-    for (let round = 0; round < 600; round++) {
+    const seen = { came: 0, went: 0, left: 0 }, rarest = () => Math.min(seen.came, seen.went, seen.left);
+    for (let round = 0; round < 600 || (rarest() < 6 && round < 20_000); round++) { // until each of them has really happened
       const game = make("online"), here = new Set<string>();
       if (round % 2) game.state.battle = { country: "RO" };
       let now = 1e12;
@@ -153,7 +153,7 @@ describe("robots", () => {
         game.tick(now);
       }
     }
-    expect(Math.min(seen.came, seen.went, seen.left)).toBeGreaterThan(5); // all of them really happened
+    expect(rarest()).toBeGreaterThan(5);
   });
 
   test("are called as the site calls people, in a language that their players read, and as nobody who is there", () => {
