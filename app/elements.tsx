@@ -1,11 +1,12 @@
 /** @jsxImportSource react */
 /** Each element of the website's screens as a part of the phone itself: a box, words, a key to press, a picture. What it looks like is in app/look.ts. */
-import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Image, Keyboard, type LayoutChangeEvent, Platform, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
 import { lang } from "../src/client/words";
 import { leaves, windows } from "./browser";
+import { flat, isWord } from "./flat";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving, page } from "./handle";
 import { type Look, type Node, type Play, type Way, type World, inRowOf, meets, nodeOf, playOf } from "./look";
@@ -72,7 +73,6 @@ const DRAWN = ["backgroundColor", "boxShadow", "borderWidth", "borderTopWidth", 
 const isDrawn = ({ box, before, after }: Look) => Boolean(before || after) || box.position !== "static" || DRAWN.some((name) => box[name] !== undefined && box[name] !== 0);
 
 const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", "sup", "br", "output", "cite", "label", "time"]);
-const isWord = (one: ReactNode): one is string | number => typeof one === "string" || typeof one === "number";
 /** The tag of an element of ours: app/jsx-runtime.ts gives each its own. */
 const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
 const goesWithWords = (one: ReactNode, node: Node) => isWord(one) || (isValidElement<Props>(one) && (tagOf(one) === null || (INLINE.has(tagOf(one)!) && !ownLines(one, node)) || isLink(one)));
@@ -84,19 +84,6 @@ function ownLines({ props }: ReactElement<Props>, node: Node): boolean {
   return (world.apart.has(props.tag) || named.split(" ").some((name) => world.apart.has(`.${name}`))) && Boolean(nodeOf(node, world, props.tag, named, attrsOf(props.tag, props, undefined, "", world), props.style).look.apart);
 }
 
-/** All that is really drawn, in one row, and words that stand side by side as one. */
-function flat(children: ReactNode): ReactNode[] {
-  const all: ReactNode[] = [];
-  const add = (one: ReactNode) => {
-    if (one === null || one === undefined || typeof one === "boolean" || one === "") return;
-    if (Array.isArray(one)) return void Children.toArray(one).forEach(add);
-    if (isValidElement<Props>(one) && one.type === Fragment) return void Children.toArray(one.props.children).forEach(add);
-    if (isWord(one) && isWord(all.at(-1))) return void (all[all.length - 1] = `${all.at(-1)}${one}`);
-    all.push(one);
-  };
-  add(children as ReactNode);
-  return all;
-}
 /** The same element, known by where it was written. */
 const keyedAs = (one: ReactNode, i: number) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one);
 const keyed = (all: ReactNode[]) => all.map(keyedAs);

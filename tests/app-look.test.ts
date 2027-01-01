@@ -1,6 +1,8 @@
 // What the website's own style sheets become in the app for phones: app/css.ts reads them, app/look.ts says what each element looks like.
 import { expect, test } from "bun:test";
+import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
+import { flat } from "../app/flat";
 import { linesOf } from "../app/measure";
 import { type Node, type Screen, nodeOf, sum, worldOf } from "../app/look";
 import { sheetOf } from "../app/sheets";
@@ -143,4 +145,13 @@ test("all of the website's own style sheets can be read", async () => {
     const { box, text } = nodeOf(nodeOf(null, world, "body", "stage"), world, tag, named).look;
     for (const [name, value] of Object.entries({ ...box, ...text })) if (typeof value === "number") expect([name, Number.isFinite(value)]).toEqual([name, true]);
   }
+});
+
+test("what stands in groups, one in another, has keys of its own, which stay when a part before it goes", () => {
+  const keys = (shows: boolean) => flat([h("p", null), h(Fragment, null, shows && h("i", null), h("b", null), h(Fragment, null, h("u", null), h("s", null))), h("a", null), h("em", { key: "own" })]).map((one) => [(one as ReactElement).type, (one as ReactElement).key]);
+  const all = keys(true);
+  expect(all.map(([tag]) => tag)).toEqual(["p", "i", "b", "u", "s", "a", "em"]);
+  expect(new Set(all.map(([, key]) => key)).size).toBe(7);
+  expect(keys(false)).toEqual(all.filter(([tag]) => tag !== "i"));
+  expect(flat(["a", 1, " b"])).toEqual(["a1 b"]);
 });
