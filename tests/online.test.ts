@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CLOSED } from "../src/shared/protocol";
-import { Person, READY, SITE, Seat, sql } from "./support";
+import { Person, SITE, Seat, sql } from "./support";
 
 /** Whole games with no big screen, over real sockets. Its quizzes go straight into the database of the site on this machine: the online ones must be public. */
 setDefaultTimeout(60_000);
