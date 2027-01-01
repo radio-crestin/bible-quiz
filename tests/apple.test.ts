@@ -91,6 +91,16 @@ test("somebody new signs in with Apple, and finds the same account on another de
   expect(row.refreshToken).not.toContain(who.sub);
 });
 
+test("the app for phones is signed in through Apple in the phone's browser, which then is not", async () => {
+  const email = at("telefon-apple"), phone = new Person(site), browser = new Person(site), { proof, check } = (await phone.send("POST", "/api/auth/app/begin", {})).body;
+  const away = new URL((await browser.send("GET", `/api/app/sign-in/apple?check=${check}`)).location!);
+  expect(away.origin).toBe("https://appleid.apple.com");
+  const back = await formFrom(browser, { state: away.searchParams.get("state")!, code: JSON.stringify(someone(email, { email_verified: true })) });
+  const code = new URL((await browser.send("GET", back.replace(site, ""))).location!).searchParams.get("code");
+  expect((await phone.send("POST", "/api/auth/app/take", { code, proof })).status).toBe(200);
+  expect([(await me(phone)).email, await me(browser)]).toEqual([email, null]);
+});
+
 test("whoever hides their email from the site has an account with the address that Apple gives them", async () => {
   const hidden = someone(`${crypto.randomUUID()}@privaterelay.appleid.com`, { is_private_email: "true" }), person = new Person(site);
   expect(await throughApple(person, hidden)).toEndWith("/panel");
