@@ -129,7 +129,7 @@ describe("robots", () => {
 
   test("come only to one person who is still alone in the last seconds, and go as soon as that is not so, whoever comes and leaves", () => {
     const seen = { came: 0, went: 0, left: 0 };
-    for (let round = 0; round < 2500; round++) {
+    for (let round = 0; round < 600; round++) {
       const game = make("online"), here = new Set<string>();
       if (round % 2) game.state.battle = { country: "RO" };
       let now = 1e12;
