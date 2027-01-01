@@ -50,7 +50,7 @@ export function WishBox({ wish, onWish, onSend, busy = false, works, tall }: { w
         onInput={(e) => onWish(e.currentTarget.value.replace(/\n/g, " "))}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) (e.preventDefault(), ready && onSend(wish)); }}
       />
-      {tall ? <button type="submit" class="btn" disabled={!ready}>{t.wishSend}</button> : <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>}
+      {tall ? <button type="submit" class="btn" disabled={!ready}>{t.createGameSend}</button> : <button type="submit" class="round" disabled={!ready} aria-label={t.wishSend} title={t.wishSend}><Icon name="next" /></button>}
       {works && (
         <ol class="steps-now">
           {STEPS.map((step) => <li key={step} class={isDone(step) ? "done" : step === now ? "now" : ""} aria-current={step === now ? "step" : undefined}><i>{isDone(step) && <Icon name="check" />}</i>{names[step]}{isDone(step) && <span class="spoken">({t.stepDone})</span>}</li>)}
@@ -104,23 +104,27 @@ const send = (wish: string) => (asked(wish), typed.set(""), go("/make"));
 
 /** On the first page: a game of one's own, a tap away. Its window asks what it should be about, and has the way to build it by hand; where nothing can be described, that way is all there is. */
 export function OwnGame() {
-  const ai = useAI(), wish = useStore(typed), [open, setOpen] = useState(false);
+  const ai = useAI(), [open, setOpen] = useState(false);
   const says = <><Icon name="plus" />{whole(t.createGame)}</>;
   if (ai === false) return <a class="own-game" href="/make">{says}</a>;
   return (
     <>
       <button type="button" class="own-game" aria-haspopup="dialog" onClick={() => setOpen(true)}>{says}</button>
-      {open && (
-        <Dialog label={t.createGame} onClose={() => setOpen(false)}>
-          <section class="own-window">
-            <h2>{whole(t.createGame)}</h2>
-            <p>{t.createGameHint}</p>
-            <WishBox tall wish={wish} onWish={typed.set} onSend={send} busy={ai === null} />
-            <Ideas onSend={send} busy={ai === null} />
-            <a class="own-by-hand" href="/make"><Icon name="pencil" />{whole(t.byHand)}</a>
-          </section>
-        </Dialog>
-      )}
+      {open && <Dialog label={t.createGame} onClose={() => setOpen(false)}><OwnWindow /></Dialog>}
     </>
+  );
+}
+/** A part of its own: as it opens, it asks again what the site can do, if nobody has answered yet. */
+function OwnWindow() {
+  const ai = useAI(), wish = useStore(typed);
+  return (
+    <section class="own-window">
+      <h2>{whole(t.createGame)}</h2>
+      <p>{t.createGameHint}</p>
+      <WishBox tall wish={wish} onWish={typed.set} onSend={send} busy={ai === null} />
+      <WishGoes />
+      <Ideas onSend={send} busy={ai === null} />
+      <a class="own-by-hand" href="/make"><Icon name="pencil" />{t.byHand}</a>
+    </section>
   );
 }

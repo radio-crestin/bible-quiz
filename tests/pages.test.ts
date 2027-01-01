@@ -112,6 +112,7 @@ describe("before a game", () => {
   test("each card on the first page is a quiz that is there, and a tap on it asks how to play that one", () => visit(async (page) => {
     await page.goto(SITE);
     await page.locator(".fan a").first().waitFor();
+    expect(await page.locator(".fan a").nth(3).getAttribute("aria-label")).toBe("Miracles of Jesus"); // small screens hide the names under the pictures
     const ids = await page.locator(".fan a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).pathname.replace("/en/quiz/", "")));
     const there = (await new Person().send("GET", `/api/quizzes?ids=${ids.join(",")}`)).body as { id: string }[];
     expect([ids.length, there.map((quiz) => quiz.id).sort()]).toEqual([7, [...ids].sort()]);
@@ -1692,7 +1693,7 @@ describe("a quiz of one's own from our questions", () => {
     const opens = async () => { await button(page, "Create your own game").click(); await page.locator("dialog[open] .ideas button:not([disabled])").first().waitFor(); };
     await page.goto(SITE);
     await opens();
-    await page.locator("dialog").getByRole("link", { name: "Build it yourself, question by question" }).dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
+    await page.locator("dialog").getByRole("link", { name: "Or add the questions yourself" }).dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
     await at(page, "/en/make");
     expect(await page.locator("dialog, #wish").count()).toBe(0); // by hand: its name, then its questions
     await page.goto(SITE);
@@ -1704,7 +1705,7 @@ describe("a quiz of one's own from our questions", () => {
     await at(page, "/en/");
     await opens();
     expect(await page.inputValue("#wish")).toBe("8 questions about Moses");
-    await page.locator("dialog .btn", { hasText: "Choose the questions" }).dispatchEvent("click");
+    await page.locator("dialog .btn", { hasText: "Suggest questions" }).dispatchEvent("click");
     await at(page, "/en/make");
     await page.locator(".picked li").first().waitFor();
     expect([await rows(page), await page.locator("dialog").count()]).toEqual([8, 0]);
