@@ -1,6 +1,6 @@
 import type { Quiz } from "../shared/quiz";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EBIBLIA, RESURSE_CRESTINE, TELLING, THEMES, isEbibliaSite } from "../shared/limits";
 import { type Order, SORTS, type Sort } from "../shared/protocol";
 import { pick } from "../shared/text";
@@ -19,7 +19,7 @@ interface List extends Order { asked: number; by: Sort }
 interface Left { subjects: Subject[]; typed: string; theme: Theme | null; about: string; sort: Sort; list: List }
 let left: Left | null = null;
 
-/** The public quizzes: a search over them, the themes and the order to choose from, and the rest as people ask for more. `told`: what the order goes by, for a quiz that has it. */
+/** The public quizzes: a search over them, the themes and the order to choose from, and the rest as people ask for more. `keep`: on the first page, where the search is a button until it is pressed, and the list is as they left it. `told`: what the order goes by, for a quiz that has it. */
 export function Find({ keep = false, children }: { keep?: boolean; children: (some: QuizCard[], told: (id: string) => string | null) => ComponentChildren }) {
   const [back] = useState(keep ? left : null);
   const [subjects, setSubjects] = useState<Subject[] | null>(back?.subjects ?? null);
@@ -32,6 +32,10 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
   const [busy, setBusy] = useState(!back);
   const settled = useRef(Boolean(back));
   const [tries, setTries] = useState(0);
+  const [open, setOpen] = useState(!keep || Boolean(back?.typed));
+  const field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), pressed = useRef(false);
+  const unfold = (on: boolean) => ((pressed.current = true), setOpen(on), on || setTyped(""));
+  useLayoutEffect(() => void (pressed.current && (open ? field : opener).current?.focus()), [open]);
   const looking = Boolean(typed.trim());
 
   const retry = () => (setFailed(null), setTries((n) => n + 1));
@@ -74,11 +78,13 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
   return (
     <>
       <search class="find">
-        <label class="find-box">
+        {open && <label class="find-box">
           <Icon name="search" />
-          <input type="search" aria-label={t.search} value={typed} placeholder={t.searchHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => (setTyped(e.currentTarget.value), setAbout(""))} />
-          {typed && <button type="button" class="round tiny" aria-label={t.clear} onClick={(e) => (setTyped(""), e.currentTarget.parentElement?.querySelector("input")?.focus())}><Icon name="close" /></button>}
-        </label>
+          <input type="search" ref={field} aria-label={t.search} value={typed} placeholder={t.searchHint} maxLength={100} autoComplete="off" enterKeyHint="search" onInput={(e) => (setTyped(e.currentTarget.value), setAbout(""))} />
+          {keep
+            ? <button type="button" class="round tiny" aria-label={t.close} onClick={() => unfold(false)}><Icon name="close" /></button>
+            : typed && <button type="button" class="round tiny" aria-label={t.clear} onClick={(e) => (setTyped(""), e.currentTarget.parentElement?.querySelector("input")?.focus())}><Icon name="close" /></button>}
+        </label>}
         <div class="themes" role="group" aria-label={t.themes}>
           {([null, ...THEMES] as const).filter((x) => !x || subjects.some((s) => s.theme === x)).map((x) => (
             <button key={x} type="button" class="theme" aria-pressed={theme === x} onClick={() => choose(x)}>{x ? t[x] : t.allThemes}</button>
@@ -92,6 +98,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
         )}
         <div class="find-order">
           <p class="fine" role="status">{busy ? t.looking : failed && !some.length ? "" : looking && sort === "mixed" && total === FOUND ? t.closest : counted(total, "quiz")}</p>
+          {!open && <button type="button" ref={opener} class="find-open" onClick={() => unfold(true)}><Icon name="search" /><span>{t.search}</span></button>}
           <select aria-label={t.order} value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>
             {SORTS.map((x) => <option key={x} value={x}>{orders[x]}</option>)}
           </select>
