@@ -74,7 +74,9 @@ const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", 
 const isWord = (one: ReactNode): one is string | number => typeof one === "string" || typeof one === "number";
 /** The tag of an element of ours: app/jsx-runtime.ts gives each its own. */
 const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
-const goesWithWords = (one: ReactNode, node: Node) => isWord(one) || (isValidElement<Props>(one) && (tagOf(one) === null || (INLINE.has(tagOf(one)!) && !ownLines(one, node))));
+const goesWithWords = (one: ReactNode, node: Node) => isWord(one) || (isValidElement<Props>(one) && (tagOf(one) === null || (INLINE.has(tagOf(one)!) && !ownLines(one, node)) || isLink(one)));
+/** A button that is only words, among others: "The other players see your name. Change". */
+const isLink = ({ props }: ReactElement<Props>) => props.tag === "button" && props.class === "link";
 /** An element of words that the style sheets give lines of its own. */
 function ownLines({ props }: ReactElement<Props>, node: Node): boolean {
   const { world } = node, named: string = props.class ?? props.className ?? "";
@@ -318,6 +320,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (tag === "br") return <Text>{"\n"}</Text>;
   if (look.mode === "contents") return <Where.Provider value={boxed}>{inside(node, me, children)}</Where.Provider>;
   const boxy = look.mode !== "block" || (look.box.width !== undefined && look.box.height !== undefined) || look.box.position === "absolute";
+  if (up.inWords && tag === "button" && props.class === "link") return <Text ref={native} {...spoken} style={look.text} onPress={act}>{" "}<Where.Provider value={worded}>{children}</Where.Provider></Text>;
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={look.text} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
@@ -356,11 +359,16 @@ function Lifted({ children }: { children: ReactNode }) {
   return null;
 }
 
-/** Something that stays in reach at the lower edge, however long the page is: an empty place keeps its room where it was written. */
+/** Something that stays in reach at the lower edge, however long the page is: where its own place is further down, it lies over the page, and an empty place keeps its room. */
 function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: ReactNode }) {
-  const [{ x, w, h }, set] = useState({ x: 0, w: 0, h: 0 }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginLeft, marginRight, zIndex = 1 } = box;
-  useOver(<View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex, opacity: w ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View>);
-  return <View ref={room} pointerEvents="none" style={{ width, maxWidth, alignSelf, marginLeft, marginRight, height: h }} onLayout={() => { const its = room.current?.getBoundingClientRect(); if (its && (Math.abs(its.x - x) > 0.5 || Math.abs(its.width - w) > 0.5)) set((was) => ({ ...was, x: its.x, w: its.width })); }} />;
+  const [{ x, w, h, low }, set] = useState({ x: 0, w: 0, h: 0, low: false }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginLeft, marginRight, zIndex = 1 } = box, { screen } = useContext(Worlds);
+  const look = () => {
+    const its = room.current?.getBoundingClientRect(), high = its?.height || h;
+    if (its?.width) set((was) => { const now = { x: its.x, w: its.width, h: high, low: its.y + page.down() + high > screen.height - sticks + 1 }; return Math.abs(now.x - was.x) + Math.abs(now.w - was.w) + Math.abs(now.h - was.h) < 1 && now.low === was.low ? was : now; });
+  };
+  useLayoutEffect(() => { look(); page.longer.add(look); return () => { page.longer.delete(look); }; }, []);
+  useOver(low ? <View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View> : null);
+  return <View ref={room} pointerEvents={low ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginLeft, marginRight, ...(low && { height: h }) }} onLayout={look}>{low ? null : children}</View>;
 }
 
 const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|role|tag|children|style)/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));

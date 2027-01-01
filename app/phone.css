@@ -1,3 +1,3 @@
 /* What the phone's own views need said in other words than a browser, after the website's style sheets: app/css.ts leaves out what they have no word for. */
 /* The way back takes the sign's place beside the name. */
-.top:has(> .back) :is(.top-logo, .logo) img { display: none; } .top:has(> .back) { gap: 10px; }
+:is(.top, .play-top):has(> .back) :is(.top-logo, .logo) img { display: none; } :is(.top, .play-top):has(> .back) { gap: 10px; }
