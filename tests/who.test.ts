@@ -342,7 +342,7 @@ const TOLD: Record<keyof View, Kind[]> = {
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
-  battle: NAMED, apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
+  battle: NAMED /* and online to a phone, but its country alone: tests/random.test.ts */, apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {

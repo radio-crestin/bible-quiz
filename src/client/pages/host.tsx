@@ -291,7 +291,7 @@ export function RoomCard({ view, say }: { view: View; say: Live["say"] }) {
 export function TvCard({ view }: { view: View }) {
   const [open, setOpen] = useState(false);
   if (!open && !view.screens) return <button type="button" class="btn small quiet" onClick={() => setOpen(true)}><Icon name="screen" />{t.wallIfYouLike}</button>;
-  return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.apart ? <p>{t.tvMakesRoom}</p> : view.screens && view.muted ? <p>{t.mutedWall}</p> : null}<div class="wall-window"><ScreenButton view={view} code={view.code} /></div></div>;
+  return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.screens ? view.muted && <p>{t.mutedWall}</p> : <div class="wall-window"><ScreenButton view={view} code={view.code} hint={view.apart ? t.tvMakesRoom : undefined} /></div>}</div>;
 }
 
 /** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */
@@ -327,7 +327,7 @@ export function HostButton({ view, say, live }: { view: View; say: Live["say"]; 
 }
 
 /** The big screen, on a phone better opened elsewhere (`inHand`): anywhere by its address or here in a window of its own: the address shows the game and cannot lead it. */
-function ScreenButton({ view, code }: { view: View; code: string }) {
+function ScreenButton({ view, code, hint = t.wallHint }: { view: View; code: string; hint?: string }) {
   const [blocked, setBlocked] = useState(false);
   const here = (
     <button type="button" class={`btn ${view.screens || inHand() ? "quiet small" : ""}`} onClick={async () => setBlocked(!(await openProjector(code)))}>
@@ -336,7 +336,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
   );
   return (
     <>
-      <p>{t.wallHint}</p>
+      <p>{hint}</p>
       <p class="address"><b>{location.host}{address(`/screen/${code}`)}</b></p>
       <div class="row">
         <CopyLink text={location.origin + address(`/screen/${code}`)} label={t.copyScreen} said={t.copiedScreen} />

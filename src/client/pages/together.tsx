@@ -168,7 +168,7 @@ function SeenAs({ view, me, say, refused }: Pick<Props, "view" | "me" | "say" | 
             <h1><label for="name">{t.yourName}</label></h1>
             <NameField name={typed} onName={setTyped} wrong={refused === "taken" && name === tried ? t.nameTaken : ""} />
             <p class="fine">{t.seenOn}</p>
-            <button type="submit" class="btn big" disabled={!name}>{t.keepThisName}</button>
+            <button type="submit" class="btn big" disabled={!name}>{t.nicknameDone}</button>
           </form>
         </Dialog>
       )}

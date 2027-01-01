@@ -46,7 +46,7 @@ const called = (page: Page) => page.locator(".who-is-here .me").innerText();
 async function callMe(page: Page, name: string) {
   await button(page, "Change").click();
   await page.fill("#name", name);
-  await button(page, "Use this name").click();
+  await button(page, "Save").click();
   await page.locator("dialog").waitFor({ state: "detached" });
   expect(await called(page)).toBe(name);
 }

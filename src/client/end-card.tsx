@@ -74,7 +74,7 @@ export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign
 function Ranked({ view, who, board, score }: { view: View; who: Me; board: boolean; score: number }) {
   const onTop = useOnTop();
   const [rungs, setRungs] = useState<Rung[] | null>(null), [names, setNames] = useState(false);
-  const [typed, setTyped] = useName(who.name), name = nameOf(typed);
+  const [typed, setTyped] = useName(who.name || view.me!.name), name = nameOf(typed); // as they were called in the game, where an account has no name yet
   const { act, busy, failed } = useAct();
   const rank = async (name?: string) => {
     const game = by(view, who);

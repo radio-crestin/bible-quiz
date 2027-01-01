@@ -35,7 +35,6 @@ export const ONLINE = {
   // What strangers see them as, where no leaderboard does
   seenOn: ["Ceilalți jucători îți văd numele.", "The other players see your name."],
   seenOff: ["Ceilalți jucători nu îți văd numele.", "The other players don't see your name."],
-  keepThisName: ["Folosesc numele acesta", "Use this name"],
   topSet: ["Apar în clasamentul online", "Show me on the online leaderboard"],
   topSetOn: ["Oricine vede numele din joc, punctajul și câte ai știut.", "Anyone can see your name in the game, score and number of correct answers."],
   topOffAsk: ["Te scoatem din clasament? Rezultatele tale de acolo se șterg definitiv.", "Take you off the leaderboard? Your results there are deleted for good."],
@@ -50,7 +49,7 @@ export const ONLINE = {
   playToo: ["Joc și eu", "I'll play too"],
   wall: ["Ecran mare", "Big screen"],
   wallIfYouLike: ["Adaugă un televizor", "Add a TV"],
-  tvMakesRoom: ["Sunteți în aceeași încăpere? Când deschideți jocul pe televizor, se aude doar de acolo.", "Are you in the same room? Once the game is open on the TV, it sounds only from there."],
+  tvMakesRoom: ["Sunteți în aceeași încăpere? Deschide adresa în browserul televizorului, iar jocul se aude doar de acolo.", "In the same room? Open this address in the TV's browser, and the game sounds only from there."],
   wallHint: ["Ai un televizor sau un proiector? Deschide în browserul lui adresa de mai jos. Poți face asta și în timpul jocului.", "Got a TV or a projector? Open the address below in its browser. You can do that during the game, too."],
   openHere: ["Deschide aici", "Open it here"],
 
