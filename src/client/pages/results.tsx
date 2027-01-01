@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { OwnResult, Place, SoloGame } from "../../shared/results";
 import type { Text } from "../../shared/text";
 import { call, useWho, wordsOf } from "../api";
@@ -14,8 +14,13 @@ import { OnTop } from "./me";
 export function useLoad<T>(from: () => Promise<T>, by?: string) {
   const [got, setGot] = useState<T | null>(null);
   const [failed, setFailed] = useState("");
-  const load = async () => (setFailed(""), await from().then(setGot, (e) => setFailed(wordsOf(e))));
-  useEffect(() => void load(), [by]);
+  const turn = useRef(0);
+  const load = async () => {
+    const mine = ++turn.current, last = () => mine === turn.current; // an answer that comes late may be somebody else's
+    setFailed("");
+    await from().then((now) => last() && setGot(now), (e) => last() && setFailed(wordsOf(e)));
+  };
+  useEffect(() => (setGot(null), void load()), [by]);
   return { got, failed, load };
 }
 

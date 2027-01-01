@@ -1104,7 +1104,7 @@ describe("in a game", () => {
     await page.getByRole("button", { name: "Let's start sooner" }).click();
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 15_000 });
     friend.answer(1); // the question closes once everybody has answered
-    await end(page).getByText("Sign in to keep your points and your place in the ranking.").waitFor({ timeout: 25_000 });
+    await end(page).getByText("Make an account to keep your points and your place in the ranking.").waitFor({ timeout: 25_000 });
     expect([await board(), await page.locator("main.finish h1").innerText(), await end(page).locator(".moved").innerText()]).toEqual([[], "You won!", expect.stringMatching(/Your online score[\s\S]*1,020[\s\S]*\+20/)]);
     // The other one wants to play them again, and they see it beside their own button for that.
     const again = (await new Person().send("POST", "/api/online/again", { code, id: friend.joined!.id, token: friend.joined!.token })).body.code;

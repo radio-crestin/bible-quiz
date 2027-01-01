@@ -77,8 +77,8 @@ local("an online game moves the ratings of those with an account, once; the firs
   // The guest has a place too, which only they see, and which is their account's once they make one. No other key gives it.
   const none = "0".repeat(32);
   expect([await own(guest, key), (await own(guest)).points, (await own(guest, none)).points, (await guest.send("POST", "/api/ranking", { guest: "me" })).status]).toEqual([{ place: expect.any(Number), name: "", points: second.to, me: true }, 1000, 1000, 422]);
-  const made = await Person.signedUp("rang3"), claim = (who: Person, guest: string) => who.send("POST", "/api/me/rank", { guest }).then((r) => r.status);
-  expect([await claim(guest, key), await claim(made, none), await claim(made, key), await claim(made, key), await claim(ana, key)]).toEqual([401, 204, 204, 204, 204]);
+  const made = await Person.signedUp("rang3"), claim = async (who: Person, guest: string, of?: string) => (await who.send("POST", `/api/me/rank?of=${of ?? (await who.send("GET", "/api/me")).body?.id}`, { guest })).status;
+  expect([await claim(guest, key), await claim(made, none), await claim(made, key, "another"), await claim(made, key), await claim(made, key), await claim(ana, key)]).toEqual([401, 204, 409, 204, 204, 204]);
   expect([await points(made), (await own(made)).points, (await own(guest, key)).points, await points(ana)]).toEqual([second.to, second.to, 1000, won.to]);
   // What the game brought on its quiz's leaderboard goes to one account only.
   const other = await Person.signedUp("rang4"), top = (who: Person, name: string) => who.send("POST", `/api/games/${code}/top`, { ...g.joined!, name }).then((r) => r.status);

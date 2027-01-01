@@ -27,8 +27,8 @@ let claiming: Promise<void> | null = null;
 export const claimGuest = () => (claiming ??= (async () => {
   const guest = localStorage.getItem(GUEST);
   if (!guest || !me.value) return;
-  await call("POST", "/api/me/rank", { guest });
-  localStorage.removeItem(GUEST);
+  await call("POST", `/api/me/rank?of=${me.value.id}`, { guest });
+  if (localStorage.getItem(GUEST) === guest) localStorage.removeItem(GUEST);
 })().finally(() => (claiming = null)));
 me.watch(() => void (me.value && claimGuest().catch(() => {}))); // else the next page does it
 /** The best of all, and this person among them. */

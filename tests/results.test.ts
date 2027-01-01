@@ -160,22 +160,24 @@ test("somebody sees the three above and the one below, and who passed them or wa
   expect(await around(d1, "c")).toEqual(["1 Name of d 1035", "2  1030 me", "3 Name of b 1025"]);
 });
 
-test("the ranking is one list with whoever asks in it, by name only where the others see them; somebody without an account has a place too, which takes none from the others", async () => {
+test("the ranking is one list with whoever asks in it, by name only where the others see them; somebody without an account has a place too, which only they see", async () => {
   const { db, d1 } = await tables(), list = async (who: { userId?: string; guest?: string }) => (await ranking(d1, who)).map((r) => `${r.place} ${r.name || "-"} ${r.points}${r.me ? " me" : ""}`);
   expect([await list({}), await list({ userId: "a" }), await list({ guest: "g" })]).toEqual([["1 - 1000 me"], ["1 - 1000 me"], ["1 - 1000 me"]]); // nobody has played yet
   await db.run(`UPDATE "user" SET "topName" = 'Name of ' || id`);
   await moves(d1, { a: 30, b: 10, c: -10 });
   expect(await list({ userId: "b" })).toEqual(["1 Name of a 1030", "2 Name of b 1010 me", "3 Name of c 990"]);
-  for (const who of [{}, { userId: "d" }, { guest: "g" }]) expect(await list(who)).toEqual(["1 Name of a 1030", "2 Name of b 1010", "3 - 1000 me", "3 Name of c 990"]);
+  for (const who of [{}, { userId: "d" }, { guest: "g" }]) expect(await list(who)).toEqual(["1 Name of a 1030", "2 Name of b 1010", "3 - 1000 me", "4 Name of c 990"]);
   // A guest's games add up, each once, and never fall under nothing.
   const plays = (by: Record<string, number>, game: string = crypto.randomUUID()) => moveGuests(d1, game, Object.entries(by).map(([guest, by]) => ({ guest, by })), NOW);
   for (const by of [25, 25, 9]) expect([...(await plays({ g: by, h: -by }, "one game"))].sort()).toEqual([["g", [1000, 1025]], ["h", [1000, 975]]]);
   await plays({ g: 15, h: -5000 });
   expect([...(await guestRatingsOf(d1, ["g", "h", "i"]))]).toEqual([["g", 1040], ["h", 0], ["i", START]]);
-  expect([await list({ guest: "g" }), (await list({ userId: "a" })).length, (await list({ guest: "h" })).at(-1)]).toEqual([["1 - 1040 me", "1 Name of a 1030", "2 Name of b 1010", "3 Name of c 990"], 3, "4 - 0 me"]);
+  expect([await list({ guest: "g" }), (await list({ userId: "a" })).length, (await list({ guest: "h" })).at(-1)]).toEqual([["1 - 1040 me", "2 Name of a 1030", "3 Name of b 1010", "4 Name of c 990"], 3, "4 - 0 me"]);
   // Whoever took themselves off alone sees where they are.
   await db.run(`UPDATE "user" SET "onTop" = false WHERE id = 'a'`);
-  expect([await list({ userId: "a" }), await list({ userId: "b" })]).toEqual([["1 - 1030 me", "1 Name of b 1010", "2 Name of c 990"], ["1 Name of b 1010 me", "2 Name of c 990"]]);
+  expect([await list({ userId: "a" }), await list({ userId: "b" })]).toEqual([["1 - 1030 me", "2 Name of b 1010", "3 Name of c 990"], ["1 Name of b 1010 me", "2 Name of c 990"]]);
+  await plays({ even: 10 });
+  expect(await list({ guest: "even" })).toEqual(["1 - 1010 me", "1 Name of b 1010", "3 Name of c 990"]); // the same place for the same points
 });
 
 test("what somebody won and lost without an account goes to the first that they make, once, and is forgotten where the account has played already, or after 30 days", async () => {

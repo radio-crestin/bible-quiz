@@ -652,7 +652,7 @@ app.post("/api/ranking", async (c) => {
 /** What this browser won and lost online before there was an account. */
 app.post("/api/me/rank", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
-  const who = need(await meOf(c)), asked = z.object({ guest }).parse(await body(c));
+  const who = whoseThis(c, need(await meOf(c))), asked = z.object({ guest }).parse(await body(c));
   clock(c);
   await claimGuest(c.env.DB, who.id, asked.guest);
   return c.body(null, 204);

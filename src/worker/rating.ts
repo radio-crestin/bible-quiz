@@ -77,8 +77,8 @@ export async function ladderOf(db: Database, userId: string, from?: number): Pro
 }
 
 /**
- * The best of all, for everybody to see, and in the same list whoever asks, however far down. Without a name (""): nobody else sees them there, as they have no account, took themselves off, or never played online,
- * and then they take no place from the others. Whoever never played has what everybody begins with.
+ * The best of all, for everybody to see, and in the same list whoever asks, however far down. Without a name (""): nobody else sees them there, as they have no account, took themselves off, or never played online.
+ * The list that they see counts them too, as `ladderOf` does; nobody else's does. Whoever never played has what everybody begins with.
  */
 export async function ranking(db: Database, { userId, guest }: { userId?: string; guest?: string }): Promise<Rung[]> {
   const best = db.read.select({ id: rating.userId, place: sql<string>`rank() OVER (ORDER BY ${rating.points} DESC)`.mapWith(Number), name: user.topName, points: rating.points }).from(rating).innerJoin(user, eq(user.id, rating.userId)).where(shown).orderBy(sql`${rating.points} DESC, ${rating.at}`).limit(SHOWN);
@@ -87,8 +87,8 @@ export async function ranking(db: Database, { userId, guest }: { userId?: string
   const [top, [mine]] = await Promise.all([best, own]), all = top.map(({ id, place, name, points }): Rung => ({ place, name: name!, points, me: id === userId }));
   if (all.some((r) => r.me)) return all;
   const points = mine?.points ?? START, [ahead] = await db.read.select({ n: sql<string>`count(*)`.mapWith(Number) }).from(rating).innerJoin(user, eq(user.id, rating.userId)).where(and(shown, sql`${rating.points} > ${points}`));
-  const at = all.findIndex((r) => r.points <= points);
-  return all.toSpliced(at < 0 ? all.length : at, 0, { place: ahead!.n + 1, name: mine?.name ?? "", points, me: true });
+  const at = all.findIndex((r) => r.points <= points), behind = all.map((r) => (r.points < points ? { ...r, place: r.place + 1 } : r));
+  return behind.toSpliced(at < 0 ? all.length : at, 0, { place: ahead!.n + 1, name: mine?.name ?? "", points, me: true });
 }
 
 /** For the file with all that the site has about somebody. */
