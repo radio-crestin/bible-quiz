@@ -25,7 +25,8 @@
 /* A phone held sideways: the map at the left with the whole height, the rest beside it. */
 @media (orientation: landscape) and (max-height: 520px) {
   .map-scene { grid-template: "land says" minmax(0, 1fr) "land time" auto "land sides" auto / minmax(0, 1.25fr) minmax(0, 1fr); gap: 6px 18px; width: min(900px, 100%); padding: 2px 16px 8px; } .map-scene > .land-map { grid-area: land; } .map-says { grid-area: says; min-height: 0; } .map-time { grid-area: time; } .map-scene > .sides { grid-area: sides; }
-  .map-scene.suspense { grid-template: "end" minmax(0, 1fr) / 1fr; } .map-scene.suspense > .map-says { display: none; } .map-scene .map-end { grid-template: minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; } .finish .map-end .land-map { max-height: 70dvh; }
+  .map-scene.suspense { grid-template: "says" auto "end" minmax(0, 1fr) / 1fr; } .map-scene .map-end { grid-area: end; grid-template: minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; } .finish .map-end .land-map { max-height: 62dvh; }
+  .finish:has(.map-end) { width: min(760px, 100%); gap: 8px; padding-top: 0; } .finish:has(.map-end) h1 { font-size: 1.7rem; } .finish .map-end { grid-template: auto / minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; }
 }
 
 /* The host's page, and the country in the settings */
