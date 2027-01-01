@@ -11,7 +11,7 @@ export interface Sheet { rules: Rule[]; /** What rules ask of what is in an elem
 
 const PSEUDO = /::(before|after)$/;
 /** No finger does these, or they are of another page. */
-const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.wall\b|\.scene\b|\.big-|\.desk\b|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover/;
+const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.(?:wall|scene|desk)(?![\w-])|\.big-|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover/;
 /** What an element asks of its place among those beside it. */
 export const BESIDE = /^(first-child|last-child|nth-child\(\d+\))$/;
 

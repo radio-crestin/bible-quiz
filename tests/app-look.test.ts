@@ -69,6 +69,17 @@ test("letters measured by the box they are in, once it is known how wide that is
   expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
 });
 
+test("a part of a height that nobody knows is as high as what is in it", () => {
+  const world = made(".window { display: flex; flex-direction: column; max-height: 700px; } .known { display: flex; flex-direction: column; height: 700px; } .verse { flex: 1; min-height: 0; }");
+  expect(["window", "known"].map((name) => last(world, ["div", name], ["div", "verse"]).box.height)).toEqual([undefined, 0]);
+});
+
+test("rules for the big screen are left out, and what only begins with its name is not", () => {
+  const world = made(".wall p { color: #111; } .wall-card p { color: #222; } .desk .top p { color: #333; }");
+  expect(last(world, ["div", "wall desk"], ["div", "wall-card top"], ["p"]).text.color).toBe("#222");
+  expect(last(made("p { padding: 12px max(16px, calc((100% - 868px) / 2)); }"), ["p"]).box).toMatchObject({ paddingTop: 12, paddingLeft: 16, paddingRight: 16 });
+});
+
 test("words that have lines of their own", () => {
   const world = made(".loud small { display: block; } .way small { font-weight: 600; }");
   expect(["loud", "way"].map((name) => last(world, ["label", name], ["span"], ["small"]).apart)).toEqual([true, undefined]);

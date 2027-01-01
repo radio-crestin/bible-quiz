@@ -64,8 +64,8 @@ const units = (screen: Screen, size: number): Record<string, number> => ({
   px: 1, "": 1, em: size, rem: REM, vw: screen.width / 100, vh: screen.height / 100, dvh: screen.height / 100, svh: screen.height / 100, lvh: screen.height / 100, vmin: Math.min(screen.width, screen.height) / 100, vmax: Math.max(screen.width, screen.height) / 100,
   cqw: (screen.holder ?? screen.width) / 100, cqi: (screen.holder ?? screen.width) / 100, cqh: screen.height / 100, ch: size * 0.6, ms: 1, s: 1000, deg: 1, turn: 360, rad: 180 / Math.PI, fr: 1,
 });
-/** Works out "calc(100vw - 2 * max(16px, env(safe-area-inset-left)))". Nothing, if there is a word in it that is no number. */
-export function sum(text: string, screen: Screen, size: number): Sum | null {
+/** Works out "calc(100vw - 2 * max(16px, env(safe-area-inset-left)))". Nothing, if there is a word in it that is no number. `whole`: what "100%" is, where that has to be known. */
+export function sum(text: string, screen: Screen, size: number, whole?: number): Sum | null {
   const words = text.match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?[a-z%]*|[a-z-]+\(|[()+*/,-]|[a-z][\w-]*/gi);
   if (!words) return null;
   const by = units(screen, size);
@@ -114,7 +114,7 @@ export function sum(text: string, screen: Screen, size: number): Sum | null {
     }
     const [, n, unit = ""] = /^(-?[\d.]+(?:e-?\d+)?)([a-z%]*)$/i.exec(word) ?? [];
     if (n === undefined) return ((wrong = true), { px: 0, part: 0 });
-    if (unit === "%") return { px: 0, part: Number(n) };
+    if (unit === "%") return whole === undefined ? { px: 0, part: Number(n) } : { px: (Number(n) * whole) / 100, part: 0 };
     if (!(unit in by)) wrong = true;
     return { px: Number(n) * (by[unit] ?? 0), part: 0 };
   };
@@ -194,6 +194,7 @@ class Reading {
     if (px !== undefined) return void (box[name] = px);
     // "calc(100% + 2px)": a part of what it is in, and points. The phone takes one of them, so the points go where they come to the same.
     const both = sum(value, this.screen, this.env.size);
+    if (!both && /^(padding|margin)/.test(name)) { const room = sum(value, this.screen, this.env.size, this.screen.holder ?? this.screen.width); return void (room && (box[name] = room.px)); } // "max(16px, calc((100% - 868px) / 2))"
     if (!both?.part) return;
     if (/^(top|left|right|bottom)$/.test(name)) (box[name] = `${both.part}%`), (box[`margin${side(name)}`] = both.px);
     else if (name === "width" && both.part === 100) delete box.width, (this.its["align-self"] = "stretch");
@@ -267,6 +268,7 @@ class Reading {
       case "flex": {
         if (value === "none") return void Object.assign(box, { flexGrow: 0, flexShrink: 0, flexBasis: "auto" });
         const [grow = "1", shrink = "1", basis = "0"] = words(value);
+        this.its.part = basis === "0" && words(value).length < 3 ? "yes" : undefined; // a part of the height, and where that is not known, as high as what is in it
         const n = (one: string) => sum(one, this.screen, env.size)?.px ?? 0;
         return void Object.assign(box, value === "auto" ? { flexGrow: 1, flexShrink: 1, flexBasis: "auto" } : { flexGrow: n(grow), flexShrink: n(shrink), flexBasis: this.px(basis) ?? "auto" });
       }
@@ -528,7 +530,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   if (mode === "flex") {
     const row = !/^column/.test(reading.direction ?? "row");
     look.row = row;
-    Object.assign(box, { flexDirection: reading.direction ?? "row", ...(reading.wrap && reading.wrap !== "nowrap" && { flexWrap: reading.wrap }), ...(its["align-items"] && { alignItems: its["align-items"] }), ...(its["justify-content"] && { justifyContent: its["justify-content"] }), ...(its["align-content"] && { alignContent: its["align-content"] }) });
+    Object.assign(box, { flexDirection: reading.direction ?? "row", ...(reading.wrap && reading.wrap !== "nowrap" && { flexWrap: reading.wrap, alignContent: "stretch" }), ...(its["align-items"] && { alignItems: its["align-items"] }), ...(its["justify-content"] && { justifyContent: its["justify-content"] }), ...(its["align-content"] && { alignContent: its["align-content"] }) });
   } else if (mode === "grid") {
     const tracks = reading.tracks ? tracksOf(reading.tracks, reading) : [];
     if (reading.lines && words(reading.lines).every((one) => /^(minmax\(0, ?)?1fr\)?$/.test(one))) look.shares = true;
@@ -574,6 +576,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   // Whether its height is known before what is in it. The phone works out only once where the growing of a part begins, and keeps it when the part around it gets a height later (":has(.turn)"); said as a height, it is read each time.
   const shared = Boolean(around?.look.firm && !parent?.row && box.flexBasis === 0 && box.flexGrow > 0);
   if (typeof box.height === "number" || shared) look.firm = true;
+  if (its.part && !shared && !around?.look.firm && parent && !parent.row && box.flexBasis === 0) box.flexBasis = "auto";
   if (shared && box.height === undefined) Object.assign(box, { height: 0, flexBasis: "auto" });
   if (its.as) (look as Look & { as?: string }).as = its.as;
   const line = its.line === undefined || its.line === "inherit" ? base.line : /^[\d.]+$/.test(its.line) ? Number(its.line) : (reading.px(its.line) as number | undefined) !== undefined ? `${reading.px(its.line)}` : base.line;

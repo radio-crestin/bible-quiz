@@ -291,6 +291,8 @@ function apart(style: Props): [outer: Props, inner: Props] {
 }
 const MovingKey = Animated.createAnimatedComponent(Pressable);
 
+/** The letters of a word among others: how high its line is, says what it is in. Android would else make all lines as high as the last that says so. */
+const among = ({ text: { lineHeight: _, ...text } }: Look) => text;
 /** Any element that has no part of its own below. */
 export function Part({ tag, children: written, dangerouslySetInnerHTML: html, ref, ...props }: Props) {
   const children = html ? (htmlOf(html.__html) as ReactNode) : written;
@@ -320,8 +322,8 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (tag === "br") return <Text>{"\n"}</Text>;
   if (look.mode === "contents") return <Where.Provider value={boxed}>{inside(node, me, children)}</Where.Provider>;
   const boxy = look.mode !== "block" || (look.box.width !== undefined && look.box.height !== undefined) || look.box.position === "absolute";
-  if (up.inWords && tag === "button" && props.class === "link") return <Text ref={native} {...spoken} style={look.text} onPress={act}>{" "}<Where.Provider value={worded}>{children}</Where.Provider></Text>;
-  if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={look.text} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
+  if (up.inWords && tag === "button" && props.class === "link") return <Text ref={native} {...spoken} style={among(look)} onPress={act}>{" "}<Where.Provider value={worded}>{children}</Where.Provider></Text>;
+  if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={among(look)} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
   if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
@@ -336,7 +338,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (look.scroll) {
     const [outer, inner] = apart(style);
     return lift(
-      <ScrollView ref={(one: any) => { me.native = one?.getNativeScrollRef?.() ?? one; me.does.scrollTo = (y: number) => one?.scrollTo({ y, animated: false }); }} testID={id} {...spoken} horizontal={look.scroll === "x"} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" nestedScrollEnabled style={outer} contentContainerStyle={inner}
+      <ScrollView ref={(one: any) => { me.native = one?.getNativeScrollRef?.() ?? one; me.does.scrollTo = (y: number) => { one?.scrollTo({ y, animated: false }); requestAnimationFrame(() => one?.scrollTo({ y, animated: false })); /* just drawn, it has nothing to move yet */ }; }} testID={id} {...spoken} horizontal={look.scroll === "x"} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" nestedScrollEnabled style={outer} contentContainerStyle={inner}
         onScroll={({ nativeEvent }) => { me.does.scrollTop = () => nativeEvent.contentOffset.y; props.onScroll?.(happened(me)); }} scrollEventThrottle={100} onContentSizeChange={(_, high) => { me.does.scrollHeight = () => high; }}>{what}</ScrollView>,
     );
   }
