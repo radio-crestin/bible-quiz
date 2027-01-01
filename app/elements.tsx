@@ -7,7 +7,7 @@ import Svg, { Path, Polygon } from "react-native-svg";
 import { lang } from "../src/client/words";
 import { leaves, windows } from "./browser";
 import { Drawing } from "./drawing";
-import { flat, isWord } from "./flat";
+import { flat, isWord, nothingIn } from "./flat";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving, page } from "./handle";
 import { type Look, type Node, type Play, type Way, type World, inRowOf, meets, nodeOf, playOf } from "./look";
@@ -198,7 +198,7 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
       const from = i;
       while (i < kids.length && i - from < columns.length && !kids[i]!.place?.whole) i++;
       placed.push(
-        <View key={`r${from}`} style={{ position: "static", flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.shares && { flex: 1, minHeight: 0 }) }}>
+        <View key={`r${from}`} style={{ position: "static", flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.stand && { justifyContent: look.stand as "center" }), ...(look.shares && { flex: 1, minHeight: 0 }) }}>
           {columns.map(({ flex, width, grow }, n) => <View key={n} style={{ position: "static", ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1, ...(grow && { flexGrow: 1 }) }), alignItems: (look.across ?? "stretch") as "stretch" }}>{from + n < i ? kids[from + n]!.one : null}</View>)}
         </View>,
       );
@@ -210,7 +210,8 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
 }
 /** What a style sheet adds before or after what is in an element. */
 const Light = ({ look: { box, rays } }: { look: Look }) => <View pointerEvents="none" style={[box, { overflow: "hidden" }]}><Rays size={rays!} /></View>;
-const Extra = ({ look }: { look: Look }) => (look.rays ? <Light look={look} /> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
+const Extra = ({ look }: { look: Look }) => (look.rays ? <Light look={look} /> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <Plain look={look} />);
+function Plain({ look }: { look: Look }) { const ring = ringOf(look.box); return <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}{ring && <Frame box={look.box} ring={ring} />}</View>; }
 
 /** One colour in a shape of its own, also where that reaches out of its box. */
 function Shape({ look }: { look: Look }) {
@@ -261,7 +262,7 @@ export function attrsOf(tag: string, props: Props, state: string | undefined, ha
   if (state) (out ??= {})[state] = "";
   if (has) (out ??= {})[":has"] = has;
   if (wide) (out ??= {})[":wide"] = String(wide);
-  if (tag === "p" && (empty || !flat(props.children).length)) (out ??= {})[":empty"] = "";
+  if (tag === "p" && nothingIn(props.children, empty)) (out ??= {})[":empty"] = "";
   return out;
 }
 const keysOf = ({ tag, classes }: Pick<Node, "tag" | "classes">) => [tag, ...classes.map((name) => `.${name}`)];
@@ -326,6 +327,8 @@ const MovingKey = Animated.createAnimatedComponent(Pressable);
 
 /** The letters of a word among others: how high its line is, says what it is in. Android would else make all lines as high as the last that says so. */
 const among = ({ text: { lineHeight: _, ...text } }: Look) => text;
+/** A shape among words. The phone leaves it no room beside it: a box around both does. */
+export const spacedIn = (up: Around, { box }: Look, what: ReactElement) => (up.inWords && (Number(box.marginLeft) > 0 || Number(box.marginRight) > 0) ? <View>{what}</View> : what);
 /** Any element that has no part of its own below. */
 export function Part({ tag, children: written, dangerouslySetInnerHTML: html, ref, ...props }: Props) {
   const children = html ? (htmlOf(html.__html) as ReactNode) : written;
@@ -380,7 +383,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   }
   if (look.sized) { const [outer, inner] = apart(style); return lift(<View ref={native} testID={id} {...spoken} style={{ ...outer, ...(outer.position === "static" && { position: "relative" }) }}><View pointerEvents="box-none" style={{ position: "absolute", inset: 0, ...inner }}>{what}</View></View>); }
   const measured = look.holds ? me.does.wide : undefined;
-  return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</View>);
+  return lift(spacedIn(up, look, moves ? <Animated.View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} onLayout={measured} style={style}>{what}</View>));
 }
 /** Something that darkens all of the page behind what is written after it: it reaches far over every edge, and darkens what was lifted over the page, too. */
 const FAR = -3000;
@@ -414,7 +417,10 @@ export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
   const { node: { look } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
   if (look.hidden || !src) return null;
   const known = props.width && props.height ? Number(props.width) / Number(props.height) : ratio;
-  return <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={[box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
+  const { grey = 0, dark = 0 } = look.faded ?? {}, fades = look.faded && { position: "absolute", inset: 0 } as const;
+  const picture = <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={fades ? [fades, { width: "100%", height: "100%" }] : [box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
+  // An iPhone has no such filter for a picture of ours: what lies over it takes its colours and its light.
+  return !fades ? picture : <View style={[box, { overflow: "hidden", isolation: "isolate" }]}>{picture}{grey > 0 && <View style={[fades, { backgroundColor: "#808080", mixBlendMode: "saturation", opacity: grey }]} />}{dark > 0 && <View style={[fades, { backgroundColor: "#000", opacity: dark }]} />}</View>;
 }
 
 const KEYBOARD: Record<string, string> = { email: "email-address", number: "number-pad", tel: "phone-pad", url: "url", search: "web-search" };
@@ -461,7 +467,7 @@ function Writing({ tag, ref, ...props }: Props) {
   const box = [boxOf(look), /* code that makes a field as high as its words needs not here, where it grows by itself */ me.own.height !== undefined && { height: undefined }, wrong ? { borderColor: "#b3132b" } : null, near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }];
   // Only to be read, as a link that is shared: it begins at its beginning, and ends where the room does.
   if (props.readOnly) return <View ref={(one) => { me.native = one; }} testID={props.id ?? props.class} style={[boxOf(look), { justifyContent: "center" }]}><Text aria-label={props["aria-label"]} numberOfLines={1} style={[look.text, { lineHeight: undefined }]}>{value}</Text></View>;
-  const field = <TextInput ref={(one) => { input.current = one; if (!grows) me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, textAlignVertical: tag === "textarea" ? "top" : "center" }, grows ? { position: "absolute", inset: 0, paddingTop, paddingBottom } : box, /* Android has its own at the "start", which counts before "left" */ { paddingStart: paddingLeft, paddingEnd: paddingRight }]} value={value} editable={!props.disabled} multiline={tag === "textarea"} {...(grows && { scrollEnabled: maxHeight !== undefined })}
+  const field = <TextInput ref={(one) => { input.current = one; if (!grows) me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, letterSpacing: look.text.letterSpacing ?? 0 /* an iPhone gives a new field what the last one had */, textAlignVertical: tag === "textarea" ? "top" : "center" }, grows ? { position: "absolute", inset: 0, paddingTop, paddingBottom } : box, /* Android has its own at the "start", which counts before "left" */ { paddingStart: paddingLeft, paddingEnd: paddingRight }]} /* As in a browser: what a window asks for first has the cursor. A page does not bring the keys up by itself. */ autoFocus={Boolean(props.autoFocus) && windows.open > 0} value={value} editable={!props.disabled} multiline={tag === "textarea"} {...(grows && { scrollEnabled: maxHeight !== undefined })}
     placeholder={props.placeholder} placeholderTextColor={look.hint} maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : props.inputMode === "decimal" ? "decimal-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} returnKeyType={near === "next" ? "next" : props.enterKeyHint ?? (form ? "go" : undefined)} submitBehavior={tag === "textarea" ? undefined : near === "next" ? "submit" : "blurAndSubmit"}
     onChangeText={me.does.typed}
     onFocus={() => { page.near = me; page.sees(); setNear(form && form.writers().at(-1) !== me ? "next" : "go"); props.onFocus?.({ currentTarget: target, target }); }} onBlur={() => { setNear(null); props.onBlur?.({ currentTarget: target, target }); }}
@@ -512,11 +518,11 @@ export function Window({ tag, children, ref, onClose, onCancel: _, onClick: __, 
     const [up, down] = [Keyboard.addListener("keyboardDidShow", (e) => setKeys(e.endCoordinates.height)), Keyboard.addListener("keyboardDidHide", () => setKeys(0))];
     return () => { up.remove(); down.remove(); if (is.current) windows.open--; };
   }, []);
-  const whole = typeof box.height === "number", low = box.marginTop === "auto" && box.marginBottom === 0;
+  const whole = typeof box.height === "number", low = box.marginTop === "auto" && box.marginBottom === 0, high = typeof box.marginTop === "number" && box.marginBottom === "auto" ? box.marginTop : undefined;
   useOver(open ? (
     <View style={{ position: "absolute", inset: 0, zIndex: 20, paddingBottom: keys }}>
       <Animated.View style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", animationName: { from: { opacity: 0 } }, animationDuration: 200 }}><Pressable aria-hidden style={{ flex: 1 }} onPress={close} /></Animated.View>
-      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: low ? "flex-end" : "center", alignItems: "center", ...(!whole && { paddingTop: screen.top + 8, paddingBottom: screen.bottom + 8 }) }}>
+      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: low ? "flex-end" : high === undefined ? "center" : "flex-start", alignItems: "center", ...(!whole && { paddingTop: Math.max(screen.top + 8, high ?? 0), paddingBottom: screen.bottom + 8 }) }}>
         <Animated.View role="dialog" aria-modal aria-label={props["aria-label"]} style={{ width: box.width ?? "100%", ...(whole ? { height: box.height, maxHeight: "100%" } : { maxHeight: "100%" }), animationName: low || whole ? { from: { transform: [{ translateY: screen.height / 2 }], opacity: 0 } } : { from: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.94 }] } }, animationDuration: 300, animationTimingFunction: curve(low || whole ? "cubic-bezier(.2, .8, .3, 1)" : "cubic-bezier(.3, 1.4, .5, 1)") }}><Where.Provider value={where}>{children}</Where.Provider></Animated.View>
       </View>
     </View>

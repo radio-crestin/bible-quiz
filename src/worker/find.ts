@@ -1,7 +1,9 @@
+import { plain } from "../shared/text";
+
 /** What is looked for, in PostgreSQL's own language for searches. The words are kept by migrations/0003_search.sql. */
 
 /** Without capitals and marks, as the database keeps words: its plain() does the same. */
-export const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export { plain };
 export const wordsOf = (s: string) => plain(s).match(/[\p{Alphabetic}0-9]+/gu) ?? [];
 
 /** Where a word is looked for: any of a search's four places, such as "AB". */

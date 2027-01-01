@@ -248,7 +248,7 @@ export class Teams {
       team.size++;
       team.score += p.score;
       if ((p.result || p.score) && !went.get(team.n)!.has(small(p.name))) counted.set(team.n, counted.get(team.n)! + 1);
-      if (team.members && team.members.length < MEMBERS) team.members.push({ id: p.id, name: p.name, score: p.score });
+      if (team.members && !p.hidden && team.members.length < MEMBERS) team.members.push({ id: p.id, name: p.name, score: p.score });
     }
     const all = [...teams.values()];
     for (const team of all) {

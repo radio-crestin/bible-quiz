@@ -1,6 +1,7 @@
 import { isEnglish, languageOf, pageOf } from "../shared/address";
 import type { Lang } from "../shared/text";
 import { store } from "./store";
+import { BATTLE } from "./words-battle";
 import { LOOK } from "./words-look";
 import { MAKE } from "./words-make";
 import { MEDIA } from "./words-media";
@@ -22,6 +23,7 @@ const WORDS = {
   ...ONLINE,
   ...MEDIA,
   ...TEAMS,
+  ...BATTLE,
   ...TYPING,
   ...SHARE,
   back: ["Înapoi", "Back"],
@@ -64,7 +66,6 @@ const WORDS = {
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
-  joinHint: ["Introdu codul primit de la prietenii tăi", "Enter the code you got from your friends"],
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],
@@ -235,7 +236,6 @@ const WORDS = {
   withoutFull: ["Continuă în fereastră", "Stay in the window"],
   leaveScreen: ["Închide ecranul mare", "Close the big screen"],
   scan: ["Scanează cu telefonul", "Scan with your phone"],
-  withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
   scores: ["Clasament", "Leaderboard"],
@@ -526,7 +526,7 @@ const COUNTED = {
   chose: [["jucător a ales asta", "jucători au ales asta"], ["player chose this", "players chose this"]],
   unnamed: [["fără nume", "fără nume"], ["without a name", "without a name"]],
   game: [["joc", "jocuri"], ["game", "games"]],
-  robot: [["robot", "roboți"], ["robot", "robots"]],
+  region: [["regiune", "regiuni"], ["region", "regions"]],
   textSlide: [["slide cu text", "slide-uri cu text"], ["text slide", "text slides"]],
   rightAnswer: [["răspuns corect", "răspunsuri corecte"], ["right answer", "right answers"]],
   emptyRow: [["rând gol sărit", "rânduri goale sărite"], ["empty row skipped", "empty rows skipped"]],

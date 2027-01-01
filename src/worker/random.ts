@@ -1,17 +1,21 @@
 /** Draws the questions of a game that has others each time: from the ready quizzes as they are in the database now, so whatever is corrected or removed there is so here too. */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { questionSearch, quiz as quizzes, quizSearch } from "../db/schema";
+import { questionPlay, questionRank, questionSearch, quiz as quizzes, quizSearch } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import { THEMES } from "../shared/limits";
+import { NEW, type Taste } from "../shared/memory";
 import { type Question, question } from "../shared/quiz";
 import { type Draw, drawOf, drawTitle } from "../shared/random";
+import { partsTitle } from "../shared/parts";
 import type { Text } from "../shared/text";
 import { BOOKS } from "../shared/bible";
 import { plain } from "./find";
 import type { Played } from "./game";
 import { line } from "./line";
+import { easeIn } from "./ranks";
+import { arrange } from "./order";
 import { Refused } from "./quizzes";
 
 /** The parts of the Bible, by where each ends in the list of its books, and how much of a mix comes from each: the stories more than the short books. */
@@ -55,28 +59,38 @@ const drawing = line(4, 200);
 /** Which of the ready quizzes it draws from: never the general ones, whose sample may hold a question that was removed everywhere else. `about` has only small letters, digits and dashes: see drawOf. */
 const within = (about: string | null) => (!about ? "^(rc-(?!general-)|eb-)" : (THEMES as readonly string[]).includes(about) ? `^rc-${about}-` : `^rc-${about}(-[0-9]+)?$`);
 
-export function draw(db: Database, { count, about }: Draw, seen: Iterable<string> = []): Promise<Question[]> {
+const WIDER = 1.7; // so many times as many as are asked are chosen for their mix, and of those the ones that are as hard as they should be
+/** Questions for whoever has this taste, in the order in which they are asked. Those that they had lately come only when there is nothing else, and a few that they missed come again. */
+export function drawFor(db: Database, { count, about, parts }: Draw, { seen = [], missed = [], level = NEW.level }: { seen?: Iterable<string>; missed?: readonly string[]; level?: number } = {}): Promise<{ slides: Question[]; ease: Record<string, number> }> {
   const before = [...seen];
   return drawing(async () => {
     // Some hundred at random are enough to choose a good mix from, and few enough to read quickly.
     const { read } = db, holder = alias(quizzes, "holder"), sources = db.read.selectDistinct({ asked: sql<string>`unnest(${quizSearch.asks})`.as("asked") }).from(quizSearch).where(sql`${quizSearch.id} ~ ${within(about)}`).as("ready");
+    const among = (some: readonly string[]) => sql`${questionSearch.id} = ANY(${list(some)}::text[])`;
     const chosen = read.select({ id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth }).from(sources)
       .innerJoin(questionSearch, eq(questionSearch.id, sources.asked)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
-      .orderBy(sql`${questionSearch.id} = ANY(${list(before)}::text[])`, sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
-    const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text` }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId));
-    const some = results.map(({ id, slide }) => ({ ...(JSON.parse(slide) as Question), id })).filter((q) => !slideProblems(q).length);
+      .leftJoin(questionRank, eq(questionRank.question, questionSearch.id)).where(parts && sql`${questionRank.part} = ANY(${list(parts)}::text[])`)
+      .orderBy(sql`NOT ${among(missed)}`, among(before), sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
+    const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text`, ease: easeIn }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId))
+      .leftJoin(questionRank, eq(questionRank.question, chosen.id)).leftJoin(questionPlay, eq(questionPlay.question, chosen.id));
+    const some = results.map(({ id, slide }) => ({ ...(JSON.parse(slide) as Question), id })).filter((q) => !slideProblems(q).length), ease = new Map(results.map((r) => [r.id, r.ease]));
     if (!some.length) throw new Refused("missing");
+    const again = new Set(missed), had = new Set(before), eased = (q: Drawn) => ({ q, ease: ease.get(q.id)! });
+    const others = some.filter((q) => !again.has(q.id)), fresh = others.filter((q) => !had.has(q.id)).length;
+    const mixed = mix(others, fresh >= count ? Math.min(fresh, Math.round(count * WIDER)) : count, had), old = missed.flatMap((id) => some.find((q) => q.id === id) ?? []);
+    const asked = arrange(mixed.map(eased), old.map(eased), count, level);
     // How long a question stays open goes by its words, as in the ready quizzes.
-    return mix(some, count, new Set(before)).map((q) => question.parse({ ...q, seconds: undefined }));
+    return { slides: asked.map(({ q }) => question.parse({ ...q, seconds: undefined })), ease: Object.fromEntries(asked.map(({ q, ease }) => [q.id, ease])) };
   });
 }
+export const draw = async (db: Database, what: Draw, seen: Iterable<string> = []): Promise<Question[]> => (await drawFor(db, what, { seen })).slides;
 
 /** A quiz that somebody put together on the home page, by its name; null when it is not one. */
-export async function drawn(db: Database, quizId: string): Promise<(Played & { quizId: string }) | null> {
+export async function drawn(db: Database, quizId: string, taste?: Taste): Promise<(Played & { quizId: string }) | null> {
   const asked = drawOf(quizId);
   if (!asked) return null;
-  const { about } = asked;
-  const slides = await draw(db, asked);
-  const subject = !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
-  return { quizId, title: drawTitle(slides.length, subject), slides, auto: true };
+  const { about, parts } = asked;
+  const { slides, ease } = await drawFor(db, asked, taste);
+  const subject = parts ? partsTitle(parts) : !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
+  return { quizId, title: drawTitle(slides.length, subject), slides, ease, auto: true };
 }

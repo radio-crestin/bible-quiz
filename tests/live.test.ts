@@ -293,6 +293,70 @@ describe.concurrent("a live game", () => {
     expect([one.at(-1).right, two.at(-1).right, two.at(-1).points]).toEqual([true, false, 0]);
   }, 30_000);
 
+  test("a battle for a map: whoever answered best takes the region they choose on their phone, everybody sees it, and who won the last ones only at the end", async () => {
+    const asks = Array.from({ length: 10 }, (_, i) => ({ ...quiz.slides[0], text: t(`Întrebarea ${i}`, `Question ${i}`) })), person = await Person.signedUp("harta");
+    const start = async (slides: unknown[], battle: string) => person.send("POST", "/api/games", { quizId: (await person.send("POST", "/api/quizzes", { ...quiz, slides })).body.id, battle });
+    expect([(await start(asks.slice(1), "RO")).status, (await start(asks, "XX")).status]).toEqual([422, 422]); // too few questions, and a map that isn't there
+    const { code, token } = (await start(asks, "RO")).body;
+    const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" });
+    const [p1, p2] = (await Promise.all([1, 2].map(() => Seat.player(code)))) as [Seat, Seat], all = [host, screen, p1, p2], land = (s: Seat) => s.view!.battle!.land!;
+    await host.until((s) => s.view?.names?.length === 2);
+    p1.say({ t: "battle", country: "HU" }); // only the host changes the map
+    host.say({ t: "battle", country: "MD" });
+    await Promise.all(all.map((s) => s.until((x) => x.view?.battle?.country === "MD")));
+    host.next();
+    await together("map", -1, ...all);
+    const [one, two] = [p1, p2].map((s) => s.view!.me!.team!) as [number, number];
+    expect([one, two].sort()).toEqual([0, 1]);
+    /** Both answer, only this one right; the host goes on, up to the map. */
+    const round = async (index: number, best: Seat) => {
+      host.next();
+      await together("open", index, ...all);
+      await Bun.sleep(Math.max(0, p1.view!.opensAt - Date.now()) + 50);
+      for (const s of [p1, p2]) s.answer(s === best ? 1 : 0);
+      await together("reveal", index, ...all);
+      host.next();
+      await together("map", index, ...all);
+    };
+    await round(0, p2);
+    const { pick } = p2.view!.battle!, region = pick!.from!.at(-1)!;
+    expect([pick!.side, p1.view!.battle!.pick!.side, p1.view!.battle!.pick!.from, screen.view!.battle!.pick!.from]).toEqual([two, two, undefined, undefined]);
+    p1.say({ t: "take", region }); // it isn't theirs to choose
+    p2.say({ t: "take", region: land(p2).owners.indexOf(two) }); // it is theirs already
+    p2.say({ t: "take", region });
+    await Promise.all(all.map((s) => s.until((x) => x.view?.battle?.took?.length === 1)));
+    for (const s of all) expect([land(s).owners[region], s.view!.battle!.took]).toEqual([two, [{ region, side: two, from: -1 }]]);
+    expect(screen.view!.teams!.map(({ n, score }) => [n, score])).toEqual([[two, 6], [one, 5]]); // five each to begin with
+    // The next eight, which nobody answers: the map stays as it is.
+    await host.until((s) => s.view!.next === "slide");
+    for (let index = 1; index < 9; index++) for (const phase of ["ready", "open", "reveal", "map"] as const) {
+      host.next();
+      await host.phase(phase, index);
+      await Bun.sleep(170); // a socket may say 30 things in 5 seconds
+    }
+    expect(land(host).owners.filter((side) => side === two)).toHaveLength(6);
+    // The last one is for two regions. Nobody else hears whose they are before the end.
+    const before = land(host).owners.filter((side) => side === two).length, heard = [host, screen, p1].map((s) => s.heard.length);
+    await round(9, p2);
+    for (let n = 0; n < 2; n++) {
+      await p2.until((s) => Boolean(s.view!.battle!.pick?.from) && s.view!.battle!.pick!.left === 2 - n);
+      p2.say({ t: "take", region: p2.view!.battle!.pick!.from![0]! });
+    }
+    await p2.until((s) => s.view!.battle!.took?.length === 2);
+    await screen.until((s) => Boolean(s.view!.battle!.secret));
+    [host, screen, p1].forEach((s, n) => s.heard.slice(heard[n]).map((m) => JSON.parse(m)).filter((m) => m.t === "view" && m.phase === "map").forEach((m) => {
+      expect([m.battle.pick?.side, m.battle.took ?? [], m.battle.land.owners.filter((side: number) => side === two).length, m.battle.secret]).toEqual([undefined, [], before, true]);
+    }));
+    host.next();
+    await Promise.all(all.map((s) => s.phase("podium")));
+    for (const s of all) expect([s.view!.battle!.took!.map((x) => x.side), s.view!.teams![0]]).toMatchObject([[two, two], { n: two, rank: 1, score: before + 2 }]);
+  }, 60_000);
+
+  test("the country that Cloudflare names is told only to whoever asks, and nothing else is taken for one", async () => {
+    const where = async (said?: string) => (await new Person().send("GET", "/api/where", undefined, said === undefined ? {} : { "cf-ipcountry": said })).body;
+    expect(await Promise.all([where("DE"), where("XX"), where("T1"), where("<b>"), where()])).toEqual([{ country: "DE" }, { country: null }, { country: null }, { country: null }, { country: null }]);
+  });
+
   test("the clock closes a question nobody answers", async () => {
     const { code, token } = await game(ana, quick);
     const host = await Seat.open(code, { role: "host", token });

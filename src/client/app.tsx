@@ -10,8 +10,10 @@ import { Panel } from "./pages/panel";
 import { Forgot } from "./pages/password";
 import { Play } from "./pages/play";
 import { AllQuizzes, QuizPage } from "./pages/quiz";
+import { Ranking } from "./pages/ranking";
 import { MyResults, Top } from "./pages/results";
 import { path } from "./route";
+import { WayIn } from "./start";
 import { tell } from "./steps";
 import { useStore } from "./store";
 import { Nowhere, onStage } from "./ui";
@@ -22,8 +24,10 @@ export type Pages = [RegExp, (part: string) => preact.JSX.Element, "stage" | "pa
 /** Those of who plays and who hosts from a phone: the app has them too (app/). The rest is in main.tsx. */
 export const PAGES: Pages = [
   [/^\/$/, () => <Home />, "page"],
+  [/^\/play$/, () => <WayIn />, "stage"],
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
+  [/^\/top$/, () => <Ranking />, "page"],
   [/^\/top\/([\w-]+)$/, (id) => <Top key={id} quizId={id} />, "page"],
   [/^\/quiz\/([\w-]+)$/, (id) => <QuizPage key={id} id={id} />, "page"],
   [/^\/quizzes(?:\/([\w-]+))?$/, (theme) => <AllQuizzes theme={theme} />, "page"],

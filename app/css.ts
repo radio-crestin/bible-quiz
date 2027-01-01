@@ -8,7 +8,7 @@ export interface Part { tag?: string; id?: string; classes?: string[]; attrs?: [
 /** `at`: the conditions of the screen. `weight`: which of two rules counts. `last`: the element it is about is the last part. */
 /** What is before what is in an element, after it, or in a field where nothing is written yet. */
 export type Pseudo = "before" | "after" | "placeholder";
-export interface Rule { at?: string; parts: Part[]; pseudo?: Pseudo; weight: number; says: [name: string, value: string][] }
+export interface Rule { at?: string; /** It holds only where the box that measures what is in it ("container-type") is at most so many points wide. */ within?: number; parts: Part[]; pseudo?: Pseudo; weight: number; says: [name: string, value: string][] }
 export interface Sheet { rules: Rule[]; /** What rules ask of what is in an element: ":has(> .btn)". A first part with `up` is right in it. */ asks: Record<string, Part[]>; frames: Record<string, [at: number, says: [string, string][]][]> }
 
 const PSEUDO = /::(before|after|placeholder)$/;
@@ -102,7 +102,7 @@ const ofHere = (selector: string) => selector.replace(/:(is|not|where)\(([^()]*)
 const USUAL = "a { text-decoration: underline; } b, strong { font-weight: bolder; } small { font-size: .8333em; }";
 export const usual = (): Sheet => { const sheet = read(USUAL, { rules: [], asks: {}, frames: {} }); for (const rule of sheet.rules) rule.weight = -1; return sheet; };
 
-export function read(css: string, sheet: Sheet, at?: string): Sheet {
+export function read(css: string, sheet: Sheet, at?: string, within?: number): Sheet {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
   for (let i = 0; i < text.length; ) {
     const open = text.indexOf("{", i);
@@ -111,7 +111,11 @@ export function read(css: string, sheet: Sheet, at?: string): Sheet {
     i = close + 1;
     if (head.startsWith("@media")) {
       const when = head.slice("@media".length).trim();
-      if (!/hover|print|forced-colors|pointer: fine|reduced-motion/.test(when)) read(block, sheet, at ? `${at} and ${when}` : when);
+      if (!/hover|print|forced-colors|pointer: fine|reduced-motion/.test(when)) read(block, sheet, at ? `${at} and ${when}` : when, within);
+    } else if (head.startsWith("@container")) {
+      const most = /^@container\s*\(max-width:\s*([\d.]+)px\)$/.exec(head)?.[1];
+      if (!most) throw new Error(`A question about a box that the app can't read: ${head}`);
+      read(block, sheet, at, Number(most));
     } else if (head.startsWith("@keyframes")) {
       const name = head.slice("@keyframes".length).trim();
       sheet.frames[name] = [];
@@ -130,7 +134,7 @@ export function read(css: string, sheet: Sheet, at?: string): Sheet {
         const parts = partsOf(bare);
         const ask = (all: Part[]) => { for (const { has = [], is = [], not = [] } of all) { for (const name of has.flat()) sheet.asks[name] ??= partsOf(name); for (const among of [...is, not]) among.forEach(ask); } };
         ask(parts);
-        for (const [more, its] of byWeight(says)) if (its.length) sheet.rules.push({ ...(at && { at }), parts, ...(pseudo && { pseudo }), weight: weigh(parts) + more, says: its });
+        for (const [more, its] of byWeight(says)) if (its.length) sheet.rules.push({ ...(at && { at }), ...(within && { within }), parts, ...(pseudo && { pseudo }), weight: weigh(parts) + more, says: its });
       }
     }
   }

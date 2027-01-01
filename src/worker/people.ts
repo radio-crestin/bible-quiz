@@ -1,3 +1,6 @@
+import { KNOWN } from "../shared/memory";
+import { rememberedOf } from "./memory";
+import { ratingOf } from "./rating";
 import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
 import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, result, session, user, verification, wish, wishLimit } from "../db/schema";
 import type { Database } from "../host/db";
@@ -33,7 +36,7 @@ export const setOnTop = (db: Database, who: Viewer, onTop: boolean) =>
 /** All the site holds about a person but their quizzes, for them to keep. What signs them in (the scrambled password, the cookies' keys) is only named. */
 export async function everythingAbout(db: Database, who: Viewer) {
   const { read } = db;
-  const [[me], accounts, sessions, assistants, files, games, [looksAfter], [searches], alone, ranked] = await Promise.all([
+  const [[me], accounts, sessions, assistants, files, games, [looksAfter], [searches], alone, remembered, ranked, rated] = await Promise.all([
     read.select({ email: user.email, name: user.name, onTop: user.onTop, topName: user.topName, createdAt: user.createdAt }).from(user).where(eq(user.id, who.id)),
     read.select({ providerId: account.providerId, accountId: account.accountId, createdAt: account.createdAt }).from(account).where(eq(account.userId, who.id)),
     read.select({ createdAt: session.createdAt, expiresAt: session.expiresAt }).from(session).where(eq(session.userId, who.id)),
@@ -43,7 +46,9 @@ export async function everythingAbout(db: Database, who: Viewer) {
     read.select({ at: owner.addedAt }).from(owner).innerJoin(user, eq(owner.email, sql`lower(${user.email})`)).where(and(eq(user.id, who.id), PROVEN)), // whoever only typed that email learns nothing from this
     read.select({ n: wishLimit.searches }).from(wishLimit).where(eq(wishLimit.userId, who.id)),
     keptGames(db, who.id),
+    rememberedOf(db, who.id),
     read.select({ quiz: quiz.id, name: result.name, points: result.score, right: result.hits, alone: result.alone, at: result.at }).from(result).innerJoin(quiz, eq(quiz.id, result.quizId)).where(eq(result.userId, who.id)).orderBy(desc(result.at)),
+    ratingOf(db, who.id),
   ]);
   const { email, name, onTop, topName, createdAt } = me!;
   return {
@@ -53,6 +58,8 @@ export async function everythingAbout(db: Database, who: Viewer) {
     },
     ...(looksAfter && { looksAfterThisDomainSince: new Date(looksAfter.at) }),
     ...(searches && { searchesADay: searches.n }),
+    ...(remembered && { answers: { level: remembered.level, questions: Object.entries(remembered.known).map(([question, [right, day]]) => ({ question, known: right >= KNOWN, lastAnswer: new Date(day * 86_400_000).toISOString().slice(0, 10) })) } }),
+    ...(rated && { rating: { points: rated.points, onlineGames: rated.games, lastGame: new Date(rated.at).toISOString() } }),
     signedIn: sessions.map((s) => ({ since: s.createdAt, until: s.expiresAt })),
     assistants: assistants.map((a) => ({ name: a.name, mayDo: a.scopes, since: a.createdAt })),
     gamesOpened: games.map((g) => ({ code: g.code, at: new Date(g.at).toISOString() })), // the last two days: src/worker/hosting.ts

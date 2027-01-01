@@ -16,6 +16,8 @@ export interface Look {
   hidden?: boolean; mode: Mode; row: boolean;
   /** The columns of a grid, as parts of the room or by what is in them. */
   columns?: { flex?: number; width?: number; grow?: boolean }[];
+  /** Where they stand together, when they leave some of the room. */
+  stand?: string;
   /** What each of a grid's children does across its cell. */
   across?: string;
   /** The rows of a grid, where they are not all alike. */
@@ -50,7 +52,11 @@ export interface Look {
   sized?: boolean;
   /** One that would go with the words around it, but has lines of its own. */
   apart?: boolean;
+  /** A button of no other kind: its words stand in its middle. */
+  words?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
+  /** A picture without so much of its colours, and so much darker: from 0 to 1. */
+  faded?: { grey: number; dark: number };
   before?: Look; after?: Look; content?: string;
   paint?: Paint;
   /** The colour of what a field asks for while nothing is written in it. */
@@ -344,6 +350,7 @@ class Reading {
       case "visibility": Object.assign(box, value === "hidden" ? { opacity: 0, pointerEvents: "none" } : {}); return;
       case "pointer-events": box.pointerEvents = value === "none" ? "none" : "auto"; return;
       case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.screen, env.size)?.px ?? 1; if (value === "auto") delete box.aspectRatio; else box.aspectRatio = n(wide!) / n(high); return; }
+      case "filter": { const part = (name: string) => { const said = new RegExp(`${name}\\(([\\d.]+)\\)`).exec(value)?.[1]; return said === undefined ? undefined : Number(said); }; this.look.faded = value === "none" ? undefined : { grey: part("grayscale") ?? 0, dark: 1 - (part("brightness") ?? 1) }; return; }
       case "object-fit": this.look.fit = value === "cover" ? "cover" : "contain"; return;
       case "translate": case "rotate": case "scale": case "transform": this.turned[name] = value === "none" ? undefined : value; return;
       case "transform-origin": box.transformOrigin = this.within(value); return;
@@ -510,8 +517,8 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
   const key = `${tag}|${named}|${attrs === NONE ? "" : JSON.stringify(attrs)}|${style ? JSON.stringify(style) : ""}`, known = up?.kids.get(key);
   if (known) return known;
   const classes = named.split(/\s+/).filter(Boolean), node = { tag, id: attrs.id, classes, attrs, up, kids: new Map<string, Node>(), world } as unknown as Node;
-  const its = world.find(tag, classes).filter((rule) => meets(node, rule.parts)), own = style ? Object.entries(style).filter(([, value]) => value !== undefined && value !== null).map(([name, value]): [string, string] => [name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), typeof value === "number" && !name.startsWith("--") && !/^(opacity|zIndex|flex|fontWeight|lineHeight|order|scale)/.test(name) ? `${value}px` : String(value)]) : [];
   const from = up?.env ?? { size: REM, vars: {}, text: {}, line: 1.35 };
+  const its = world.find(tag, classes).filter((rule) => (rule.within === undefined || (from.holder ?? world.screen.width) <= rule.within) && meets(node, rule.parts)), own = style ? Object.entries(style).filter(([, value]) => value !== undefined && value !== null).map(([name, value]): [string, string] => [name.startsWith("--") ? name : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), typeof value === "number" && !name.startsWith("--") && !/^(opacity|zIndex|flex|fontWeight|lineHeight|order|scale)/.test(name) ? `${value}px` : String(value)]) : [];
   const worn = (says: [string, string][][], pseudo?: Pseudo, parent = up): { env: Env; look: Look } => {
     // Its names first, as every other word may use them; then the size of its letters, as "em" is a part of it.
     const base = pseudo ? node.env : from, vars = { ...base.vars };
@@ -548,7 +555,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   const { look, its, display, env } = reading, { box, text } = look;
   // A button of no other kind holds its words in its middle.
   const plain = node.tag === "button" && !pseudo && !/flex|grid|contents/.test(display);
-  if (plain) (its["align-items"] ??= "center"), (its["justify-content"] ??= "center");
+  if (plain) (its["align-items"] ??= "center"), (its["justify-content"] ??= "center"), (look.words = true);
   if (/^(block|flex|grid)$/.test(display)) look.apart = true;
   const mode: Mode = plain || /flex/.test(display) ? "flex" : /grid/.test(display) ? "grid" : display === "contents" ? "contents" : "block";
   look.mode = mode;
@@ -569,6 +576,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
       // Columns as wide as what is in them share what room is left, unless another takes it.
       const shares = tracks.every((one) => !one.flex) && (its["justify-content"] ?? "stretch") === "stretch";
       if (tracks.length > 1) look.columns = shares ? tracks.map((one) => (one.width === undefined ? { grow: true } : one)) : tracks;
+      if (tracks.length > 1 && !shares && its["justify-content"] !== "stretch") look.stand = its["justify-content"];
       look.across = its["justify-items"];
       if (tracks.length > 1) delete look.rows;
       // One under the other: across is what CSS calls "justify", down is "align".
@@ -587,6 +595,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     else if (parent.mode === "grid" && !parent.columns) { if (across) box.alignSelf = across; if (parent.shares && box.height === undefined) Object.assign(box, { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: box.minHeight ?? 0 }); }
     else if (parent.columns) { if (across) box.alignSelf = across; if ((self ?? parent.box.gridAlign) === "stretch" && box.height === undefined) box.flexGrow = 1; }
     if (inRow && box.flexShrink === undefined && box.width === undefined) box.flexShrink = 1; // as in CSS, where words in a line give way
+    if (parent.words && /^(flex|grid)$/.test(display) && box.width === undefined && box.flexGrow === undefined) box.flexGrow = 1; // no words: it takes all the room, as in any other box
     if (parent.mode === "block" && !box.alignSelf && (/^inline/.test(display) || (BLOCK_ENDS.has(node.tag) && !/^(block|flex|grid)$/.test(display) && box.width === undefined))) box.alignSelf = { center: "center", right: "flex-end" }[base.text.textAlign as string] ?? "flex-start";
     // Of a row that is only as wide as what is in it, a share of the room is a share of nothing.
     if (parent.row && box.flexBasis === 0 && parent.box.width === undefined && parent.box.minWidth === undefined && /^(flex-start|center|flex-end)$/.test(parent.box.alignSelf ?? "")) box.flexBasis = "auto";

@@ -3,8 +3,10 @@
  * tests/tables.test.ts compares the two. No table but `mail`, `wish` and the live ones names its part of the database: each domain has its own (src/sites.ts).
  */
 import { type SQL, sql } from "drizzle-orm";
-import { type AnyPgColumn, bigint, boolean, customType, doublePrecision, index, integer, jsonb, PgSchema, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, customType, doublePrecision, index, integer, jsonb, PgSchema, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { MediaKind, Standing, Wrong } from "../shared/media";
+import type { Part } from "../shared/parts";
+import type { Level } from "../shared/ranks";
 
 const time = () => timestamp({ withTimezone: true });
 /** Milliseconds, or any whole number that may pass two thousand million. */
@@ -124,6 +126,17 @@ export const game = pgTable("game", {
   id: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), way: text().notNull(), began: whole().notNull(), ended: whole(), how: text().$type<"finished" | "stopped" | "left">(),
   players: integer().notNull(), seen: integer().notNull(), questions: integer().notNull(), score: integer(),
 }, (t) => [index("game_began").on(t.began.desc()), index("game_quiz").on(t.quizId)]);
+
+/** What an account got right and wrong, and how hard each question is for everybody: migrations/0014_remembered.sql. */
+export const memory = pgTable("memory", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), level: doublePrecision().notNull(), known: text().notNull(), at: whole().notNull() });
+export const questionPlay = pgTable("question_play", { question: text().primaryKey(), asked: integer().notNull(), hits: integer().notNull() });
+/** What each of them is about and how hard we think it is, once for all domains: migrations/0016_rating.sql. src/worker/ranks.ts fills it. */
+export const questionRank = shared.table("question_rank", { question: text().primaryKey(), part: text().$type<Part>(), level: smallint().$type<Level>().notNull() }, (t) => [index("question_rank_part").on(t.part)]);
+
+/** How good each account is at playing online: migrations/0016_rating.sql. */
+export const rating = pgTable("rating", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), points: integer().notNull(), games: integer().notNull(), at: whole().notNull(), game: text().notNull(), was: integer().notNull() }, (t) => [index("rating_points").on(t.points.desc())]);
+/** The same of somebody without an account, by the hash of their browser's key: migrations/0018_guest_rating.sql. */
+export const guestRating = pgTable("guest_rating", { guest: text().primaryKey(), points: integer().notNull(), games: integer().notNull(), at: whole().notNull(), game: text().notNull(), was: integer().notNull() }, (t) => [index("guest_rating_at").on(t.at)]);
 
 /** Questions of the ready quizzes that are wrong or doubtful, and what the site's owner decided about them. What each part holds: migrations/0009_doubts.sql. */
 export const doubt = pgTable("doubt", {

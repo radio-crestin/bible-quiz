@@ -1,10 +1,10 @@
 /** @jsxImportSource react */
 /** Drawings: an icon, a sign, a QR code; and a map, whose parts have looks of their own in the style sheets, move, and are pressed. */
-import { type ReactElement, type ReactNode, memo, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, memo, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
-import { attrsOf, boxOf, curve, happened, heard, tagOf, useNode } from "./elements";
+import { Where, attrsOf, boxOf, curve, happened, heard, spacedIn, tagOf, useNode } from "./elements";
 import { flat } from "./flat";
 import { type Handle, Matrix } from "./handle";
 import { type Node, type Paint, type Way, nodeOf } from "./look";
@@ -17,7 +17,7 @@ const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(
 const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
 
 export function Drawing({ tag: _, children, ref, ...props }: Props) {
-  const { node, me } = useNode("svg", props), { look } = node, { viewBox } = props, { width: across, height: down, ...box } = look.box;
+  const up = useContext(Where), { node, me } = useNode("svg", props), { look } = node, { viewBox } = props, { width: across, height: down, ...box } = look.box;
   const [left = 0, top = 0, wide = 1, high = 1] = String(viewBox ?? "0 0 1 1").split(/[\s,]+/).map(Number), ratio = Number(box.aspectRatio) || wide / high;
   // From the drawing's own units to the screen's points: as large as there is room for, in the middle of it.
   me.does.matrix = () => { const its = me.getBoundingClientRect(), by = Math.min(its.width / wide, its.height / high); return new Matrix(by, its.x + (its.width - wide * by) / 2 - left * by, its.y + (its.height - high * by) / 2 - top * by); };
@@ -33,7 +33,7 @@ export function Drawing({ tag: _, children, ref, ...props }: Props) {
   // Inside its own edges, as a browser draws it.
   const edge = (a: string, b: string) => (Number(look.box[a]) || 0) + (Number(look.box[b]) || 0), [x, y] = [edge("paddingLeft", "paddingRight"), edge("paddingTop", "paddingBottom")];
   if (x || y) return <View style={{ ...boxOf(look), alignItems: "center", justifyContent: "center" }} aria-hidden={props["aria-hidden"] ? true : undefined}><Svg viewBox={viewBox} width={Number(width ?? 24) - x} height={Number(height ?? 24) - y} color={look.text.color as string} fill={fill}>{lines(children)}</Svg></View>;
-  return <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>;
+  return spacedIn(up, look, <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>);
 }
 
 /** One part of a drawing with the look that the style sheets give it. */

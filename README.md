@@ -15,10 +15,10 @@ Everyone plays on their own phone, in one room or anywhere, with a big screen if
 
 ## How to play
 
-1. **Open [concurs.versete-biblice.ro](https://concurs.versete-biblice.ro)** and pick a quiz. You need no account and nothing to install.
-2. **Choose how:** alone, with friends, or online with whoever is there.
+1. **Open [concurs.versete-biblice.ro](https://concurs.versete-biblice.ro)** and press **Play**. You need no account and nothing to install. The questions are others each time; a quiz on one subject is in the list of quizzes.
+2. **Choose the game:** win the regions of a map, or play a quiz for points. **Then with whom:** other players, who have a minute to join unless you start without them, or your friends, online or in the same room.
 3. **Call your friends in:** send them the link, let them scan the QR code, or tell them the 6 digits.
-4. **Answer on your phone.** The faster you are right, the more points you get. The right answer comes with its Bible verse.
+4. **Answer on your phone.** The faster you are right, the more points you get. On the map, whoever answered best picks a region. The right answer comes with its Bible verse.
 
 <div align="center">
 

@@ -3,7 +3,7 @@ import { media, canGoBack, ground, scrolls, windows } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
 import { setOptions } from "expo-splash-screen";
-import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentType, Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BackHandler, Keyboard, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, experimental_LayoutConformance as AsInCSS, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMe } from "../src/client/api";
@@ -11,12 +11,20 @@ import { App } from "../src/client/app";
 import type { Sheet } from "./css";
 import { type Around, OverHost, Where, Worlds, boxOf, hasIn } from "./elements";
 import { Ground } from "./ground";
-import { Handle, page as drawn } from "./handle";
+import { Handle, type Made, page as drawn } from "./handle";
 import { openedBy } from "./links";
 import { nodeOf, worldOf } from "./look";
+import { beside } from "./preact";
 import { Safe, stands } from "./safe";
 
 const sheet = require("./.made/sheet.json") as Sheet, Site = App as unknown as ComponentType;
+
+/** What is drawn beside the page: src/client/code.tsx. */
+function Beside() {
+  const [, draw] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => { beside.news = draw; }, []);
+  return [...beside.all].map(([place, what]) => <Fragment key={(place as Made).key}>{what}</Fragment>);
+}
 
 /** The website's screens, in place of a page: what is under them, they themselves, and what lies over them. */
 function Screen() {
@@ -65,6 +73,7 @@ function Screen() {
           <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { drawn.longer.forEach((look) => look()); drawn.news(); }} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>
           </ScrollView>
+          <Beside />
         </OverHost>
       </Where.Provider>
     </Worlds.Provider>

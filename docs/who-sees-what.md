@@ -42,15 +42,21 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /hymns/:name` | anyone | One of the site's own hymns, for the app | |
 | `GET /tunes/:name` | anyone | One of the tunes that the game plays, for the app | |
 | `GET /api/site` | anyone | Whether Google and Apple sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
+| `GET /api/now` | anyone | How many people are in games or about to play, and how many wait for others online: two numbers | |
+| `POST /api/ranking` | anyone | The best at playing online: the names that they have on the leaderboards, and their ratings. Nobody who took themselves off, or has no name there. And their own place among them, which nobody else is told: by their account, or without one by the random key of their browser | |
+| `GET /api/where` | anyone | The country that Cloudflare sees the asker in, for the map of a battle: theirs alone, and kept nowhere | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
 | `POST /api/steps` | anyone | Nothing, not even whether it was counted | Counts a step, with nothing about who took it |
 | `GET /api/me` | anyone | The person's own account; to a visitor, nothing | |
 | `POST /api/forgot` | anyone | Nothing: the answer is the same whether there is such an account or not | Sends that address a link for a new password |
 | `POST /api/forgot/link` | anyone | Whether an emailed link still works | |
+| `POST /api/me/memory` | signed in | What they themselves got right and wrong, on all their devices, for their own next questions | Adds what this device knows |
 | `POST /api/me/name` | signed in | | Their nickname, and their name on the leaderboards where the page said so beside it |
 | `POST /api/me/top` | signed in | | Whether they are on the leaderboards. Off, their results leave them at once |
-| `GET /api/me/rank` | signed in | Their own place among all, and those of whoever is just above and just below: the place, the points added up, and the name shown on the leaderboards. Not whose account | |
+| `GET /api/me/rank` | signed in | Their own place among all who play online, with the three above and the one below: the place, the rating, the name shown on the leaderboards, and who passed them or was passed in their last game. Not whose account | |
+| `POST /api/me/rank` | signed in | | What the browser with this key won and lost online without an account becomes theirs, if they have played nothing online yet; else it is forgotten |
+| `POST /api/me/rated` | signed in | The key that says to one online game whose rating it moves. The others in it are not told | |
 | `GET /api/me/data` | signed in | All that is kept about them | |
 | `GET /api/me/alone` | signed in | The finished games they played alone, that their own account keeps | |
 | `DELETE /api/me/alone` | signed in | | One of those games of theirs, or all |
@@ -80,7 +86,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/reports` | signed in | What players reported in one's own quizzes, without who wrote it | |
 | `POST /api/reports/dismiss` | signed in | | Those reports |
 | `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
-| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz, one's own, or one whose maker shared its link |
+| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz, one's own, or one whose maker shared its link, for points or for a country's map |
 | `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
 | `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
@@ -90,8 +96,9 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
 | `POST /api/games/:code/keep` | signed in | Whether their account has it now: a finished game that they played alone, as whoever has its player's key | Keeps it with their account |
 | `POST /api/games/:code/top` | signed in | | Puts a finished game, as whoever has its player's key, on the quiz's leaderboard: once, for one account, under the name that stood beside the words that say so. The points come from the game |
-| `GET /api/online` | anyone | The public quizzes where people wait to play, and how many | |
-| `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz |
+| `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |
+| `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz, for a country's map, or for questions from the parts of the Bible that they chose; or leaves one that others wait in with only the parts that all of them chose |
+| `POST /api/online/again` | anyone | The code of the lobby where the rematch starts | As whoever has its player's key: says to the others of an online game that is over that they want a rematch, and opens its lobby if the quiz is still public |
 | `POST /api/results/key` | signed in | The key that says to an online game of one quiz which account plays, unless it took itself off the leaderboards | The name it is shown under there, typed beside the words that say so |
 | `GET /api/results` | anyone | The account's own results on the leaderboards, and those that this browser won before they belonged to accounts | |
 | `DELETE /api/results` | anyone | | The same: takes them off. An account's only from a page that was drawn for it, and while it is signed in |
@@ -117,6 +124,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/admin/doubts` | owner | The questions of the ready quizzes that are wrong or doubtful, each with its reason and proposal, and those already decided | |
 | `POST /api/admin/doubts/decide` | owner | How many quizzes changed | Corrects that question, keeps it, or takes it out of the ready quizzes |
 | `POST /api/admin/doubts/undo` | owner | | Takes such a decision back |
+| `GET /api/admin/questions` | owner | Each of the site's own questions: how many people were right and wrong, how hard we think it is, and how hard it is by both. Nothing of who | |
 | `GET /api/admin/notes` | owner | The notes that this domain's owners wrote for themselves on questions. No other address gives any of them | |
 | `GET /api/admin/notes/list` | owner | The same, each with its question and a quiz that has it | |
 | `PUT /api/admin/notes` | owner | The note as it is now | Writes, changes or takes away the note on one question |
@@ -176,7 +184,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `hello`, `lang`, `clock` | anyone |
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
-| `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `ready`, `name`, `answer`, `take`, `gone`, `leave` | player |
 | `call`: in the lobby, in the app, their phone tells them when the game starts, or need not. Nobody is shown which phone; it is forgotten as the game starts, and with the player | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
@@ -185,7 +193,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
-| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `move`, `end` | host |
+| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `battle`, `move`, `end` | host |
 
 The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 
@@ -201,4 +209,4 @@ What each is told, and when, is the table `TOLD` in `tests/who.test.ts`: every f
 - The warm-up questions reach the players with their right answers: they earn nothing, and one with the words of a question of the game itself is left out.
 - Signing up says when an email has an account already: without that, a person could not tell why they get no further. Signing in and "Forgot your password?" don't say it.
 - Anyone with an account can read a public quiz with its right answers, also while it is played somewhere: public quizzes are there to make others from.
-- The title of a game is told to whoever types its code, so that they know it is the right one.
+- The title of a game is told to whoever types its code, so that they know it is the right one; online also which map it is for, so that whoever comes too late goes on to the next one.

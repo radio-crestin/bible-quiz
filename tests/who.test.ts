@@ -106,11 +106,13 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/me": () => ["/api/me", undefined, 200],
   "POST /api/forgot": () => ["/api/forgot", { email: hers.email, lang: "ro" }, 204],
   "POST /api/forgot/link": () => ["/api/forgot/link", { token: "nu-exista" }, 200],
+  "POST /api/me/memory": () => [`/api/me/memory?of=${her.id}`, { level: 1, at: 1, known: { "rc-1": [0, 1] } }],
   "POST /api/me/name": () => [`/api/me/name?of=${her.id}`, { name: "Alt nume" }],
   "POST /api/me/top": () => [`/api/me/top?of=${her.id}`, { onTop: true }],
   "GET /api/me/data": () => [`/api/me/data?of=${her.id}`],
   "GET /api/me/alone": () => ["/api/me/alone"],
   "DELETE /api/me/alone": () => [`/api/me/alone?of=${her.id}`],
+  "GET /api/where": () => ["/api/where", undefined, 200],
   "GET /api/quizzes": () => [`/api/quizzes?ids=${her.quiz}`, undefined, 200],
   "GET /api/quizzes/:id/page": () => [`/api/quizzes/${her.quiz}/page`, undefined, 404],
   "GET /api/listed": () => ["/api/listed", undefined, 200],
@@ -148,10 +150,15 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games/:code/reports": () => [`/api/games/${her.code}/reports`, { ...wrongSeat(), question: her.asked, answer: "Altul" }],
   "POST /api/games/:code/keep": () => [`/api/games/${her.code}/keep`, wrongSeat()],
   "POST /api/games/:code/top": () => [`/api/games/${her.code}/top`, { ...wrongSeat(), name: "Altul" }],
+  "GET /api/now": () => ["/api/now", undefined, 200],
   "GET /api/online": () => ["/api/online", undefined, 200],
   "POST /api/online": () => ["/api/online", { quizId: her.quiz }, 404],
+  "POST /api/online/again": () => ["/api/online/again", { code: her.code, ...wrongSeat() }, 404],
   "POST /api/results/key": () => ["/api/results/key", { quizId: READY, name: "Altul" }],
   "GET /api/me/rank": () => ["/api/me/rank"],
+  "POST /api/me/rank": () => ["/api/me/rank", { guest: "0".repeat(32) }],
+  "POST /api/me/rated": () => ["/api/me/rated", { code: her.code }],
+  "POST /api/ranking": () => ["/api/ranking", {}, 200],
   "GET /api/results": () => ["/api/results", undefined, 200],
   "DELETE /api/results": () => ["/api/results", undefined, 204],
   "GET /api/tools": () => ["/api/tools", undefined, 200],
@@ -173,6 +180,7 @@ const TRY: Record<string, () => Ask> = {
   "GET /api/admin/sites": () => ["/api/admin/sites"],
   "POST /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }], // and off again by the next one
   "DELETE /api/admin/owners": () => ["/api/admin/owners", { email: LOOKS_AFTER }],
+  "GET /api/admin/questions": () => ["/api/admin/questions"],
   "GET /api/admin/doubts": () => ["/api/admin/doubts"],
   "POST /api/admin/doubts/decide": () => ["/api/admin/doubts/decide", { id: her.asked, decision: "out", was: slide(her.asked) }],
   "POST /api/admin/doubts/undo": () => ["/api/admin/doubts/undo", { id: her.asked }],
@@ -237,7 +245,7 @@ describe("a quiz whose maker shared its link", () => {
     for (const by of [visitor, dan]) {
       expect((await by.send("GET", `/api/quizzes/${id}`)).status).toBe(by === dan ? 404 : 401); // its right answers
       for (const at of [`/quiz/${id}.md`, `/api/quizzes/${id}/top`]) expect([at, (await by.raw("GET", at)).status]).toEqual([at, 404]);
-      expect((await by.send("POST", "/api/online", { quizId: id })).status).toBe(404); // strangers are not brought to it
+      for (const battle of [undefined, "RO"]) expect([battle, (await by.send("POST", "/api/online", { quizId: id, battle })).status]).toEqual([battle, 404]); // strangers are not brought to it, nor to a map with it
       for (const at of ["/sitemap.xml", "/quizzes/made", "/llms.txt", `/api/quizzes?ids=${id}`, `/api/quizzes?search=${title}`]) expect([at, (await (await by.raw("GET", at)).text()).includes(id)]).toEqual([at, false]);
     }
 
@@ -440,20 +448,20 @@ const TOLD: Record<keyof View, Kind[]> = {
   t: ALL, role: ALL, code: ALL, way: ALL, title: ALL, phase: ALL, index: ALL, total: ALL, questions: ALL, opensAt: ALL, closesAt: ALL, since: ALL, now: ALL,
   players: ALL, answered: ALL, screens: ALL, slide: ALL, icons: ALL, warmUp: ALL, next: ALL, teamLimit: ALL,
   names: NAMED, top: NAMED, teams: NAMED, teamNames: NAMED, moreNames: PLAY, unnamed: PLAY, moreTeams: [...PLAY, "screen"], me: PLAY,
-  quizId: [...PHONES, "host"], robotsAt: PHONES, expected: PHONES, held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
+  quizId: [...PHONES, "host"], held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: ["screen"], solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
   stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
-  apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
+  battle: NAMED /* and online to a phone, but its country alone: tests/random.test.ts */, apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */
 const SAY: { [T in ToServer["t"]]: (index: number, other: string) => Omit<Extract<ToServer, { t: T }>, "t"> } = {
   hello: () => ({ role: "host", token: "nu-e-al-lui" }), lang: () => ({ lang: "en" }), clock: () => ({ c: 1 }), join: () => ({ name: "Altul" }),
-  ready: () => ({}), invited: () => ({ sent: true }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), call: () => ({ phone: { system: "android", token: "a-phone-of-nobody-at-all" } }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
+  ready: () => ({}), name: () => ({ name: "Altul" }), answer: (index) => ({ index, choice: [0] }), leave: () => ({}), gone: () => ({}), away: () => ({ on: true }), call: () => ({ phone: { system: "android", token: "a-phone-of-nobody-at-all" } }), whoChose: () => ({}), warmUp: () => ({}), warmAll: () => ({ on: true }), places: () => ({}), suggest: () => ({ quizId: "rc-people-joseph-1" }), watched: (index) => ({ index }),
   create: () => ({}), quit: () => ({}), ask: () => ({ team: 0 }), answerTo: (_, id) => ({ id, yes: true }), enter: () => ({ key: "x" }),
   next: (index) => ({ phase: "lobby", index }), auto: () => ({ on: true }), leaderboard: () => ({ every: 1 }), again: () => ({}),
   room: () => ({ apart: true }), mute: () => ({ on: true }), hear: () => ({ on: true }), music: () => ({ choice: "none", loud: 1, off: false }), lead: () => ({ plays: true }), read: () => ({ place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } }), kick: (_, id) => ({ id }),
-  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
+  teams: () => ({ teams: 3 }), limit: () => ({ players: 3 }), teamNames: () => ({ names: ["Altii"] }), battle: () => ({ country: "RO" }), take: () => ({ region: 0 }), move: (_, id) => ({ id, team: 1 }), end: () => ({}),
 };
 const MAY: Record<string, Kind[]> = { anyone: ALL, player: PLAY, leader: ["host", "opener"], host: ["host", "opener"] };
 

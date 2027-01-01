@@ -17,3 +17,8 @@ export function flat(children: ReactNode): ReactNode[] {
   add(children, "");
   return all;
 }
+/** Whether an element has nothing in it (":empty"). `blank`: what was in it until now drew nothing at all; words that came since are always something. */
+export function nothingIn(children: ReactNode, blank: boolean): boolean {
+  const all = flat(children);
+  return blank ? !all.some(isWord) : !all.length;
+}

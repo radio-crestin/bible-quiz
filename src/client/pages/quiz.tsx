@@ -7,6 +7,7 @@ import { Cover, Picture } from "../art";
 import { Source, namesSources } from "../find";
 import { pictureOf } from "../pictures";
 import { path, toPlace, toWhereLeft } from "../route";
+import { Shelf } from "../shelf";
 import { Ways } from "../start";
 import { useStore } from "../store";
 import { Icon, Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
@@ -40,7 +41,7 @@ export function QuizPage({ id }: { id: string }) {
     <Page look="quiz-page" title={<Words of={title} />} lead={underTitle(quiz, l)}>
       <section class="card quiz-play">
         {pictureOf(id) ? <Picture src={`/pictures/${subjectOf(id)}.webp`} /> /* as the server wrote it, so that it loads once */ : <Cover seed={id}><Words of={title} /></Cover>}
-        <Ways quiz={{ id, title, public: !byLink }} />
+        <Ways quiz={{ id, title, public: !byLink, questions: quiz.questions }} />
       </section>
       {owner && <p><a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{t.edit}</a></p>}
       {!byLink && <section class="card quiz-asks">
@@ -69,7 +70,7 @@ function List({ of }: { of: Theme | "all" }) {
   useEffect(() => void (got && (toWhereLeft() || toPlace(location.hash))), [got]); // back from a quiz, or by a link to one of its subjects
   if (failed) return <Trouble why={failed} again={load} />;
   return (
-    <Page look="listed" title={inList(of, "title", l)} lead={inList(of, "lead", l)}>
+    <Page look="listed" title={inList(of, "title", l)} lead={inList(of, "lead", l)} first={of === "all" && <Shelf />}>
       {got ? <div class="listed-in" dangerouslySetInnerHTML={{ __html: of === "all" ? themesOf(got as Subjects[], l) : groupsOf(got as Group[], l) }} /> : <Loading />}
     </Page>
   );

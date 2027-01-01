@@ -1,3 +1,4 @@
+import type { Country } from "../shared/battle";
 import { useEffect } from "preact/hooks";
 import type { Question, Quiz } from "../shared/quiz";
 import type { AdminQuizFull } from "../worker/admin";
@@ -5,7 +6,9 @@ import type { QuizCard, QuizFull, Subject } from "../worker/quizzes";
 import type { Text } from "../shared/text";
 import type { Viewer } from "../worker/auth";
 import { type Order, type Report, type Sort, ownWay } from "../shared/protocol";
+import { isRandom } from "../shared/random";
 import { dropGame, keepPass, passOf, passes } from "./live";
+import { forget, tasteFor } from "./memory";
 import { go } from "./route";
 import { tell, tellSaved } from "./steps";
 import { store, useStore } from "./store";
@@ -108,9 +111,14 @@ export function useWho() {
 const asked = (of: object) => new URLSearchParams(Object.entries(of).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
 /** Where the browser keeps the name last played with: see mine.ts. */
 export const LAST_NAME = "bq:name";
-/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees the name it played with. */
+/** Where it keeps what strangers see its player as, and what the site gave for that: see mine.ts. */
+export const SEEN_AS = "bq:seen-as", GIVEN = "bq:seen-as:given";
+/** What the points of this browser's player in the ranking go by, while they have no account: a random key, made with their first online game. */
+export const GUEST = "bq:guest";
+/** Signed out, or deleted: whoever comes next to this computer doesn't get the games that this account leads, nor its place in them, nor sees or is given the names it played with. */
 export function signedOut() {
-  localStorage.removeItem(LAST_NAME);
+  for (const name of [LAST_NAME, SEEN_AS, GIVEN, GUEST]) localStorage.removeItem(name);
+  forget();
   for (const { as, code } of passes()) if (as === "host" && passOf(code, as)?.by) dropGame(code);
   me.set(null);
 }
@@ -154,7 +162,7 @@ export const reports = {
 /** Another quiz in the same room: everyone in it stays. */
 export async function changeGame(code: string, quizId: string) {
   const pass = passOf(code, "host")!;
-  await call("PUT", `/api/games/${code}/quiz`, { quizId, token: pass.token });
+  await call("PUT", `/api/games/${code}/quiz`, { quizId, token: pass.token, taste: isRandom(quizId) ? tasteFor(pass.alone === true) : undefined });
   keepPass(code, "host", { ...pass, quizId });
 }
 
@@ -189,8 +197,9 @@ export function willPlay(code: string) {
 }
 
 /** Opens a new room and takes this browser to a place in the game; or, for who just hosts it, to its controls. */
-export async function startGame(quizId: string, { replace = false, hosts = false, alone = false, apart = false } = {}) {
-  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone, apart });
+export async function startGame(quizId: string, { replace = false, hosts = false, alone = false, apart = false, battle }: { replace?: boolean; hosts?: boolean; alone?: boolean; apart?: boolean; battle?: Country } = {}) {
+  const taste = isRandom(quizId) ? tasteFor(alone) : undefined;
+  const { code, token, ...game } = await call<{ code: string; token: string; hosts: boolean }>("POST", "/api/games", { quizId, friends: !hosts && !alone && "unless-aloud", alone, apart, battle, taste });
   const plays = !game.hosts;
   keepPass(code, "host", { token, quizId, plays, alone, by: me.value?.id });
   go(plays ? `/${code}` : `/host/${code}`, { replace });

@@ -9,7 +9,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { uuid } from "expo";
 import { AccessibilityInfo, AppState, Dimensions, Image, Platform, Share, Vibration } from "react-native";
 import { Film } from "./film";
-import { Made, page as drawn } from "./handle";
+import { Made, type Matrix, page as drawn } from "./handle";
 import { APP_NAME, SITE } from "./site";
 
 type Told = (event: any) => void;
@@ -86,7 +86,7 @@ world.document = {
   ...page, get visibilityState() { return looks ? "visible" : "hidden"; }, title: "", activeElement: null,
   documentElement: { lang: "ro", dataset: { name: APP_NAME } },
   querySelector: (what: string) => (what === "dialog[open]" ? (windows.open ? {} : null) : drawn.top?.querySelector(what) ?? null), querySelectorAll: (what: string) => drawn.top?.querySelectorAll(what) ?? [], getElementById: () => null, createElement: (what: string) => (what === "video" ? new Film() : new Made()),
-  body: { get className() { return ground.look; }, set className(look: string) { if (look === ground.look) return; ground.look = look; ground.dispatchEvent({ type: "look" }); } },
+  body: { appendChild: <T,>(one: T) => one, get className() { return ground.look; }, set className(look: string) { if (look === ground.look) return; ground.look = look; ground.dispatchEvent({ type: "look" }); } },
 };
 Object.assign(world, window);
 const size = () => { const { width, height } = Dimensions.get("window"); Object.assign(world, { innerWidth: width, innerHeight: height, scrollY: 0 }); };
@@ -104,12 +104,20 @@ world.CSS ??= { supports: (what: string, how?: string) => /field-sizing/.test(`$
 // Chance, from the phone's own source of it: of each name only the 12 bytes that hold nothing else.
 world.crypto ??= { randomUUID: () => uuid.v4(), getRandomValues: (all: Uint8Array) => { for (let i = 0; i < all.length; i += 12) { const hex = uuid.v4().replace(/-/g, ""); for (let j = 0; j < 12 && i + j < all.length; j++) all[i + j] = parseInt((hex.slice(0, 12) + hex.slice(20)).slice(j * 2, j * 2 + 2), 16); } return all; } };
 world.DOMException ??= class extends Error { constructor(text = "", name = "Error") { super(text); this.name = name; } };
+world.DOMPoint ??= class { constructor(readonly x = 0, readonly y = 0) {} matrixTransform(by: Matrix) { return by.of(this.x, this.y); } };
 for (const name of ["IntersectionObserver", "ResizeObserver"]) world[name] ??= class { observe() {} disconnect() {} };
 world.requestIdleCallback ??= (then: () => void) => setTimeout(then, 1);
 
 // What a form holds, for whoever asks for it by the form: `new FormData(form)`. Any other is the phone's own.
 const Data = globalThis.FormData;
 world.FormData = function (form?: { does?: { fields?: Map<string, string> } }) { const fields = form?.does?.fields; return fields ? { get: (name: string) => fields.get(name) ?? null, [Symbol.iterator]: () => fields[Symbol.iterator]() } : new Data(); };
+
+// The phone's engine knows no names of countries: those of the maps are in the app, in both languages. Of a language's tag only the country is asked.
+const COUNTRIES = require("./.made/countries.json") as Record<string, Record<string, string>>;
+word(Intl, {
+  DisplayNames: class { private all: Record<string, string>; constructor([lang]: string[]) { this.all = COUNTRIES[lang!] ?? {}; } of(code: string) { return this.all[code] ?? code; } } as never,
+  Locale: class { region: string | undefined; constructor(tag: string) { this.region = /-([A-Z]{2})\b/.exec(tag)?.[1]; } maximize() { return this; } } as never,
+});
 
 const beat = (ms: number | number[]) => {
   if (Array.isArray(ms)) Vibration.vibrate(Platform.OS === "android" ? [0, ...ms] : ms.map((one, i) => (i % 2 ? one : 0)).filter((_, i) => i % 2));

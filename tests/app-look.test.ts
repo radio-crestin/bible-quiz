@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
-import { flat } from "../app/flat";
+import { flat, nothingIn } from "../app/flat";
 import { Matrix } from "../app/handle";
 import { linesOf } from "../app/measure";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
@@ -98,6 +98,29 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
 test("letters measured by the box they are in, once it is known how wide that is", () => {
   const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
   expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
+});
+
+test("a rule for a narrow box holds only in one that is known to be so narrow", () => {
+  const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } .short { display: none; } @container (max-width: 115px) { .short { display: inline; } }");
+  expect(([{}, { ":wide": "140" }, { ":wide": "130" }] as Record<string, string>[]).map((wide) => Boolean(last(world, ["div", "", wide], ["span", "short"]).hidden))).toEqual([true, true, false]);
+  expect(() => made("@container (orientation: landscape) { p { color: red; } }")).toThrow("can't read");
+});
+
+test("in a button words stand in the middle, and a layout of its own takes all the room", () => {
+  const world = made(".sheet { display: block; width: 100%; } .graph { display: grid; } .row { display: flex; }"), grow = (button: string, ...child: [string, string]) => last(world, ["button", button], child).box.flexGrow;
+  expect([grow("sheet", "div", "graph"), grow("sheet", "b", "word"), grow("row", "div", "graph")]).toEqual([1, undefined, undefined]);
+  expect(last(world, ["button", "sheet"]).box.justifyContent).toBe("center");
+});
+
+test("columns as wide as what is in them stand where they are told to, and else share the room", () => {
+  const world = made(".moved { display: grid; grid-template-columns: auto auto; justify-content: center; } .both { display: grid; grid-template-columns: auto auto; }"), look = (named: string) => last(world, ["div", named]);
+  expect([look("moved").stand, look("moved").columns]).toEqual(["center", [{}, {}]]);
+  expect([look("both").stand, look("both").columns]).toEqual([undefined, [{ grow: true }, { grow: true }]]);
+});
+
+test("a picture that loses its colours and its light says how much of each", () => {
+  const world = made(".off { filter: grayscale(1) brightness(.6); } .on { filter: none; }");
+  expect([last(world, ["img", "off"]).faded, last(world, ["img", "on"]).faded]).toEqual([{ grey: 1, dark: 0.4 }, undefined]);
 });
 
 test("a part of a height that nobody knows is as high as what is in it", () => {
@@ -224,6 +247,15 @@ test("lines are counted as they will be drawn", () => {
   expect(linesOf("unbreakable", 60, 100)).toBe(Infinity);
 });
 
+test("on the way into a game, pictures are only so high as what a phone's own edges leave: every answer is above the bar", async () => {
+  const sheet = await sheetOf();
+  const heights = (height: number, top: number, bottom: number) => {
+    const world = worldOf(sheet, { ...PHONE, width: 402, height, top, bottom }), of = (...path: [string, string][]) => path.reduce<Node | null>((up, [tag, named]) => nodeOf(up, world, tag, named), null)!.look.box.height as number, way: [string, string][] = [["body", "stage"], ["main", "way-in"]];
+    return [of(...way, ["button", "cat"]), of(...way, ["button", "pick of-game"], ["span", "its-picture"])].map(Math.round);
+  };
+  for (const height of [874, 914]) expect(heights(height, 62, 34)).toEqual(heights(height - 62 - 34, 0, 0));
+});
+
 test("all of the website's own style sheets can be read", async () => {
   const sheet: Sheet = await sheetOf(), world = worldOf(sheet, PHONE);
   expect(sheet.rules.length).toBeGreaterThan(1500);
@@ -257,4 +289,10 @@ test("what stands in groups, one in another, has keys of its own, which stay whe
   expect(new Set(all.map(([, key]) => key)).size).toBe(7);
   expect(keys(false)).toEqual(all.filter(([tag]) => tag !== "i"));
   expect(flat(["a", 1, " b"])).toEqual(["a1 b"]);
+});
+
+test("a message that was empty is there once it has words, and what draws nothing is empty", () => {
+  const draws = h(() => null, null);
+  expect([nothingIn("", false), nothingIn("", true), nothingIn("No game has this code.", true)]).toEqual([true, true, false]);
+  expect([nothingIn(draws, false), nothingIn(draws, true)]).toEqual([false, true]);
 });

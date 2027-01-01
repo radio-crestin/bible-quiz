@@ -1,3 +1,4 @@
+import type { BattleView, Country } from "./battle";
 import type { Place } from "./bible";
 import type { Shown } from "./media";
 import type { Question } from "./quiz";
@@ -6,8 +7,8 @@ import type { Lang, Text } from "./text";
 import type { Typed } from "./typed";
 import type { QuizCard } from "../worker/quizzes";
 
-/** `watch`: a video, before the time to answer it begins, or on a page of its own. */
-export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "info" | "podium";
+/** `watch`: a video, before the time to answer it begins, or on a page of its own. `map`: in a battle, before the first question and after each. */
+export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "map" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
 /**
  * How a game is played. With others by its link, in one room or anywhere: whoever opened it plays too ("friends"), or just hosts it ("hall"), and may change that until the start. With whoever is online. Or by one person alone.
@@ -91,11 +92,9 @@ export interface View {
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   warmUp?: boolean; // in the lobby, where there are warm-up questions: whether whoever leads sent everybody to them
-  next: "start" | "skip" | "options" | "close" | "board" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
+  next: "start" | "skip" | "options" | "close" | "board" | "map" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
   names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
-  robotsAt?: number; // online, to somebody alone in the lobby: when robots come to play with them (server time), or 0
-  expected?: boolean; // and whether another person is on the way: choosing a name, or back in a moment
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host, and before the start to whoever leads and plays: the game moves on by itself
   movesAt?: number; // and when it does next (server time); 0 while it waits for the host, or for the question's own clock
@@ -103,7 +102,8 @@ export interface View {
   held?: boolean; // among friends and alone: somebody paused it, to read
   frozen?: number; // alone, while its player is away: when the clock stopped (server time)
   paused?: Paused; // with others, from the first question to the last: who is away
-  boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question
+  boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question, or in a battle the map
+  battle?: BattleView; // a game for the regions of a map: its sides are `teams`, whose score is how many they have
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector, and to every device of the host: what they chose for it
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
@@ -119,9 +119,10 @@ export interface View {
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; /** What they wrote themselves: `choice` is then empty. */ said?: string; result: Result | null;
     hits: number; // right answers so far
+    rating?: { from: number; to: number; place: number; kept?: true }; // online, at the end: what the game did to theirs, by this place among all, with those who are not shown; `kept`: with their account
+    again?: { names: string[]; more: number }; // online, at the end: which of the others want a rematch
+    ready: boolean; // online: in the lobby, would rather not wait for more people
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
-    ready: boolean; // online: said so in the lobby
-    invited?: boolean; // there too: sent somebody the link, who has a while to come
     called?: boolean; // in the lobby: their phone tells them when the game starts
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
@@ -156,11 +157,11 @@ export interface Phone { system: "ios" | "android"; token: string }
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "join"; name: string; key?: string; shown?: boolean } // online: `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
-  | { t: "ready" } // online, in the lobby
+  | { t: "join"; name: string; key?: string; rated?: string; guest?: string; shown?: boolean } // online: `rated`, the game moves the rating of the account that the site gave this key to; `guest`, or the points that go with this key of a browser without an account; `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
+  | { t: "ready" } // online, in the lobby: once everyone here says so, it starts
   | { t: "call"; phone: Phone | null } // a player in the lobby, in the app: their phone tells them when the game starts; null: it need not
-  | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
+  | { t: "name"; name: string } // the same, by somebody whose result goes on no leaderboard: what the others see them as from now on
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more
   | { t: "gone" } // a player who leaves in the middle of a game: their points stay, should they come back
@@ -183,6 +184,8 @@ export type ToServer =
   // `names`: those that the host wrote for an earlier game, for one that has none yet
   | { t: "teams"; teams: number; names?: string[] } // before the start: 2, 3 or 4, or 0 for none; the same again mixes them again
   | { t: "limit"; players: number; names?: string[] } // before the start: players make their own teams, with at most so many in one
+  | { t: "battle"; country: Country | null } // before the start: for the map of this country; null: for points
+  | { t: "take"; region: number } // in a battle, a player of the side that chooses now: this one
   | { t: "teamNames"; names: string[] } // before the start: what the teams are called, the first one first; "" for a ready name
   | { t: "move"; id: string; team: number | null } // null: into a new team, where players make them
   // A player, about their own team, before the start:

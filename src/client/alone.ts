@@ -2,7 +2,7 @@
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";
-import { DRUMS_MS, PLACES_MS, suspenseUntil } from "./pace";
+import { DRUMS_MS, MAP_END_MS, PLACES_MS, suspenseUntil } from "./pace";
 import { sound } from "./sound";
 import { store } from "./store";
 
@@ -25,11 +25,11 @@ export function aloneSound(clock: () => number, stands = () => false) {
   const hidden = () => document.visibilityState === "hidden";
   /** The third and the second place, the drums, and who won: as long as the page tells it (reveal.tsx), whether it is heard is seen each time. */
   const ends = (of: View, points: boolean) => {
-    const until = suspenseUntil(of), [first, second, third] = PLACES_MS, last = (of.teams ?? of.top)!, waits = (i: number) => last[i]?.score && last[i].rank > 1; // two in the first place are told together
+    const until = suspenseUntil(of), [first, second, third] = PLACES_MS, last = of.battle ? [] : (of.teams ?? of.top)!, waits = (i: number) => last[i]?.score && last[i].rank > 1; // two in the first place are told together
     const at = (moment: number, what: () => void) => { const wait = moment - clock(); if (wait > 0) ending.push(setTimeout(() => on && what(), wait)); };
     if (waits(2)) at(of.since + third, () => cues.place(3));
     if (waits(1)) at(of.since + second, () => cues.place(2));
-    at(of.since + first - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
+    at((of.battle ? of.since + MAP_END_MS : of.since + first) - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
     at(until, () => (cues.over(points), now()));
   };
   const now = () => {
@@ -40,7 +40,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     on = may;
     if (anew) cues.prepare(true);
     if (!view) return;
-    const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}`) !== before;
+    const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}${phase === "map" ? ` ${view.battle!.took?.length ?? "-"}` : ""}`) !== before;
     if (next) ending = (ending.forEach(clearTimeout), []);
     if (next && suspenseUntil(view)) ends(view, hosts || (me?.score ?? 0) > 0);
     if (!on) return;
@@ -49,6 +49,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
+      if (phase === "map") view.battle!.took?.length ? cues.taken() : cues.map();
       if (phase === "reveal" && (hosts || me?.result)) cues.told(me?.result ? { ...me.result, right: me.result.right || Boolean(me.result.close) } : { right: true, answered: true });
       if (phase === "podium" && !suspenseUntil(view)) cues.over(hosts || (me?.score ?? 0) > 0);
     } else if (next) cues.quiet();
