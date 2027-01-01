@@ -17,7 +17,8 @@
       "supportsTablet": true,
       "requireFullScreen": true,
       "associatedDomains": ["applinks:concurs.versete-biblice.ro", "webcredentials:concurs.versete-biblice.ro"],
-      "config": { "usesNonExemptEncryption": false }
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "CFBundleName": "Concurs Biblic" }
     },
     "android": {
       "package": "ro.versetebiblice.concurs",
