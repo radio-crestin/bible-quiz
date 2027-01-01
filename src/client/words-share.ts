@@ -9,7 +9,10 @@ export const SHARE = {
   shareGameHint: ["Cine deschide linkul intră în acest joc.", "Whoever opens the link joins this game."],
   theLink: ["Linkul", "The link"],
   shareMore: ["Alte aplicații", "Other apps"],
-  linkStopped: ["Cei care au grijă de site au închis linkul acestui concurs. Dacă crezi că este o greșeală, scrie-ne la {email}.", "Those who look after the site closed the link of this quiz. If you think this is a mistake, write to us at {email}."],
+  errHidden: ["Cei care au grijă de site au ascuns acest concurs, așa că îl poți juca numai tu. Dacă crezi că este o greșeală, scrie-ne la {email}.", "Those who look after the site have hidden this quiz, so only you can play it. If you think this is a mistake, write to us at {email}."],
+  standsHidden: ["Ascuns de site", "Hidden by the site"],
+  hideQuiz: ["Ascunde concursul", "Hide this quiz"],
+  hideHint: ["Nimeni altcineva nu îl mai găsește și nu îl mai poate juca, nici cu linkul. Autorului îi rămâne.", "Nobody else can find it or play it, not even with its link. Its maker keeps it."],
   standsLink: ["Se joacă prin link", "Open by link"],
 
   shareQuiz: ["Fă-l public", "Make it public"],

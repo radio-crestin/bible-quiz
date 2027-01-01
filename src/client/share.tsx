@@ -12,7 +12,7 @@ export const justSaved = store<string | null>(null);
 type Shareable = Pick<QuizCard, "id" | "title"> & { shared: NonNullable<QuizCard["shared"]> };
 
 /** Where a quiz stands, in a few words. */
-export const standing = ({ standing, link }: Shareable["shared"]) => ({ private: link ? t.standsLink : t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused })[standing];
+export const standing = ({ standing, link, hidden }: Shareable["shared"]) => (hidden && standing !== "waiting" ? t.standsHidden : {  private: link ? t.standsLink : t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused }[standing]);
 export const Stands = ({ shared }: { shared: Shareable["shared"] }) => <span class={`state-tag ${shared.standing}`}>{standing(shared)}</span>;
 
 /** What a maker reads of a refusal, with the reason if there is one. */

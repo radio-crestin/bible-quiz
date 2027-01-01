@@ -2,13 +2,14 @@ import { useEffect, useState } from "preact/hooks";
 import { MADE } from "../../shared/limits";
 import { type Group, type QuizFacts, type Subjects, type Theme, asksClosed, groupsOf, inList, isTheme, keptIn, linksTo, listAt, quizTitle, themesOf, titled, underTitle, wordIn } from "../../shared/listed";
 import { subjectOf } from "../../shared/subjects";
-import { Failed, call, wordsOf } from "../api";
+import { Failed, call, me, wordsOf } from "../api";
 import { Cover, Picture } from "../art";
 import { Source, namesSources } from "../find";
 import { pictureOf } from "../pictures";
 import { path, toPlace, toWhereLeft } from "../route";
 import { Ways } from "../start";
-import { Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
+import { useStore } from "../store";
+import { Icon, Loading, Notice, Nowhere, Page, Words, useTitle } from "../ui";
 import { NAME, lang, t } from "../words";
 
 /** What the server put in the page beside its words, so that nothing is asked for twice and nothing jumps: src/worker/head.ts. Only for the page that was opened, and only once. */
@@ -29,6 +30,7 @@ const Trouble = ({ why, again }: { why: unknown; again: () => void }) =>
 
 /** A quiz at an address that can be sent: what it is and how to play it. A public one is also found there, with its questions, closed until somebody wants to read them. */
 export function QuizPage({ id }: { id: string }) {
+  const owner = useStore(me)?.owner;
   const { got: quiz, failed, load } = useGiven<QuizFacts>(`/api/quizzes/${id}/page`);
   useTitle(quiz && titled(quizTitle(quiz, lang.value), lang.value, NAME));
   if (failed) return <Trouble why={failed} again={load} />;
@@ -40,6 +42,7 @@ export function QuizPage({ id }: { id: string }) {
         {pictureOf(id) ? <Picture src={`/pictures/${subjectOf(id)}.webp`} /> /* as the server wrote it, so that it loads once */ : <Cover seed={id}><Words of={title} /></Cover>}
         <Ways quiz={{ id, title, public: !byLink }} />
       </section>
+      {owner && <p><a class="btn small quiet" href={`/panel/${id}`}><Icon name="pencil" />{t.edit}</a></p>}
       {!byLink && <section class="card quiz-asks">
         {drawn && <p>{wordIn("drawn", l)}</p>}
         {asks.length > 0 && <div dangerouslySetInnerHTML={{ __html: asksClosed(quiz, l) }} />}

@@ -22,7 +22,7 @@ type Quiz = Pick<QuizCard, "id" | "title"> & Partial<Pick<QuizCard, "mine" | "sh
 export const quizLink = (id: string, site?: string) => (site ? `${location.protocol}//${site}` : location.origin) + address(isRandom(id) && !isGeneral(id) ? "/make/random" : `/quiz/${id}`);
 /** Shares the link of a quiz. Its maker opens it to whoever has the link by this; anybody else has the address of a page that is open already. `onProblems`: there is still something to finish in it. */
 export function shareQuiz(quiz: Quiz, { site, asks, onShared, onProblems, onClose }: { site?: string; asks?: boolean; onShared?: (now: QuizFull) => void; onProblems?: () => void; onClose?: () => void } = {}) {
-  const open = quiz.mine && !quiz.shared?.link ? () => quizzes.link(quiz.id).then((now) => onShared?.(now), (e) => {
+  const open = quiz.mine && (!quiz.shared?.link || quiz.shared.hidden) ? () => quizzes.link(quiz.id).then((now) => onShared?.(now), (e) => {
     if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e;
     sent.set(null);
     onProblems();

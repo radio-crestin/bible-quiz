@@ -1,4 +1,4 @@
-import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, like as looksLike, or, sql } from "drizzle-orm";
+import { type SQL, type SQLWrapper, and, count, desc, eq, gt, isNotNull, isNull, like as looksLike, or, sql } from "drizzle-orm";
 import { account, game, owner, play, quiz as quizzes, session, user, verification, wishLimit } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { quizProblems } from "../shared/check";
@@ -21,8 +21,8 @@ const DAYS = 84;
 
 /** Who made a quiz; null: it is one of the site's own. */
 export interface Maker { name: string; email: string }
-export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
-export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Whether others can play it by its link, though it is not public. "stopped": the owner closed it. */ link: "open" | "stopped" | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
+export interface AdminQuiz { id: string; title: Text; questions: number; standing: Standing; /** The owner hides it: nobody but its maker finds or plays it. */ hidden: boolean; /** Its maker shared its link. */ link: boolean; maker: Maker | null; /** 0: it came with the site. */ createdAt: number; sharedAt: number | null; games: number }
+export interface AdminQuizFull extends AdminQuiz { version: number; quiz: Quiz; problems: ReturnType<typeof quizProblems>; why: string | null; /** Its pictures and videos, by their id. */ files: Record<string, Shown>; /** One of them is still made ready, so nobody has seen it yet. */ waits: boolean }
 export interface AdminPerson { name: string; email: string; createdAt: number; google: boolean; password: boolean; quizzes: number; /** Browsers that are signed in now, and since when the newest of them is. */ signedIn: number; since: number | null; /** How many quizzes a day they may describe. */ searches: number }
 export interface AdminGame extends Pick<Note, "way" | "began" | "players" | "seen" | "questions" | "score"> { id: string; title: Text | null; ended: number | null; how: "finished" | "stopped" | "left" | null }
 export interface AdminDay { day: string; games: number; players: number }
@@ -50,12 +50,12 @@ const has = (words: string[], ...where: SQLWrapper[]) => (words.length ? sql`pla
 const titleIn = (lang: "ro" | "en") => sql`(${quizzes.card}::json -> 'title' ->> ${lang}::text)`;
 const games = sql<number>`coalesce(${play.games}, 0)`;
 const quizColumns = {
-  id: quizzes.id, title: sql<string>`${quizzes.card}::json ->> 'title'`, questions: quizzes.questions, public: quizzes.public, share: quizzes.share, created_at: quizzes.createdAt, shared_at: quizzes.sharedAt,
+  id: quizzes.id, title: sql<string>`${quizzes.card}::json ->> 'title'`, questions: quizzes.questions, public: quizzes.public, share: quizzes.share, hidden: quizzes.hidden, linked: quizzes.linked, created_at: quizzes.createdAt, shared_at: quizzes.sharedAt,
   name: user.name, email: user.email, games,
 };
-interface QuizRow { id: string; title: string; questions: number; public: number; share: string | null; created_at: number; shared_at: number | null; name: string | null; email: string | null; games: number }
+interface QuizRow { id: string; title: string; questions: number; public: number; share: string | null; hidden: string | null; linked: boolean; created_at: number; shared_at: number | null; name: string | null; email: string | null; games: number }
 const quizFrom = (r: QuizRow): AdminQuiz => ({
-  id: r.id, title: JSON.parse(r.title), questions: r.questions, standing: standingOf(r), maker: r.email === null ? null : { name: r.name ?? "", email: r.email },
+  id: r.id, title: JSON.parse(r.title), questions: r.questions, standing: standingOf(r), hidden: r.hidden !== null, link: r.linked, maker: r.email === null ? null : { name: r.name ?? "", email: r.email },
   createdAt: r.created_at, sharedAt: r.shared_at, games: r.games,
 });
 
@@ -121,11 +121,11 @@ export class Admin {
   }
 
   async quiz(id: string): Promise<AdminQuizFull> {
-    const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy, linked: quizzes.linked, link_stopped: quizzes.linkStopped })
+    const [row] = await this.db.read.select({ ...quizColumns, version: quizzes.version, data: quizzes.data, owner_id: quizzes.ownerId, share_why: quizzes.shareWhy })
       .from(quizzes).leftJoin(user, eq(user.id, quizzes.ownerId)).leftJoin(play, eq(play.quizId, quizzes.id)).where(eq(quizzes.id, id));
     if (!row) throw new Refused("missing");
     const quiz = quizSchema.parse(quizOf(row)), { files, waits } = await this.media.toPlay(quiz.slides);
-    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, link: row.public ? null : row.link_stopped ? "stopped" : row.linked ? "open" : null, files, waits };
+    return { ...quizFrom(row), version: row.version, quiz, problems: quizProblems(quiz), why: row.share_why, files, waits };
   }
 
   /** Into the public list. `version` is the one that was read: if its maker changed it since, it has to be read again. */
@@ -134,7 +134,7 @@ export class Admin {
     if (quiz.version !== version || quiz.standing !== "waiting") throw new Refused("changed");
     if (quiz.problems.length) throw new Refused("problems");
     if (quiz.waits) throw new Refused("preparing");
-    return this.decide(id, version, { public: 1, share: null, shareWhy: null, linkStopped: false }, eq(quizzes.share, "waiting"));
+    return this.decide(id, version, { public: 1, share: null, shareWhy: null, hidden: null }, eq(quizzes.share, "waiting"));
   }
 
   /** Not into the public list, or out of it again. The site's own quizzes have a switch of their own, where they are edited. */
@@ -142,9 +142,21 @@ export class Admin {
     return this.decide(id, version, { public: 0, share: "refused", shareWhy: why || null }, and(isNotNull(quizzes.ownerId), or(eq(quizzes.public, 1), eq(quizzes.share, "waiting"))));
   }
 
-  /** Closes the link its maker shared, or opens it again: what is not public is read by nobody before it is played, so this is how the owner takes it down. Only what was shared by link, and is not public. */
-  async link(id: string, on: boolean): Promise<AdminQuizFull> {
-    const done = await this.db.write((db) => db.update(quizzes).set({ linked: on, linkStopped: !on }).where(and(eq(quizzes.id, id), hidden, eq(on ? quizzes.linkStopped : quizzes.linked, true))).returning({ id: quizzes.id }));
+  /** Hides it from everybody but its maker, wherever it stood and whoever has its link: one that is shared by link alone is read by nobody first, so this is how the owner takes it down. */
+  async hide(id: string): Promise<AdminQuizFull> {
+    await this.db.write((db) => db.update(quizzes).set({ hidden: sql`CASE WHEN ${quizzes.public} = 1 THEN 'public' ELSE 'other' END`, public: 0 }).where(and(eq(quizzes.id, id), isNotNull(quizzes.ownerId), isNull(quizzes.hidden))));
+    return this.quiz(id);
+  }
+
+  /** Shows it again, where it stood: also in the public list, unless its maker said something else about it meanwhile. `version` is the one that was read, as its maker may have changed it. */
+  async show(id: string, version: number): Promise<AdminQuizFull> {
+    const quiz = await this.quiz(id);
+    if (!quiz.hidden) return quiz;
+    const [row] = await this.db.read.select({ hidden: quizzes.hidden, share: quizzes.share }).from(quizzes).where(eq(quizzes.id, id));
+    const listed = row?.hidden === "public" && row.share === null;
+    if (listed && quiz.problems.length) throw new Refused("problems");
+    if (listed && quiz.waits) throw new Refused("preparing");
+    const done = await this.db.write((db) => db.update(quizzes).set({ hidden: null, ...(listed && { public: 1 }) }).where(and(eq(quizzes.id, id), eq(quizzes.version, version), listed ? isNull(quizzes.share) : undefined)).returning({ id: quizzes.id }));
     if (!done.length) throw new Refused("changed");
     return this.quiz(id);
   }
