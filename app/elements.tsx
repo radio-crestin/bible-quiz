@@ -95,9 +95,12 @@ const evened = new WeakMap<Look, Map<string, string>>();
 /** Words in lines that break as in a browser: after the last word that has room, or so that all of them are about as long. An iPhone says first how wide each line is, and then they are broken anew, in as many lines: so nothing around them moves. */
 function Letters({ look, where, children, ...props }: Props) {
   const [, again] = useReducer((n: number) => n + 1, 0), all = children as ReactNode[], words = Platform.OS === "ios" && look.even && !look.lines && all.length === 1 && typeof all[0] === "string" ? all[0] : null;
+  // It may look another way without being another: as a window opens or closes, what a page has in it changes. Then its lines stay as they are.
+  const { screen } = useContext(Worlds), last = useRef<[as: string, even: string]>(null), as = `${screen.width} ${look.text.fontSize} ${words}`;
   let known = evened.get(look);
-  if (words !== null && !known) evened.set(look, (known = new Map()));
+  if (words !== null && !known) evened.set(look, (known = new Map(last.current?.[0] === as ? [[words, last.current[1]]] : [])));
   const now = words === null ? undefined : known!.get(words);
+  useLayoutEffect(() => { if (now !== undefined) last.current = [as, now]; });
   return (
     <Text {...props} numberOfLines={look.lines} textBreakStrategy={look.even ? "balanced" : "simple"} lineBreakStrategyIOS={look.even ? "push-out" : "none"}
       onTextLayout={words === null || now !== undefined ? undefined : ({ nativeEvent: { lines } }) => { const even = evenly(lines) ?? words; known!.set(words, even); if (even !== words) again(); }}>
