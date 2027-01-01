@@ -27,7 +27,9 @@ describe("a quiz as a file", () => {
       expect(questions.length).toBeLessThan(quiz.slides.length);
       expect(questions.some((q) => !q.showText) && questions.some((q) => q.options.filter((o) => o.correct).length > 1)).toBe(true);
       expect(new Set(questions.map((q) => q.points)).size).toBeGreaterThan(2);
-      expect(new Set(questions.map((q) => q.options.length)).size).toBe(3);
+      expect(new Set(questions.filter((q) => !q.typed).map((q) => q.options.length)).size).toBe(3);
+      expect(questions.flatMap((q) => q.typed ?? [])).toEqual(["number", "text"]);
+      expect(toCsv(quiz, lang)).not.toContain(lang === "ro" ? "engleză" : "Romanian"); // in one language, also where the answer is a number
       expect(questions.filter((q) => q.explanation)).toHaveLength(1);
     }
   });

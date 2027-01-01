@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, and the messages of a live game |
+| `src/shared` | The quiz format, how a table becomes a quiz and back (`table.ts`), what keeps a quiz from being played, scores, what players type as an answer (`typed.ts`), and the messages of a live game |
 | `src/worker` | The API (the site's own pages ask for `/api/…` at `/-/…`, which Cloudflare's limit for the whole domain does not count: a hall on one Wi-Fi has one address), sign-in (Better Auth), MCP, and the rooms: `game.ts` has the rules, `room.ts` the sockets and the clock, `online.ts` the lobbies, `mail.ts` the emails and their limits, `robots.ts` who plays with somebody alone there, `results.ts` the leaderboards, `admin.ts` what the site's owner sees and approves, `notes.ts` what they note for themselves about a question, `waiting.ts` their daily email, `playing.ts` who plays right now, `listed.ts` what a search and an assistant read (each public quiz, the lists, Markdown, the sitemap, `llms.txt`), `source.ts` whether the code is public: the home page links to it only then (`SOURCE` in `src/settings.ts`) |
 | `src/files.ts`, `src/files` | The program that keeps the pictures and videos of the quizzes |
 | `src/host` | What runs a site written for Cloudflare on our own servers, and knows nothing about quizzes: `db.ts` has the two ways into PostgreSQL, through Drizzle: `read`, and `write`, one after another and whole or not at all; `live.ts` its Durable Objects, `shares.ts` and `locks.ts` which copy of the site has which of them, `link.ts` what passes between the copies through Redis, `serve.ts` the server, `copy.ts` moves the data both ways |
@@ -23,11 +23,11 @@
 "The end of the year" is in none of our questions. So, in `src/worker/choose.ts`:
 
 1. A subject of ours, as "Moses", or the name of a public quiz brings its questions at once, and no model is asked.
-2. Else a model says where to look: places in the Bible, our subjects, words in both languages.
+2. Else a model says where to look: places in the Bible, our subjects, words in both languages. In the same answer it names the quiz in both languages; where that can't be used, the name comes from our subjects.
 3. The database gives the 50 questions that come closest (`src/worker/seek.ts`): by their verses, their subject, the words in the question, in its verses and in the public quizzes that ask it. `question_verse` says which verses a question is about; the database fills it itself.
 4. The model says which of the 50 fit. It is asked twice at the same moment, the second time with the list turned round: what both answers have comes first. That takes no longer than once, and fits about as well as letting it think, which took 5 seconds more. Where all that is in a place fits, as for "Exodus 1-5", it isn't asked again.
 
-The model never writes a word that anyone sees. An assistant that searches for itself (`closest` in `search_questions`) gets step 3 alone.
+Of the model's own words people see only the quiz's name, and they can change it. An assistant that searches for itself (`closest` in `search_questions`) gets step 3 alone.
 
 After a change to the prompts, try narrow wishes several times with the real model, such as "Tihic", "măslini", "5 about Ruth, 5 about Esther, 5 about Deborah"; one good run proves nothing.
 

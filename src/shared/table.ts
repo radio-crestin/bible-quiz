@@ -1,6 +1,7 @@
 import { FORMAT, LIMITS, USUAL_POINTS, whole } from "./limits";
 import type { Question, Quiz, Slide } from "./quiz";
 import { type Lang, type Text, filled } from "./text";
+import { type Typed, numberIn } from "./typed";
 
 /** A quiz as a table, for Excel and CSV: a few lines about the quiz, then the columns' names, then one slide on each row. */
 
@@ -20,14 +21,14 @@ interface Column { field: Name; name: Two; about: Two; worded?: boolean; also: T
 /** `also`: other names that are understood, plain (see `plain`) and with | between them. */
 export const COLUMNS: Column[] = [
   { field: "text", worded: true, name: ["Întrebare", "Question"], about: [`Textul întrebării, cel mult ${LIMITS.question} de caractere.`, `The question, ${LIMITS.question} characters at most.`], also: ["intrebarea|intrebari|text intrebare", "questions|question text"] },
-  { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei.", "Two, three or four answers to choose from, each in its own column."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
+  { field: "option", worded: true, name: ["Varianta", "Option"], about: ["Două, trei sau patru variante de răspuns, fiecare în coloana ei. Dacă jucătorii scriu ei răspunsul: doar răspunsul corect sau, la un text, formele lui acceptate.", "Two, three or four answers to choose from, each in its own column. Where players type the answer: only the right one or, for a text, the ways to write it."], also: ["variante|varianta de raspuns|optiunea|optiune|raspuns|raspunsul", "answer|choice"] },
   { field: "correct", name: ["Răspuns corect", "Right answer"], about: ["Numărul sau litera variantei corecte, de exemplu 2 sau B. Dacă sunt mai multe: 1, 3 sau A, C.", "The number or letter of the right option, for example 2 or B. When there are more: 1, 3 or A, C."], also: ["raspunsul corect|raspunsuri corecte|raspunsurile corecte|varianta corecta|corect", "right answers|correct answer|correct answers|correct|right"] },
   { field: "seconds", name: ["Secunde", "Seconds"], about: ["5–240 de secunde. Dacă lași gol, contează numărul de cuvinte din întrebare și variante.", "5 to 240 seconds. If left blank, time depends on the word count of the question and options."], also: ["timp|timp de raspuns|timpul", "time|time limit|time to answer"] },
   { field: "points", name: ["Puncte", "Points"], about: [`Punctajul maxim pentru un răspuns corect, de la 0 la ${LIMITS.points}. Dacă nu scrii nimic: ${USUAL_POINTS}.`, `The most a right answer earns, from 0 to ${LIMITS.points}. If you write nothing: ${USUAL_POINTS}.`], also: ["punctaj", "score"] },
   { field: "reference", worded: true, name: ["Verset", "Bible verse"], about: ["Apare după răspuns. E opțional.", "Shown after the answer. It may stay empty."], also: ["versetul|referinta|referinta biblica", "verse|reference|bible reference"] },
   { field: "explanation", worded: true, name: ["Explicație", "Explanation"], about: [`Explică în cel mult ${LIMITS.explanation} de caractere de ce e corect răspunsul. Explicația e opțională și apare după răspuns.`, `Why the answer is right, ${LIMITS.explanation} characters at most. Read after the answer. It may stay empty.`], also: ["explicatia|explicatii|explicatia raspunsului", "explanations|answer explanation"] },
   { field: "show", name: ["Arată întrebarea", "Show the question"], about: ["nu: apar doar variantele, iar tu citești întrebarea cu voce tare. Dacă nu scrii nimic: da.", "no: only the options appear, and you read the question aloud. If you write nothing: yes."], also: ["arata intrebarea pe ecran|se vede intrebarea", "show question|show the question on the screen"] },
-  { field: "type", name: ["Tip", "Type"], about: ["text: un slide fără variante, cu titlul în coloana Întrebare. Dacă nu scrii nimic: o întrebare.", "text: a slide with no options, its title in the Question column. If you write nothing: a question."], also: ["tipul|felul", "kind|slide type"] },
+  { field: "type", name: ["Tip", "Type"], about: ["Dacă nu scrii nimic: o întrebare cu variante. număr sau scris: jucătorii scriu ei răspunsul, un număr sau un text. text: un slide fără variante, cu titlul în coloana Întrebare.", "If you write nothing: a question with options. number or typed: players type the answer themselves, a number or a text. text: a slide with no options, its title in the Question column."], also: ["tipul|felul", "kind|slide type"] },
   { field: "body", worded: true, name: ["Detalii", "Details"], about: ["Textul de sub titlu, doar la slide-urile cu text.", "Only for a slide of the type text: the words under its title."], also: ["textul de sub titlu|continut", "body|content"] },
 ];
 const TITLE: Two = ["Titlu", "Title"];
@@ -39,6 +40,9 @@ const AUTO_ONCE: Two = ["jocul merge singur", "the game moves by itself"]; // in
 const SOURCE: Two = ["Sursa", "Source"];
 const YES: Two = ["da", "yes"];
 const NO: Two = ["nu", "no"];
+/** The type of a question whose answer players write, and other names for it that are understood. */
+const TYPES: Record<Typed, Two> = { number: ["număr", "number"], text: ["scris", "typed"] };
+const TYPES_ALSO: Record<Typed, string[]> = { number: ["numar", "number", "numeric", "un numar", "numere", "a number", "slider"], text: ["scris", "typed", "raspuns scris", "text scris", "de scris", "typed answer", "type answer", "written", "open"] };
 const OTHER: Record<Lang, Two> = { ro: ["română", "Romanian"], en: ["engleză", "English"] };
 
 const LANGS = ["ro", "en"] as const;
@@ -49,7 +53,7 @@ const empty = (): Text => ({ ro: "", en: "" });
 
 /** The languages that the quiz has words in, the person's own first. */
 function spoken(quiz: Quiz, lang: Lang): Lang[] {
-  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "video" ? [s.text] : s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...(s.explanation ? [s.explanation] : []), ...s.options.map((o) => o.text)]))];
+  const texts = [quiz.title, quiz.description, ...quiz.slides.flatMap((s) => (s.type === "video" ? [s.text] : s.type === "info" ? [s.text, s.body] : [s.text, s.reference, ...(s.explanation ? [s.explanation] : []), ...(s.typed === "number" ? [] /* the same in each */ : s.options.map((o) => o.text))]))];
   const used = [lang, lang === "ro" ? "en" as const : "ro" as const].filter((l) => texts.some((t) => t[l]));
   return used.length ? used : [lang];
 }
@@ -76,7 +80,9 @@ export function toTable(quiz: Quiz, lang: Lang): { rows: (string | number)[][]; 
     if (s.type === "info") return field === "body" ? s.body[l] : field === "type" ? "text" : "";
     switch (field) {
       case "option": return s.options[n - 1]?.text[l] ?? "";
+      case "type": return s.typed ? TYPES[s.typed][me] : "";
       case "correct": {
+        if (s.typed) return ""; // all that stand there are
         // By number; by letter where an option itself says a number. Never what an option says, so that nobody takes one for the other.
         const words = s.options.flatMap((o) => LANGS.map((l) => plain(o.text[l])));
         const ways = ["1234", "ABCD"].map((names) => s.options.flatMap((o, i) => (o.correct ? [names[i]!] : [])));
@@ -222,10 +228,17 @@ function slideOf(cells: string[], places: Place[], notes: Note[], note: Say): Sl
   const correct = get("correct");
   const type = plain(get("type"));
   const none = !options.some((o) => filled(o.text)) && !correct;
+  const typed = (["number", "text"] as const).find((kind) => TYPES_ALSO[kind].includes(type));
   if (none && (["text", "info", "slide"].includes(type) || filled(body))) return { type: "info", text, body };
 
   while (options.length > 2 && !filled(options.at(-1)!.text)) options.pop();
-  for (const i of rightOnes(correct, options, note)) options[i]!.correct = true;
+  if (typed) {
+    // Its answer may stand among the options, or where the right one is said. "2" is then the number, and not the second of them.
+    let right = options.map((o) => o.text).filter(filled);
+    const said = correct.slice(0, LIMITS.option), lang = places.find((p) => p.field === "text")!.lang!;
+    if (!right.length || (typed === "number" && right.length > 1 && numberIn(said) !== null)) right = said ? [typed === "number" ? { ro: said, en: said } : { ...empty(), [lang]: said }] : [empty()];
+    options.splice(0, options.length, ...right.map((text) => ({ text: typed === "number" ? { ro: text.ro || text.en, en: text.en || text.ro } : text, correct: filled(text) })));
+  } else for (const i of rightOnes(correct, options, note)) options[i]!.correct = true;
   const number = <T extends number | undefined>(field: "seconds" | "points", usual: T, from: number, to: number): number | T => {
     const cell = get(field);
     if (!cell) return usual;
@@ -239,7 +252,7 @@ function slideOf(cells: string[], places: Place[], notes: Note[], note: Say): Sl
   const shown = plain(get("show"));
   if (shown && yes(shown) === null) note("show", get("show"));
   return {
-    type: "question", text, options, reference: words("reference", LIMITS.title), ...(filled(explanation) && { explanation }), showText: yes(shown) ?? true,
+    type: "question", text, options, ...(typed && { typed }), reference: words("reference", LIMITS.title), ...(filled(explanation) && { explanation }), showText: yes(shown) ?? true,
     ...seconds, points: number("points", USUAL_POINTS, 0, LIMITS.points),
   };
 }

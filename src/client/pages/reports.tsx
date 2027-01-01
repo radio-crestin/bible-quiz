@@ -95,7 +95,7 @@ export function Correct({ question, start = question, about, onClose, onSave, on
     const ticked = (q: Question) => q.options.flatMap((o, n) => (o.correct ? [n] : []));
     const next = { ...now, ...part };
     const [before, after] = [ticked(now), ticked(next)];
-    const moved = before.length === 1 && after.length === 2 && after.includes(before[0]!);
+    const moved = !next.typed && before.length === 1 && after.length === 2 && after.includes(before[0]!);
     if (moved) next.options = next.options.map((o, n) => (n === before[0] ? { ...o, correct: false } : o));
     if (moved) setWas(before[0]!);
     else if (after.join() !== before.join()) setWas(null);
