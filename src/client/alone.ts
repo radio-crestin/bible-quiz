@@ -15,7 +15,7 @@ export function wakeAlone() {
 
 /** This page would be heard now, but the browser waits for a touch. */
 export const soundWaits = store(false);
-const HAND = 1.6; // the tune is made for a hall: from the small speaker of a phone it would be lost
+const HAND = 1.4; // the tunes are made for a hall: from the small speaker of a phone it would be lost
 const LATE_MS = 3000; // whoever comes to a moment that began longer ago than this, as from another app, is not told of it any more
 
 /** Of one page: `sounds` in what the server tells it. `clock`: the server's time, and whether it `stands` still until the game goes on. */
@@ -44,8 +44,8 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (next) ending = (ending.forEach(clearTimeout), []);
     if (next && suspenseUntil(view)) ends(view, hosts || (me?.score ?? 0) > 0);
     if (!on) return;
-    const tune = (phase === "podium" && clock() >= suspenseUntil(view)) || (phase === "lobby" && (hosts || Boolean(me))); // the game's own, until the first question; whoever is still at the door hears nothing
-    if (!next && !anew) return cues.lobby(tune, HAND);
+    const waits = (phase === "podium" && clock() >= suspenseUntil(view)) || phase === "lobby", tune = phase === "lobby" && !hosts && !me ? null : waits ? "lobby" : "rest"; // whoever is still at the door hears nothing
+    if (!next && !anew) return cues.music(tune, HAND);
     if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
@@ -54,7 +54,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
       if (phase === "podium" && !suspenseUntil(view)) cues.over(hosts || (me?.score ?? 0) > 0);
     } else if (next) cues.quiet();
     if (phase === "open") cues.think((view.closesAt - clock()) / 1000);
-    cues.lobby(tune, HAND);
+    cues.music(tune, HAND);
   };
   const turned = () => {
     now();
