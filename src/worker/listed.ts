@@ -148,7 +148,7 @@ export async function pageFor(place: Place, page: string, lang: Lang, reads: Lan
   if (page === "/") {
     // The most asked for of all pages, so it asks the database for nothing: the ready quizzes have these themes in any case.
     const { about } = SITE[lang], themes = THEMES.filter((theme) => theme !== MADE).map((theme) => `<li><a href="${addressIn(reads, listAt(theme))}">${inList(theme, "title", reads)}</a></li>`).join("");
-    const words = `<main><div class="band home-band"><section class="hero"><div><h1>${HOME_LEAD[reads === "ro" ? 0 : 1]}</h1><p>${SITE[reads].about}</p></div></section></div><div class="home"><h2><a href="${addressIn(reads, "/quizzes")}">${inList("all", "name", reads)}</a></h2><ul class="subject-links">${themes}</ul>${isEbibliaSite(env.SITE) ? "" : `<p>${PLAIN_PAGES.map((p) => `<a href="${addressIn(reads, p)}">${PAPERS[p].title[reads === "ro" ? 0 : 1]}</a>`).join(" · ")}</p>`}</div></main>`;
+    const words = `<main><div class="band home-band"></div><div class="home"><h1>${HOME_LEAD[reads === "ro" ? 0 : 1]}</h1><p>${SITE[reads].about}</p><h2><a href="${addressIn(reads, "/quizzes")}">${inList("all", "name", reads)}</a></h2><ul class="subject-links">${themes}</ul>${isEbibliaSite(env.SITE) ? "" : `<p>${PLAIN_PAGES.map((p) => `<a href="${addressIn(reads, p)}">${PAPERS[p].title[reads === "ro" ? 0 : 1]}</a>`).join(" · ")}</p>`}</div></main>`;
     return {
       title: homeTitle(lang, env.APP_NAME), lead: about, look: "page", words,
       facts: [{ "@context": "https://schema.org", "@type": "WebSite", name: nameIn(lang, env.APP_NAME), alternateName: nameIn(other(lang), env.APP_NAME), url: home + addressIn(lang, "/"), inLanguage: LANGS, description: about, publisher: { "@type": "Organization", name: env.CONTROLLER } }],

@@ -9,6 +9,7 @@ import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
+import { HaveCode, JoinWindow } from "./join";
 import { LanguageButton } from "./language";
 import { type Link as LinkState, isFrozen, serverNow, useLeft } from "./live";
 import { address, back, hold, path } from "./route";
@@ -64,7 +65,7 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
+/** The site's four places, and a fifth for its owner. Before them stands the way into a game that somebody has the code of. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
@@ -76,6 +77,7 @@ const PLACES = [
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
 export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
+  const [joining, setJoining] = useState(false);
   const inGame = at.startsWith("/host/") || /^\/\d{6}$/.test(at);
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
@@ -89,11 +91,12 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          <div class="menu-track">{places.slice(0, -1).map(link)}</div>
+          <div class="menu-track"><HaveCode onOpen={() => setJoining(true)} />{places.slice(0, -1).map(link)}</div>
           {places.slice(-1).map(link)}
         </nav>
       )}
       {corner}<LanguageButton />{last}
+      {joining && <JoinWindow onClose={() => setJoining(false)} />}
     </header>
   );
 }

@@ -69,7 +69,7 @@ export function Panel() {
     await load();
   };
   /** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
-  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href="/make"><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
+  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href={ai ? "/make?describe" : "/make"}><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
   return (
     <>
       <Page title={t.panel} look="panel">
