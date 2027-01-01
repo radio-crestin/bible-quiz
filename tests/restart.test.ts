@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { inTurns } from "../scripts/local/several";
 import { freshDatabase, startRedis } from "../src/host/testing";
@@ -152,6 +153,64 @@ test("from one copy to three and back, step by step as on the servers, and witho
   await goesOn();
   await sites[0]!.stop();
   door.stop(true);
+  redis.stop();
+  await db.close();
+}, 120_000);
+
+test("signed out, with a new password or with the account deleted while Redis is away: their keys run no game at another copy, and a new sign-in does", async () => {
+  const { db, url } = await freshDatabase("migrations");
+  await putReady(db, (await everyReady()).filter((r) => r.id === READY));
+  const redis = startRedis(), sites = await Promise.all([1, 2].map(() => start(url, "0", { REDIS_URL: redis.url })));
+  const email = "ana@example.com", password = "o-parola-buna", signIn = (who: Person, password: string) => who.send("POST", "/api/auth/sign-in/email", { email, password });
+  const refused = (seat: Seat) => seat.until((s) => s.heard.some((m) => m.includes('"refused"')), 15_000);
+
+  for (const how of ["sign-out", "new password", "account deleted"]) {
+    // One browser, which comes to either copy; a cookie is for both.
+    const ana = how === "new password" ? new Person(sites[0]!.at) : await Person.signedUp("ana", how === "sign-out" ? email : `ana-${how.length}@example.com`, sites[0]!.at);
+    if (how === "new password") expect((await signIn(ana, password)).status).toBe(200);
+    let made = await ana.send("POST", "/api/games", { quizId: READY });
+    for (const end = Date.now() + 15_000; made.status !== 201 && Date.now() < end; made = await ana.send("POST", "/api/games", { quizId: READY })) await Bun.sleep(200); // until the copies speak to each other again
+    const { code, token } = made.body;
+    redis.stop();
+    const has = async (at: string) => (await new Person(at).send("GET", `/api/games/${code}`)).status === 200;
+    const there = await Promise.all(sites.map((s) => has(s.at)));
+    expect([...there].sort()).toEqual([false, true]);
+    const near = sites[there.indexOf(true)]!.at, far = sites[there.indexOf(false)]!.at;
+    const open = await Seat.open(code, { role: "host", token }, near);
+    await open.until((s) => s.view !== null); // still signed in
+
+    ana.at(far);
+    if (how === "sign-out") expect((await ana.send("POST", "/api/auth/sign-out", {})).status).toBe(200);
+    if (how === "account deleted") expect((await ana.send("POST", "/api/auth/delete-user", { password })).status).toBe(200);
+    if (how === "new password") {
+      const { rows: [{ id }] } = await db.pool.query(`SELECT id FROM "user" WHERE email = $1`, [email]), key = "a-link-of-this-test-alone";
+      await db.pool.query(`INSERT INTO verification (id, identifier, value, "expiresAt") VALUES ($1, $2, $3, now() + interval '1 hour')`, [crypto.randomUUID(), createHash("sha256").update(`reset-password:${key}`).digest("base64url"), id]);
+      expect((await new Person(far).send("POST", "/api/auth/reset-password", { newPassword: "alta-parola-buna", token: key })).status).toBe(200);
+    }
+    // Each finds it out in its own way: who comes with the key, who asks for another quiz with it, and the page that was open all along, once the copies speak again.
+    if (how === "sign-out") {
+      const late = await Seat.open(code, { role: "host", token }, near);
+      late.say({ t: "next", phase: "lobby", index: -1 }); // said in the same breath
+      await refused(late);
+      expect((await Seat.player(code, {}, near)).view!.phase).toBe("lobby");
+    }
+    if (how !== "new password") {
+      redis.start();
+      await refused(open);
+      continue;
+    }
+    expect((await new Person(near).send("PUT", `/api/games/${code}/quiz`, { quizId: READY, token })).status).toBe(403);
+    const again = new Person(near);
+    expect((await signIn(again, "alta-parola-buna")).status).toBe(200);
+    const { token: lent } = (await again.send("POST", `/api/games/${code}/host`, {})).body;
+    redis.start();
+    await refused(open);
+    const side = await Seat.open(code, { role: "host", token: lent }, near);
+    await side.until((s) => s.view !== null);
+    await Bun.sleep(5000); // until the game was asked again: the key of a later sign-in stays
+    expect(side.heard.some((m) => m.includes('"refused"'))).toBe(false);
+  }
+  await Promise.all(sites.map((s) => s.stop()));
   redis.stop();
   await db.close();
 }, 120_000);

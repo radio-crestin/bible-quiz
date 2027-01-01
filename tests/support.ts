@@ -43,7 +43,10 @@ export class Person {
   /** An address of their own: sign-up is limited per address. (Cloudflare sets this header itself: a visitor cannot.) */
   readonly address = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 250)).join(".");
 
-  constructor(private readonly site = SITE) {}
+  constructor(private site = SITE) {}
+
+  /** The same browser at another copy of the site. */
+  at(site: string) { this.site = site; }
 
   /** The answer itself, not yet read. */
   async raw(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<Response> {
