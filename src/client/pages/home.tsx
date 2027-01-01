@@ -14,6 +14,7 @@ import { go } from "../route";
 import { StartDialog } from "../start";
 import { Create } from "../create";
 import { useStore } from "../store";
+import { TrialNote } from "../trial";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
 import { NAME, counted, lang, t } from "../words";
 
@@ -25,6 +26,7 @@ export function Home() {
       <TopBar />
       <main>
         <div class="band home-band">
+          <TrialNote />
           <section class="hero">
             <div class="hero-says">
               <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>

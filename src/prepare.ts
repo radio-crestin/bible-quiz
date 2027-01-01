@@ -15,7 +15,7 @@ import { putEnglish } from "./worker/verses";
 const ONLY_ONE = 7_015_004;
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 // Without the key the site would go online all the same, and nobody would be told that its sign-in lost "Forgot your password?".
-if (settings.MAIL_FROM && !process.env.TELNYX_API_KEY?.trim())
+if (settings.MAIL_FROM && !settings.TRIAL_OF && !process.env.TELNYX_API_KEY?.trim())
   throw new Error("There is no TELNYX_API_KEY, so nobody could get an email for a forgotten password. Nothing was changed. Set the key for TELNYX_URL, or empty MAIL_FROM to go online without emails.");
 // The servers wait 15 minutes for it (helm's timeout). Were it still at work after that, a version that was given up would change the database all the same.
 setTimeout(() => {
