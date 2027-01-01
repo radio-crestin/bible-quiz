@@ -47,6 +47,11 @@ a { color: inherit; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .row.end { justify-content: flex-end; }
 .loading { margin: auto; padding: 40px; font-size: 1.2rem; font-weight: 700; animation: breathe 1s .3s infinite alternate; }
 
+/* The site where versions are tried says so on every page: along the left edge, in the room that every screen leaves free there, and under every finger. */
+html[data-trial]::after { content: "Site de probă"; position: fixed; z-index: 99; left: env(safe-area-inset-left); top: 50%; translate: 0 -50%; writing-mode: vertical-rl; rotate: 180deg; padding: 8px 0; border-radius: 6px 0 0 6px; background: var(--gold); color: var(--ink); font: 800 max(11px, .8vw)/1.27 var(--loud); letter-spacing: .03em; white-space: nowrap; pointer-events: none; }
+html[data-trial]:lang(en)::after { content: "Test site"; }
+.trial-note { max-width: 46em; margin: 0 auto 12px; padding: 8px 16px; border-radius: 12px; background: var(--gold); color: var(--ink); font-size: .95rem; text-align: center; text-wrap: balance; } .trial-note a { font-weight: 800; white-space: nowrap; }
+
 /* The same parts lie on the stage and on white, and take their colours from where they are. */
 body.stage, .band, .dialog-in .face {
   color: #fff; --quiet-words: var(--pale); --wrong: #ffc4cf; --focus: var(--gold);

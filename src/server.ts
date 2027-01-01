@@ -73,7 +73,7 @@ const env: Env = {
   // Files that one person begins to send in an hour, and all of a neighbourhood.
   UPLOADS: limiter({ limit: 60, period: 3600 }, as("UPLOADS")),
   UPLOADS_WIDE: limiter({ limit: 300, period: 3600 }, as("UPLOADS_WIDE")),
-  STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
+  STEPS: new PostHog({ url: settings.TRIAL_OF ? "" : settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: settings.MOVED_TO }),
   // Apart from the rest, so that what is counted never takes the place of somebody who joins a game. A step past it is only not counted.
   TOLD: limiter({ limit: 6000, period: 60 }, as("TOLD")),
   // All that one address asks for. The biggest game has 500 players, a building may have two such halls on one Wi-Fi, and a phone that comes by the home page asks eight times to join.
@@ -106,7 +106,7 @@ for (const { host, settings: own } of others) {
     ...env, ...own, SITE: host, OTHERS: new Map(), MAIN: { DB: env.DB, MOVED_TO: env.MOVED_TO, APP_NAME: env.APP_NAME }, DB,
     ...roomsOf(`${host}/`, () => its),
     MEDIA: mediaOf(DB),
-    STEPS: new PostHog({ url: settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
+    STEPS: new PostHog({ url: settings.TRIAL_OF ? "" : settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
     MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "", APPLE_TEAM: "", ANDROID_KEYS: "", PUSH: new Push(undefined, undefined), // the app is the main one's
   };
   (env.OTHERS as Map<string, Env>).set(host, its);

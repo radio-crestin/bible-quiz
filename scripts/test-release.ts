@@ -13,7 +13,7 @@ const PARTS: Record<string, { files: string[]; site: boolean; env?: Record<strin
   "sign-in and domains": { files: files("domains", "google", "apple", "people", "admin"), site: true },
   "describing a quiz, search": { files: files("wish", "mcp", "verses", "listed"), site: true },
   "rules of a game": { files: files("game", "typed", "files", "lobby", "teams", "apart", "alone", "next", "pace", "session", "shown", "look", "sound", "words", "docs", "source", "app", "app-look", "updates"), site: false },
-  "the database": { files: ["src/host", ...files("prepare", "tables", "run", "quizzes")], site: false },
+  "the database": { files: ["src/host", ...files("prepare", "tables", "run", "quizzes", "trial")], site: false },
 };
 
 const only = process.argv.slice(2); // names of parts, to run just those

@@ -12,8 +12,8 @@ export interface Rule { at?: string; parts: Part[]; pseudo?: Pseudo; weight: num
 export interface Sheet { rules: Rule[]; /** What rules ask of what is in an element: ":has(> .btn)". A first part with `up` is right in it. */ asks: Record<string, Part[]>; frames: Record<string, [at: number, says: [string, string][]][]> }
 
 const PSEUDO = /::(before|after|placeholder)$/;
-/** No finger does these, or they are of another page. */
-const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.(?:wall|scene|desk)(?![\w-])|\.big-|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover/;
+/** No finger does these, or they are of another page, or of the site where versions are tried, which the app never opens. */
+const NOT_HERE = /:hover|::(?!before|after)|:focus|:-webkit|:has\(\+|~(?!=)|\.(?:wall|scene|desk)(?![\w-])|\.big-|:target|:placeholder|:nth-child\([^)]*[^\d)]|:nth-(?!child)|:only|:popover|\[data-trial\]/;
 /** What an element asks of its place among those beside it. */
 export const BESIDE = /^(first-child|last-child|nth-child\(\d+\))$/;
 

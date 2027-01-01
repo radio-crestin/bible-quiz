@@ -26,6 +26,8 @@ It has to reach `eu.i.posthog.com` on port 443, or no steps are counted; all els
 
 To move the site, set its old address in `MOVED_FROM` and the new one in `MOVED_TO`: old links lead to the new address, and assistants that were connected at the old one go on there.
 
+**A site where versions are tried first:** see [A test site](#a-test-site).
+
 **The site was on Cloudflare** (a Worker, Durable Objects, D1) until it moved to its own servers. `scripts/cloudflare/move.ts` takes its data from there, compares every row, and can bring it back.
 
 **Pictures and videos** are kept by a second program from the same image, `src/files.ts`, so that no file can ever stop a game. It needs a private S3 bucket (`S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`), 3 GB of room at `MEDIA_FOLDER` for the files on their way, about 1 GB of memory, and `MEDIA_SECRET`, any 32 letters or more. The site gets the same `MEDIA_SECRET`, and this program's address in `MEDIA_URL`. Only the site asks it: never open it to the internet.
@@ -88,6 +90,14 @@ It needs a paid [developer account at Apple](https://developer.apple.com/program
 5. **Services › Sign in with Apple for Email Communication:** the domain that the site's emails come from (`MAIL_FROM`). Whoever hides their email gets an address at Apple instead, and Apple passes on only what comes from there. Without this step they never get the email for a new password.
 
 The key itself never leaves the site: Apple gets words signed with it, each good for five minutes. When somebody deletes their account here, the site tells Apple, as [Apple asks](https://developer.apple.com/support/offering-account-deletion-in-your-app).
+
+## A test site
+Each release runs at a second site before it goes online, so that it can be tried as it will really be. It is the same image with a database, a `BETTER_AUTH_SECRET` and an address of its own, and it shares nothing with the real one.
+- `TRIAL_OF=https://quiz.example.org` names the real site. Every page then says "Site de probă" along its left edge, and the home page leads to the real one. Every answer tells a search not to list it. No email goes out and no step is counted, even if the keys for both are there (`src/worker/trial.ts`).
+- `MOVED_TO` is its own address, `MOVED_FROM` is empty.
+- `AI_A_DAY=50`: how many quizzes described in words it makes in a day, as each costs a little. The real site makes 1,000.
+- Without `MEDIA_URL` and Google's two keys it has no uploads and no Google sign-in. Nobody can prove a mailbox there, so name its owner yourself: `bun src/owner.ts you@example.com`, once they have an account.
+- **The version that was tried is the one that goes online.** Build the image once, for the test site. The real one then takes the same image: read the tag that the test site runs, and build nothing.
 
 ## More than one domain
 `SITES='{"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org"}, "quiz.example.net": {}}'` makes each of these a site of its own. It has its own accounts, quizzes, games, results and history, in a part of the same database named after it (a PostgreSQL schema), so nothing that is asked at one domain can reach another's. `src/prepare.ts` makes that part and puts the ready quizzes in it; the database's user must be allowed to make schemas. One more domain is one more name there, with no new code. Everything from before stays with the main site.

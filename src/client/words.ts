@@ -28,6 +28,7 @@ const WORDS = {
   close: ["Închide", "Close"],
   cancel: ["Renunță", "Cancel"],
   home: ["Pagina principală", "Home"],
+  trialSite: ["Aici se încearcă versiunile noi. Ce faci aici rămâne doar aici. Concursul adevărat este la", "New versions are tried here. What you do here stays here. The real quiz is at"],
   loading: ["Se încarcă…", "Loading…"],
   again: ["Încearcă din nou", "Try again"],
   sound: ["Sunet", "Sound"],

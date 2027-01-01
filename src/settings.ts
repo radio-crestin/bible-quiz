@@ -25,6 +25,8 @@ export const SETTINGS = {
    */
   OPENROUTER_URL: "https://openrouter.ai/api/v1",
   AI_MODEL: "anthropic/claude-haiku-5.5",
+  /** How many such quizzes a day, for everybody together. */
+  AI_A_DAY: "1000",
   /**
    * Which steps people take on the site goes to PostHog, in the European Union, without anything about who they are: src/worker/posthog.ts. Its token is of the public kind.
    * Only what is told at MOVED_TO, or at a domain in SITES, is passed on, so a copy of the site sends nothing. Empty: never.
@@ -41,6 +43,11 @@ export const SETTINGS = {
    * Without a MAIL_FROM of its own, a domain's emails come from the one above, with its own name and links in them.
    */
   SITES: "",
+  /**
+   * Only at a site where versions are tried before they go online: the address of the real one, as https://quiz.example.org. Each page then says that it is the test site, no search lists any,
+   * no email is sent and no step is counted, whatever else is set: src/worker/trial.ts.
+   */
+  TRIAL_OF: "",
   /** The address the site had before, and the one its pages lead to since: see src/worker/index.ts. A site that never moved leaves the first one empty. */
   MOVED_FROM: "concurs.radiocrestin.ro",
   MOVED_TO: "https://concurs.versete-biblice.ro",
