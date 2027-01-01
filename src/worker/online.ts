@@ -1,15 +1,14 @@
 import { Unheard } from "../host/link";
 import { LiveObject } from "../host/live";
 import type { Country } from "../shared/battle";
-import { NEW } from "../shared/memory";
 import { EVERY, common } from "../shared/parts";
 import type { Way } from "../shared/protocol";
-import { type Draw, drawName, drawOf, isGeneral } from "../shared/random";
+import { type Draw, drawName, drawOf } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { notAsked } from "../shared/warm-up";
 import type { Played } from "./game";
 import { newSecret, secretHash } from "./hashes";
-import { drawFor, drawn } from "./random";
+import { drawn } from "./random";
 import { roomOf } from "./stubs";
 
 const KEY = "waits:", BEFORE = "lobby:"; // by the room's code; the versions before kept them by the quiz, under the other word, and nobody would clear those away
@@ -20,6 +19,7 @@ const AMONG_THEM_MS = 10_000;
 const COMING_MS = 5000; // whoever was sent to a lobby a moment ago is on their way to it
 /** `again`: the rematch of the game with this code, which is for those who were in it until then. */
 interface Lobby extends OpenLobby { code: string; came: number; again?: { of: string; until: number } }
+type Named = Played & { quizId: string };
 /** The parts of the Bible that a game's questions come from, or null where it is about something else, or is a certain quiz. */
 const partsOf = (its: Draw | null) => (its && !its.about ? (its.parts ?? EVERY) : null);
 
@@ -47,46 +47,58 @@ export class Online extends LiveObject<Env> {
   }
 
   /** The code of the room to wait in. `battle`: for this country's map. */
-  enter(quizId: string, quiz: Played, at: string, battle?: Country): Promise<string> {
+  async enter(quizId: string, quiz: Played, at: string, battle?: Country): Promise<string> {
+    // What two choices share is drawn between two turns: nobody waits for somebody else's questions. Who waits may be others by then, so it is looked at again.
+    const brought = new Map([[quizId, { ...quiz, quizId }]]);
+    for (;;) {
+      const found = await this.turn(() => this.finds(quizId, brought, at, battle));
+      if ("code" in found) return found.code;
+      brought.set(found.needs, await this.draws(found.needs, quiz));
+    }
+  }
+
+  /** The room for whoever wants this quiz; or the name of what they share with those who wait, where its questions are not among the `brought` yet. */
+  private async finds(quizId: string, brought: Map<string, Named>, at: string, battle?: Country): Promise<{ code: string } | { needs: string }> {
+    const now = Date.now(), open = this.lobbies.filter((l) => l.battle === battle && !(l.again && l.again.until > now)), want = drawOf(quizId), mine = partsOf(want), own = brought.get(quizId)!;
+    const same = open.filter((l) => l.quizId === quizId), company = (l: Lobby) => l.waiting > 0 || now - l.came < COMING_MS;
+    for (const lobby of same.filter(company)) if (await this.goes(lobby, own)) return lobby;
+    // Nobody waits for the same: with whoever has the most in common. An empty lobby is no company.
+    const near = mine ? open.flatMap((lobby) => {
+      const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [];
+      return both.length ? [{ lobby, both, name: drawName({ count: its!.count, about: null, parts: both }) }] : [];
+    }).sort((a, b) => b.both.length - a.both.length || b.lobby.waiting - a.lobby.waiting) : [];
+    for (const { lobby, name } of near) {
+      const stays = name === lobby.quizId; // all that they chose is wanted here too: they keep their questions
+      if (!stays && !brought.has(name)) return { needs: name }; // what this one brought may hold what the others left out
+      if (await this.goes(lobby, stays ? undefined : brought.get(name))) return lobby;
+    }
+    for (const lobby of same.filter((l) => !company(l))) if (await this.goes(lobby, own)) return lobby;
+    return { code: await this.opens(own, at, battle) };
+  }
+
+  /** The rematch of a game: whoever of it asks first opens its lobby, with the quiz that they `brought`, and the others come there. Null where there is none yet, and nothing to open it with. */
+  again(of: string, brought?: { quiz: Named; at: string; battle?: Country }): Promise<string | null> {
     return this.turn(async () => {
-      const now = Date.now(), open = this.lobbies.filter((l) => l.battle === battle && !(l.again && l.again.until > now)), want = drawOf(quizId), mine = partsOf(want);
-      const same = open.filter((l) => l.quizId === quizId), company = (l: Lobby) => l.waiting > 0 || now - l.came < COMING_MS;
-      for (const lobby of same.filter(company)) if (await this.goes(lobby, { ...quiz, quizId })) return lobby.code;
-      // Nobody waits for the same: with whoever has the most in common. An empty lobby is no company.
-      const near = mine ? open.flatMap((lobby) => {
-        const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [];
-        return both.length ? [{ lobby, both, name: drawName({ count: its!.count, about: null, parts: both }) }] : [];
-      }).sort((a, b) => b.both.length - a.both.length || b.lobby.waiting - a.lobby.waiting) : [];
-      for (const { lobby, name } of near) {
-        const other = name === quizId ? null : await this.draws(name, quiz); // what this one brought may hold what the others left out
-        if (await this.goes(lobby, other ?? { ...quiz, quizId: name })) return lobby.code;
-      }
-      for (const lobby of same.filter((l) => !company(l))) if (await this.goes(lobby, { ...quiz, quizId })) return lobby.code;
-      return this.opens({ ...quiz, quizId }, at, battle);
+      const there = this.lobbies.find((l) => l.again?.of === of);
+      if (there && (await this.goes(there))) return there.code;
+      return brought ? this.opens(brought.quiz, brought.at, brought.battle, { of, until: Date.now() + AMONG_THEM_MS }) : null;
     });
   }
 
-  /** The rematch of a game: the same kind, with other questions where they are drawn. Whoever of it asks first opens the lobby, and the others come there. */
-  again(of: string, at: string): Promise<string | null> {
-    return this.turn(async () => {
-      const last = await roomOf(this.env, of).played();
-      if (!last) return null;
-      const { quiz, battle } = last, there = this.lobbies.find((l) => l.again?.of === of);
-      if (there && (await this.goes(there))) return there.code; // with the questions that were drawn for it
-      const ids = quiz.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
-      return this.opens((await this.draws(quiz.quizId!, quiz, ids)) ?? quiz, at, battle, { of, until: Date.now() + AMONG_THEM_MS });
-    });
-  }
-
-  /** Questions by this name, or null where they are not drawn for each game. */
-  private async draws(name: string, { warmUp, slides, title }: Played, seen: string[] = []): Promise<(Played & { quizId: string }) | null> {
-    const taste = { level: NEW.level, seen, missed: [] };
-    const other = isGeneral(name) ? { quizId: name, title, auto: true, ...(await drawFor(this.env.DB, { count: slides.filter((s) => s.type === "question").length, about: null }, taste)) } : await drawn(this.env.DB, name, taste);
-    return other && { ...other, files: (await this.env.MEDIA.toPlay(other.slides)).files, warmUp: warmUp && notAsked(warmUp, other.slides) };
+  private drawing = new Map<string, Promise<Named>>();
+  /** Questions by this name: once for all who need them at the same moment. */
+  private draws(name: string, { warmUp }: Played): Promise<Named> {
+    const draw = async () => {
+      const other = (await drawn(this.env.DB, name))!;
+      return { ...other, files: (await this.env.MEDIA.toPlay(other.slides)).files, warmUp: warmUp && notAsked(warmUp, other.slides) };
+    };
+    const under = this.drawing.get(name) ?? draw().finally(() => this.drawing.delete(name));
+    this.drawing.set(name, under);
+    return under;
   }
 
   /** Whether that room takes one more, for this quiz or, without one, for its own. One that takes nobody is no lobby any more; of one that doesn't answer nothing is known, and it keeps nobody waiting. */
-  private async goes(lobby: Lobby, quiz?: Played & { quizId: string }): Promise<boolean> {
+  private async goes(lobby: Lobby, quiz?: Named): Promise<boolean> {
     const { kv } = this.ctx.storage, key = KEY + lobby.code;
     const takes = await Promise.race([roomOf(this.env, lobby.code).takes(quiz), Bun.sleep(PATIENCE_MS)]).catch((error) => console.error("A lobby does not answer", error));
     if (takes === false) kv.delete(key);
@@ -96,10 +108,10 @@ export class Online extends LiveObject<Env> {
     return true;
   }
 
-  private async opens(quiz: Played & { quizId?: string }, at: string, battle?: Country, again?: Lobby["again"]): Promise<string> {
+  private async opens(quiz: Named, at: string, battle?: Country, again?: Lobby["again"]): Promise<string> {
     const code = await newRoom(this.env, quiz, secretHash(newSecret()), at, "online", false, undefined, undefined, battle, Boolean(again)); // a host nobody can be
     for (const old of this.lobbies) if (!old.waiting && old.quizId === quiz.quizId && old.battle === battle && !old.again) this.ctx.storage.kv.delete(KEY + old.code);
-    this.keep({ code, quizId: quiz.quizId!, title: quiz.title, came: Date.now(), waiting: 0, startsAt: 0, battle, again });
+    this.keep({ code, quizId: quiz.quizId, title: quiz.title, came: Date.now(), waiting: 0, startsAt: 0, battle, again });
     return code;
   }
 
