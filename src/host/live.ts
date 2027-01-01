@@ -1032,6 +1032,7 @@ export class LiveHost {
     if (!quiet.length) return;
     this.moved(quiet);
     await unlock(client, quiet);
+    for (const n of quiet) this.lately[n]!.given = true; // as the others hear it: if the one that takes them dies at once, nobody waits for this copy to come back to them
     link.sayAll("free", "", quiet);
   }
 
