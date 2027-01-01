@@ -431,7 +431,7 @@ describe("before a game", () => {
       await page.setViewportSize({ width, height: 800 });
       expect(await page.evaluate(() => {
         const its = document.querySelector(".start-here > .back")!.getBoundingClientRect();
-        return [...document.querySelectorAll(".with-what > *, .asks-now")].filter((one) => { const r = one.getBoundingClientRect(); return r.width > 0 && r.x < its.right && r.right > its.x && r.y < its.bottom && r.bottom > its.y; }).map((one) => one.className || one.tagName);
+        return [...document.querySelectorAll(".with-what > *, .asks-now")].filter((one) => { const r = one.getBoundingClientRect(); return getComputedStyle(one).visibility === "visible" && r.x < its.right && r.right > its.x && r.y < its.bottom && r.bottom > its.y; }).map((one) => one.className || one.tagName);
       })).toEqual([]);
     }
     await page.locator(".start-here > .back").click();

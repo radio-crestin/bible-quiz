@@ -74,6 +74,8 @@ dialog:has(.quiz-dialog) { width: min(940px, calc(100vw - 48px)); } .dialog-in:h
 
 /* On a page that is about one quiz, the same choices lie in a card. */
 .start-here { position: relative; text-align: center; scroll-margin-top: 20px; } .start-here > .back { position: absolute; top: -4px; left: 0; } .start-here .asks-now { font-size: 1.4rem; } .start-here:has(> .back) .asks-now { padding-inline: 48px; } .start-here > .btn { width: 100%; margin-top: 14px; } .start-here > .link { display: block; width: fit-content; margin: 14px auto 0; }
+/* The way back stands in the corner: what the game is played with begins after it, and on a phone it stands where the small map would. */
+.start-here:has(> .back) .with-what { padding-inline: 54px; } @media (max-width: 560px) { .start-here:has(> .back) .with-what { padding-inline: 0; } .start-here:has(> .back) .with-what .its-picture { visibility: hidden; } }
 /* What most people want stands out. */
 .pick.usual { background: var(--gold); box-shadow: inset 0 -6px 0 #d68f00, 0 5px 0 #0003; } .pick.usual:hover:not(:disabled) { background: #ffc93d; } .pick.usual small { color: #4a3500; } .pick.usual > .icon:first-child { background: #fff; } .pick.usual > .icon:last-child { color: var(--ink); } :is(.ways, .start-here) .pick.usual { box-shadow: inset 0 -6px 0 #d68f00; }
 /* On a phone held upright the answers lie in the lower half, in the thumb's reach. */
