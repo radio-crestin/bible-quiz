@@ -13,6 +13,9 @@ const ANSWER_MS = 20_000; // for what another copy does for us
 const SOON_MS = 250; // for what Redis itself is asked: a visitor waits for it
 const PORTION = 1_000_000; // letters in one message at most, but for a single longer one
 
+/** What is said to be answered. Its number comes first of what is its own. */
+const QUESTIONS = new Set(["call", "open", "all"]);
+
 const nothing = () => {}; // never null: Bun's client then has no `close` any more
 
 /** Another copy has it, and cannot be asked now. */
@@ -40,6 +43,9 @@ export class Link {
   private ends: { listens: RedisClient; says: RedisClient } | null = null;
   private readonly out = new Map<string, { frames: Frame[]; texts: string[]; letters: number }>();
   private readonly asked = new Map<number, { of: string; what: string; heard?: boolean; gone?: boolean; ok: (said: { how: number; text: string }) => void; no: (why: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly marks = new Map<number, () => void>();
+  private readonly owed = new Set<string>(); // what others asked and have no answer to yet
+  private readonly left = new Set<string>(); // copies that said they hear nothing any more
   private count_ = 0;
   private closed = false;
   private tries = 0;
@@ -50,6 +56,11 @@ export class Link {
   /** `name`: before all that is ours in this Redis, as others may use it too. */
   constructor(private readonly url: string, private readonly name = "quiz") {
     this.on.new = (from) => this.gone(from);
+    // It has stopped. Its answers came before this: what has none it never heard, so that may be asked of the next copy, but for what it was still at work on.
+    this.on.bye = (from, _, ...atWork: number[]) => {
+      this.left.add(from);
+      for (const [n, { of }] of this.asked) if (of === from) this.end(n, atWork.includes(n) ? new Away() : new Unheard());
+    };
     this.on.answer = (_, text, n: number, how: number) => {
       const one = this.asked.get(n);
       if (!one) return;
@@ -108,6 +119,18 @@ export class Link {
     this.later(why);
   }
 
+  /** Once all that the others had said by now is heard here. What Redis itself is asked comes back another way, and may be here before it. */
+  async heardAll() {
+    if (!this.up) return;
+    const n = ++this.count_;
+    await new Promise<void>((ok) => {
+      const timer = setTimeout(ok, 1000); // Redis may be gone just now, which ends it all in another way
+      this.marks.set(n, () => (clearTimeout(timer), ok()));
+      this.say(this.me, "mark", "", n);
+    });
+    this.marks.delete(n);
+  }
+
   /** Nothing more comes of what went on with this copy: it stopped, or either of us may have missed something. */
   gone(who: string | null) {
     for (const [n, one] of this.asked) {
@@ -148,6 +171,7 @@ export class Link {
   ask(to: string, what: string, text: string, more: unknown[], within = ANSWER_MS): Promise<{ how: number; text: string }> {
     return new Promise((ok, no) => {
       if (!this.up) return no(new Away());
+      if (this.left.has(to)) return no(new Unheard());
       const n = ++this.count_;
       this.asked.set(n, { of: to, what, ok, no, timer: setTimeout(() => (this.asked.delete(n), no(new Away())), within) });
       this.say(to, what, text, n, ...more);
@@ -155,7 +179,10 @@ export class Link {
   }
 
   /** To a question of another copy. `how`: a number that the two agree on. */
-  answer(to: string, n: number, how: number, text = "") { this.say(to, "answer", text, n, how); }
+  answer(to: string, n: number, how: number, text = "") {
+    this.owed.delete(`${to} ${n}`);
+    this.say(to, "answer", text, n, how);
+  }
 
   private sendAll() {
     const all = [...this.out];
@@ -180,10 +207,15 @@ export class Link {
   private hear(said: string) {
     const head = said.indexOf("\n");
     const [from, frames] = JSON.parse(said.slice(0, head)) as [string, Frame[]];
-    if (from === this.me) return void (this.heard = Date.now());
+    if (from === this.me) {
+      for (const [what, , n] of frames) if (what === "mark") this.marks.get(n as number)?.();
+      return void (this.heard = Date.now());
+    }
     let at = head + 1;
     for (const [what, letters, ...more] of frames) {
       const text = said.slice(at, (at += letters));
+      if (this.closed && what !== "answer") continue; // whoever asks this one now is told that it was not heard
+      if (QUESTIONS.has(what)) this.owed.add(`${from} ${more[0]}`);
       try {
         this.on[what]?.(from, text, ...more); // a copy of the next version may say more than this one knows
       } catch (error) {
@@ -232,7 +264,7 @@ export class Link {
   async put(what: string, value: string, seconds: number) { await this.soon((redis) => redis.set(`${this.name}:${what}`, value, "EX", seconds)); }
   async get(what: string): Promise<string | null> { return this.soon((redis) => redis.get(`${this.name}:${what}`)); }
 
-  /** First it listens no more: what others say from then on is heard by nobody, and they know it. What came before that still gets its answer. */
+  /** Takes no more questions, and says so after its last answers. Whoever was told that Redis had passed a question on cannot know that it came to nobody: Bun's client drops what comes while it unsubscribes. */
   async close() {
     if (this.closed) return;
     this.closed = true;
@@ -240,10 +272,16 @@ export class Link {
     const { ends } = this;
     if (ends) {
       const soon = (work: Promise<unknown>) => Promise.race([work.catch(nothing), new Promise((ok) => setTimeout(ok, SOON_MS))]);
-      await soon(Promise.all([this.me, EVERYONE].map((to) => ends.listens.unsubscribe(`${this.name}:${to}`))));
-      await new Promise((ok) => setTimeout(ok, 20)); // the answers to it are made
+      await new Promise((ok) => setTimeout(ok, 20)); // the answers to what came before are made
+      this.sendAll();
+      const at = new Map<string, number[]>();
+      for (const one of this.owed) { const [who, n] = one.split(" "); at.set(who!, [...(at.get(who!) ?? []), Number(n)]); }
+      for (const [who, ns] of at) this.say(who, "bye", "", ...ns);
+      this.sendAll();
+      this.sayAll("bye"); // those above know it already, and have nothing left to end
       this.sendAll();
       await soon(ends.says.ping());
+      await soon(Promise.all([this.me, EVERYONE].map((to) => ends.listens.unsubscribe(`${this.name}:${to}`))));
       ends.listens.onclose = ends.says.onclose = nothing;
       for (const one of Object.values(ends)) one.close();
     }
