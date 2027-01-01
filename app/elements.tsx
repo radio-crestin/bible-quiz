@@ -236,7 +236,7 @@ function heard(tag: string, props: Props): Props {
   return out;
 }
 /** What the rules of the style sheets ask about an element. */
-function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World, wide = 0): Record<string, string> | undefined {
+function attrsOf(tag: string, props: Props, state: string | undefined, has: string, world: World, wide = 0, empty = false): Record<string, string> | undefined {
   let out: Record<string, string> | undefined = props.beside && { ...props.beside };
   for (const name in props) if (world.attrs.has(name) && props[name] !== undefined && props[name] !== false && typeof props[name] !== "object" && typeof props[name] !== "function") (out ??= {})[name] = String(props[name]);
   for (const name of world.attrs) if (name.startsWith("aria-") && props[name] === false) (out ??= {})[name] = "false";
@@ -244,7 +244,7 @@ function attrsOf(tag: string, props: Props, state: string | undefined, has: stri
   if (state) (out ??= {})[state] = "";
   if (has) (out ??= {})[":has"] = has;
   if (wide) (out ??= {})[":wide"] = String(wide);
-  if (tag === "p" && !flat(props.children).length) (out ??= {})[":empty"] = "";
+  if (tag === "p" && (empty || !flat(props.children).length)) (out ??= {})[":empty"] = "";
   return out;
 }
 const keysOf = ({ tag, classes }: Pick<Node, "tag" | "classes">) => [tag, ...classes.map((name) => `.${name}`)];
@@ -262,14 +262,20 @@ const tellAround = (me: Handle) => { for (let one = me.up; one; one = one.up) on
 
 /** An element's place among the others, and its look there. */
 function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
-  const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef(""), wide = useRef(0);
+  const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef(""), wide = useRef(0), empty = useRef(false);
   const within = useContext(Slots), slot = within && within.me === up.in && !props.beside ? within : null;
-  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world, wide.current);
+  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world, wide.current, empty.current);
   const node = nodeOf(up.node, world, tag, props.class ?? props.className ?? "", attrs, Object.keys(me.own).length ? { ...props.style, ...me.own } : props.style);
   const was = me.node;
   me.node = node;
   me.does.wide = ({ nativeEvent: { layout: { width } } }: LayoutChangeEvent) => { const now = Math.round(width); if (now && now !== wide.current) (wide.current = now), draw(); };
-  me.does.look = () => { if (!me.kids.size && has.current && keysOf(me.node!).some((key) => world.lifted.has(key))) return; const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
+  me.does.look = () => {
+    // What was put in it may have drawn nothing at all: a question without a verse.
+    if (tag === "p") { const none = !me.kids.size && !me.does.said?.(); if (none !== empty.current) (empty.current = none), draw(); }
+    if (!me.kids.size && has.current && keysOf(me.node!).some((key) => world.lifted.has(key))) return;
+    const now = hasIn(me, me.node!);
+    if (now !== has.current) (has.current = now), draw();
+  };
   useLayoutEffect(() => {
     up.in?.kids.add(me);
     // What is in something that is lifted over the page is put there anew: until it is, nobody hears that it is gone, or the one that is lifted for what it holds (":has(> .go)") would be let down for it.
