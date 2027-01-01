@@ -1785,6 +1785,11 @@ describe("sharing a quiz", () => {
       await choose(page, "Just me");
       await button(page, "Play").click();
       await page.getByText("Who built the ark?").waitFor();
+      // At the end they can send it on: the same link, and nothing that only its maker may do.
+      await page.locator("button", { hasText: "Noah" }).click({ timeout: 15_000 });
+      await page.locator("button.go").first().click();
+      await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
+      expect(await linkIn(page)).toBe(link);
     });
   });
 
@@ -1891,6 +1896,13 @@ describe("the owner's page of a quiz", () => {
     expect((await (await Person.signedUp("other")).send("GET", `/api/quizzes/${id}`)).status).toBe(404);
     for (const one of [READY, id]) {
       await page.goto(`${SITE}/admin/quizzes/${one}`);
+      await page.locator(".stand-row").waitFor();
+      const shares = page.locator(".stand-row").getByRole("button", { name: "Share", exact: true });
+      if (one === READY) {
+        await shares.click();
+        expect(await page.locator("dialog .the-link").inputValue()).toBe(`${SITE}/en/quiz/${one}`);
+        await page.locator("dialog .dialog-close").dispatchEvent("click");
+      } else expect(await shares.count()).toBe(0); // only its maker opens it to others
       await page.locator(".stand-row").getByRole("link", { name: "Open in the editor" }).click();
       await page.waitForURL(`**/panel/${one}`);
       await page.locator(".strip .about").click();
