@@ -93,7 +93,7 @@ export interface View {
   leaderboardEvery?: number; // in the lobby, to the host and to friends: as in the quiz's format
   warmUp?: boolean; // in the lobby, where there are warm-up questions: whether whoever leads sent everybody to them
   next: "start" | "skip" | "options" | "close" | "board" | "map" | "slide" | "podium" | null; // what the host's button does, or that of whoever leads and plays, where they take each step
-  names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
+  names?: { id: string; name: string; here: boolean; gone?: boolean; score: number; ready?: boolean; team?: number; watches?: true }[]; // host and projector, and whoever opened the game and plays in it; any other phone only in the lobby: with many players, only some
   moreNames?: number; // and how many there are besides
   unnamed?: number; // online: how many play, or wait in the lobby, who did not agree to be shown
   auto?: boolean; // to the host, and before the start to whoever leads and plays: the game moves on by itself
@@ -125,6 +125,7 @@ export interface View {
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
+    watches?: true; // came once the game was on: sees it as the players do, answers nothing, and plays in the next one
     team?: number; // which one of `teams`, by its `n`
     moved?: number; // when the host last put them in another team: told once, on their own phone
     asks?: number; // the team they ask to be let into

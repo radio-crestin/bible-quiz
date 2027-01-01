@@ -381,7 +381,7 @@ describe("what players say of the game at its end", () => {
     expect((await says(one, { better: "x".repeat(400) })).status).toBe(204);
     expect((await says(two, { better: "Mai multe imagini" })).status).toBe(204);
     expect(await said()).toEqual([two, one].map((seat) => ({ id: expect.any(String), at: expect.any(Number), way: "hall", quizId: made.id, title: t(word), ...(seat === one ? { liked: "Mi-a plăcut mult", better: "x".repeat(300) } : { liked: null, better: "Mai multe imagini" }) })));
-    expect([(await says(two, { liked: " \n " })).status, (await says(two, {})).status, (await says(two, { liked: "Nu" }, { token: "altul" })).status, (await says(two, { liked: "Nu" }, { id: one.joined!.id })).status]).toEqual([400, 400, 404, 404]);
+    expect([(await says(two, { liked: " \n " })).status, (await says(two, {})).status, (await says(two, { liked: "Nu" }, { token: "altul" })).status, (await says(two, { liked: "Nu" }, { id: one.joined!.id })).status]).toEqual([422, 422, 404, 404]);
     expect(await said()).toHaveLength(2);
     const all = JSON.stringify(await sql("SELECT * FROM opinion"));
     for (const secret of ["Numele Meu", code, one.joined!.id, one.joined!.token]) expect(all).not.toContain(secret);

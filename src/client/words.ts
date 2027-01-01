@@ -116,7 +116,6 @@ const WORDS = {
   nameTaken: ["Cineva din joc are deja numele acesta. Alege altul.", "Someone in the game has this name already. Pick another."],
   letsGo: ["Gata, intru!", "I'm in!"],
   youAreIn: ["Ai intrat în joc!", "You're in!"],
-  nextGame: ["Jocul tocmai s-a terminat. Poți intra în următorul.", "This game has just ended. You can play the next one."],
   getReady: ["Pregătește-te…", "Get ready…"],
   listen: ["Ascultă întrebarea", "Listen to the question"],
   readAloud: ["Se citește cu voce tare", "It is read aloud"],

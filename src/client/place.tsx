@@ -12,12 +12,12 @@ type Me = NonNullable<View["me"]>;
 export function Scores({ top, me, solo, more = 0 }: { top: Ranked[]; me: Me; solo?: boolean; more?: number }) {
   const none = solo || !(me.score || top[0]?.score);
   const row = (p: Pick<Ranked, "id" | "name" | "rank" | "score">, note?: string) => <Row key={p.id} place={none ? 0 : p.rank} id={p.id} name={p.name} me={p.id === me.id} note={note}>{num(p.score)}</Row>;
-  const listed = top.some((p) => p.id === me.id), rest = more - (listed || !me.shown ? 0 : 1); // besides those who have a row
+  const listed = top.some((p) => p.id === me.id), rest = more - (listed || !me.shown || me.watches ? 0 : 1); // besides those who have a row
   const [ahead, behind] = me.shown ? [top, []] : [top.filter((p) => p.score >= me.score), top.filter((p) => p.score < me.score)]; // their places don't count whoever is not shown
   return (
     <ol class="rows">
       {ahead.map((p) => row(p))}
-      {!listed && row(me, me.shown || solo ? undefined : t.onlyYou)}
+      {!listed && !me.watches && row(me, me.shown || solo ? undefined : t.onlyYou)}
       {behind.map((p) => row({ ...p, rank: p.rank + 1 }))}
       {rest > 0 && <li class="rest">+{num(rest)}</li>}
     </ol>

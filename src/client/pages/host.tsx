@@ -225,8 +225,8 @@ function People({ view, say }: { view: View; say: Live["say"] }) {
       {view.teams && !view.me ? <TeamPeople view={view} say={say} kicks /> : <ul>
         {view.names!.map((p) => (
           <li key={p.id} class={p.here ? "" : "away"}>
-            <span>{p.name}{!p.here && <small> · {p.gone ? t.away : t.paused}</small>}</span>
-            {view.phase !== "lobby" && <b>{num(p.score)}</b>}
+            <span>{p.name}{p.watches ? <small> · {t.watchesNow}</small> : !p.here && <small> · {p.gone ? t.away : t.paused}</small>}</span>
+            {view.phase !== "lobby" && !p.watches && <b>{num(p.score)}</b>}
             {p.id === view.me?.id ? <small>{t.you}</small> : <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
           </li>
         ))}

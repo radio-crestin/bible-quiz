@@ -716,7 +716,7 @@ export class GameRoom extends LiveObject<Env> {
   private allWatched(now: number): boolean {
     const { state, spread, players } = this.game!;
     if (state.phase !== "watch") return false;
-    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens) && !players.get(s.id)?.away));
+    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens) && !players.get(s.id)?.away && !players.get(s.id)?.watches));
     if (!plays.length || plays.some((s) => s.watched !== state.since) || !this.game!.watched(now)) return false;
     this.changed(now);
     return true;
@@ -803,16 +803,17 @@ export class GameRoom extends LiveObject<Env> {
     return (this.mayLend ? this.lends : !this.hosts.size) && seat.id === this.first;
   }
 
-  /** The first player here: where nothing goes on until they press, one who has the game in front of them. */
+  /** The first player here: where nothing goes on until they press, one who has the game in front of them. Who only watches it leads when nobody else is there. */
   private get first(): string | undefined {
     const { players, waits } = this.game!, here = this.here();
-    let away: string | undefined;
+    let away: string | undefined, watches: string | undefined;
     for (const [id, p] of players) {
       if (!here.has(id)) continue;
-      if (!waits || !p.away) return id;
-      away ??= id;
+      if (p.watches) watches ??= id;
+      else if (!waits || !p.away) return id;
+      else away ??= id;
     }
-    return away;
+    return away ?? watches;
   }
 
   /** Where whoever leads takes each step, and has been gone or has looked at something else for a while, the first player here may press too, until they are back. */
@@ -1031,8 +1032,8 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private tally() {
-    const { players, answers } = this.game!;
-    for (const ws of this.big) send(ws, { t: "tally", players: players.size, answered: answers.size });
+    const { playing, answers } = this.game!;
+    for (const ws of this.big) send(ws, { t: "tally", players: playing, answered: answers.size });
   }
 
   private gather(now: number): boolean {

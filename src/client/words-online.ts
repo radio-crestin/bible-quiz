@@ -70,7 +70,16 @@ export const ONLINE = {
   leaderStarts: ["Începem când gazda apasă „Pornește jocul”.", "We start when the host taps “Start the game”."],
 
   // In the game
-  fromNext: ["Începi cu următoarea întrebare.", "You start with the next question."],
+  // Who comes once the game has begun
+  hasBegun: ["Jocul a început. Acum te uiți, iar în următorul joci și tu.", "The game has begun. Watch this one, and play in the next."],
+  justEnded: ["Jocul tocmai s-a terminat. În următorul joci și tu.", "This game has just ended. You play in the next one."],
+  youWatch: ["Acum te uiți", "You are watching"],
+  playsNext: ["Joci în jocul următor", "You play in the next game"],
+  watchedEnd: ["Jocul s-a terminat", "The game is over"],
+  whoWatches: ["Se uită acum", "Watching now"],
+  watchesNow: ["se uită", "watching"],
+  theyWrite: ["Jucătorii scriu răspunsul", "The players are typing their answers"],
+  answerIs: ["Răspunsul corect", "The right answer"],
   nextIn: ["Următoarea întrebare în", "Next question in"],
   boardIn: ["Clasamentul în", "Leaderboard in"],
   whoWon: ["Cine a câștigat?", "Who won?"],

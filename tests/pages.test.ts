@@ -1469,6 +1469,39 @@ describe("in a game", () => {
     expect(broke).toEqual([]);
   }));
 
+  test("whoever comes once the game has begun is told so, sees it without answering, and plays in the next one without joining again", () => visit(async (page) => {
+    const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
+    const host = await Seat.open(code, { role: "host", token }), dan = await Seat.player(code, { name: "Dan" });
+    await host.until((s) => s.view?.players === 1);
+    host.next();
+    await host.phase("ready");
+    await page.goto(`${SITE}/${code}`);
+    await page.getByText("The game has begun. Watch this one, and play in the next.").waitFor();
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    const says = async () => { await page.getByText("You are watching").waitFor(); await page.getByText("You play in the next game").waitFor(); };
+    await says();
+    await page.locator("button.tile").first().waitFor({ timeout: 15_000 });
+    expect(await page.locator("button.tile:not([disabled])").count()).toBe(0);
+    await dan.phase("open");
+    await Bun.sleep(Math.max(0, dan.view!.opensAt - Date.now()) + 100);
+    dan.answer(0);
+    await host.phase("reveal"); // at once: nobody waits for her
+    await page.getByText("The right answer", { exact: true }).waitFor();
+    await says();
+    expect(await page.getByText(/^(Right|Wrong|Time's up)/).count()).toBe(0);
+    host.say({ t: "end" });
+    await page.getByText("The game is over").waitFor({ timeout: 15_000 });
+    await page.getByText("You play in the next game").waitFor();
+    expect([await page.locator(".facts").count(), await page.locator(".opinion").count()]).toEqual([0, 0]);
+    host.say({ t: "again" });
+    await page.locator(".who-am-i").waitFor();
+    host.next();
+    await page.locator("button.tile:not([disabled])").first().click({ timeout: 15_000 });
+    await host.until((s) => s.view!.answered === 1 || s.heard.at(-1)!.includes('"answered":1'));
+    expect(await page.getByText("You are watching").count()).toBe(0);
+  }));
+
   test("whoever is moved to another team is told on their phone, which one it is, and nobody else; it goes away by itself", () => visit(async (page) => {
     const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/${code}`);

@@ -23,7 +23,7 @@ import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, Wo
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
 import { counted, lang, num, t } from "../words";
-import { fill } from "../words-look";
+import { fill, whole } from "../words-look";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
 import { go, useHold } from "../route";
@@ -249,7 +249,7 @@ const Tick = () => <><Icon name="check" /><span class="spoken">({t.isReady})</sp
 /** The scores, and that whoever is not shown is not counted: a first place may not be the most points. `always`: in the leaderboard's own moment, also with nobody to compare with. */
 export function Board({ view, me, always }: { view: View; me: Me; always?: boolean }) {
   const hidden = unseen(view, me);
-  return <>{(always || !isSolo(view)) && <Scores top={isSolo(view) ? [] : view.top ?? []} me={me} solo={isSolo(view)} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
+  return <>{(always || !isSolo(view)) && <Scores top={isSolo(view) && !me.watches ? [] : view.top ?? []} me={me} solo={isSolo(view)} />}{hidden > 0 && <p class="fine">+{counted(hidden, "unnamed")}, {t.notCounted}</p>}</>;
 }
 
 const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
@@ -321,10 +321,10 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
   const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(me.score, me.rating) : null;
   return (
-    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
       {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
-      <Opinion view={view} />
+      {me.watches ? <p class="plays-next">{t.playsNext}</p> : <Opinion view={view} />}
       {view.way === "online" ? (
         <>
           <Rematch view={view} me={me} />
