@@ -27,29 +27,29 @@ function useGiven<T>(from: string) {
 const Trouble = ({ why, again }: { why: unknown; again: () => void }) =>
   why instanceof Failed && why.fault === "missing" ? <Nowhere /> : <Notice title={t.appName}><p class="error" role="alert">{wordsOf(why)}</p><button type="button" class="btn big" onClick={again}>{t.again}</button><a class="link" href="/">{t.home}</a></Notice>;
 
-/** A public quiz, at an address that can be sent and found: what it is, how to play it, and its questions, closed until somebody wants to read them. */
+/** A quiz at an address that can be sent: what it is and how to play it. A public one is also found there, with its questions, closed until somebody wants to read them. */
 export function QuizPage({ id }: { id: string }) {
   const { got: quiz, failed, load } = useGiven<QuizFacts>(`/api/quizzes/${id}/page`);
   useTitle(quiz && titled(quizTitle(quiz, lang.value), lang.value, NAME));
   if (failed) return <Trouble why={failed} again={load} />;
   if (!quiz) return <Page title={t.appName}><Loading /></Page>;
-  const { title, asks, kept, drawn, sources, others, theme = MADE } = quiz, l = lang.value;
+  const { title, asks, kept, drawn, sources, others, theme = MADE, byLink } = quiz, l = lang.value;
   return (
     <Page look="quiz-page" title={<Words of={title} />} lead={underTitle(quiz, l)}>
       <section class="card quiz-play">
         {pictureOf(id) ? <Picture src={`/pictures/${subjectOf(id)}.webp`} /> /* as the server wrote it, so that it loads once */ : <Cover seed={id}><Words of={title} /></Cover>}
-        <Ways quiz={{ id, public: true }} />
+        <Ways quiz={{ id, title, public: !byLink }} />
       </section>
-      <section class="card quiz-asks">
+      {!byLink && <section class="card quiz-asks">
         {drawn && <p>{wordIn("drawn", l)}</p>}
         {asks.length > 0 && <div dangerouslySetInnerHTML={{ __html: asksClosed(quiz, l) }} />}
         {kept > 0 && <p>{keptIn(kept, l)}</p>}
         {namesSources && sources.length > 0 && <p class="fine">{wordIn("source", l)} {sources.map((source, i) => <>{i > 0 && ", "}<Source of={source} /></>)}</p>}
-      </section>
+      </section>}
       <section class="card">
         <h2>{wordIn("others", l)}</h2>
         {others.length > 0 && <div dangerouslySetInnerHTML={{ __html: linksTo(others, l) }} />}
-        <p><a class="link" href={listAt(theme)}>{inList(theme, "title", l)}</a></p>
+        <p><a class="link" href={byLink ? "/quizzes" : listAt(theme)}>{inList(byLink ? "all" : theme, "title", l)}</a></p>
       </section>
     </Page>
   );

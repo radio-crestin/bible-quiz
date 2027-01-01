@@ -131,6 +131,8 @@ export const quizzes = {
   save: (id: string, version: number, quiz: Quiz) => call<QuizFull>("PUT", `/api/quizzes/${id}`, { version, quiz }).then((kept) => (tellSaved(id), kept)),
   publish: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/public`, on),
   share: (id: string, on: boolean) => call<QuizFull>("PUT", `/api/quizzes/${id}/share`, on),
+  /** Opens it to whoever has its link. */
+  link: (id: string) => call<QuizFull>("POST", `/api/quizzes/${id}/link`),
   remove: (id: string) => call<null>("DELETE", `/api/quizzes/${id}`),
 };
 

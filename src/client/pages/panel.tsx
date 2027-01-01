@@ -6,7 +6,8 @@ import { Window } from "../art";
 import { type FileWindows, fileWindows, newQuiz } from "../files";
 import { StartDialog } from "../start";
 import { useAI } from "../create";
-import { Share, Stands, WhyNot, justSaved, standing } from "../share";
+import { shareQuiz } from "../link";
+import { MakePublic, Stands, WhyNot, justSaved, standing } from "../share";
 import { useStore } from "../store";
 import { go } from "../route";
 import { Ask, Icon, Loading, Page } from "../ui";
@@ -25,16 +26,19 @@ export function Panel() {
   const [removing, setRemoving] = useState<QuizCard | null>(null);
   const [starting, setStarting] = useState<QuizCard | null>(null);
   const [files, setFiles] = useState<{ windows: FileWindows; quiz: Quiz } | null>(null); // the one to download
-  const [sharing, setSharing] = useState<QuizCard | null>(null);
+  const [publishing, setPublishing] = useState<QuizCard | null>(null);
   const load = () => quizzes.mine().then((all) => (setList(all), all), (e) => (setFailed(wordsOf(e)), []));
+  const share = (q: QuizCard, more: { asks?: boolean; onClose?: () => void } = {}) => shareQuiz(q, { ...more, onShared: load, onProblems: () => go(`/panel/${q.id}?check`) });
   const saved = useStore(justSaved);
   useEffect(() => {
     if (!who?.name || !saved) return;
-    // Just made or changed, and never asked about: whether everyone may have it. Or refused, and changed since: whether to send it again.
+    // Just made, and never sent to anybody: here is its link. Or not approved for the public list, and changed since: whether to send it again.
     void load().then((all) => {
       const quiz = all.find((q) => q.id === saved);
       justSaved.set(null);
-      if (quiz?.shared?.standing === "refused" || (quiz?.shared?.standing === "private" && !quiz.shared.asked)) setSharing(quiz);
+      if (quiz?.shared?.standing === "refused") setPublishing(quiz);
+      // Closed without a word is a "not now": it is not offered again by itself, but the button stays.
+      else if (quiz?.shared?.standing === "private" && !quiz.shared.asked && !quiz.shared.link) share(quiz, { asks: true, onClose: () => void quizzes.share(quiz.id, false).then(load, () => {}) });
     });
   }, [saved, who?.id, who?.name]);
   useEffect(() => {
@@ -56,7 +60,7 @@ export function Panel() {
     }
   };
   const nameOf = (q: QuizCard) => pick(q.title, lang.value) || t.untitled;
-  const sharingOf = (q: QuizCard) => (q.shared && q.shared.standing !== "private" ? standing(q.shared) : t.shareQuiz);
+  const publicOf = (q: QuizCard) => (q.shared && q.shared.standing !== "private" ? standing(q.shared) : t.shareQuiz);
   const open = async (quiz: unknown) => go(`/panel/${(await quizzes.create(quiz)).id}`);
   const copy = async (q: QuizCard) => {
     const { quiz } = await quizzes.get(q.id);
@@ -83,12 +87,13 @@ export function Panel() {
                 <div class="row">
                   <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
-                  <button type="button" class="round" title={sharingOf(q)} aria-label={`${sharingOf(q)}: ${nameOf(q)}`} onClick={() => setSharing(q)}><Icon name="share" /></button>
+                  <button type="button" class="btn small quiet" aria-label={`${t.share}: ${nameOf(q)}`} onClick={() => share(q)}><Icon name="share" />{t.share}</button>
+                  <button type="button" class="round" title={publicOf(q)} aria-label={`${publicOf(q)}: ${nameOf(q)}`} onClick={() => setPublishing(q)}><Icon name="globe" /></button>
                   <button type="button" class="round" title={t.download} aria-label={`${t.download}: ${nameOf(q)}`} onClick={() => act(async () => { const [windows, { quiz }] = await Promise.all([fileWindows(), quizzes.get(q.id)]); setFiles({ windows, quiz }); })}><Icon name="download" /></button>
                   <button type="button" class="round" title={t.copy} aria-label={`${t.copy}: ${nameOf(q)}`} onClick={() => act(() => copy(q))}><Icon name="copy" /></button>
                   <button type="button" class="round" title={t.remove2} aria-label={`${t.remove2}: ${nameOf(q)}`} onClick={() => setRemoving(q)}><Icon name="trash" /></button>
                 </div>
-                {q.shared?.standing === "refused" && <div class="refused-row"><WhyNot why={q.shared.why} /><button type="button" class="btn small quiet" onClick={() => setSharing(q)}>{t.shareAgain}</button></div>}
+                {q.shared?.standing === "refused" && <div class="refused-row"><WhyNot why={q.shared.why} /><button type="button" class="btn small quiet" onClick={() => setPublishing(q)}>{t.shareAgain}</button></div>}
               </li>
             ))}
           </ul>
@@ -100,8 +105,8 @@ export function Panel() {
           <p><a class="btn small quiet" href="/assistants">{t.assistantHow}</a></p>
         </details>
       </Page>
-      {starting && <StartDialog quiz={starting} onClose={() => setStarting(null)} onProblems={() => go(`/panel/${starting.id}?check`)} />}
-      {sharing?.shared && <Share quiz={{ ...sharing, shared: sharing.shared }} onClose={() => setSharing(null)} onChange={() => void load()} onProblems={() => go(`/panel/${sharing.id}?check`)} />}
+      {starting && <StartDialog quiz={starting} onShared={load} onClose={() => setStarting(null)} onProblems={() => go(`/panel/${starting.id}?check`)} />}
+      {publishing?.shared && <MakePublic quiz={{ ...publishing, shared: publishing.shared }} onClose={() => setPublishing(null)} onChange={() => void load()} onProblems={() => go(`/panel/${publishing.id}?check`)} />}
       {files && <files.windows.Download quiz={files.quiz} onClose={() => setFiles(null)} />}
       {removing && <Ask question={`${t.removeAsk} ${lang.value === "ro" ? `„${nameOf(removing)}”` : `“${nameOf(removing)}”`}?`} yes={t.remove2} onClose={() => setRemoving(null)} onYes={() => act(async () => { await quizzes.remove(removing.id); await load(); })} />}
     </>

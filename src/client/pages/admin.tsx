@@ -10,6 +10,7 @@ import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
 import { domain, domains, ofDomain, pageOn, sayWhich, shown } from "../domain";
 import { Source } from "../find";
+import { shareQuiz } from "../link";
 import { useAct } from "../online";
 import { address, go, toPlace } from "../route";
 import "../styles/admin.css";
@@ -440,7 +441,7 @@ function Read({ id }: { id: string }) {
   const waits = standing === "waiting";
   return (
     <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[site, maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand-row"><Standing of={standing} /><div class="row"><a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div></div>
+      <div class="stand-row"><Standing of={standing} /><div class="row">{standing === "public" && <button type="button" class="btn small quiet" onClick={() => shareQuiz({ id, title: quiz.quiz.title }, { site: site ?? undefined })}><Icon name="share" />{t.share}</button>}<a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div></div>
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>

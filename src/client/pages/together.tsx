@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
 import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
-import { changeGame, useWho } from "../api";
+import { pick } from "../../shared/text";
+import { call, changeGame, quizzes, useWho } from "../api";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, onTopNow, setOnTop, useName, useOnTop } from "../mine";
+import { shareGame, shareQuiz } from "../link";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
@@ -14,7 +16,7 @@ import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
 import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
-import { counted, num, t } from "../words";
+import { counted, lang, num, t } from "../words";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
 import { useHold } from "../route";
@@ -201,6 +203,21 @@ export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">)
   );
 }
 
+/** For whoever liked it: the quiz's own link; of one that is in no list, the link of this game, which whoever opened it may start again. */
+function ShareEnd({ view: { quizId, code, title, way } }: { view: View }) {
+  const share = async () => {
+    const quiz = { id: quizId!, title };
+    if (isRandom(quizId!)) return shareQuiz(quiz);
+    const [listed] = await quizzes.some([quizId!]).catch(() => []); // asked only now: a whole hall comes to its end at once
+    if (listed) return shareQuiz(listed);
+    if (way !== "alone") return shareGame(code, pick(title, lang.value));
+    // Played alone: they came by its link, or made it.
+    const byLink = await call("GET", `/api/quizzes/${quizId}/page`).then(() => true, () => false);
+    shareQuiz({ ...quiz, mine: !byLink });
+  };
+  return quizId ? <button type="button" class="btn quiet" onClick={() => void share()}><Icon name="share" />{t.share}</button> : null;
+}
+
 /** The end: your place, the winners, and what comes next. */
 export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
@@ -229,6 +246,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
       {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
+      <ShareEnd view={view} />
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}

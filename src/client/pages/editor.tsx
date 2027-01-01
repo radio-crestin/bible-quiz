@@ -13,7 +13,8 @@ import { MediaBox } from "../media";
 import { COMING, type Upload, askStandings, notes, replaced as before, standings, uploadOf, whyFailed } from "../uploads";
 import { StartDialog } from "../start";
 import { HowToAnswer, RightAnswers } from "../typed";
-import { Share, Stands, WhyNot, justSaved } from "../share";
+import { shareQuiz } from "../link";
+import { MakePublic, Stands, WhyNot, justSaved } from "../share";
 import { back, go, useHold } from "../route";
 import { media, useStore } from "../store";
 import { WarmList } from "../warm-list";
@@ -144,7 +145,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
   const finger = useStore(byFinger);
   const [lg, setLg] = useState<Lang>(lang.value);
   const isPublic = shared.standing === "public";
-  const [sharing, setSharing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [files, setFiles] = useState<{ windows: FileWindows; bring: boolean } | null>(null);
   const [showProblems, setShowProblems] = useState(false);
   const [failed, setFailed] = useState("");
@@ -301,9 +302,14 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
     go(first.mine ? "/panel" : `/admin/quizzes/${first.id}`);
   });
   const share = () => act(async () => {
+    if (problems.length) return setShowProblems(true);
+    await save();
+    shareQuiz({ id: first.id, title: quiz.title, mine: first.mine, shared }, { onShared: (q) => setShared(q.shared!), onProblems: () => setShowProblems(true) });
+  });
+  const askPublic = () => act(async () => {
     if (problems.length && shared.standing !== "waiting" && shared.standing !== "public") return setShowProblems(true);
     await save();
-    setSharing(true);
+    setPublishing(true);
   });
   const full = quiz.slides.length >= LIMITS.slides;
   const status = { saved: t.saved, saving: t.saving, dirty: t.saving, changed: t.notSaved, failed: t.notSaved }[state];
@@ -328,6 +334,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
         {!small && fileButtons}
         {small && open ? tabs : <LanguageButton />}
         {!(small && open) && <button type="button" class="btn small quiet" onClick={done}>{t.done}</button>}
+        {(first.mine || isPublic) && !(small && open) && (small ? <button type="button" class="round" aria-label={t.share} title={t.share} onClick={share}><Icon name="share" /></button> : <button type="button" class="btn small quiet" onClick={share}><Icon name="share" />{t.share}</button>)}
         {(first.mine || isPublic) && <button type="button" class="btn editor-start" onClick={start}><Icon name="play" />{t.nextStart}</button>}
       </header>
 
@@ -390,7 +397,7 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
                 await publish(on);
               })} />
             ) : (
-              <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={share}><Icon name="share" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
+              <div class="sharing"><Stands shared={shared} /><button type="button" class="btn small quiet" onClick={askPublic}><Icon name="globe" />{shared.standing === "private" ? t.shareQuiz : t.see}</button></div>
             )}
           </About>
           </>
@@ -420,9 +427,9 @@ function Desk({ first, visit, reload, replaced }: { first: QuizFull; visit: Visi
       {files && (files.bring
         ? <files.windows.Import replaces={!isEmpty(quiz)} onClose={() => setFiles(null)} onImport={async (file) => { await save(); replaced(await write(first, version(), { ...file, warmUp: file.warmUp ?? quiz.warmUp })); }} />
         : <files.windows.Download quiz={quiz} onClose={() => setFiles(null)} />)}
-      {starting && <StartDialog quiz={{ ...first, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
+      {starting && <StartDialog onShared={(q) => setShared(q.shared!)} quiz={{ ...first, shared, title: quiz.title, description: quiz.description, questions: quiz.slides.filter((s) => s.type === "question").length }} onClose={() => setStarting(false)} onProblems={() => (setStarting(false), setShowProblems(true))} />}
       {leaving && <Ask question={t.leaveUpload} yes={t.leaveUploadYes} onYes={back} onClose={() => setLeaving(false)} />}
-      {sharing && <Share quiz={{ id: first.id, title: quiz.title, shared }} onClose={() => setSharing(false)} onChange={(q) => setShared(q.shared!)} onProblems={() => (setSharing(false), setShowProblems(true))} />}
+      {publishing && <MakePublic quiz={{ id: first.id, title: quiz.title, shared }} onClose={() => setPublishing(false)} onChange={(q) => setShared(q.shared!)} onProblems={() => (setPublishing(false), setShowProblems(true))} />}
       {showProblems && (
         <Dialog label={t.fixFirst} onClose={() => setShowProblems(false)}>
           <h2>{t.fixFirst}</h2>
