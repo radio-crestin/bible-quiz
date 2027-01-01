@@ -4,18 +4,15 @@ import { pageOf } from "../../shared/address";
 import { isEbibliaSite } from "../../shared/limits";
 import { Failed, call, loadMe, me, signedOut, siteFacts, useWho, wordsOf, type Site } from "../api";
 import { Logo } from "../art";
-import { address, go, inStoreApp } from "../route";
+import { address, go } from "../route";
 import { useAct } from "../online";
 import { Centre, Icon, Loading, Sheet } from "../ui";
 import { useStore } from "../store";
 import { t } from "../words";
+import { WAYS, type Way, enter } from "../ways";
 import { fill } from "../words-look";
 import { MyAccount } from "./me";
 import { typed } from "./password";
-
-/** Who else can say who somebody is, by the name that everybody knows. */
-const WAYS = { google: "Google", apple: "Apple" };
-type Way = keyof typeof WAYS;
 
 /** Sign-in and sign-up. Claude sends people here too: then `location.search` is its signed request, given back as it came. */
 export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { stay?: boolean; /** Why it is asked. */ lead?: ComponentChildren; /** To what they were doing, without signing in. */ onBack?: () => void; /** What stands below it. */ after?: ComponentChildren }) {
@@ -35,19 +32,24 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
   useEffect(() => void (toWaiting && owns && go("/admin/quizzes?show=waiting", { replace: true })), [owns]);
   const joins = error === "account_not_linked";
   const [site, setSite] = useState<Partial<Site> | null>(null);
-  const ways = (["google", "apple"] as const).filter((way) => site?.[way] && !inStoreApp); // Google lets nobody sign in inside an app's own window: docs/app.md
+  const ways = (["google", "apple"] as const).filter((way) => site?.[way]);
   const [isNew, setNew] = useState(false);
   const [failed, setFailed] = useState(joins ? (asked ? t.emailTaken : fill(t.wayJoins, { way: WAYS[by] })) : error && !["access_denied", "user_cancelled_authorize"].includes(error) ? fill(t.wayFailed, { way: WAYS[by] }) : "");
   const [busy, setBusy] = useState(false);
   useEffect(() => void siteFacts().then(setSite, () => setSite({})), []);
 
-  /** To Google or Apple and back: to sign in, or (`link-social`) to add it to the account of who is signed in now. */
+  /** Signed in: back to what they were doing. */
+  const entered = async () => {
+    await loadMe();
+    setBusy(false);
+    if (!stay && !(toWaiting && me.value?.owner)) go(left ?? "/panel", { replace: true });
+  };
   const goTo = async (way: Way, path: "sign-in/social" | "link-social") => {
     const back = address(stay ? location.pathname : toWaiting ? "/login?waiting" : left ?? "/panel"), page = left ?? (stay ? pageOf(location.pathname) : ""), game = /^\/(\d{6})$/.exec(page)?.[1];
-    const { url } = await call<{ url: string }>("POST", `/api/auth/${path}`, {
-      provider: way, callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}?${asked ? `${asked}&` : page === "/make" ? "make&" : game ? `game=${game}&` : ""}by=${way}`, ...(asked && { oauth_query: asked }),
+    const isIn = await enter(way, path, {
+      callbackURL: back, errorCallbackURL: path === "link-social" ? back : `${address("/login")}?${asked ? `${asked}&` : page === "/make" ? "make&" : game ? `game=${game}&` : ""}by=${way}`, ...(asked && { oauth_query: asked }),
     });
-    location.assign(url);
+    if (isIn) return entered();
     setBusy(false); // the browser's Back brings this page as it was left
   };
   const send = async (form: HTMLFormElement) => {
@@ -59,9 +61,7 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
       const answer = await call<{ url?: string }>("POST", isNew ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email", body);
       if (asked && answer.url) return void location.assign(answer.url);
       if (joins && ways.includes(by) && !isNew) return await goTo(by, "link-social");
-      await loadMe();
-      setBusy(false);
-      if (!stay && !(toWaiting && me.value?.owner)) go(left ?? "/panel", { replace: true });
+      await entered();
     } catch (e) {
       const fault = e instanceof Failed ? e.fault : "";
       setFailed(fault === "INVALID_EMAIL_OR_PASSWORD" ? t.badSignIn : fault.startsWith("USER_ALREADY_EXISTS") ? t.emailTaken : wordsOf(e));
@@ -71,9 +71,8 @@ export function Login({ stay = false, lead = t.accountWhy, onBack, after }: { st
   if (!site) return <Centre><Loading /></Centre>;
   return (
     <Sheet key={String(isNew)} title={isNew ? t.signUp : t.signIn} lead={lead} onBack={onBack} onSend={(form) => void send(form)} after={after ?? (left && <a class="btn quiet" href={left}><Icon name="back" />{toMake ? t.backToQuiz : t.backToResult}</a>)}>
-        {ways.map((way) => <button key={way} type="button" class={`btn quiet ${way}`} disabled={busy} onClick={() => (setBusy(true), setFailed(""), void goTo(way, "sign-in/social").catch((e) => (setFailed(wordsOf(e)), setBusy(false))))}>{way === "google" ? <GoogleMark /> : <AppleMark />}{fill(t.continueWith, { way: WAYS[way] })}</button>)}
+        {ways.map((way) => <button key={way} type="button" class={`btn quiet ${way}`} disabled={busy} onClick={() => (setBusy(true), setFailed(""), void goTo(way, "sign-in/social").catch((e) => (setFailed(e instanceof Failed && e.fault === "account_not_linked" ? t.wayTaken : e instanceof Failed && e.fault !== "offline" ? fill(t.wayFailed, { way: WAYS[way] }) : wordsOf(e)), setBusy(false))))}>{way === "google" ? <GoogleMark /> : <AppleMark />}{fill(t.continueWith, { way: WAYS[way] })}</button>)}
         {ways.length > 0 && <p class="or"><span>{t.orEmail}</span></p>}
-        {inStoreApp && !isNew && site.google && site.mail && <p class="fine">{t.googleInApp} <a href="/forgot">{t.choosePassword}</a>.</p>}
         <label>{t.email}<input name="email" type="email" autoComplete="email" required autoFocus defaultValue={typed.value} onInput={(e) => typed.set(e.currentTarget.value)} /></label>
         <label>{t.password}<input name="password" type="password" autoComplete={isNew ? "new-password" : "current-password"} required minLength={8} maxLength={128} />{isNew && <small>{t.passwordHint}</small>}</label>
         <p class="error" role="alert">{failed}</p>

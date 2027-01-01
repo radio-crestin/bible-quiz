@@ -18,12 +18,20 @@ public class MovesModule: Module {
 
 class MovesView: ExpoView {
   /// Degrees in all, again and again; or from where to where: a part of its own width, and points.
-  var turn = 0.0, from = [0.0, 0.0], to = [0.0, 0.0]
+  var turn = 0.0 { didSet { if turn != oldValue { new = true } } }
+  var from = [0.0, 0.0] { didSet { if from != oldValue { new = true } } }
+  var to = [0.0, 0.0] { didSet { if to != oldValue { new = true } } }
   /// How long it takes, how long ago it began, and whether it stands still there.
-  var ms = 0.0, gone = 0.0, still = false
+  var ms = 0.0 { didSet { if ms != oldValue { new = true } } }
+  var gone = 0.0 { didSet { if gone != oldValue { new = true } } }
+  var still = false { didSet { if still != oldValue { new = true } } }
+  /// Something of the movement itself: only that begins it anew, not another colour of what moves.
+  private var new = true
   private var began: CFTimeInterval = 0, wide: CGFloat = 0
 
   func told() {
+    guard new else { return }
+    new = false
     began = CACurrentMediaTime() - gone / 1000
     play()
   }

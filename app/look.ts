@@ -16,6 +16,10 @@ export interface Look {
   columns?: { flex?: number; width?: number; grow?: boolean }[];
   /** What each of a grid's children does across its cell. */
   across?: string;
+  /** The rows of a grid, where they are not all alike. */
+  rows?: Row[];
+  /** Where what is in it is cut off, from its own edges: top, right, bottom, left; less than nothing lies outside of them. */
+  cuts?: [number, number, number, number];
   /** Whether its children share the height. */
   shares?: boolean;
   /** Whether its children share the width: each as much as the others, or what is left over what is in them. */
@@ -36,14 +40,18 @@ export interface Look {
   shape?: [x: number, y: number][];
   /** It opens as a circle from a point of it, in parts of its width and height; and what colour most of it has. */
   opens?: { x: number; y: number; ms: number; ease: string; colour?: string };
+  /** One that would go with the words around it, but has lines of its own. */
+  apart?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
 }
+/** A row: a part of the room that is left, so high, or as high as what is in it, and then at most so high. */
+type Row = { flex: number; least: number } | { size: number | string } | { most?: string; gives: boolean };
 interface Env { /** How wide what measures its own inside is. */ holder?: number; size: number; vars: Record<string, string>; text: Style; line: number | string }
 type Attrs = Record<string, string>;
 
 export interface Node { tag: string; id?: string; classes: string[]; attrs: Attrs; up: Node | null; env: Env; look: Look; kids: Map<string, Node>; world: World; /** Inside a line of words, where a part has no place of its own. */ words?: { node: Node; inWords: true }; box: { node: Node; inWords: false } }
-export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** Those that may be lifted over the page. */ lifted: Set<string>; /** Those that may stand elsewhere than they were written. */ placed: Set<string>; /** And those that look otherwise by what stands beside them: by themselves, or by what they are in. */ beside: Set<string>; lined: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
+export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** Those that may be lifted over the page. */ lifted: Set<string>; /** Those that may stand elsewhere than they were written. */ placed: Set<string>; /** Those of a line of words that may have lines of their own. */ apart: Set<string>; /** And those that look otherwise by what stands beside them: by themselves, or by what they are in. */ beside: Set<string>; lined: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
 
 export const REM = 18;
 const FAMILIES: [like: RegExp, family: string | undefined][] = [[/Rubik|--loud/, "Loud"], [/Atkinson|--calm|Numbers/, "Calm"], [/monospace/, "monospace"]];
@@ -249,7 +257,7 @@ class Reading {
       case "container-type": this.its.holds = value; return;
       case "grid-auto-flow": this.flow = value; return;
       case "grid-auto-columns": this.wide = value; return;
-      case "clip-path": { if (value.startsWith("polygon(")) return void (this.look.shape = words(value.slice(8, -1), /,/).map((one) => words(one).map(parseFloat) as [number, number])); const [, radius, x, y] = /^circle\((\S+) at ([\d.]+)% ([\d.]+)%\)$/.exec(value) ?? []; if (radius) this.look.opens = parseFloat(radius) ? { x: Number(x) / 100, y: Number(y) / 100, ms: 550, ease: "cubic-bezier(.2, .8, .3, 1)", colour: env.vars["--s0"] } : undefined; return; }
+      case "clip-path": { if (value.startsWith("polygon(")) return void (this.look.shape = words(value.slice(8, -1), /,/).map((one) => words(one).map(parseFloat) as [number, number])); const [, edges] = /^inset\((.*)\)$/.exec(value) ?? [], far = edges ? words(edges).map((one) => this.px(one)) : []; if (far.length && far.every((one) => typeof one === "number")) { const [top, right = top, bottom = top, left = right] = far as number[]; return void (this.look.cuts = [top!, right!, bottom!, left!]); } const [, radius, x, y] = /^circle\((\S+) at ([\d.]+)% ([\d.]+)%\)$/.exec(value) ?? []; if (radius) this.look.opens = parseFloat(radius) ? { x: Number(x) / 100, y: Number(y) / 100, ms: 550, ease: "cubic-bezier(.2, .8, .3, 1)", colour: env.vars["--s0"] } : undefined; return; }
       case "list-style": if (value === "decimal") this.look.numbered = true; return;
       case "text-wrap": text.textWrap = value; return;
       case "order": this.look.order = Number(value); return;
@@ -428,7 +436,7 @@ export function meets(node: Bare, parts: Part[], at = parts.length - 1): boolean
 
 /** The rules that hold on this screen, by the last thing each asks for: so that few are looked at for one element. */
 export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
-  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), placed = new Set<string>(), lifted = new Set<string>(), beside = new Set<string>(), lined = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
+  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), placed = new Set<string>(), apart = new Set<string>(), lifted = new Set<string>(), beside = new Set<string>(), lined = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
   const one = (at: string): boolean => at.split(/\s+and\s+/).every((ask) => {
     const [, name, value] = /\(\s*([\w-]+)\s*:\s*([^)]+)\)/.exec(ask) ?? [];
     if (!name) return /^(screen|all)$/.test(ask.trim());
@@ -454,6 +462,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   for (const parts of Object.values(asks)) (needs(parts), (parts.at(-1)!.state ? parts.at(-1)!.state!.map((name) => `:${name}`) : keys(parts.at(-1)!)).forEach((key) => wanted.add(key)));
   for (const { parts, says } of rules) if (says.some(([name, value]) => /^(animation|transition)$/.test(name) && value !== "none")) for (const key of keys(parts.at(-1)!)) moving.add(key);
   for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "position" && /absolute|fixed/.test(value)) || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
+  for (const { parts, says } of rules) if (says.some(([name, value]) => name === "display" && /^(block|flex|grid)$/.test(value))) for (const key of keys(parts.at(-1)!)) apart.add(key);
   for (const { parts, says } of rules) if (says.some(([name, value]) => name === "position" && /sticky|fixed/.test(value))) for (const key of keys(parts.at(-1)!)) lifted.add(key);
   for (const { parts } of rules) parts.forEach((part, i) => {
     if (!part.after && !part.state?.some((name) => BESIDE.test(name))) return;
@@ -466,7 +475,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
     if (!its) known.set(key, (its = [...new Set(["*", tag, ...classes.map((name) => `.${name}`)].flatMap((one) => by.get(one) ?? []))].sort((a, b) => a.weight - b.weight || order.get(a)! - order.get(b)!)));
     return its;
   };
-  return { screen, find, frames, moving, lifted, placed, beside, lined, attrs, asks, askers, wanted, meets };
+  return { screen, find, frames, moving, lifted, placed, apart, beside, lined, attrs, asks, askers, wanted, meets };
 }
 
 const BLOCK_ENDS = new Set(["button", "a", "span", "b", "strong", "small", "em", "i", "label", "img", "svg", "input", "output", "code", "time"]);
@@ -511,6 +520,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   // A button of no other kind holds its words in its middle.
   const plain = node.tag === "button" && !pseudo && !/flex|grid|contents/.test(display);
   if (plain) (its["align-items"] ??= "center"), (its["justify-content"] ??= "center");
+  if (/^(block|flex|grid)$/.test(display)) look.apart = true;
   const mode: Mode = plain || /flex/.test(display) ? "flex" : /grid/.test(display) ? "grid" : display === "contents" ? "contents" : "block";
   look.mode = mode;
   if (mode === "flex") {
@@ -520,6 +530,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   } else if (mode === "grid") {
     const tracks = reading.tracks ? tracksOf(reading.tracks, reading) : [];
     if (reading.lines && words(reading.lines).every((one) => /^(minmax\(0, ?)?1fr\)?$/.test(one))) look.shares = true;
+    else if (reading.lines && !reading.lines.includes('"') && tracks.length < 2) look.rows = rowsOf(reading.lines, reading);
     if (/^column/.test(reading.flow ?? "") && tracks.length < 2) {
       look.row = true;
       if (/fr\)?$/.test(reading.wide ?? "")) look.spreads = "even";
@@ -530,6 +541,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
       const shares = tracks.every((one) => !one.flex) && (its["justify-content"] ?? "stretch") === "stretch";
       if (tracks.length > 1) look.columns = shares ? tracks.map((one) => (one.width === undefined ? { grow: true } : one)) : tracks;
       look.across = its["justify-items"];
+      if (tracks.length > 1) delete look.rows;
       // One under the other: across is what CSS calls "justify", down is "align".
       Object.assign(box, { flexDirection: "column", ...(tracks.length < 2 && its["justify-items"] && { alignItems: its["justify-items"] }), ...(its["align-content"] && { justifyContent: its["align-content"] }), ...(tracks.length < 2 && its["align-items"] === "center" && !its["align-content"] && { justifyContent: "center" }) });
       if (tracks.length < 2 && its["justify-content"] && its["justify-content"] !== "stretch" && !its["justify-items"]) box.alignItems = its["justify-content"];
@@ -546,6 +558,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     else if (parent.columns) { if (across) box.alignSelf = across; if ((self ?? parent.box.gridAlign) === "stretch" && box.height === undefined) box.flexGrow = 1; }
     if (inRow && box.flexShrink === undefined && box.width === undefined) box.flexShrink = 1; // as in CSS, where words in a line give way
     if (parent.mode === "block" && !box.alignSelf && (/^inline/.test(display) || (BLOCK_ENDS.has(node.tag) && !/^(block|flex|grid)$/.test(display) && box.width === undefined))) box.alignSelf = { center: "center", right: "flex-end" }[base.text.textAlign as string] ?? "flex-start";
+    const row = parent.rows?.[Number(node.attrs[":row"] ?? NaN)];
+    if (row) Object.assign(box, box.height === undefined ? inRowOf(row) : {});
     if (its.shrinks && !box.alignSelf && !inRow) box.alignSelf = parent.mode === "block" ? "flex-start" : undefined;
   }
   const transform = reading.transform();
@@ -574,6 +588,15 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   return { env: { ...env, holder, text: handed, line }, look };
 }
 
+/** "auto minmax(88px, 1fr) 40%": a grid's rows. */
+const rowsOf = (value: string, reading: Reading): Row[] => words(value).map((one): Row => {
+  const [, least = "0", most = one] = /^minmax\((.*),\s*([^,]+)\)$/.exec(one) ?? [], [, fr] = /^([\d.]+)fr$/.exec(most) ?? [], [, fit] = /^fit-content\((.*)\)$/.exec(one) ?? [], floor = reading.px(least);
+  if (fr) return { flex: Number(fr), least: typeof floor === "number" ? floor : 0 };
+  const size = /content|auto/.test(most) ? undefined : reading.px(most);
+  return size !== undefined ? { size } : { gives: one !== "auto", ...(fit && { most: String(reading.px(fit)) }) };
+});
+/** What a child of such a grid is in its row. */
+export const inRowOf = (row: Row) => ("flex" in row ? { flexGrow: row.flex, flexShrink: 1, flexBasis: 0, minHeight: row.least } : "size" in row ? { height: row.size } : { flexShrink: row.gives ? 1 : 0, ...(row.most && { maxHeight: row.most }) });
 /** "minmax(0, 1fr) auto", "repeat(3, 1fr)": a grid's columns. */
 function tracksOf(value: string, reading: Reading): NonNullable<Look["columns"]> {
   return words(value).flatMap((one): NonNullable<Look["columns"]> => {

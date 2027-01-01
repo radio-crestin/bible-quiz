@@ -8,6 +8,7 @@ import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.views.ExpoView
+import kotlin.properties.Delegates
 
 /** One long, even movement of a view: it turns, or goes sideways. Android's animator carries it on by itself, so the app does nothing at all for its frames. */
 class MovesModule : Module() {
@@ -27,13 +28,14 @@ class MovesModule : Module() {
 
 class MovesView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   /** Degrees in all, again and again; or from where to where: a part of its own width, and points. */
-  var turn = 0.0
-  var from = listOf(0.0, 0.0)
-  var to = listOf(0.0, 0.0)
+  var turn by its(0.0)
+  var from by its(listOf(0.0, 0.0))
+  var to by its(listOf(0.0, 0.0))
   /** How long it takes, how long ago it began, and whether it stands still there. */
-  var ms = 0.0
-  var gone = 0.0
-  var still = false
+  var ms by its(0.0)
+  var gone by its(0.0)
+  var still by its(false)
+  private var new = true
   private var began = 0L
   private var move: ObjectAnimator? = null
 
@@ -41,7 +43,12 @@ class MovesView(context: Context, appContext: AppContext) : ExpoView(context, ap
     clipChildren = false
   }
 
+  /** Something of the movement itself: only that begins it anew, not another colour of what moves. */
+  private fun <T> its(first: T) = Delegates.observable(first) { _, was, now -> if (was != now) new = true }
+
   fun told() {
+    if (!new) return
+    new = false
     began = now() - gone.toLong()
     play()
   }

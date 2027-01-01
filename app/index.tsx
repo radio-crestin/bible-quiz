@@ -3,7 +3,7 @@ import { media, canGoBack, ground, scrolls } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
 import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { BackHandler, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, useWindowDimensions } from "react-native";
+import { BackHandler, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, experimental_LayoutConformance as AsInCSS, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMe } from "../src/client/api";
 import { App } from "../src/client/app";
@@ -13,6 +13,7 @@ import { Ground } from "./ground";
 import { Handle, page as drawn } from "./handle";
 import { openedBy } from "./links";
 import { nodeOf, worldOf } from "./look";
+import { Safe, stands } from "./safe";
 
 const sheet = require("./.made/sheet.json") as Sheet, Site = App as unknown as ComponentType;
 
@@ -34,6 +35,7 @@ function Screen() {
   // The phone's own line at the top is white over the blue band, and dark over the light page under it.
   const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = look === "stage" ? null : top.querySelector(".band"); setDark(Boolean(band) && band!.getBoundingClientRect().bottom < edge / 2); };
   useEffect(() => setDark(false), [look]);
+  useEffect(stands, []);
   const where = useMemo<Around>(() => ({ node: app, inWords: false, in: top }), [app]);
   return (
     <Worlds.Provider value={world}>
@@ -52,4 +54,5 @@ function Screen() {
 
 openedBy();
 void loadMe();
-registerRootComponent(() => <SafeAreaProvider initialMetrics={initialWindowMetrics}><Screen /></SafeAreaProvider>);
+// "strict": a part of the height is then a part of the same height as in a browser.
+registerRootComponent(() => <AsInCSS mode="strict"><SafeAreaProvider initialMetrics={initialWindowMetrics}><Safe><Screen /></Safe></SafeAreaProvider></AsInCSS>);

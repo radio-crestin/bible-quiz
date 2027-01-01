@@ -19,6 +19,8 @@ export class Handle {
   play: Moving | null = null;
   /** Things that code put into it: the coins that fly to the points. */
   made: Made[] = [];
+  /** What its children that are no elements themselves turned out to be (app/elements.tsx). */
+  readonly slots = new Map<string | number, any>();
   /** Another way to do something, where the part has one: a field's own focus. */
   does: Record<string, any> = {};
   constructor(readonly up: Handle | null, readonly draw: () => void) {}

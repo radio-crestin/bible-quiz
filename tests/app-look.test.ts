@@ -64,6 +64,25 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
   expect(["turn", "up", "over"].map((name) => last(world, ["div", name]).box.position)).toEqual(["static", "relative", "absolute"]);
 });
 
+test("words that have lines of their own", () => {
+  const world = made(".loud small { display: block; } .way small { font-weight: 600; }");
+  expect(["loud", "way"].map((name) => last(world, ["label", name], ["span"], ["small"]).apart)).toEqual([true, undefined]);
+  expect([...world.apart]).toContain("small");
+});
+
+test("what is cut off at lines of its own", () => {
+  const world = made(".bar { font-size: 20px; clip-path: inset(-4em -9em 0); } .said { clip-path: inset(50%); }");
+  expect([last(world, ["div", "bar"]).cuts, last(world, ["p", "said"]).cuts]).toEqual([[-80, -180, 0, -180], undefined]);
+});
+
+test("the rows of a grid, where they are not all alike", () => {
+  const world = made(".turn { display: grid; grid-template: minmax(84px, 1fr) auto 40% / minmax(0, 1fr); } .even { display: grid; grid-template-rows: minmax(0, 1fr); }");
+  const row = (n: number) => last(world, ["div", "turn"], ["div", "", { ":row": String(n) }]).box;
+  expect(row(0)).toMatchObject({ flexGrow: 1, flexBasis: 0 });
+  expect([row(1).flexGrow, row(2).height]).toEqual([undefined, "40%"]);
+  expect(last(world, ["div", "even"], ["div"]).box.flexGrow).toBe(1);
+});
+
 test("a part that shares a height begins at nothing, whatever its floor, and is worked out anew when the height is known", () => {
   const world = made(".play { display: flex; flex-direction: column; } .play:has(.turn) { height: 800px; } .turn { flex: .35 1 0; min-height: 84px; }");
   const [free, known] = [undefined, { ":has": "|.turn|" }].map((has) => last(world, ["div", "play", has as Record<string, string>], ["div", "turn"]).box);

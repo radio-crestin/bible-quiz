@@ -15,7 +15,6 @@
     "ios": {
       "bundleIdentifier": "ro.versetebiblice.concurs",
       "supportsTablet": true,
-      "usesAppleSignIn": true,
       "associatedDomains": ["applinks:concurs.versete-biblice.ro", "webcredentials:concurs.versete-biblice.ro"],
       "config": { "usesNonExemptEncryption": false }
     },
@@ -37,7 +36,6 @@
       }],
       ["expo-splash-screen", { "image": "./pictures/icon-front.png", "imageWidth": 160, "backgroundColor": "#1020a1" }],
       ["expo-build-properties", { "android": { "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true, "gifEnabled": false, "webpEnabled": false } }],
-      "expo-apple-authentication",
       "expo-notifications",
       "expo-video"
     ]

@@ -7,7 +7,7 @@ import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
 import { leaves, windows } from "./browser";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving } from "./handle";
-import { type Look, type Node, type Play, type Way, type World, meets, nodeOf, playOf } from "./look";
+import { type Look, type Node, type Play, type Way, type World, inRowOf, meets, nodeOf, playOf } from "./look";
 import { Moves, steadyOf } from "./moves";
 import { localPicture } from "./pictures";
 import { Rays } from "./rays";
@@ -20,11 +20,13 @@ export const Where = createContext<Around>({ node: null, inWords: false, in: nul
 export const Worlds = createContext<World>(null!);
 
 /** What lies over the page, wherever it was written: a window, a line at the top. */
-export const Over = createContext<{ put(key: string, what: ReactNode): void }>({ put: () => {} });
+interface Shade { colour: string; act?: () => void }
+export const Over = createContext<{ put(key: string, what: ReactNode): void; shade(one: Shade | null): void }>({ put: () => {}, shade: () => {} });
+const Shaded = createContext<Shade | null>(null);
 export function OverHost({ children }: { children: ReactNode }) {
-  const [all, setAll] = useState<[string, ReactNode][]>([]);
-  const host = useMemo(() => ({ put: (key: string, what: ReactNode) => setAll((was) => { const at = was.findIndex(([one]) => one === key); return what === null ? was.filter(([one]) => one !== key) : at < 0 ? [...was, [key, what]] : was.with(at, [key, what]); }) }), []);
-  return <Over.Provider value={host}>{children}{all.map(([key, what]) => <Fragment key={key}>{what}</Fragment>)}</Over.Provider>;
+  const [all, setAll] = useState<[string, ReactNode][]>([]), [shaded, shade] = useState<Shade | null>(null);
+  const host = useMemo(() => ({ shade, put: (key: string, what: ReactNode) => setAll((was) => { const at = was.findIndex(([one]) => one === key); return what === null ? was.filter(([one]) => one !== key) : at < 0 ? [...was, [key, what]] : was.with(at, [key, what]); }) }), []);
+  return <Over.Provider value={host}>{children}<Shaded.Provider value={shaded}>{all.map(([key, what]) => <Fragment key={key}>{what}</Fragment>)}</Shaded.Provider></Over.Provider>;
 }
 /** Draws `what` over the page instead of here. */
 export function useOver(what: ReactNode) {
@@ -71,7 +73,12 @@ const INLINE = new Set(["b", "strong", "em", "i", "span", "small", "a", "code", 
 const isWord = (one: ReactNode): one is string | number => typeof one === "string" || typeof one === "number";
 /** The tag of an element of ours: app/jsx-runtime.ts gives each its own. */
 const tagOf = (one: ReactNode): string | null => (isValidElement<Props>(one) ? one.props.tag ?? null : null);
-const goesWithWords = (one: ReactNode) => isWord(one) || (isValidElement(one) && (tagOf(one) === null || INLINE.has(tagOf(one)!)));
+const goesWithWords = (one: ReactNode, node: Node) => isWord(one) || (isValidElement<Props>(one) && (tagOf(one) === null || (INLINE.has(tagOf(one)!) && !ownLines(one, node))));
+/** An element of words that the style sheets give lines of its own. */
+function ownLines({ props }: ReactElement<Props>, node: Node): boolean {
+  const { world } = node, named: string = props.class ?? props.className ?? "";
+  return (world.apart.has(props.tag) || named.split(" ").some((name) => world.apart.has(`.${name}`))) && Boolean(nodeOf(node, world, props.tag, named, attrsOf(props.tag, props, undefined, "", world), props.style).look.apart);
+}
 
 /** All that is really drawn, in one row, and words that stand side by side as one. */
 function flat(children: ReactNode): ReactNode[] {
@@ -99,44 +106,60 @@ const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactN
 };
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
+/** A child that is no element itself, but something that draws one: what stands beside it is for that one, which says in turn what it is. */
+interface Slot { me: Handle; beside: Props; named?: string; order?: number; asks: boolean; tell(named: string | undefined, order?: number, asks?: boolean): void }
+const Slots = createContext<Slot | null>(null);
 /** Tells each child what stands beside it, where the style sheets ask: "li + li", ":first-child". */
-function besides(all: ReactNode[], { world, tag, classes, look: { numbered } }: Node) {
-  const { beside, lined } = world, each = lined.has(tag) || classes.some((name) => lined.has(`.${name}`));
-  let before = "", n = 0;
-  const last = all.findLastIndex((one) => isValidElement(one));
-  all.forEach((one, i) => {
-    if (!isValidElement<Props>(one)) return;
-    const its = tagOf(one), named: string[] = its ? (one.props.class ?? one.props.className ?? "").split(" ").filter(Boolean) : [];
-    n++;
-    if (its && (each || numbered || beside.has(its) || named.some((name) => beside.has(`.${name}`)))) all[i] = cloneElement(one, { beside: { ...(n === 1 && { ":first-child": "" }), ...(i === last && { ":last-child": "" }), [`:nth-child(${n})`]: "", ...(before && { ":after": before }) } });
-    before = its ? [its, ...named].join(".") : "";
-  });
+function besides(all: ReactNode[], { world, tag, classes, look: { numbered } }: Node, me: Handle) {
+  const { beside, lined } = world, each = numbered || lined.has(tag) || classes.some((name) => lined.has(`.${name}`));
+  const kids = all.map((one, i) => {
+    if (!isValidElement<Props>(one)) return null;
+    const its = tagOf(one), named: string[] = its ? [its, ...(one.props.class ?? one.props.className ?? "").split(" ").filter(Boolean)] : [], key = one.key ?? i, slot: Slot | undefined = its ? undefined : me.slots.get(key);
+    return { one, i, key, slot, its, name: its ? named.join(".") : slot?.named, asks: each || named.some((name, n) => beside.has(n ? `.${name}` : name)) };
+  }).filter((kid) => kid !== null), asks = kids.some((kid) => kid.asks), there = kids.filter(({ name }) => name);
+  for (const { one, i, key, slot, its, name, asks: wants } of kids) {
+    const n = there.findIndex((kid) => kid.i >= i), at = n < 0 ? there.length : n, before = there[at - 1]?.name;
+    const around: Props = { ...(at === 0 && { ":first-child": "" }), ...(at >= there.length - (name ? 1 : 0) && { ":last-child": "" }), [`:nth-child(${at + 1})`]: "", ...(before && { ":after": before }) };
+    if (its) { if (wants) all[i] = cloneElement(one, { beside: around }); continue; }
+    const is: Slot = slot && slot.asks === asks && JSON.stringify(slot.beside) === JSON.stringify(around) ? slot : { me, beside: around, named: slot?.named, order: slot?.order, asks, tell(named, order, itself) {
+      const was: Slot = me.slots.get(key), news = was.named !== named && (was.asks || itself), moved = (was.order ?? 0) !== (order ?? 0);
+      (was.named = named), (was.order = order);
+      if (news || moved) me.draw();
+    } };
+    me.slots.set(key, is);
+    all[i] = <Slots.Provider key={key} value={is}>{one}</Slots.Provider>;
+  }
 }
 /** Where one of a box's children stands among the others, if the style sheets say so. */
-function placeOf(one: ReactNode, node: Node): { order: number; whole: boolean } | null {
+function placeOf(one: ReactNode, node: Node): { order: number; whole: boolean; over: boolean } | null {
   const tag = tagOf(one), { world } = node;
-  if (!tag) return null;
+  if (!tag) { const order = isValidElement<Props>(one) && one.type === Slots.Provider ? (one.props.value as Slot).order : undefined; return order === undefined ? null : { order, whole: false, over: false }; }
   const props = (one as ReactElement<Props>).props, named: string = props.class ?? props.className ?? "";
   if (!world.placed.has(tag) && !named.split(" ").some((name) => world.placed.has(`.${name}`))) return null;
   const { order = 0, whole = false, hidden, box } = nodeOf(node, world, tag, named, attrsOf(tag, props, undefined, "", world), props.style).look;
-  return { order, whole: whole || hidden === true || box.position === "absolute" }; // what lies over the others has no cell of its own
+  const over = hidden === true || box.position === "absolute"; // it has no cell of its own
+  return { order, whole: whole || over, over };
 }
+/** One of a grid's children in its row: an element is told which it is, and looks it up itself (app/look.ts). */
+const inRow = (one: ReactNode, row: number, rows: NonNullable<Look["rows"]>): ReactNode => !rows[row] ? one : tagOf(one) ? cloneElement(one as ReactElement<Props>, { beside: { ...(one as ReactElement<Props>).props.beside, ":row": String(row) } }) : <View key={(one as ReactElement | null)?.key ?? undefined} style={{ position: "static", ...inRowOf(rows[row]) }}>{one}</View>;
 /** What is in a box, each at its place: words that lie bare in it get a line of their own. */
 function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
   const { look } = node, all = flat(children), out: ReactNode[] = [];
   if (look.mode === "flex" || look.mode === "grid") for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{one}</Line>); }
   else for (let i = 0; i < all.length; ) {
     let to = i;
-    while (to < all.length && goesWithWords(all[to])) to++;
+    while (to < all.length && goesWithWords(all[to], node)) to++;
     const run = all.slice(i, to);
     if (run.some(isWord) && !isBlank(run.filter(isWord))) (out.push(<Line key={`w${i}`} node={node} me={me}>{keyed(run)}</Line>), (i = to));
     else if (to > i) (out.push(...run.filter((one) => !isWord(one))), (i = to));
     else out.push(all[i++]);
   }
-  besides(out, node);
+  besides(out, node, me);
   const { before, after, columns } = look, lays = look.mode === "flex" || look.mode === "grid";
-  let kids = out.map((one, i) => ({ one: keyedAs(one, i), place: lays ? placeOf(one, node) : null }));
+  let kids = out.map((one, i) => ({ one, i, place: lays ? placeOf(one, node) : null }));
   if (kids.some(({ place }) => place?.order)) kids = kids.toSorted((a, b) => (a.place?.order ?? 0) - (b.place?.order ?? 0));
+  if (look.rows) { let row = 0; kids = kids.map((kid) => (kid.place?.over ? kid : { ...kid, one: inRow(kid.one, row++, look.rows!) })); }
+  kids = kids.map((kid) => ({ ...kid, one: keyedAs(kid.one, kid.i) }));
   let placed = kids.map(({ one }) => one);
   if (columns && out.length) {
     placed = [];
@@ -178,6 +201,8 @@ function Spread({ look: { box, opens } }: { look: Look }) {
     </View>
   );
 }
+/** What is cut off at lines of its own, which may lie outside of the box: a column comes up from under the ground, and its number stands out at the top. */
+const Cut = ({ edges: [top, right, bottom, left], children }: { edges: [number, number, number, number]; children: ReactNode }) => <View pointerEvents="box-none" style={{ position: "absolute", top, right, bottom, left, overflow: "hidden" }}><View pointerEvents="box-none" style={{ position: "absolute", top: -top, right: -right, bottom: -bottom, left: -left }}>{children}</View></View>;
 /** What code itself put here, on its way: app/handle.ts. */
 function Thrown({ one, up }: { one: Made; up: Node }) {
   if (one.view) return one.view() as ReactNode;
@@ -224,17 +249,21 @@ const tellAround = (me: Handle) => { for (let one = me.up; one; one = one.up) on
 /** An element's place among the others, and its look there. */
 function useNode(tag: string, props: Props, state?: string): { node: Node; up: Around; me: Handle } {
   const world = useContext(Worlds), up = useContext(Where), [, draw] = useReducer((n: number) => n + 1, 0), kept = useRef<Handle>(null), has = useRef("");
-  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, props, state, has.current, world);
+  const within = useContext(Slots), slot = within && within.me === up.in && !props.beside ? within : null;
+  const me = (kept.current ??= new Handle(up.in, draw)), attrs = attrsOf(tag, slot ? { ...props, beside: slot.beside } : props, state, has.current, world);
   const node = nodeOf(up.node, world, tag, props.class ?? props.className ?? "", attrs, Object.keys(me.own).length ? { ...props.style, ...me.own } : props.style);
   const was = me.node;
   me.node = node;
-  me.does.look = () => { const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
+  me.does.look = () => { if (!me.kids.size && has.current && keysOf(me.node!).some((key) => world.lifted.has(key))) return; const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
   useLayoutEffect(() => {
     up.in?.kids.add(me);
     // What is in something that is lifted over the page is put there anew: until it is, nobody hears that it is gone, or the one that is lifted for what it holds (":has(> .go)") would be let down for it.
     const moves = up.node && keysOf(up.node).some((key) => world.lifted.has(key));
     return () => { up.in?.kids.delete(me); if (moves) setTimeout(tellAround, 80, me); else tellAround(me); };
   }, []);
+  const { hidden, order } = node.look, keys = keysOf(node), named = keys.join("");
+  useLayoutEffect(() => { if (!slot) return; slot.tell(hidden ? undefined : named, order, keys.some((key) => world.beside.has(key))); }, [slot?.tell, named, hidden, order]);
+  useLayoutEffect(() => () => slot?.tell(undefined, order, true), [slot?.me]);
   useLayoutEffect(() => {
     me.does.look();
     if (was !== node && [was, node].some((one) => one && (keysOf(one).some((key) => world.wanted.has(key)) || Object.keys(one.attrs).some((name) => world.wanted.has(name))))) tellAround(me);
@@ -279,6 +308,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   const spoken = heard(tag, props), id = props.id ?? props.class, native = (one: any) => { me.native = one; };
   const lift = (what: ReactNode) => (look.sticks !== undefined && what ? <Stuck look={look}><Where.Provider value={up}>{what}</Where.Provider></Stuck> : look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
   if (look.hidden) return null;
+  if (look.fixed && !written && [look.box.top, look.box.right, look.box.bottom, look.box.left].every((edge) => edge === 0) && look.box.backgroundColor) return <Screen look={look} act={acts ? act : undefined} />;
   if (look.shape) return <Shape look={look} />;
   if (look.rays) return <Light look={look} />;
   if (look.opens) return <Spread key={`${look.opens.x} ${look.opens.y}`} look={look} />;
@@ -286,10 +316,10 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (look.mode === "contents") return <Where.Provider value={boxed}>{inside(node, me, children)}</Where.Provider>;
   const boxy = look.mode !== "block" || (look.box.width !== undefined && look.box.height !== undefined) || look.box.position === "absolute";
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={look.text} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
-  const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every(goesWithWords);
+  const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
   if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
-  const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
+  const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
   const style: Props = { ...boxOf(look), ...(me.play && playing(me.play, node)), ...(look.sticks !== undefined && { width: "100%", maxWidth: "100%", margin: 0, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, alignSelf: "auto" }) };
@@ -306,6 +336,17 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   }
   return lift(moves ? <Animated.View ref={native} testID={id} {...spoken} style={style}>{what}</Animated.View> : <View ref={native} testID={id} {...spoken} style={style}>{what}</View>);
 }
+/** Something that darkens all of the page behind what is written after it: it reaches far over every edge, and darkens what was lifted over the page, too. */
+const FAR = -3000;
+function Screen({ look: { box }, act }: { look: Look; act?: () => void }) {
+  const { shade } = useContext(Over), colour = box.backgroundColor as string;
+  useLayoutEffect(() => (shade({ colour, act }), () => shade(null)), [colour]);
+  return <Pressable onPress={act} style={{ ...box, top: FAR, right: FAR, bottom: FAR, left: FAR }} />;
+}
+function Shadow() {
+  const is = useContext(Shaded);
+  return is && <Pressable onPress={is.act} style={{ position: "absolute", zIndex: 9, top: 0, left: -40, right: -40, bottom: -60, backgroundColor: is.colour }} />;
+}
 function Lifted({ children }: { children: ReactNode }) {
   useOver(children);
   return null;
@@ -314,7 +355,7 @@ function Lifted({ children }: { children: ReactNode }) {
 /** Something that stays in reach at the lower edge, however long the page is: an empty place keeps its room where it was written. */
 function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: ReactNode }) {
   const [{ x, w, h }, set] = useState({ x: 0, w: 0, h: 0 }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginLeft, marginRight, zIndex = 1 } = box;
-  useOver(<View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex, opacity: w ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}</View>);
+  useOver(<View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex, opacity: w ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View>);
   return <View ref={room} pointerEvents="none" style={{ width, maxWidth, alignSelf, marginLeft, marginRight, height: h }} onLayout={() => { const its = room.current?.getBoundingClientRect(); if (its && (Math.abs(its.x - x) > 0.5 || Math.abs(its.width - w) > 0.5)) set((was) => ({ ...was, x: its.x, w: its.width })); }} />;
 }
 
