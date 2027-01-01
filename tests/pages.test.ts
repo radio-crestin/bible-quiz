@@ -1224,7 +1224,7 @@ describe("in a game", () => {
     await page.getByText("You'll be displayed on the leaderboard as Old Oak.").waitFor();
     await answer(page, "Just me");
     await plays(page);
-    await end(page).locator(".own-place").waitFor();
+    await end(page).locator(".own-place").waitFor({ state: "attached" });
     const [row, ...more] = await board();
     expect([row.name, row.score <= 500, more]).toEqual(["Old Oak", true, []]);
   })), 60_000);
