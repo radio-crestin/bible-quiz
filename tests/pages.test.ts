@@ -148,7 +148,8 @@ describe("before a game", () => {
     const quiz = page.locator(".covers .cover").first(), chosen = () => page.locator(".way:has(:checked) b").innerText();
     await quiz.click();
     await asksHow(page, "How do you want to play?");
-    expect(await chosen()).toBe("With friends");
+    expect(await chosen()).toBe("Just me"); // for whoever never chose
+    await choose(page, "With friends");
     await button(page, "Continue").click();
     await asksHow(page, "Is everyone in the same room?");
     await choose(page, "No, in different places");
@@ -214,6 +215,7 @@ describe("before a game", () => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();
     await asksHow(page, "How do you want to play?");
+    await choose(page, "With friends");
     const press = () => page.evaluate(() => document.querySelector<HTMLButtonElement>(".start-foot button")!.click());
     await press();
     await page.locator(".ways h3").filter({ hasText: "Is everyone in the same room?" }).waitFor();
@@ -273,7 +275,7 @@ describe("before a game", () => {
     };
     const name = (await start("Start the game")).at(-1)!;
     await page.goto(`${SITE}/panel`);
-    expect(await start("Start")).toEqual(["With friends", "Just me", 0, name]);
+    expect(await start("Start")).toEqual(["Just me", "With friends", 0, name]);
   }));
 });
 
@@ -1655,7 +1657,13 @@ describe("a quiz of one's own from our questions", () => {
     await signUp(page, "Olga");
     await page.goto(`${SITE}/make`);
     const told = async (wish: string, then: string) => (await ask(page, wish), page.getByText(then).waitFor());
+    // The quiz is named by itself, and by each new wish again, until they give it a name.
+    const name = () => page.inputValue("section label input");
+    await ask(page, "7 questions about David and Goliath");
+    await page.locator(".picked li").first().waitFor();
+    expect(await name()).toBe("David and Goliath");
     await told("90 questions about Moses", "At most 40 questions are chosen at once, not 90.");
+    expect(await name()).toBe("Moses");
     await page.fill("section label input", "Youth night");
     await told("football results", "the ones from before stay");
     expect([await rows(page), await page.inputValue("section label input")]).toEqual([40, "Youth night"]);
@@ -2214,6 +2222,49 @@ describe("where a quiz is made", () => {
     await title.fill("M");
     await page.locator(".status.saved").waitFor(); // drawn again since the letter
     expect([await title.inputValue(), await offer.count()]).toEqual(["M", 1]);
+  }));
+});
+
+describe("a question whose answer players type", () => {
+  test("its maker chooses that, and what they wrote for another way waits; then it is played by typing", () => visit(async (page) => {
+    await signUp(page, "Lidia");
+    await button(page, "Create a new quiz").click();
+    await page.waitForURL(/panel\/./);
+    await page.getByLabel("Title", { exact: true }).first().fill("The flood");
+    await page.locator(".strip ol .strip-item").first().click();
+    await page.locator(".paper textarea, .paper input").first().fill("How many days did it rain?");
+    const options = page.locator(".options textarea");
+    for (const [i, text] of ["7", "40"].entries()) await options.nth(i).fill(text);
+    await page.locator(".options .tick").nth(1).click();
+    await button(page, "Type a number").click();
+    const right = page.getByLabel("The right number");
+    expect(await right.inputValue()).toBe("40"); // it was the right option
+    expect(await page.locator(".its-rule").innerText()).toContain("40 earns 1,000 points, 45 earns 750, and anything below 20 or above 60 earns nothing");
+    await right.fill("forty");
+    await page.getByText("Write the right answer.").first().waitFor();
+    await button(page, "Pick an option").click();
+    expect([await options.nth(0).inputValue(), await options.nth(1).inputValue(), await page.locator(".options .tick[aria-checked=true]").count()]).toEqual(["7", "40", 1]);
+    await button(page, "Type a number").click();
+    await right.fill("40");
+    await page.locator(".status.saved").waitFor();
+    const id = /panel\/([^?]+)/.exec(page.url())![1]!;
+    const { quiz } = await page.evaluate((id) => fetch(`/-/quizzes/${id}`).then((r) => r.json()), id);
+    expect(quiz.slides[0]).toMatchObject({ typed: "number", options: [{ text: { ro: "40", en: "40" }, correct: true }] });
+
+    const { code, token } = await page.evaluate((quizId) => fetch("/-/games", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId, alone: true }) }).then((r) => r.json()), id);
+    await page.evaluate(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: id, plays: true, alone: true })]);
+    await page.goto(`${SITE}/${code}`);
+    const field = page.getByLabel("Type a number"), send = button(page, "Send");
+    await field.waitFor();
+    await field.fill("many");
+    await page.getByText("Digits only, such as 40.").waitFor();
+    expect(await send.isDisabled()).toBe(true);
+    await field.fill("38");
+    await send.click();
+    await page.locator(".turn.told").waitFor();
+    expect(await page.locator(".typed-tile .tile-text").allTextContents()).toEqual(["40", "38"]);
+    expect(await page.locator(".wash.almost").count()).toBe(1);
+    await page.getByText("+900").first().waitFor();
   }));
 });
 

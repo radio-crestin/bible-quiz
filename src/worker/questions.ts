@@ -93,10 +93,10 @@ export const withSource = ({ id, slide, source }: Row): Known => {
 const same = (a: Quiz["source"], b: Quiz["source"]) => a?.name === b?.name && a?.url === b?.url && a?.license?.url === b?.license?.url;
 export const distinct = (some: Quiz["source"][]) => [...new Map(some.flatMap((s) => (s ? [[s.name, s] as const] : []))).values()];
 
-export function told({ id, text, options, reference, explanation, category, tags, points, source }: Known, language?: Lang) {
+export function told({ id, text, options, typed, reference, explanation, category, tags, points, source }: Known, language?: Lang) {
   const say = (t: Text) => (language ? t[language] : t);
   return {
-    id, text: say(text), options: options.filter((o) => filled(o.text)).map((o) => ({ text: say(o.text), ...(o.correct && { correct: true }) })),
+    id, text: say(text), options: options.filter((o) => filled(o.text)).map((o) => ({ text: say(o.text), ...(o.correct && { correct: true }) })), ...(typed && { typed }),
     ...(filled(reference) && { reference: say(reference) }), ...(explanation && filled(explanation) && { explanation: say(explanation) }), ...(category && { category }), ...(tags?.length && { tags: tags.map(say) }), points, ...(source && { source: source.name }),
   };
 }

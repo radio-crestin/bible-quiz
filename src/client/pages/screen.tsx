@@ -8,7 +8,7 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown } from "../pace";
+import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { CopyLink } from "../online";
@@ -17,6 +17,7 @@ import { WallVerse } from "../wall-verse";
 import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
+import { RightOne } from "../typed";
 import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
@@ -82,7 +83,13 @@ export function BigScreen({ code }: { code: string }) {
     band.current = wallMusic();
     return () => (band.current?.stop(), (band.current = null));
   }, [on]);
-  useEffect(() => void band.current?.play(view?.phase === "lobby"), [on, view?.phase]);
+  useEffect(() => {
+    const wait = view ? suspenseUntil(view) - serverNow() : 0, waits = view?.phase === "lobby" || view?.phase === "podium"; // at the end the waiting tune comes once the winner is known
+    band.current?.play(waits && wait <= 0 ? "lobby" : "rest");
+    if (!waits || wait <= 0) return;
+    const timer = setTimeout(() => band.current?.play("lobby"), wait);
+    return () => clearTimeout(timer);
+  }, [on, view?.phase]);
   // What the host chooses at another computer comes with the game. What was chosen in this very browser is here already, and sooner.
   useEffect(() => {
     if (!view?.music) return;
@@ -314,16 +321,16 @@ function Question({ view }: { view: View }) {
           <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
             {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
             {slide.media && !told && <Look of={slide.media} large />}
-            <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
+            <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 && !slide.typed ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
-          {told && <div class="bars"><Graph counts={slide.counts!} correct={slide.correct!} /></div>}
+          {told && <div class="bars"><Graph counts={slide.counts!} typed={slide.typed} correct={slide.correct!} /></div>}
         </div>
         <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
           <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
         </TimeBar>
-        <div ref={tiles} class={`tiles ${told ? "voted" : ""} of-${slide.options?.length ?? 0}`}>
-          {open && slide.options!.map((o, n) => (
+        <div ref={tiles} class={`tiles ${told ? "voted" : ""} ${slide.typed ? "writes" : ""} of-${slide.options?.length ?? 0}`}>
+          {open && slide.typed ? told ? <RightOne typed={slide.typed} right={slide.options!} large /> : <div class={`tile tells ${goes ? "" : "dim"}`}><Icon name="phone" /><span class="tile-text">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</span></div> : open && slide.options!.map((o, n) => (
             <Tile key={n} n={n} text={o} state={goes ? undefined : told && right(n) ? "right" : "dim"}>
               {told && right(n) && <><i class="shock" /><span class="tick pop"><Icon name="check" /></span></>}
             </Tile>

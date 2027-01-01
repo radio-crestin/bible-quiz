@@ -30,8 +30,8 @@ const still = (row: { id: string; version: number }) => and(eq(quizzes.id, row.i
 const NONE: Text = { ro: "", en: "" };
 const sameText = (a: Text, b: Text) => a.ro.trim() === b.ro.trim() && a.en.trim() === b.en.trim();
 const options = (q: Question) => q.options.filter((o) => filled(o.text)).map((o) => JSON.stringify([o.text.ro, o.text.en, o.correct]));
-const rights = (q: Question) => options({ ...q, options: q.options.filter((o) => o.correct) }).sort().join();
-export const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
+const rights = (q: Question) => (q.typed ?? "") + options({ ...q, options: q.options.filter((o) => o.correct) }).sort().join();
+export const sameQuestion = (a: Question, b: Question) => sameText(a.text, b.text) && a.typed === b.typed && options(a).join() === options(b).join() && sameText(a.reference, b.reference) && sameText(a.explanation ?? NONE, b.explanation ?? NONE);
 export const isAsked = (id: string) => (s: Quiz["slides"][number]): s is Question => s.type === "question" && s.id === id;
 
 /** What somebody wrote, as the database will have it: without the options they left empty. A decision that is kept has to be just what stands in the quizzes, or the next version would see another question there. */

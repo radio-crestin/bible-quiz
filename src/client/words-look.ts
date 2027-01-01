@@ -15,7 +15,7 @@ export const LOOK = {
   musicLoudHint: ["Și sunetul din timpul întrebărilor", "Also the sound during questions"],
   effectsLoud: ["Volumul efectelor", "Effects volume"],
   effectsLoudHint: ["Răspunsuri, clasament, câștigători", "Answers, leaderboard, winners"],
-  aloneMusicHint: ["Cât aștepți, cât te gândești și la final", "While you wait, while you think, and at the end"],
+  aloneMusicHint: ["Cât te gândești, între întrebări și la final", "While you think, between questions, and at the end"],
   aloneEffectsHint: ["Întrebări și răspunsuri", "Questions and answers"],
   iPhoneSilent: ["Dacă iPhone-ul e pe silențios, nu se aude nimic.", "On an iPhone set to silent, nothing is heard."],
   goTo: ["Intră pe", "Go to"],

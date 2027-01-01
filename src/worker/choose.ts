@@ -1,7 +1,7 @@
 /**
  * A quiz from what somebody writes: "20 easy questions about Moses, for children". A model at OpenRouter says where in the Bible that is, the site searches (seek.ts),
- * and the model says which of the best found fit. It gives back only names from our lists, places, search words and numbers of questions:
- * whatever it is made to say, nothing else of it is used, and none of its words is ever shown.
+ * and the model says which of the best found fit. It gives back only names from our lists, places, search words, numbers of questions and a name for the quiz:
+ * whatever it is made to say, nothing else of it is used. The name alone is shown, as plain text, to whoever asked: they can change it, and it is public only once the owner has read it.
  */
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { wish, wishLimit } from "../db/schema";
@@ -92,8 +92,8 @@ const BY_NAME = new Map(TAGS.flatMap((tag) => [[flat(tag.ro), tag], [flat(tag.en
 const text = { type: "string" }, whole = { type: "integer" };
 const listOf = (items: object) => ({ type: "array", items });
 const object = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
-const PLACES = object({ searches: listOf(object({ about: text, count: whole, tags: listOf(text), kind: { type: "string", enum: ["any", ...CATEGORIES] }, passages: listOf(text), words: listOf(text), sure: { type: "boolean" } })) });
-const places = z.object({ searches: z.array(z.object({ about: z.string(), count: z.number(), tags: z.array(z.string()), kind: z.string(), passages: z.array(z.string()), words: z.array(z.string()), sure: z.boolean() })) });
+const PLACES = object({ searches: listOf(object({ about: text, count: whole, tags: listOf(text), kind: { type: "string", enum: ["any", ...CATEGORIES] }, passages: listOf(text), words: listOf(text), sure: { type: "boolean" } })), name: object({ ro: text, en: text }) });
+const places = z.object({ searches: z.array(z.object({ about: z.string(), count: z.number(), tags: z.array(z.string()), kind: z.string(), passages: z.array(z.string()), words: z.array(z.string()), sure: z.boolean() })), name: z.object({ ro: z.string(), en: z.string() }).nullable().catch(null) }); // a quiz needs no name of the model's
 const FITS = object({ fit: listOf(whole), near: listOf(whole) });
 const fits = z.object({ fit: z.array(z.number()), near: z.array(z.number()) });
 
@@ -108,9 +108,10 @@ searches: one for each subject they name, so nearly always just one, and at most
 - passages: up to 8 places in the Bible that are about the subject, the best first, each as short as it can be: "Psalms 90:12". The book by its English name. For an occasion, a feeling or an idea, those that somebody would preach on then. For children, or easy: the best-known stories on it, also beside a tag. Empty when a tag says all of it.
 - words: up to 6 in all, that a question or a verse on just this subject has, and few others: a word or two together, some in Romanian and some in English. Empty when a tag says all of it.
 - sure: true when every question with one of these tags, or from these passages, is what they want, as for "Moses" or "Exodus 1-5". False when they ask for more than that: for children, easy or hard, a part of somebody's life, two things at once; and whenever you gave words.
+name: what the whole quiz is called, in Romanian (ro) and in English (en), each natural in its own language: 2 to 6 words that say what this person asked for, also for whom or which part when they said so. Always give one, also when you know no place for it: then it is what they wrote. Leave out how many questions and how easy or hard ("something hard from Daniel" is only "Daniel"), and the words "quiz", "concurs" and "questions". Capitals only as in a sentence, no full stop. A person or a place in the Bible as the Romanian Cornilescu Bible has it: "Rut", "Exodul 1-5". In Romanian write "Nașterea Domnului Isus", never "Crăciun".
 Examples:
-"for a baptism": {"searches":[{"about":"baptism","count":15,"tags":["Baptism"],"kind":"any","passages":[],"words":[],"sure":true}]}
-"moving into a new house, 10 questions": {"searches":[{"about":"a new home: God builds and blesses it, a family that serves Him","count":10,"tags":[],"kind":"any","passages":["Psalms 127:1","Joshua 24:15","Matthew 7:24-27","Deuteronomy 6:6-9","Luke 19:5-9","Hebrews 3:4","Proverbs 24:3-4","2 Samuel 7:29"],"words":["zidește casa","builds the house","casa mea","household"],"sure":false}]}
+"for a baptism": {"searches":[{"about":"baptism","count":15,"tags":["Baptism"],"kind":"any","passages":[],"words":[],"sure":true}],"name":{"ro":"Botezul","en":"Baptism"}}
+"moving into a new house, 10 questions": {"searches":[{"about":"a new home: God builds and blesses it, a family that serves Him","count":10,"tags":[],"kind":"any","passages":["Psalms 127:1","Joshua 24:15","Matthew 7:24-27","Deuteronomy 6:6-9","Luke 19:5-9","Hebrews 3:4","Proverbs 24:3-4","2 Samuel 7:29"],"words":["zidește casa","builds the house","casa mea","household"],"sure":false}],"name":{"ro":"Mutarea în casă nouă","en":"Moving into a new house"}}
 Tags: ${TAGS.map((tag) => tag.en).join("; ")}`;
 const CHOOSER = `You choose questions for a Bible quiz. You get a person's wish and a numbered list of questions, each with its right answer and its verse. A line with # begins the questions on one subject: what is meant by it, and how many are wanted.
 ${NO_ORDERS}
@@ -164,7 +165,15 @@ type Told = ReturnType<typeof told>;
 export type Step = "verses" | "questions" | "choosing";
 
 const NAMELESS: Text = { ro: "Concursul meu", en: "My quiz" };
-/** The quiz's name, from our own words for what was searched. */
+/** The name that the model gave, if it can be one: a short line of words in both languages, with no address in it. In Romanian with "Nașterea Domnului Isus" as everywhere here, as the model writes "Crăciun" where the person did. */
+function nameOf(said: Text | null): Text | null {
+  const clean = (s: string) => s.replace(/[\p{C}\s]+/gu, " ").replace(/^[\s"„“”]+|[\s"„“”.]+$/gu, "");
+  const birth = (s: string) => s.normalize("NFC").replace(/cr[ăa]ciun(\p{L}*)/giu, (_, end: string) => (end === "ului" ? "Nașterii Domnului Isus" : "Nașterea Domnului Isus"));
+  const name = said && { ro: birth(clean(said.ro)), en: clean(said.en) };
+  const isName = (s: string) => wordsOf(s).length > 0 && s.length <= LIMITS.title && !/[<>@/\\]|\p{L}\.\p{L}/u.test(s);
+  return name && isName(name.ro) && isName(name.en) ? name : null;
+}
+/** Else the quiz's name is from our own words for what was searched. */
 function nameFrom(subjects: Text[]): Text {
   const some = [...new Map(subjects.map((s) => [s.ro, s])).values()].slice(0, 3);
   const told = (n: number, l: keyof Text) => some.slice(0, n).map((s) => s[l]).join(" · ");
@@ -228,7 +237,7 @@ export async function choose(env: Env, wish: string, not: string[] = [], tell: (
   }
 
   tell("verses");
-  const { searches } = await ask(env, "places", FINDER, { wish }, PLACES, places, 2000);
+  const { searches, name } = await ask(env, "places", FINDER, { wish }, PLACES, places, 2000);
   // What the person wrote is looked for too, where few verses or questions have it, as a name: the model forgets it at times, or knows another spelling, or takes it for nothing in the Bible.
   const own = subject.split(" ").filter((w) => w.length > 3).slice(0, 12);
   const nothing = { about: subject, count, tags: [], kind: "any", passages: [], words: [], sure: false };
@@ -246,9 +255,9 @@ export async function choose(env: Env, wish: string, not: string[] = [], tell: (
     const some = await seek(env.DB, { ...rest, rare: sure || asks.length > 1 ? [] : own, tags: tags.map((t) => t.en) }, sure ? 6 * share(count) : Math.ceil(Math.max(SHOWN, 2 * all) / asks.length), not);
     return { name: about, sure: sure && (tags.length > 0 || rest.passages.length > 0), count: share(count), some };
   }));
-  // A subject of ours gives the quiz its name where it is all that is searched for, or was named: one beside places and words is only near what they want.
+  // Without a name from the model, a subject of ours gives the quiz its name where it is all that is searched for, or was named: one beside places and words is only near what they want.
   const isNamed = (tag: Text) => [tag.ro, tag.en].some((name) => ` ${flat(wish)} `.includes(` ${flat(name)} `));
-  const title = nameFrom(asks.flatMap((a) => (a.passages.length || a.words.length ? a.tags.filter(isNamed) : a.tags).concat(a.sure && !a.tags.length ? a.passages.flatMap(bookOf) : [])));
+  const title = nameOf(name) ?? nameFrom(asks.flatMap((a) => (a.passages.length || a.words.length ? a.tags.filter(isNamed) : a.tags).concat(a.sure && !a.tags.length ? a.passages.flatMap(bookOf) : [])));
 
   // One question may be found for two subjects: it stays with the first.
   const seen = new Set<string>(), groups = found.map((f) => ({ ...f, some: f.some.filter((q) => !seen.has(q.id) && seen.add(q.id)) }));
