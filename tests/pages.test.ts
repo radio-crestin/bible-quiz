@@ -1423,9 +1423,9 @@ describe("a quiz of one's own from our questions", () => {
     await button(page, "No, keep it only mine").click();
     await page.getByText("It stays only yours.").waitFor();
     expect(await page.evaluate(async (id) => (await (await fetch(`/api/quizzes/${id}`)).json()).shared.standing, id)).toBe("private");
-    // The way back leads to the first page, not to a list that is a quiz already.
+    // The way back leads to where they said it, not to a list that is a quiz already.
     await page.goBack();
-    await page.waitForURL(`${SITE}/en/`);
+    await page.waitForURL(`${SITE}/en/quizzes`);
     await page.goto(`${SITE}/make`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
