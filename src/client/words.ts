@@ -222,6 +222,7 @@ const WORDS = {
   suggestedOneMore: ["Încă o propunere", "1 more suggestion"],
   suggestedWall: ["Gazda alege. Propune și tu, de pe telefon.", "The host chooses. Suggest one on your phone."],
   pickAnother: ["Alt concurs", "Another quiz"],
+  pickNext: ["Alege jocul următor", "Pick the next game"],
   pickAnotherHint: ["Toți rămân în joc. Noul concurs apare automat pe toate ecranele.", "Every player stays, and the game moves to it by itself on every screen."],
   notHost: ["Doar gazda poate conduce jocul.", "Only the host can run this game."],
   notHostHint: ["Ești gazda? Intră în contul cu care ai pornit jocul sau folosește browserul din care l-ai pornit.", "Are you the host? Sign in to the account you started it with, or use the browser you started it in."],

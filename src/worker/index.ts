@@ -16,7 +16,7 @@ import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { COUNTRIES, type Country, LEAST_QUESTIONS, asksFor } from "../shared/battle";
-import { KNOWN, type Taste, isOurs } from "../shared/memory";
+import { KNOWN, NEW, type Taste, isOurs } from "../shared/memory";
 import { NEAR } from "../shared/near";
 import { EVERY, type Part } from "../shared/parts";
 import { drawName, drawOf, isGeneral, isRandom } from "../shared/random";
@@ -517,8 +517,9 @@ app.get(CODE, async (c) => {
 app.put(`${CODE}/quiz`, async (c) => {
   const viewer = (await opener(c))?.who ?? null;
   const { quizId, token, taste } = ASKS.OTHER_QUIZ.parse(await body(c));
-  const quiz = await toPlay(c, viewer, quizId, { taste, byLink: true });
-  const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
+  const room = roomOf(c.env, c.req.param("code")), had = isRandom(quizId) ? await room.asked(token) : null; // people who stay together for several games are asked others each time
+  const quiz = await toPlay(c, viewer, quizId, { taste: had ? { level: NEW.level, missed: [], ...taste, seen: [...(taste?.seen ?? []), ...had] } : taste, byLink: true });
+  const refused = await room.change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
 app.get(`${CODE}/ws`, (c) => roomOf(c.env, c.req.param("code")).fetch(c.req.raw));

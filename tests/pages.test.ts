@@ -1502,6 +1502,68 @@ describe("in a game", () => {
     expect(await page.getByText("You are watching").count()).toBe(0);
   }));
 
+  test("who leads a group finds the next game without leaving this one, three times in a row: by category, by a theme of their own, and from the list; everybody stays, in the same teams", () => visit(async (page) => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    await page.addInitScript(([key, pass]) => localStorage.setItem(key!, pass!), [`bq:host:${code}`, JSON.stringify({ token, quizId: READY, plays: true })]);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".press .btn").waitFor();
+    const dan = await Seat.player(code, { name: "Dan" }), lead = await Seat.open(code, { role: "host", token }); // another device of whoever opened it, to go through each game quickly
+    lead.say({ t: "teams", teams: 2 });
+    await dan.until((s) => s.view!.teams?.length === 2);
+    const team = dan.view!.me!.team, titles: string[] = [];
+    /** In the window: this browser gives it no width, and takes what is in it to be hidden. */
+    const asks = async (what: string) => { await page.locator(".next-game .asks-now", { hasText: what }).waitFor({ state: "attached" }); await Bun.sleep(450); };
+    const presses = (what: string, which: string) => page.locator(`.next-game ${which}`, { hasText: what }).first().dispatchEvent("click", undefined, { timeout: 15_000 });
+    const over = async () => {
+      if (dan.view!.phase === "lobby") lead.next();
+      await lead.until((s) => s.view!.phase !== "lobby");
+      lead.say({ t: "end" });
+      await button(page, "Pick the next game").click({ timeout: 15_000 });
+      await asks( "What do we play next?");
+    };
+    const begins = async () => {
+      await dan.phase("lobby");
+      titles.push(dan.view!.title.en);
+      expect([dan.view!.code, dan.view!.players, dan.view!.me!.name, dan.view!.me!.team, dan.closed]).toEqual([code, 2, "Dan", team, null]);
+      await page.locator(".press .btn").waitFor();
+      expect(await page.locator("dialog").count()).toBe(0);
+    };
+    await over();
+    await presses("By category", ".pick");
+    await asks( "What should the questions be from?");
+    await presses("The Prophets", ".cat");
+    await presses("", ".cats-on");
+    await begins();
+
+    await over();
+    await presses("On a theme of our own", ".pick");
+    await asks("On a theme of our own");
+    await page.fill("#wish", "8 questions about Moses", { force: true });
+    await presses("", ".wish-box button");
+    await page.locator(".next-game details").waitFor({ state: "attached" });
+    expect(await page.locator(".next-game details").getAttribute("open")).toBeNull(); // who leads plays too: the questions are seen only when asked for
+    await presses("Play these", ".btn");
+    await page.locator("input[type=email]").waitFor();
+    await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
+    await page.reload(); // as Google sends people back
+    await presses("Play these", ".btn");
+    await begins();
+    const mine = await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()) as { id: string; public: boolean }[]);
+    expect(mine.map((q) => q.public)).toEqual([false]);
+    expect((await sql(`SELECT share FROM quiz WHERE id = '${mine[0]!.id}'`))[0].share).toBe("no"); // nobody asked whether it is for everyone
+
+    await over();
+    await presses("A quiz from the list", ".pick");
+    await asks("A quiz from the list");
+    await page.fill(".next-game input[type=search]", "Joseph", { force: true });
+    await presses("Joseph", ".found-quizzes .pick-list button");
+    await begins();
+    expect([titles[0], titles[2]]).toEqual([expect.stringContaining("random questions"), expect.stringContaining("Joseph")]);
+    expect(new Set(titles).size).toBe(3);
+  }), 60_000);
+
   test("whoever is moved to another team is told on their phone, which one it is, and nobody else; it goes away by itself", () => visit(async (page) => {
     const { code, token } = (await (await Person.signedUp("ana")).send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/${code}`);

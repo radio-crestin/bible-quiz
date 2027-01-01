@@ -5,8 +5,7 @@ import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { aloneSound } from "../alone";
-import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, willPlay, wordsOf } from "../api";
-import { Window } from "../art";
+import { startGame, takePlace, willPlay, wordsOf } from "../api";
 import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
 import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
@@ -14,7 +13,7 @@ import { isNext } from "../keys";
 import { shareGame } from "../link";
 import { CopyLink, Invite, WhatsApp } from "../online";
 import { openProjector } from "../projector";
-import { Find } from "../find";
+import { useNextGame } from "../next-game";
 import { address, back, go, useHold } from "../route";
 import { tell } from "../steps";
 import { inHand } from "../store";
@@ -41,7 +40,7 @@ export function Host({ code }: { code: string }) {
   const { view, link } = game;
   const [ending, setEnding] = useState(false);
   const [failed, setFailed] = useState("");
-  const [picking, setPicking] = useState(false);
+  const nextGame = useNextGame(view);
   const suspense = useSuspense(view);
   const [setting, setSetting] = useState(false);
   useAwake();
@@ -80,6 +79,7 @@ export function Host({ code }: { code: string }) {
   if (link === "gone") return <Notice title={t.goneTitle}><a class="btn big" href="/">{t.home}</a></Notice>;
   if (!view || (view.way === "friends" && !beside)) return <><TopBar /><Loading /></>;
 
+  if (nextGame.signs) return nextGame.signs;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   // An open question goes by its own clock, paused or not. Where they play too, only what there is to read is paused, and only in a game that moves by itself.
   const reads = view.phase === "reveal" || view.phase === "board" || (view.phase === "map" && !view.battle!.pick) || view.slide?.type === "info";
@@ -98,8 +98,8 @@ export function Host({ code }: { code: string }) {
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
               {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
               <div class="row">
-                <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
-                <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
+                <button type="button" class="btn" onClick={nextGame.open}><Icon name="play" />{t.pickNext}</button>
+                <button type="button" class="btn quiet" onClick={() => game.say({ t: "again" })}><Icon name="again" />{t.playAgain}</button>
               </div>
             </div>
             <Suggestions view={view} chooses say={game.say} />
@@ -119,6 +119,7 @@ export function Host({ code }: { code: string }) {
       {setting && (
         <Settings view={view} code={code} say={game.say} live={link === "live"} hears={hears} onClose={() => setSetting(false)}>
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).then(() => setSetting(false), (e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
+          {view.phase === "lobby" && <button type="button" class="btn quiet" onClick={() => (setSetting(false), nextGame.open())}>{t.pickAnother}</button>}
           {view.phase === "podium" || view.phase === "lobby"
             ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
@@ -128,41 +129,8 @@ export function Host({ code }: { code: string }) {
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
       <Reading view={view} say={game.say} live={link === "live"} />
-      {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
+      {nextGame.window}
     </div>
-  );
-}
-
-/** Another quiz for the same people: their own ones first, then the public ones. */
-export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boolean; onClose: () => void }) {
-  const [mine, setMine] = useState<QuizCard[]>([]);
-  const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = async () => {
-    if (me.value === undefined) await loadMe();
-    if (me.value) setMine((await quizzes.mine()).filter((q) => !q.public));
-  };
-  useEffect(() => void load().catch((e) => setFailed(wordsOf(e))), []);
-  const choose = async (id: string) => {
-    setBusy(true);
-    setFailed("");
-    await changeGame(code, id).then(onClose, (e) => (setFailed(wordsOf(e)), setBusy(false)));
-  };
-  const rows = (some: QuizCard[], told?: (id: string) => string | null) => (
-    <ul class="pick-list">
-      {some.map((q) => (
-        <li key={q.id}><button type="button" disabled={busy} onClick={() => choose(q.id)}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}{told?.(q.id) && ` · ${told(q.id)}`}</small></span></button></li>
-      ))}
-    </ul>
-  );
-  return (
-    <Dialog onClose={onClose} label={t.pickAnother}>
-      <h2>{t.pickAnother}</h2>
-      <p>{alone ? t.wayAloneHint : t.pickAnotherHint}</p>
-      {failed && <p class="error" role="alert">{failed}</p>}
-      {mine.length > 0 && <>{rows(mine)}<h3>{t.publicOnes}</h3></>}
-      <Find>{rows}</Find>
-    </Dialog>
   );
 }
 

@@ -34,6 +34,7 @@ const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
 const MOST_DEVICES = 20; // of whoever opened a game, besides the first
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
+const MOST_HAD = 1000; // questions that a room remembers of its games
 const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
 const AT_ONCE = 20; // with fewer, so many comings and goings are told at once, and then so many a second: one person could else keep the room telling everyone without end
 const A_SECOND = 10;
@@ -53,6 +54,7 @@ interface After { quizId: string; way?: Way; slides: Slide[]; shown: number; apa
 /** A game that was going on when the site changed may still say its points in words. */
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
 
+const questionIds = (slides: readonly Slide[]) => slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
 const isLang = (said: unknown): said is Lang => said === "ro" || said === "en";
 
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
@@ -205,6 +207,15 @@ export class GameRoom extends LiveObject<Env> {
     else kv.delete("warmUp");
   }
 
+  /** The questions of the games that this room had, by their ids, the oldest first: in questions drawn at random they come back only once there are no others. */
+  private get had(): string[] {
+    return this.ctx.storage.kv.get<string[]>("had") ?? [];
+  }
+  /** The same with those of the game that is there now, for whoever leads it and wants others at random. Null: it is not theirs. */
+  async asked(token: unknown): Promise<string[] | null> {
+    return this.game && this.isHost(token) ? [...this.had, ...questionIds(this.game.state.slides)] : null;
+  }
+
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (this.keyOf(token)?.from) await this.takeEnded().catch(console.error);
@@ -307,7 +318,9 @@ export class GameRoom extends LiveObject<Env> {
   private playAgain(now: number, other?: Partial<Played>) {
     this.after = this.over();
     this.verse = null;
-    if (this.after) this.ctx.storage.kv.put("after", this.after);
+    const { kv } = this.ctx.storage;
+    if (this.after) kv.put("after", this.after);
+    kv.put("had", [...new Set([...this.had, ...questionIds(this.game!.state.slides)])].slice(-MOST_HAD));
     this.game!.again(now, other);
   }
 
@@ -317,9 +330,8 @@ export class GameRoom extends LiveObject<Env> {
     this.drawing = true;
     const { kv } = this.ctx.storage;
     let slides: Slide[] | undefined, ease: Played["ease"], files: Played["files"], warmUp: Played["warmUp"];
-    const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
-    const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
-    const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
+    const now = questionIds(this.game!.state.slides);
+    const had = [...new Set([...this.had, ...now])];
     try {
       ({ slides, ease } = await drawFor(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, { seen: had }));
       this.fits({ slides });
@@ -334,7 +346,7 @@ export class GameRoom extends LiveObject<Env> {
     if (game?.state.phase !== "podium" || game.state.quizId !== quizId) return; // meanwhile it ended, or another quiz was picked
     if (slides) {
       const again = slides.some((s) => s.type === "question" && had.includes(s.id!));
-      kv.put("drawn", { quizId, ids: again ? now : had });
+      if (again) kv.put("had", []); // there are no others left: all but the last ones may come again
       warmUp = game.state.warmUp && notAsked(game.state.warmUp, slides);
       this.keepQuiz({ slides, warmUp });
     }

@@ -27,11 +27,12 @@ import { fill } from "./words-look";
  * What the questions are from is asked only until somebody has chosen: after that it stands over the other screens, to be changed.
  */
 type Who = "alone" | "friends" | "online";
-const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
+export const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
 
 /** The parts of the Bible that somebody chose, in this browser; null until they did. */
 const CHOSEN = "bq:parts";
-const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
+export const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
+export const keepParts = (some: Part[]) => localStorage.setItem(CHOSEN, some.join(""));
 
 /** How a game was played last in this browser: that answer stands out the next time. */
 const CHOICE = "bq:start";
@@ -52,6 +53,24 @@ type Asked = "game" | "parts" | "who" | "asks" | "change" | "country";
 
 /** On a screen that has only just come, a press is still the last one's, as in a double tap: it answers nothing. */
 const TOO_SOON_MS = 400;
+/** The screens of a way, one after another: each begins at its top, with its question told to who can't see it. `taps`: an answer to what is asked now, and not the second press of a double tap, nor a key that is still held down. */
+export function useScreen(at: string, busy: boolean) {
+  const heading = useRef<HTMLHeadingElement>(null), since = useRef(0), first = useRef(true);
+  useLayoutEffect(() => {
+    since.current = performance.now();
+    if (first.current) return void (first.current = false);
+    heading.current?.focus({ preventScroll: true });
+    const box = heading.current?.closest(".dialog-in");
+    if (box) box.scrollTo(0, 0);
+    else if (heading.current && heading.current.getBoundingClientRect().top < 0) heading.current.closest("main > *, main")!.scrollIntoView();
+  }, [at]);
+  return { heading, taps: (then: () => void) => (e: MouseEvent) => { if (!busy && !(e.detail > 0 && performance.now() - since.current < TOO_SOON_MS)) then(); } };
+}
+
+/** One of the answers, as a large card. `usual`: the one that stands out. */
+export const Pick = ({ icon, title, hint, usual, busy, onClick, children }: { icon: IconName; title: string; hint: string; usual?: boolean; busy?: boolean; onClick: (e: MouseEvent) => void; children?: ComponentChildren }) => (
+  <button type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={onClick}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{children}</span><Icon name="next" /></button>
+);
 
 const SHAPES = ["M128 40 226 210H30z", "M128 24 232 128 128 232 24 128z", "M128 28a100 100 0 1 0 0 200 100 100 0 0 0 0-200z", "M40 40h176v176H40z"];
 /** What each game looks like. */
@@ -84,17 +103,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   useHold(asked.length > 2, leave);
   useHold(asked.length > 3, leave);
 
-  const heading = useRef<HTMLHeadingElement>(null), since = useRef(0), first = useRef(true);
-  useLayoutEffect(() => {
-    since.current = performance.now();
-    if (first.current) return void (first.current = false);
-    heading.current?.focus({ preventScroll: true });
-    const box = heading.current?.closest(".dialog-in");
-    if (box) box.scrollTo(0, 0);
-    else if (heading.current && heading.current.getBoundingClientRect().top < 0) heading.current.closest("main > *, main")!.scrollIntoView();
-  }, [at]);
-  /** The answer to what is asked: not the second press of a double tap, nor a key that is still held down. */
-  const taps = (then: () => void) => (e: MouseEvent) => { if (!busy && !(e.detail > 0 && performance.now() - since.current < TOO_SOON_MS)) then(); };
+  const { heading, taps } = useScreen(at, busy);
 
   // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
   const account = useStore(me), onTop = useOnTop(), named = quiz?.public && !isRandom(quiz.id) && account && onTop ? account.topName ?? account.name : "";
@@ -109,9 +118,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
     await startGame(id, { alone: who === "alone", apart: who === "friends", battle }).catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); });
   });
 
-  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren, usual = false) => (
-    <button key={title} type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
-  );
+  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren, usual = false) => <Pick key={title} icon={icon} title={title} hint={hint} usual={usual} busy={busy} onClick={taps(then)}>{more}</Pick>;
   const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
     <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
   );
@@ -133,7 +140,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
       {at === "game" ? <>
         {game(true, <SomeMap country={country} />, t.battle, few ? t.battleFew : t.gameMapHint, few)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
-      </> : at === "parts" ? <Parts now={parts ?? EVERY} taps={taps} onDone={(some) => (localStorage.setItem(CHOSEN, some.join("")), setParts(some), toWho())} />
+      </> : at === "parts" ? <Parts now={parts} taps={taps} onDone={(some) => (keepParts(some), setParts(some), toWho())} />
       : at === "who" ? <>
         {quiz && alone}
         {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), here > 0 && <em class="live">{counted(here, "waiting")}</em>, quiz ? last === "online" : last === "online" || !last)}
@@ -156,8 +163,8 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
 const LandOf = ({ country }: { country: Country }) => <LandMap shapes={useShapes(country)} label="" />;
 
 /** The parts of the Bible, each with a picture: all of them are chosen until somebody takes some out. */
-function Parts({ now, taps, onDone }: { now: readonly Part[]; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Part[]) => void }) {
-  const [some, setSome] = useState(now), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
+export function Parts({ now, taps, onDone }: { now: readonly Part[] | null; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Part[]) => void }) {
+  const [some, setSome] = useState(now ?? EVERY), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
   return (
     <>
       <p class="asks-hint">{t.whichPartsHint}</p>
