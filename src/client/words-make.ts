@@ -31,7 +31,7 @@ export const MAKE = {
   isKept: ["Concursul este gata", "The quiz is ready"],
   isSaved: ["L-am păstrat la", "We kept it under"],
   madeWaits: ["Îl citim și, dacă îl aprobăm, îl găsește oricine în lista concursurilor, la „De la jucători”. Numele tău nu apare.", "We read it and, once we approve it, anyone finds it in the list of quizzes, under “From players”. Your name is not shown."],
-  madeMine: ["Rămâne doar al tău. Îl poți face public și mai târziu, de la concursurile tale.", "It stays only yours. You can also make it public later, from your quizzes."],
+  madeMine: ["Îl joacă numai cine primește linkul de la tine. Îl poți face public și mai târziu, de la concursurile tale.", "Only those who get the link from you can play it. You can also make it public later, from your quizzes."],
   addOne: ["Adaugă o întrebare", "Add a question"],
   addOneHint: ["Alege una dintre ale noastre sau scrie una nouă.", "Choose one of ours or write a new one."],
   addOurs: ["Alege una", "Choose one"],

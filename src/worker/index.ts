@@ -26,7 +26,7 @@ import { chapters } from "./chapters";
 import type { Played } from "./game";
 import { accountKey, newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
-import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
+import { byLink, factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
@@ -399,10 +399,14 @@ app.post("/api/made", async (c) => {
   await keepHome(c.env, homeOf(c));
   return c.json(made);
 });
-/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. */
+/** What anybody may read of a public quiz, for its own page: src/worker/listed.ts. Of one that is only open by its link, what it is called. */
 app.get("/api/quizzes/:id/page", async (c) => {
-  const quiz = await factsOf(c.env.DB, c.req.param("id"));
-  if (!quiz) throw new Refused("missing");
+  const id = c.req.param("id"), quiz = await factsOf(c.env.DB, id);
+  if (!quiz) {
+    const linked = await new Quizzes(c.env.DB, null).linked(id);
+    if (!linked) throw new Refused("missing");
+    return c.json(byLink(linked));
+  }
   const { updatedAt: _, ...facts } = quiz;
   return c.json(facts);
 });
@@ -435,6 +439,8 @@ app.put("/api/quizzes/:id/share", async (c) => {
   if (quiz.public) await readAgain(c.env); // one that left the list is in nobody's answers any more, whatever the order still says for a minute
   return c.json(quiz);
 });
+/** Its maker shares its link: whoever has it can play. It says nothing of the public list. */
+app.post("/api/quizzes/:id/link", async (c) => c.json(await (await quizzesFor(c)).link(c.req.param("id"))));
 app.delete("/api/quizzes/:id", async (c) => {
   if (await (await quizzesFor(c)).remove(c.req.param("id"))) await readAgain(c.env);
   return c.body(null, 204);
@@ -446,10 +452,11 @@ app.get("/api/where", (c) => {
   return c.json({ country: /^[A-Z]{2}$/.test(said) && said !== "XX" ? said : null }, 200, { "cache-control": "no-store" });
 });
 
-const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, taste?: Taste): Promise<Played> => {
+/** `byLink`: also one that whoever has its link may play. */
+const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, { taste, byLink }: { taste?: Taste; byLink: boolean }): Promise<Played> => {
   const { DB, MEDIA } = c.env, own = await drawn(DB, id, taste);
   if (own) return { ...own, files: (await MEDIA.toPlay(own.slides)).files, warmUp: await warmUpToPlay(DB, own.slides) };
-  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id);
+  const { quiz, mine } = await new Quizzes(DB, viewer).toPlay(id, { byLink });
   if (quizProblems(quiz).length) throw new Refused("problems");
   const general = isGeneral(id) ? await drawFor(DB, { count: quiz.slides.length, about: null }, taste) : null, some = general?.slides ?? playable(quiz), { files, waits, bad } = await MEDIA.toPlay(some);
   // Whoever made it can wait a minute, or put another one: they are told before the room sees that it is not there. Anybody else plays without it.
@@ -459,8 +466,8 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, taste?
   return { quizId: id, title: quiz.title, slides, ease: general?.ease, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
 /** The same for a country's map, where there is one: questions drawn at random are then as many as it asks for, and a quiz with too few is refused. */
-async function toBattle(c: Context<App>, viewer: Viewer | null, id: string, battle?: Country, taste?: Taste): Promise<Played> {
-  const random = battle && drawOf(id), quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : id, taste);
+async function toBattle(c: Context<App>, viewer: Viewer | null, id: string, battle: Country | undefined, how: { taste?: Taste; byLink: boolean }): Promise<Played> {
+  const random = battle && drawOf(id), quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : id, how);
   if (battle && quiz.slides.filter((s) => s.type === "question").length < LEAST_QUESTIONS) throw new Refused("invalid", "too few questions for a map");
   return quiz;
 }
@@ -474,7 +481,7 @@ async function opener(c: Context<App>) {
 app.post("/api/games", async (c) => {
   const came = await opener(c), viewer = came?.who ?? null;
   const { quizId, friends, alone, apart, battle, taste } = ASKS.GAME.parse(await body(c));
-  const quiz = await toBattle(c, viewer, quizId, battle, taste);
+  const quiz = await toBattle(c, viewer, quizId, battle, { taste, byLink: true });
   // Questions kept off the screens are for somebody to read aloud: the pages let whoever opens such a game start as its host, who may still play too.
   const hosts = !alone && (friends === "unless-aloud" ? quiz.slides.some((s) => s.type === "question" && !s.showText) : !friends);
   const token = newSecret();
@@ -500,7 +507,7 @@ app.get(CODE, async (c) => {
 app.put(`${CODE}/quiz`, async (c) => {
   const viewer = (await opener(c))?.who ?? null;
   const { quizId, token, taste } = ASKS.OTHER_QUIZ.parse(await body(c));
-  const quiz = await toPlay(c, viewer, quizId, taste);
+  const quiz = await toPlay(c, viewer, quizId, { taste, byLink: true });
   const refused = await roomOf(c.env, c.req.param("code")).change(token, quiz);
   return refused ? c.json({ error: refused }, { missing: 404, host: 403, playing: 409 }[refused] as 404) : c.body(null, 204);
 });
@@ -534,11 +541,11 @@ app.post("/api/reports/correct", async (c) => {
   return c.json(await (await reportsFor(c)).correct(quizId, was, now));
 });
 // Playing with whoever is online: the public quizzes alone, whoever asks.
-const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id);
+const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id, { byLink: false });
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
-  const { quizId, battle, taste } = ASKS.ONLINE.parse(await body(c)), quiz = await toBattle(c, null, quizId, battle, taste);
+  const { quizId, battle, taste } = ASKS.ONLINE.parse(await body(c)), quiz = await toBattle(c, null, quizId, battle, { taste, byLink: false });
   return c.json({ code: await meeting(c.env).enter(quiz.quizId!, quiz, homeOf(c), battle) });
 });
 
@@ -738,6 +745,12 @@ app.post("/api/admin/quizzes/:id/refuse", async (c) => {
   await readAgain(c.get("at"));
   return c.json(quiz);
 });
+app.put("/api/admin/quizzes/:id/hidden", async (c) => {
+  const { hidden, version } = z.object({ hidden: z.boolean(), version: z.number().int() }).parse(await body(c)), id = c.req.param("id");
+  const quiz = await (hidden ? admin(c).hide(id) : admin(c).show(id, version));
+  await readAgain(c.get("at"));
+  return c.json(quiz);
+});
 app.get("/api/admin/warm-up", async (c) => c.json(await warmUpOf(c.get("at").DB)));
 app.put("/api/admin/warm-up", async (c) => c.json(await setWarmUp(c.get("at").DB, warmUpSchema.parse(await body(c)))));
 const doubtsFor = async (c: Context<App>) => new DoubtsDesk(c.get("at").DB, await viewerOf(c.env, c.req.raw, originOf(c)));
@@ -821,8 +834,10 @@ app.get("*", async (c) => {
   if (listed) {
     if (!(await inPace(c, c.env.REQUESTS))) return c.json({ error: "slow" }, 429);
     const tag = page.headers.get("etag");
+    let found = true;
     const write = async () => {
       const about = await pageFor(placeOf(c), here, lang, reads);
+      found = about !== null && !about.byLink;
       return about && headIn(lang, c.env.APP_NAME, home, here, about).transform(page).text();
     };
     const html = tag && here.startsWith("/quizzes") ? await pageOnce(c.env.DB, `page ${tag} ${home} ${lang} ${reads} ${here}`, write) : await write();
@@ -831,7 +846,7 @@ app.get("*", async (c) => {
     headers.delete("etag"); // the file's own: what is in this one changes with the quiz
     headers.set("cache-control", "no-cache");
     headers.set("vary", "accept, accept-language, user-agent");
-    if (html === null) headers.set("x-robots-tag", "noindex");
+    if (html === null || !found) headers.set("x-robots-tag", "noindex");
     return new Response(answer.body, { status: html === null ? 404 : 200, headers });
   }
   if (!isPaper(here)) {

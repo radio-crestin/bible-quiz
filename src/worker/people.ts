@@ -72,9 +72,9 @@ export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<stri
   const all = await db.read.select({ id: quiz.id }).from(quiz).where(eq(quiz.ownerId, who.id)).orderBy(desc(quiz.updatedAt));
   let before = "\n";
   for (const { id } of all) {
-    const [q] = await db.read.select({ public: quiz.public, share: quiz.share, why: quiz.shareWhy, createdAt: quiz.createdAt, updatedAt: quiz.updatedAt, data: quiz.data }).from(quiz).where(and(eq(quiz.id, id), eq(quiz.ownerId, who.id)));
+    const [q] = await db.read.select({ public: quiz.public, share: quiz.share, why: quiz.shareWhy, linked: quiz.linked, hidden: quiz.hidden, createdAt: quiz.createdAt, updatedAt: quiz.updatedAt, data: quiz.data }).from(quiz).where(and(eq(quiz.id, id), eq(quiz.ownerId, who.id)));
     if (!q) continue; // deleted meanwhile
-    yield before + JSON.stringify({ id, public: Boolean(q.public), ...(q.share && { sharing: q.share }), ...(q.why && { refusedBecause: q.why }), createdAt: new Date(q.createdAt).toISOString(), updatedAt: new Date(q.updatedAt).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
+    yield before + JSON.stringify({ id, public: Boolean(q.public), ...(q.share && { sharing: q.share }), ...(q.why && { refusedBecause: q.why }), ...(q.linked && { openByLink: true }), ...(q.hidden && { hiddenByTheSite: true }), createdAt: new Date(q.createdAt).toISOString(), updatedAt: new Date(q.updatedAt).toISOString(), quiz: JSON.parse(q.data) }, null, 2);
     before = ",\n";
   }
   yield "\n  ]\n}\n";

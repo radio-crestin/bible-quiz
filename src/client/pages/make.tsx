@@ -170,7 +170,7 @@ function Kept({ id }: { id: string }) {
   return (
     <Page title={t.isKept} lead={`${pick(quiz.quiz.title, lang.value)} · ${counted(quiz.quiz.slides.length, "question")}`}>
       <div class="make">
-        <section class="card"><Ways quiz={{ id, public: quiz.public, questions: quiz.quiz.slides.filter((s) => s.type === "question").length }} /></section>
+        <section class="card"><Ways quiz={{ ...quiz, title: quiz.quiz.title, questions: quiz.quiz.slides.filter((s) => s.type === "question").length }} onShared={setQuiz} /></section>
         <section class="card made">
           <p><Icon name="check" /><span>{t.isSaved} <a class="link" href="/panel">{t.panel}</a></span></p>
           <p role="status"><Icon name={waits ? "eye" : "person"} /><span>{waits ? t.madeWaits : quiz.public ? t.publicHint : t.madeMine}</span></p>

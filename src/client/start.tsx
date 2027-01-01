@@ -6,7 +6,7 @@ import { drawName, isRandom } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
-import { Failed, type QuizCard, type Subject, call, me, quizzes, startGame } from "./api";
+import { Failed, type QuizCard, type QuizFull, type Subject, call, me, quizzes, startGame } from "./api";
 import { Cover, Picture, TILES } from "./art";
 import { CountryList, LandMap, useShapes } from "./battle";
 import { chooseCountry, countryName, useCountry } from "./country";
@@ -15,6 +15,7 @@ import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { back, go, useHold } from "./route";
+import { shareQuiz } from "./link";
 import { tell } from "./steps";
 import { useStore } from "./store";
 import { Back, Dialog, Icon, type IconName, LanguageButton, Words, useTitle } from "./ui";
@@ -50,7 +51,7 @@ const waitingFor = (lobbies: OpenLobby[], { map, about }: Pick<Last, "map" | "ab
   lobbies.find((lobby) => lobby.battle === (map ? country : undefined) && (quizId ? lobby.quizId === quizId : isRandom(lobby.quizId)));
 export const saysLast = ({ map, who }: Last) => `${map ? t.battle : t.gamePoints}, ${{ room: t.lastRoom, apart: t.lastApart, online: t.lastOnline }[who]}`;
 
-type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
+type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources" | "mine" | "shared">>;
 type Asked = "game" | "who" | "where" | "change" | "about" | "country";
 
 /** On a screen that has only just come, a press is still the last one's, as in a double tap: it answers nothing. */
@@ -180,18 +181,18 @@ const listed = (quiz: Pick<QuizCard, "id" | "public">) => quiz.public && !isRand
 const readable = (id: string) => !isRandom(id) && !id.startsWith("eb-");
 
 /** The same on a page that is about one quiz already. */
-export function Ways({ quiz }: { quiz: Pick<QuizCard, "id" | "public" | "questions"> }) {
+export function Ways({ quiz, onShared }: { quiz: Pick<Chosen, "id" | "public" | "questions" | "title" | "mine" | "shared">; onShared?: (now: QuizFull) => void }) {
   const { body, leave } = useWay(quiz);
-  return <div class="start-here">{leave && <Back onBack={leave} />}{body}{listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}</div>;
+  return <div class="start-here">{leave && <Back onBack={leave} />}{body}<button type="button" class="btn quiet" onClick={() => shareQuiz(quiz, { onShared })}><Icon name="share" />{t.share}</button>{listed(quiz) && <a class="link" href={`/top/${quiz.id}`}>{t.seeLeaderboard}</a>}</div>;
 }
 
 /** A quiz that was picked, ready-made or one's own: what it is, and how to play it. */
-export function StartDialog({ quiz, onClose, onProblems }: { quiz: Chosen; onClose: () => void; onProblems?: () => void }) {
+export function StartDialog({ quiz, onClose, onProblems, onShared }: { quiz: Chosen; onClose: () => void; onProblems?: () => void; onShared?: (now: QuizFull) => void }) {
   const who = useStore(me), { act, busy, body, title: asks, leave } = useWay(quiz, onProblems);
   useEffect(() => void (quiz.public && tell({ step: "quiz opened" })), []);
   const copy = async () => go(`/panel/${(await quizzes.create((await quizzes.get(quiz.id)).quiz)).id}`);
   const src = pictureOf(quiz.id), title = pick(quiz.title, lang.value);
-  const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><span>{counted(quiz.questions, "question")}</span></>;
+  const says = <><h2>{title ? <Words of={quiz.title} /> : t.untitled}</h2><div class="face-foot"><span>{counted(quiz.questions, "question")}</span><button type="button" class="btn small quiet" onClick={() => shareQuiz(quiz, { onShared, onProblems })}><Icon name="share" />{t.share}</button></div></>;
   const about = quiz.description && { ro: uncounted(quiz.description.ro), en: uncounted(quiz.description.en) }, told = about && pick(about, lang.value), more = Boolean(quiz.keywords?.length || (namesSources && quiz.sources));
   return (
     <Dialog onClose={onClose} onBack={leave} label={asks}>

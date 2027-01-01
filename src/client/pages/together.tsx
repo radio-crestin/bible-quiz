@@ -3,13 +3,15 @@ import { type Country, LEAST_QUESTIONS } from "../../shared/battle";
 import { funnyName, nameOf } from "../../shared/names";
 import { isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
+import { pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { changeGame, startGame, useWho } from "../api";
+import { call, changeGame, quizzes, startGame, useWho } from "../api";
 import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keepPublicName, keyFor, onTopNow, publicName, setOnTop, useName, useOnTop } from "../mine";
+import { shareGame, shareQuiz } from "../link";
 import { MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
 import { Suspense, useSuspense } from "../reveal";
@@ -255,6 +257,21 @@ export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">)
   );
 }
 
+/** For whoever liked it: the quiz's own link; of one that is in no list, the link of this game, which whoever opened it may start again. */
+function ShareEnd({ view: { quizId, code, title, way } }: { view: View }) {
+  const share = async () => {
+    const quiz = { id: quizId!, title };
+    if (isRandom(quizId!)) return shareQuiz(quiz);
+    const [listed] = await quizzes.some([quizId!]).catch(() => []); // asked only now: a whole hall comes to its end at once
+    if (listed) return shareQuiz(listed);
+    if (way !== "alone") return shareGame(code, pick(title, lang.value));
+    // Played alone: they came by its link, or made it.
+    const byLink = await call("GET", `/api/quizzes/${quizId}/page`).then(() => true, () => false);
+    shareQuiz({ ...quiz, mine: !byLink });
+  };
+  return quizId ? <button type="button" class="btn quiet" onClick={() => void share()}><Icon name="share" />{t.share}</button> : null;
+}
+
 /** The end: your place, the winners, and what comes next. */
 export function End({ view, me, say, live }: Props & { live: boolean }) {
   const { act, busy, failed } = useAct();
@@ -286,6 +303,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
+      <ShareEnd view={view} />
       {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>

@@ -9,7 +9,7 @@ What the server gives to each person, and what each may change. `tests/who.test.
 | Visitor | The public quizzes' titles, subjects and how often each is played; for a quiz they describe or put together, the questions found, each with its verse. On a public quiz's own page, its questions with their options too. Never which is right, though now and then the verse gives it away; the leaderboards: the names, points and right answers of people with an account who did not take themselves off; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
 | Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
-| Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist |
+| Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist, until its maker shares its link: then they may play it, and read none of it |
 | A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
 | The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played; their own notes on questions | Which quizzes are public, what is in any quiz, from its page in Admin, a wrong question in every quiz that has it, and their own notes |
 
@@ -52,7 +52,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/me/alone` | signed in | The finished games they played alone, that their own account keeps | |
 | `DELETE /api/me/alone` | signed in | | One of those games of theirs, or all |
 | `GET /api/quizzes` | anyone | Cards of the public quizzes, without the questions. With `mine`, one's own: signed in only | |
-| `GET /api/quizzes/:id/page` | anyone | What the page of a public quiz says: its title, subject, sources, and its questions with their options. Never which is right, nor the verse or the explanation; of a question of ebiblia.pro, only that there is one | |
+| `GET /api/quizzes/:id/page` | anyone | What the page of a public quiz says: its title, subject, sources, and its questions with their options. Never which is right, nor the verse or the explanation; of a question of ebiblia.pro, only that there is one. Of a quiz that is in no list but whose maker shared its link, its title, description and how many questions it has, and nothing of them. Any other quiz looks as if it did not exist | |
 | `GET /api/listed` | anyone | How many public quizzes there are of each theme, and what they are about | |
 | `GET /api/listed/:theme` | anyone | The names of the public quizzes of a theme | |
 | `GET /api/subjects` | anyone | What the public quizzes are about | |
@@ -71,12 +71,13 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/quizzes/:id` | signed in | The quiz as saved | One's own quiz. A public one leaves the list until it is approved again |
 | `PUT /api/quizzes/:id/public` | signed in | The quiz | The public list: refused to all but the owner |
 | `PUT /api/quizzes/:id/share` | signed in | The quiz | Asks for one's own quiz to be public, or takes it back |
+| `POST /api/quizzes/:id/link` | signed in | The quiz | Shares the link of one's own quiz: from then on whoever has the link may play it. Whether it is in the public list does not change. Not one that the site's owner hides |
 | `DELETE /api/quizzes/:id` | signed in | | Deletes one's own quiz |
 | `GET /api/quizzes/:id/top` | anyone | A public quiz's leaderboard: the name each account chose for it, its points and right answers, and whether it was a game alone. Not whose account | |
 | `GET /api/reports` | signed in | What players reported in one's own quizzes, without who wrote it | |
 | `POST /api/reports/dismiss` | signed in | | Those reports |
 | `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
-| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz or one's own, for points or for a country's map |
+| `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz, one's own, or one whose maker shared its link, for points or for a country's map |
 | `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
 | `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
@@ -104,6 +105,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/admin/quizzes/:id` | owner | The quiz as saved | Any quiz, whoever made it: it stays theirs, and public or private as it was |
 | `POST /api/admin/quizzes/:id/approve` | owner | The quiz | Lets a shared quiz into the public list |
 | `POST /api/admin/quizzes/:id/refuse` | owner | The quiz | Keeps it out, with a reason for its maker |
+| `PUT /api/admin/quizzes/:id/hidden` | owner | The quiz | Hides somebody's quiz from everybody but its maker, from whoever has its link too; or shows it again, where it stood |
 | `GET /api/admin/warm-up` | owner | This domain's own warm-up questions, and whether they are used | |
 | `PUT /api/admin/warm-up` | owner | The same, as they are now | Those questions, and whether they are used |
 | `GET /api/admin/sites` | owner | The site's owner alone: every domain, how much there is on each, and who looks after it | |
