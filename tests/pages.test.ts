@@ -2382,7 +2382,7 @@ describe("the owner's pages", () => {
       await page.locator('.admin-tabs [aria-current="page"]', { hasText: name }).waitFor();
     }
     await page.goto(`${SITE}/en/admin/opinions`);
-    const said = page.locator(".said", { hasText: word });
+    const said = page.locator(".an-opinion", { hasText: word });
     await said.waitFor();
     expect(await said.innerText()).toMatch(/How did you like the game\?\s+Nice [\w-]+\s+.* · Alone · Questions at random/i);
     await sql(`DELETE FROM opinion WHERE id = '${word}'`);

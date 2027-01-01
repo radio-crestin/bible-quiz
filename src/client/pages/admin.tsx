@@ -376,7 +376,7 @@ function Opinions() {
       <p>{a.opinionsHint}</p>
       <Listed of={found} none={a.noOpinions}>
         {({ id, at, way, quizId, title, liked, better }) => (
-          <li key={id} class="said">
+          <li key={id} class="an-opinion">
             <dl>{[[t.opinionLiked, liked], [t.opinionBetter, better]].map(([asked, said]) => said && <div key={asked}><dt>{asked}</dt><dd>{said}</dd></div>)}</dl>
             <small>{momentOf(at)} · {a[way]} · {isRandom(quizId) ? a.atRandom : nameOf(title)}</small>
           </li>
