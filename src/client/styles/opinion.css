@@ -1,0 +1,7 @@
+/* The two questions after somebody's first game: under its result, and never in the way of the next one. */
+.opinion { display: grid; gap: 12px; width: 100%; padding: 16px; animation: rise .4s var(--out); } .opinion h2 { font-size: 1.3rem; text-wrap: balance; } .opinion-says { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .opinion-says .theme { min-height: 46px; padding-inline: .5em; font-size: .95rem; line-height: 1.15; white-space: normal; }
+.opinion textarea { min-height: 54px; max-height: 8em; resize: none; field-sizing: content; } .opinion-end { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .opinion-end .link { min-height: 44px; } .opinion-thanks { font-weight: 700; text-wrap: balance; } .opinion-thanks .icon { display: inline-block; width: 1.1em; height: 1.1em; margin-right: .4em; vertical-align: -.15em; color: var(--good); }
+/* On an upright phone the button for the next game stays at the lower edge. Elsewhere it comes first, and the questions after it. Once somebody writes, it lies below what they write, and not over it. */
+.finish:has(> .opinion.begun) > :is(.btn.big, .rematch) { position: static; }
+@media not ((max-width: 759px) and (orientation: portrait)) { .finish > .opinion, .finish > :is(.btn.big, .rematch) ~ * { order: 1; } }
+@media (prefers-reduced-motion: reduce) { .opinion { animation: none; } }

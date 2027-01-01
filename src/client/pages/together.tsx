@@ -28,6 +28,7 @@ import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
 import { go, useHold } from "../route";
 import { EndCard, useKept } from "../end-card";
+import { Opinion } from "../opinion";
 import { Login } from "./account";
 import { PickQuiz, RoomCard, TvCard } from "./host";
 
@@ -323,6 +324,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
     <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
       {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
+      <Opinion view={view} />
       {view.way === "online" ? (
         <>
           <Rematch view={view} me={me} />

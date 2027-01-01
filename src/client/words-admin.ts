@@ -8,6 +8,10 @@ const ADMIN = {
   questions: ["Întrebări", "Questions"],
   people: ["Conturi", "Accounts"],
   games: ["Jocuri", "Games"],
+  opinions: ["Păreri", "Opinions"],
+  opinionsHint: ["Ce au scris jucătorii după primul lor joc, fără să știm cine. Le păstrăm un an.", "What players wrote after their first game, without knowing who. We keep it for a year."],
+  noOpinions: ["Nimeni nu a scris încă nimic.", "Nobody has written anything yet."],
+  atRandom: ["Întrebări la întâmplare", "Questions at random"],
   domains: ["Domenii", "Domains"],
   warmUp: ["Încălzire", "Warm-up"],
 

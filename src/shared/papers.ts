@@ -47,6 +47,14 @@ const privacy: Paper = {
           soft: long("Cel mult 30 de zile. Te poți scoate oricând din clasament la <a href=\"/account\">Cont</a>, iar rezultatele le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. Take yourself off the leaderboard anytime under <a href=\"/account\">Account</a>, and see your results and delete them under <a href=\"/results\">My results</a>."),
         },
         {
+          id: "opinion", title: ["Când ne spui cum ți s-a părut jocul", "When you tell us how you liked the game"],
+          list: [
+            ["Ce ai scris, la ce concurs, cum ai jucat și când, ca să facem jocul mai bun. Le citește doar cine se ocupă de site.", "What you wrote, on which quiz, how you played and when, to make the game better. Only whoever looks after the site reads it."],
+            ["Nu păstrăm cine a scris. Nu scrie acolo date personale.", "We don't keep who wrote it. Don't write personal details there."],
+          ],
+          soft: long("Un an.", "A year."),
+        },
+        {
           id: "mistakes", title: ["Când raportezi o greșeală", "When you report a mistake"],
           list: [
             ["Răspunsul scris de tine, ca să-l vadă cine se ocupă de întrebare.", "The answer you wrote, for whoever looks after the question to see."],

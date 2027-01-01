@@ -2,7 +2,7 @@ import { KNOWN } from "../shared/memory";
 import { rememberedOf } from "./memory";
 import { ratingOf } from "./rating";
 import { and, count, desc, eq, lt, lte, sql } from "drizzle-orm";
-import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, owner, quiz, rateLimit, result, session, user, verification, wish, wishLimit } from "../db/schema";
+import { account, game, hosting, mail, media, oauthAccessToken, oauthClient, oauthClientAssertion, oauthConsent, oauthRefreshToken, opinion, owner, quiz, rateLimit, result, session, user, verification, wish, wishLimit } from "../db/schema";
 import type { Database } from "../host/db";
 import { PROVEN, type Viewer } from "./auth";
 import { dayOf } from "./mail";
@@ -104,7 +104,7 @@ export const stillAllowed = async (db: Database, { sub, azp, iat }: { sub?: stri
     .where(and(eq(oauthConsent.userId, sub ?? ""), eq(oauthConsent.clientId, String(azp)), lte(oauthConsent.createdAt, new Date(((iat ?? 0) + 1) * 1000)))))[0]!.n > 0; // a key's time is in whole seconds
 
 export const HOUR = 3_600_000;
-/** How long the history of games is kept. */
+/** How long the history of games is kept, and what players said of them. */
 export const HISTORY_DAYS = 365;
 
 /** Every hour (vault.ts): what has served its purpose goes. Live games delete themselves: room.ts. */
@@ -114,6 +114,7 @@ export async function forget(db: Database, now: number) {
     await db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - HOUR)); // holds addresses
     for (const counted of [mail, wish]) await db.delete(counted).where(lt(counted.day, dayOf(now)));
     await db.delete(game).where(lt(game.began, now - HISTORY_DAYS * 24 * HOUR));
+    await db.delete(opinion).where(lt(opinion.at, now - HISTORY_DAYS * 24 * HOUR));
     for (const table of [session, verification, oauthAccessToken, oauthRefreshToken, oauthClientAssertion]) await db.delete(table).where(lt(table.expiresAt, past));
   });
 }

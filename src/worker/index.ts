@@ -35,6 +35,7 @@ import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
 import { OwnerNotes } from "./notes";
 import { newRoom } from "./online";
+import { inOneLine, keepOpinion, opinions } from "./opinions";
 import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
@@ -533,10 +534,19 @@ app.post(`${CODE}/reports`, async (c) => {
   const network = networkOf(c);
   if (!(await c.env.REPORTS.limit({ key: network })).success) return c.json({ error: "slow" }, 429);
   const { id, token, question, answer } = seat.extend({ question: z.string().max(64), answer: z.string().max(LIMITS.report * 2) }).parse(await body(c));
-  const words = answer.normalize("NFC").replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim().slice(0, LIMITS.report);
+  const words = inOneLine(answer, LIMITS.report);
   if (!words) throw new Refused("invalid", "answer: empty");
   const refused = await roomOf(c.env, c.req.param("code")).report(id, token, question, words, network);
   return refused ? c.json({ error: refused }, { missing: 404, sent: 409, enough: 429 }[refused] as 404) : c.body(null, 204);
+});
+/** At the end of a game its player says how it seemed to them, and what would make it better. Who they are is not kept. */
+app.post(`${CODE}/opinion`, async (c) => {
+  if (!(await inPace(c, c.env.OPINIONS))) throw new Refused("slow");
+  const { id, token, ...said } = seat.extend({ liked: z.string().max(LIMITS.opinion * 2).optional(), better: z.string().max(LIMITS.opinion * 2).optional() }).parse(await body(c));
+  const from = await roomOf(c.env, c.req.param("code")).opinionOf(id, token);
+  if (!from) throw new Refused("missing");
+  if (!(await keepOpinion(c.env.DB, from, said))) throw new Refused("invalid", "nothing said");
+  return c.body(null, 204);
 });
 
 // What was reported, for whoever looks after the quiz.
@@ -755,6 +765,7 @@ const from = z.coerce.number().int().min(0).max(1_000_000).default(0), search = 
 app.get("/api/admin/now", async (c) => c.json({ ...(await playingNow(c.get("at"))), totals: await admin(c).totals() }));
 app.get("/api/admin/days", async (c) => c.json(await admin(c).days()));
 app.get("/api/admin/games", async (c) => c.json(await admin(c).games(z.object({ from }).parse(c.req.query()))));
+app.get("/api/admin/opinions", async (c) => c.json(await opinions(c.get("at").DB, z.object({ from }).parse(c.req.query()).from)));
 app.get("/api/admin/people", async (c) => {
   const { now, ...asked } = z.object({ from, search, sort: z.enum(PEOPLE_SORTS).optional(), now: z.string().optional() }).parse(c.req.query());
   return c.json(await admin(c).people({ ...asked, signedIn: now !== undefined }));

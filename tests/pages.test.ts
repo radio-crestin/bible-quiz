@@ -1031,6 +1031,53 @@ describe("in a game", () => {
     return email;
   };
 
+  test("after the first game two questions come, one after the other, which a tap answers; the next game is there all the time, and nobody is asked again", () => visit((page) => withQuiz(async (quizId) => {
+    await startsAlone(page, quizId);
+    await plays(page);
+    const card = page.locator(".opinion"), field = card.locator("textarea"), sends = (name: string) => card.getByRole("button", { name, exact: true });
+    const kept = () => sql(`SELECT liked, better, way FROM opinion WHERE quiz_id = '${quizId}'`);
+    await card.getByText("How did you like the game?").waitFor();
+    await button(page, "Play again").waitFor();
+    expect(await sends("Next").isDisabled()).toBe(true); // nothing is said yet
+    await sends("I loved it").click();
+    await sends("It was too easy").click();
+    expect(await field.inputValue()).toBe("I loved it. It was too easy");
+    await sends("I loved it").click(); // a second tap takes it out
+    await sends("Next").click();
+    await card.getByText("How could we make the game even more interesting?").waitFor();
+    expect([await field.inputValue(), await kept()]).toEqual(["", [{ liked: "It was too easy", better: null, way: "alone" }]]);
+    await page.reload(); // goes on where they were
+    await card.getByText("How could we make the game even more interesting?").waitFor();
+    await field.fill("Songs");
+    await sends("More pictures").click();
+    await sends("Send").click();
+    await card.getByText("Thank you!").waitFor();
+    expect(await kept()).toEqual([{ liked: "It was too easy", better: "Songs. More pictures", way: "alone" }]);
+    await button(page, "Play again").click();
+    await plays(page);
+    await button(page, "Play again").waitFor();
+    expect(await card.count()).toBe(0);
+  })));
+
+  test("whoever passes the two questions over is not asked again; who did neither, as the next game came, is asked once more", () => visit((page) => withQuiz(async (quizId) => {
+    const kept = (value: object) => page.evaluate((value) => localStorage.setItem("bq:opinion", value), JSON.stringify(value)), card = page.locator(".opinion");
+    await startsAlone(page, quizId);
+    await kept({ at: 0, games: ["123456-1"] }); // the next game came before they said anything
+    await plays(page);
+    await card.waitFor();
+    await button(page, "Play again").click();
+    await plays(page);
+    await button(page, "Play again").waitFor();
+    expect(await card.count()).toBe(0);
+    await kept({ at: 0, games: [] });
+    await page.reload();
+    await card.getByRole("button", { name: "No, thanks" }).click();
+    await card.waitFor({ state: "detached" });
+    await page.reload();
+    await button(page, "Play again").waitFor();
+    expect([await card.count(), await sql(`SELECT 1 FROM opinion WHERE quiz_id = '${quizId}'`)]).toEqual([0, []]);
+  })));
+
   test("the end of a game alone makes one offer without an account; signed in, that game is kept and on the leaderboard, with its place among the ones beside it, and so are the next ones", () => visit((page) => withQuiz(async (quizId, board) => {
     const code = await startsAlone(page, quizId), card = end(page);
     await plays(page);

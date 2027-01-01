@@ -85,6 +85,7 @@ const env: Env = {
   // A whole hall may come from one address: what it asks for opens one room for each quiz at most.
   GAMES: limiter({ limit: 20, period: 60 }, as("GAMES")),
   REPORTS: limiter({ limit: 60, period: 60 }, as("REPORTS")),
+  OPINIONS: limiter({ limit: 1200, period: 60 }, as("OPINIONS")), // two from each phone of a whole hall, which comes to the end at once
   NEW_ANSWERS: limiter({ limit: 20, period: 60 }, as("NEW_ANSWERS")),
   PLAYERS: limiter({ limit: 400, period: 60 }, as("PLAYERS")),
   SEARCHES: limiter({ limit: 240, period: 60 }, as("SEARCHES")),
