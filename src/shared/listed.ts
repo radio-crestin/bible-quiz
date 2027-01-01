@@ -20,6 +20,8 @@ export interface QuizFacts extends Titled {
   about?: Text;
   sources: NonNullable<Quiz["source"]>[];
   asks: { text: Text; options: Text[] }[]; // no options where players write the answer: they would be the right ones
+  /** In no list: whoever came has its link. Its page then has nothing of its questions. */
+  byLink?: true;
   /** How many of its questions are read only in the game: those of ebiblia.pro. */
   kept: number;
   /** Each game of it has other questions. */

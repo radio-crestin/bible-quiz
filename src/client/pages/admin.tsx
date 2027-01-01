@@ -10,6 +10,7 @@ import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
 import { domain, domains, ofDomain, pageOn, sayWhich, shown } from "../domain";
 import { Source } from "../find";
+import { shareQuiz } from "../link";
 import { useAct } from "../online";
 import { address, go, toPlace } from "../route";
 import "../styles/admin.css";
@@ -259,7 +260,7 @@ export function useAsked<T extends Record<string, string>>(usual: T) {
 }
 
 const STANDS = { waiting: "isWaiting", public: "isPublic", private: "isPrivate", refused: "isRefused" } as const;
-const Standing = ({ of }: { of: AdminQuiz["standing"] }) => <span class={`state-tag ${of}`}>{a[STANDS[of]]}</span>;
+const Standing = ({ of, hidden }: { of: AdminQuiz["standing"]; hidden: boolean }) => <span class={`state-tag ${hidden ? "refused" : of}`}>{a[hidden && of !== "waiting" ? "isHidden" : STANDS[of]]}</span>;
 const makerOf = ({ maker }: AdminQuiz) => (maker ? maker.name || maker.email : a.ofSite);
 
 type Show = "all" | AdminQuiz["standing"];
@@ -284,7 +285,7 @@ function Quizzes() {
                 <strong>{nameOf(q.title)}</strong>
                 <small>{[makerOf(q), q.sharedAt ? `${a.sent} ${momentOf(q.sharedAt)}` : q.createdAt ? dayOf(q.createdAt) : "", counted(q.questions, "question"), counted(q.games, "game")].filter(Boolean).join(" · ")}</small>
               </span>
-              <Standing of={q.standing} />
+              <Standing of={q.standing} hidden={q.hidden} />
             </a>
           </li>
         )}
@@ -436,11 +437,11 @@ function Read({ id }: { id: string }) {
     scrollTo(0, 0);
   });
   if (!quiz) return <Page title={a.quizzes}>{failed ? <p class="error" role="alert">{failed}</p> : <Loading />}</Page>;
-  const { standing, maker, problems, why } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
+  const { standing, maker, problems, why, hidden, link } = quiz, { slides, description, keywords, about, source } = quiz.quiz;
   const waits = standing === "waiting";
   return (
     <Page title={<Both of={quiz.quiz.title} />} look="admin read" lead={[site, maker ? [maker.name, maker.email].filter(Boolean).join(", ") : a.ofSite, quiz.createdAt && dayOf(quiz.createdAt), counted(quiz.questions, "question"), counted(quiz.games, "game")].filter(Boolean).join(" · ")}>
-      <div class="stand-row"><Standing of={standing} /><div class="row"><a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{a.editIt}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div></div>
+      <div class="stand-row"><div class="row"><Standing of={standing} hidden={hidden} />{link && !hidden && standing !== "public" && <span class="state-tag private">{a.linkOpen}</span>}</div><div class="row">{standing === "public" && <button type="button" class="btn small quiet" onClick={() => shareQuiz({ id, title: quiz.quiz.title }, { site: site ?? undefined })}><Icon name="share" />{t.share}</button>}<a class="btn small quiet" {...(site ? { href: pageOn(site, address(`/panel/${id}`)), target: "_blank" } : { href: `/panel/${id}` })}><Icon name="pencil" />{t.edit}</a>{maker && standing === "public" && <button type="button" class="btn small quiet" disabled={busy} onClick={() => setRefusing(true)}>{a.takeOut}</button>}</div></div>
       {said && (
         <div class="card decided" role="status">
           <p>{said}</p>

@@ -6,24 +6,24 @@ import { store, useStore } from "./store";
 import { Dialog, Icon } from "./ui";
 import { lang, t } from "./words";
 
-/** A finished quiz that somebody has just left the editor of: My quizzes then asks whether to share it, once for each. */
+/** A finished quiz that somebody has just left the editor of: My quizzes then offers its link, once for each. */
 export const justSaved = store<string | null>(null);
 
 type Shareable = Pick<QuizCard, "id" | "title"> & { shared: NonNullable<QuizCard["shared"]> };
 
 /** Where a quiz stands, in a few words. */
-export const standing = ({ standing }: Shareable["shared"]) => ({ private: t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused })[standing];
+export const standing = ({ standing, link, hidden }: Shareable["shared"]) => (hidden && standing !== "waiting" ? t.standsHidden : {  private: link ? t.standsLink : t.private, waiting: t.standsWaiting, public: t.public, refused: t.standsRefused }[standing]);
 export const Stands = ({ shared }: { shared: Shareable["shared"] }) => <span class={`state-tag ${shared.standing}`}>{standing(shared)}</span>;
 
 /** What a maker reads of a refusal, with the reason if there is one. */
 export const WhyNot = ({ why }: { why: string | null | undefined }) => (why ? <p class="why-not"><b>{t.refusedWhy}</b> {why}</p> : null);
 
 /** Whether a quiz is for everyone: what that means, and a yes or a no; later, where it stands, and the way back. */
-export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable; onClose: () => void; onChange: (now: QuizFull) => void; onProblems: () => void }) {
+export function MakePublic({ quiz, onClose, onChange, onProblems }: { quiz: Shareable; onClose: () => void; onChange: (now: QuizFull) => void; onProblems: () => void }) {
   const owner = Boolean(useStore(me)?.owner);
   const { act, busy, failed } = useAct();
   const [sent, setSent] = useState(false);
-  const { standing: stands, asked, why } = quiz.shared;
+  const { standing: stands, why } = quiz.shared;
   const say = (on: boolean) => act(async () => {
     try {
       onChange(await quizzes.share(quiz.id, on));
@@ -34,11 +34,6 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
       throw e;
     }
   });
-  // Closed without a word is a "not now": it is not asked again by itself, but the button stays.
-  const close = () => {
-    if (stands === "private" && !asked && !sent) void quizzes.share(quiz.id, false).then(onChange, () => {});
-    onClose();
-  };
   const name = pick(quiz.title, lang.value) || t.untitled;
   const yes = (words: string) => <button type="button" class="btn big" disabled={busy} onClick={() => say(true)}>{words}</button>;
   const no = (words: string, then: () => unknown = () => say(false)) => <button type="button" class="btn quiet" disabled={busy} onClick={then}>{words}</button>;
@@ -52,8 +47,7 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
       </ul>
       {trouble}
       {yes(t.shareYes)}
-      {no(t.shareNo, asked ? onClose : undefined)}
-      {!asked && <p class="fine">{t.shareLater}</p>}
+      {no(t.shareNo, onClose)}
     </>
   );
   if (sent) [title, inside] = [owner ? t.shareIsOn : t.shareSent, <>{!owner && <p>{t.shareSentHint}</p>}<button type="button" class="btn big" onClick={onClose}>{t.shareOk}</button></>];
@@ -61,7 +55,7 @@ export function Share({ quiz, onClose, onChange, onProblems }: { quiz: Shareable
   else if (stands === "public") [title, inside] = [t.shareIsOn, <>{!owner && <p>{t.publicHint}</p>}{trouble}{no(t.makePrivate)}</>];
   else if (stands === "refused") [title, inside] = [t.standsRefused, <><WhyNot why={why} /><p>{t.refusedHint}</p>{trouble}{yes(t.shareAgain)}</>];
   return (
-    <Dialog label={title} onClose={close}>
+    <Dialog label={title} onClose={onClose}>
       <div class="share"><small>{name}</small><h2>{title}</h2>{inside}</div>
     </Dialog>
   );

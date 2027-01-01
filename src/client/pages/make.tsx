@@ -162,7 +162,7 @@ export function Made({ id }: { id: string }) {
   if (id !== "random") return <Kept id={id} />;
   return (
     <Page title={pick(drawTitle(SURPRISE.count, null), lang.value)} lead={`${t.othersEachTime}.`}>
-      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} />{namesSources && <p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p>}</section></div>
+      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true, title: drawTitle(SURPRISE.count, null) }} />{namesSources && <p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p>}</section></div>
     </Page>
   );
 }
@@ -178,7 +178,7 @@ function Kept({ id }: { id: string }) {
   return (
     <Page title={t.isKept} lead={`${pick(quiz.quiz.title, lang.value)} · ${counted(quiz.quiz.slides.length, "question")}`}>
       <div class="make">
-        <section class="card"><Ways quiz={{ id, public: quiz.public }} /></section>
+        <section class="card"><Ways quiz={{ ...quiz, title: quiz.quiz.title }} onShared={setQuiz} /></section>
         <section class="card made">
           <p><Icon name="check" /><span>{t.isSaved} <a class="link" href="/panel">{t.panel}</a></span></p>
           <p role="status"><Icon name={waits ? "eye" : "person"} /><span>{waits ? t.madeWaits : quiz.public ? t.publicHint : t.madeMine}</span></p>
