@@ -1,7 +1,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { type Part, EVERY } from "../src/shared/parts";
 import { drawName } from "../src/shared/random";
-import { Person, SITE, Seat, sql } from "./support";
+import { Online } from "../src/worker/online";
+import { Person, SITE, Seat, database, sql } from "./support";
 
 /** The one pool where people wait to play online, and what such a game does to their ratings: over real sockets, as in online.test.ts. Each test has a map or a count of questions that no other uses, or it would meet their people. */
 setDefaultTimeout(60_000);
@@ -52,6 +53,24 @@ local("whoever wants the same parts of the Bible waits together; else those who 
   expect(await partsOf(mine, 12)).toEqual(["j"]);
 });
 
+local("nobody waits for the questions that are drawn for somebody else, and they are drawn only where those of the lobby can't stay", async () => {
+  const kept = new Map<string, unknown>(), ready = Promise.withResolvers<void>(), t = { ro: "", en: "" };
+  let draws = 0, rooms = 0;
+  const online = new Online({ storage: { kv: { get: (key: string) => kept.get(key), put: (key: string, value: unknown) => kept.set(key, value), delete: (key: string) => kept.delete(key), list: ({ prefix }: { prefix: string }) => [...kept].filter(([key]) => key.startsWith(prefix)) } } } as never, {
+    DB: database, ROOMS: { idFromName: (code: string) => code, get: () => ({ create: async () => Boolean(++rooms), takes: async () => true }) },
+    MEDIA: { toPlay: async () => { draws++; await ready.promise; return { files: {} }; } }, // the questions are there, and take as long as the test wants
+  } as never);
+  const enters = (quizId: string) => online.enter(quizId, { title: t, slides: [], auto: true }, "here");
+  const lobby = await enters("random-7-of-bk");
+  expect([await enters("random-7-of-bkw"), await enters("random-7-of-bkj"), draws]).toEqual([lobby, lobby, 0]); // they want all that is asked there
+  const some = Promise.all(["random-7-of-kw", "random-7-of-kw", "random-7-of-kj"].map(enters));
+  for (const end = Date.now() + 20_000; !draws && Date.now() < end; await Bun.sleep(20));
+  const other = await Promise.race([enters("a-quiz"), Bun.sleep(5000)]);
+  ready.resolve();
+  expect([typeof other, other === lobby, await some, draws, rooms]).toEqual(["string", false, [lobby, lobby, lobby], 1, 2]);
+  expect([...kept.values()].map((l) => (l as { quizId: string }).quizId).sort()).toEqual(["a-quiz", "random-7-of-k"]);
+});
+
 local("an online game moves the ratings of those with an account, once; the first game of somebody who signs in at its end counts too; and whoever wants it gets a rematch, where the others find them", async () => {
   const quizId = `test-pool-${crypto.randomUUID().slice(0, 8)}`, t = (en: string) => ({ ro: en, en }), quiz = { format: "bible-quiz/1", title: t("One question"), slides: [{ type: "question", text: t("Who built the ark?"), seconds: 5, options: [{ text: t("Noah"), correct: true }, { text: t("Lot") }] }] };
   await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ('${quizId}', 1, 1, '${JSON.stringify(quiz)}', 0, 1)`);
@@ -85,7 +104,11 @@ local("an online game moves the ratings of those with an account, once; the firs
   expect([await top(made, `Made ${crypto.randomUUID().slice(0, 8)}`), await top(other, `Other ${crypto.randomUUID().slice(0, 8)}`)]).toEqual([204, 404]);
 
   // The rematch: who asks is seen by the others, who come to the same lobby; for a moment nobody else does.
-  const again = (who: Person, s: Seat) => who.send("POST", "/api/online/again", { code, ...s.joined! }), next = (await again(dan, d)).body.code;
+  const again = (who: Person, s: Seat) => who.send("POST", "/api/online/again", { code, ...s.joined! }), open = (yes: 0 | 1) => sql(`UPDATE quiz SET public = ${yes} WHERE id = '${quizId}'`);
+  await open(0);
+  expect([(await again(dan, d)).status, (await guest.send("POST", "/api/online", { quizId })).status]).toEqual([404, 404]); // it is nobody's to play any more, also not for those who just did
+  await open(1);
+  const next = (await again(dan, d)).body.code;
   await a.until((x) => x.view?.me?.again?.more === 1 || x.view?.me?.again?.names.length === 1);
   expect([next === code, (await again(ana, a)).body.code, (await new Person().send("POST", "/api/online/again", { code, id: a.joined!.id, token: "no" })).status, (await lobby(new Person())) === next]).toEqual([false, next, 404, false]);
   const back = await Seat.player(next, named());

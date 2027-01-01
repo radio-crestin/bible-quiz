@@ -854,22 +854,16 @@ export class GameRoom extends LiveObject<Env> {
     }
   }
 
-  /** Online, at the end: this player wants a rematch, and the others see it. */
-  async wantsAgain(id: string, token: string): Promise<boolean> {
+  /** Online, at the end: this player wants a rematch, and the others see it. What it is made of, with the questions that they had just now; null for anybody else. */
+  async wantsAgain(id: string, token: string): Promise<{ quizId: string; seen: string[]; battle?: Country } | null> {
     const { state, players } = this.game ?? {}, player = players?.get(id);
-    if (!state || state.way !== "online" || state.phase !== "podium" || !player || !matches(token, player.secret)) return false;
+    if (!state || state.way !== "online" || state.phase !== "podium" || !player || !matches(token, player.secret)) return null;
     if (!state.again?.includes(id)) {
       (state.again ??= []).push(id);
       this.save();
       this.showAll(Date.now());
     }
-    return true;
-  }
-  /** What a rematch is made of. */
-  async played(): Promise<{ quiz: Played; battle?: Country } | null> {
-    if (this.game?.state.way !== "online" || this.game.state.phase !== "podium") return null;
-    const { quizId, title, slides, ease, files, auto, icons, leaderboardEvery, warmUp, battle } = this.game.state;
-    return { quiz: { quizId, title, slides, ease, files, auto, icons, leaderboardEvery, warmUp }, battle: battle?.country };
+    return { quizId: state.quizId!, seen: state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : [])), battle: state.battle?.country };
   }
 
   /** A finished game of this player, for this account. It counts for one account alone: whoever asks first, or who played it. */
