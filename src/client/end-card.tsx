@@ -6,11 +6,11 @@ import type { Ladder, Moved } from "../shared/rating";
 import { countedAlone } from "../shared/results";
 import { Failed, type Me, call, me, quizzes, useWho, wordsOf } from "./api";
 import { passOf } from "./live";
-import { keepName, myRank, onTopNow, setOnTop, soloGames, useName, useOnTop } from "./mine";
+import { keepName, myRank, myResults, onTopNow, setOnTop, soloGames, useName, useOnTop } from "./mine";
 import { useAct } from "./online";
 import { Rank } from "./rank";
 import { Icon, NameField, NameOnTop, useCount } from "./ui";
-import { num, t } from "./words";
+import { num, place, t } from "./words";
 import { fill } from "./words-look";
 
 /** The last game that was kept, with which account, and the last one put on the leaderboard: what its player deleted since then does not come back with this page. */
@@ -86,7 +86,7 @@ export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign
 /** Puts the game on the quiz's leaderboard, where it has one, and shows where its player stands among all who play online. Whoever's name never stood beside the words that it is shown there sees it so first; whoever took themselves off sees only the way back. */
 function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean }) {
   const onTop = useOnTop(), rating = view.me!.rating;
-  const [ladder, setLadder] = useState<Ladder | null>(null), [names, setNames] = useState(false);
+  const [ladder, setLadder] = useState<Ladder | null>(null), [here, setHere] = useState(0), [names, setNames] = useState(false); // `here`: their place at this quiz
   const [typed, setTyped] = useName(who.name || view.me!.name), name = nameOf(typed); // as they were called in the game, where an account has no name yet
   const { act, busy, failed } = useAct();
   const rank = async (name?: string) => {
@@ -100,7 +100,9 @@ function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean })
       me.set({ ...me.value!, topName: name, name: me.value!.name || name });
       setNames(false);
     }
-    setLadder(await myRank(rating?.from));
+    const [now, [own]] = await Promise.all([myRank(rating?.from), counts && !rating ? myResults(view.quizId) : []]);
+    setHere(own?.place ?? 0);
+    setLadder(now);
   };
   /** A yes from before is only used while it still stands. */
   const start = async () => {
@@ -122,5 +124,5 @@ function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean })
     </form>
   );
   if (!ladder) return failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => act(start)}>{t.again}</button></p> : null;
-  return ladder.rungs.length ? <Rank ladder={ladder} /> : null;
+  return <div class="places">{here > 0 && <a class="btn quiet own-place" href={`/top/${view.quizId}`}><Icon name="cup" />{fill(t.placeHere, { place: place(here) })}</a>}{ladder.rungs.length > 0 && <Rank ladder={ladder} />}</div>;
 }

@@ -117,6 +117,7 @@ export const ONLINE = {
   wantRematch: ["{who} și încă {n} vor revanșa!", "{who} and {n} more want a rematch!"],
   someRematch: ["Cineva vrea revanșa!", "Somebody wants a rematch!"],
   otherGame: ["Alt joc", "Another game"],
+  placeHere: ["{place} la acest concurs", "{place} in this quiz"],
   keepRating: ["Intră în cont și îți păstrezi punctele și locul în clasament.", "Sign in to keep your points and your place in the ranking."],
   topOfAll: ["Cei mai buni online", "The best online"],
   noRanking: ["Încă nu a jucat nimeni online. Poți fi pe primul loc!", "Nobody has played online yet. You can be the first!"],
