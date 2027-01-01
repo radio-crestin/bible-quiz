@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 /** Each element of the website's screens as a part of the phone itself: a box, words, a key to press, a picture. What it looks like is in app/look.ts. */
 import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Image, Keyboard, type LayoutChangeEvent, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
+import { Image, Keyboard, type LayoutChangeEvent, Platform, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
 import { lang } from "../src/client/words";
@@ -102,10 +102,20 @@ const keyed = (all: ReactNode[]) => all.map(keyedAs);
 
 /** Where a line of words breaks: as in a browser, after the last word that has room, or so that all its lines are about as long. */
 const breaks = ({ even }: Look) => ({ textBreakStrategy: even ? "balanced" : "simple", lineBreakStrategyIOS: even ? "push-out" : "none" }) as const;
+const roomy = [new WeakMap<Look, Props>(), new WeakMap<Look, Props>()] as const;
+/** The letters of a line, and with `box` what is around them. Android cuts letters off at the edge of their lines, the foot of a "g" where lines are as low as the letters: so these have some room more, which nothing around them is moved by. */
+function lettersOf(look: Look, box = false): Props {
+  const kept = roomy[box ? 1 : 0], known = kept.get(look);
+  if (known) return known;
+  const { text } = look, its = box ? boxOf(look) : {}, more = Platform.OS === "android" ? Math.max(0, Math.ceil((text.fontSize * 1.35 - text.lineHeight) / 2)) : 0, style: Props = { ...text, ...its };
+  if (more && style.height === undefined) for (const edge of ["Top", "Bottom"]) { const at = (name: string) => Number(style[`${name}${edge}`]) || 0; if (style[`margin${edge}`] === "auto") continue; (style[`padding${edge}`] = at("padding") + more), (style[`margin${edge}`] = at("margin") - more); }
+  kept.set(look, style);
+  return style;
+}
 /** Words, and what stands among them, in one line that breaks where it must. */
 const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode }) => {
   const where = useMemo(() => ({ node, inWords: true, in: me }), [node]);
-  return <Text style={node.look.text} numberOfLines={node.look.lines} {...breaks(node.look)}><Where.Provider value={where}>{children}</Where.Provider></Text>;
+  return <Text style={lettersOf(node.look)} numberOfLines={node.look.lines} {...breaks(node.look)}><Where.Provider value={where}>{children}</Where.Provider></Text>;
 };
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
@@ -326,7 +336,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={among(look)} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
-  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
+  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={lettersOf(look, true)} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
   const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }

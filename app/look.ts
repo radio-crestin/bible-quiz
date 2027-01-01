@@ -312,6 +312,7 @@ class Reading {
       }
       case "border": case "border-top": case "border-bottom": case "border-left": case "border-right": {
         const edge = name === "border" ? "" : side(name.slice(7)), all = words(value), wide = all.map((word) => this.px(word)).find((one) => typeof one === "number"), colour = all.find((word) => /^#|^rgb|^currentcolor/i.test(word));
+        if (!edge) for (const one of ["Top", "Right", "Bottom", "Left"]) { delete box[`border${one}Width`]; delete box[`border${one}Color`]; } // all four are said anew
         box[`border${edge}Width`] = value === "none" ? 0 : wide ?? 0;
         if (!edge && /dashed|dotted/.test(value)) box.borderStyle = /dashed/.test(value) ? "dashed" : "dotted";
         if (colour) box[`border${edge}Color`] = /current/i.test(colour) ? env.text.color : colour;

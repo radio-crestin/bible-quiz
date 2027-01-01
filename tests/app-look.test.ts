@@ -74,6 +74,11 @@ test("a part of a height that nobody knows is as high as what is in it", () => {
   expect(["window", "known"].map((name) => last(world, ["div", name], ["div", "verse"]).box.height)).toEqual([undefined, 0]);
 });
 
+test("a border for all sides takes back what was said of one", () => {
+  const world = made(".foot { border-top: 2px solid #ccc; } .here .foot { border: 0; }");
+  expect([last(world, ["div", "foot"]).box.borderTopWidth, last(world, ["div", "here"], ["div", "foot"]).box.borderTopWidth]).toEqual([2, undefined]);
+});
+
 test("what stands beside its others says which one it is", () => {
   const world = made(".picked li::before { counter-increment: nth; content: counter(nth); } .picked .out::before { counter-increment: none; content: \"\"; }");
   expect(last(world, ["ol", "picked"], ["li", "", { ":nth-child(3)": "" }]).before!.content).toBe("3");
