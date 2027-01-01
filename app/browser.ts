@@ -6,6 +6,7 @@ import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { uuid } from "expo";
 import { AccessibilityInfo, AppState, Dimensions, Image, Platform, Share, Vibration } from "react-native";
 import { Film } from "./film";
 import { Made, page as drawn } from "./handle";
@@ -91,6 +92,10 @@ world.matchMedia = (query: string) => ({ get matches() { return /reduced-motion/
 export const scrolls = { to: (_: number) => {} };
 world.scrollTo = (_: number, y: number) => scrolls.to(y);
 world.Image = class { set src(to: string) { void Image.prefetch(to.startsWith("/") ? SITE + to : to).catch(() => {}); } };
+world.CSS ??= { supports: () => false };
+// Chance, from the phone's own source of it: of each name only the 12 bytes that hold nothing else.
+world.crypto ??= { randomUUID: () => uuid.v4(), getRandomValues: (all: Uint8Array) => { for (let i = 0; i < all.length; i += 12) { const hex = uuid.v4().replace(/-/g, ""); for (let j = 0; j < 12 && i + j < all.length; j++) all[i + j] = parseInt((hex.slice(0, 12) + hex.slice(20)).slice(j * 2, j * 2 + 2), 16); } return all; } };
+world.DOMException ??= class extends Error { constructor(text = "", name = "Error") { super(text); this.name = name; } };
 world.IntersectionObserver ??= class { observe() {} disconnect() {} };
 world.requestIdleCallback ??= (then: () => void) => setTimeout(then, 1);
 
