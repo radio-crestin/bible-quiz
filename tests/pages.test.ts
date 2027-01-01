@@ -433,6 +433,21 @@ describe("the address says the language", () => {
     for (const seat of [host, other.host]) seat.leave();
   }));
 
+  test("a typed code is asked for again by itself while its game is at another copy of the site, which cannot be asked for a moment; any other failure is told at once", () =>
+    visit(async (page) => {
+      const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, asked: number[] = [];
+      await page.route(new RegExp(`/games/${code}$`), (route) => (asked.push(Date.now()), asked.length < 4 ? route.fulfill({ status: 503, json: { error: "server", again: true } }) : route.continue()));
+      await page.goto(`${SITE}/en/`);
+      await page.locator("#code").fill(code);
+      await page.waitForURL(`**/${code}`);
+      expect(asked.length).toBeGreaterThanOrEqual(4);
+      await page.unroute(new RegExp(`/games/${code}$`));
+      await page.route(/\/games\/100001$/, (route) => route.fulfill({ status: 503, json: { error: "server" } }));
+      await page.goto(`${SITE}/en/`);
+      await page.locator("#code").fill("100001");
+      await page.locator("#code-error:not(:empty)").waitFor();
+    }));
+
   test("out of a game whose host speaks another language, the site is in the person's own again", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "ro" });
     await page.goto(`${SITE}/`);

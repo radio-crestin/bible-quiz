@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** What our servers give the site and its database. */
-export const LIMITS = { site: { cpus: 2, memory: "1536m" }, database: { cpus: 1, memory: "512m" }, redis: { cpus: 1, memory: "128m" } };
+export const LIMITS = { site: { cpus: 2, memory: "1536m" }, database: { cpus: 1, memory: "512m" }, redis: { cpus: 1, memory: "256m" } };
 export const ORIGIN = "https://quiz.test"; // a name that leads nowhere: what asks for it goes to the copy, or fails
 const POSTGRES = "postgres:18-alpine", REDIS_IMAGE = "redis:8-alpine";
 /** As online: nothing on a disk, when it is full what nobody asked for the longest goes, and a copy that listens slowly is given time. */
@@ -154,6 +154,18 @@ export class Copy {
     this.said += await this.errorsOf(gone!.name);
     await this.another();
     tell();
+  }
+
+  /** Redis ends without a word, and comes back empty. */
+  async redisGoes() { await docker("kill", REDIS); }
+  async redisComes() { await docker("start", REDIS); }
+  /** Fills Redis past what it may keep, with what nobody asks for. `policy`: what it then does. Gives what it says of itself. */
+  async redisFull(policy: "allkeys-lru" | "noeviction") {
+    const says = (...args: string[]) => docker("exec", REDIS, "redis-cli", ...args);
+    await says("config", "set", "maxmemory-policy", policy);
+    await docker("exec", REDIS, "redis-benchmark", "-q", "-t", "set", "-n", "150000", "-r", "100000000", "-d", "1000", "-P", "50").catch(() => {}); // it ends at the first write that is refused
+    const about = Object.fromEntries((await says("info", "all")).split(/\r?\n/).map((l) => l.split(":") as [string, string]));
+    return `${policy}: ${Math.round(Number(about.used_memory) / 1e6)} MB of ${Math.round(Number(about.maxmemory) / 1e6)}, ${about.evicted_keys} keys thrown away, writes refused: ${/count=(\d+)/.exec(about.errorstat_OOM ?? "")?.[1] ?? 0}`;
   }
 
   /** Stopped as Kubernetes does it. */
