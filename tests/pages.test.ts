@@ -46,7 +46,7 @@ const called = (page: Page) => page.locator(".who-is-here .me").innerText();
 async function callMe(page: Page, name: string) {
   await button(page, "Game settings").click();
   await page.fill("#name", name);
-  await button(page, "Save").click();
+  await button(page, "Save").dispatchEvent("click"); // this browser knows no layers: a press would meet what lies under the window
   await page.locator("dialog").waitFor({ state: "detached" });
   expect(await called(page)).toBe(name);
 }
@@ -101,8 +101,15 @@ describe("before a game", () => {
     const shown = page.getByText("This name will be displayed on the leaderboard."), seen = page.getByText("The other players see your name."), unseen = page.getByText("The other players don't see your name.");
     await page.goto(SITE);
     await page.evaluate(() => localStorage.setItem("bq:name", "My Whole Name"));
+    /** What the window behind the gear says of their name. */
+    const gear = async (what: typeof seen) => {
+      await button(page, "Game settings").click();
+      await what.waitFor();
+      await page.locator("dialog .dialog-close").dispatchEvent("click");
+      await page.locator("dialog").waitFor({ state: "detached" });
+    };
     await online(page);
-    await seen.waitFor();
+    await gear(seen);
     const given = await called(page);
     expect(THINGS.some(([, , thing]) => given.endsWith(` ${thing}`))).toBe(true);
     await online(page);
@@ -113,7 +120,8 @@ describe("before a game", () => {
     await page.goto(`${SITE}/panel`);
     await signUp(page, ana, () => shown.waitFor());
     await online(page);
-    expect([await called(page), await seen.count()]).toEqual([ana, 0]); // that one goes on the leaderboard, and is changed with the account: what was written for strangers before is not for there
+    await gear(shown);
+    expect(await called(page)).toBe(ana); // that one goes on the leaderboard, and is changed with the account: what was written for strangers before is not for there
     // Nor what they write in a game that goes on no leaderboard, which is for such games alone.
     const other = `Sly ${ana}`, onTop = () => page.evaluate(async () => (await (await fetch("/api/me")).json()).topName);
     await online(page, "random-5");
@@ -127,7 +135,7 @@ describe("before a game", () => {
     await button(page, "Take me off").click();
     await page.waitForFunction("document.querySelector('[role=switch]').getAttribute('aria-checked') === 'false'");
     await online(page);
-    await unseen.waitFor();
+    await gear(unseen);
     await page.goto(`${SITE}/account`);
     await button(page, "Sign out").click();
     await page.waitForFunction("location.pathname === '/en/'");
@@ -136,7 +144,8 @@ describe("before a game", () => {
     await online(page, "random-6"); // another lobby: in one that they are in already, this browser still has their place
     expect(await called(page)).not.toContain(ana);
     await online(page);
-    expect([await called(page), await onTop(), await unseen.count()]).toEqual([dan, dan, 0]); // by the answer of whoever used this computer before, nobody is hidden
+    await gear(shown);
+    expect([await called(page), await onTop()]).toEqual([dan, dan]); // by the answer of whoever used this computer before, nobody is hidden
   }));
 
   /** The way in behind the first page's button, up to who they play with. The parts of the Bible are asked for only the first time. */
