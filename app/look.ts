@@ -368,7 +368,7 @@ class Reading {
       case "text-decoration": text.textDecorationLine = /underline/.test(value) ? "underline" : /line-through/.test(value) ? "line-through" : "none"; return;
       case "text-shadow": {
         const all = words(words(value, /,/)[0]!), [x = 0, y = 0, blur = 0] = all.map((word) => this.px(word)).filter((one) => typeof one === "number") as number[], colour = all.find((word) => /^#|^rgb/.test(word));
-        if (colour) Object.assign(text, { textShadowColor: colour, textShadowOffset: { width: x, height: y }, textShadowRadius: blur || 0.01 });
+        if (colour || value === "none") Object.assign(text, { textShadowColor: colour ?? "transparent", textShadowOffset: { width: x, height: y }, textShadowRadius: colour ? blur || 0.01 : 0 });
         return;
       }
       case "white-space": if (value === "nowrap") this.look.lines = 1; else delete this.look.lines; return;

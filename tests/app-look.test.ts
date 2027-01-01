@@ -32,6 +32,8 @@ test("the rule that counts is the one that would count in a browser", () => {
   expect(last(world, ["body", "stage"], ["p", "c"]).text.color).toBe("#555");
   expect(last(world, ["div"], ["p", "", undefined, { color: "#777" }]).text.color).toBe("#777");
   expect(last(made(".a { width: auto !important; } .b .a { width: 100%; }"), ["div", "b"], ["p", "a"]).box.width).toBeUndefined();
+  // Letters without the shadow that another rule gives them, or that they have from what is around them.
+  for (const css of [".a h1 { text-shadow: none; } h1 { text-shadow: 0 .1em 0 #123; }", ".a { text-shadow: 0 1px 0 #123; } .a h1 { text-shadow: none; }"]) expect(last(made(css), ["div", "a"], ["h1"]).text).toMatchObject({ textShadowColor: "transparent", textShadowRadius: 0 });
 });
 
 test("the colour of its own letters, which may be said after it is used", () => {

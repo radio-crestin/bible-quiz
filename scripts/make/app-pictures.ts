@@ -4,9 +4,14 @@
  */
 import { chromium } from "playwright-core";
 
-const DOTS = 900, css = await Bun.file("src/client/styles/base.css").text(), says = (name: string) => new RegExp(`body\\.stage::after[^{]*{[^}]*[; ]${name}: ([^;]+);`).exec(css)![1]!;
+const DOTS = 900, FINER = 4, css = await Bun.file("src/client/styles/base.css").text(), says = (name: string) => new RegExp(`body\\.stage::after[^{]*{[^}]*[; ]${name}: ([^;]+);`).exec(css)![1]!;
 const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch()), page = await browser.newPage({ viewport: { width: DOTS, height: DOTS } });
-await page.setContent(`<style>html { background: none; } body { margin: 0; } div { width: ${DOTS}px; height: ${DOTS}px; background: ${says("background")}; mask: ${says("mask")}; border-radius: 50%; }</style><div></div>`);
+// A browser draws the edge of a ray dot by dot, which shows as steps once the picture is made larger: so it is drawn finer first, and then made smaller.
+const fine = await browser.newPage({ viewport: { width: DOTS, height: DOTS }, deviceScaleFactor: FINER });
+await fine.setContent(`<style>html { background: none; } body { margin: 0; } div { width: ${DOTS}px; height: ${DOTS}px; background: ${says("background")}; mask: ${says("mask")}; border-radius: 50%; }</style><div></div>`);
+const large = (await fine.screenshot({ omitBackground: true })).toString("base64");
+await page.setContent(`<style>html { background: none; } body { margin: 0; } img { display: block; width: ${DOTS}px; }</style><img src="data:image/png;base64,${large}">`);
+await page.locator("img").evaluate((img: HTMLImageElement) => img.decode());
 await page.screenshot({ path: "app/pictures/rays.png", omitBackground: true });
 const [left, right] = [...(await Bun.file("public/logo.svg").text()).matchAll(/<path fill="#(?:fff|d6e3fe)" d="([^"]+)"/g)].map(([, line]) => line);
 await page.setViewportSize({ width: 96, height: 96 });
