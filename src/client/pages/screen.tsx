@@ -252,7 +252,7 @@ function Join({ view }: { view: View }) {
       <div class="join-ways">
         {view.teams ? where : <p class="join-scan"><Icon name="phone" />{t.scan}</p>}
         <QR text={link} label={`${t.scan}: ${link}`} />
-        <div class="join-with"><p>{t.withCode}</p><p class="join-code">{spaced(view.code)}</p></div>
+        <div class="join-with"><p>{t.pressCode}</p><p class="join-code">{spaced(view.code)}</p></div>
       </div>
     </section>
   );

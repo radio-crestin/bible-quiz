@@ -59,6 +59,7 @@ export function Pause({ view, say, words }: { view: View; say: Live["say"]; word
   return <button type="button" class={`btn hold-on ${words ? "wordy" : ""}`} aria-label={held ? t.readOn : t.pause} title={held ? t.readOn : t.pause} onClick={() => say({ t: "auto", on: held })}><Icon name={held ? "play" : "pause"} />{words && <span>{held ? t.readOn : t.pause}</span>}</button>;
 }
 
+const NAMES_UP_TO = 40;
 /** Who chose what: a list for each answer, in the order of the answers themselves. It closes by itself when the next question comes. */
 function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me; left: number; onClose: () => void } & Others) {
   const slide = view.slide!;
@@ -238,6 +239,9 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const [asks, setAsks] = useState(false), since = useRef(0); // who chose what
   useEffect(() => void (since.current = told ? Date.now() : 0), [told]);
   const votes = others && told && slide.counts, graphed = seen ? undefined : votes;
+  // Who chose what stands under the columns by itself, but where so many play that each of them asking at once would be a storm: there a tap on the graph asks.
+  const under = votes && others!.chosen?.index === view.index && others!.chosen.options.length === votes.length ? others!.chosen.options : undefined, names = Boolean(votes) && view.players <= NAMES_UP_TO;
+  useEffect(() => void (names && !under && others!.say({ t: "whoChose" })), [names, view.phase, view.players, !under]);
   const look = () => Date.now() - since.current > HURRY_MS && setAsks(true); // not by the press that was still meant for an answer
   const pays = told && result!.points > 0;
   const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
@@ -278,7 +282,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
             {pays && <p class="gained pop">+{num(gained)}</p>}
             {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
           </div>
-          {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} /></div>}
+          {graphed && <div class="graph-sheet" aria-hidden="true" onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} people={under} me={me.id} /></div>}
         </>) : (
           <div key="sheet" class={`sheet ${media && !why ? "pictured" : ""}`}>{media && !why && <Look of={media} />}<div class="sheet-words"><h1>{slide.text ? <Words of={slide.text} /> : <><Icon name="ear" />{t.listen}</>}</h1></div></div>
         )}
@@ -287,7 +291,6 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
         {told && view.held !== undefined && !timed && !goOn ? <p class="on-hold" role="status">{view.held ? t.isPaused : view.next ? t.youGoOn : t.hostGoesOn}</p> : told && goOn ? <p key={`${paid && pays}`} class="verdict pop">{paid && pays ? <>+{num(gained)} <small>{unit(result!.points, "point")}</small></> : verdict}</p> : <TimeBar {...bar} label={told && timed ? `${view.battle ? t.mapIn : view.boardNext ? t.boardIn : view.index + 1 < view.total ? t.nextIn : isSolo(view) ? t.resultIn : t.podiumIn} ${Math.ceil(next / 1000)}` : undefined}>
           <b key={seconds <= 5 ? seconds : ""} class={seconds <= 5 ? "beat" : ""}>{seconds}</b>
         </TimeBar>}
-        {votes && <button type="button" class="btn small who-key" onClick={() => setAsks(true)}><Icon name="people" /><span>{slide.typed ? t.whoKnew : t.whoChose}</span></button>}
       </div>
       {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (

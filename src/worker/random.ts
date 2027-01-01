@@ -1,18 +1,20 @@
 /** Draws the questions of a game that has others each time: from the ready quizzes as they are in the database now, so whatever is corrected or removed there is so here too. */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { play, questionPlay, questionSearch, quiz as quizzes, quizSearch } from "../db/schema";
+import { questionPlay, questionRank, questionSearch, quiz as quizzes, quizSearch } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import { THEMES } from "../shared/limits";
 import { NEW, type Taste } from "../shared/memory";
 import { type Question, question } from "../shared/quiz";
 import { type Draw, drawOf, drawTitle } from "../shared/random";
+import { partsTitle } from "../shared/parts";
 import type { Text } from "../shared/text";
 import { BOOKS } from "../shared/bible";
 import { plain } from "./find";
 import type { Played } from "./game";
 import { line } from "./line";
+import { easeIn } from "./ranks";
 import { arrange } from "./order";
 import { Refused } from "./quizzes";
 
@@ -58,13 +60,8 @@ const drawing = line(4, 200);
 const within = (about: string | null) => (!about ? "^(rc-(?!general-)|eb-)" : (THEMES as readonly string[]).includes(about) ? `^rc-${about}-` : `^rc-${about}(-[0-9]+)?$`);
 
 const WIDER = 1.7; // so many times as many as are asked are chosen for their mix, and of those the ones that are as hard as they should be
-const USUAL = 0.65, SURE = 8; // how many people get a question right, when nobody was asked it yet; and how many answers that counts for
-
-/** How hard each one is: by all who were asked it, and until there are enough of them, by how its ready quiz goes. */
-const easeOf = sql<number>`((coalesce(${questionPlay.hits}, 0) + ${SURE} * coalesce(${play.score}::float / nullif(${play.ended}, 0) / 1000, ${USUAL})) / (coalesce(${questionPlay.asked}, 0) + ${SURE}))::float`;
-
 /** Questions for whoever has this taste, in the order in which they are asked. Those that they had lately come only when there is nothing else, and a few that they missed come again. */
-export function drawFor(db: Database, { count, about }: Draw, { seen = [], missed = [], level = NEW.level }: { seen?: Iterable<string>; missed?: readonly string[]; level?: number } = {}): Promise<{ slides: Question[]; ease: Record<string, number> }> {
+export function drawFor(db: Database, { count, about, parts }: Draw, { seen = [], missed = [], level = NEW.level }: { seen?: Iterable<string>; missed?: readonly string[]; level?: number } = {}): Promise<{ slides: Question[]; ease: Record<string, number> }> {
   const before = [...seen];
   return drawing(async () => {
     // Some hundred at random are enough to choose a good mix from, and few enough to read quickly.
@@ -72,9 +69,10 @@ export function drawFor(db: Database, { count, about }: Draw, { seen = [], misse
     const among = (some: readonly string[]) => sql`${questionSearch.id} = ANY(${list(some)}::text[])`;
     const chosen = read.select({ id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth }).from(sources)
       .innerJoin(questionSearch, eq(questionSearch.id, sources.asked)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
+      .leftJoin(questionRank, eq(questionRank.question, questionSearch.id)).where(parts && sql`${questionRank.part} = ANY(${list(parts)}::text[])`)
       .orderBy(sql`NOT ${among(missed)}`, among(before), sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
-    const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text`, ease: easeOf }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId))
-      .leftJoin(play, eq(play.quizId, chosen.quizId)).leftJoin(questionPlay, eq(questionPlay.question, chosen.id));
+    const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text`, ease: easeIn }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId))
+      .leftJoin(questionRank, eq(questionRank.question, chosen.id)).leftJoin(questionPlay, eq(questionPlay.question, chosen.id));
     const some = results.map(({ id, slide }) => ({ ...(JSON.parse(slide) as Question), id })).filter((q) => !slideProblems(q).length), ease = new Map(results.map((r) => [r.id, r.ease]));
     if (!some.length) throw new Refused("missing");
     const again = new Set(missed), had = new Set(before), eased = (q: Drawn) => ({ q, ease: ease.get(q.id)! });
@@ -91,8 +89,8 @@ export const draw = async (db: Database, what: Draw, seen: Iterable<string> = []
 export async function drawn(db: Database, quizId: string, taste?: Taste): Promise<(Played & { quizId: string }) | null> {
   const asked = drawOf(quizId);
   if (!asked) return null;
-  const { about } = asked;
+  const { about, parts } = asked;
   const { slides, ease } = await drawFor(db, asked, taste);
-  const subject = !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
+  const subject = parts ? partsTitle(parts) : !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
   return { quizId, title: drawTitle(slides.length, subject), slides, ease, auto: true };
 }

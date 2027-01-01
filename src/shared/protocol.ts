@@ -119,8 +119,10 @@ export interface View {
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; /** What they wrote themselves: `choice` is then empty. */ said?: string; result: Result | null;
     hits: number; // right answers so far
+    rating?: { from: number; to: number; kept?: true }; // online, at the end: what the game did to theirs; `kept`: with their account
+    again?: { names: string[]; more: number }; // online, at the end: which of the others want a rematch
+    ready: boolean; // online: in the lobby, would rather not wait for more people
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
-    ready: boolean; // online: said so in the lobby
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
@@ -151,9 +153,9 @@ export interface Report { question: Question; quizzes: { id: string; title: Text
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
-  | { t: "join"; name: string; key?: string; shown?: boolean } // online: `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
-  | { t: "ready" } // online, in the lobby
+  | { t: "join"; name: string; key?: string; rated?: string; shown?: boolean } // online: `rated`, the game moves the rating of the account that the site gave this key to; `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
+  | { t: "ready" } // online, in the lobby: once everyone here says so, it starts
   | { t: "name"; name: string } // the same, by somebody whose result goes on no leaderboard: what the others see them as from now on
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more

@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Country, LEAST_QUESTIONS } from "../../shared/battle";
 import { funnyName, nameOf } from "../../shared/names";
-import { isRandom } from "../../shared/random";
+import { partName } from "../../shared/parts";
+import { drawOf, isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { me as account, call, changeGame, quizzes, startGame, useWho } from "../api";
+import { Failed, me as account, call, changeGame, quizzes, startGame, useWho } from "../api";
 import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { keepName, keepPublicName, keyFor, onTopNow, publicName, setOnTop, useName, useOnTop } from "../mine";
+import { keepName, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
 import { MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
@@ -22,9 +23,10 @@ import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, Wo
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
 import { counted, lang, num, t } from "../words";
+import { fill } from "../words-look";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
-import { useHold } from "../route";
+import { go, useHold } from "../route";
 import { EndCard, useKept } from "../end-card";
 import { Login } from "./account";
 import { PickQuiz, RoomCard, TvCard } from "./host";
@@ -54,7 +56,8 @@ export function Entry({ view, game }: { view: View; game: Live }) {
     // A leaderboard has the name that the account has there and no other: one written for strangers in a game stood beside other words, and may be somebody else's who used this browser.
     const shown = ranked && onTop ? await onTopNow() : onTop, top = ranked && shown ? account.value?.topName : undefined;
     if (ranked && shown && !top) return setAsks(true);
-    game.say({ t: "join", name: top ?? publicName(who!), key: top ? await keyFor(view.quizId!, top) : undefined, shown });
+    const [key, rated] = await Promise.all([top ? keyFor(view.quizId!, top) : undefined, who ? ratedFor(view.code) : undefined]);
+    game.say({ t: "join", name: top ?? publicName(who!), key, rated, shown });
   };
   useEffect(() => {
     if (!live) return void (asked.current = false); // the line fell before they were in
@@ -76,10 +79,10 @@ function RankedEntry({ view, game }: { view: View; game: Live }) {
   const name = nameOf(typed), ready = live && Boolean(name) && !busy && shown !== undefined;
   const enter = () => ready && act(async () => {
     const now = shown && (await onTopNow()); // a yes from before is only used while it still stands
-    const key = now ? await keyFor(view.quizId!, name!) : undefined;
+    const [key, rated] = await Promise.all([now ? keyFor(view.quizId!, name!) : undefined, ratedFor(view.code)]);
     keepName(name!);
     setTried(name!);
-    game.say({ t: "join", name: name!, key, shown: now });
+    game.say({ t: "join", name: name!, key, rated, shown: now });
   });
   const answer = (yes: boolean) => act(async () => (await setOnTop(yes), setAsks(false)));
   const change = <> <button type="button" class="link" onClick={() => setAsks(true)}>{t.change}</button></>;
@@ -120,11 +123,20 @@ export function Lobby(props: Props) {
 
 const ToWarmUp = ({ onOpen, quiet }: { onOpen?: () => void; quiet?: boolean }) => onOpen ? <button type="button" class={`btn small to-warm-up ${quiet ? "quiet" : ""}`} onClick={onOpen}><Icon name="play" />{t.warmUpPlay}</button> : null;
 
-/** What is about to be played: the map, or the quiz. */
-const Playing = ({ view: { battle, title } }: { view: View }) => <p class="pill">{battle ? `${t.battle}: ${countryName(battle.country)}` : <Words of={title} />}</p>;
+/** What is about to be played: the map or the quiz, and for questions at random what they are from. */
+function Playing({ view: { battle, title, quizId = "" } }: { view: View }) {
+  const its = drawOf(quizId), parts = its && !its.about ? its.parts : undefined;
+  return (
+    <div class="to-play">
+      <p class="pill">{battle ? `${t.battle}: ${countryName(battle.country)}` : its ? t.gamePoints : <Words of={title} />}</p>
+      {its && <p>{parts ? parts.map((part) => pick(partName(part), lang.value)).join(" · ") : its.about ? <Words of={title} /> : t.wholeBible}</p>}
+      {!its && battle && <p><Words of={title} /></p>}
+    </div>
+  );
+}
 
-/** Waiting for whoever else is online: one clock, and one button for who would rather not wait. Robots that come shortly before the start are in the list as the others are, each with the sign of one. */
-function OnlineLobby({ view, me, say, refused, onWarmUp }: Props) {
+/** Waiting for whoever else is online: one clock, and the game starts by itself. Under the players, small, a way not to wait for it. Robots that come shortly before the start are in the list as the others are, each with the sign of one. */
+function OnlineLobby({ view, me, say, onWarmUp }: Props) {
   const here = view.names!.length + view.unnamed! + (view.moreNames ?? 0), left = Math.ceil(useLeft(view.movesAt || 0, 200) / 1000), battle = view.battle?.country;
   const { act, busy, failed } = useAct();
   const alone = () => act(async () => (wakeAlone(), await startGame(view.quizId!, { alone: true, battle, replace: true })));
@@ -135,23 +147,17 @@ function OnlineLobby({ view, me, say, refused, onWarmUp }: Props) {
       <div role="timer"><h1>{t.startsIn}</h1><strong class="starts-in">{left}</strong></div>
       {here === 1 && <p>{t.waitsForMore}</p>}
       <People view={view} me={me} />
-      <SeenAs view={view} me={me} say={say} refused={refused} />
+      {here === 1 ? <button type="button" class="link skip-wait" disabled={busy} onClick={alone}>{t.startNow}</button>
+        : me.ready ? <p class="soon skip-wait"><Icon name="check" />{t.youAreReady}</p> : <button type="button" class="link skip-wait" onClick={() => say({ t: "ready" })}>{t.imReady}</button>}
+      {failed && <p class="error" role="alert">{failed}</p>}
       <ToWarmUp onOpen={onWarmUp} />
       {here === 1 && <WaitingNow title={t.waitElsewhere} except={{ quizId: view.quizId!, battle }} />}
-      <div class="press">
-        {here === 1 ? <button type="button" class="btn big" disabled={busy} onClick={alone}><Icon name="play" /><span>{t.startNow}<small>{t.startNowHint}</small></span></button>
-          : <>
-            {me.ready ? <p class="soon"><Icon name="check" />{t.youAreReady}</p> : <button type="button" class="btn big" onClick={() => say({ t: "ready" })}><Icon name="check" /><span>{t.imReady}<small>{t.readyHint}</small></span></button>}
-            <button type="button" class="link" disabled={busy} onClick={alone}>{t.startWithout}</button>
-          </>}
-        {failed && <p class="error" role="alert">{failed}</p>}
-      </div>
     </main>
   );
 }
 
-/** What the strangers in this lobby see them as, and a way to change it. Not where the name goes on a leaderboard: that one was asked before. */
-function SeenAs({ view, me, say, refused }: Pick<Props, "view" | "me" | "say" | "refused">) {
+/** Behind the gear at the top of an online lobby: the name that the strangers there see. One that goes on a leaderboard was asked for before, and is changed with the account. */
+export function LobbySettings({ view, me, say, refused }: Pick<Props, "view" | "me" | "say" | "refused">) {
   const who = useWho(), [open, setOpen] = useState(false), [typed, setTyped] = useState(me.name), [tried, setTried] = useState("");
   const name = nameOf(typed), ranked = Boolean(who) && me.shown && !view.battle && !isRandom(view.quizId ?? "");
   useEffect(() => {
@@ -161,19 +167,20 @@ function SeenAs({ view, me, say, refused }: Pick<Props, "view" | "me" | "say" | 
     setTried("");
     setOpen(false);
   }, [tried, me.name, me.shown]);
-  if (ranked) return null;
   const change = () => name && (setTried(name), say({ t: "name", name }));
   return (
     <>
-      <p class="fine seen-as">{me.shown ? t.seenOn : t.seenOff} <button type="button" class="link" onClick={() => (setTyped(me.name), setOpen(true))}>{t.change}</button></p>
+      <button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => (setTyped(me.name), setOpen(true))}><Icon name="gear" /></button>
       {open && (
-        <Dialog onClose={() => setOpen(false)} label={t.yourName}>
-          <form class="join" onSubmit={(e) => (e.preventDefault(), change())}>
-            <h1><label for="name">{t.yourName}</label></h1>
-            <NameField name={typed} onName={setTyped} wrong={refused === "taken" && name === tried ? t.nameTaken : ""} />
-            <p class="fine">{t.seenOn}</p>
-            <button type="submit" class="btn big" disabled={!name}>{t.nicknameDone}</button>
-          </form>
+        <Dialog onClose={() => setOpen(false)} label={t.gameSettings}>
+          {ranked ? <div class="join"><h1>{t.yourName}</h1><p class="own-name">{me.name}</p><NameOnTop /><a class="btn quiet" href="/account">{t.change}</a></div> : (
+            <form class="join" onSubmit={(e) => (e.preventDefault(), change())}>
+              <h1><label for="name">{t.yourName}</label></h1>
+              <NameField name={typed} onName={setTyped} wrong={refused === "taken" && name === tried ? t.nameTaken : ""} />
+              <p class="fine">{me.shown ? t.seenOn : t.seenOff}</p>
+              <button type="submit" class="btn big" disabled={!name}>{t.nicknameDone}</button>
+            </form>
+          )}
         </Dialog>
       )}
     </>
@@ -274,9 +281,33 @@ function ShareEnd({ view: { quizId, code, title, way } }: { view: View }) {
   return quizId ? <button type="button" class="btn quiet" onClick={() => void share()}><Icon name="share" />{t.share}</button> : null;
 }
 
+/** Online the first one won, the second was close where there are more than two, and everybody after them lost: their points in the ranking say the same (src/shared/rating.ts). */
+function howItWent({ players }: View, me: Me): { won: boolean; says: string } {
+  const won = me.rank === 1 && me.score > 0;
+  return { won, says: won ? t.wonIt : me.rank === 2 && players > 2 ? t.secondIt : t.lostIt };
+}
+
+/** The same players again: whoever presses waits for the others, who see here that somebody wants it. Where the last game's room is gone, whoever else plays the same. */
+function Rematch({ view, me }: { view: View; me: Me }) {
+  const { act, busy, failed } = useAct(), { names = [], more = 0 } = me.again ?? {}, [first] = names;
+  const again = () => act(async () => {
+    const pass = passOf(view.code, "player");
+    const next = pass && (await call<{ code: string }>("POST", "/api/online/again", { code: view.code, id: pass.id, token: pass.token }).catch((e) => { if (!(e instanceof Failed) || e.fault !== "missing") throw e; return null; }));
+    if (next) go(`/${next.code}`, { replace: true });
+    else await playOnline(view.quizId!, { replace: true, battle: view.battle?.country });
+  });
+  return (
+    <div class="rematch">
+      {names.length + more > 0 && <p class="wants-again pop" role="status"><i class="live-dot" />{!first ? t.someRematch : names.length + more > 1 ? fill(t.wantRematch, { who: first, n: names.length + more - 1 }) : fill(t.wantsRematch, { who: first })}</p>}
+      {failed && <p class="error" role="alert">{failed}</p>}
+      <button type="button" class="btn big" disabled={busy} onClick={again}><Icon name="again" />{t.rematch}</button>
+    </div>
+  );
+}
+
 /** The end: your place, the winners, and what comes next. */
 export function End({ view, me, say, live }: Props & { live: boolean }) {
-  const { act, busy, failed } = useAct();
+  const { act, failed } = useAct();
   const [picking, setPicking] = useState(false);
   const leads = opened(view, me);
   const byLink = view.way === "hall" || view.way === "friends";
@@ -287,15 +318,16 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
-  const map = view.battle?.land && mapWon(view, me);
+  const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(view, me) : null;
   return (
-    <Finish view={view} me={me} won={map ? (map.won ? map.title : null) : teamEnd(view, me)} says={map ? map.title : undefined} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+    <Finish view={view} me={me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+      {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
         <>
-          {failed && <p class="error" role="alert">{failed}</p>}
-          <button type="button" class="btn big" disabled={busy} onClick={() => act(() => playOnline(view.quizId!, { replace: true, battle: view.battle?.country }))}><Icon name="play" />{t.playNext}</button>
-          {!isRandom(view.quizId!) && <a class="btn quiet" href={`/top/${view.quizId}`}>{t.topTitle}</a>}
+          <Rematch view={view} me={me} />
+          <div class="row end-ways"><a class="btn quiet" href="/play">{t.otherGame}</a><ShareEnd view={view} /></div>
+          {!isRandom(view.quizId!) && !view.battle && <a class="link" href={`/top/${view.quizId}`}>{t.topTitle}</a>}
         </>
       ) : me.leads ? (
         <>
@@ -305,8 +337,8 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}
-      <ShareEnd view={view} />
-      {!byLink && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
+      {view.way !== "online" && <ShareEnd view={view} />}
+      {view.way === "alone" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <Suggested view={view} me={me} say={say} />
       <a class="link" href="/">{t.home}</a>
       {byLink && !me.leads && <InstallOffer after={4000} />}

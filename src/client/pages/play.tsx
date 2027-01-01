@@ -25,7 +25,7 @@ import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
-import { Board, End, Entry, Lobby, NextLobby, Suggested } from "./together";
+import { Board, End, Entry, Lobby, LobbySettings, NextLobby, Suggested } from "./together";
 
 /** The phone: what one player sees. */
 export function Play({ code }: { code: string }) {
@@ -107,7 +107,7 @@ export function Play({ code }: { code: string }) {
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />
         {me && (slide || onMap) && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 && !view.battle ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
-        <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} live={link === "live"} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton /></span>
+        <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} live={link === "live"} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton />{me && view.way === "online" && view.phase === "lobby" && <LobbySettings view={view} me={me} say={game.say} refused={game.refused} />}</span>
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}

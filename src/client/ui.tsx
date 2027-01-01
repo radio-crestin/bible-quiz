@@ -1,3 +1,4 @@
+import { CodeKey } from "./code";
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
@@ -66,7 +67,7 @@ export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type
 
 /** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
-  { to: "/", icon: "game", name: "tabPlay", of: /^\/((top|quiz)\/.*|quizzes.*)?$/ },
+  { to: "/", icon: "game", name: "tabPlay", of: /^\/((top|quiz)\/.*|quizzes.*|play)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
   { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
@@ -93,7 +94,7 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
           {places.slice(-1).map(link)}
         </nav>
       )}
-      {corner}<LanguageButton />{last}
+      {!inGame && <CodeKey />}{corner}<LanguageButton />{last}
     </header>
   );
 }

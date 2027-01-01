@@ -1,5 +1,6 @@
 import type { Way } from "../shared/protocol";
 import type { Text } from "../shared/text";
+import { meeting } from "./stubs";
 
 /** A room with somebody in it now. Neither its code nor who is there: the site's owner needs to know only how many. */
 export interface Live { title: Text; way: Way; people: number; playing: boolean; waiting: boolean; since: number }
@@ -9,6 +10,18 @@ export const rooms = new Set<{ live(): Live | null; at(env: Env): boolean }>();
 
 /** Those of one domain, in this copy. */
 export const playingHere = (env: Env) => [...rooms].flatMap((room) => (room.at(env) && room.live()) || []);
+
+const HOLDS_MS = 5000;
+const crowds = new WeakMap<Env, { at: number; crowd: Promise<{ here: number; waiting: number }> }>();
+/** How many people play or are about to, for everybody to see: `waiting`, for others to play with online. Asked of all copies only every few seconds, however many look. */
+export function crowdOf(env: Env) {
+  const now = Date.now(), had = crowds.get(env);
+  if (had && now - had.at < HOLDS_MS) return had.crowd;
+  const crowd = Promise.all([playingNow(env), meeting(env).list()]).then(([{ playing, waiting }, open]) => ({ here: playing.people + waiting.people, waiting: open.reduce((sum, l) => sum + l.waiting, 0) }));
+  crowds.set(env, { at: now, crowd });
+  crowd.catch(() => crowds.delete(env));
+  return crowd;
+}
 
 /** And in all of them: src/server.ts has each answer with its own. */
 export async function playingNow(env: Env) {

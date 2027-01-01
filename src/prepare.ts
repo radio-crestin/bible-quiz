@@ -3,12 +3,14 @@
  * It runs while the version before still answers, and ends with 1 if anything went wrong: the new version may then not start. src/server.ts looks for itself, too.
  */
 import { doubts } from "../scripts/quizzes/doubts";
+import { ranksOf } from "../scripts/quizzes/levels";
 import { everyReady } from "../scripts/quizzes/load";
 import { Database } from "./host/db";
 import { migrate } from "./host/migrate";
 import { settings } from "./settings";
 import { sitesIn } from "./sites";
 import { putDoubts } from "./worker/doubts";
+import { putRanks } from "./worker/ranks";
 import { putReady } from "./worker/shelf";
 import { putEnglish } from "./worker/verses";
 
@@ -38,6 +40,7 @@ const sites = sitesIn(settings.SITES, []).map((site) => site.host);
 // Every domain's tables first, together or not at all. Then the ready quizzes, in parts: the version before goes on with some of them new, and another try goes on from there.
 for (const { part, files } of await migrate(db, `${import.meta.dir}/../migrations`, sites)) console.log(`${part ?? "The main site"}: ${files.length ? files.join(", ") : "the database is up to date"}`);
 console.log(`The Bible in English ${(await putEnglish(db)) ? "put in the database" : "is there already"}`);
+console.log(`How hard each question is ${(await putRanks(db, await ranksOf(ready))) ? "put in the database" : "is there already"}`);
 const questions = await doubts();
 async function fill(name: string, db: Database) {
   console.log(`${name}: ${ready.length} ready quizzes ${(await putReady(db, ready)) ? "put in the database" : "are there already"}`);

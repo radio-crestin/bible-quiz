@@ -234,7 +234,6 @@ const WORDS = {
   withoutFull: ["Continuă în fereastră", "Stay in the window"],
   leaveScreen: ["Închide ecranul mare", "Close the big screen"],
   scan: ["Scanează cu telefonul", "Scan with your phone"],
-  withCode: ["cu codul", "with the code"],
   waiting: ["Așteptăm jucătorii…", "Waiting for players…"],
   noPoints: ["Fără puncte", "No points"],
   scores: ["Clasament", "Leaderboard"],

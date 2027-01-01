@@ -488,7 +488,7 @@ describe("alone", () => {
     until(game, "reveal", 3); // not answered: its clock closed it
     expect(game.players.get("me")!.result).toMatchObject({ answered: false });
     stays.push(game.due! - game.state.since);
-    expect(stays).toEqual([ALONE_RIGHT_MS, ALONE_WRONG_MS + 400, ALONE_WRONG_MS + 400]); // "Noah", the right answer, is one word
+    expect(stays).toEqual([ALONE_RIGHT_MS, ALONE_WRONG_MS + 450, ALONE_WRONG_MS + 450]); // "Noah", the right answer, is one word
     until(game, "podium");
     expect(game.view("player", 2e12, here, "me")).toMatchObject({ phase: "podium", me: { hits: 1 }, players: 1 });
     expect(game.results()).toEqual([]);

@@ -1,4 +1,5 @@
-import type { OwnResult, Rung, SoloGame } from "../shared/results";
+import type { Ladder } from "../shared/rating";
+import type { OwnResult, SoloGame } from "../shared/results";
 import { useState } from "preact/hooks";
 import { Failed, GIVEN, LAST_NAME, type Me, SEEN_AS, type QuizCard, call, me, quizzes } from "./api";
 import { funnyName } from "../shared/names";
@@ -11,8 +12,10 @@ const of = (quizId?: string) => `/api/results${quizId ? `?quiz=${encodeURICompon
 /** For the account's result of an online game, under a name that stood beside the words that it is shown on the leaderboard. */
 export const keyFor = async (quizId: string, name: string) => (await call<{ key: string }>("POST", "/api/results/key", { quizId, name })).key;
 export const myResults = (quizId?: string) => call<OwnResult[]>("GET", of(quizId));
-/** Where the account stands among all. */
-export const myRank = () => call<Rung[]>("GET", "/api/me/rank");
+/** Where the account stands among all who play online. `from`: its rating before the last game, to tell who was passed since. */
+export const myRank = (from?: number) => call<Ladder>("GET", `/api/me/rank${from === undefined ? "" : `?from=${from}`}`);
+/** For an online game to move the account's rating at its end. */
+export const ratedFor = async (code: string) => (await call<{ key: string }>("POST", "/api/me/rated", { code })).key;
 /** What a page drawn for this account asks: another one may have signed in since, and then nothing is done. */
 const asIts = (e: unknown) => { throw e instanceof Failed && e.fault === "changed" ? new Failed("account") : e; };
 /** `by`: the account that the page was drawn for, if any. */

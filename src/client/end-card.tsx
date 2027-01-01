@@ -2,13 +2,14 @@ import { useEffect, useState } from "preact/hooks";
 import { nameOf } from "../shared/names";
 import type { View } from "../shared/protocol";
 import { isRandom } from "../shared/random";
-import { type Rung, countedAlone } from "../shared/results";
+import type { Ladder, Moved } from "../shared/rating";
+import { countedAlone } from "../shared/results";
 import { Failed, type Me, call, me, quizzes, useWho, wordsOf } from "./api";
 import { passOf } from "./live";
 import { keepName, myRank, onTopNow, setOnTop, soloGames, useName, useOnTop } from "./mine";
 import { useAct } from "./online";
 import { Rank } from "./rank";
-import { Icon, NameField, NameOnTop } from "./ui";
+import { Icon, NameField, NameOnTop, useCount } from "./ui";
 import { num, t } from "./words";
 import { fill } from "./words-look";
 
@@ -48,52 +49,66 @@ function useBoard(quizId: string | undefined) {
   return has;
 }
 
-/** At the end of a game played alone or online: one offer to whoever has no account; else their place, and that it is kept. It lies under the buttons, so that nothing moves away from the finger. */
+/** What an online game did to somebody's place among all: their points run up or down to what they have now. */
+function Moved({ rating: { from, to } }: { rating: Moved }) {
+  const now = useCount(to, from, 1100, 500), by = to - from;
+  return (
+    <div class={`moved ${by < 0 ? "down" : "up"}`}>
+      <p>{t.ratingYours}</p>
+      <strong><span aria-hidden="true">{num(now)}</span><span class="spoken">{num(to)}</span></strong>
+      <b class="pop"><Icon name={by < 0 ? "down" : "up"} />{by < 0 ? "−" : "+"}{num(Math.abs(by))}</b>
+    </div>
+  );
+}
+
+/** At the end of a game played alone or online: one offer to whoever has no account; else where they stand among all, and that the game is kept. It lies under the buttons, so that nothing moves away from the finger. */
 export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign }: { view: View; score: number; kept: ReturnType<typeof useKept>; onSign: (ranked: boolean) => void }) {
-  const alone = view.way === "alone", board = useBoard(view.battle ? undefined : view.quizId), // a battle is won by regions, and is on no leaderboard
-     counts = board === true && score > 0;
-  if (who === undefined || board === null || (!alone && !board) || (!alone && !who && !score)) return null;
+  const alone = view.way === "alone", board = useBoard(view.battle ? undefined : view.quizId), // a battle is won by regions, and is on no quiz's leaderboard
+    counts = board === true && score > 0, rating = view.me!.rating;
+  if (who === undefined || board === null || (!alone && !rating)) return null;
   if (!who) return (
     <section class="card end-card pop">
-      <h2>{t.scoreAsk}</h2>
-      <p>{counts ? t.endOffer : t.endOfferKept}</p>
-      <button type="button" class="btn" onClick={() => onSign(counts)}>{t.signIn}</button>
+      {rating ? <><Moved rating={rating} /><p>{t.keepRating}</p></> : <><h2>{t.scoreAsk}</h2><p>{counts ? t.endOffer : t.endOfferKept}</p></>}
+      <button type="button" class="btn" onClick={() => onSign(counts || Boolean(rating))}>{t.signIn}</button>
       {counts && alone && <p class="fine">{fill(t.soloHalf, { half: num(countedAlone(score)), all: num(score) })}</p>}
     </section>
   );
   return (
     <section class="card end-card pop">
-      <Ranked key={who.id} view={view} who={who} board={board} score={score} />
+      {rating && <Moved rating={rating} />}
+      <Ranked key={who.id} view={view} who={who} counts={counts} />
       {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => void keep()}>{t.again}</button></p>
         : kept && <p class="fine" role="status"><Icon name="check" /> {t.soloKept} <a class="link" href="/results">{t.myResults}</a></p>}
     </section>
   );
 }
 
-/** Puts the game on the quiz's leaderboard, and shows where its player stands among all. Whoever's name never stood beside the words that it is shown there sees it so first; whoever took themselves off sees only the way back. */
-function Ranked({ view, who, board, score }: { view: View; who: Me; board: boolean; score: number }) {
-  const onTop = useOnTop();
-  const [rungs, setRungs] = useState<Rung[] | null>(null), [names, setNames] = useState(false);
+/** Puts the game on the quiz's leaderboard, where it has one, and shows where its player stands among all who play online. Whoever's name never stood beside the words that it is shown there sees it so first; whoever took themselves off sees only the way back. */
+function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean }) {
+  const onTop = useOnTop(), rating = view.me!.rating;
+  const [ladder, setLadder] = useState<Ladder | null>(null), [names, setNames] = useState(false);
   const [typed, setTyped] = useName(who.name || view.me!.name), name = nameOf(typed); // as they were called in the game, where an account has no name yet
   const { act, busy, failed } = useAct();
   const rank = async (name?: string) => {
     const game = by(view, who);
-    if (board && score > 0 && done().ranked !== game) {
+    if (counts && done().ranked !== game) {
       await call("POST", `/api/games/${view.code}/top`, { ...passOf(view.code, "player"), name }).catch((e) => { if (!isMissing(e)) throw e; }); // its room is gone: what is there already stays
       mark({ ranked: game });
-      if (name) {
-        keepName(name);
-        me.set({ ...me.value!, topName: name, name: me.value!.name || name });
-      }
+    } else if (name) await call("POST", `/api/me/name?of=${who.id}`, { name, top: true });
+    if (name) {
+      keepName(name);
+      me.set({ ...me.value!, topName: name, name: me.value!.name || name });
       setNames(false);
     }
-    setRungs(await myRank());
+    setLadder(await myRank(rating?.from));
   };
   /** A yes from before is only used while it still stands. */
   const start = async () => {
+    // They have made their account only now: this is its first online game.
+    if (rating && !rating.kept) await call("POST", `/api/games/${view.code}/rating`, passOf(view.code, "player")).catch((e) => { if (!isMissing(e)) throw e; });
     if (!(await onTopNow())) return;
     if (me.value?.topName) await rank();
-    else setNames(board && score > 0);
+    else setNames(counts || Boolean(rating));
   };
   useEffect(() => void act(start), []);
   if (onTop === false) return <div><p>{t.topOff}</p><button type="button" class="btn quiet" disabled={busy} onClick={() => act(async () => (await setOnTop(true), await start()))}>{t.topBack}</button>{failed && <p class="error" role="alert">{failed}</p>}</div>;
@@ -106,6 +121,6 @@ function Ranked({ view, who, board, score }: { view: View; who: Me; board: boole
       <button type="button" class="link" disabled={busy} onClick={() => act(() => setOnTop(false))}>{t.topNotMe}</button>
     </form>
   );
-  if (!rungs) return failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => act(start)}>{t.again}</button></p> : null;
-  return rungs.length ? <Rank rungs={rungs} quizId={view.way === "alone" && board ? view.quizId : undefined} /> : null;
+  if (!ladder) return failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => act(start)}>{t.again}</button></p> : null;
+  return ladder.rungs.length ? <Rank ladder={ladder} /> : null;
 }

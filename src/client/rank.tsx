@@ -1,24 +1,31 @@
 import { useState } from "preact/hooks";
-import type { Rung } from "../shared/results";
-import { Row, playOnline, useAct } from "./online";
+import type { Ladder } from "../shared/rating";
+import { Row } from "./online";
 import { Dialog, Icon } from "./ui";
 import { num, t, unit } from "./words";
+import { fill } from "./words-look";
 
-/** The one place a player sees of theirs: among everybody, between who is just above, to be passed, and who is just below. How to rise is behind one button. `quizId`: the quiz to play online for more points; without it, any. */
-export function Rank({ rungs, quizId }: { rungs: Rung[]; quizId?: string }) {
-  const [asks, setAsks] = useState(false), { act, busy, failed } = useAct();
+/** Where a player stands among all who play online: between those just above, to be passed, and the one just below. Who passed them in their last game, or was passed, has an arrow. How to rise is behind one button. */
+export function Rank({ ladder: { rungs, was, of } }: { ladder: Ladder }) {
+  const [asks, setAsks] = useState(false), mine = rungs.findIndex((r) => r.me), now = rungs[mine]?.place ?? 0;
   return (
     <section class="my-rank" aria-label={t.rankTitle}>
       <h2>{t.rankTitle}</h2>
-      <ol class="rows">{rungs.map((r) => <Row key={r.me ? "me" : `${r.place} ${r.name}`} place={r.place} name={r.name} me={r.me} note={r.me ? t.you : undefined}>{num(r.points)}<small>{unit(r.points, "point")}</small></Row>)}</ol>
-      <button type="button" class="btn quiet" onClick={() => setAsks(true)}>{t.rankUp}</button>
+      <p>{was !== undefined && was !== now ? fill(was > now ? t.ladderUp : t.ladderDown, { was, now }) : fill(t.ladderAt, { now, of })}</p>
+      <ol class="rows">
+        {rungs.map((r, i) => (
+          <Row key={r.me ? "me" : `${r.place} ${r.name}`} place={r.place} name={r.me && !r.name ? t.you : r.name} me={r.me} note={r.me && r.name ? t.you : undefined}>
+            {r.passed && <span class={`went ${i < mine ? "up" : "down"}`}><Icon name={i < mine ? "up" : "down"} /><span class="spoken">{i < mine ? t.wentPast : t.fellBehind}</span></span>}<span>{num(r.points)}</span><span class="spoken">{unit(r.points, "point")}</span>
+          </Row>
+        ))}
+      </ol>
+      <button type="button" class="link" onClick={() => setAsks(true)}>{t.rankUp}</button>
       {asks && (
         <Dialog label={t.rankUp} onClose={() => setAsks(false)}>
           <div class="rank-up">
             <h2>{t.rankUp}</h2>
-            <ul>{[[t.rankFast, t.rankFastWhy], [t.rankOnline, t.rankOnlineWhy], [t.rankMany, t.rankManyWhy]].map(([what, why]) => <li key={what}><strong>{what}</strong>{why}</li>)}</ul>
-            {quizId ? <button type="button" class="btn" disabled={busy} onClick={() => act(() => playOnline(quizId))}><Icon name="globe" />{t.playOnline}</button> : <a class="btn" href="/">{t.pickOne}</a>}
-            {failed && <p class="error" role="alert">{failed}</p>}
+            <ul>{[[t.rankFirst, t.rankFirstWhy], [t.rankStrong, t.rankStrongWhy], [t.rankBegin, t.rankBeginWhy]].map(([what, why]) => <li key={what}><strong>{what}</strong>{why}</li>)}</ul>
+            <a class="btn" href="/play"><Icon name="globe" />{t.playOnline}</a>
           </div>
         </Dialog>
       )}

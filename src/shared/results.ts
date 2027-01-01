@@ -14,9 +14,6 @@ export const countedAlone = (score: number) => Math.floor(score * ALONE_COUNTS);
 /** A row of a quiz's public leaderboard: the name its player chose, the points, and how many right answers brought them. `alone`: in a game played alone, so the points are what it counts for. */
 export interface Place { name: string; score: number; hits: number; alone: boolean }
 
-/** One place among all who are on the leaderboards: the points of an account's rows there, added up, and the name it is shown under. `me`: of whoever asks, who sees it with the one just above and the one just below. */
-export interface Rung { place: number; name: string; points: number; me: boolean }
-
 /** A result as its own player sees it. */
 export interface OwnResult extends Place { quizId: string; title: Text; place: number; until: number }
 

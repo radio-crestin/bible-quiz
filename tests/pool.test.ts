@@ -1,0 +1,83 @@
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { type Part, EVERY } from "../src/shared/parts";
+import { drawName } from "../src/shared/random";
+import { Person, SITE, Seat, sql } from "./support";
+
+/** The one pool where people wait to play online, and what such a game does to their ratings: over real sockets, as in online.test.ts. Each test has a map or a count of questions that no other uses, or it would meet their people. */
+setDefaultTimeout(60_000);
+const local = test.skipIf(!SITE.includes("127.0.0.1")).concurrent;
+const wants = async (who: Person, count: number, parts: readonly Part[], battle?: string): Promise<string> => {
+  const { status, body } = await who.send("POST", "/api/online", { quizId: drawName({ count, about: null, parts }), battle });
+  if (!body.code) throw new Error(`no lobby for ${parts.join("")}: ${status} ${JSON.stringify(body)}`);
+  return body.code;
+};
+const named = () => ({ name: `Pool ${crypto.randomUUID().slice(0, 8)}` }); // somebody of a run a moment ago may still wait there
+const partsOf = async (code: string, count: number): Promise<string[]> => {
+  const [room] = await sql(`SELECT value FROM public.live WHERE name = '${code}' AND key = 'slides'`);
+  const ids = (JSON.parse(room.value) as { id: string }[]).map((s) => s.id);
+  expect(ids).toHaveLength(count);
+  return [...new Set((await sql(`SELECT part FROM public.question_rank WHERE question = ANY('{${ids.join()}}')`)).map((r) => r.part as string))].sort();
+};
+local("whoever wants the same parts of the Bible waits together; else those who have the most in common, with questions from what everybody there chose; and nobody gets what they left out", async () => {
+  const [ana, dan, eva, ion, lea] = Array.from({ length: 5 }, () => new Person()) as [Person, Person, Person, Person, Person], count = 11, seats: Seat[] = [];
+  const comes = async (who: Person, parts: Part[]) => { const code = await wants(who, count, parts); seats.push(await Seat.player(code, named())); await Bun.sleep(300); return code; };
+  const first = await comes(ana, ["b", "k", "j"]);
+  expect(await comes(dan, ["b", "k", "j"])).toBe(first);
+  const other = await comes(eva, ["p", "c"]); // nothing in common
+  expect(other).not.toBe(first);
+  expect((await partsOf(first, count)).filter((p) => !["b", "j", "k"].includes(p))).toEqual([]);
+  // One part in common with the one, two with the other.
+  expect(await comes(ion, ["k", "j", "p"])).toBe(first);
+  await Bun.sleep(300);
+  expect(await partsOf(first, count)).toEqual(["j", "k"]);
+  expect(seats[0]!.view!.title.en).toContain("Heroes and Kings, The Life of Jesus");
+  expect(await comes(lea, ["j", "p"])).toBe(first);
+  await Bun.sleep(300);
+  expect([await partsOf(first, count), (await partsOf(other, count)).every((p) => p === "p" || p === "c")]).toEqual([["j"], true]);
+  for (const s of seats) s.leave();
+});
+
+local("an online game moves the ratings of those with an account, once; the first game of somebody who signs in at its end counts too; and whoever wants it gets a rematch, where the others find them", async () => {
+  const quizId = `test-pool-${crypto.randomUUID().slice(0, 8)}`, t = (en: string) => ({ ro: en, en }), quiz = { format: "bible-quiz/1", title: t("One question"), slides: [{ type: "question", text: t("Who built the ark?"), seconds: 5, options: [{ text: t("Noah"), correct: true }, { text: t("Lot") }] }] };
+  await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ('${quizId}', 1, 1, '${JSON.stringify(quiz)}', 0, 1)`);
+  const lobby = async (who: Person): Promise<string> => (await who.send("POST", "/api/online", { quizId })).body.code;
+  const [ana, dan, guest] = [await Person.signedUp("rang1"), await Person.signedUp("rang2"), new Person()], code = await lobby(ana);
+  const seat = async (who: Person, rates: boolean) => Seat.player(code, { ...named(), rated: rates ? (await who.send("POST", "/api/me/rated", { code })).body.key : undefined });
+  expect([await lobby(dan), (await guest.send("POST", "/api/me/rated", { code })).status]).toEqual([code, 401]);
+  const [a, d, g] = [await seat(ana, true), await seat(dan, true), await seat(guest, false)], all = [a, d, g];
+  const twice = await seat(ana, true); // another window of theirs is somebody like any other
+  for (const s of [...all, twice]) s.say({ t: "ready" });
+  await Promise.all([...all, twice].map((s) => s.phase("open")));
+  await Bun.sleep(Math.max(0, a.view!.opensAt - Date.now()) + 60);
+  a.answer(0);
+  await Bun.sleep(700);
+  g.answer(0), d.answer(1), twice.answer(1);
+  for (const s of [a, d, g]) await s.until((x) => x.view?.phase === "podium" && Boolean(x.view.me?.rating), 30_000);
+  const [won, lost, second] = [a, d, g].map((s) => s.view!.me!.rating!) as [any, any, any];
+  expect([won.from, won.to > 1000, won.kept, lost.from, lost.to < 1000, lost.kept, second.from, second.to - 1000 > 0 && second.to - 1000 < 9, second.kept]).toEqual([1000, true, true, 1000, true, true, 1000, true, undefined]);
+  const points = async (who: Person) => (await who.send("GET", "/api/me/rank?from=1000")).body.rungs.find((r: { me: boolean }) => r.me)?.points;
+  expect([await points(ana), await points(dan)]).toEqual([won.to, lost.to]);
+  // The guest makes an account now: once, and for nobody else's game.
+  const made = await Person.signedUp("rang3"), claim = (who: Person, s: Seat) => who.send("POST", `/api/games/${code}/rating`, s.joined!).then((r) => r.status);
+  expect([await claim(guest, g), await claim(made, { joined: { ...g.joined!, token: a.joined!.token } } as Seat), await claim(made, g), await claim(made, g), await claim(made, a)]).toEqual([401, 404, 204, 404, 404]);
+  expect(await points(made)).toBe(second.to);
+
+  // The rematch: who asks is seen by the others, who come to the same lobby; for a moment nobody else does.
+  const again = (who: Person, s: Seat) => who.send("POST", "/api/online/again", { code, ...s.joined! }), next = (await again(dan, d)).body.code;
+  await a.until((x) => x.view?.me?.again?.more === 1 || x.view?.me?.again?.names.length === 1);
+  expect([next === code, (await again(ana, a)).body.code, (await new Person().send("POST", "/api/online/again", { code, id: a.joined!.id, token: "no" })).status, (await lobby(new Person())) === next]).toEqual([false, next, 404, false]);
+  const back = await Seat.player(next, named());
+  await back.until((s) => s.view!.movesAt! > 0);
+  expect(back.view!.movesAt! - Date.now()).toBeWithin(10_000, 20_500);
+  for (const s of [...all, twice, back]) s.leave();
+  await sql(`DELETE FROM quiz WHERE id = '${quizId}'`);
+});
+
+local("how many are here and how many wait is told as two numbers, and the best of all by the names they chose for that", async () => {
+  const who = new Person(), code = await wants(who, 13, EVERY), seat = await Seat.player(code, named());
+  let now: { here: number; waiting: number } = { here: 0, waiting: 0 };
+  for (const end = Date.now() + 15_000; now.waiting < 1 && Date.now() < end; await Bun.sleep(500)) now = (await who.send("GET", "/api/now")).body;
+  expect([Object.keys(now).sort(), now.here >= now.waiting, now.waiting >= 1]).toEqual([["here", "waiting"], true, true]);
+  for (const r of (await who.send("GET", "/api/ranking")).body) expect(Object.keys(r).sort()).toEqual(["me", "name", "place", "points"]);
+  seat.leave();
+});

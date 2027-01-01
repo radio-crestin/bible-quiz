@@ -3,34 +3,32 @@ import { homeTitle, inList } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, call, hosted, loadSource, me, source, wordsOf } from "../api";
+import { Failed, call, hosted, loadSource, me, source } from "../api";
 import { Logo } from "../art";
-import { useCountry } from "../country";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
 import { share } from "../memory";
-import { useAct, useLobbies } from "../online";
-import { go } from "../route";
-import { lastPlayed, playRandom, saysLast } from "../start";
 import { useStore } from "../store";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
-import { NAME, lang, t } from "../words";
+import { NAME, lang, num, t } from "../words";
+import { fill } from "../words-look";
 
-/** One thing to decide: to play, or to type a friend's code. A certain quiz is a page further. */
+/** One thing to do: start a game. A friend's code is typed behind a button in the bar at the top, and a certain quiz is a page further. */
 export function Home() {
   useTitle(homeTitle(lang.value, NAME));
+  const who = useStore(me)?.id;
+  useEffect(() => void share(), [who]); // what they got right and wrong on their other devices
   return (
     <>
       <TopBar />
       <main>
         <div class="band home-band">
-          <section class="hero"><PlayNow /><JoinForm /></section>
           <MyGames />
           <section class="hero-says">
             <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
             <h1>{t.heroLead}</h1>
           </section>
-          <a class="btn quiet see-list" href="/quizzes"><Icon name="search" />{t.allQuizzes}</a>
+          <div class="play-now"><Crowd /><a class="btn huge" href="/play">{t.startGame}</a></div>
         </div>
       </main>
       {!isEbibliaSite(location.host) && <footer class="band home-foot">
@@ -43,20 +41,17 @@ export function Home() {
   );
 }
 
-/** The first time it leads to the choice of a game; after that, one press plays the same as last time, with other questions. */
-function PlayNow() {
-  const { act, busy, failed } = useAct(), [last] = useState(lastPlayed), country = useCountry(), lobbies = useLobbies(last?.who === "online");
-  const who = useStore(me)?.id;
-  useEffect(() => void share(), [who]); // what they got right and wrong on their other devices
-  return (
-    <div class="play-now">
-      {last ? <>
-        <button type="button" class="btn huge" aria-disabled={busy || undefined} onClick={() => busy || act(() => playRandom(last, country, lobbies))}><span>{t.playAgain}<small>{saysLast(last)}</small></span></button>
-        <a class="btn quiet" href="/play">{t.chooseHow}</a>
-      </> : <><a class="btn huge" href="/play">{t.tabPlay}</a><p>{t.othersEachTime}</p></>}
-      {failed && <p class="error" role="alert">{failed}</p>}
-    </div>
-  );
+const CROWD_MS = 15_000;
+/** How many people are in games now, and how many wait for somebody to play with. Nothing is said where there is nobody. */
+function Crowd() {
+  const [{ here, waiting }, setNow] = useState({ here: 0, waiting: 0 });
+  useEffect(() => {
+    const look = () => void (document.visibilityState === "visible" && call<{ here: number; waiting: number }>("GET", "/api/now").then(setNow, () => {}));
+    look();
+    const timer = setInterval(look, CROWD_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return <p class="crowd" role="status">{here > 0 && <span><i class="live-dot" />{fill(t.hereNow, { n: num(here) })}</span>}{waiting > 0 && <span>{fill(t.waitNow, { n: num(waiting) })}</span>}</p>;
 }
 
 /** That the code is open, once it is: the server says nothing while the repository is private. */
@@ -116,40 +111,5 @@ function MyGames() {
       </ul></section>
       {dropping && <Ask question={t.dropGameAsk} yes={t.dropGame} onYes={() => drop(dropping)} onClose={() => setDropping(null)}><p>{dropping.as === "host" ? t.dropGameLed : t.dropGamePlayed}</p></Ask>}
     </>
-  );
-}
-
-function JoinForm() {
-  const [code, setCode] = useState("");
-  const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
-  const join = async (digits: string) => {
-    if (busy) return;
-    if (digits.length !== 6) return setFailed(t.noGame);
-    setBusy(true);
-    try {
-      await call("GET", `/api/games/${digits}`);
-      go(`/${digits}`);
-    } catch (e) {
-      setFailed((e as { fault?: string }).fault === "missing" ? t.noGame : wordsOf(e));
-      setBusy(false);
-    }
-  };
-  return (
-    <form class="card join with-code" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
-      <label for="code">{t.haveCode}</label>
-      <input
-        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-error"
-        onInput={(e) => {
-          const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, 6);
-          e.currentTarget.value = digits;
-          setCode(digits);
-          setFailed("");
-          if (digits.length === 6) void join(digits);
-        }}
-      />
-      <button type="submit" class="round" disabled={busy} aria-label={t.enterGame} title={t.enterGame}><Icon name="next" /></button>
-      <p id="code-error" class="error" role="alert">{failed}</p>
-    </form>
   );
 }

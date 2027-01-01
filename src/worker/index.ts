@@ -18,13 +18,15 @@ import { LIMITS, question, quizSchema } from "../shared/quiz";
 import { COUNTRIES, type Country, LEAST_QUESTIONS, asksFor } from "../shared/battle";
 import { KNOWN, type Taste, isOurs } from "../shared/memory";
 import { NEAR } from "../shared/near";
+import { EVERY, type Part } from "../shared/parts";
 import { drawName, drawOf, isGeneral, isRandom } from "../shared/random";
+import { ORDERS } from "../shared/ranks";
 import { nameOf } from "../shared/names";
 import { warmUpSchema } from "../shared/warm-up";
 import { type Viewer, authFor, hasGoogle, signedIn, viewerById, viewerOf } from "./auth";
 import { chapters } from "./chapters";
 import type { Played } from "./game";
-import { accountKey, newSecret, secretHash } from "./hashes";
+import { accountKey, newSecret, ratingFor, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { byLink, factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
@@ -43,11 +45,13 @@ import { setWarmUp, warmUpOf, warmUpToPlay } from "./warm-up";
 import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
-import { playingNow } from "./playing";
+import { crowdOf, playingNow } from "./playing";
 import { hostedBy, keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { Results, type Whose } from "./results";
+import { best, ladderOf } from "./rating";
+import { easeFor, questionFacts } from "./ranks";
 import { forgetGames, keepGame, keptGames } from "./solo";
 import { drawFor, drawn } from "./random";
 import { remember } from "./memory";
@@ -464,7 +468,8 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, { tast
   if (mine && bad) throw new Refused("problems");
   if (mine && waits) throw new Refused("preparing");
   const slides = some.filter((s) => s.type !== "video" || files[s.media!.id]?.kind === "video"); // a page with nothing to show is none
-  return { quizId: id, title: quiz.title, slides, ease: general?.ease, files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
+  const ours = slides.flatMap((s) => (s.type === "question" && s.id && isOurs(s.id) ? [s.id] : []));
+  return { quizId: id, title: quiz.title, slides, ease: general?.ease ?? (await easeFor(DB, ours)), files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
 /** The same for a country's map, where there is one: questions drawn at random are then as many as it asks for, and a quiz with too few is refused. */
 async function toBattle(c: Context<App>, viewer: Viewer | null, id: string, battle: Country | undefined, how: { taste?: Taste; byLink: boolean }): Promise<Played> {
@@ -544,6 +549,16 @@ app.post("/api/reports/correct", async (c) => {
 // Playing with whoever is online: the public quizzes alone, whoever asks.
 const publicQuiz = (c: Context<App>, id: string) => toPlay(c, null, id, { byLink: false });
 app.get("/api/online", async (c) => c.json(await meeting(c.env).list()));
+/** How many people are here now, in games and waiting for one: the same few seconds for everybody who asks. */
+app.get("/api/now", async (c) => c.json(await crowdOf(c.env), 200, { "cache-control": "no-store" }));
+/** A rematch of an online game that is over, for somebody who was in it: where to wait for the others. */
+app.post("/api/online/again", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const { code, id, token } = z.object({ code: z.string().regex(/^\d{6}$/), id: z.string().max(100), token: z.string().max(100) }).parse(await body(c));
+  const next = (await roomOf(c.env, code).wantsAgain(id, token)) ? await meeting(c.env).again(code, homeOf(c)) : null;
+  if (!next) throw new Refused("missing");
+  return c.json({ code: next });
+});
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const { quizId, battle, taste } = ASKS.ONLINE.parse(await body(c)), quiz = await toBattle(c, null, quizId, battle, { taste, byLink: false });
@@ -612,8 +627,26 @@ app.post(`${CODE}/top`, async (c) => {
   if (!(await roomOf(c.env, c.req.param("code")).rank(id, token, who.id, name))) throw new Refused("missing");
   return c.body(null, 204);
 });
-/** Where they stand among all, between the one just above and the one just below; on one quiz their own result says it: /api/results?quiz=. */
-app.get("/api/me/rank", async (c) => c.json(await new Results(c.env.DB).around(need(await meOf(c)).id, Date.now()), 200, { "cache-control": "no-store" }));
+/** The online game that somebody without an account has just played moves the rating of the one they made at its end. */
+app.post(`${CODE}/rating`, async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
+  const who = need(await meOf(c)), { id, token } = seat.parse(await body(c));
+  if (!(await roomOf(c.env, c.req.param("code")).claimRating(id, token, who.id))) throw new Refused("missing");
+  return c.body(null, 204);
+});
+/** Where they stand among all who play online, with those just above and the one just below. `from`: their rating before the last game, to tell who was passed since. On one quiz their own result says it: /api/results?quiz=. */
+app.get("/api/me/rank", async (c) => {
+  const { from } = z.object({ from: z.coerce.number().int().min(0).max(100_000).optional() }).parse(c.req.query());
+  return c.json(await ladderOf(c.env.DB, need(await meOf(c)).id, from), 200, { "cache-control": "no-store" });
+});
+/** What an account's own page shows an online game's room, for the game to move its rating. Nobody else there learns of it. */
+app.post("/api/me/rated", async (c) => {
+  if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
+  const who = need(await meOf(c)), { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(await body(c));
+  return c.json({ key: accountKey(c.env.BETTER_AUTH_SECRET, who.id, ratingFor(code)) }, 200, { "cache-control": "no-store" });
+});
+/** The best of all at playing online, by the names that they have on the leaderboards. */
+app.get("/api/ranking", async (c) => c.json(await best(c.env.DB)));
 /** What an account played alone, for its own person. */
 app.get("/api/me/alone", async (c) => c.json(await keptGames(c.env.DB, need(await meOf(c)).id), 200, { "cache-control": "no-store" }));
 app.delete("/api/me/alone", async (c) => (await forgetGames(c.env.DB, whoseThis(c, need(await meOf(c))).id, c.req.query("game")), c.body(null, 204)));
@@ -769,6 +802,8 @@ app.post("/api/admin/doubts/undo", async (c) => {
   return c.json(null);
 });
 const notes = (c: Context<App>) => new OwnerNotes(c.get("at").DB);
+/** How each of the site's own questions is answered, and how hard that makes it. */
+app.get("/api/admin/questions", async (c) => c.json(await questionFacts(c.get("at").DB, z.object({ from, order: z.enum(ORDERS).optional(), search: z.string().max(100).optional(), part: z.enum(EVERY as [Part, ...Part[]]).optional() }).parse(c.req.query()))));
 app.get("/api/admin/notes", async (c) => c.json(await notes(c).all()));
 app.get("/api/admin/notes/list", async (c) => c.json(await notes(c).list(z.object({ from }).parse(c.req.query()))));
 const words = z.string().max(LIMITS.note).transform((said) => said.replaceAll("\0", "").trim());

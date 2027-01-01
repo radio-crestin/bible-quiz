@@ -10,6 +10,7 @@ import type { Finished } from "./solo";
 import { Battle, type BattleState, shownName, sidesFor } from "./battle";
 import { robotAnswer, someRobots } from "./robots";
 import { likeRobot, sameName, small } from "../shared/names";
+import { isRandom } from "../shared/random";
 import { readingMs, secondsFor } from "../shared/reading";
 import { BOARD_AFTER_MS, leaderboardsAfter, pointsFor, sameChoice, LEAD_MS } from "../shared/score";
 import type { Lang, Text } from "../shared/text";
@@ -48,6 +49,7 @@ export const NAMES = 40; // of the players in a lobby, as many as a phone is tol
 const PAUSED = 3; // and of those who are away in the middle of a game
 export const WAIT_MS = 60_000; // online: from when the first person came to the lobby until its game starts
 const LOOKED_MS = 300_000; // whoever only looked away keeps their place in it, for longer than it lasts with somebody there
+export const AGAIN_MS = 20_000; // and of a rematch
 export const SOON_MS = 5000; // the lobby's last moments, when robots come or nobody else fits
 
 /** What a game takes from a quiz. */
@@ -95,8 +97,11 @@ export interface State extends Played {
   started?: number; // when its first slide came
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
+  hurry?: true; // online: a rematch, whose players are all at their phones
+  again?: string[]; // online, at the end: who wants a rematch, by their ids
   battle?: BattleState; // the game is for the regions of a map
   tally?: Record<string, Asked>; // by the site's own questions: how many people were asked and how many were right, until the site has counted it
+  rated?: Record<string, [from: number, to: number]>; // online, at the end: what the game did to the rating of each player, by their ids
   suggested?: Record<string, { title: Text; questions: number }>; // the quizzes that players would like next, by their ids, the first one first
 }
 
@@ -120,8 +125,9 @@ export interface Player {
   plays?: boolean; // and has answered one: a phone that only lies there is not counted
   hidden: boolean; // online: did not agree to be shown to anybody
   account?: string; // online: whose result it is on the leaderboard
+  rated?: string; // online: the account whose rating the game moves
   claimed?: string; // the one account that this finished game counts for
-  ready: boolean; // online: need not wait for more people
+  ready?: true; // online: would rather not wait for more people
   wants?: string; // which quiz they would like next, once this game is over
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
   team?: number; // which one, in a game played in teams
@@ -143,8 +149,8 @@ export class Game {
     readonly answers = new Map<string, Answer>(),
   ) {}
 
-  static create(code: string, quiz: Played, now: number, way: Way = "hall", apart = false, country?: Country): Game {
-    return new Game({ ...quiz, code, way, apart, battle: country && { country }, phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0, shown: -1 });
+  static create(code: string, quiz: Played, now: number, way: Way = "hall", apart = false, country?: Country, hurry = false): Game {
+    return new Game({ ...quiz, code, way, apart, battle: country && { country }, ...(hurry && { hurry }), phase: "lobby", index: -1, opensAt: 0, closesAt: 0, since: now, held: false, movesAt: 0, robotsAt: 0, shown: -1 });
   }
 
   /** How many big screens show this game, as the room says: an extra, which may come and go. */
@@ -202,7 +208,7 @@ export class Game {
     battle.dealt = true;
     this.regroup(null);
     if (sides === people.length) {
-      if (sides === 1) for (const robot of someRobots(2, this.langs)) people.push(this.seat({ ...robot, came: now, hidden: false, ready: true }));
+      if (sides === 1) for (const robot of someRobots(2, this.langs)) people.push(this.seat({ ...robot, came: now, hidden: false }));
       this.regroup(Teams.dealt(people.length));
       people.forEach((p, side) => (p.team = side));
       battle.heads = people.map(shownName);
@@ -320,7 +326,7 @@ export class Game {
   }
 
   /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
-  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined): Player | "taken" | "full" | "started" {
+  join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined, rated = account): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
     if (likeRobot(name) || this.hasName(name)) return "taken";
@@ -330,10 +336,10 @@ export class Game {
       this.players.delete(left.id);
       this.teams?.gone(left);
     }
-    return this.seat({ id, name, secret, came: now, hidden: online && !shown, account: online ? account : undefined, ready: false });
+    return this.seat({ id, name, secret, came: now, hidden: online && !shown, account: online ? account : undefined, rated: online && ![...this.players.values()].some((p) => p.rated === rated) ? rated : undefined });
   }
 
-  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "account" | "ready" | "robot">): Player {
+  private seat(who: Pick<Player, "id" | "name" | "secret" | "came" | "hidden" | "account" | "rated" | "robot">): Player {
     const rank = this.players.size + 1;
     const player: Player = { ...who, left: 0, score: 0, streak: 0, rank, before: rank, result: null, hits: 0 };
     const { battle, teams, phase } = this.state;
@@ -464,11 +470,11 @@ export class Game {
     for (const p of this.players.values()) if (p.robot === undefined ? !kept(p) : waiting.length !== 1) this.players.delete(p.id);
     s.robotsAt = 0;
     if (!waiting.length) return (s.movesAt = 0), false;
-    const start = Math.min(...waiting.map((p) => p.came)) + WAIT_MS, robots = [...this.players.values()].some((p) => p.robot !== undefined), ready = waiting.every((p) => p.ready);
+    const start = Math.min(...waiting.map((p) => p.came)) + (s.hurry ? AGAIN_MS : WAIT_MS), robots = [...this.players.values()].some((p) => p.robot !== undefined), ready = waiting.every((p) => p.ready);
     const alone = waiting.length === 1 && !robots && !ready, come = alone && now >= start - SOON_MS;
     if (alone && !come) s.robotsAt = start - SOON_MS;
     // On a map two of them are enough: each has a side of its own.
-    if (come) for (const robot of someRobots(s.battle ? 2 : undefined, this.langs, (name) => this.hasName(name))) this.seat({ ...robot, came: now, hidden: false, ready: true });
+    if (come) for (const robot of someRobots(s.battle ? 2 : undefined, this.langs, (name) => this.hasName(name))) this.seat({ ...robot, came: now, hidden: false });
     s.movesAt = ready ? now : come ? now + SOON_MS : robots ? s.movesAt : this.players.size >= MAX_IN.online ? Math.min(start, s.movesAt || Infinity, now + SOON_MS) : start;
     return come;
   }
@@ -492,6 +498,18 @@ export class Game {
   results(): NewResult[] {
     if (this.state.battle) return [];
     return this.order().flatMap((p) => (p.account && p.score ? [{ userId: p.account, name: p.name, score: p.score, hits: p.hits, alone: false }] : []));
+  }
+
+  /**
+   * Online, once every question was played: who finished where, for their ratings. On a map a side is one, however many are in it. Only who answered something, and the robots; also who left before the end.
+   * Null: it ended before, or was counted already.
+   */
+  ranked(): { place: number; who: Player[] }[] | null {
+    const { way, phase, index, slides, battle, rated } = this.state;
+    if (way !== "online" || phase !== "podium" || index !== slides.length - 1 || rated) return null;
+    const all = this.order().filter((p) => p.robot !== undefined || p.plays);
+    if (battle?.land) return this.battle!.standings(this.teams!.standings(this.order(), false), true).flatMap(({ n, rank }) => { const who = all.filter((p) => p.team === n); return who.length ? [{ place: rank, who }] : []; });
+    return all.map((p) => ({ place: all.filter((other) => other.score > p.score).length + 1, who: [p] }));
   }
 
   /** Alone or online, once every slide was played: how it went for this player. Null: it is not that far, was ended before, or is somebody else's. */
@@ -783,7 +801,14 @@ export class Game {
     }
     if (me) {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
-      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
+      view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready === true, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
+      const moved = s.phase === "podium" && s.rated?.[me.id];
+      if (moved) view.me.rating = { from: moved[0], to: moved[1], ...(me.rated && { kept: true as const }) };
+      const others = s.phase === "podium" ? (s.again ?? []).flatMap((id) => (id === me.id ? [] : this.players.get(id) ?? [])) : [];
+      if (others.length) {
+        const names = others.filter((p) => !p.hidden).slice(0, WISHERS).map((p) => p.name);
+        view.me.again = { names, more: others.length - names.length };
+      }
       if (this.solo(now, me)) view.me.solo = true;
       if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
@@ -918,7 +943,7 @@ export class Game {
   /** Alone, after two misses in a row, the easiest of those that are left comes next: nobody likes to lose three times. */
   private easier(index: number) {
     const { slides, ease } = this.state, [player] = this.players.values(), next = slides[index];
-    if (!this.alone || !ease || (player?.misses ?? 0) < 2 || next?.type !== "question") return;
+    if (!this.alone || !ease || !isRandom(this.state.quizId ?? "") || (player?.misses ?? 0) < 2 || next?.type !== "question") return;
     player!.misses = 0;
     const of = (s: Slide) => (s.type === "question" && s.id && ease[s.id]) || 0, at = slides.reduce((best, s, i) => (i > index && s.type === "question" && of(s) > of(slides[best]!) ? i : best), index);
     if (at === index) return;
@@ -962,7 +987,7 @@ export class Game {
     const slide = this.slide;
     if (slide?.type !== "question") return;
     this.state.opensAt = now + LEAD_MS;
-    this.state.closesAt = this.state.opensAt + secondsFor(slide, this.langs) * 1000;
+    this.state.closesAt = this.state.opensAt + secondsFor(slide, this.langs, slide.id ? this.state.ease?.[slide.id] : undefined) * 1000;
     this.go("open", now);
   }
 

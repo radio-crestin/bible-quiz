@@ -9,6 +9,7 @@ import { LIMITS, POINTS_ONCE } from "../shared/limits";
 import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
+import { START, changes, robotRating } from "../shared/rating";
 import { countedAlone } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
@@ -19,7 +20,8 @@ import { type QuizCard, Quizzes } from "./quizzes";
 import { drawFor } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
-import { accountOf, matches, newSecret, secretHash } from "./hashes";
+import { accountOf, matches, newSecret, ratingFor, secretHash } from "./hashes";
+import { moveRatings, ratingsOf } from "./rating";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
@@ -118,10 +120,10 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country): Promise<boolean> {
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false): Promise<boolean> {
     if (this.game || this.after) return false;
     this.fits(quiz);
-    this.game = Game.create(code, quiz, Date.now(), way, apart, country);
+    this.game = Game.create(code, quiz, Date.now(), way, apart, country, hurry);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
     this.by = by;
@@ -216,14 +218,15 @@ export class GameRoom extends LiveObject<Env> {
     return null;
   }
 
-  /** Online: whether someone new may still come and wait here. A quiz that was changed since the lobby opened is played as it is now; questions drawn at random are those of whoever waits already. */
+  /** Online: whether someone new may still come and wait here. A quiz that was changed since the lobby opened is played as it is now; questions drawn at random are those of whoever waits already, unless their names differ: then what everybody here chose is less, and others take their place. */
   async takes(quiz: Played): Promise<boolean> {
     if (this.game?.state.phase !== "lobby" || this.game.players.size >= MAX_IN.online) return false;
     if (!this.here().size) this.game.state.since = Date.now(); // empty until now: its time starts again
-    else if (isRandom(quiz.quizId ?? "")) return true;
+    else if (isRandom(quiz.quizId ?? "") && quiz.quizId === this.game.state.quizId) return true;
     Object.assign(this.game.state, quiz);
     this.keepQuiz(quiz);
     this.save();
+    if (this.here().size) this.showAll(Date.now()); // whoever waits sees what it is about now
     return true;
   }
 
@@ -407,7 +410,7 @@ export class GameRoom extends LiveObject<Env> {
     const news = this.gather(now);
     if (this.game.deserted(this.here(), now)) this.game.finish(now, true);
     else if (!this.game.tick(now) && !news) return this.announce(), this.schedule();
-    if (this.game.state.phase === "podium") await this.keep(now);
+    if (this.game.state.phase === "podium") await Promise.all([this.keep(now), this.rate(now)]);
     this.changed(now);
   }
 
@@ -430,7 +433,8 @@ export class GameRoom extends LiveObject<Env> {
         // The number gives each person of a room a face of their own: see Avatar.
         const id = `${Number(game.state.code) + game.players.size}-${crypto.randomUUID()}`;
         const account = game.state.quizId === undefined ? undefined : accountOf(this.env.BETTER_AUTH_SECRET, m.key, game.state.quizId);
-        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true);
+        const rated = accountOf(this.env.BETTER_AUTH_SECRET, m.rated, ratingFor(game.state.code)) ?? account;
+        const player = game.join(id, name, secretHash(token), this.here(), now, account, account !== undefined || m.shown === true, rated);
         if (typeof player === "string") return send(ws, { t: "refused", why: player });
         this.sit(ws, { ...seat, id: player.id });
         this.savePlayers();
@@ -826,6 +830,50 @@ export class GameRoom extends LiveObject<Env> {
     if (quizId && !isRandom(quizId)) await new Results(this.env.DB).save(quizId, slides, this.game!.results(), now).catch(console.error);
   }
 
+  /** Online, at the end: who won moves up, and who lost moves down. The game ends well even if that fails. */
+  private async rate(now: number) {
+    const sides = this.game!.ranked();
+    if (!sides) return;
+    try {
+      const had = await ratingsOf(this.env.DB, sides.flatMap(({ who }) => who.flatMap((p) => p.rated ?? []))), of = (p: Player) => (p.rated ? had.get(p.rated)! : p.robot !== undefined ? robotRating(p.robot) : START);
+      const by = changes(sides.map(({ place, who }) => ({ place, rating: who.reduce((sum, p) => sum + of(p), 0) / who.length })));
+      const moved = sides.flatMap(({ who }, i) => who.filter((p) => p.robot === undefined).map((p) => ({ p, from: of(p), by: by[i]! })));
+      if (this.game!.state.rated) return; // meanwhile
+      this.game!.state.rated = Object.fromEntries(moved.map(({ p, from, by }) => [p.id, [from, Math.max(0, from + by)]]));
+      await moveRatings(this.env.DB, moved.flatMap(({ p, by }) => (p.rated ? [{ userId: p.rated, by }] : [])), now);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  /** What an online game brought somebody without an account, for the one that they make at its end: only as its first game, or whoever is signed out could keep what they win and forget what they lose. */
+  async claimRating(id: string, token: string, userId: string): Promise<boolean> {
+    const player = this.game?.players.get(id), moved = this.game?.state.rated?.[id];
+    if (!player || !moved || player.rated || !matches(token, player.secret)) return false;
+    player.rated = userId;
+    this.savePlayers();
+    await moveRatings(this.env.DB, [{ userId, by: moved[1] - moved[0] }], Date.now(), true);
+    return true;
+  }
+
+  /** Online, at the end: this player wants a rematch, and the others see it. */
+  async wantsAgain(id: string, token: string): Promise<boolean> {
+    const { state, players } = this.game ?? {}, player = players?.get(id);
+    if (!state || state.way !== "online" || state.phase !== "podium" || !player || !matches(token, player.secret)) return false;
+    if (!state.again?.includes(id)) {
+      (state.again ??= []).push(id);
+      this.save();
+      this.showAll(Date.now());
+    }
+    return true;
+  }
+  /** What a rematch is made of. */
+  async played(): Promise<{ quiz: Played; battle?: Country } | null> {
+    if (this.game?.state.way !== "online" || this.game.state.phase !== "podium") return null;
+    const { quizId, title, slides, ease, files, auto, icons, leaderboardEvery, warmUp, battle } = this.game.state;
+    return { quiz: { quizId, title, slides, ease, files, auto, icons, leaderboardEvery, warmUp }, battle: battle?.country };
+  }
+
   /** A finished game of this player, for this account. It counts for one account alone: whoever asks first, or who played it. */
   private ended(id: string, token: string, userId: string): Finished | null {
     const player = this.game?.players.get(id), game = player && matches(token, player.secret) && this.game!.finished(id);
@@ -889,9 +937,9 @@ export class GameRoom extends LiveObject<Env> {
 
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */
   private announce(open = this.game!.state.phase === "lobby") {
-    const { way, quizId, code, movesAt, battle } = this.game!.state;
+    const { way, code, movesAt } = this.game!.state;
     if (way !== "online") return;
-    const news: [string, string, number | null, number, Country | undefined] = [quizId!, code, open ? this.here().size : null, movesAt, battle?.country];
+    const news: [string, number | null, number] = [code, open ? this.here().size : null, movesAt];
     if (JSON.stringify(news) === this.told) return;
     this.told = JSON.stringify(news);
     this.ctx.waitUntil(meeting(this.env).tell(...news).catch(console.error));
