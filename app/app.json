@@ -36,7 +36,7 @@
       }],
       ["expo-splash-screen", { "image": "./pictures/icon-front.png", "imageWidth": 160, "backgroundColor": "#1020a1" }],
       ["expo-build-properties", { "android": { "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true, "gifEnabled": false, "webpEnabled": false } }],
-      "expo-notifications",
+      ["expo-notifications", { "icon": "./pictures/note.png", "color": "#2231d3", "defaultChannel": "games", "mode": "production" }],
       "expo-video"
     ]
   }

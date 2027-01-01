@@ -1,6 +1,6 @@
 import type { Question, Slide } from "../shared/quiz";
 import type { Shown } from "../shared/media";
-import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
+import type { Chosen, Paused, Phase, Phone, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
 import type { Counted, Note } from "./plays";
 import type { NewResult } from "./results";
@@ -122,6 +122,7 @@ export interface Player {
   claimed?: string; // the one account that this finished game counts for
   ready: boolean; // online: need not wait for more people
   wants?: string; // which quiz they would like next, once this game is over
+  calls?: Phone & { lang: Lang }; // the phone that tells them when the game starts: nobody is shown it, and it is forgotten with the lobby
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
   team?: number; // which one, in a game played in teams
   moved?: number; // when the host last put them in another one
@@ -693,6 +694,7 @@ export class Game {
       if (this.solo(now, me)) view.me.solo = true;
       if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
+      if (s.phase === "lobby" && me.calls) view.me.called = true;
     }
     // Who is in which team is told while they gather, with the leaderboard, and at the end.
     const named = s.phase === "lobby" || board || s.phase === "podium";

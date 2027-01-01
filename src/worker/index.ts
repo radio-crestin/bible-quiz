@@ -236,7 +236,7 @@ app.get("/api/app/sign-in/:way", async (c) => (c.env.SITE ? c.json({ error: "mis
 app.get("/api/app/updates", (c) => updateFor(c.req.raw, (path) => c.env.ASSETS.fetch(new Request(new URL(path, originOf(c)))), originOf(c)));
 
 /** What the pages say about the site itself: whether Google and Apple sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
-app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), apple: Boolean(c.env.APPLE), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
+app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), apple: Boolean(c.env.APPLE), calls: c.env.PUSH.phones, mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));

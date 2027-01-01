@@ -57,6 +57,9 @@ export const SETTINGS = {
    */
   APPLE_TEAM: "",
   ANDROID_KEYS: "",
+  /** Where words to the phones of the app's players are handed in: src/worker/push.ts. An app that Xcode itself put on a phone hears only from https://api.sandbox.push.apple.com. */
+  APNS_URL: "https://api.push.apple.com",
+  FCM_URL: "https://fcm.googleapis.com",
 };
 
 export const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;

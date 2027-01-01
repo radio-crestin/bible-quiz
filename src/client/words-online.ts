@@ -88,6 +88,12 @@ export const ONLINE = {
   invite: ["Invită-ți prietenii", "Invite your friends"],
   whatsApp: ["Invită pe WhatsApp", "Invite on WhatsApp"],
   shareWords: ["Hai la un concurs biblic!", "Let's play a Bible quiz!"],
+  callMe: ["Anunță-mă când începe", "Tell me when it starts"],
+  callsName: ["Când începe jocul", "When a game starts"],
+  willCall: ["Te anunțăm când începe, chiar dacă ieși din aplicație.", "We'll tell you when it starts, even if you leave the app."],
+  noCall: ["Nu mai e nevoie", "No need"],
+  callsOff: ["Notificările sunt oprite pentru această aplicație.", "Notifications are off for this app."],
+  openSettings: ["Deschide setările", "Open the settings"],
   leaderStarts: ["Începem când gazda apasă „Pornește jocul”.", "We start when the host taps “Start the game”."],
 
   // In the game

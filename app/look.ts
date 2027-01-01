@@ -42,6 +42,8 @@ export interface Look {
   opens?: { x: number; y: number; ms: number; ease: string; colour?: string };
   /** Its inside is measured by it, and how wide it is will only be known once it is there: its ":wide". */
   holds?: boolean;
+  /** A choice that the style sheets draw themselves ("appearance: none"), and not as every browser does. */
+  bare?: boolean;
   /** One that would go with the words around it, but has lines of its own. */
   apart?: boolean;
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
@@ -341,6 +343,7 @@ class Reading {
       case "animation": this.moves.animation = value === "none" ? undefined : value; return;
       case "animation-delay": this.moves.animationDelay = value; return;
       case "animation-name": if (this.moves.animation) this.moves.animation = this.moves.animation.replace(/^[\w-]+/, value); return;
+      case "appearance": this.look.bare = value === "none"; return;
       case "content": this.look.content = /^counter\(/.test(value) ? /\d+/.exec(Object.keys(this.up?.attrs ?? {}).find((name) => name.startsWith(":nth")) ?? "")?.[0] ?? "" : value.replace(/^["']|["']$/g, ""); return;
       // The letters.
       case "color": text.color = /currentcolor|inherit/i.test(value) ? env.text.color : value; return;

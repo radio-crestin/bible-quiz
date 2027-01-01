@@ -403,6 +403,8 @@ function Chosen({ tag, ref, ...props }: Props) {
   useImperativeHandle(ref, () => me, []);
   useLayoutEffect(() => { if (label) label.act = act; });
   if (look.hidden) return null;
+  const size = Number(look.box.width) || 22, on = Boolean(props.checked), round = props.type === "radio", plain = look.bare ? null : { width: size, height: size, flexGrow: 0, flexShrink: 0, borderRadius: round ? size / 2 : 5, borderWidth: 2, borderColor: on ? "#2432bd" : "#7e8ba6", backgroundColor: on && !round ? "#2432bd" : "#fff", opacity: props.disabled ? 0.5 : 1 };
+  if (plain) return <Pressable ref={(one) => { me.native = one; }} role={props.type} aria-checked={on} aria-label={props["aria-label"]} disabled={props.disabled} hitSlop={10} onPress={act} style={[{ alignItems: "center", justifyContent: "center" }, plain]}>{on && (round ? <View style={{ width: size / 2, height: size / 2, borderRadius: size / 4, backgroundColor: "#2432bd" }} /> : <Svg viewBox="0 0 20 20" width={size - 6} height={size - 6}><Path d="M3 10.5l4.500 4.500L17 5" stroke="#fff" strokeWidth={3} fill="none" /></Svg>)}</Pressable>;
   return <Pressable ref={(one) => { me.native = one; }} role={props.type} aria-checked={Boolean(props.checked)} aria-label={props["aria-label"]} disabled={props.disabled} onPress={act} style={[{ alignItems: "center", justifyContent: "center" }, boxOf(look)]}>{look.before && <Extra look={look.before} />}</Pressable>;
 }
 /** How much of something: a knob on its track. */
@@ -493,10 +495,19 @@ export function Window({ tag, children, ref, onClose, onCancel: _, onClick: __, 
   ) : null);
   return null;
 }
-/** What unfolds at a press on its first line. */
+/** What unfolds at a press on its first line, which has a small arrow before it, as in a browser. */
 export function Unfold({ tag, children, ...props }: Props) {
   const [open, setOpen] = useState(false), all = flat(children);
-  return <Part {...props} tag={tag}>{all.map((one, i) => (tagOf(one) === "summary" ? <Fragment key={i}><Pressable role="button" aria-expanded={open} onPress={() => setOpen(!open)}>{one}</Pressable></Fragment> : open ? <Fragment key={i}>{one}</Fragment> : null))}</Part>;
+  return <Part {...props} tag={tag}>{all.map((one, i) => (tagOf(one) === "summary" ? <Fold key={i} open={open} press={() => setOpen(!open)}>{one as ReactElement<Props>}</Fold> : open ? <Fragment key={i}>{one}</Fragment> : null))}</Part>;
+}
+function Fold({ open, press, children }: { open: boolean; press: () => void; children: ReactElement<Props> }) {
+  const { node } = useContext(Where), { text, box, mode } = nodeOf(node, node!.world, "summary", children.props.class).look, size = text.fontSize * 0.6;
+  return (
+    <Pressable role="button" aria-expanded={open} hitSlop={6} onPress={press} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", columnGap: size * 0.7 }}>
+      {mode === "block" && !box.display && <Svg viewBox="0 0 10 10" width={size} height={size} style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}><Path d="M1 0L10 5L1 10Z" fill={text.color} /></Svg>}
+      {children}
+    </Pressable>
+  );
 }
 
 export const Nothing = () => null;

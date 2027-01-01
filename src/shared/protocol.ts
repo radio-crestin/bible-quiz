@@ -122,6 +122,7 @@ export interface View {
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have
     ready: boolean; // online: said so in the lobby
     invited?: boolean; // there too: sent somebody the link, who has a while to come
+    called?: boolean; // in the lobby: their phone tells them when the game starts
     solo?: boolean; // nobody to compare with, as the others went away, never came, or did not agree to be shown: then no place is told anywhere
     leads: boolean; // with friends: may start the game, and another one. Alone: always
     team?: number; // which one of `teams`, by its `n`
@@ -149,12 +150,16 @@ export interface Reportable {
 /** What players wrote about one question, for whoever looks after it. An empty answer counts further different ones. */
 export interface Report { question: Question; quizzes: { id: string; title: Text }[]; answers: { answer: string; times: number }[]; ids: number[] }
 
+/** Where a phone with the app is told something while the app is closed: what its own system gave the app for that. */
+export interface Phone { system: "ios" | "android"; token: string }
+
 export type ToServer =
   | { t: "hello"; role: Role; token?: string; id?: string; host?: string; lang?: Lang; away?: boolean } // `host`: a player who opened this game, for their friends or to play alone
   | { t: "lang"; lang: Lang } // the language on this screen is another one now
   | { t: "join"; name: string; key?: string; shown?: boolean } // online: `shown`, the others in the game may see the name; `key`: and it goes on the leaderboard, for the account that the site gave this key to
   | { t: "ready" } // online, in the lobby
   | { t: "away"; on: boolean } // a player's page is hidden, or looked at again: alone the game waits, with others it goes on
+  | { t: "call"; phone: Phone | null } // a player in the lobby, in the app: their phone tells them when the game starts; null: it need not
   | { t: "invited"; sent: boolean } // the same: is sending the link to somebody, or did not after all
   | { t: "watched"; index: number } // a page that plays a video: it is over there, or cannot be played
   | { t: "leave" } // a player, for good: nobody waits for them any more

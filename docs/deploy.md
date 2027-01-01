@@ -16,6 +16,7 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `MEDIA_URL` and `MEDIA_SECRET` turn on pictures and videos: see below.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
 - `APPLE_CLIENT_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_TEAM` together turn on Apple sign-in: see [Signing in with Apple](#signing-in-with-apple).
+- `FIREBASE_KEY`, a service account's key as Firebase gives it, lets the site tell an Android phone with the [app](app.md) that a game starts; the Apple key above does the same for iPhones, once it is ticked for **Apple Push Notifications service** too. The site hands these words to `fcm.googleapis.com` and `api.push.apple.com`.
 
 `src/prepare.ts` runs while the version before still answers. The tables of all domains change together or not at all, so if it fails, that version goes on with its data as it was. A change that has to wait for a busy table lets the visitors through and tries again. The new version looks for itself, too: until every migration has run it answers nobody.
 

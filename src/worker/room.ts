@@ -7,7 +7,8 @@ import { notAsked } from "../shared/warm-up";
 import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
 import { countedAlone } from "../shared/results";
-import type { Lang, Text } from "../shared/text";
+import { addressIn } from "../shared/address";
+import { type Lang, type Text, pick } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
 import { type Note, countPlay, noteGame } from "./plays";
@@ -17,10 +18,12 @@ import { draw } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
 import { accountOf, matches, newSecret, secretHash } from "./hashes";
+import { isPhone } from "./push";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
 const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
+const CALL_MS = 90_000; // a phone that is off hears of the start of a game for so long, and then it is too late
 const WAITS_MS = 24 * HOUR; // but whoever plays alone may go on tomorrow
 const OVER_MS = HOUR; // and one whose game is over, sooner
 const MOST_REPORTS = 10; // by one player in one game
@@ -427,6 +430,13 @@ export class GameRoom extends LiveObject<Env> {
         if (m.t === "ready") player.ready = true;
         else player.invited = m.sent ? now : undefined;
         return this.crowd(now);
+      }
+      case "call": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || game.state.phase !== "lobby" || (m.phone && !(isPhone(m.phone) && this.env.PUSH.phones.includes(m.phone.system)))) return;
+        player.calls = m.phone ? { system: m.phone.system, token: m.phone.token, lang: seat.lang ?? game.state.lang ?? "ro" } : undefined;
+        this.savePlayers();
+        return this.show(ws, now);
       }
       case "away": {
         const player = game.players.get(seat.id ?? "");
@@ -858,7 +868,19 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   /** A new phase: kept, timed, and shown to everyone at once. */
+  /** The game starts: whoever asked for it hears so on their phone, once. If they look at the game already, the app shows nothing. */
+  private callAll(now: number) {
+    const { state: { code, phase, title }, players } = this.game!;
+    if (phase === "lobby") return;
+    for (const player of players.values()) if (player.calls) {
+      const { lang, ...phone } = player.calls;
+      delete player.calls;
+      this.ctx.waitUntil(this.env.PUSH.tell(phone, { title: lang === "ro" ? "Jocul începe!" : "Your game is starting!", body: pick(title, lang), link: addressIn(lang, `/${code}`), of: `game-${code}`, until: now + CALL_MS }));
+    }
+  }
+
   private changed(now: number) {
+    this.callAll(now);
     this.count(now);
     this.watchLead(now);
     this.save();

@@ -78,7 +78,7 @@ migrations/    the database's tables
 tests/         the tests
 scripts/       the local site, and the tools, each kind in its own folder
 plugin/        the plugin for ChatGPT and Claude
-app/           the app for iPhone and Android, which shows the site
+app/           the app for iPhone and Android: the same screens, drawn by the phone
 home/          the page at versete-biblice.ro
 docs/          everything below
 ```

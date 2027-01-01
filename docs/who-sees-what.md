@@ -175,6 +175,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
 | `ready`, `invited`, `answer`, `gone`, `leave` | player |
+| `call`: in the lobby, in the app, their phone tells them when the game starts, or need not. Nobody is shown which phone; it is forgotten as the game starts, and with the player | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |

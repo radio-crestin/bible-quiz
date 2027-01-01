@@ -6,7 +6,7 @@ FROM oven/bun:1.4.3-slim@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbb
 # The app's screens as they are now: the phones that have the app fetch them from the site, so a release of the site is one of the app too (docs/app.md).
 FROM bun AS app
 WORKDIR /site
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY app/package.json app/
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY tsconfig.json ./
@@ -16,7 +16,7 @@ RUN cd app && CI=1 EXPO_NO_TELEMETRY=1 bunx --bun expo export --platform ios --p
 
 FROM bun AS build
 WORKDIR /site
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY app/package.json app/
 RUN bun install --frozen-lockfile --ignore-scripts --filter bible-quiz
 COPY . .

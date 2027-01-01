@@ -41,6 +41,7 @@ class MovesView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   init {
     clipChildren = false
+    clipToPadding = false // the seconds that ride at the end of the bar are larger than it
   }
 
   /** Something of the movement itself: only that begins it anew, not another colour of what moves. */
