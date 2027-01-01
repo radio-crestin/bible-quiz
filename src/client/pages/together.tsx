@@ -11,7 +11,7 @@ import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
-import { guestKey, keepName, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
+import { guestKey, keepName, keepPlayed, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
 import { MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
@@ -26,10 +26,12 @@ import { counted, lang, num, t } from "../words";
 import { fill, whole } from "../words-look";
 import { NextOnes } from "../next";
 import { useNextGame } from "../next-game";
-import { Suggestions, useMoved } from "../suggested";
+import { SuggestedCount, Suggestions } from "../suggested";
 import { go, useHold } from "../route";
-import { EndCard, useKept } from "../end-card";
-import { Opinion } from "../opinion";
+import { EndCard, Moved, useKept } from "../end-card";
+import type { useOpinion } from "../opinion";
+import { ENJOY_MS } from "../pace";
+import { Pick as Choice } from "../start";
 import { Login } from "./account";
 import { RoomCard, TvCard } from "./host";
 
@@ -191,7 +193,7 @@ export function LobbySettings({ view, me, say, refused }: Pick<Props, "view" | "
 
 /** Everyone who came by the link. `onHost`: whoever opened the game goes on as its host only. */
 function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
-  const url = joinAddress(view.code), nextGame = useNextGame(view);
+  const url = joinAddress(view.code), nextGame = useNextGame(view, say);
   const own = view.teamLimit !== undefined;
   const inviting = own && view.teams!.some((team) => team.n === me.team && team.size < view.teamLimit!); // to their team: the other link would only confuse
   const opened = me.leads && passOf(view.code, "host") !== null; // while they are away someone else may start, and leaves the teams as they are
@@ -208,13 +210,15 @@ function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
       {!me.leads && <ToWarmUp onOpen={onWarmUp} />}
       {!inviting && <Invite url={url} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
-      {opened && <TvCard view={view} />}
-      {me.leads && <><WarmAll view={view} say={say} /><ToWarmUp onOpen={onWarmUp} quiet /></>}
+      {opened && view.screens ? <TvCard view={view} /> : null}
+      {me.leads && !opened && <><WarmAll view={view} say={say} /><ToWarmUp onOpen={onWarmUp} quiet /></>}
       {own ? <TeamDoor view={view} me={me} say={say} refused={refused === "team"} /> : view.teams && !opened && <TeamList view={view} me={me} />}
       {opened && view.teams && <div class="card team-card"><h2>{t.teamsNow}</h2><TeamPeople view={view} say={say} /></div>}
       {opened && (
         <details class="more-to-set">
           <summary>{t.moreToSet}</summary>
+          {!view.screens && <TvCard view={view} />}
+          <WarmAll view={view} say={say} /><ToWarmUp onOpen={onWarmUp} quiet />
           <button type="button" class="btn quiet" onClick={nextGame.open}>{t.pickAnother}</button>
           <div class="card team-card"><RoomCard view={view} say={say} /></div>
           <div class="opener"><PlayOrHost plays onChange={onHost!} /></div>
@@ -257,33 +261,32 @@ export function Board({ view, me, always }: { view: View; me: Me; always?: boole
 }
 
 const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !== null;
-/** What to play next, for everyone who is there at the end. */
-export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">) {
-  const leads = opened(view, me), moved = useMoved(view);
-  if (view.way === "online" || view.way === "alone") return <NextOnes quizId={view.quizId} onPick={(quiz) => (view.way === "online" ? playOnline(quiz.id, { replace: true, battle: quiz.questions < LEAST_QUESTIONS ? undefined : view.battle?.country }) : changeGame(view.code, quiz.id))} />;
-  // Whoever opened the game takes everyone along; the others say what they would like.
+/** What to play next: online with others at once; with friends, what they would like the host to choose. */
+function Others({ view, me, say }: Pick<Props, "view" | "me" | "say">) {
+  if (view.way === "online") return (
+    <>
+      <NextOnes onPick={(quiz) => playOnline(quiz.id, { replace: true, battle: quiz.questions < LEAST_QUESTIONS ? undefined : view.battle?.country })} />
+      <a class="btn quiet" href="/play">{t.otherGame}</a>
+    </>
+  );
   return (
     <>
-      <Suggestions view={view} chooses={leads} say={say} />
-      {leads ? <NextOnes quizId={view.quizId} hint={t.pickAnotherHint} onPick={(quiz) => moved() || changeGame(view.code, quiz.id)} />
-        : <NextOnes quizId={view.quizId} title={t.suggestTitle} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />}
+      <NextOnes title={t.suggestTitle} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />
+      <Suggestions view={view} chooses={false} say={say} />
     </>
   );
 }
 
 /** For whoever liked it: the quiz's own link; of one that is in no list, the link of this game, which whoever opened it may start again. */
-function ShareEnd({ view: { quizId, code, title, way } }: { view: View }) {
-  const share = async () => {
-    const quiz = { id: quizId!, title };
-    if (isRandom(quizId!)) return shareQuiz(quiz);
-    const [listed] = await quizzes.some([quizId!]).catch(() => []); // asked only now: a whole hall comes to its end at once
-    if (listed) return shareQuiz(listed);
-    if (way !== "alone") return shareGame(code, pick(title, lang.value));
-    // Played alone: they came by its link, or made it.
-    const byLink = await call("GET", `/api/quizzes/${quizId}/page`).then(() => true, () => false);
-    shareQuiz({ ...quiz, mine: !byLink });
-  };
-  return quizId ? <button type="button" class="btn quiet" onClick={() => void share()}><Icon name="share" />{t.share}</button> : null;
+async function shareEnd({ quizId, code, title, way }: View) {
+  const quiz = { id: quizId!, title };
+  if (isRandom(quizId!)) return shareQuiz(quiz);
+  const [listed] = await quizzes.some([quizId!]).catch(() => []); // asked only now: a whole hall comes to its end at once
+  if (listed) return shareQuiz(listed);
+  if (way !== "alone") return shareGame(code, pick(title, lang.value));
+  // Played alone: they came by its link, or made it.
+  const byLink = await call("GET", `/api/quizzes/${quizId}/page`).then(() => true, () => false);
+  shareQuiz({ ...quiz, mine: !byLink });
 }
 
 /** Online the first one won, the second was close where there are more than two, and everybody after them lost: their points in the ranking say the same (src/shared/rating.ts). */
@@ -310,47 +313,70 @@ function Rematch({ view, me }: { view: View; me: Me }) {
   );
 }
 
-/** The end: your place, the winners, and what comes next. */
-export function End({ view, me, say, live }: Props & { live: boolean }) {
+/** At the end of which game they went to sign in: back from there, also by way of Google, the window with their place is open again. */
+const SIGNS = "bq:end-signs";
+
+/** The end: how it went, and one thing to do next. The moment is the player's: all else is behind one button, and each thing there has a window of its own. */
+export function End({ view, me, say, live, opinion }: Props & { live: boolean; opinion: ReturnType<typeof useOpinion> }) {
   const { act, failed } = useAct();
-  const nextGame = useNextGame(view);
-  const leads = opened(view, me);
-  const byLink = view.way === "hall" || view.way === "friends";
+  const nextGame = useNextGame(view, say);
+  const { way, code } = view, online = way === "online", alone = way === "alone", byLink = !online && !alone, game = `${code}-${view.since}`;
+  const takes = opened(view, me) && byLink; // whoever opened the game takes everyone along
   const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
-  const [ending] = useState(() => endOf(view.code)), others = view.way === "alone" && isRandom(view.quizId ?? ""); // `others`: the next game asks others, and goes by what they knew in this one
+  useEffect(() => void (view.quizId && keepPlayed(view.quizId)), []);
+  const [ending] = useState(() => endOf(code)), others = alone && isRandom(view.quizId ?? ""); // `others`: the next game asks others, and goes by what they knew in this one
   const kept = useKept(view), [signs, setSigns] = useState(""); // with these words
+  const [at, setAt] = useState<"more" | "place" | "others" | null>(() => (sessionStorage.getItem(SIGNS) === game ? "place" : null));
+  const close = () => (sessionStorage.removeItem(SIGNS), setAt(null));
+  useEffect(() => void (kept.who && sessionStorage.removeItem(SIGNS)), [kept.who?.id]); // they are back, and it is open: once
   useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
   if (nextGame.signs) return nextGame.signs;
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
-  const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(me.score, me.rating) : null;
-  return (
-    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
-      {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
-      {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
-      {me.watches ? <p class="plays-next">{t.playsNext}</p> : <Opinion view={view} />}
-      {view.way === "online" ? (
-        <>
-          <Rematch view={view} me={me} />
-          <div class="row end-ways"><a class="btn quiet" href="/play">{t.otherGame}</a><ShareEnd view={view} /></div>
-          {!isRandom(view.quizId!) && !view.battle && <a class="link" href={`/top/${view.quizId}`}>{t.topTitle}</a>}
-        </>
-      ) : me.leads ? (
-        <>
-          {leads && byLink && <button type="button" class="btn big" disabled={!live} onClick={nextGame.open}><Icon name="play" />{t.pickNext}</button>}
-          <button type="button" class={`btn ${leads && byLink ? "quiet" : "big"}`} disabled={!live} onClick={() => (others ? act(() => changeGame(view.code, view.quizId!)) : say({ t: "again" }))}><Icon name={leads && byLink ? "again" : "play"} />{t.playAgain}</button>
+  const map = view.battle?.land && mapWon(view, me), went = online && me.rating ? howItWent(me.score, me.rating) : null;
+  const again = () => (others ? act(() => changeGame(code, view.quizId!)) : say({ t: "again" }));
+  /** From the window with the rest: it closes, and the one thing that was pressed comes. */
+  const does = (then: () => unknown) => () => (setAt(null), void then());
+  const acts = (
+    <div class="end-acts">
+      {online ? <Rematch view={view} me={me} /> : takes ? <button type="button" class="btn big" disabled={!live} onClick={nextGame.open}><Icon name="play" />{t.pickNext}<SuggestedCount view={view} /></button>
+        : me.leads ? <>
           {others && ending && (ending.harder !== 0 || ending.missed > 0) && <p class="next-asks">{ending.harder > 0 ? t.nextHarder : ending.harder < 0 ? t.nextEasier : ""} {ending.missed > 0 && t.missedBack}</p>}
           {others && failed && <p class="error" role="alert">{failed}</p>}
-          {leads && !byLink && <button type="button" class="btn quiet" onClick={nextGame.open}>{t.pickAnother}</button>}
-        </>
-      ) : <p class="soon">{t.leaderAgain}</p>}
-      {view.way !== "online" && <ShareEnd view={view} />}
-      {view.way === "alone" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
-      <Suggested view={view} me={me} say={say} />
-      <a class="link" href="/">{t.home}</a>
-      {byLink && !me.leads && <InstallOffer after={4000} />}
+          <button type="button" class="btn big" disabled={!live} onClick={() => (alone ? opinion.first(() => void again()) : void again())}><Icon name="play" />{t.playAgain}</button>
+        </> : <>
+          <p class={me.watches ? "plays-next" : "soon"}>{me.watches ? t.playsNext : t.leaderAgain}</p>
+          <button type="button" class="btn big" onClick={() => setAt("others")}>{t.suggestNext}<SuggestedCount view={view} /></button>
+        </>}
+      <button type="button" class="btn quiet" aria-haspopup="dialog" onClick={() => setAt("more")}>{t.endMore}</button>
+    </div>
+  );
+  return (
+    <>
+      <Finish view={view} me={went ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : went?.won ? went.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !went) ? map.title : went?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />} next={acts}>
+        {online && me.rating && <section class="card end-score pop"><Moved rating={me.rating} /></section>}
+        {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
+      </Finish>
+      {at === "more" && (
+        <Dialog label={t.endMore} onClose={close}>
+          <div class="end-more">
+            <h2>{t.endMore}</h2>
+            {kept.who !== undefined && (alone || (online && me.rating)) && <Choice icon="cup" title={kept.who ? t.placeMine : t.scoreAsk} onClick={() => setAt("place")} />}
+            {takes && <Choice icon="again" title={t.playAgain} onClick={does(again)} />}
+            {alone && <Choice icon="list" title={t.pickAnother} onClick={does(() => opinion.first(nextGame.open))} />}
+            {online && <Choice icon="list" title={t.otherGame} onClick={() => setAt("others")} />}
+            {byLink && me.leads && !takes && <Choice icon="list" title={t.suggestNext} onClick={() => setAt("others")} />}
+            {online && !isRandom(view.quizId!) && !view.battle && <Choice icon="bars" title={t.topTitle} onClick={does(() => opinion.first(() => go(`/top/${view.quizId}`)))} />}
+            {view.quizId && <Choice icon="share" title={t.share} onClick={does(() => shareEnd(view))} />}
+            <Choice icon="game" title={t.home} onClick={does(() => opinion.first(() => go("/")))} />
+          </div>
+        </Dialog>
+      )}
+      {at === "others" && <Dialog label={online ? t.otherGame : t.suggestNext} onClose={close}><div class="end-others"><Others view={view} me={me} say={say} /></div></Dialog>}
+      {(alone || online) && <Dialog shown={at === "place"} label={kept.who ? t.placeMine : t.scoreAsk} onClose={close}><EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => (sessionStorage.setItem(SIGNS, game), setSigns(ranked ? t.endSign : t.endSignKept))} /></Dialog>}
+      {byLink && !me.leads && !opinion.due && <InstallOffer after={ENJOY_MS} />}
       {nextGame.window}
-    </Finish>
+    </>
   );
 }

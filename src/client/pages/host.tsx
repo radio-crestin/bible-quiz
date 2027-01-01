@@ -22,7 +22,7 @@ import { useOtherDevice } from "../devices";
 import { LEAST_QUESTIONS } from "../../shared/battle";
 import { BattleChoice, LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
 import { useSuspense } from "../reveal";
-import { Suggestions } from "../suggested";
+import { SuggestedCount } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, MusicStop, OwnSound, SoundWaits } from "./music";
 import { WarmAll } from "../warm-up";
@@ -40,7 +40,7 @@ export function Host({ code }: { code: string }) {
   const { view, link } = game;
   const [ending, setEnding] = useState(false);
   const [failed, setFailed] = useState("");
-  const nextGame = useNextGame(view);
+  const nextGame = useNextGame(view, game.say);
   const suspense = useSuspense(view);
   const [setting, setSetting] = useState(false);
   useAwake();
@@ -93,17 +93,14 @@ export function Host({ code }: { code: string }) {
         {view.phase !== "lobby" && view.screens! > 0 && <div class="music-line"><MusicStop /></div>}
         {view.phase === "lobby" ? <Gather view={view} code={code} say={game.say} />
           : view.phase === "map" ? <HostMap view={view} />
-          : view.phase === "podium" ? <>
-            <div class="card host-card">
-              <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
-              {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
-              <div class="row">
-                <button type="button" class="btn" onClick={nextGame.open}><Icon name="play" />{t.pickNext}</button>
-                <button type="button" class="btn quiet" onClick={() => game.say({ t: "again" })}><Icon name="again" />{t.playAgain}</button>
-              </div>
+          : view.phase === "podium" ? <div class="card host-card">
+            <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
+            {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+            <div class="row">
+              <button type="button" class="btn" onClick={nextGame.open}><Icon name="play" />{t.pickNext}<SuggestedCount view={view} /></button>
+              <button type="button" class="btn quiet" onClick={() => game.say({ t: "again" })}><Icon name="again" />{t.playAgain}</button>
             </div>
-            <Suggestions view={view} chooses say={game.say} />
-          </>
+          </div>
           : <Now view={view} />}
       </main>
       {(view.next || pauses) && (

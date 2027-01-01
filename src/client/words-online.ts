@@ -95,6 +95,10 @@ export const ONLINE = {
   youGoOn: ["Apasă când ești gata", "Press when ready"],
   hostGoesOn: ["Așteptăm gazda", "Waiting for the host"],
   seeResult: ["Vezi rezultatul", "See your result"],
+  // At the end: one thing to do next, and the rest behind a button
+  endMore: ["Mai multe", "More"],
+  suggestNext: ["Propune jocul următor", "Suggest the next game"],
+  placeMine: ["Locul tău", "Your place"],
   // After somebody's first game
   opinionLiked: ["Cum ți s-a părut jocul?", "How did you like the game?"],
   opinionBetter: ["Cum am putea să facem jocul și mai interesant?", "How could we make the game even more interesting?"],

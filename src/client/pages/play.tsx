@@ -13,6 +13,7 @@ import { MapScene } from "../battle";
 import { rememberView } from "../memory";
 import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
+import { useOpinion } from "../opinion";
 import { useReports } from "../report";
 import { Score } from "../score";
 import { address, back, useHold } from "../route";
@@ -68,6 +69,7 @@ export function Play({ code }: { code: string }) {
 
   // An online game's room closes soon after its end, while people may still be looking at it.
   const over = view?.way === "online" && view.phase === "podium";
+  const opinion = useOpinion(view);
   const held = useHeld(view ?? { phase: "lobby", since: 0 });
   useEffect(() => sounds.show(link === "live" || link === "lost" ? view : null, held), [view, link, held]);
   // While the big screen holds its breath, the right answer is told nowhere: not in the window for reporting it either.
@@ -105,7 +107,7 @@ export function Play({ code }: { code: string }) {
       <Walls view={view} once />
       {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>
-        <Back onBack={inside ? leave : undefined} />
+        <Back onBack={inside ? leave : () => opinion.first(back)} />
         {me?.watches && !ended ? <span class="pill watches"><Icon name="eye" />{t.youWatch}</span> : me && (slide || onMap) && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 && !view.battle ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
         <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} live={link === "live"} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton />{me && view.way === "online" && view.phase === "lobby" && <LobbySettings view={view} me={me} say={game.say} refused={game.refused} />}</span>
       </header>
@@ -116,7 +118,7 @@ export function Play({ code }: { code: string }) {
         : !me ? <NameForm title={view.title} game={game} late={view.phase === "podium" ? t.justEnded : view.phase !== "lobby" ? t.hasBegun : undefined} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
-        : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
+        : ended ? <End view={view} me={me} say={game.say} live={link === "live"} opinion={opinion} />
         : onMap ? <MapScene view={view} me={onMap} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
@@ -132,6 +134,7 @@ export function Play({ code }: { code: string }) {
       {onMap && <Mine view={view} me={onMap} action={picks ? (me!.leads ? null : undefined) : alone ? <GoOn view={view} say={game.say} label={view.index < 0 ? t.mapStart : undefined} /> : hold}>{onMap.team !== undefined && <TeamTag view={view} n={onMap.team} />}</Mine>}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!(alone && steps) && hold}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}
       {reports.window}
+      {opinion.window}
       <Reading view={view} say={!alone && passOf(code, "host") ? game.say : undefined} live={link === "live"} />
     </div>
   );

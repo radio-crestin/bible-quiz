@@ -9,9 +9,12 @@ import { Window } from "./art";
 import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "./create";
 import { Find } from "./find";
 import { useAct } from "./online";
+import type { Live } from "./live";
+import { NextOnes } from "./next";
 import { Login } from "./pages/account";
 import { useHold } from "./route";
 import { ASKS, Parts, Pick, chosenParts, keepParts, useScreen } from "./start";
+import { Suggestions, useMoved } from "./suggested";
 import { Back, Dialog, Loading } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { fill } from "./words-look";
@@ -29,7 +32,7 @@ const kept = (code: string): Themed | null => {
  * Where whoever leads a game finds the next one for the same people, and whoever plays alone for themselves: as a game is started, one thing on each screen.
  * Nobody leaves the game for it. `signs`: in place of the page, while they sign in to have a quiz of a theme of theirs; then the window is open again, with what was chosen.
  */
-export function useNextGame(view: View | null) {
+export function useNextGame(view: View | null, say: Live["say"]) {
   const who = useWho(), code = view?.code ?? "", [open, setOpen] = useState(false), [signs, setSigns] = useState(false);
   const isOver = view?.phase === "podium", between = isOver || view?.phase === "lobby"; // before the start too, for whoever picked the wrong one
   useEffect(() => void (who && isOver && kept(code)?.list.length && (setSigns(false), setOpen(true))), [who?.id, isOver]);
@@ -38,15 +41,15 @@ export function useNextGame(view: View | null) {
   return {
     open: () => setOpen(true),
     signs: signs && who === null ? <Login stay lead={t.signToKeep} onBack={() => setSigns(false)} /> : null,
-    window: open && view && <NextGame view={view} onSign={() => (setOpen(false), setSigns(true))} onClose={() => setOpen(false)} />,
+    window: open && view && <NextGame view={view} say={say} onSign={() => (setOpen(false), setSigns(true))} onClose={() => setOpen(false)} />,
   };
 }
 
 type At = "asks" | "parts" | "theme" | "list";
-function NextGame({ view, onSign, onClose }: { view: View; onSign: () => void; onClose: () => void }) {
+function NextGame({ view, say, onSign, onClose }: { view: View; say: Live["say"]; onSign: () => void; onClose: () => void }) {
   const { code } = view, alone = view.way === "alone", ai = useAI();
   const [at, setAt] = useState<At>(() => (kept(code)?.list.length ? "theme" : "asks")), { act, busy, failed } = useAct();
-  const { heading, taps } = useScreen(at, busy);
+  const { heading, taps } = useScreen(at, busy), moved = useMoved(view); // what the players suggest comes and goes above the ways
   const play = (quizId: string) => act(async () => (await changeGame(code, quizId), sessionStorage.removeItem(KEPT), onClose()));
   const leave = at === "asks" ? undefined : () => setAt("asks");
   const title = { asks: alone ? t.nextAlone : t.suggestTitle, parts: t.whichParts, theme: t.asksTheme, list: t.asksList }[at];
@@ -58,9 +61,10 @@ function NextGame({ view, onSign, onClose }: { view: View; onSign: () => void; o
           <h2 ref={heading} class="asks-now" tabIndex={-1}>{title}</h2>
           {at === "asks" ? <>
             {!alone && <p class="asks-hint">{t.pickAnotherHint}</p>}
-            <Pick icon="dice" title={t.nextParts} hint={t.nextPartsHint} onClick={taps(() => setAt("parts"))} />
-            {ai !== false && <Pick icon="pencil" title={t.asksTheme} hint={t.asksThemeHint} onClick={taps(() => setAt("theme"))} />}
-            <Pick icon="list" title={t.asksList} hint={t.asksListHint} onClick={taps(() => setAt("list"))} />
+            <Suggestions view={view} chooses say={say} />
+            <Pick icon="dice" title={t.nextParts} hint={t.nextPartsHint} onClick={taps(() => moved() || setAt("parts"))} />
+            {ai !== false && <Pick icon="pencil" title={t.asksTheme} hint={t.asksThemeHint} onClick={taps(() => moved() || setAt("theme"))} />}
+            <Pick icon="list" title={t.asksList} hint={t.asksListHint} onClick={taps(() => moved() || setAt("list"))} />
           </> : at === "parts" ? <Parts now={chosenParts()} taps={taps} onDone={(parts) => (keepParts(parts), void play(drawName({ count: (view.battle && drawOf(view.quizId ?? "")?.count) || ASKS, about: null, parts })))} />
           : at === "theme" ? <Theme code={code} busy={busy} onPlay={play} onSign={onSign} />
           : <Listed taps={taps} busy={busy} onPlay={play} />}
@@ -124,7 +128,9 @@ function Listed({ taps, busy, onPlay }: { taps: ReturnType<typeof useScreen>["ta
   return (
     <div class="from-list">
       {failed ? <p class="error" role="alert">{failed}</p> : !mine && <Loading />}
-      {mine && mine.length > 0 && <><h3>{t.panel}</h3>{rows(mine)}<h3>{t.publicOnes}</h3></>}
+      {mine && mine.length > 0 && <><h3>{t.panel}</h3>{rows(mine)}</>}
+      {(mine || failed) && <NextOnes title={t.nextNew} hint="" onPick={({ id }) => onPlay(id)} />}
+      {(mine || failed) && <h3>{t.publicOnes}</h3>}
       {(mine || failed) && <Find>{rows}</Find>}
     </div>
   );

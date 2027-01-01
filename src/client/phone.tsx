@@ -325,7 +325,7 @@ const SHOW: [at: number, x: number, y: number, look: Shell][] = [
 ];
 
 /** The end, on a phone: the place as a medal, the points, and fireworks for whoever won. `won`: what their team is told instead. `alone`: there was nobody to compare with. */
-export function Finish({ view, me, won, says, alone, picture, children }: { view: View; me: Me; won?: string | null; /** in place of the usual words, where they did not win */ says?: string; alone?: boolean; picture?: ComponentChildren; children?: ComponentChildren }) {
+export function Finish({ view, me, won, says, alone, picture, children, next }: { view: View; me: Me; won?: string | null; /** in place of the usual words, where they did not win */ says?: string; alone?: boolean; picture?: ComponentChildren; children?: ComponentChildren; /** what to do now, under the result */ next: ComponentChildren }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const first = Boolean(won) || (!view.teams && !alone && me.rank === 1 && me.score > 0);
   useEffect(() => {
@@ -339,11 +339,14 @@ export function Finish({ view, me, won, says, alone, picture, children }: { view
   return (
     <main class="finish">
       <canvas ref={canvas} class="sky" />
-      {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
-      <h1 class="pop">{won ?? says ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
-      {picture}
-      {!me.watches && <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>}
-      {children}
+      <div class="its-end">
+        {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
+        <h1 class="pop">{won ?? says ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+        {picture}
+        {!me.watches && <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>}
+        {children}
+      </div>
+      {next}
     </main>
   );
 }

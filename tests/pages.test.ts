@@ -321,6 +321,7 @@ describe("before a game", () => {
     expect(await page.locator(".join .tag").innerText()).toMatch(/^The Beginnings: \d+ random questions$/);
     await page.fill("#name", "Ana");
     await goIn(page);
+    await page.locator(".more-to-set summary").click(); // the page itself has one thing to do: to invite them
     await button(page, "Add a TV").click();
     const code = page.url().slice(-6), together = (is: boolean) => page.locator(`.room-card button[aria-pressed="${is}"]`, { hasText: "Yes, together" }).waitFor({ state: "attached" });
     await page.locator(".tv-card .address", { hasText: `/screen/${code}` }).waitFor();
@@ -328,7 +329,6 @@ describe("before a game", () => {
     const tv = await Seat.open(code, { role: "screen" });
     await together(true);
     await page.locator(".tv-card").getByText("Only the big screen plays the sound.").waitFor();
-    await page.locator(".more-to-set summary").click();
     await button(page, "No, apart").click();
     await together(false);
     tv.leave();
@@ -1016,8 +1016,12 @@ describe("in a game", () => {
   const end = (page: Page) => page.locator(".end-card");
   const plays = async (page: Page) => {
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 10_000 });
-    await end(page).locator("button, a, label").first().waitFor({ timeout: 15_000 });
+    await page.locator(".end-acts").waitFor({ timeout: 15_000 });
   };
+  /** One of the windows behind the button at the end. */
+  const more = async (page: Page, name: string) => { await button(page, "More").click(); await page.locator(".end-more .pick", { hasText: name }).dispatchEvent("click"); };
+  const closes = (page: Page) => page.locator("dialog[open] .dialog-close").dispatchEvent("click");
+  const over = (page: Page, as = "done") => page.evaluate((value) => localStorage.setItem("bq:opinion", value), as === "done" ? '{"at":2,"games":[]}' : as); // the two questions are behind them
   const startsAlone = async (page: Page, quizId: string) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId, alone: true })).body;
     await page.goto(`${SITE}/en/`);
@@ -1033,58 +1037,64 @@ describe("in a game", () => {
     return email;
   };
 
-  test("after the first game two questions come, one after the other, which a tap answers; the next game is there all the time, and nobody is asked again", () => visit((page) => withQuiz(async (quizId) => {
+  test("the end of somebody's first game is theirs: nothing but the result and what to do next. The two questions come in a window once they have stayed, or as they leave; a tap answers, and nobody is asked again", () => visit((page) => withQuiz(async (quizId) => {
     await startsAlone(page, quizId);
     await plays(page);
-    const card = page.locator(".opinion"), field = card.locator("textarea"), sends = (name: string) => card.getByRole("button", { name, exact: true });
-    const kept = () => sql(`SELECT liked, better, way FROM opinion WHERE quiz_id = '${quizId}'`);
-    await card.getByText("How did you like the game?").waitFor();
-    await button(page, "Play again").waitFor();
-    expect(await sends("Next").isDisabled()).toBe(true); // nothing is said yet
-    await sends("I loved it").click();
-    await sends("It was too easy").click();
+    const asks = page.locator("dialog .opinion"), field = asks.locator("textarea"), taps = (name: string) => asks.locator("button", { hasText: name }).dispatchEvent("click");
+    const kept = () => sql(`SELECT liked, better, way FROM opinion WHERE quiz_id = '${quizId}'`), began = Date.now();
+    expect([await page.locator(".finish button").allInnerTexts(), await page.locator("dialog[open]").count()]).toEqual([["Play again", "More"], 0]);
+    await asks.getByText("How did you like the game?").waitFor({ state: "attached", timeout: 15_000 });
+    expect(Date.now() - began).toBeGreaterThan(6000); // they saw how it went
+    expect(await asks.locator("[type=submit]").isDisabled()).toBe(true); // nothing is said yet
+    await taps("I loved it");
+    await taps("It was too easy");
     expect(await field.inputValue()).toBe("I loved it. It was too easy");
-    await sends("I loved it").click(); // a second tap takes it out
-    await sends("Next").click();
-    await card.getByText("How could we make the game even more interesting?").waitFor();
+    await taps("I loved it"); // a second tap takes it out
+    await taps("Next");
+    await asks.getByText("How could we make the game even more interesting?").waitFor({ state: "attached" });
     expect([await field.inputValue(), await kept()]).toEqual(["", [{ liked: "It was too easy", better: null, way: "alone" }]]);
-    await page.reload(); // goes on where they were
-    await card.getByText("How could we make the game even more interesting?").waitFor();
+    await page.reload(); // goes on where they were, as they leave the page
+    await button(page, "Play again").click();
+    await asks.getByText("How could we make the game even more interesting?").waitFor({ state: "attached" });
     await field.fill("Songs");
-    await sends("More pictures").click();
-    await sends("Send").click();
-    await card.getByText("Thank you!").waitFor();
+    await taps("More pictures");
+    await taps("Send");
+    await page.locator("dialog", { hasText: "Thank you!" }).waitFor({ state: "attached" });
     expect(await kept()).toEqual([{ liked: "It was too easy", better: "Songs. More pictures", way: "alone" }]);
+    await plays(page); // what they had pressed came by itself
     await button(page, "Play again").click();
     await plays(page);
-    await button(page, "Play again").waitFor();
-    expect(await card.count()).toBe(0);
-  })));
+    expect(await asks.count()).toBe(0);
+  })), 60_000);
 
-  test("whoever passes the two questions over is not asked again; who did neither, as the next game came, is asked once more", () => visit((page) => withQuiz(async (quizId) => {
-    const kept = (value: object) => page.evaluate((value) => localStorage.setItem("bq:opinion", value), JSON.stringify(value)), card = page.locator(".opinion");
-    await startsAlone(page, quizId);
-    await kept({ at: 0, games: ["123456-1"] }); // the next game came before they said anything
+  test("whoever passes the two questions over goes where they were going, and is not asked again; who could do neither in two games, as the next one came, is left alone too", () => visit((page) => withQuiz(async (quizId) => {
+    const asks = page.locator("dialog .opinion"), at0 = (games: string[]) => over(page, JSON.stringify({ at: 0, games }));
+    const code = await startsAlone(page, quizId);
+    await at0(["123456-1", "123456-2"]);
     await plays(page);
-    await card.waitFor();
     await button(page, "Play again").click();
+    await page.locator("button.tile").first().waitFor();
+    await at0(["123456-1"]); // once more
     await plays(page);
-    await button(page, "Play again").waitFor();
-    expect(await card.count()).toBe(0);
-    await kept({ at: 0, games: [] });
-    await page.reload();
-    await card.getByRole("button", { name: "No, thanks" }).click();
-    await card.waitFor({ state: "detached" });
-    await page.reload();
-    await button(page, "Play again").waitFor();
-    expect([await card.count(), await sql(`SELECT 1 FROM opinion WHERE quiz_id = '${quizId}'`)]).toEqual([0, []]);
-  })));
+    await page.locator(".play-top .back").click();
+    await asks.locator("button", { hasText: "No, thanks" }).dispatchEvent("click");
+    await at(page, "/en/");
+    await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".end-acts").waitFor({ timeout: 15_000 });
+    await page.locator(".play-top .back").click();
+    await at(page, "/en/");
+    expect([await asks.count(), await sql(`SELECT 1 FROM opinion WHERE quiz_id = '${quizId}'`)]).toEqual([0, []]);
+  })), 60_000);
 
   test("the end of a game alone makes one offer without an account; signed in, that game is kept and on the leaderboard, with its place among the ones beside it, and so are the next ones", () => visit((page) => withQuiz(async (quizId, board) => {
     const code = await startsAlone(page, quizId), card = end(page);
+    await over(page);
     await plays(page);
-    // It asks for nothing: the next game, or another one, is there as well.
+    // The end asks for nothing: the offer is behind a button, as another game is.
     await button(page, "Play again").waitFor();
+    expect(await page.locator("dialog[open]").count()).toBe(0);
+    await more(page, "Keep your score?");
+    await card.getByRole("button", { name: "Sign in" }).waitFor();
     expect([await card.getByRole("button").allInnerTexts(), await card.locator(".my-rank").count()]).toEqual([["Sign in"], 0]);
     await card.getByRole("button", { name: "Sign in" }).click();
     await page.getByText("Sign in and your score is saved and added to the leaderboard.").waitFor();
@@ -1110,11 +1120,13 @@ describe("in a game", () => {
     await page.goto(`${SITE}/en/${code}`);
     await page.reload();
     await button(page, "Play again").waitFor({ timeout: 15_000 });
+    await more(page, "Your place");
     await card.getByText("This result is kept in").waitFor();
     expect(await board()).toEqual([]);
+    await closes(page);
     await button(page, "Play again").click();
     await plays(page);
-    await card.locator(".own-place").waitFor();
+    await card.locator(".own-place").waitFor({ state: "attached" }); // it is there by itself, before anybody looks
     expect((await board()).map((r) => r.name)).toEqual(["Clever Fox"]);
     // A page whose sign-in ended meanwhile, as in another window, removes nothing and says so.
     await page.goto(`${SITE}/en/top/${quizId}`);
@@ -1134,6 +1146,8 @@ describe("in a game", () => {
     await page.getByText("You won't be on the leaderboard.").waitFor();
     expect([await board(), await sql(`SELECT count(*)::int AS n FROM solo_game s JOIN "user" u ON u.id = s.user_id WHERE u.email = '${email}'`)]).toEqual([[], [{ n: 2 }]]);
     await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".end-acts").waitFor({ timeout: 15_000 });
+    await more(page, "Your place");
     await card.getByRole("button", { name: "Put me on the leaderboard" }).waitFor({ timeout: 15_000 });
     expect(await card.locator(".my-rank").count()).toBe(0);
     // Google sent them back without signing them in: the way to their game is still there.
@@ -1146,28 +1160,32 @@ describe("in a game", () => {
     const { code } = (await new Person().send("POST", "/api/online", { quizId })).body, friend = await Seat.player(code, { shown: true });
     await page.goto(`${SITE}/en/${code}`);
     await page.locator(".online-lobby").waitFor();
+    await over(page);
     await callMe(page, "Guest");
     friend.say({ t: "ready" });
     await page.getByRole("button", { name: "Let's start sooner" }).click();
     await page.locator("button.tile:not([disabled])", { hasText: "Noah" }).click({ timeout: 15_000 });
     friend.answer(1); // the question closes once everybody has answered
-    await end(page).getByText("Make an account to keep your points and your place in the ranking.").waitFor({ timeout: 25_000 });
-    expect([await board(), await page.locator("main.finish h1").innerText(), await end(page).locator(".moved").innerText()]).toEqual([[], "You won!", expect.stringMatching(/Your online score[\s\S]*1,020[\s\S]*\+20/)]);
+    await page.locator(".finish .moved").waitFor({ timeout: 25_000 });
+    expect([await board(), await page.locator("main.finish h1").innerText(), await page.locator(".finish .moved").innerText()]).toEqual([[], "You won!", expect.stringMatching(/Your online score[\s\S]*1,020[\s\S]*\+20/)]);
     // The other one wants to play them again, and they see it beside their own button for that.
     const again = (await new Person().send("POST", "/api/online/again", { code, id: friend.joined!.id, token: friend.joined!.token })).body.code;
     await page.locator(".rematch").getByText(`${friend.name} wants a rematch!`).waitFor();
+    await more(page, "Keep your score?");
+    await end(page).getByText("Make an account to keep your points and your place in the ranking.").waitFor();
     await end(page).getByRole("button", { name: "Sign in" }).click();
     await makesAccount(page);
     await end(page).getByRole("button", { name: "Save" }).waitFor();
     expect(await end(page).locator("#name").inputValue()).toBe("Guest"); // as they were called in the game
     await end(page).getByRole("button", { name: "Save" }).click();
     await end(page).locator(".my-rank li.me", { hasText: /Guest\s*You\s*1,020/ }).waitFor();
-    const [row, ...more] = await board();
-    expect([row.name, row.alone, more]).toEqual(["Guest", false, []]);
+    const [row, ...rest] = await board();
+    expect([row.name, row.alone, rest]).toEqual(["Guest", false, []]);
     expect(row.score).toBeGreaterThan(500);
     await end(page).getByRole("button", { name: "How do I move up?" }).click();
-    await page.locator("dialog").getByText("From third place on, points are lost.").waitFor();
-    await page.locator("dialog .dialog-close").dispatchEvent("click");
+    await page.locator("dialog").getByText("From third place on, points are lost.").last().waitFor();
+    await page.locator("dialog:has(.rank-up) .dialog-close").last().dispatchEvent("click");
+    await closes(page);
     await button(page, "I want a rematch").click();
     await at(page, `/en/${again}`);
   })), 60_000);
@@ -1774,11 +1792,13 @@ describe("the page a game is hosted from", () => {
     await button(page, "Play again").waitFor();
     expect(await page.getByText("The players suggest").count()).toBe(0);
     dan.say({ t: "suggest", quizId: "rc-people-david-1" });
-    const one = page.locator(".suggested .pick-list button");
-    await one.waitFor();
-    expect(await one.innerText()).toMatch(/David[\s\S]*Dan[\s\S]*1/);
+    const one = page.locator(".suggested .pick-list button"), pick = page.getByRole("button", { name: "Pick the next game" });
+    await pick.locator(".votes", { hasText: "1" }).waitFor(); // the button says that there is one
+    await pick.click();
+    await one.waitFor({ state: "attached" });
+    expect(await one.textContent()).toMatch(/David[\s\S]*Dan[\s\S]*1/);
     await Bun.sleep(550); // sooner, a press is taken for what lay there before
-    await one.click();
+    await one.dispatchEvent("click");
     await dan.until((s) => s.view!.phase === "lobby" && s.view!.title.en.startsWith("David"));
     await one.waitFor({ state: "detached" });
   }));
@@ -2278,7 +2298,8 @@ describe("sharing a quiz", () => {
       // At the end they can send it on: the same link, and nothing that only its maker may do.
       await page.locator("button", { hasText: "Noah" }).click({ timeout: 15_000 });
       await page.locator("button.go").first().click();
-      await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
+      await button(page, "More").click();
+      await page.locator(".end-more .pick", { hasText: "Share" }).dispatchEvent("click");
       expect(await linkIn(page)).toBe(link);
     });
   });
@@ -2313,7 +2334,8 @@ describe("sharing a quiz", () => {
     boss.next(); // closes it, whatever it asks for: one tap isn't an answer to every question
     await boss.until((s) => s.view!.phase !== "open");
     boss.say({ t: "end" });
-    await page.locator("main.finish").getByRole("button", { name: "Share", exact: true }).click();
+    await button(page, "More").click();
+    await page.locator(".end-more .pick", { hasText: "Share" }).dispatchEvent("click");
     expect(await linkIn(page)).toBe(`${SITE}/en/play`);
   }));
 

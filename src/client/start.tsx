@@ -68,8 +68,8 @@ export function useScreen(at: string, busy: boolean) {
 }
 
 /** One of the answers, as a large card. `usual`: the one that stands out. */
-export const Pick = ({ icon, title, hint, usual, busy, onClick, children }: { icon: IconName; title: string; hint: string; usual?: boolean; busy?: boolean; onClick: (e: MouseEvent) => void; children?: ComponentChildren }) => (
-  <button type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={onClick}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{children}</span><Icon name="next" /></button>
+export const Pick = ({ icon, title, hint, usual, busy, onClick, children }: { icon: IconName; title: string; hint?: string; usual?: boolean; busy?: boolean; onClick: (e: MouseEvent) => void; children?: ComponentChildren }) => (
+  <button type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={onClick}><Icon name={icon} /><span><b>{title}</b>{hint && <small>{hint}</small>}{children}</span><Icon name="next" /></button>
 );
 
 const SHAPES = ["M128 40 226 210H30z", "M128 24 232 128 128 232 24 128z", "M128 28a100 100 0 1 0 0 200 100 100 0 0 0 0-200z", "M40 40h176v176H40z"];

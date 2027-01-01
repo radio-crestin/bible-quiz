@@ -50,7 +50,7 @@ function useBoard(quizId: string | undefined) {
 }
 
 /** What an online game did to somebody's place among all: their points run up or down to what they have now. */
-function Moved({ rating: { from, to } }: { rating: Moved }) {
+export function Moved({ rating: { from, to } }: { rating: Moved }) {
   const now = useCount(to, from, 1100, 500), by = to - from;
   return (
     <div class={`moved ${by < 0 ? "down" : "up"}`}>
@@ -61,21 +61,21 @@ function Moved({ rating: { from, to } }: { rating: Moved }) {
   );
 }
 
-/** At the end of a game played alone or online: one offer to whoever has no account; else where they stand among all, and that the game is kept. It lies under the buttons, so that nothing moves away from the finger. */
+/** At the end of a game played alone or online: one offer to whoever has no account; else where they stand among all, and that the game is kept. It stands in a window of its own; what it does for the player by itself, it does before anybody opens that. */
 export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign }: { view: View; score: number; kept: ReturnType<typeof useKept>; onSign: (ranked: boolean) => void }) {
   const alone = view.way === "alone", board = useBoard(view.battle ? undefined : view.quizId), // a battle is won by regions, and is on no quiz's leaderboard
     counts = board === true && score > 0, rating = view.me!.rating;
   if (who === undefined || board === null || (!alone && !rating)) return null;
   if (!who) return (
-    <section class="card end-card pop">
-      {rating ? <><Moved rating={rating} /><p>{t.keepRating}</p></> : <><h2>{t.scoreAsk}</h2><p>{counts ? t.endOffer : t.endOfferKept}</p></>}
+    <section class="end-card">
+      <h2>{t.scoreAsk}</h2><p>{rating ? t.keepRating : counts ? t.endOffer : t.endOfferKept}</p>
       <button type="button" class="btn" onClick={() => onSign(counts || Boolean(rating))}>{t.signIn}</button>
       {counts && alone && <p class="fine">{fill(t.soloHalf, { half: num(countedAlone(score)), all: num(score) })}</p>}
     </section>
   );
   return (
-    <section class="card end-card pop">
-      {rating && <Moved rating={rating} />}
+    <section class="end-card">
+      {!rating && <h2>{t.placeMine}</h2>}
       <Ranked key={who.id} view={view} who={who} counts={counts} />
       {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => void keep()}>{t.again}</button></p>
         : kept && <p class="fine" role="status"><Icon name="check" /> {t.soloKept} <a class="link" href="/results">{t.myResults}</a></p>}
