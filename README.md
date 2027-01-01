@@ -57,7 +57,7 @@ Open http://127.0.0.1:8787. The site has the quizzes of Resurse Creștine, and b
 ### Check a change
 
 ```sh
-bun run check                          # the types
+bun run check                          # the types, of the site and of the app
 bun run test:full                      # the types and every test, on a site of its own
 bun run test:full tests/live.test.ts   # only some of the tests; plain `bun test` is only for those that need no site
 bun run test:release                   # the most important tests, in a few minutes: what each release passes

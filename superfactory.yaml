@@ -14,5 +14,6 @@ dev:
     run: bunx vite home/public --host 127.0.0.1 --port $PORT --strictPort
     reload: hot
     for: "home/public: the page at versete-biblice.ro, files only"
+# A change of a screen is one in the app for phones too, and is looked at there: docs/app.md, "A new screen, or a new way to play".
 tests:
   full: bun run test:release # the types, the build and the tests of what a mistake would hurt most, in parts side by side; every test: bun run test:full, by hand

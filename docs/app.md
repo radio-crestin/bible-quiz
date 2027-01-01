@@ -33,7 +33,15 @@ EXPO_PUBLIC_SITE=http://127.0.0.1:8787 bunx expo run:android   # with the site o
 
 `app/android` and `app/ios` are made from `app/app.json` by these, and are not in the repository. After a change to a style sheet or a screen the app shows it at once.
 
-`bun test tests/app-look.test.ts` says whether the app understands the style sheets: after a new kind of rule in them, add it there.
+## A new screen, or a new way to play
+
+The website and the app are released together, so each change of a screen or a style sheet is a change in the app. Whoever makes it looks at it there too, before the pull request. It takes a few minutes:
+
+1. `bun run check` and `bun test tests/app.test.ts tests/app-look.test.ts`. They fail for a page that the app doesn't have, for a word in a style sheet that it doesn't know, and for code that only a browser can run; each says what to do.
+2. The site (`bun run dev`) and the app beside it, as above. The first build takes some minutes; after that the app shows a change at once.
+3. `bun run beside /en/play /en/quiz/rc-people-adam-1`: a picture for each page, with the app on the left and the website on the right, in `.local/beside`. What comes only later in a game, play it in the app.
+
+A new page goes in `src/client/app.tsx`, which both have. In `main.tsx` are only those that stay on the website. Where the app draws something wrongly, mend the app: `app/look.ts` for a word of a style sheet, `app/browser.ts` for something a browser has.
 
 ## A release of the website is one of the app
 

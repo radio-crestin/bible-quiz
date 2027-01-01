@@ -1,0 +1,50 @@
+/**
+ * Pages of the app beside the same pages of the website, at the same size, a picture each in .local/beside: `bun run beside /en/play /en/quiz/rc-people-adam-1`.
+ * It needs the site (`bun run dev`), and the app open on an Android emulator or an iPhone simulator: docs/app.md.
+ */
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { APP, APP_SCHEME } from "../src/shared/app";
+
+const { PORT = "8787", SITE = `http://127.0.0.1:${PORT}` } = process.env, pages = process.argv.slice(2), TO = ".local/beside";
+if (!pages.length) throw new Error("Which pages? bun run beside /en/play /en/quizzes");
+const run = async (...all: string[]) => { const its = Bun.spawn(all, { stdout: "pipe", stderr: "ignore" }), out = Buffer.from(await new Response(its.stdout).arrayBuffer()); return (await its.exited) ? null : out; };
+const said = async (...all: string[]) => String((await run(...all).catch(() => null)) ?? "");
+
+/** A phone that is on: how large it is in points, what its bars take, and how it opens a page and is photographed. */
+interface Phone { wide: number; high: number; dots: number; top: number; bottom: number; open(link: string): Promise<unknown>; photo(): Promise<Buffer | null> }
+async function android(): Promise<Phone | null> {
+  const name = /^(\S+)\tdevice$/m.exec(await said("adb", "devices"))?.[1], shell = (...all: string[]) => said("adb", "-s", name!, "shell", ...all);
+  if (!name) return null;
+  const [size, density, bars] = await Promise.all([shell("wm", "size"), shell("wm", "density"), shell("dumpsys", "window")]);
+  const [, x, y] = /(\d+)x(\d+)\s*$/.exec(size)!.map(Number) as [number, number, number], dots = Number(/(\d+)\s*$/.exec(density)![1]) / 160;
+  const edge = (type: string, n: 1 | 2) => Number(new RegExp(`type=${type} .*?frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\]`).exec(bars)?.[n] ?? NaN);
+  await run("adb", "-s", name, "reverse", `tcp:${new URL(SITE).port}`, `tcp:${new URL(SITE).port}`);
+  return { wide: x / dots, high: y / dots, dots, top: (edge("statusBars", 2) || 0) / dots, bottom: (y - (edge("navigationBars", 1) || y)) / dots, open: (link) => shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", link, APP), photo: () => run("adb", "-s", name, "exec-out", "screencap", "-p") };
+}
+async function iphone(): Promise<Phone | null> {
+  const name = /\(([0-9A-F-]{36})\) \(Booted\)/.exec(await said("xcrun", "simctl", "list", "devices", "booted"))?.[1];
+  if (!name) return null;
+  const [dots, x, y] = (await Promise.all(["SCALE", "WIDTH", "HEIGHT"].map((one) => said("xcrun", "simctl", "getenv", name, `SIMULATOR_MAINSCREEN_${one}`)))).map(Number) as [number, number, number], file = join(TO, "iphone.png");
+  // Else it asks each time whether the app may open the link.
+  await run("xcrun", "simctl", "spawn", name, "defaults", "write", "com.apple.launchservices.schemeapproval", `com.apple.CoreSimulator.CoreSimulatorBridge-->${APP_SCHEME}`, "-string", APP);
+  return { wide: x / dots, high: y / dots, dots, top: 62, bottom: 34, open: (link) => run("xcrun", "simctl", "openurl", name, link), photo: async () => ((await run("xcrun", "simctl", "io", name, "screenshot", file)) ? Buffer.from(await Bun.file(file).arrayBuffer()) : null) };
+}
+
+await mkdir(TO, { recursive: true });
+const phone = (await android()) ?? (await iphone());
+if (!phone) throw new Error("No emulator and no simulator is on: docs/app.md says how to open the app on one");
+const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch()), { wide, high, dots, top, bottom } = phone;
+const site = await browser.newPage({ viewport: { width: Math.round(wide), height: Math.round(high) }, deviceScaleFactor: dots, isMobile: true, hasTouch: true }), both = await browser.newPage({ viewport: { width: 2 * Math.round(wide) + 20, height: Math.round(high) }, deviceScaleFactor: 2 });
+await (await site.context().newCDPSession(site)).send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top, bottom, left: 0, right: 0 } } as never);
+for (const page of pages) {
+  await Promise.all([phone.open(`${APP_SCHEME}:/${page}`), site.goto(SITE + page, { waitUntil: "networkidle" })]);
+  await Bun.sleep(1500); // what comes in with a movement stands
+  const [its, web] = await Promise.all([phone.photo(), site.screenshot()]), name = join(TO, `${page.replace(/^\/+|\/+$/g, "").replaceAll("/", "-") || "home"}.png`);
+  if (!its) throw new Error("The phone gave no picture");
+  await both.setContent(`<style>body { display: flex; gap: 20px; margin: 0; background: #fff; } img { width: ${Math.round(wide)}px; height: ${Math.round(high)}px; }</style>${[its, web].map((one) => `<img src="data:image/png;base64,${one.toString("base64")}">`).join("")}`);
+  await both.screenshot({ path: name });
+  console.log(`${name}: the app on the left, the website on the right`);
+}
+await browser.close();

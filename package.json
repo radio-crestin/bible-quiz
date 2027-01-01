@@ -9,10 +9,11 @@
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "vite build",
-    "check": "tsc --noEmit",
+    "check": "bun app/sheets.ts app/.made && tsc --noEmit && tsc --noEmit -p app",
     "test": "bun test src/host tests",
     "test:full": "bun scripts/test-full.ts",
     "test:release": "bun scripts/test-release.ts",
+    "beside": "bun scripts/beside.ts",
     "load": "bun scripts/load/run.ts",
     "start": "bun src/server.ts",
     "prepare-site": "bun src/prepare.ts"

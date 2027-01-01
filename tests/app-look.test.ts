@@ -191,6 +191,16 @@ test("all of the website's own style sheets can be read", async () => {
   }
 });
 
+/** What a browser asks for and a phone does by itself, or has no need of. */
+const LEFT = "-webkit-box-orient -webkit-font-smoothing -webkit-tap-highlight-color -webkit-touch-callout -webkit-user-select accent-color background-repeat border-start-end-radius border-start-start-radius box-sizing counter-increment counter-reset cursor field-sizing grid-area grid-row grid-template-areas isolation mask mask-image overflow-wrap overscroll-behavior resize scroll-margin scroll-margin-block scroll-margin-bottom scroll-margin-top scroll-padding scroll-padding-bottom scrollbar-gutter scrollbar-width stroke-dasharray text-indent text-overflow text-underline-offset touch-action user-select vertical-align".split(" ");
+test("a new word in the style sheets is known to the app, or is left to browsers on purpose", async () => {
+  const say = (await Bun.file("app/look.ts").text()).split("say(name: string, raw: string) {")[1]!.split("\n  }\n")[0]!, known = new Set([...say.matchAll(/case "([\w-]+)"/g)].map(([, name]) => name!));
+  expect(known.size).toBeGreaterThan(80);
+  const said = new Set((await sheetOf()).rules.flatMap(({ says }) => says.map(([name]) => name)).filter((name) => !name.startsWith("--")));
+  // One is here? Say in app/look.ts what it is on a phone, and look at it there beside the website (docs/app.md). Only a word that changes nothing on a phone goes into LEFT.
+  expect([...said].filter((name) => !known.has(name) && !LEFT.includes(name))).toEqual([]);
+});
+
 test("what stands in groups, one in another, has keys of its own, which stay when a part before it goes", () => {
   const keys = (shows: boolean) => flat([h("p", null), h(Fragment, null, shows && h("i", null), h("b", null), h(Fragment, null, h("u", null), h("s", null))), h("a", null), h("em", { key: "own" })]).map((one) => [(one as ReactElement).type, (one as ReactElement).key]);
   const all = keys(true);

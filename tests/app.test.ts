@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { expo } from "../app/app.json";
 import { SETTINGS } from "../src/settings";
 import { APP, APP_LINKS, APP_SCHEME, FROM_APP } from "../src/shared/app";
@@ -42,4 +45,31 @@ test("a game's link and a quiz's open in the app; signing in, the big screen and
   const opens = (path: string) => APP_LINKS.some((link) => new RegExp(`^${link.replaceAll("?", "[^/]").replace("*", ".*")}$`).test(path));
   for (const path of ["/123456", "/en/123456", "/quiz/rc-people-david-1", "/en/quiz/rc-people-david-1"]) expect([path, opens(path)]).toEqual([path, true]);
   for (const path of ["/", "/en", "/login", "/en/login", "/consent", "/new-password", "/screen/123456", "/host/123456", "/panel", "/quizzes", "/mcp", "/api/auth/callback/google", "/api/auth/oauth2/authorize", "/assets/index.js"]) expect([path, opens(path)]).toEqual([path, false]);
+});
+
+/** The code of the screens as the app has it: each file that src/client/app.tsx leads to, and "x.native.ts" in the place of "x.ts". */
+async function inApp(from = "src/client/app.tsx", all = new Map<string, string>()): Promise<Map<string, string>> {
+  const beside = [".native.ts", ".native.tsx", "", ".ts", ".tsx"], at = (path: string) => beside.map((end) => path + end).find((one) => existsSync(one) && /\.tsx?$/.test(one));
+  if (all.has(from)) return all;
+  const code = await Bun.file(from).text();
+  all.set(from, code);
+  for (const [, to] of code.matchAll(/^(?:import|export)\b(?! type\b)[^"\n]*"(\.[^"]+)"/gm)) { const file = at(join(dirname(from), to!)); if (file && !file.startsWith("app/")) await inApp(file, all); }
+  return all;
+}
+test("the screens ask for nothing that only a browser has", async () => {
+  const files = await inApp(), given = (await Promise.all(["browser", "sound"].map((one) => Bun.file(`app/${one}.ts`).text()))).join("\n");
+  expect(files.size).toBeGreaterThan(60);
+  expect([...files].filter(([, code]) => code.includes("import.meta")).map(([name]) => name)).toEqual([]); // only Vite knows it: such a list of files has a file of its own, with one beside it for the app ("lands.ts", "lands.native.ts")
+  const code = [...files.values()].join("\n"), named = (from: string, ask: RegExp) => new Set([...from.matchAll(ask)].map(([, name]) => name!));
+  // What the language itself has, what React Native and Expo have, what app/browser.ts gives, and our own. Files of one's own are read only on the website.
+  const known = new Set([...(runInNewContext("Object.getOwnPropertyNames(globalThis)") as string[]), ..."AbortController Blob Event File FormData Headers ReadableStream Request TextDecoder TextDecoderStream TextEncoder URL URLSearchParams WebSocket XMLHttpRequest DecompressionStream".split(" "), ...named(given, /\bworld\.(\w+) (?:\?\?)?=/g), ...named(given, /"(\w+Observer)"/g), ...named(given, /^ {2}(\w+): class\b/gm), ...named(given, /^ {2}(Audio)\b/gm), ...named(code, /\bclass (\w+)/g)]);
+  const asked = [...named(code.replace(/"(\w+)" in globalThis \? new \1/g, ""), /\bnew ([A-Z]\w+)\b/g)].filter((name) => !known.has(name));
+  expect(asked).toEqual([]); // give it in app/browser.ts, or do it another way in a file "x.native.ts"
+  const spoken = new Set(["Collator", "DateTimeFormat", "NumberFormat", ...named(given, /^ {2}(\w+): class\b/gm)]); // what the phone's engine has of Intl
+  expect([...named(code, /\bIntl\.(\w+)/g)].filter((name) => !spoken.has(name))).toEqual([]);
+});
+
+test("a new page is in the app too, unless it belongs to those that only the website has", async () => {
+  const desk = (await Bun.file("src/client/main.tsx").text()).split("const DESK: Pages = [")[1]!.split("\n];")[0]!;
+  expect([...desk.matchAll(/\[\/\^\\\/([\w-]+|\()/g)].map(([, name]) => name)).toEqual(["screen", "new-password", "(", "consent", "admin", "panel"]); // the big screen, a link from an email, papers, and where quizzes are made
 });
