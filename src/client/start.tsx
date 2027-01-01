@@ -20,7 +20,7 @@ import { fill } from "./words-look";
 /** How somebody plays: kept in this browser, so that the window opens with what they chose last. */
 interface Choice { way: "friends" | "online" | "alone"; apart: boolean }
 const CHOICE = "bq:start";
-const kept = (): Choice => ({ way: "friends", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
+const kept = (): Choice => ({ way: "alone", apart: false, ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources">>;
 
@@ -79,9 +79,9 @@ function useWays(quiz: Pick<QuizCard, "id" | "public">, { focus = false, onProbl
   ) : (
     <section key="ways" class="ways" role="radiogroup" aria-labelledby="ways">
       <div class="ways-top"><h3 id="ways">{t.howToPlay}</h3></div>
+      {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }), named && <small class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></small>)}
       {option("phone", t.wayFriends, t.wayFriendsHint, way === "friends", () => choose({ way: "friends" }))}
       {quiz.public && option("globe", t.wayOnline, t.wayOnlineHint, way === "online", () => choose({ way: "online" }), waiting > 0 && <em class="live">{counted(waiting, "waiting")}</em>)}
-      {option("person", t.wayAlone, t.wayAloneHint, way === "alone", () => choose({ way: "alone" }), named && <small class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></small>)}
     </section>
   );
   const foot = (
