@@ -1724,7 +1724,7 @@ describe("sharing a quiz", () => {
     await page.locator("dialog .share").waitFor();
     expect(await page.locator("dialog h2").textContent()).toBe("Your quiz is ready!");
     expect(await page.locator("dialog").innerText()).not.toMatch(/public|private|only mine/i);
-    await page.locator("dialog .dialog-close").dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
+    await page.locator("dialog[open] .dialog-close").dispatchEvent("click"); // this browser draws nothing, so it can't tell what a finger would reach
     await page.locator("dialog").waitFor({ state: "detached" });
     expect(await card(page, "First").locator(".state-tag").textContent()).toBe("Only mine");
 
@@ -1749,7 +1749,7 @@ describe("sharing a quiz", () => {
   const linkIn = async (page: Page) => {
     await page.locator("dialog .the-link").waitFor();
     const link = await page.locator("dialog .the-link").inputValue();
-    await page.locator("dialog:has(.the-link) .dialog-close").dispatchEvent("click");
+    await page.locator("dialog[open]:has(.the-link) .dialog-close").dispatchEvent("click");
     await page.locator("dialog .the-link").waitFor({ state: "detached" });
     return link;
   };
@@ -1818,7 +1818,7 @@ describe("sharing a quiz", () => {
     await signUp(page, "Lea");
     await write(page, "Refused");
     await button(page, "Done").click();
-    await page.locator("dialog .dialog-close").dispatchEvent("click");
+    await page.locator("dialog[open] .dialog-close").dispatchEvent("click");
     await page.locator("dialog").waitFor({ state: "detached" });
     await button(page, "Make it public: Refused").click();
     await button(page, "Yes, make it public").click();
@@ -1901,7 +1901,7 @@ describe("the owner's page of a quiz", () => {
       if (one === READY) {
         await shares.click();
         expect(await page.locator("dialog .the-link").inputValue()).toBe(`${SITE}/en/quiz/${one}`);
-        await page.locator("dialog .dialog-close").dispatchEvent("click");
+        await page.locator("dialog[open] .dialog-close").dispatchEvent("click");
       } else expect(await shares.count()).toBe(0); // only its maker opens it to others
       await page.locator(".stand-row").getByRole("link", { name: "Edit" }).click();
       await page.waitForURL(`**/panel/${one}`);
