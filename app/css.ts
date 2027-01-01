@@ -99,7 +99,7 @@ function weigh(parts: Part[]): number {
 /** A selector without what is said in it of other pages too: ":is(body.page, body.desk) .card". */
 const ofHere = (selector: string) => selector.replace(/:(is|not|where)\(([^()]*)\)/g, (all, how, list) => { const left = split(list, /,/).filter((one) => !NOT_HERE.test(one)); return left.length ? `:${how}(${left.join(", ")})` : how === "not" ? "" : all; });
 /** What a browser does by itself, before any style sheet says something. */
-const USUAL = "a { text-decoration: underline; } b, strong { font-weight: bolder; } small { font-size: .8333em; }";
+const USUAL = "a { text-decoration: underline; } b, strong { font-weight: bolder; } small { font-size: .8333em; } dialog { max-width: calc(100vw - 6px - 2em); }";
 export const usual = (): Sheet => { const sheet = read(USUAL, { rules: [], asks: {}, frames: {} }); for (const rule of sheet.rules) rule.weight = -1; return sheet; };
 
 export function read(css: string, sheet: Sheet, at?: string, within?: number): Sheet {

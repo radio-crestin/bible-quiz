@@ -190,6 +190,8 @@ class Reading {
   display = "";
   direction?: string; wrap?: string; flow?: string; wide?: string; tracks?: string; lines?: string;
   its: Record<string, string | undefined> = {};
+  /** The most or the least that a width or a height brought with it, and what was said of that before: the next width takes it back. */
+  lent: { width?: [limit: string, was: unknown]; height?: [limit: string, was: unknown] } = {};
   moves: Record<string, any> = {};
   turned: { translate?: string; rotate?: string; scale?: string; transform?: string } = {};
   readonly screen: Screen;
@@ -219,12 +221,13 @@ class Reading {
   }
   /** A width or a height: also "min(420px, 90%)", which is one of them and the most it may be. */
   length(name: "width" | "height", value: string) {
-    const [, how, inside] = /^(min|max)\((.*)\)$/.exec(value) ?? [], Name = side(name), { box } = this.look;
+    const [, how, inside] = /^(min|max)\((.*)\)$/.exec(value) ?? [], Name = side(name), { box } = this.look, lent = this.lent[name];
+    if (lent) { delete this.lent[name]; if (lent[1] === undefined) delete box[lent[0]]; else box[lent[0]] = lent[1]; }
     if (/^(fit|max|min)-content/.test(value)) return void ((this.its.shrinks = "yes"), delete box[name]);
     if (value === "auto") return void delete box[name];
     if (how) {
       const parts = words(inside!, /,/).map((one) => this.px(one)), whole = parts.find((one) => typeof one === "string"), fixed = parts.filter((one) => typeof one === "number") as number[];
-      if (whole !== undefined && fixed.length) return void ((box[name] = whole), (box[`${how === "min" ? "max" : "min"}${Name}`] = how === "min" ? Math.min(...fixed) : Math.max(...fixed)));
+      if (whole !== undefined && fixed.length) { const limit = `${how === "min" ? "max" : "min"}${Name}`; this.lent[name] = [limit, box[limit]]; return void ((box[name] = whole), (box[limit] = how === "min" ? Math.min(...fixed) : Math.max(...fixed))); }
     }
     this.set(name, value);
   }
@@ -306,7 +309,7 @@ class Reading {
       case "inset-inline": case "inset-block": { const [from, to = from] = words(value), [a, b] = name === "inset-inline" ? ["left", "right"] : ["top", "bottom"]; this.set(a!, from!); this.set(b!, to!); return; }
       case "top": case "right": case "bottom": case "left": if (value === "auto") delete box[name]; else this.set(name, value); return;
       case "width": case "height": this.length(name, value); return;
-      case "min-width": case "min-height": case "max-width": case "max-height": if (value === "none" || value === "auto") delete box[camel(name)]; else if (!/content/.test(value)) this.set(camel(name), value); return;
+      case "min-width": case "min-height": case "max-width": case "max-height": for (const of of ["width", "height"] as const) if (this.lent[of]?.[0] === camel(name)) delete this.lent[of]; if (value === "none" || value === "auto") delete box[camel(name)]; else if (!/content/.test(value)) this.set(camel(name), value); return;
       case "position":
         delete this.look.fixed;
         delete box.position;

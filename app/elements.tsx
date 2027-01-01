@@ -10,6 +10,7 @@ import { Drawing } from "./drawing";
 import { flat, isWord, nothingIn } from "./flat";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving, page } from "./handle";
+import { evenly } from "./measure";
 import { type Look, type Node, type Play, type Way, type World, inRowOf, meets, nodeOf, playOf } from "./look";
 import { Moves, steadyOf } from "./moves";
 import { localPicture } from "./pictures";
@@ -89,8 +90,22 @@ function ownLines({ props }: ReactElement<Props>, node: Node): boolean {
 const keyedAs = (one: ReactNode, i: number) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one);
 const keyed = (all: ReactNode[]) => all.map(keyedAs);
 
-/** Where a line of words breaks: as in a browser, after the last word that has room, or so that all its lines are about as long. */
-const breaks = ({ even }: Look) => ({ textBreakStrategy: even ? "balanced" : "simple", lineBreakStrategyIOS: even ? "push-out" : "none" }) as const;
+/** What an iPhone's lines were broken into, by what they look like: it has no word for lines that are about as long, as Android and browsers do. */
+const evened = new WeakMap<Look, Map<string, string>>();
+/** Words in lines that break as in a browser: after the last word that has room, or so that all of them are about as long. An iPhone says first how wide each line is, and then they are broken anew, in as many lines: so nothing around them moves. */
+function Letters({ look, where, children, ...props }: Props) {
+  const [, again] = useReducer((n: number) => n + 1, 0), all = children as ReactNode[], words = Platform.OS === "ios" && look.even && !look.lines && all.length === 1 && typeof all[0] === "string" ? all[0] : null;
+  let known = evened.get(look);
+  if (words !== null && !known) evened.set(look, (known = new Map()));
+  const now = words === null ? undefined : known!.get(words);
+  return (
+    <Text {...props} numberOfLines={look.lines} textBreakStrategy={look.even ? "balanced" : "simple"} lineBreakStrategyIOS={look.even ? "push-out" : "none"}
+      onTextLayout={words === null || now !== undefined ? undefined : ({ nativeEvent: { lines } }) => { const even = evenly(lines) ?? words; known!.set(words, even); if (even !== words) again(); }}>
+      {/* A line that begins with a sign and not with a letter would stand at the left on an iPhone, wherever its words are told to. */}
+      {Platform.OS === "ios" && !isWord(all[0]) && "\u200b"}<Where.Provider value={where}>{now ?? keyed(all)}</Where.Provider>
+    </Text>
+  );
+}
 /** A line around a box, or just inside of it. An iPhone would draw it over what is in the box, and so over the sign at a corner of an answer: there it is a part of its own. */
 function ringOf(box: Props): { wide: number; colour: string; far: number } | null {
   if (Platform.OS !== "ios") return null;
@@ -114,9 +129,9 @@ function lettersOf(look: Look, box = false): Props {
   return style;
 }
 /** Words, and what stands among them, in one line that breaks where it must. */
-const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode }) => {
+const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode[] }) => {
   const where = useMemo(() => ({ node, inWords: true, in: me }), [node]);
-  return <Text style={lettersOf(node.look)} numberOfLines={node.look.lines} {...breaks(node.look)}><Where.Provider value={where}>{children}</Where.Provider></Text>;
+  return <Letters look={node.look} where={where} style={lettersOf(node.look)}>{children}</Letters>;
 };
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
@@ -175,12 +190,12 @@ const opened = (all: ReactNode[], node: Node, me: Handle): ReactNode[] => all.fl
 /** What is in a box, each at its place: words that lie bare in it get a line of their own. */
 function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
   const { look } = node, lays = look.mode === "flex" || look.mode === "grid", all = lays ? opened(flat(children), node, me) : flat(children), out: ReactNode[] = [];
-  if (lays) for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{one}</Line>); }
+  if (lays) for (const one of all) { if (!isWord(one)) out.push(one); else if (String(one).trim()) out.push(<Line key={`w${out.length}`} node={node} me={me}>{[one]}</Line>); }
   else for (let i = 0; i < all.length; ) {
     let to = i;
     while (to < all.length && goesWithWords(all[to], node)) to++;
     const run = all.slice(i, to);
-    if (run.some(isWord) && !isBlank(run.filter(isWord))) (out.push(<Line key={`w${i}`} node={node} me={me}>{keyed(run)}</Line>), (i = to));
+    if (run.some(isWord) && !isBlank(run.filter(isWord))) (out.push(<Line key={`w${i}`} node={node} me={me}>{run}</Line>), (i = to));
     else if (to > i) (out.push(...run.filter((one) => !isWord(one))), (i = to));
     else out.push(all[i++]);
   }
@@ -364,9 +379,9 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={among(look)} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every((one) => goesWithWords(one, node));
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
-  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={unseen ? { display: "none" } : lettersOf(look, true)} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
+  if (line && !isDrawn(look) && !acts && !moves) return lift(<Letters ref={native} testID={id} {...spoken} look={look} where={worded} style={unseen ? { display: "none" } : lettersOf(look, true)}>{all}</Letters>);
   const ring = ringOf(look.box), framed = ring && <Frame key="frame" box={look.box} ring={ring} />;
-  const what = <Where.Provider value={boxed}>{framed}<Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
+  const what = <Where.Provider value={boxed}>{framed}<Labels.Provider value={tag === "label" ? label.current : null}>{look.cuts ? <Cut edges={look.cuts}>{inside(node, me, children)}</Cut> : line ? <Line node={node} me={me}>{all}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
   const style: Props = { ...(unseen ? { display: "none" } : boxOf(look)), ...(framed && look.box.position === "static" && { position: "relative" }), ...(me.play && playing(me.play, node)), ...(look.sticks !== undefined && { width: "100%", maxWidth: "100%", margin: 0, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, alignSelf: "auto" }) };
@@ -414,13 +429,15 @@ function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: 
 }
 
 export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
-  const { node: { look } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
+  const { node: { look, up } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
   if (look.hidden || !src) return null;
   const known = props.width && props.height ? Number(props.width) / Number(props.height) : ratio;
   const { grey = 0, dark = 0 } = look.faded ?? {}, fades = { position: "absolute", inset: 0 } as const, { shows } = look;
+  // Its height is its own, by its width, unless it takes what the others in a column leave.
+  const own = box.height === undefined && box.aspectRatio === undefined && !(box.flexGrow > 0 && up && !up.look.row);
   // As wide as its place and as high as it then is; its part at so many hundredths lies at as many of its place. One that is too low for its place fills it.
   const moved = shows !== undefined && known && { position: "absolute", width: "100%", minHeight: "100%", aspectRatio: known, top: `${shows}%`, transform: [{ translateY: `${-shows}%` }] } as const, framed = Boolean(look.faded || moved);
-  const picture = <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={moved || (framed ? [fades, { width: "100%", height: "100%" }] : [box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box])} />;
+  const picture = <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={moved || (framed ? [fades, { width: "100%", height: "100%" }] : [own && { aspectRatio: known }, box])} />;
   // An iPhone has no such filter for a picture of ours: what lies over it takes its colours and its light.
   return !framed ? picture : <View style={[box, { overflow: "hidden", isolation: "isolate" }]}>{picture}{grey > 0 && <View style={[fades, { backgroundColor: "#808080", mixBlendMode: "saturation", opacity: grey }]} />}{dark > 0 && <View style={[fades, { backgroundColor: "#000", opacity: dark }]} />}</View>;
 }
@@ -465,8 +482,10 @@ function Writing({ tag, ref, ...props }: Props) {
   if (props.name && form) form.fields.set(props.name, value);
   if (look.hidden) return null;
   // An iPhone makes a field higher as more lines are written in it, but not always: there its words lie unseen behind it, and it is as high as they are.
-  const grows = Platform.OS === "ios" && tag === "textarea", { paddingTop = 0, paddingRight = 0, paddingBottom = 0, paddingLeft = 0, maxHeight } = look.box;
-  const box = [boxOf(look), /* code that makes a field as high as its words needs not here, where it grows by itself */ me.own.height !== undefined && { height: undefined }, wrong ? { borderColor: "#b3132b" } : null, near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }];
+  const grows = Platform.OS === "ios" && tag === "textarea", { paddingTop = 0, paddingRight = 0, paddingBottom = 0, paddingLeft = 0, maxHeight, minHeight = 0, borderWidth = 0 } = look.box;
+  // A line of it is as high as the style sheet says, and not only as its letters are: said as its least height, as a line of its own would push the letters up.
+  const least = tag === "input" && look.box.height === undefined && { minHeight: Math.max(minHeight, look.text.lineHeight + paddingTop + paddingBottom + 2 * borderWidth) };
+  const box = [boxOf(look), least, /* code that makes a field as high as its words needs not here, where it grows by itself */ me.own.height !== undefined && { height: undefined }, wrong ? { borderColor: "#b3132b" } : null, near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }];
   // Only to be read, as a link that is shared: it begins at its beginning, and ends where the room does.
   if (props.readOnly) return <View ref={(one) => { me.native = one; }} testID={props.id ?? props.class} style={[boxOf(look), { justifyContent: "center" }]}><Text aria-label={props["aria-label"]} numberOfLines={1} style={[look.text, { lineHeight: undefined }]}>{value}</Text></View>;
   const field = <TextInput ref={(one) => { input.current = one; if (!grows) me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, letterSpacing: look.text.letterSpacing ?? 0 /* an iPhone gives a new field what the last one had */, textAlignVertical: tag === "textarea" ? "top" : "center" }, grows ? { position: "absolute", inset: 0, paddingTop, paddingBottom } : box, /* Android has its own at the "start", which counts before "left" */ { paddingStart: paddingLeft, paddingEnd: paddingRight }]} /* As in a browser: what a window asks for first has the cursor. A page does not bring the keys up by itself. */ autoFocus={Boolean(props.autoFocus) && windows.open > 0} value={value} editable={!props.disabled} multiline={tag === "textarea"} {...(grows && { scrollEnabled: maxHeight !== undefined })}
@@ -525,7 +544,7 @@ export function Window({ tag, children, ref, onClose, onCancel: _, onClick: __, 
     <View style={{ position: "absolute", inset: 0, zIndex: 20, paddingBottom: keys }}>
       <Animated.View style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", animationName: { from: { opacity: 0 } }, animationDuration: 200 }}><Pressable aria-hidden style={{ flex: 1 }} onPress={close} /></Animated.View>
       <View pointerEvents="box-none" style={{ flex: 1, justifyContent: low ? "flex-end" : high === undefined ? "center" : "flex-start", alignItems: "center", ...(!whole && { paddingTop: Math.max(screen.top + 8, high ?? 0), paddingBottom: screen.bottom + 8 }) }}>
-        <Animated.View role="dialog" aria-modal aria-label={props["aria-label"]} style={{ width: box.width ?? "100%", ...(whole ? { height: box.height, maxHeight: "100%" } : { maxHeight: "100%" }), animationName: low || whole ? { from: { transform: [{ translateY: screen.height / 2 }], opacity: 0 } } : { from: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.94 }] } }, animationDuration: 300, animationTimingFunction: curve(low || whole ? "cubic-bezier(.2, .8, .3, 1)" : "cubic-bezier(.3, 1.4, .5, 1)") }}><Where.Provider value={where}>{children}</Where.Provider></Animated.View>
+        <Animated.View role="dialog" aria-modal aria-label={props["aria-label"]} style={{ width: box.width ?? "100%", maxWidth: box.maxWidth, ...(whole ? { height: box.height, maxHeight: "100%" } : { maxHeight: "100%" }), animationName: low || whole ? { from: { transform: [{ translateY: screen.height / 2 }], opacity: 0 } } : { from: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.94 }] } }, animationDuration: 300, animationTimingFunction: curve(low || whole ? "cubic-bezier(.2, .8, .3, 1)" : "cubic-bezier(.3, 1.4, .5, 1)") }}><Where.Provider value={where}>{children}</Where.Provider></Animated.View>
       </View>
     </View>
   ) : null);

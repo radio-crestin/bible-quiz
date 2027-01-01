@@ -4,7 +4,7 @@ import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
 import { flat, nothingIn } from "../app/flat";
 import { Matrix } from "../app/handle";
-import { linesOf } from "../app/measure";
+import { evenly, linesOf } from "../app/measure";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
 import { holds, middleOf, ringsOf } from "../app/outline";
 import { sheetOf } from "../app/sheets";
@@ -95,6 +95,12 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
   expect(["turn", "up", "over"].map((name) => last(world, ["div", name]).box.position)).toEqual(["static", "relative", "absolute"]);
 });
 
+test("a window is no wider than a browser lets it be, unless the style sheets say so", () => {
+  const world = made("dialog { width: calc(100vw - 24px); } .whole { max-width: none; }"), { maxWidth, width } = last(world, ["dialog"]).box;
+  expect([width, maxWidth]).toEqual([376, 358]);
+  expect(last(world, ["dialog", "whole"]).box.maxWidth).toBeUndefined();
+});
+
 test("cards held like a fan: each turned, moved and over the next by its own number", () => {
   const world = made(".fan { --h: clamp(100px, calc(100dvh - 600px - var(--less)), 232px); --less: 0px; } .fan li { z-index: calc(5 - var(--far)); transform: translateX(calc(var(--k) * .05 * var(--h))) rotate(calc(var(--k) * 12deg)) scale(calc(1 - var(--far) * .05)); }");
   const card = (k: number) => last(world, ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": Math.abs(k) }]).box;
@@ -157,6 +163,12 @@ test("a shape that is taken back leaves the height to the next rule", () => {
   expect(last(world, ["div"], ["img", "picture"]).box.aspectRatio).toBe(1.5);
   const { aspectRatio, height, width } = last(world, ["div", "small"], ["img", "picture"]).box;
   expect([aspectRatio, height, width]).toEqual([undefined, 200, "100%"]);
+});
+
+test("a width takes back the most that the one before it brought, and leaves what was said of that itself", () => {
+  const world = made("p { width: min(560px, 100%); } .in p { width: 300px; } .most p { max-width: 200px; } .most.in p { width: 400px; } dialog { width: min(500px, 90%); }"), look = (named: string) => { const { width, maxWidth } = last(world, ["div", named], ["p"]).box; return [width, maxWidth]; };
+  expect([look(""), look("in"), look("most"), look("most in")]).toEqual([["100%", 560], [300, undefined], ["100%", 200], [400, 200]]);
+  expect(last(world, ["dialog"]).box.maxWidth).toBe(500);
 });
 
 test("a border for all sides takes back what was said of one", () => {
@@ -268,6 +280,13 @@ test("on the way into a game, pictures are only so high as what a phone's own ed
     return [of(...way, ["button", "cat"]), of(...way, ["button", "pick of-game"], ["span", "its-picture"])].map(Math.round);
   };
   for (const height of [874, 914]) expect(heights(height, 62, 34)).toEqual(heights(height - 62 - 34, 0, 0));
+});
+
+test("an iPhone's lines are made about as long, in as many lines, and those that are so already stay", () => {
+  const said = (...lines: string[]) => lines.map((text) => ({ text, width: text.trim().length * 10 }));
+  expect(evenly(said("Bible games for ", "you and your ", "friends"))).toBe("Bible games\nfor you and\nyour friends");
+  expect(evenly(said("Nobody is in the ranking yet. You can be ", "the first!"))).toBe("Nobody is in the ranking\nyet. You can be the first!");
+  expect([evenly(said("One line")), evenly(said("Create your", "own quiz")), evenly([])]).toEqual([null, null, null]);
 });
 
 test("all of the website's own style sheets can be read", async () => {
