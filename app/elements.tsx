@@ -231,7 +231,9 @@ function useNode(tag: string, props: Props, state?: string): { node: Node; up: A
   me.does.look = () => { const now = hasIn(me, me.node!); if (now !== has.current) (has.current = now), draw(); };
   useLayoutEffect(() => {
     up.in?.kids.add(me);
-    return () => { up.in?.kids.delete(me); tellAround(me); };
+    // What is in something that is lifted over the page is put there anew: until it is, nobody hears that it is gone, or the one that is lifted for what it holds (":has(> .go)") would be let down for it.
+    const moves = up.node && keysOf(up.node).some((key) => world.lifted.has(key));
+    return () => { up.in?.kids.delete(me); if (moves) setTimeout(tellAround, 80, me); else tellAround(me); };
   }, []);
   useLayoutEffect(() => {
     me.does.look();
@@ -275,7 +277,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   me.does.words = () => { const all = (one: Handle): string => [one.does.said?.() ?? "", ...[...one.kids].map(all)].join(""); return all(me); };
   me.does.said = () => flat(children).filter(isWord).join("");
   const spoken = heard(tag, props), id = props.id ?? props.class, native = (one: any) => { me.native = one; };
-  const lift = (what: ReactNode) => (look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
+  const lift = (what: ReactNode) => (look.sticks !== undefined && what ? <Stuck look={look}><Where.Provider value={up}>{what}</Where.Provider></Stuck> : look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
   if (look.hidden) return null;
   if (look.shape) return <Shape look={look} />;
   if (look.rays) return <Light look={look} />;
@@ -290,7 +292,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
-  const style = me.play ? { ...boxOf(look), ...playing(me.play, node) } : boxOf(look);
+  const style: Props = { ...boxOf(look), ...(me.play && playing(me.play, node)), ...(look.sticks !== undefined && { width: "100%", maxWidth: "100%", margin: 0, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, alignSelf: "auto" }) };
   if (acts) {
     const keys = { ref: native, testID: id, ...spoken, disabled: props.disabled, onPress: act, onPressIn: () => press(true), onPressOut: () => press(false), hitSlop: 4, style };
     return lift(moves ? <MovingKey {...keys}>{what}</MovingKey> : <Pressable {...keys}>{what}</Pressable>);
@@ -309,11 +311,20 @@ function Lifted({ children }: { children: ReactNode }) {
   return null;
 }
 
+/** Something that stays in reach at the lower edge, however long the page is: an empty place keeps its room where it was written. */
+function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: ReactNode }) {
+  const [{ x, w, h }, set] = useState({ x: 0, w: 0, h: 0 }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginLeft, marginRight, zIndex = 1 } = box;
+  useOver(<View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex, opacity: w ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}</View>);
+  return <View ref={room} pointerEvents="none" style={{ width, maxWidth, alignSelf, marginLeft, marginRight, height: h }} onLayout={() => { const its = room.current?.getBoundingClientRect(); if (its && (Math.abs(its.x - x) > 0.5 || Math.abs(its.width - w) > 0.5)) set((was) => ({ ...was, x: its.x, w: its.width })); }} />;
+}
+
 const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|role|tag|children|style)/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));
 const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G };
 /** A drawing: an icon, a sign, a QR code. */
 export function Drawing({ tag: _, children, ...props }: Props) {
-  const { node: { look } } = useNode("svg", props), { width = props.width, height = props.height, ...box } = look.box, { viewBox } = props;
+  const { node: { look } } = useNode("svg", props), { viewBox } = props, { width: across, height: down, ...box } = look.box;
+  const [, , wide = 1, high = 1] = String(viewBox ?? "0 0 1 1").split(/[\s,]+/).map(Number), ratio = Number(box.aspectRatio) || wide / high;
+  const width = across ?? (typeof down === "number" ? down * ratio : props.width), height = down ?? (typeof across === "number" ? across / ratio : props.height);
   if (look.hidden) return null;
   const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
   // Inside its own edges, as a browser draws it.

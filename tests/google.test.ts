@@ -148,3 +148,55 @@ test("Claude's sign-in goes on after Google", async () => {
   expect(agreed.body.url).toStartWith(`${redirect}?`);
   expect(new URL(agreed.body.url).searchParams.get("code")).toBeTruthy();
 });
+
+// The app for phones: src/worker/in-app.ts. `phone` is the app, `browser` the one it opens over itself: they share nothing but what the address brings.
+const begins = async (phone: Person) => (await phone.send("POST", "/api/auth/app/begin", {})).body as { proof: string; check: string };
+/** Through Google in the phone's browser, and to where it then leads: into the app. */
+async function inBrowser(browser: Person, check: string, who: object): Promise<URL> {
+  const away = await browser.send("GET", `/api/app/sign-in/google?check=${check}`), google = new URL(away.location!);
+  expect([away.status, google.origin, google.searchParams.get("prompt")]).toEqual([302, "https://accounts.google.com", "select_account"]);
+  const back = await browser.send("GET", `/api/auth/callback/google?${new URLSearchParams({ state: google.searchParams.get("state")!, code: JSON.stringify(who) })}`);
+  return new URL((await browser.send("GET", back.location!.replace(site, ""))).location!);
+}
+const take = (phone: Person, code: string | null, proof: string) => phone.send("POST", "/api/auth/app/take", { code: code ?? "", proof });
+
+test("the app is signed in through the phone's browser, which then is not", async () => {
+  const who = googler(at("telefon")), phone = new Person(site), browser = new Person(site), { proof, check } = await begins(phone);
+  const into = await inBrowser(browser, check, who);
+  expect([into.protocol, into.host]).toEqual(["concurs:", "signed-in"]);
+  expect((await take(phone, into.searchParams.get("code"), proof)).status).toBe(200);
+  expect((await me(phone)).email).toBe(who.email);
+  expect(await me(browser)).toBeNull();
+  const { rows } = await its.pool.query('SELECT count(*)::int AS n FROM session s JOIN "user" u ON u.id = s."userId" WHERE u.email = $1', [who.email]);
+  expect(rows).toEqual([{ n: 1 }]);
+});
+
+test("a code works once, soon, and only for the app that began", async () => {
+  const phone = new Person(site), other = new Person(site), { proof, check } = await begins(phone), theirs = await begins(other);
+  const stolen = (await inBrowser(new Person(site), check, googler(at("furat")))).searchParams.get("code");
+  expect((await take(other, stolen, theirs.proof)).status).toBe(400);
+  expect((await take(phone, stolen, proof)).status).toBe(400); // tried once, it is worth nothing any more
+  expect([await me(other), await me(phone)]).toEqual([null, null]);
+
+  const late = await begins(phone), code = (await inBrowser(new Person(site), late.check, googler(at("tarziu")))).searchParams.get("code");
+  await its.pool.query(`UPDATE verification SET "expiresAt" = now() - interval '1 second' WHERE identifier LIKE 'app-code:%'`);
+  expect((await take(phone, code, late.proof)).status).toBe(400);
+});
+
+test("another app on the phone gets nothing out of a browser that somebody is signed in with", async () => {
+  const email = at("acasa"), browser = await Person.signedUp("acasa", email, site), spy = new Person(site), { proof, check } = await begins(spy);
+  const hand = async (of: string) => new URL((await browser.send("GET", `/api/auth/app/hand?check=${of}`)).location!);
+  for (const of of [check, check, "A".repeat(43)]) expect((await hand(of)).search).toBe("?error=late");
+  expect((await take(spy, "", proof)).status).toBe(400);
+  expect((await me(browser)).email).toBe(email); // and they are not signed out by it
+  expect((await browser.send("GET", "/api/app/sign-in/google?check=short")).status).toBe(404);
+  expect((await browser.send("GET", `/api/app/sign-in/facebook?check=${check}`)).status).toBe(404);
+});
+
+test("a Google account whose email has an account with a password opens nothing in the app either", async () => {
+  const email = at("parola");
+  await Person.signedUp("parola", email, site);
+  const phone = new Person(site), { proof, check } = await begins(phone), into = await inBrowser(new Person(site), check, googler(email));
+  expect([...into.searchParams]).toEqual([["error", "account_not_linked"]]);
+  expect((await take(phone, null, proof)).status).toBe(400);
+});

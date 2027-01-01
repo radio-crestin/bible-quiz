@@ -11,6 +11,7 @@ import { secretOf } from "../sites";
 import { addressIn } from "../shared/address";
 import { appleSecret, leaveApple } from "./apple";
 import { takeKeys } from "./hosting";
+import { inApp } from "./in-app";
 import { resetMail, send } from "./mail";
 import { lockOut } from "./people";
 
@@ -141,6 +142,7 @@ function create(env: Env, origin: string) {
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo", "/oauth2/create-client", "/oauth2/update-client"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last two: assistants register by themselves the last: a key given before the scopes below could still ask who the person is
     plugins: [
+      inApp(),
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/login",

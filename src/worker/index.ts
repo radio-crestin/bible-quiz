@@ -25,6 +25,7 @@ import { accountKey, newSecret, secretHash } from "./hashes";
 import { headIn } from "./head";
 import { factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
+import { appSignIn } from "./in-app";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
@@ -196,6 +197,7 @@ async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () =
  */
 const SIGN_IN = new Set([
   "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET callback/apple", "POST callback/apple", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "POST app/begin", "GET app/hand", "POST app/take",
   "GET .well-known/oauth-authorization-server", "GET jwks", "POST oauth2/register", "GET oauth2/authorize", "POST oauth2/authorize", "GET oauth2/public-client", "POST oauth2/consent",
   "POST oauth2/token", "POST oauth2/revoke", "POST oauth2/introspect",
 ]);
@@ -228,6 +230,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
+/** Google or Apple, for the app for phones: src/worker/in-app.ts. The app is this site's alone, not that of the other domains. */
+app.get("/api/app/sign-in/:way", async (c) => (c.env.SITE ? c.json({ error: "missing" }, 404) : appSignIn(authFor(c.env, originOf(c)), c.req.param("way"), c.req.query("check"), c.req.raw.headers)));
 /** Whether the site has a newer version of the app's screens than the app that asks: src/worker/updates.ts. */
 app.get("/api/app/updates", (c) => updateFor(c.req.raw, (path) => c.env.ASSETS.fetch(new Request(new URL(path, originOf(c)))), originOf(c)));
 

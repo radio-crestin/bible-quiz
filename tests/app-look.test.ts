@@ -27,6 +27,7 @@ test("the rule that counts is the one that would count in a browser", () => {
   expect(last(world, ["body", "page"], ["p", "c"]).text.color).toBe("#444");
   expect(last(world, ["body", "stage"], ["p", "c"]).text.color).toBe("#555");
   expect(last(world, ["div"], ["p", "", undefined, { color: "#777" }]).text.color).toBe("#777");
+  expect(last(made(".a { width: auto !important; } .b .a { width: 100%; }"), ["div", "b"], ["p", "a"]).box.width).toBeUndefined();
 });
 
 test("what is in an element, and what stands beside it, can be asked for", () => {

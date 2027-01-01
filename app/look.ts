@@ -22,6 +22,8 @@ export interface Look {
   spreads?: "even" | "rest";
   /** Its turn among those beside it, and whether it takes a whole line of a grid. */
   order?: number; whole?: boolean;
+  /** It stays in sight, so far from the lower edge of the screen. */
+  sticks?: number;
   /** Its height is known. */
   firm?: boolean;
   /** A number stands before each of its children. */
@@ -41,7 +43,7 @@ interface Env { /** How wide what measures its own inside is. */ holder?: number
 type Attrs = Record<string, string>;
 
 export interface Node { tag: string; id?: string; classes: string[]; attrs: Attrs; up: Node | null; env: Env; look: Look; kids: Map<string, Node>; world: World; /** Inside a line of words, where a part has no place of its own. */ words?: { node: Node; inWords: true }; box: { node: Node; inWords: false } }
-export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** Those that may stand elsewhere than they were written. */ placed: Set<string>; /** And those that look otherwise by what stands beside them: by themselves, or by what they are in. */ beside: Set<string>; lined: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
+export interface World { screen: Screen; find: (tag: string, classes: string[]) => Rule[]; frames: Sheet["frames"]; moving: Set<string>; /** Those that may be lifted over the page. */ lifted: Set<string>; /** Those that may stand elsewhere than they were written. */ placed: Set<string>; /** And those that look otherwise by what stands beside them: by themselves, or by what they are in. */ beside: Set<string>; lined: Set<string>; /** What a rule asks of an element beside its tag and its names. */ attrs: Set<string>; asks: Sheet["asks"]; /** Which elements are asked what is in them, by their names; and the names that are asked for. */ askers: Map<string, Set<string>>; wanted: Set<string>; meets: (at: string) => boolean }
 
 export const REM = 18;
 const FAMILIES: [like: RegExp, family: string | undefined][] = [[/Rubik|--loud/, "Loud"], [/Atkinson|--calm|Numbers/, "Calm"], [/monospace/, "monospace"]];
@@ -281,6 +283,7 @@ class Reading {
         if (value === "absolute") box.position = "absolute";
         else if (value === "fixed") (box.position = "absolute"), (this.look.fixed = true);
         else if (value !== "static") box.position = "relative";
+        this.its.sticks = value === "sticky" ? "yes" : undefined;
         return;
       case "z-index": if (value !== "auto") box.zIndex = Number(value); return;
       case "overflow": case "overflow-x": case "overflow-y": {
@@ -425,7 +428,7 @@ export function meets(node: Bare, parts: Part[], at = parts.length - 1): boolean
 
 /** The rules that hold on this screen, by the last thing each asks for: so that few are looked at for one element. */
 export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
-  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), placed = new Set<string>(), beside = new Set<string>(), lined = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
+  const by = new Map<string, Rule[]>(), order = new Map<Rule, number>(), moving = new Set<string>(), placed = new Set<string>(), lifted = new Set<string>(), beside = new Set<string>(), lined = new Set<string>(), known = new Map<string, Rule[]>(), asked = new Map<string, boolean>();
   const one = (at: string): boolean => at.split(/\s+and\s+/).every((ask) => {
     const [, name, value] = /\(\s*([\w-]+)\s*:\s*([^)]+)\)/.exec(ask) ?? [];
     if (!name) return /^(screen|all)$/.test(ask.trim());
@@ -451,6 +454,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   for (const parts of Object.values(asks)) (needs(parts), (parts.at(-1)!.state ? parts.at(-1)!.state!.map((name) => `:${name}`) : keys(parts.at(-1)!)).forEach((key) => wanted.add(key)));
   for (const { parts, says } of rules) if (says.some(([name, value]) => /^(animation|transition)$/.test(name) && value !== "none")) for (const key of keys(parts.at(-1)!)) moving.add(key);
   for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "position" && /absolute|fixed/.test(value)) || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
+  for (const { parts, says } of rules) if (says.some(([name, value]) => name === "position" && /sticky|fixed/.test(value))) for (const key of keys(parts.at(-1)!)) lifted.add(key);
   for (const { parts } of rules) parts.forEach((part, i) => {
     if (!part.after && !part.state?.some((name) => BESIDE.test(name))) return;
     if (part.up === ">" && i) for (const key of keys(parts[i - 1]!)) lined.add(key);
@@ -462,7 +466,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
     if (!its) known.set(key, (its = [...new Set(["*", tag, ...classes.map((name) => `.${name}`)].flatMap((one) => by.get(one) ?? []))].sort((a, b) => a.weight - b.weight || order.get(a)! - order.get(b)!)));
     return its;
   };
-  return { screen, find, frames, moving, placed, beside, lined, attrs, asks, askers, wanted, meets };
+  return { screen, find, frames, moving, lifted, placed, beside, lined, attrs, asks, askers, wanted, meets };
 }
 
 const BLOCK_ENDS = new Set(["button", "a", "span", "b", "strong", "small", "em", "i", "label", "img", "svg", "input", "output", "code", "time"]);
@@ -499,6 +503,8 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
   return node;
 }
 
+/** Whether it is moved with what is in a window or in a part of the page, and not with the page. */
+const inWindow = (node: Node): boolean => { for (let one = node.up; one; one = one.up) if (one.tag === "dialog" || one.look.scroll === "y") return true; return false; };
 /** What was read, put together: how its children lie, and what its letters are. */
 function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: Env; look: Look } {
   const { look, its, display, env } = reading, { box, text } = look;
@@ -558,6 +564,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   text.lineHeight = Math.round((typeof line === "number" ? line * text.fontSize : Number(line)) * 10) / 10;
   const handed = { ...base.text };
   for (const name of HANDED) if (text[name] !== undefined) handed[name] = text[name];
+  if (its.sticks && typeof box.bottom === "number" && !inWindow(node)) look.sticks = box.bottom;
+  if (its.sticks) delete box.bottom, delete box.top;
   const { textWrap, ...letters } = { ...handed, ...text }, { dots } = node.world.screen;
   if (textWrap === "balance") look.even = true;
   if (dots) for (const name of ["fontSize", "lineHeight"]) letters[name] = Math.round(letters[name] * dots) / dots - 0.001;

@@ -38,6 +38,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /.well-known/assetlinks.json` | anyone | The same for Android; nothing until the app is at Google Play | |
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
 | `POST /.well-known/*` | anyone | Nothing | |
+| `GET /api/app/updates` | anyone | The newest version of the app's own screens, if it is newer than the one that asks | |
+| `GET /hymns/:name` | anyone | One of the site's own hymns, for the app | |
 | `GET /api/site` | anyone | Whether Google and Apple sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/source` | anyone | The link to the code, once it is public | |
 | `GET /api/bible/:lang/:book/:chapter` | anyone | A chapter of the Bible | |
@@ -118,6 +120,10 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
 | `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
 | `POST /api/auth/sign-in/social` | anyone | The way to Google or Apple | |
+| `POST /api/auth/app/begin` | anyone | The app for phones begins a sign-in with Google or Apple: a proof that it keeps, and its fingerprint | |
+| `GET /api/app/sign-in/:way` | anyone | The same way to Google or Apple, for the phone's browser that the app opens over itself | |
+| `GET /api/auth/app/hand` | anyone | The way back from there into the app: a code that works once, for a minute, and only with that proof. Only for a sign-in just made at Google or Apple; the browser is signed out again | |
+| `POST /api/auth/app/take` | anyone | A session for the app, to whoever brings that code with its proof | Signs in |
 | `GET /api/auth/callback/google` | anyone | The way back from Google | Signs in |
 | `GET /api/auth/callback/apple` | anyone | The way back from Apple | Signs in |
 | `POST /api/auth/callback/apple` | anyone | The same address with what Apple's form says, for the browser to ask again | |

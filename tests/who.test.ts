@@ -96,6 +96,8 @@ const TRY: Record<string, () => Ask> = {
   "GET /.well-known/assetlinks.json": () => ["/.well-known/assetlinks.json", undefined, 404],
   "GET /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", undefined, 200],
   "POST /.well-known/*": () => ["/.well-known/oauth-protected-resource/mcp", {}, 405],
+  "GET /api/app/updates": () => ["/api/app/updates", undefined, 404], // it asks as no phone: tests/updates.test.ts
+  "GET /hymns/:name": () => ["/hymns/none.mp3", undefined, 404],
   "GET /api/site": () => ["/api/site", undefined, 200],
   "GET /api/source": () => ["/api/source", undefined, 200],
   "GET /api/bible/:lang/:book/:chapter": () => ["/api/bible/en/43/3", undefined, 200],
@@ -177,6 +179,10 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/auth/sign-up/email": () => ["/api/auth/sign-up/email", { name: "", email: hers.email, password: "alta-parola" }, 422],
   "POST /api/auth/sign-in/email": () => ["/api/auth/sign-in/email", { email: hers.email, password: "nu-e-asta" }, 401],
   "POST /api/auth/sign-in/social": () => ["/api/auth/sign-in/social", { provider: "google", callbackURL: "/panel" }, 404], // there are no keys of Google's or Apple's here: tests/google.test.ts, tests/apple.test.ts
+  "POST /api/auth/app/begin": () => ["/api/auth/app/begin", {}, 200],
+  "GET /api/app/sign-in/:way": () => [`/api/app/sign-in/google?check=${"A".repeat(43)}`, undefined, 302], // there is no Google here: it goes back into the app, and says so
+  "GET /api/auth/app/hand": () => [`/api/auth/app/hand?check=${"A".repeat(43)}`, undefined, 302],
+  "POST /api/auth/app/take": () => ["/api/auth/app/take", { code: "x", proof: "x" }, 400],
   "GET /api/auth/callback/google": () => ["/api/auth/callback/google?code=x&state=x", undefined, 302],
   "GET /api/auth/callback/apple": () => ["/api/auth/callback/apple?code=x&state=x", undefined, 302],
   "POST /api/auth/callback/apple": () => ["/api/auth/callback/apple", {}, 303], // Apple's form: tests/apple.test.ts

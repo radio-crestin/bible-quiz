@@ -44,7 +44,10 @@ function closes(text: string, from: number): number {
   throw new Error(`A block has no end: ${text.slice(from, from + 80)}`);
 }
 
-const saysOf = (block: string) => split(block, /;/).map((one): [string, string] => { const at = one.indexOf(":"); return [one.slice(0, at).trim(), one.slice(at + 1).replace(/!important/, "").trim()]; }).filter(([name, value]) => name && value);
+const saysOf = (block: string) => split(block, /;/).map((one): [string, string] => { const at = one.indexOf(":"); return [one.slice(0, at).trim(), one.slice(at + 1).trim()]; }).filter(([name, value]) => name && value);
+/** What a rule says, and what of it counts before all others. */
+const LOUD = /\s*!important$/, IMPORTANT = 1_000_000;
+const byWeight = (says: [string, string][]): [number, [string, string][]][] => [[0, says.filter(([, value]) => !LOUD.test(value))], [IMPORTANT, says.filter(([, value]) => LOUD.test(value)).map(([name, value]): [string, string] => [name, value.replace(LOUD, "")])]];
 
 function partOf(text: string): Part {
   const part: Part = {};
@@ -125,7 +128,7 @@ export function read(css: string, sheet: Sheet, at?: string): Sheet {
         const parts = partsOf(bare);
         const ask = (all: Part[]) => { for (const { has = [], is = [], not = [] } of all) { for (const name of has.flat()) sheet.asks[name] ??= partsOf(name); for (const among of [...is, not]) among.forEach(ask); } };
         ask(parts);
-        sheet.rules.push({ ...(at && { at }), parts, ...(pseudo && { pseudo }), weight: weigh(parts), says });
+        for (const [more, its] of byWeight(says)) if (its.length) sheet.rules.push({ ...(at && { at }), parts, ...(pseudo && { pseudo }), weight: weigh(parts) + more, says: its });
       }
     }
   }
