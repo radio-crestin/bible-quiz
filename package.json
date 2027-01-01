@@ -41,6 +41,9 @@
     "typescript": "^7.1.2",
     "vite": "8.4.6"
   },
+  "overrides": {
+    "node-html-parser": "9.0.22"
+  },
   "trustedDependencies": [
     "@embedded-postgres/darwin-arm64",
     "@embedded-postgres/linux-arm64",
