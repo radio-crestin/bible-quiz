@@ -116,7 +116,7 @@ describe("the database", () => {
   const add = async (name: string, values: Record<string, unknown>) => {
     const row: Record<string, unknown> = { ...values };
     const columns = await (await db.query("SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND is_nullable = 'NO' AND column_default IS NULL AND is_identity = 'NO' AND is_generated = 'NEVER'").all(name));
-    for (const c of columns) if (!(c.name in row)) row[c.name] = /int/.test(c.type) ? 0 : c.type === "boolean" ? false : c.type === "jsonb" ? "[]" : c.type.startsWith("timestamp") ? new Date(0) : `${name}-${crypto.randomUUID()}`;
+    for (const c of columns) if (!(c.name in row)) row[c.name] = /int|double/.test(c.type) ? 0 : c.type === "boolean" ? false : c.type === "jsonb" ? "[]" : c.type.startsWith("timestamp") ? new Date(0) : `${name}-${crypto.randomUUID()}`;
     const names = Object.keys(row);
     await (await db.query(`INSERT INTO "${name}" (${names.map((n) => `"${n}"`).join()}) VALUES (${names.map(() => "?").join()})`).run(...Object.values(row)));
   };
@@ -131,7 +131,7 @@ describe("the database", () => {
         WHERE c.contype = 'f' AND c.confrelid = '"user"'::regclass ORDER BY 1`).all())) {
         const bare = name.replaceAll('"', "");
         const toApp = (await (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = 'clientId'").get(bare))) !== null;
-        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(bare === "result" && { quiz_id: (await db.query("SELECT id FROM quiz WHERE owner_id = ?").get(who))!.id }), ...(toApp && { clientId: `app-of-${who}` }) });
+        if (bare !== "oauthClient") await add(bare, { [column]: who, ...(bare === "quiz" && { data: "{}" }), ...(bare === "solo_game" && { title: "{}" }), ...(bare === "memory" && { known: "{}" }), ...(bare === "result" && { quiz_id: (await db.query("SELECT id FROM quiz WHERE owner_id = ?").get(who))!.id }), ...(toApp && { clientId: `app-of-${who}` }) });
       }
     }
     const traces = async (who: string) => { const found = []; for (const name of await tables()) if (JSON.stringify(await all(name)).includes(who)) found.push(name); return found; };
