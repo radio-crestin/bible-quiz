@@ -65,7 +65,6 @@ const WORDS = {
 
   // Home
   joinTitle: ["Intră în joc", "Join a game"],
-  joinHint: ["Introdu codul primit de la prietenii tăi", "Enter the code you got from your friends"],
   code: ["Codul jocului", "Game code"],
   join: ["Intră", "Join"],
   noGame: ["Nu există niciun joc cu acest cod. Verifică cele 6 cifre.", "There is no game with this code. Check the 6 digits."],

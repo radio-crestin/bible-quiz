@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { EBIBLIA, LIMITS, MOST_CHOSEN, RESURSE_CRESTINE } from "../../shared/limits";
-import { drawTitle } from "../../shared/random";
+import { LIMITS, MOST_CHOSEN } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { type Question } from "../../shared/quiz";
 import { AddQuestion, Asked, ChangeQuestion } from "../add-question";
@@ -8,7 +7,6 @@ import { type QuizFull, type Step, choose, quizzes, useWho, wordsOf } from "../a
 import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "../create";
 import { type Draft, type Item, left } from "../draft";
 import { newQuestion } from "../files";
-import { Source, namesSources } from "../find";
 import { useAct } from "../online";
 import { Ways } from "../start";
 import { go, onceSettled, useHold } from "../route";
@@ -106,7 +104,7 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   }, []);
 
   if (signs) return <Login stay lead={draft.next === "write" ? `${t.signToWrite} ${t.signStays}` : draft.next === "create" ? t.signToKeep : undefined} onBack={notNow} after={<button type="button" class="btn quiet" onClick={notNow}><Icon name="back" />{t.backToQuiz}</button>} />;
-  const works = wishes.busy || draft.next === "choose"; // also in the moment before a wish from the first page is sent
+  const works = wishes.busy || draft.next === "choose"; // also in the moment before a wish from the list's page is sent
   const rows = list.map((q, i) => <li key={q.id} class={!adds && q.id === justCame ? "just-added" : undefined}><Asked q={q} />{q.wrote && <button type="button" class="round" title={t.edit} aria-label={`${t.edit}: ${pick(q.text, lang.value)}`} onClick={() => setChanges(q)}><Icon name="pencil" /></button>}<button type="button" class="round" title={t.takeOut} aria-label={`${t.takeOut}: ${pick(q.text, lang.value)}`} onClick={() => takeOut(q, i)}><Icon name="close" /></button></li>);
   // Where the question was: under the eyes, and a second tap there takes out no other.
   if (undo) rows.splice(undo.at, 0, <li key={`out-${undo.item.id}`} class="took-out"><p>{t.tookOut} <button type="button" class="link" ref={focused} onClick={() => putBack(undo)}>{t.putBack}</button></p></li>);
@@ -156,17 +154,11 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   );
 }
 
-const SURPRISE = { id: "random-15", count: 15 };
 /** The page after it: the quiz is there, and how do they want to play it? `id`: a quiz of theirs, or "random", questions drawn anew for each game, which nothing keeps. */
 export function Made({ id }: { id: string }) {
-  if (id !== "random") return <Kept id={id} />;
-  return (
-    <Page title={pick(drawTitle(SURPRISE.count, null), lang.value)} lead={`${t.othersEachTime}.`}>
-      <div class="make"><section class="card"><Ways quiz={{ id: SURPRISE.id, public: true }} />{namesSources && <p class="fine">{t.source} <Source of={RESURSE_CRESTINE} /> {t.and} <Source of={EBIBLIA} /></p>}</section></div>
-    </Page>
-  );
+  useEffect(() => void (id === "random" && go("/play", { replace: true })), []); // where random questions were asked for until 2027
+  return id === "random" ? null : <Kept id={id} />;
 }
-
 function Kept({ id }: { id: string }) {
   const who = useWho(), { act, busy, failed } = useAct();
   const [quiz, setQuiz] = useState<QuizFull | null>(null);
@@ -178,7 +170,7 @@ function Kept({ id }: { id: string }) {
   return (
     <Page title={t.isKept} lead={`${pick(quiz.quiz.title, lang.value)} · ${counted(quiz.quiz.slides.length, "question")}`}>
       <div class="make">
-        <section class="card"><Ways quiz={{ id, public: quiz.public }} /></section>
+        <section class="card"><Ways quiz={{ id, public: quiz.public, questions: quiz.quiz.slides.filter((s) => s.type === "question").length }} /></section>
         <section class="card made">
           <p><Icon name="check" /><span>{t.isSaved} <a class="link" href="/panel">{t.panel}</a></span></p>
           <p role="status"><Icon name={waits ? "eye" : "person"} /><span>{waits ? t.madeWaits : quiz.public ? t.publicHint : t.madeMine}</span></p>

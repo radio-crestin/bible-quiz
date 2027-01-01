@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CLOSED } from "../src/shared/protocol";
-import { Person, SITE, Seat, sql } from "./support";
+import { Person, READY, SITE, Seat, sql } from "./support";
 
 /** Whole games with no big screen, over real sockets. Its quizzes go straight into the database of the site on this machine: the online ones must be public. */
 setDefaultTimeout(60_000);
@@ -282,6 +282,14 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     expect((await visitor.send("POST", `/api/auth/delete-user?of=${id}`, { password })).status).toBe(200);
     expect(await sql(`SELECT id FROM solo_game WHERE user_id = '${id}'`)).toEqual([]);
   });
+
+  test("is kept after a battle for a map too, but that is on no leaderboard, as it is won by regions and not by points", async () => {
+    const ana = await account("harta"), { code, token } = (await ana.send("POST", "/api/games", { quizId: READY, alone: true, battle: "RO" })).body, seat = await Seat.open(code, { role: "player", host: token });
+    for (const end = Date.now() + 40_000; seat.view?.phase !== "podium" && Date.now() < end; await Bun.sleep(170)) if (seat.view) seat.next(); // a socket may say 30 things in 5 seconds
+    expect((await ana.send("POST", `/api/games/${code}/keep`, seat.joined!)).status).toBe(204);
+    expect((await ana.send("POST", `/api/games/${code}/top`, { ...seat.joined!, name: "Ana" })).status).toBe(404);
+    seat.leave();
+  }, 60_000);
 
   test("counts for half on the leaderboard, by the points of the game itself, for one account, under a name that it chose for that", async () => {
     const ana = await account("solo4"), game = await alone(ana, SOLO);

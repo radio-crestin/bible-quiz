@@ -11,10 +11,10 @@ import { countedAlone } from "../shared/results";
 import type { Lang, Text } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
-import { type Note, countPlay, noteGame } from "./plays";
+import { type Note, countAnswers, countPlay, noteGame } from "./plays";
 import { type Live, rooms } from "./playing";
 import { type QuizCard, Quizzes } from "./quizzes";
-import { draw } from "./random";
+import { drawFor } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
 import { accountOf, matches, newSecret, secretHash } from "./hashes";
@@ -291,12 +291,12 @@ export class GameRoom extends LiveObject<Env> {
     if (this.drawing) return; // pressed twice
     this.drawing = true;
     const { kv } = this.ctx.storage;
-    let slides: Slide[] | undefined, files: Played["files"], warmUp: Played["warmUp"];
+    let slides: Slide[] | undefined, ease: Played["ease"], files: Played["files"], warmUp: Played["warmUp"];
     const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
     const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
     const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
     try {
-      slides = await draw(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, had);
+      ({ slides, ease } = await drawFor(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, { seen: had }));
       this.fits({ slides });
       ({ files } = await this.env.MEDIA.toPlay(slides));
     } catch (error) {
@@ -314,7 +314,7 @@ export class GameRoom extends LiveObject<Env> {
       this.keepQuiz({ slides, warmUp });
     }
     const at = Date.now();
-    this.playAgain(at, slides && { slides, files, warmUp });
+    this.playAgain(at, slides && { slides, ease, files, warmUp });
     this.changed(at);
   }
 
@@ -823,7 +823,7 @@ export class GameRoom extends LiveObject<Env> {
   /** Puts a finished game on the quiz's leaderboard: one played alone, for a part of its points, or online, of somebody who signed in at its end. False: there is no such game, or no leaderboard for it. */
   async rank(id: string, token: string, userId: string, name: string): Promise<boolean> {
     const game = this.ended(id, token, userId), alone = this.game?.alone === true, slides = this.game?.state.slides;
-    if (!game?.quizId || isRandom(game.quizId) || !slides) return false;
+    if (!game?.quizId || isRandom(game.quizId) || !slides || this.game!.battle) return false; // a battle is won by regions, not points
     const score = alone ? countedAlone(game.score) : game.score;
     if (score) await new Results(this.env.DB).save(game.quizId, slides, [{ userId, name, score, hits: game.hits, alone }], game.at);
     return true;
@@ -835,6 +835,15 @@ export class GameRoom extends LiveObject<Env> {
     const news = this.game!.counts(now);
     if (quizId && news) this.ctx.waitUntil(countPlay(this.env.DB, quizId, news).catch(console.error));
     this.note(this.game!.noted(now));
+    if (this.game!.state.phase === "podium") this.countAnswers();
+  }
+
+  /** Once, when a game is over: how many people got each of the site's questions right, from which later games know how hard it is. */
+  private countAnswers() {
+    const { state } = this.game!, { tally } = state;
+    if (!tally) return;
+    state.tally = undefined;
+    this.ctx.waitUntil(countAnswers(this.env.DB, tally).catch(console.error));
   }
 
   /** In the history that the site's owner sees: as the game begins, and as it ends. */
@@ -870,6 +879,8 @@ export class GameRoom extends LiveObject<Env> {
   private changed(now: number) {
     this.count(now);
     this.watchLead(now);
+    if (this.game!.turned) this.keepQuiz(this.game!.state);
+    this.game!.turned = false;
     this.save();
     this.announce();
     this.showAll(now);
@@ -1037,6 +1048,7 @@ export class GameRoom extends LiveObject<Env> {
     if (this.game) {
       this.announce(false);
       this.note(this.game.noted(this.game.state.since, true)); // when it last moved
+      this.countAnswers();
     }
     for (const ws of this.seats.keys()) ws.close(CLOSED.gone, "the game is over");
     for (const ws of [...this.seats.keys()]) this.place(ws, null);

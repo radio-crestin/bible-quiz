@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { COUNTRIES, FREE, sizeOf } from "../src/shared/battle";
+import { COUNTRIES, FREE, countryFor, sizeOf } from "../src/shared/battle";
 import { NEAR } from "../src/shared/near";
 import { dealLand, pickFor, stepsFrom, take, within } from "../src/worker/land";
 
@@ -66,4 +66,10 @@ test("a side takes what lies beside its own, where there is any", () => {
   expect(within(near, { owners: [0, 1, FREE, FREE, 1], castles }, 0)).toEqual([2, 3]); // none of the free ones touches it: any of them
   expect(within(near, { owners: [0, 0, 1, 1, 1], castles }, 0)).toEqual([2]);
   expect(within(near, { owners: [0, 0, 0, 0, 1], castles }, 0)).toEqual([]);
+});
+
+test("a battle begins on Romania's map in Romanian, else where somebody is, else on the world's, and always on the one they chose last", () => {
+  expect([countryFor(null, "ro", "DE", "US"), countryFor(null, "ro", "MD", "RO"), countryFor(null, "ro", null, undefined)]).toEqual(["RO", "MD", "RO"]);
+  expect([countryFor(null, "en", "DE", "US"), countryFor(null, "en", null, "US"), countryFor(null, "en", undefined, undefined)]).toEqual(["DE", "US", "world"]);
+  expect([countryFor(null, "en", "JP", "US"), countryFor("FR", "ro", "DE", "US"), countryFor("nowhere", "en", "IT", undefined)]).toEqual(["world", "FR", "IT"]); // no map of Japan
 });

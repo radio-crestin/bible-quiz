@@ -1,5 +1,6 @@
 /** One game run from several devices of the account that opened it, on the running site. */
 import { beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { LEAST_QUESTIONS } from "../src/shared/battle";
 import type { ToServer, View } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { Person, READY, Seat, came, keyIn, sql } from "./support";
@@ -201,6 +202,7 @@ test("the music chosen or stopped on one device is so on the others and on the b
 /** Everything a host may set or do, by the name of its message: said on one device, `seen` on the other. A new one of docs/who-sees-what.md has to be here too. `back`: the same undone, from the other device. */
 type Step = { say: ToServer; seen: (view: View) => boolean };
 const before: Record<string, (someone: string) => [Step, Step?]> = {
+  battle: () => [{ say: { t: "battle", country: "MD" }, seen: (v) => v.battle?.country === "MD" }, { say: { t: "battle", country: null }, seen: (v) => !v.battle }],
   auto: () => [{ say: { t: "auto", on: true }, seen: (v) => v.auto === true }, { say: { t: "auto", on: false }, seen: (v) => v.auto === false }],
   leaderboard: () => [{ say: { t: "leaderboard", every: 1 }, seen: (v) => v.leaderboardEvery === 1 }, { say: { t: "leaderboard", every: 2 }, seen: (v) => v.leaderboardEvery === 2 }],
   room: () => [{ say: { t: "room", apart: true }, seen: (v) => v.apart === true }, { say: { t: "room", apart: false }, seen: (v) => v.apart === false }],
@@ -224,7 +226,8 @@ test("every setting of a host is here: one that a new task adds has to work from
 });
 
 for (const plays of [false, true]) test(`${plays ? "beside the device they play on" : "just hosting"}: each setting made on one device shows on the other, and is undone from there`, async () => {
-  const { code, token } = await open(ana, { friends: plays });
+  const { id } = (await ana.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: t("Destule pentru o harta"), description: t(""), autoAdvance: false, slides: Array.from({ length: LEAST_QUESTIONS }, () => ({ ...slides[0]!, id: crypto.randomUUID() })), warmUp: { on: true, questions: [{ ...slides[0]!, id: crypto.randomUUID(), text: t("De incalzire") }] } })).body;
+  const { code, token } = await open(ana, { quizId: id, friends: plays });
   const second = await Seat.open(code, { role: "host", token: (await keyOf(ana, code)).body.token });
   const first = plays ? await Seat.player(code, { host: token }) : await Seat.open(code, { role: "host", token }), guest = await Seat.player(code);
   await second.until((s) => s.view?.names?.some((p) => p.id === guest.joined!.id) === true);

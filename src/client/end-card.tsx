@@ -50,7 +50,8 @@ function useBoard(quizId: string | undefined) {
 
 /** At the end of a game played alone or online: one offer to whoever has no account; else their place, and that it is kept. It lies under the buttons, so that nothing moves away from the finger. */
 export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign }: { view: View; score: number; kept: ReturnType<typeof useKept>; onSign: (ranked: boolean) => void }) {
-  const alone = view.way === "alone", board = useBoard(view.quizId), counts = board === true && score > 0;
+  const alone = view.way === "alone", board = useBoard(view.battle ? undefined : view.quizId), // a battle is won by regions, and is on no leaderboard
+     counts = board === true && score > 0;
   if (who === undefined || board === null || (!alone && !board) || (!alone && !who && !score)) return null;
   if (!who) return (
     <section class="card end-card pop">

@@ -66,7 +66,7 @@ export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type
 
 /** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
-  { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
+  { to: "/", icon: "game", name: "tabPlay", of: /^\/((top|quiz)\/.*|quizzes.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
   { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
@@ -99,12 +99,13 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
 }
 
 /** A light page: its name, and what goes with it, on the stage; the rest below. */
-export function Page({ title, lead, more, look = "", children }: { title: ComponentChildren; lead?: ComponentChildren; more?: ComponentChildren; look?: string; children: ComponentChildren }) {
+export function Page({ title, lead, more, first, look = "", children }: { title: ComponentChildren; lead?: ComponentChildren; more?: ComponentChildren; /** over the rest, as wide as the page */ first?: ComponentChildren; look?: string; children: ComponentChildren }) {
   return (
     <>
       <TopBar />
       <main>
         <div class="band"><div class="band-in"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{more}</div></div>
+        {first}
         <div class={`page-in ${look}`}>{children}</div>
       </main>
     </>

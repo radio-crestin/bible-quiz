@@ -3,70 +3,59 @@ import { homeTitle, inList } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, type QuizCard, call, hosted, loadSource, me, source, wordsOf } from "../api";
-import { Cover, Logo, Picture } from "../art";
-import { Find } from "../find";
+import { Failed, call, hosted, loadSource, me, source, wordsOf } from "../api";
+import { Logo } from "../art";
+import { useCountry } from "../country";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
-import { pictureOf } from "../pictures";
-import { WaitingNow } from "../online";
+import { share } from "../memory";
+import { useAct, useLobbies } from "../online";
 import { go } from "../route";
-import { StartDialog } from "../start";
-import { Create } from "../create";
+import { lastPlayed, playRandom, saysLast } from "../start";
 import { useStore } from "../store";
 import { Ask, Icon, TopBar, Words, spaced, useTitle } from "../ui";
-import { NAME, counted, lang, t } from "../words";
+import { NAME, lang, t } from "../words";
 
+/** One thing to decide: to play, or to type a friend's code. A certain quiz is a page further. */
 export function Home() {
-  const [open, setOpen] = useState<QuizCard | null>(null);
   useTitle(homeTitle(lang.value, NAME));
   return (
     <>
       <TopBar />
       <main>
         <div class="band home-band">
-          <section class="hero">
-            <div class="hero-says">
-              <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
-              <h1>{t.heroLead}</h1>
-            </div>
-            <JoinForm />
-          </section>
+          <section class="hero"><PlayNow /><JoinForm /></section>
           <MyGames />
-        </div>
-        <div class="home">
-          <WaitingNow title={t.waitingNow} />
-          <Create />
-          <h2 id="pick">{t.pickOne}</h2>
-          <Find keep>
-            {(some, told) => (
-              <ul class="covers" aria-labelledby="pick">
-                {some.map((q, i) => ({ q, i, src: pictureOf(q.id) })).map(({ q, i, src }) => (
-                  <li key={q.id} style={{ "--n": i % 24 }}>
-                    <button type="button" class="cover" onClick={() => setOpen(q)}>
-                      {src ? <Picture src={src} /> : <Cover seed={q.id}><Words of={q.title} /></Cover>}
-                      <span class="cover-text">
-                        {src && <strong><Words of={q.title} /></strong>}
-                        {counted(q.questions, "question")}
-                        {told(q.id) && <b>{told(q.id)}</b>}
-                        {q.keywords?.length ? <small>{q.keywords.slice(0, 3).map((k) => pick(k, lang.value)).join(" · ")}</small> : null}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Find>
+          <section class="hero-says">
+            <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
+            <h1>{t.heroLead}</h1>
+          </section>
+          <a class="btn quiet see-list" href="/quizzes"><Icon name="search" />{t.allQuizzes}</a>
         </div>
       </main>
       {!isEbibliaSite(location.host) && <footer class="band home-foot">
-        <div class="foot-top"><div><Logo /><p>{t.heroLead}</p></div><InstallButton /></div>
+        <div class="foot-top"><div><Logo /></div><InstallButton /></div>
         <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
         <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
       </footer>}
       <InstallOffer />
-      {open && <StartDialog quiz={open} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+/** The first time it leads to the choice of a game; after that, one press plays the same as last time, with other questions. */
+function PlayNow() {
+  const { act, busy, failed } = useAct(), [last] = useState(lastPlayed), country = useCountry(), waiting = useLobbies(last?.who === "online")[0]?.quizId;
+  const who = useStore(me)?.id;
+  useEffect(() => void share(), [who]); // what they got right and wrong on their other devices
+  return (
+    <div class="play-now">
+      {last ? <>
+        <button type="button" class="btn huge" aria-disabled={busy || undefined} onClick={() => busy || act(() => playRandom(last, country, last.about ? undefined : waiting))}><span>{t.playAgain}<small>{saysLast(last)}</small></span></button>
+        <a class="btn quiet" href="/play">{t.chooseHow}</a>
+      </> : <><a class="btn huge" href="/play">{t.tabPlay}</a><p>{t.othersEachTime}</p></>}
+      {failed && <p class="error" role="alert">{failed}</p>}
+    </div>
   );
 }
 
@@ -147,10 +136,10 @@ function JoinForm() {
     }
   };
   return (
-    <form class="card join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
-      <h2><label for="code">{t.gameCode}</label></h2>
+    <form class="card join with-code" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
+      <label for="code">{t.haveCode}</label>
       <input
-        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
+        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-error"
         onInput={(e) => {
           const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, 6);
           e.currentTarget.value = digits;
@@ -159,8 +148,7 @@ function JoinForm() {
           if (digits.length === 6) void join(digits);
         }}
       />
-      <button type="submit" class="btn big" disabled={busy}>{t.enterGame}</button>
-      {!failed && <p id="code-hint" class="fine">{t.joinHint}</p>}
+      <button type="submit" class="round" disabled={busy} aria-label={t.enterGame} title={t.enterGame}><Icon name="next" /></button>
       <p id="code-error" class="error" role="alert">{failed}</p>
     </form>
   );

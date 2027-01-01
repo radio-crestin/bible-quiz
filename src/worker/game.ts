@@ -3,7 +3,8 @@ import type { Shown } from "../shared/media";
 import { type Country, LEAST_QUESTIONS } from "../shared/battle";
 import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
-import type { Counted, Note } from "./plays";
+import type { Asked, Counted, Note } from "./plays";
+import { isOurs } from "../shared/memory";
 import type { NewResult } from "./results";
 import type { Finished } from "./solo";
 import { Battle, type BattleState, sidesFor } from "./battle";
@@ -61,6 +62,7 @@ export interface Played {
   auto: boolean; // moves on by itself, from Start to the podium
   icons?: boolean; // each option carries its icon
   leaderboardEvery?: number; // see leaderboardsAfter
+  ease?: Record<string, number>; // of drawn questions, by their ids: how many get them right, from 0 to 1
   files?: Record<string, Shown>; // the pictures and videos of its slides, by their ids: those that can be shown
   warmUp?: Question[]; // for the phones in the lobby, each at its own pace. The game itself never asks them, and hears no answer
 }
@@ -99,6 +101,7 @@ export interface State extends Played {
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
   battle?: BattleState; // the game is for the regions of a map
+  tally?: Record<string, Asked>; // by the site's own questions: how many people were asked and how many were right, until the site has counted it
   suggested?: Record<string, { title: Text; questions: number }>; // the quizzes that players would like next, by their ids, the first one first
 }
 
@@ -118,6 +121,7 @@ export interface Player {
   from?: number; // and their points then
   result: Result | null;
   hits: number; // right answers
+  misses?: number; // and how many wrong ones in a row there are now
   asked?: number; // out of so many questions, while their phone was here
   plays?: boolean; // and has answered one: a phone that only lies there is not counted
   hidden: boolean; // online: did not agree to be shown to anybody
@@ -624,7 +628,7 @@ export class Game {
       if (battle.dealt) this.regroup(null);
       this.state.battle = questionsOf(this.state.slides) < LEAST_QUESTIONS ? undefined : { country: battle.country };
     }
-    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined, claimed: undefined });
+    for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, misses: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined, claimed: undefined });
     for (const p of this.rank()) p.before = p.rank;
     Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false, suggested: undefined });
     this.teams?.again();
@@ -690,8 +694,11 @@ export class Game {
       if (hit) p.hits++;
       if (a) p.plays = true;
       if (a || !(p.left || p.away)) p.asked = (p.asked ?? 0) + 1;
+      p.misses = hit || close ? 0 : (p.misses ?? 0) + 1;
       p.result = { right: hit, ...(close && { close }), answered: Boolean(a), points, streak: p.streak, behind: null };
     }
+    const people = [...this.players.values()].filter((p) => p.robot === undefined && p.result!.answered);
+    if (slide.id && isOurs(slide.id) && people.length) (this.state.tally ??= {})[slide.id] = { asked: people.length, hits: people.filter((p) => p.result!.right).length };
     this.standings();
     this.battle?.judge(parts);
     this.state.shown = this.state.index;
@@ -904,12 +911,26 @@ export class Game {
     return { t: "chosen", index, options: (slide.typed ? KINDS_OF[slide.typed] : slide.options).map((_, n) => some(order.filter((p) => { const a = this.answers.get(p.id); return a && columnsOf(slide, a).includes(n); }))), none: some(order.filter((p) => !p.result!.answered)) };
   }
 
+  /** The questions stand in another order now than the one that was kept. */
+  turned = false;
+  /** Alone, after two misses in a row, the easiest of those that are left comes next: nobody likes to lose three times. */
+  private easier(index: number) {
+    const { slides, ease } = this.state, [player] = this.players.values(), next = slides[index];
+    if (!this.alone || !ease || (player?.misses ?? 0) < 2 || next?.type !== "question") return;
+    player!.misses = 0;
+    const of = (s: Slide) => (s.type === "question" && s.id && ease[s.id]) || 0, at = slides.reduce((best, s, i) => (i > index && s.type === "question" && of(s) > of(slides[best]!) ? i : best), index);
+    if (at === index) return;
+    slides.splice(index, 0, ...slides.splice(at, 1));
+    this.turned = true;
+  }
+
   private show(index: number, now: number): void {
     // The leaderboard was just seen: the next one tells what changed since.
     if (this.state.phase === "board") {
       for (const p of this.players.values()) Object.assign(p, { before: p.rank, from: p.score });
       this.teams?.remember();
     }
+    this.easier(index);
     const slide = this.state.slides[index];
     this.answers.clear();
     if (!slide) return this.go("podium", now);

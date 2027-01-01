@@ -8,6 +8,7 @@ import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { keepName, keyFor, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { MapEnd, mapWon } from "../battle";
+import { endOf } from "../memory";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
@@ -210,6 +211,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   const byLink = view.way === "hall" || view.way === "friends";
   const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
+  const [ending] = useState(() => endOf(view.code)), others = view.way === "alone" && isRandom(view.quizId ?? ""); // `others`: the next game asks others, and goes by what they knew in this one
   const kept = useKept(view), [signs, setSigns] = useState(""); // with these words
   useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
@@ -226,7 +228,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
         </>
       ) : me.leads ? (
         <>
-          <button type="button" class="btn big" disabled={!live} onClick={() => say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
+          <button type="button" class="btn big" disabled={!live} onClick={() => (others ? act(() => changeGame(view.code, view.quizId!)) : say({ t: "again" }))}><Icon name="play" />{t.playAgain}</button>
+          {others && ending && (ending.harder !== 0 || ending.missed > 0) && <p class="next-asks">{ending.harder > 0 ? t.nextHarder : ending.harder < 0 ? t.nextEasier : ""} {ending.missed > 0 && t.missedBack}</p>}
+          {others && failed && <p class="error" role="alert">{failed}</p>}
           {leads && <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>}
         </>
       ) : <p class="soon">{t.leaderAgain}</p>}

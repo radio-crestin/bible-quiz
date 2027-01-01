@@ -59,6 +59,22 @@ describe.concurrent("an account", () => {
     expect((await new Person().send("POST", "/api/me/top", { onTop: true })).status).toBe(401);
   });
 
+  test("remembers what its person got right and wrong, puts together what each of their devices knows, and tells only them", async () => {
+    const email = at("raspunsuri"), person = await Person.signedUp("raspunsuri", email), elsewhere = new Person(), other = await Person.signedUp("altul");
+    await elsewhere.send("POST", "/api/auth/sign-in/email", { email, password: PASSWORD });
+    const phone = { level: 0.6, at: 200, known: { "rc-1": [3, 20_000], "rc-2": [0, 20_003] } }, computer = { level: 0.3, at: 100, known: { "rc-1": [0, 20_002], "eb-3": [1, 19_999] } };
+    const all = { level: 0.6, at: 200, known: { "rc-1": [0, 20_002], "rc-2": [0, 20_003], "eb-3": [1, 19_999] } }, nothing = { level: 0.35, at: 0, known: {} };
+    expect((await person.send("POST", "/api/me/memory", phone)).body).toEqual(phone);
+    expect((await elsewhere.send("POST", "/api/me/memory", computer)).body).toEqual(all);
+    expect((await person.send("POST", "/api/me/memory", nothing)).body).toEqual(all);
+    expect((await other.send("POST", "/api/me/memory", nothing)).body).toEqual(nothing);
+    expect((await person.send("GET", "/api/me/data")).body.answers).toEqual({ level: 0.6, questions: expect.arrayContaining([{ question: "rc-1", known: false, lastAnswer: "2024-10-06" }]) });
+    const { id } = (await person.send("GET", "/api/me")).body;
+    expect((await other.send("POST", `/api/me/memory?of=${id}`, nothing)).status).toBe(409);
+    expect((await new Person().send("POST", "/api/me/memory", nothing)).status).toBe(401);
+    for (const odd of [{ level: 2 }, { at: -1 }, { known: { "<b>": [0, 1] } }, { known: { "rc-1": [9, 1] } }, { known: { "rc-1": "x" } }]) expect((await person.send("POST", "/api/me/memory", { ...nothing, ...odd })).status).toBe(422);
+  });
+
   test("is signed out where its person asks for it, for good, and stays signed in elsewhere", async () => {
     const email = at("iese");
     const person = await Person.signedUp("iese", email);

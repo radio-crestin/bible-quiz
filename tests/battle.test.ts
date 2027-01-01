@@ -165,6 +165,18 @@ describe("after a question", () => {
     expect(battle(told(game, "p5")).pick!.side).toBe(1);
   });
 
+  test("where a number is typed, the closest one wins the region, also when nobody knew it", () => {
+    const game = make();
+    game.state.slides.forEach((s) => Object.assign(s, { typed: "number", options: [{ text: t("40"), correct: true }] }));
+    people(game, "ana", "dan");
+    game.next("lobby", -1, 0);
+    until(game, "open");
+    expect(game.answer("ana", 0, "12", game.state.opensAt + 500)).toBe(true);
+    expect(game.answer("dan", 0, "38", game.state.opensAt + 9000)).toBe(true);
+    until(game, "map");
+    expect(battle(told(game, "dan")).pick!.side).toBe(game.players.get("dan")!.team!);
+  });
+
   test("nobody was right: the map stays as it is", () => {
     const game = make();
     people(game, "ana", "dan");

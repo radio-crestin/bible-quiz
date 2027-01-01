@@ -125,6 +125,10 @@ export const game = pgTable("game", {
   players: integer().notNull(), seen: integer().notNull(), questions: integer().notNull(), score: integer(),
 }, (t) => [index("game_began").on(t.began.desc()), index("game_quiz").on(t.quizId)]);
 
+/** What an account got right and wrong, and how hard each question is for everybody: migrations/0014_remembered.sql. */
+export const memory = pgTable("memory", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), level: doublePrecision().notNull(), known: text().notNull(), at: whole().notNull() });
+export const questionPlay = pgTable("question_play", { question: text().primaryKey(), asked: integer().notNull(), hits: integer().notNull() });
+
 /** Questions of the ready quizzes that are wrong or doubtful, and what the site's owner decided about them. What each part holds: migrations/0009_doubts.sql. */
 export const doubt = pgTable("doubt", {
   question: text().primaryKey(), position: integer().notNull().default(0), doubt: text(), decision: text().$type<"taken" | "written" | "kept" | "out">(), decidedAt: whole("decided_at"), was: text(), became: text(), places: text(),

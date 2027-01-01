@@ -9,7 +9,6 @@ export const LOOK = {
   heroTitle: ["Cercetați Scripturile, pentru că socotiți că în ele aveți viața veșnică, dar tocmai ele mărturisesc despre Mine.", "You pore over the Scriptures because you presume that by them you possess eternal life. These are the very words that testify about Me."],
   heroVerse: ["Ioan 5:39", "John 5:39"],
   heroLead: HOME_LEAD,
-  gameCode: ["Codul jocului", "Game code"],
   enterGame: ["Intră în joc", "Join the game"],
   pickOne: ["Alege un concurs", "Pick a quiz"],
   musicLoudHint: ["Și sunetul din timpul întrebărilor", "Also the sound during questions"],

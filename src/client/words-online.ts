@@ -1,14 +1,8 @@
 /** The words of playing with friends, online and alone: [Romanian, English]. */
 export const ONLINE = {
-  howToPlay: ["Cum vrei să joci?", "How do you want to play?"],
-  wayFriends: ["Cu prietenii", "With friends"],
-  wayFriendsHint: ["În aceeași sală sau de oriunde", "In the same room or anywhere"],
 
   // With friends: in one room, or not
   roomAsk: ["Sunteți toți în aceeași încăpere?", "Is everyone in the same room?"],
-  roomSame: ["Da, suntem împreună", "Yes, we're together"],
-  roomSameHint: ["Doar tu auzi jocul, iar telefoanele celorlalți rămân pe tăcute. Îl puteți pune și pe TV.", "Only you hear the game, and the other phones stay silent. You can put it on a TV, too."],
-  roomApart: ["Nu, suntem la distanță", "No, in different places"],
   roomApartHint: ["Fiecare aude jocul pe telefonul sau calculatorul lui.", "Each player hears the game on their own phone or computer."],
   mutePlayers: ["Oprește sunetul la jucători", "Mute the players"],
   mutedHint: ["Doar tu auzi jocul.", "Only you hear the game."],
@@ -22,11 +16,8 @@ export const ONLINE = {
   pace: ["Ritmul jocului", "Pace of the game"],
   wallHow: ["Vezi cum", "See how"],
   wallElsewhere: ["Pe alt dispozitiv", "On another device"],
-  wayOnline: ["Online", "Online"],
-  wayOnlineHint: ["Cu cine e online acum", "With whoever is online now"],
   wayAlone: ["Doar eu", "Just me"],
   wayAloneHint: ["Începi imediat", "Start right away"],
-  wayOn: ["Continuă", "Continue"],
   aboutQuiz: ["Despre întrebări", "About the questions"],
   seeLeaderboard: ["Vezi clasamentul online", "See the online leaderboard"],
 

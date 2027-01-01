@@ -10,6 +10,7 @@ import { Watch, useSoon } from "../film";
 import { feelAnswer, feelMoved, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
 import { MapScene } from "../battle";
+import { rememberView } from "../memory";
 import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
@@ -40,7 +41,7 @@ export function Play({ code }: { code: string }) {
     call<{ at?: string; alone?: boolean }>("GET", `/api/games/${code}`).then(({ at, alone }) => (at ? location.replace(at + address(`/${code}`)) : alone && !passOf(code, "host") && setMissing(true)), (e) => e.fault === "missing" && setMissing(true));
   }, [code]);
 
-  useEffect(() => void (view && feelView(code, view)), [view]);
+  useEffect(() => void (view && (feelView(code, view), rememberView(view))), [view]);
   const [sounds] = useState(() => aloneSound(serverNow, isFrozen));
   useEffect(() => () => sounds.show(null), []);
 

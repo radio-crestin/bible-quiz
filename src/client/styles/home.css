@@ -1,0 +1,18 @@
+/* After a game: how the next one will be */
+.next-asks { max-width: 26em; margin-top: -4px; color: var(--pale); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+
+/* The first page: to play, or to type a friend's code. All of it is in view at once. */
+.hero-says { display: grid; gap: 6px; } .hero-says figure, .hero-says blockquote { margin: 0; } .hero-says figcaption { font: 800 1rem var(--loud); color: var(--gold); }
+.home-band { display: grid; align-content: center; justify-items: center; gap: 24px; min-height: calc(100dvh - 80px); padding-bottom: 30px; }
+.home-band .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; width: min(460px, 100%); padding: 0; } .home-band > .my-games { width: min(560px, 100%); }
+.play-now { display: grid; gap: 10px; } .play-now .btn { width: 100%; } .play-now .huge { min-height: 96px; padding-inline: .5em; font-size: 2rem; line-height: 1.1; } .play-now .huge small { display: block; margin-top: 3px; font: 700 1.02rem/1.2 var(--calm); } .play-now .quiet { min-height: 60px; font-size: 1.2rem; } .play-now p:not(.error) { text-align: center; color: var(--pale); font-weight: 700; } .play-now .btn[aria-disabled] { opacity: .6; }
+.with-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 12px 14px 14px; } .with-code label { grid-column: 1 / -1; font: 800 1.1rem/1.15 var(--loud); text-align: center; } .with-code .code-input { min-height: 56px; font-size: 1.5rem; letter-spacing: .08em; } .with-code .error { grid-column: 1 / -1; } .with-code .error:empty { display: none; } .with-code .round { background: var(--mist); color: var(--blue6); }
+.home-band .hero-says { max-width: 36em; text-align: center; } .home-band .hero-says blockquote { font: 600 1.05rem/1.4 var(--calm); text-shadow: none; text-wrap: balance; } .home-band .hero-says h1 { margin-top: 6px; font: 600 1rem/1.3 var(--calm); color: var(--pale); text-shadow: none; } .home-band .hero-says figcaption { margin-top: 4px; font-size: 1rem; }
+.see-list { min-height: 56px; }
+@media (min-width: 700px) {
+  .home-band { gap: 34px; } .home-band .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 36px; width: min(980px, 100%); }
+  .play-now .huge { min-height: 132px; font-size: 2.8rem; } .play-now .huge small { font-size: 1.1rem; } .with-code { gap: 12px; padding: 22px 24px 24px; } .with-code label { font-size: 1.35rem; } .with-code .code-input { min-height: 68px; font-size: 1.9rem; } .with-code .round { width: 60px; height: 60px; border-radius: 16px; }
+  .home-band .hero-says blockquote { font-size: 1.2rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .home-band { gap: 14px; } .play-now .huge { min-height: 84px; font-size: 2rem; } .with-code { padding: 12px 16px 14px; } .with-code .code-input { min-height: 54px; font-size: 1.5rem; } .home-band .hero-says blockquote { font-size: 1rem; } }
+@media (max-height: 700px) and (max-width: 699px) { .home-band { gap: 16px; } .home-band .hero { gap: 14px; } .play-now .huge { min-height: 76px; font-size: 1.7rem; } .home-band .hero-says blockquote { font-size: .98rem; } .see-list { min-height: 48px; } }

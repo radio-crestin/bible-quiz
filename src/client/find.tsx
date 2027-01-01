@@ -121,7 +121,7 @@ export function Find({ keep = false, children }: { keep?: boolean; children: (so
 export const namesSources = !isEbibliaSite(location.host);
 
 /** Who our own quizzes are from. A site started from the public code alone has none from ebiblia.pro; any doubt names them too. */
-function Credit() {
+export function Credit() {
   const [both, setBoth] = useState(true);
   useEffect(() => void siteFacts().then(({ ebiblia }) => setBoth(ebiblia !== false), () => {}), []);
   return <p class="fine credit">{t.credit} <Source of={RESURSE_CRESTINE} />{both && <> {t.and} <Source of={EBIBLIA} /></>}</p>;

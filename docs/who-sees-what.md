@@ -44,6 +44,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /api/me` | anyone | The person's own account; to a visitor, nothing | |
 | `POST /api/forgot` | anyone | Nothing: the answer is the same whether there is such an account or not | Sends that address a link for a new password |
 | `POST /api/forgot/link` | anyone | Whether an emailed link still works | |
+| `POST /api/me/memory` | signed in | What they themselves got right and wrong, on all their devices, for their own next questions | Adds what this device knows |
 | `POST /api/me/name` | signed in | | Their nickname, and their name on the leaderboards where the page said so beside it |
 | `POST /api/me/top` | signed in | | Whether they are on the leaderboards. Off, their results leave them at once |
 | `GET /api/me/rank` | signed in | Their own place among all, and those of whoever is just above and just below: the place, the points added up, and the name shown on the leaderboards. Not whose account | |

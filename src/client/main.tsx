@@ -14,6 +14,7 @@ import "./styles/listed.css";
 import "./styles/warm-up.css";
 import "./styles/battle.css";
 import "./styles/typed.css";
+import "./styles/home.css";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { pageOf } from "../shared/steps";
@@ -32,6 +33,7 @@ import { MyResults, Top } from "./pages/results";
 import { BigScreen } from "./pages/screen";
 import { Forgot, NewPassword } from "./pages/password";
 import { path } from "./route";
+import { WayIn } from "./start";
 import { tell } from "./steps";
 import { useStore } from "./store";
 import { Nowhere, onStage } from "./ui";
@@ -41,6 +43,7 @@ import { lang } from "./words";
 /** Each page, and what it stands on: the game's stage, a light page, or the desk where quizzes are made. */
 const PAGES: [RegExp, (part: string) => preact.JSX.Element, "stage" | "page" | "desk"][] = [
   [/^\/$/, () => <Home />, "page"],
+  [/^\/play$/, () => <WayIn />, "stage"],
   [/^\/(\d{6})$/, (code) => <Play key={code} code={code} />, "stage"],
   [/^\/host\/(\d{6})$/, (code) => <Host key={code} code={code} />, "stage"],
   [/^\/screen\/(\d{6})$/, (code) => <BigScreen key={code} code={code} />, "stage"],

@@ -54,7 +54,6 @@ export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: s
 /** What else people could want: each a tap, and the quiz is on its way. */
 export const Ideas = ({ onSend, busy }: { onSend: (wish: string) => void; busy?: boolean }) => (
   <div class="ideas" role="group" aria-label={t.ideas}>
-    <a href="/make/random"><Icon name="dice" />{t.surprise}</a>
     {[t.wishOne, t.wishTwo, t.wishThree].map((idea) => <button key={idea} type="button" disabled={busy} onClick={() => onSend(idea)}>{idea}</button>)}
   </div>
 );
@@ -73,7 +72,7 @@ export function WishFailed({ fault, words, onSign }: { fault: string; words: str
 /** Who gets what they write. */
 export const WishGoes = () => <p id="wish-goes" class="fine">{t.wishGoes} <a href="/privacy#wish">{t.privacy}</a></p>;
 
-/** On the first page: a quiz of one's own begins with saying what it is about. Where that can't be, there are random questions, and the search by hand. */
+/** Above the list of quizzes: a quiz of one's own begins with saying what it is about. Where that can't be, there is the search by hand. */
 export function Create() {
   const ai = useAI(), wish = useStore(typed);
   const send = (wish: string) => (asked(wish), typed.set(""), go("/make"));
@@ -81,10 +80,10 @@ export function Create() {
     <section class="create" aria-labelledby="create">
       <h2 id="create">{t.create}</h2>
       {ai === false
-        ? <div class="ideas"><a href="/make/random"><Icon name="dice" />{t.surprise}</a><a href="/make"><Icon name="search" />{t.make}</a></div>
+        ? <div class="ideas"><a href="/make"><Icon name="search" />{t.make}</a></div>
         : <><WishBox wish={wish} onWish={typed.set} onSend={send} busy={ai === null} /><Ideas onSend={send} busy={ai === null} /><WishGoes /></>}
     </section>
   );
 }
-/** What is typed on the first page and not sent yet: it is still there for whoever looks at a quiz in between. */
+/** What is typed there and not sent yet: it is still there for whoever looks at a quiz in between. */
 const typed = store("");

@@ -1,7 +1,7 @@
 /* A quiz from our questions: what they want, what was chosen, and the search by hand */
 .make { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(640px, 100%); margin-inline: auto; } .make[hidden] { display: none; }
 .make > .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .make h2 { font-size: 1.3rem; scroll-margin-top: 16px; } .make h2:focus { outline: none; }
-/* Where people say what they want: one line that grows, with its button in it. The same on the first page and on the next. */
+/* Where people say what they want: one line that grows, with its button in it. The same above the list and on the next page. */
 .create { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; width: min(640px, 100%); margin-inline: auto; text-align: center; } .home > .create { margin-block: 2px 14px; } .create > * { max-width: 100%; } .create > .wish-box, .create > .error { width: 100%; }
 .wish-box { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 6px 7px 6px 16px; border: 2px solid var(--field); border-radius: 20px; background: #fff; color: var(--ink); box-shadow: 0 4px 0 var(--line); text-align: left; transition: border-color .12s, box-shadow .12s; }
 .wish-box:focus-within { border-color: var(--blue5); box-shadow: 0 0 0 3px #2758ec40; } .wish-box > .icon { flex: none; color: var(--blue5); font-size: 1.35rem; }
