@@ -10,7 +10,6 @@ import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "./create";
 import { Find } from "./find";
 import { useAct } from "./online";
 import type { Live } from "./live";
-import { NextOnes } from "./next";
 import { Login } from "./pages/account";
 import { useHold } from "./route";
 import { ASKS, Parts, Pick, chosenParts, keepParts, useScreen } from "./start";
@@ -128,9 +127,7 @@ function Listed({ taps, busy, onPlay }: { taps: ReturnType<typeof useScreen>["ta
   return (
     <div class="from-list">
       {failed ? <p class="error" role="alert">{failed}</p> : !mine && <Loading />}
-      {mine && mine.length > 0 && <><h3>{t.panel}</h3>{rows(mine)}</>}
-      {(mine || failed) && <NextOnes title={t.nextNew} hint="" onPick={({ id }) => onPlay(id)} />}
-      {(mine || failed) && <h3>{t.publicOnes}</h3>}
+      {mine && mine.length > 0 && <><h3>{t.panel}</h3>{rows(mine)}<h3>{t.publicOnes}</h3></>}
       {(mine || failed) && <Find>{rows}</Find>}
     </div>
   );

@@ -15,7 +15,7 @@ export function NextOnes({ title = t.nextTitle, hint = t.nextNew, picked, onPick
   return (
     <section class="card next-ones pop">
       <h2>{title}</h2>
-      {hint && <p>{hint}</p>}
+      <p>{hint}</p>
       <ul class="pick-list">
         {some.map((q) => (
           <li key={q.id}><button type="button" disabled={busy} aria-pressed={picked === undefined ? undefined : picked === q.id} onClick={() => act(async () => onPick(q))}><Window seed={q.id} /><span><strong><Words of={q.title} /></strong><small>{counted(q.questions, "question")}</small></span><Icon name={picked === undefined ? "next" : picked === q.id ? "check" : "plus"} /></button></li>
