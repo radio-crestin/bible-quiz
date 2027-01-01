@@ -2369,6 +2369,26 @@ const asOwner = (run: (page: Page) => Promise<void>) => visit(async (page) => {
   }
 });
 
+describe("the owner's pages", () => {
+  test("each that the menu of Admin names is there, and one has what players said after a game", () => asOwner(async (page) => {
+    const word = crypto.randomUUID();
+    await sql(`INSERT INTO opinion (id, at, quiz_id, way, liked, better) VALUES ('${word}', ${Date.now()}, 'random-15', 'alone', 'Nice ${word}', NULL)`);
+    await page.goto(`${SITE}/en/admin`);
+    await page.locator(".admin-tabs a").first().waitFor();
+    const tabs = await page.locator(".admin-tabs a").evaluateAll((all) => all.map((a) => [a.textContent!.replace(/\d+$/, ""), (a as HTMLAnchorElement).pathname] as const));
+    expect(tabs.length).toBeGreaterThan(6);
+    for (const [name, to] of tabs) {
+      await page.goto(SITE + to);
+      await page.locator('.admin-tabs [aria-current="page"]', { hasText: name }).waitFor();
+    }
+    await page.goto(`${SITE}/en/admin/opinions`);
+    const said = page.locator(".said", { hasText: word });
+    await said.waitFor();
+    expect(await said.innerText()).toMatch(/How did you like the game\?\s+Nice [\w-]+\s+.* · Alone · Questions at random/i);
+    await sql(`DELETE FROM opinion WHERE id = '${word}'`);
+  }));
+});
+
 describe("the owner's page of a quiz", () => {
   test("anybody's quiz opens in the editor from its page there, and what the owner changes is saved in it", () => asOwner(async (page) => {
     const maker = await Person.signedUp("maker"), quiz = { format: "bible-quiz/1", title: { ro: "Arca", en: "The ark" }, slides: [{ type: "question", text: "Who built the ark?", options: [{ text: "Noah", correct: true }, { text: "Abraham" }] }] };
