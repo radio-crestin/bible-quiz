@@ -867,7 +867,6 @@ export class GameRoom extends LiveObject<Env> {
     this.ctx.waitUntil(meeting(this.env).tell(...news).catch(console.error));
   }
 
-  /** A new phase: kept, timed, and shown to everyone at once. */
   /** The game starts: whoever asked for it hears so on their phone, once. If they look at the game already, the app shows nothing. */
   private callAll(now: number) {
     const { state: { code, phase, title }, players } = this.game!;
@@ -879,6 +878,7 @@ export class GameRoom extends LiveObject<Env> {
     }
   }
 
+  /** A new phase: kept, timed, and shown to everyone at once. */
   private changed(now: number) {
     this.callAll(now);
     this.count(now);
