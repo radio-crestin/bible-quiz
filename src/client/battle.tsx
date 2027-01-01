@@ -78,7 +78,7 @@ export function Sides({ view, me }: { view: View; me?: Me | null }) {
     <ol class={`sides of-${sides.length}`}>
       {sides.map(({ n, score, size }) => (
         <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${score === most ? "ahead" : ""}`} aria-current={me?.team === n || undefined}>
-          <b key={score}>{num(score)}</b><span><strong>{view.battle!.robots?.includes(n) && <Icon name="robot" />}{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
+          {view.battle!.robots?.includes(n) && <Icon name="robot" />}<b key={score}>{num(score)}</b><span><strong>{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
         </li>
       ))}
     </ol>
